@@ -9,7 +9,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   import Ecto.Query
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
-  alias Messaging.{Attribution, NoticeContract}
+  alias Messaging.{Attribution, NoticeContract, NotificationScan}
 
   @prefix "messaging"
   @max_id 9_223_372_036_854_775_807
@@ -127,12 +127,15 @@ defmodule GroupherServer.Messaging.NotificationStore do
         prefix: @prefix
       )
 
+    verify_occurred_at(notice, fact)
+
     if notice.withdrawn_at do
       :withdrawn
     else
       fact = Map.merge(fact, %{notice_id: notice.id, occurred_at: notice.occurred_at})
       if waiting?(notice.id), do: Repo.rollback(:recovery_required)
       current = interaction_member(fact)
+      if current, do: NotificationScan.invalidate(fact.recipient_id, now)
 
       stored =
         Repo.all(
@@ -172,8 +175,13 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp interaction_member(fact) do
     query =
       from(member in "message_members",
+        as: :current,
         join: message in "messages",
         on: message.id == member.message_id,
+        left_lateral_join: prior in subquery(original_group(:current)),
+        on: message.shape == "single",
+        left_join: original in "messages",
+        on: original.id == prior.message_id,
         where: member.notice_id == ^fact.notice_id and member.active,
         select: %{
           member_id: member.id,
@@ -184,9 +192,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
           unread: message.unread,
           visible: member.visible,
           actor_id: member.actor_id,
-          group_type: message.group_type,
-          target_type: message.target_type,
-          target_ref: message.target_ref,
+          group_type: coalesce(message.group_type, original.group_type),
+          target_type: coalesce(message.target_type, original.target_type),
+          target_ref: coalesce(message.target_ref, original.target_ref),
           read: member.generation <= message.read_through
         }
       )
@@ -195,12 +203,22 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
     if current &&
          (current.actor_id != fact.actor_id or
-            (current.shape == "group" and
+            (not is_nil(current.group_type) and
                Map.take(current, [:group_type, :target_type, :target_ref]) != fact.group)) do
       Repo.rollback(:identity_conflict)
     end
 
     current
+  end
+
+  # 原展示按首次入组定位，历史成员不能放大理由行。
+  defp original_group(binding) do
+    from(p in "message_members",
+      where: p.notice_id == parent_as(^binding).notice_id and p.shape == "group",
+      order_by: p.id,
+      limit: 1,
+      select: %{message_id: p.message_id}
+    )
   end
 
   defp retain_history(stored, evidence) do
@@ -401,6 +419,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
         case lookup(fact) do
           %{withdrawn_at: nil, notice_id: id, member_id: member_id} when not is_nil(member_id) ->
             if proof == :visible and not active_reason?(id), do: Repo.rollback(:unavailable)
+            NotificationScan.invalidate(fact.recipient_id, now)
 
             {1, [%{message_id: message_id}]} =
               Repo.update_all(
@@ -486,6 +505,8 @@ defmodule GroupherServer.Messaging.NotificationStore do
     {updated, _} =
       Repo.update_all(query, [set: [revoked_at: now, updated_at: now]], prefix: @prefix)
 
+    if inserted + updated > 0, do: NotificationScan.invalidate(fact.recipient_id, now)
+
     cond do
       inserted + updated == 0 ->
         :unchanged
@@ -535,6 +556,18 @@ defmodule GroupherServer.Messaging.NotificationStore do
   @doc "内部读取已追平投影及可见代次上界。调用方负责在响应前将上界封装为阅读引用。"
   def projected_page(recipient_id, limit, stream, anchor)
       when limit in 1..101 and stream in ["mention", "notification"] do
+    {:ok, rows} = projected_rows(recipient_id, limit, stream, anchor)
+    stats = member_stats(Enum.map(rows, & &1.id))
+
+    {:ok,
+     Enum.map(rows, fn row ->
+       {count, boundary} = Map.fetch!(stats, row.id)
+       Map.merge(row, %{actor_count: if(row.shape == "group", do: count), boundary: boundary})
+     end)}
+  end
+
+  @doc "隔离读侧仅取候选展示，授权通过后再计算人数。"
+  def projected_rows(recipient_id, limit, stream, anchor) when limit in 1..101 do
     query =
       from(m in "messages",
         as: :message,
@@ -560,14 +593,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
         }
       )
 
-    rows = Repo.all(after_anchor(query, anchor), prefix: @prefix)
-    stats = member_stats(Enum.map(rows, & &1.id))
-
-    {:ok,
-     Enum.map(rows, fn row ->
-       {count, boundary} = Map.fetch!(stats, row.id)
-       Map.merge(row, %{actor_count: if(row.shape == "group", do: count), boundary: boundary})
-     end)}
+    {:ok, Repo.all(after_anchor(query, anchor), prefix: @prefix)}
   end
 
   defp after_anchor(query, nil), do: query
@@ -935,11 +961,12 @@ defmodule GroupherServer.Messaging.NotificationStore do
             n.scope_ref == k.scope_ref and n.occurrence_type == k.occurrence_type and
             n.occurrence_ref == k.occurrence_ref,
         left_join: member in "message_members",
+        as: :current,
         on: member.notice_id == n.id and member.active,
         left_join: message in "messages",
         on: message.id == member.message_id,
-        left_join: prior in "message_members",
-        on: prior.notice_id == n.id and prior.shape == "group" and message.shape == "single",
+        left_lateral_join: prior in subquery(original_group(:current)),
+        on: message.shape == "single",
         left_join: original in "messages",
         on: original.id == prior.message_id,
         left_join: reason in "notice_reasons",
@@ -1020,13 +1047,17 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp pending_revocation?(_, _), do: false
 
   defp revoke_existing_subscriptions(facts, existing, now) do
-    ids =
+    removed =
       for fact <- facts,
           row <- Map.fetch!(existing, key(fact)),
           is_nil(row.withdrawn_at) and pending_revocation?(row, fact),
-          do: row.reason_id
+          do: {fact.recipient_id, row.reason_id}
 
-    if ids != [] do
+    if removed != [] do
+      ids = Enum.map(removed, &elem(&1, 1))
+      recipients = removed |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort()
+      Enum.each(recipients, &NotificationScan.invalidate(&1, now))
+
       Repo.update_all(
         from(r in "notice_reasons", where: r.id in ^ids and is_nil(r.revoked_at)),
         [set: [revoked_at: now, updated_at: now]],
@@ -1253,6 +1284,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
         :withdrawn
 
       {:existing, %{withdrawn_at: nil, id: id}} ->
+        NotificationScan.invalidate(fact.recipient_id, now)
         update_row("notice_facts", id, withdrawn_at: now, updated_at: now)
         Repo.delete_all(from(w in "notice_waits", where: w.notice_id == ^id), prefix: @prefix)
 

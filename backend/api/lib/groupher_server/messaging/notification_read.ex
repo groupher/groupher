@@ -9,7 +9,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
   import Ecto.Query
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
-  alias Messaging.NotificationStore
+  alias Messaging.{NotificationScan, NotificationStore}
   alias GroupherServerWeb.Endpoint
 
   @prefix "messaging"
@@ -18,11 +18,13 @@ defmodule GroupherServer.Messaging.NotificationRead do
   @streams ~w(notification mention)
 
   @doc "按当前已核准的投影读取一页。同一批取人数和所见上界，返回绑定本人及分类的游标。"
-  def page(recipient, stream, limit, cursor, revision)
-      when stream in @streams and limit in 1..100 and is_integer(revision) and revision > 0 do
+  def page(recipient, stream, limit, cursor, revision, authorize)
+      when stream in @streams and limit in 1..100 and is_integer(revision) and revision > 0 and
+             is_function(authorize, 1) do
     with {:ok, anchor} <- anchor(cursor, recipient, stream, revision) do
       locked(recipient, fn _ ->
-        {:ok, rows} = NotificationStore.projected_page(recipient, limit + 1, stream, anchor)
+        coverage = NotificationScan.coverage(recipient, stream, authorize)
+        {:ok, rows} = page_rows(coverage, recipient, limit + 1, stream, anchor)
         {entries, rest} = Enum.split(rows, limit)
 
         next =
@@ -36,21 +38,105 @@ defmodule GroupherServer.Messaging.NotificationRead do
             )
           end
 
-        visible =
-          Enum.map(entries, fn row ->
-            row
-            |> Map.drop([:boundary, :notice_id])
-            |> Map.put(:read_ref, token(recipient, row.id, row.boundary))
-          end)
+        with {:ok, ^revision, anchors} <-
+               anchors(coverage, recipient, Enum.map(entries, & &1.id), authorize) do
+          by_id = Map.new(anchors, &{&1.id, &1})
 
-        {:ok, %{entries: visible, continuation: next}}
+          visible =
+            Enum.map(entries, fn row ->
+              row
+              |> Map.drop([:boundary, :notice_id])
+              |> Map.put(:actor_count, Map.fetch!(by_id, row.id).actor_count)
+              |> Map.put(:read_ref, token(recipient, Map.fetch!(by_id, row.id), revision))
+            end)
+
+          {:ok, %{entries: visible, continuation: next}}
+        else
+          _ -> {:error, :unavailable}
+        end
       end)
     end
   end
 
-  @doc "投影滞后时在预算内核实实际未读事实。预算不足时拒绝返回部分计数。"
+  defp page_rows({:ok, scan}, recipient, limit, stream, anchor) do
+    query =
+      from(m in "messages",
+        join: e in "inbox_scan_entries",
+        on: e.message_id == m.id and e.scan_id == ^scan.id,
+        where: m.recipient_id == ^recipient and m.stream == ^stream and m.visible and e.eligible,
+        order_by: [desc: m.activity_at, desc: m.id],
+        limit: ^limit,
+        select: %{
+          id: m.id,
+          shape: m.shape,
+          activity_at: m.activity_at,
+          unread: m.unread,
+          group_type: m.group_type,
+          target_ref: m.target_ref,
+          actor_count: e.actor_count
+        }
+      )
+
+    query =
+      case anchor do
+        nil ->
+          query
+
+        {time, id} ->
+          where(query, [m], m.activity_at < ^time or (m.activity_at == ^time and m.id < ^id))
+      end
+
+    {:ok, Repo.all(query, prefix: @prefix)}
+  end
+
+  defp page_rows(_, recipient, limit, stream, anchor) do
+    NotificationStore.projected_rows(recipient, limit, stream, anchor)
+  end
+
+  @doc "分流核对授权。已完成的覆盖证明可复用投影，缺证时只能在预算内核实事实。"
   def checked_summary(recipient, scan_limit, authorize)
       when scan_limit in 1..500 and is_function(authorize, 1) do
+    locked(recipient, fn _ ->
+      with {:ok, counts} <- summary(recipient),
+           {:ok, mention} <-
+             checked_count(recipient, "mention", counts.mention, scan_limit, authorize),
+           {:ok, notification} <-
+             checked_count(recipient, "notification", counts.notification, scan_limit, authorize) do
+        {:ok, %{mention: mention, notification: notification}}
+      end
+    end)
+  end
+
+  defp checked_count(recipient, stream, count, limit, authorize) do
+    case NotificationScan.coverage(recipient, stream, authorize) do
+      {:ok, %{full_coverage: true} = scan} ->
+        with {:ok, _} <- verify_covered_unread(scan, authorize, limit) do
+          {:ok, count}
+        end
+
+      _ ->
+        direct_count(recipient, stream, limit, authorize)
+    end
+  end
+
+  defp direct_count(recipient, stream, limit, authorize) do
+    # 另一分类为空时，只验证该分类，不连接所有已授权成员。
+    present = from(m in "messages", where: m.recipient_id == ^recipient and m.stream == ^stream)
+
+    if Repo.exists?(present, prefix: @prefix) do
+      count_members(recipient, stream, limit, authorize)
+    else
+      case visible_ids(authorize.([])) do
+        {:ok, %MapSet{} = ids} ->
+          if MapSet.size(ids) == 0, do: {:ok, 0}, else: {:error, :unavailable}
+
+        _ ->
+          {:error, :unavailable}
+      end
+    end
+  end
+
+  defp count_members(recipient, stream, limit, authorize) do
     query =
       from(member in "message_members",
         join: message in "messages",
@@ -58,34 +144,36 @@ defmodule GroupherServer.Messaging.NotificationRead do
         join: n in "notice_facts",
         on: n.id == member.notice_id,
         where: member.recipient_id == ^recipient and member.active and is_nil(n.withdrawn_at),
+        where: message.stream == ^stream,
         where:
           (message.shape == "single" and is_nil(message.read_at)) or
             (message.shape == "group" and member.generation > message.read_through),
-        limit: ^(scan_limit + 1),
-        select: %{id: member.message_id, notice_id: member.notice_id, stream: message.stream}
+        limit: ^(limit + 1),
+        select: %{id: member.message_id, notice_id: member.notice_id}
       )
 
-    locked(recipient, fn _ ->
-      rows = Repo.all(query, prefix: @prefix)
+    rows = Repo.all(query, prefix: @prefix)
+    ids = Enum.map(rows, & &1.notice_id)
 
-      with true <- length(rows) <= scan_limit,
-           {:ok, %MapSet{} = visible} <- authorize.(Enum.map(rows, & &1.notice_id)) do
-        counts =
-          rows
-          |> Enum.filter(&MapSet.member?(visible, &1.notice_id))
-          |> Enum.uniq_by(& &1.id)
-          |> Enum.frequencies_by(& &1.stream)
+    with true <- length(rows) <= limit,
+         {:ok, %MapSet{} = visible} <- visible_ids(authorize.(ids)) do
+      count =
+        rows
+        |> Enum.filter(&MapSet.member?(visible, &1.notice_id))
+        |> Enum.uniq_by(& &1.id)
+        |> length()
 
-        {:ok,
-         %{
-           mention: Map.get(counts, "mention", 0),
-           notification: Map.get(counts, "notification", 0)
-         }}
-      else
-        _ -> {:error, :unavailable}
-      end
-    end)
+      {:ok, count}
+    else
+      _ -> {:error, :unavailable}
+    end
   end
+
+  defp visible_ids({:ok, revision, visible}) when is_integer(revision) and revision > 0 do
+    {:ok, visible}
+  end
+
+  defp visible_ids(result), do: result
 
   @doc "按收件人汇总两类可见未读展示数。调用方须先核实投影覆盖当前授权。"
   def summary(recipient) do
@@ -110,50 +198,37 @@ defmodule GroupherServer.Messaging.NotificationRead do
     end
   end
 
-  defp token(recipient, id, boundary) do
-    Phoenix.Token.encrypt(Endpoint, @salt, {recipient, id, boundary})
+  defp token(recipient, row, revision) do
+    Phoenix.Token.encrypt(
+      Endpoint,
+      @salt,
+      {recipient, row.id, row.member_id, row.notice_id, row.boundary, revision}
+    )
   end
 
-  @doc "返回绑定收件人和展示的不可见代次引用。"
-  def reference(recipient, message_id) do
-    query =
-      from(m in "messages",
-        join: member in "message_members",
-        on: member.message_id == m.id,
-        where:
-          m.recipient_id == ^recipient and m.id == ^message_id and m.visible and member.active and
-            member.visible,
-        group_by: m.id,
-        select: {m.id, max(member.generation)}
-      )
-
-    case Repo.one(query, prefix: @prefix) do
-      nil -> {:error, :unavailable}
-      {id, boundary} -> {:ok, token(recipient, id, boundary)}
-    end
+  @doc "签发绑定本人、原成员、事实和权限修订的引用。核验器返回当前修订和合法事实集合。"
+  def reference(recipient, message_id, authorize) when is_function(authorize, 1) do
+    locked(recipient, fn _ ->
+      with {:ok, revision, [anchor]} <- verified_anchors(recipient, [message_id], authorize) do
+        {:ok, token(recipient, anchor, revision)}
+      else
+        _ -> {:error, :unavailable}
+      end
+    end)
   end
 
-  @doc "按所见上界确认一条，延迟到达的旧确认不能覆盖后续成员。"
-  def confirm(recipient, reference) when is_binary(reference) do
+  @doc "锁内重验原成员与连续权限，按所见上界确认。未知证据或原锚点失效时拒绝。"
+  def confirm(recipient, reference, authorize)
+      when is_binary(reference) and is_function(authorize, 1) do
     case Phoenix.Token.decrypt(Endpoint, @salt, reference) do
-      {:ok, {^recipient, id, boundary}} ->
+      {:ok, {^recipient, id, member_id, notice_id, boundary, revision}} ->
         locked(recipient, fn now ->
-          query =
-            from(m in "messages",
-              where: m.recipient_id == ^recipient and m.id == ^id and m.visible,
-              select: %{
-                id: m.id,
-                stream: m.stream,
-                unread: m.unread,
-                through: m.read_through,
-                latest: m.latest_generation,
-                read_at: m.read_at
-              }
-            )
-
-          case Repo.one(query, prefix: @prefix) do
-            nil -> {:error, :unavailable}
-            row -> advance(recipient, row, boundary, now)
+          with {:ok, ^revision, [_]} <- verified_anchors(recipient, [id], authorize),
+               true <- valid_anchor?(recipient, id, member_id, notice_id, boundary),
+               row when not is_nil(row) <- current_message(recipient, id) do
+            advance(recipient, row, boundary, now)
+          else
+            _ -> {:error, :unavailable}
           end
         end)
 
@@ -162,21 +237,186 @@ defmodule GroupherServer.Messaging.NotificationRead do
     end
   end
 
+  defp current_message(recipient, id) do
+    query =
+      from(m in "messages",
+        where: m.recipient_id == ^recipient and m.id == ^id and m.visible,
+        select: %{
+          id: m.id,
+          stream: m.stream,
+          unread: m.unread,
+          through: m.read_through,
+          latest: m.latest_generation,
+          read_at: m.read_at
+        }
+      )
+
+    Repo.one(query, prefix: @prefix)
+  end
+
+  defp valid_anchor?(recipient, id, member_id, notice_id, boundary) do
+    query =
+      from(member in "message_members",
+        join: n in "notice_facts",
+        on: n.id == member.notice_id,
+        where:
+          member.recipient_id == ^recipient and member.id == ^member_id and
+            member.notice_id == ^notice_id and
+            member.message_id == ^id and member.active and member.visible and
+            is_nil(n.withdrawn_at)
+      )
+
+    query =
+      if is_nil(boundary),
+        do: where(query, [m], is_nil(m.generation)),
+        else: where(query, [m], m.generation == ^boundary)
+
+    Repo.exists?(query, prefix: @prefix)
+  end
+
+  defp verified_anchors(recipient, [id] = ids, authorize) do
+    case current_message(recipient, id) do
+      nil ->
+        {:error, :unavailable}
+
+      row ->
+        anchors(
+          NotificationScan.coverage(recipient, row.stream, authorize),
+          recipient,
+          ids,
+          authorize
+        )
+    end
+  end
+
+  defp anchors({:ok, scan}, recipient, ids, authorize) do
+    query =
+      from(e in "inbox_scan_entries",
+        where:
+          e.scan_id == ^scan.id and e.recipient_id == ^recipient and e.message_id in ^ids and
+            e.eligible and e.full_coverage,
+        join: m in "messages",
+        on: m.id == e.message_id,
+        select: %{
+          actor_count: fragment("CASE WHEN ? = 'group' THEN ? END", m.shape, e.actor_count),
+          id: e.message_id,
+          notice_id: e.notice_id,
+          member_id: e.member_id,
+          boundary: e.boundary
+        }
+      )
+
+    rows = Repo.all(query, prefix: @prefix)
+
+    with true <- length(rows) == length(ids),
+         {:ok, revision} <- verify(rows, authorize),
+         true <- revision == scan.revision do
+      {:ok, revision, rows}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp anchors(_, recipient, ids, authorize) do
+    query =
+      from(member in "message_members",
+        join: m in "messages",
+        on: m.id == member.message_id,
+        join: n in "notice_facts",
+        on: n.id == member.notice_id,
+        where:
+          member.recipient_id == ^recipient and member.message_id in ^ids and member.active and
+            member.visible and m.visible and is_nil(n.withdrawn_at),
+        limit: 501,
+        order_by: [asc: member.message_id, desc: member.generation],
+        select: %{
+          id: member.message_id,
+          actor_id: member.actor_id,
+          include: m.shape == "group" and (not m.unread or member.generation > m.read_through),
+          shape: m.shape,
+          notice_id: n.id,
+          member_id: member.id,
+          boundary: member.generation
+        }
+      )
+
+    rows = Repo.all(query, prefix: @prefix)
+
+    anchors =
+      rows
+      |> Enum.group_by(& &1.id)
+      |> Enum.map(fn {_, members} ->
+        first = hd(members)
+
+        actors =
+          for row <- members,
+              row.include,
+              not is_nil(row.actor_id),
+              into: MapSet.new(),
+              do: row.actor_id
+
+        Map.put(first, :actor_count, if(first.shape == "group", do: MapSet.size(actors)))
+      end)
+
+    with true <- length(rows) <= 500 and length(anchors) == length(ids),
+         {:ok, revision} <- verify(rows, authorize) do
+      {:ok, revision, anchors}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp verify(rows, authorize) do
+    ids = Enum.map(rows, & &1.notice_id)
+
+    case authorize.(ids) do
+      {:ok, revision, %MapSet{} = visible} when is_integer(revision) and revision > 0 ->
+        if MapSet.new(ids) == visible, do: {:ok, revision}, else: {:error, :unavailable}
+
+      _ ->
+        {:error, :unavailable}
+    end
+  end
+
   @doc "按分类和操作编号确认当前可见未读，重放返回原计数。"
-  def all(recipient, stream, operation) when stream in @streams do
+  def all(recipient, stream, operation, authorize)
+      when stream in @streams and is_function(authorize, 1) do
     with {:ok, ^operation} <- Ecto.UUID.cast(operation),
          {:ok, operation} <- Ecto.UUID.dump(operation) do
       locked(recipient, fn now ->
         query =
           from(r in "read_receipts",
             where: r.recipient_id == ^recipient and r.operation_ref == ^operation,
-            select: {r.stream, r.affected_count}
+            select: %{
+              stream: r.stream,
+              count: r.affected_count,
+              scan_id: r.scan_id,
+              after_id: r.after_message_id
+            }
           )
 
         case Repo.one(query, prefix: @prefix) do
-          nil -> mark_all(recipient, stream, operation, now)
-          {^stream, count} -> {:ok, count}
-          _ -> {:error, :operation_conflict}
+          nil ->
+            case NotificationScan.coverage(recipient, stream, authorize) do
+              {:ok, %{full_coverage: true} = scan} ->
+                read_batch(scan, operation, 0, 0, authorize, now)
+
+              _ ->
+                with {:ok, _} <- verify_unread(recipient, stream, authorize) do
+                  mark_all(recipient, stream, operation, now, nil, nil, 0, nil)
+                end
+            end
+
+          %{stream: ^stream, scan_id: nil, count: count} ->
+            {:ok, count}
+
+          %{stream: ^stream, scan_id: id, after_id: after_id, count: count} ->
+            with {:ok, scan} <- NotificationScan.resume_read(recipient, stream, id, authorize) do
+              read_batch(scan, operation, after_id, count, authorize, now)
+            end
+
+          _ ->
+            {:error, :operation_conflict}
         end
       end)
     else
@@ -198,6 +438,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
   defp advance(_, %{read_at: read_at}, nil, _) when not is_nil(read_at), do: {:ok, 0}
 
   defp advance(recipient, %{latest: nil} = row, nil, now) do
+    NotificationScan.invalidate(recipient, now)
     change(row.id, read_at: now, unread: false, updated_at: now)
     decrement(recipient, row.stream, 1, now)
     {:ok, 1}
@@ -210,12 +451,14 @@ defmodule GroupherServer.Messaging.NotificationRead do
 
   defp advance(recipient, row, boundary, now)
        when is_integer(boundary) and boundary <= row.latest do
+    NotificationScan.invalidate(recipient, now)
+
     remaining =
       from(member in "message_members",
         where: member.message_id == ^row.id and member.active and member.generation > ^boundary
       )
 
-    open = Repo.exists?(remaining, prefix: @prefix)
+    open = boundary < row.latest and Repo.exists?(remaining, prefix: @prefix)
 
     unread =
       open and Repo.exists?(from(member in remaining, where: member.visible), prefix: @prefix)
@@ -242,11 +485,119 @@ defmodule GroupherServer.Messaging.NotificationRead do
       )
   end
 
-  defp mark_all(recipient, stream, operation, now) do
+  defp verify_covered_unread(scan, authorize, limit) do
+    query =
+      from(e in "inbox_scan_entries",
+        where: e.scan_id == ^scan.id and e.eligible and e.unread,
+        order_by: e.message_id,
+        limit: ^limit,
+        select: %{notice_id: e.notice_id}
+      )
+
+    rows = Repo.all(query, prefix: @prefix)
+
+    with {:ok, revision} <- verify(rows, authorize),
+         true <- revision == scan.revision do
+      {:ok, revision}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp read_batch(scan, operation, after_id, count, authorize, now) do
+    query =
+      from(e in "inbox_scan_entries",
+        where: e.scan_id == ^scan.id and e.eligible and e.unread and e.message_id > ^after_id,
+        order_by: e.message_id,
+        limit: 501,
+        select: %{id: e.message_id, notice_id: e.notice_id}
+      )
+
+    {rows, tail} = Repo.all(query, prefix: @prefix) |> Enum.split(500)
+
+    with {:ok, revision} <- verify(rows, authorize),
+         true <- revision == scan.revision do
+      next = if tail != [], do: List.last(rows).id
+
+      mark_all(
+        scan.recipient_id,
+        scan.stream,
+        operation,
+        now,
+        scan,
+        Enum.map(rows, & &1.id),
+        count,
+        next
+      )
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp verify_unread(recipient, stream, authorize) do
+    query =
+      from(member in "message_members",
+        join: m in "messages",
+        on: m.id == member.message_id,
+        where:
+          member.recipient_id == ^recipient and m.stream == ^stream and m.unread and member.active and
+            member.visible,
+        where: m.shape == "single" or member.generation > m.read_through,
+        select: %{notice_id: member.notice_id},
+        limit: 501
+      )
+
+    rows = Repo.all(query, prefix: @prefix)
+    if length(rows) > 500, do: {:error, :unavailable}, else: verify(rows, authorize)
+  end
+
+  defp bounds(target, scan) when not is_nil(scan) do
+    tail =
+      from(member in "message_members",
+        where: member.message_id == parent_as(:target).id and member.active,
+        order_by: [desc: member.generation],
+        limit: 1,
+        select: %{generation: member.generation, visible: member.visible}
+      )
+
+    from(m in target,
+      as: :target,
+      join: e in "inbox_scan_entries",
+      on: e.message_id == m.id and e.scan_id == ^scan.id,
+      inner_lateral_join: last in subquery(tail),
+      on: true,
+      where: m.shape == "group" and e.unread,
+      select: %{
+        id: m.id,
+        boundary: e.boundary,
+        last: last.generation,
+        unread: last.generation > e.boundary and last.visible
+      }
+    )
+  end
+
+  defp bounds(target, nil) do
+    from(m in target,
+      join: member in "message_members",
+      on: member.message_id == m.id,
+      where: m.shape == "group" and member.active and member.generation > m.read_through,
+      group_by: m.id,
+      select: %{
+        id: m.id,
+        boundary: max(member.generation) |> filter(member.visible),
+        last: max(member.generation),
+        unread: false
+      }
+    )
+  end
+
+  defp mark_all(recipient, stream, operation, now, scan, ids, previous, next) do
     target =
       from(m in "messages",
         where: m.recipient_id == ^recipient and m.stream == ^stream and m.visible and m.unread
       )
+
+    target = if ids, do: where(target, [m], m.id in ^ids), else: target
 
     {singles, _} =
       Repo.update_all(
@@ -255,18 +606,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
         prefix: @prefix
       )
 
-    bounds =
-      from(m in target,
-        join: member in "message_members",
-        on: member.message_id == m.id,
-        where: m.shape == "group" and member.active and member.generation > m.read_through,
-        group_by: m.id,
-        select: %{
-          id: m.id,
-          boundary: max(member.generation) |> filter(member.visible),
-          last: max(member.generation)
-        }
-      )
+    bounds = bounds(target, scan)
 
     query =
       from(m in "messages",
@@ -276,7 +616,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
         update: [
           set: [
             read_through: b.boundary,
-            unread: false,
+            unread: b.unread,
             updated_at: ^now,
             closed_at:
               fragment(
@@ -290,27 +630,43 @@ defmodule GroupherServer.Messaging.NotificationRead do
         ]
       )
 
-    {groups, _} = Repo.update_all(query, [], prefix: @prefix)
-    count = singles + groups
-    if count > 0, do: decrement(recipient, stream, count, now)
+    {groups, remaining} = Repo.update_all(select(query, [m], m.unread), [], prefix: @prefix)
+    changed = singles + groups
+    if ids && changed != length(ids), do: Repo.rollback(:unavailable)
+    cleared = singles + Enum.count(remaining, &(!&1))
 
-    Repo.insert_all(
-      "read_receipts",
-      [
-        %{
-          recipient_id: recipient,
-          stream: stream,
-          operation_ref: operation,
-          affected_count: count,
-          completed_at: now,
-          inserted_at: now,
-          updated_at: now
-        }
-      ],
-      prefix: @prefix
+    if changed > 0 do
+      NotificationScan.invalidate(recipient, now)
+      if cleared > 0, do: decrement(recipient, stream, cleared, now)
+    end
+
+    count = previous + changed
+
+    row = %{
+      recipient_id: recipient,
+      stream: stream,
+      operation_ref: operation,
+      affected_count: count,
+      scan_id: if(next, do: scan.id),
+      after_message_id: next,
+      completed_at: if(is_nil(next), do: now),
+      inserted_at: now,
+      updated_at: now
+    }
+
+    Repo.insert_all("read_receipts", [row],
+      prefix: @prefix,
+      conflict_target: [:recipient_id, :operation_ref],
+      on_conflict:
+        {:replace, [:affected_count, :scan_id, :after_message_id, :completed_at, :updated_at]}
     )
 
-    {:ok, count}
+    if next do
+      NotificationScan.keep_reading(scan, now)
+      {:ok, %{state: :pending, affected_count: count}}
+    else
+      {:ok, count}
+    end
   end
 
   defp decrement(recipient, stream, count, now) do
