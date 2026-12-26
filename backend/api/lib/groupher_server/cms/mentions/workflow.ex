@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
   """
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Mentions.{Persist, Projection, Query}
+  alias CMS.Mentions.{Effects, Persist, Projection, Query}
 
   def capture_article_in_transaction(public, snapshot, binding, operation_ref) do
     with {:ok, scope} <- Query.active_scope(binding),
@@ -16,27 +16,37 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
     end
   end
 
-  def capture_comment_in_transaction(comment, binding, operation_ref) do
-    with {:ok, scope} <- Query.active_scope(binding),
-         {:ok, selection} <- Projection.comment(comment, scope, operation_ref) do
-      capture_in_transaction(selection)
+  def prepare_comment_in_transaction(comment, binding, operation_ref, fields) do
+    with {:ok, scope} <- Query.active_scope(binding) do
+      Projection.comment(comment, scope, operation_ref, fields)
     end
   end
 
-  def capture_in_transaction(%{selection_key: key} = selection) do
+  def capture_comment_in_transaction(comment, binding, operation_ref, mode \\ :direct) do
+    with {:ok, scope} <- Query.active_scope(binding),
+         {:ok, selection} <- Projection.comment(comment, scope, operation_ref) do
+      capture_in_transaction(selection, mode)
+    end
+  end
+
+  def capture_in_transaction(selection, mode \\ :direct)
+
+  def capture_in_transaction(%{selection_key: key} = selection, mode) do
     with true <- Repo.in_transaction?(),
          {:ok, source} <- Query.lock_selection(key),
          {:ok, _} <- verify_selection(selection, source),
          {:ok, current} <- Query.current(key),
-         {:ok, targets} <- Query.targets(selection) do
-      Persist.sync(selection, current, targets)
+         {:ok, targets} <- Query.targets(selection),
+         {:ok, result} <- Persist.sync(selection, current, targets),
+         {:ok, notice} <- Effects.capture(selection, source, current, result.current, mode) do
+      {:ok, Map.put(result, :notice, notice)}
     else
       false -> {:error, :mention_capture_requires_transaction}
       {:error, _} = error -> error
     end
   end
 
-  def capture_in_transaction(_), do: {:error, :invalid_mention_selection}
+  def capture_in_transaction(_, _), do: {:error, :invalid_mention_selection}
 
   def retire_binding_in_transaction(instance_id)
       when is_integer(instance_id) and instance_id > 0 do
@@ -48,6 +58,14 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
   end
 
   def retire_binding_in_transaction(_), do: {:error, :unconfirmed_mention_scope}
+
+  def remove_source_in_transaction({:article, id}) do
+    if Repo.in_transaction?() do
+      Persist.remove_source(id)
+    else
+      {:error, :mention_capture_requires_transaction}
+    end
+  end
 
   def remove_in_transaction(resource) do
     if Repo.in_transaction?() do

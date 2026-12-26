@@ -17,7 +17,6 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
 
   alias GroupherServer.{Accounts, Analysis, CMS, Repo}
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias Accounts.Model.CollectFolderEntry
   alias CMS.Articles.{BindingInstances, MutationLock, Numbering}
 
@@ -66,8 +65,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          {:ok, :different_community} <- ensure_different_community(source, destination),
          {:ok, destination_binding} <- prepare_destination(article, destination),
          {:ok, binding} <- move_binding(binding, destination_binding, destination, operation_ref),
-         {:ok, _binding} <- Numbering.assign_binding_inner_id(binding),
-         {:ok, :pass} <- Revision.bump() do
+         {:ok, _binding} <- Numbering.assign_binding_inner_id(binding) do
       {:ok, article}
     else
       nil -> {:error, :article_not_found}
@@ -135,8 +133,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          existing <-
            Repo.get_by(ArticleBinding, article_id: article.id, community_id: community.id),
          {:ok, binding} <- mirror_binding(existing, article, community, operation_ref),
-         {:ok, binding} <- Numbering.assign_binding_inner_id(binding),
-         {:ok, :pass} <- maybe_bump_mirror(existing, binding) do
+         {:ok, binding} <- Numbering.assign_binding_inner_id(binding) do
       {:ok, binding}
     else
       nil -> {:error, :article_not_found}
@@ -149,16 +146,6 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
   end
 
   defp mirror_in_transaction(_, _, _), do: {:error, :invalid_article_binding}
-
-  defp maybe_bump_mirror(
-         %ArticleBinding{inner_id: inner_id},
-         %ArticleBinding{inner_id: inner_id}
-       )
-       when not is_nil(inner_id) do
-    {:ok, :pass}
-  end
-
-  defp maybe_bump_mirror(_existing, _binding), do: Revision.bump()
 
   @doc """
   Removes one ArticleBinding while preserving the published Article identity.
@@ -189,8 +176,8 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
          {:ok, {:closed, [_]}} <-
            BindingInstances.close_in_transaction([instance], operation_ref, :unbind),
-         {:ok, _deleted} <- Repo.delete(binding),
-         {:ok, :pass} <- Revision.bump() do
+         {:ok, _} <- CMS.Mentions.retire_binding_in_transaction(instance.id),
+         {:ok, _deleted} <- Repo.delete(binding) do
       {:ok, :done}
     else
       nil -> {:error, ArticleErrorCat.binding_not_found()}
@@ -302,6 +289,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
            BindingInstances.resolve_active_scopes_in_transaction([source_binding]),
          {:ok, {:closed, [_]}} <-
            BindingInstances.close_in_transaction([source], operation_ref, :move),
+         {:ok, _} <- CMS.Mentions.retire_binding_in_transaction(source.id),
          {:ok, _} <-
            delete_source_local_data(source_binding.article_id, source_binding.community_id),
          {:ok, moved_binding} <-
@@ -329,6 +317,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
            ]),
          {:ok, {:closed, [_]}} <-
            BindingInstances.close_in_transaction([source], operation_ref, :merge),
+         {:ok, _} <- CMS.Mentions.retire_binding_in_transaction(source.id),
          {:ok, _} <-
            delete_source_local_data(source_binding.article_id, source_binding.community_id),
          {:ok, :pass} <-

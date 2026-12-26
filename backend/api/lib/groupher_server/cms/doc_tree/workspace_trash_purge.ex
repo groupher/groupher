@@ -209,7 +209,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
              command_id
            ),
          {:ok, work} <- load_optional_default(article),
-         {:ok, :pass} <- CMS.ArtimentMentions.mark_deleted(%{type: :doc, article_id: article.id}),
+         {:ok, _} <- CMS.Mentions.remove_in_transaction({:article, article.id}),
          {:ok, :pass} <-
            CMS.Review.Requests.mark_content_changed_in_transaction(%{
              type: :article,

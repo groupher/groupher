@@ -13,8 +13,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   alias GroupherServer.{Accounts, AlertWall, CMS, Repo, ReviewBot}
   alias Accounts.Model.User
   alias CMS.Articles.{BindingInstances, Numbering, Publishable, WorkingCopy.Snapshotter}
-  alias CMS.Artiment.PlateJSON
-  alias CMS.ArtimentMentions
+  alias CMS.Mentions
 
   alias CMS.DocTree.Publish.{
     AlignDefault,
@@ -261,7 +260,12 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              Lifecycle.published(lifecycles[row.article.id], first_publish?, now),
            {:ok, _} <- update_article_state(row.article, current, selected.snapshot, now),
            {:ok, _} <-
-             capture_mentions(row.article, community, selected.snapshot, now, operation_ref),
+             Mentions.capture_article_in_transaction(
+               selected.public,
+               Repo.preload(selected.snapshot, :body),
+               binding,
+               operation_ref
+             ),
            {:ok, _} <-
              register_review(
                row.article,
@@ -392,21 +396,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     end
   end
 
-  defp capture_mentions(article, community, snapshot, now, operation_ref) do
-    with {:ok, ast} <- PlateJSON.decode(CMS.Articles.Body.document(snapshot).json) do
-      ArtimentMentions.update(
-        %{type: :doc, article_id: article.id},
-        %{
-          published_revision_identity: "article-snapshot:#{snapshot.id}",
-          ast: ast,
-          community_id: community.id,
-          mentioned_at: now
-        },
-        operation_ref
-      )
-    end
-  end
-
   defp remove_publications(community, ids, lifecycles, now, operation_ref, actor) do
     Enum.reduce_while(ids, {:ok, :pass}, fn id, _ ->
       binding =
@@ -420,7 +409,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                  CMS.DocTree.DefaultCopy.ensure(community, id, public.snapshot_id, actor),
                {:ok, _} <- Repo.delete(public),
                {:ok, _} <- Lifecycle.deleted(lifecycles[id], now),
-               {:ok, _} <- ArtimentMentions.hide_source(%{type: :doc, article_id: id}),
+               {:ok, _} <- Mentions.remove_source_in_transaction({:article, id}),
                {:ok, :pass} <-
                  CMS.Review.Requests.mark_content_changed_in_transaction(%{
                    type: :article,

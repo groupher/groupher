@@ -162,7 +162,7 @@ Dash 可按安装设置 URL 查询参数允许清单，默认为空。投稿凭�
 
 **提交与重试。** 一次提交对应一篇 Post 或一条 Comment。浏览器为本次投稿固定 commandId。取得投稿凭据后，服务端把每个限时上传许可绑定到该命令、作者、社区和安装，这组上传构成一个批次。确认时逐项验证 uploadRef、资产状态和上述归属，换身份拒绝认领。再以同一命令 ID 原子确认发言、来源详情、引用及标注。服务端在身份和安装范围内去重，相同 ID 与载荷返回已提交结果；载荷冲突须拒绝。响应丢失后用原 ID 查询回执或重放，成功确认后才清草稿。完成上传满 7 天后，定时任务每 15 分钟检查最多 100 条 Widget 上传。满足清理条件且不再被任何版本、评论或标注引用的资产，在同一事务软删除并写入存储删除队列。认领中的文件跳过，部分上传失败保留草稿供重试。[CMS Command](../../architecture/cms-command.md)
 
-**深链。** Community 主帖使用 /{community}/post/{postInnerId}，回复追加 #comment-{innerId}。沿用已有 hash 约定；第二阶段补普通评论分页／嵌套定位，先按权限加载指定回复再滚动。目标删除或无权时只显示仍可读的父级内容。生产返回宿主只使用安装允许的 HTTPS origin（测试 runner 仅允许上文固定的 loopback HTTP fixture）与已清理的页面 URL；约定带短期不透明定位引用，宿主重新校验安装、身份和读权后进入 viewing。引用本身不授予访问权限。[已有评论 hash 解析](../../../frontend/community/src/components/RestrictedCommentFromHash.tsx)
+**深链。** Community 主帖使用 /{community}/post/{postInnerId}，回复追加 #comment-{innerId}。沿用已有 hash 约定；第二阶段补普通评论分页／嵌套定位，先按权限加载指定回复再滚动。目标删除或无权时只显示仍可读的父级内容。生产返回宿主只使用安装允许的 HTTPS origin（测试 runner 仅允许上文固定的 loopback HTTP fixture）与已清理的页面 URL；约定带短期不透明定位引用，宿主重新校验安装、身份和读权后进入 viewing。引用本身不授予访问权限。[已有评论 hash 解析](../../../frontend/core/unit/Comments/List/useCommentDeepLink.ts)
 
 **已验证的 Community → 宿主路径。** 本地 Chrome 在 home 社区第 20 帖使用同一安装验收。公开主帖标注在 Landing 上滚动并高亮唯一目标，普通账号、未登录读者和管理员均可定位。回复中的受限标注仅管理员可见，目标已移除时，管理员在 Landing 历史浮卡中读回已上传的 2 × 1 像素截图。宿主请求标注和图片时分别验证当前读权。同源账号请求经过网关的浏览器凭据清理，跨源 Widget 请求走公开路由。
 

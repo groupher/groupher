@@ -14,7 +14,6 @@ defmodule GroupherServer.CMS.Communities.Commands.Update do
 
   alias GroupherServer.CMS
   alias CMS.Communities.{Commands.UpdateConfirmation, Persist}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.FrontDesk
   alias CMS.Dashboard.Effects
   alias CMS.Model.Community
@@ -37,7 +36,6 @@ defmodule GroupherServer.CMS.Communities.Commands.Update do
 
     change(fn canonical, operation_ref ->
       with {:ok, canonical} <- Persist.update_fields(canonical, args),
-           {:ok, :pass} <- Revision.bump(),
            {:ok, _event} <- Effects.enqueue_presentation_changed(canonical, operation_ref) do
         {:ok, canonical}
       end
@@ -63,7 +61,6 @@ defmodule GroupherServer.CMS.Communities.Commands.Update do
 
     change(fn canonical, operation_ref ->
       with {:ok, canonical} <- Persist.update_fields(canonical, args),
-           {:ok, :pass} <- Revision.bump(),
            {:ok, _event} <-
              Effects.enqueue_presentation_changed(canonical, operation_ref) do
         {:ok, canonical}

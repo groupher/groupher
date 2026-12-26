@@ -294,10 +294,13 @@ defmodule GroupherServer.CMS.Artiment.Status do
             Comment,
             nil,
             :read,
-            CommentContext.mentioned_target(thread, owner_id)
+            CommentContext.for_thread(thread, community_id: owner_id)
           )
           |> scope_query()
-          |> where([comment], comment.id in ^ids)
+          |> where(
+            [comment],
+            comment.id in ^ids and as(:gate_comment_lifecycle).state == :visible
+          )
           |> select([comment], comment.id)
           |> Repo.all()
           |> Enum.map(&Map.fetch!(keys_by_id, &1))

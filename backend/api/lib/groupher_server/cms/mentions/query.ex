@@ -30,7 +30,9 @@ defmodule GroupherServer.CMS.Mentions.Query do
              true <- Map.has_key?(nodes, focus),
              binding = cursor_binding(owner.id, direction, focus),
              {:ok, position} <- decode(binding, Keyword.get(opts, :after)) do
-          scan(query, owner, first, binding, position, [])
+          with {:ok, page} <- scan(query, owner, first, binding, position, []) do
+            {:ok, Map.put(page, :focus, Map.fetch!(nodes, focus).public)}
+          end
         else
           false -> {:error, :mention_focus_unavailable}
           {:error, _} = error -> error
@@ -43,6 +45,122 @@ defmodule GroupherServer.CMS.Mentions.Query do
   end
 
   def page(_, _, _, _), do: {:error, :invalid_mention_page}
+
+  @doc "按父资源公开编号查找有可见关系的评论，跨页按评论编号去重。"
+  def comments(community, {:article, id} = focus, opts) do
+    first = Keyword.get(opts, :first, @batch)
+
+    with true <- first in 1..@batch,
+         {:ok, owner} <- CMS.FrontDesk.community(community) do
+      Repo.transact_result(fn ->
+        with {:ok, nodes} <- Visibility.resolve(owner, [focus]),
+             true <- Map.has_key?(nodes, focus),
+             binding = cursor_binding(owner.id, :comments, focus),
+             {:ok, position} <- comment_position(binding, Keyword.get(opts, :after)) do
+          parent = {id, Map.fetch!(nodes, focus).public.inner_id}
+          comment_scan(owner, parent, first, binding, position, [])
+        else
+          false -> {:error, :mention_focus_unavailable}
+          {:error, _} = error -> error
+        end
+      end)
+    else
+      false -> {:error, :invalid_mention_page}
+      {:error, _} = error -> error
+    end
+  end
+
+  def comments(_, _, _), do: {:error, :invalid_mention_focus}
+
+  defp comment_position(_, nil), do: {:ok, 0}
+
+  defp comment_position(binding, token) do
+    with {:ok, %{cursor: cursor}} <- CursorCodec.decode(token, Map.to_list(binding)),
+         {number, ""} when number > 0 <- Integer.parse(cursor) do
+      {:ok, number}
+    else
+      _ -> {:error, :invalid_mention_cursor}
+    end
+  end
+
+  defp comment_scan(
+         owner,
+         {article_id, article_inner} = parent,
+         first,
+         binding,
+         position,
+         entries
+       ) do
+    candidates =
+      from(c in Comment,
+        as: :candidate,
+        where: c.article_id == ^article_id and c.inner_id > ^position,
+        where:
+          exists(
+            from(r in Relation,
+              where:
+                r.source_comment_id == parent_as(:candidate).id or
+                  r.target_comment_id == parent_as(:candidate).id
+            )
+          ),
+        order_by: c.inner_id,
+        limit: @batch,
+        select: {c.id, c.inner_id}
+      )
+      |> Repo.all()
+
+    with {:ok, visible} <- visible_comments(owner, candidates, article_inner) do
+      page = entries ++ visible
+
+      cond do
+        length(page) > first ->
+          selected = Enum.take(page, first)
+          last = List.last(selected)
+          cursor = Map.put(binding, :cursor, Integer.to_string(last.inner_id))
+
+          with {:ok, token} <- CursorCodec.encode(cursor) do
+            {:ok, %{entries: selected, next_cursor: token}}
+          end
+
+        length(candidates) < @batch ->
+          {:ok, %{entries: page, next_cursor: nil}}
+
+        true ->
+          {_, last} = List.last(candidates)
+          comment_scan(owner, parent, first, binding, last, page)
+      end
+    end
+  end
+
+  defp visible_comments(_, [], _), do: {:ok, []}
+
+  defp visible_comments(owner, candidates, article_inner) do
+    ids = Enum.map(candidates, &elem(&1, 0))
+
+    rows =
+      from(r in Relation,
+        where: r.source_comment_id in ^ids or r.target_comment_id in ^ids
+      )
+      |> Repo.all()
+
+    with {:ok, visible} <- Visibility.entries(owner, rows) do
+      nodes =
+        for edge <- visible,
+            node <- [edge.source, edge.target],
+            node.type == :comment,
+            into: %{} do
+          {{node.article_inner_id, node.inner_id}, node}
+        end
+
+      visible =
+        for {_, number} <- candidates,
+            node = Map.get(nodes, {article_inner, number}),
+            not is_nil(node),
+            do: node
+
+      {:ok, visible}
+    end
+  end
 
   defp focus_query(direction, {:article, id}) when is_binary(id) and byte_size(id) == 36 do
     case Ecto.UUID.cast(id) do
@@ -128,7 +246,12 @@ defmodule GroupherServer.CMS.Mentions.Query do
       |> then(&:crypto.hash(:sha256, &1))
       |> Base.url_encode64(padding: false)
 
-    %{surface: "cms:mentions", order: @order, fingerprint: fingerprint}
+    order =
+      if direction == :comments,
+        do: %{"fields" => ["inner_id"], "direction" => "asc"},
+        else: @order
+
+    %{surface: "cms:mentions", order: order, fingerprint: fingerprint}
   end
 
   defp encode(binding, row) do

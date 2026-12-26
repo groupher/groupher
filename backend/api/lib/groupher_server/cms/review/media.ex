@@ -65,12 +65,29 @@ defmodule GroupherServer.CMS.Review.Media do
   def comment_evidence(%CommentBody{project_selection: :full} = body, communities) do
     with {:ok, fields} <-
            CMS.FrontDesk.project(body, [:plain_text, :version, :body_hash, :asset_refs]),
-         images when is_list(images) <- comment_images(body.json, communities) do
-      {:ok, Map.put(Map.delete(fields, :asset_refs), :images, images)}
+         {:ok, evidence} <- comment_evidence(body, communities, fields) do
+      {:ok, evidence}
     end
   end
 
   def comment_evidence(_, _), do: {:error, CMS.ErrorCat.invalid_review_block()}
+
+  @doc "沿用已验证的评论投影，按原始路径扫描图片。"
+  def comment_evidence(
+        %CommentBody{project_selection: :full, version: version, body_hash: hash} = body,
+        communities,
+        %{version: version, body_hash: hash, plain_text: text}
+      ) do
+    case comment_images(body.json, communities) do
+      images when is_list(images) ->
+        {:ok, %{version: version, body_hash: hash, plain_text: text, images: images}}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  def comment_evidence(_, _, _), do: {:error, CMS.ErrorCat.invalid_review_block()}
 
   @doc "按 Snapshot 使用关系读取审核图片，发布和绑定保留历史状态，重审仅取 active。"
   def article_snapshot_images(snapshot_id, status \\ :active)
