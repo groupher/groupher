@@ -20,6 +20,8 @@ end
 
 ## 双向读取
 
+稳定评论引用按捕获社区核验评论及父级的公开权限。显式评论路径使用路径给出的社区。缺少捕获社区或当前绑定不可读时，稳定引用不回退到其他社区。原绑定以逻辑实例保存，其他社区解绑及重建不改变该关系。见[双绑定测试](../../../backend/api/test/groupher_server/cms/mentions_comment_scope_test.exs)。
+
 Mentions.mentions(community_slug, {:article, article_id}) 查询出边。Mentions.mentioned_by(community_slug, {:user, user_id}) 查询入边。文章和评论焦点均需当前社区的可读绑定。评论通过父资源和 inner_id 定位。返回 entries 和 next_cursor，按 first_seen_at 与边 ID 倒序，最多 20 条。续页传 after，游标绑定社区、方向与焦点。
 
 [Query](../../../backend/api/lib/groupher_server/cms/mentions/query.ex)先检查焦点，[Visibility](../../../backend/api/lib/groupher_server/cms/mentions/query/visibility.ex)逐批通过 FrontDesk 核验两端、连续实例与选版。不可披露的边不计入结果。隐藏不删除关系，恢复后重新核验。用[事务与双向读取测试](../../../backend/api/test/groupher_server/cms/mentions_mg1_test.exs)验证回滚、旧选版拒绝、绑定回迁与分页。

@@ -21,3 +21,9 @@ MIX_ENV=test mix test test/groupher_server/cms/mentions_{mg1,comment_write,mg1_p
 Repo telemetry 统计当前进程 query 事件，timer.tc 计时。组合发布 146～148 条、27.15～33.923 ms，草稿首发 112 条、22.486 ms，编辑 90 条、12.611 ms，反查 23 条、5.718 ms。均为隔离单次样本，输入与 F0 不同，不能据此判断性能变化。
 
 正式切换前还需核验审核、Doc、Ticket、评论写入口、资产同源和并发编辑。出现错误时回滚原事务，保留已提交的终局凭据。数据库回退遵循[非空保护](mentions-mg1-storage.md)。
+
+## 双绑定评论引用
+
+基线 e03e40e76。先用 X、Y 双绑定复现三项失败。Y 捕获稳定评论时错选 X，隐藏 Y 后仍返回 X，同批两个评论也错选 X。修复后在 Gate 查询中按捕获社区过滤稳定评论。显式 X 路径独立核验，X 解绑和重建后 Y 关系 ID 及原实例保持一致。
+
+独立运行 `MIX_ENV=test mix test test/groupher_server/cms/mentions_comment_scope_test.exs --seed 4`，3 项通过。单条与两条评论的目标确认均为 2 条 SQL，分别 35.678 和 21.154 ms。隔离叠加 #700 的 d0de881ff 后同组 3 项通过，仍各 2 条 SQL。统计覆盖目标确认，使用当前进程 Repo telemetry 和 timer.tc，单次样本不用于性能比较。
