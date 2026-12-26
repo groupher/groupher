@@ -294,8 +294,12 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
       )
 
     case Repo.one(query) do
-      nil -> {:error, CommentErrorCat.not_exist("comment not found")}
-      content -> {:ok, Map.put(content, :request_community_slug, nil)}
+      nil ->
+        {:error, CommentErrorCat.not_exist("comment not found")}
+
+      content ->
+        body = %{content.body | project_selection: fields}
+        {:ok, %{inner_id: content.inner_id, body: body, request_community_slug: nil}}
     end
   end
 
@@ -308,8 +312,14 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
       )
 
     case Repo.one(query) do
-      %Comment{} = comment -> {:ok, comment}
-      nil -> {:error, CommentErrorCat.not_exist("comment not found")}
+      %Comment{body: %CommentBody{} = body} = comment ->
+        {:ok, %{comment | body: %{body | project_selection: :full}}}
+
+      %Comment{} = comment ->
+        {:ok, comment}
+
+      nil ->
+        {:error, CommentErrorCat.not_exist("comment not found")}
     end
   end
 

@@ -2,7 +2,7 @@
 
 > 状态：planned
 
-原设计基于 dev 的 5ef60b9a1。实施前按[总计划](interaction-search-eventhub.md)重核版本与共享入口。本文只登记设计与待办，所有任务尚未实施。[FrontDesk Project](../feature/front-desk/roadmap/project.md) 与 [QueryBuilder](query-builder.md) 各自独立交付，可并行推进[顶层 Search](../feature/search/roadmap/search-context.md)。现状见 [FrontDesk](../feature/front-desk/README.md)和 [Search](../feature/search/README.md)。不增加旧接口适配、历史数据迁移或双写。
+原设计基于 dev 的 5ef60b9a1。实施前按[总计划](interaction-search-eventhub.md)重核版本与共享入口。本文登记任务与本地验收结果，已实施范围见各批记录。[FrontDesk Project](../feature/front-desk/roadmap/project.md) 与 [QueryBuilder](query-builder.md) 各自独立交付，可并行推进[顶层 Search](../feature/search/roadmap/search-context.md)。现状见 [FrontDesk](../feature/front-desk/README.md)和 [Search](../feature/search/README.md)。不增加旧接口适配、历史数据迁移或双写。
 
 ## 执行顺序
 
@@ -38,6 +38,53 @@ Scenarios 见[F0～5 与 MG1 同批验收](business-scenarios.md#内容关系与
 - [ ] F1.1 将[返回样例](../feature/front-desk/roadmap/project.md#f11-返回样例与版本边界)转成断言，区分各类版本和原始 JSON 证据。按[字段矩阵](../feature/front-desk/roadmap/project.md#f1-实施矩阵)将 F0 样例转为参数化测试，逐格固定输出形状、错误和选列来源，尤其是仅 HTML 的默认 version 不得读出。
 - [ ] F1.2 依赖 F1.1。明确各发布入口谁选择版本、谁加载正文、谁持有已解析结果。Article 使用选定 Snapshot，Comment 保留 version/hash。F2、F4 共用同一输入，不允许各自重新查询当前版。增加根 FrontDesk、CMS 根 Facade、CMS.FrontDesk 的 project/2 委托与字段白名单。实现文章、评论、已加载正文、BodyBag、文档 Map 与 AST 分发。按[输入与错误合同](../feature/front-desk/roadmap/project.md)建立测试。
 - [ ] F1.3 依赖 F1.2。从 [Parser](../../backend/api/lib/groupher_server/cms/artiment_mentions/parser.ex)和 [Assets.Refs](../../backend/api/lib/groupher_server/cms/assets/refs.ex)识别纯解析部分，复用唯一实现。先提供有序提及候选及正文资产候选，保留用途和原始位置。解析层禁止调用 Capture 或资源库。新建 test/groupher_server/cms/front_desk_project_test.exs。断言字段精确、非法字段整单失败、合法空值、缺绑定、损坏 JSON、越界 AST、重复引用。Telemetry 覆盖关联任务，投影本身零 SQL；普通字段零 AST 解码，多个结构字段对同一 JSON 解码一次。通过 F1 命令后开放给消费者，Search S2.2 不必等待 F2～F5。
+
+### F0～F1.3 本地验收记录
+
+MEH-03 首批实现为 `7f654f4e3`，基线为 `d311019a4`。独立 secondary 测试库完成现有迁移，本批无新增迁移。使用[原生回归](../../backend/api/test/groupher_server/cms/front_desk_project_test.exs)的 F0 样本。在两次独立 VM 内运行相同夹具，历史 VM 从 git show 加载 7 个改动模块，逐个核对编译来源和已加载模块指纹，确认旧版没有 project/2 和评论选列标记。其余业务源码与基线一致。历史 VM 只在内存编译，候选 VM 单独启动。
+
+历史 VM 加载下文 F0～F4 的既有用例，157 项通过，0 失败。候选版合并运行上述用例与新增测试，164 项通过，0 失败。单独执行 `MIX_ENV=test mix test test/groupher_server/cms/front_desk_project_test.exs`，7 项通过，含真实详情、identity、Lite、双绑定、撤权及版本 2 的局部评论选列。后端风格检查显式指定 `RAW_SQL_BASE=d311019a4 MIX_ENV=test mix lint.style`。
+
+#### 真实发布与读回
+
+输入为 756 字节 Plate JSON，两个版本均经 `CMS.Articles.create_and_publish_article/5` 创建并首次发布 Post，再按社区路径读取。基线 Snapshot 为 `b194342b-50bb-4c62-942f-50b7e42e7219`，文章 version 为 495997374。候选 Snapshot 为 `e84cea19-66de-4b94-b877-8555d06bad73`，version 为 1241892943。各次独立生成身份，逐次核对原始 JSON 与输入完全相同，Press 和索引沿用该次 Snapshot。
+
+块 p1 的 [0,0] 到 [0,7] 依次为 Bob、xx/post/12、Bob、yy/post/36、Doc、评论锚点、Ticket、外链。共 8 个候选，落库 6 条边，Bob 边计数 2，单条 mention.notify 意图仅含 Bob。两处图片分别保留位置 1 和 3。审核直接用同份原始 JSON 调用 comment_images，命中纯文本、图片和代码块三项。文章审核使用 Snapshot 资产关系。Press 核对 HTML 和 Markdown，索引核对标题、纯文本、摘要和 Snapshot。
+
+| 入口             | SQL 次数（两版） | 耗时 µs（基线 / 候选） | 调用进程内存 B（基线前后 / 候选前后） |
+| ---------------- | ---------------: | ---------------------: | ------------------------------------- |
+| 创建并发布       |              156 |        167517 / 115631 | 197072 → 178752 / 197072 → 279216     |
+| 详情读取         |               13 |          26090 / 98374 | 163584 → 427976 / 264048 → 428032     |
+| 评论审核媒体扫描 |                1 |            8439 / 8346 | 426600 → 197352 / 426600 → 197352     |
+| Press 文章投影   |                0 |            8074 / 6066 | 197128 → 88768 / 197128 → 88768       |
+| 现有搜索投影     |                1 |          14950 / 13385 | 88768 → 55504 / 88768 → 55504         |
+
+使用 Repo 查询事件按调用进程计数，夹具准备、绑定编号查询及结果核对在计时外。发布最慢为 comments 查询，基线 33.2 ms，候选 32.2 ms。详情最慢为 articles 查询，分别 2.1 和 6.3 ms。两次均为单样本，包含跟踪开销。进程内存为 `Process.info/2` 前后读数，受垃圾回收影响，未测峰值。SQL 次数一致，写入列顺序及同秒更新时间字段存在差异。
+
+用 VM 调用计数和调用进程的 Jason.decode/2 参数匹配原始 JSON，两版发布均解码 5 次。BodyBag 校验和 WorkingCopy 资产各 1 次，Publishable 校验 2 次，PlateJSON 1 次。Publication、资产同步、Parser、Capture 各执行一次，Capture.execute/3 委托 /4。发布内含一次 FrontDesk 读取。另行读取、审核、Press 和索引均未解码该正文。F1 独立样本为 650 字节，普通字段零解码，五项结构字段一次解码，已解码 AST 零解码，三种调用均零 SQL。原生回归单次结构投影 85 µs，返回值平铺大小 10536 B。
+
+#### 来源与字段
+
+| 来源                                     | 可用字段与条件                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Article identity                         | identity，绑定齐全时 locator、community、locale。缺作者或正文时拒绝请求对应字段                                     |
+| Article Lite                             | identity 字段加标题、摘要、Snapshot、文章 version、发布时间、更新时间、已加载作者和两组标签                         |
+| Article 详情                             | Lite 加完整文档格式、缩略图与结构候选。Doc 详情允许 subtitle 为空。body_hash 仅在明确提供时可用                     |
+| Comment                                  | identity、已加载作者、匹配父文章绑定时 locator。正文能力取决于 body 的选列证据                                      |
+| 完整 CommentBody                         | HTML、Markdown、纯文本、toc、摘要、hash、评论 version 和结构候选。裸结构缺少选列证据时拒绝默认 version 和 toc       |
+| 局部 CommentBody                         | 编辑读取明确标记 json/version，允许 version 和结构字段。提及读取标记 html，只允许 HTML。包装为 Comment 仍受相同限制 |
+| ArticleBody、ArticlePublicBody、文档 Map | HTML、Markdown、纯文本、toc、缩略图及结构候选。文档 Map 明确附加 digest 时可用                                      |
+| BodyBag                                  | 文档字段加已有摘要和 hash，允许空字符串与空 toc                                                                     |
+| Plate AST                                | written_references、mentions、references、links、asset_refs。空列表返回空候选，损坏输入或超限整单失败               |
+
+#### 消费入口与事务归属
+
+- [Article 发布](../../backend/api/lib/groupher_server/cms/articles/publication.ex)在命令事务内锁定文章、绑定和公开头，选定 Snapshot 后交给 Capture 与审核。WorkingCopy 资产同步由写入事务持有，发布复制引用至 Snapshot。
+- [Comment 创建与修改](../../backend/api/lib/groupher_server/cms/comments/mentions.ex)由评论命令完成 Gate 校验和写入。创建使用已插入正文，修改在事务内读回正文，保留 version、hash 和更新时间。[审核请求](../../backend/api/lib/groupher_server/cms/review/request_submission.ex)冻结原始 JSON 的媒体证据。
+- [Doc 发布](../../backend/api/lib/groupher_server/cms/doc_tree/publish/queue_release.ex)由队列发布事务选择冻结或审批通过的 Snapshot。[Ticket](../../backend/api/lib/groupher_server/cms/tickets/mentions.ex)从公开头读取 Snapshot 并保留发布时间。[Seed](../../backend/api/lib/groupher_server/cms/production_seed/privileges.ex)由导入流程持有正文并确认目标。
+- [Press](../../backend/api/lib/groupher_server/cms/press/query.ex)先经公开读取再组装输出。[索引投影](../../backend/api/lib/groupher_server/cms/search_artiments/projection/article.ex)消费已授权详情，另查统计。投影本身不持有事务或重新选版。
+
+F2 由 05 接入 MG1 并验证事务回滚，F3 迁移 Press，F4 对照审核与资产差集，F5 复跑组合路径。上述入口仍按原有调用链运行。当前未覆盖草稿与公开版差异的同源发布对照、完整拒绝路径 SQL、并发发布和生产验收。
 
 ### F2 · Mentions 当前关系（与 MG1 同批）
 

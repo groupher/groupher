@@ -2,7 +2,17 @@
 
 > 状态：current
 
-规划中（尚未实施） · [FrontDesk.project/2 设计](roadmap/project.md) · [跨模块任务与验收](../../migrations/frontdesk-project-search.md)
+F1 本地实施 · [FrontDesk.project/2 合同](roadmap/project.md) · [跨模块任务与验收](../../migrations/frontdesk-project-search.md)
+
+### 已选版本的字段投影
+
+调用方先通过领域读取取得授权数据，再调用 `FrontDesk.project(article, [:identity, :locator, :plain_text])`。CMS 内部直接用 `CMS.FrontDesk.project/2`。成功仅返回请求字段。字段不支持、未加载或输入损坏时整单失败，错误详情包含字段与原因。投影不发起查询。
+
+Article 详情沿用读取时选定的 Snapshot 和社区绑定。Lite 仅开放摘要字段，Doc 详情允许空 subtitle。Comment 的读取构造处标记正文选列，只有明确选取版本才能读取 version。裸局部 Struct 的默认 version 和 toc 不作为选列证据。评论定位要求已加载且匹配的父文章绑定。
+
+发布操作由正文所属领域持有选定正文及原始 JSON。Article 使用选定 Snapshot，Comment 使用本次 version 和 body_hash。后续接入方应在操作内共享一次投影结果，审核仍保留原始 JSON。跨事务重新选版。
+
+[投影实现](../../../backend/api/lib/groupher_server/cms/front_desk/project.ex) · [评论选列](../../../backend/api/lib/groupher_server/cms/front_desk/comment.ex) · [回归样例](../../../backend/api/test/groupher_server/cms/front_desk_project_test.exs)
 
 资源引用由根 FrontDesk 委托领域读取；修改 Article 或 Comment 的返回形状时，同时检查单项、批量和读取模式。 [根入口](../../../backend/api/lib/groupher_server/front_desk.ex) · [Article 读取](../../../backend/api/lib/groupher_server/cms/front_desk/article.ex) · [CMS 读取测试](../../../backend/api/test/groupher_server/cms/front_desk_test.exs)
 

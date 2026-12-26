@@ -16,6 +16,9 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "从已授权的选定版本提取指定字段。"
+  defdelegate project(source, fields), to: __MODULE__.FrontDesk
+
   @doc "读取 Analysis 尚未交接或入账的最早互动时间查询。"
   defdelegate interaction_analysis_pending_query(article_id, type, emotion),
     to: GroupherServer.CMS.Outbox.InteractionQueue,

@@ -2,7 +2,7 @@
 
 > [CMS.Mentions](../../article/roadmap/mentions.md)消费有序候选。资源和评论定位统一走 FrontDesk 与 Gate，图不授予额外访问权。
 
-> 状态：planned
+> F0～F1.3 本地实施。F2～F5 按迁移计划接入。
 
 [当前 FrontDesk 合同](../README.md) · [迁移任务 F0–F5](../../../migrations/frontdesk-project-search.md) · [Search 消费方式](../../search/roadmap/search-context.md)
 
@@ -30,7 +30,7 @@ CMS 内部调用方 --------------------------------> CMS.FrontDesk.project
 根入口按已有 Struct 和明确的正文形状做模式匹配，按字段白名单取值。直接复用 Publisher 已生成的格式，只有结构字段才遍历节点。新增来源先补真实样例与匹配分支，无需资源注册表。CMS 内部不绕回根 FrontDesk。领域内将纯解析叶子与 Capture、Repo、Outbox 分开，避免 Project 与业务流程循环调用。仅公开 project/2，不新增 extract、from_rich 或顶层 Projection。已有稳定读取 view 继续承担精简选列。
 
 ```elixir
-# 拟议合同。fields 始终为非空原子列表，即使只取一个字段也返回 Map。
+# 字段合同。fields 始终为非空原子列表，即使只取一个字段也返回 Map。
 FrontDesk.project(article, [:title, :locator, :plain_text])
 FrontDesk.project(comment.body, [:digest])
 FrontDesk.project(body_bag, [:markdown, :toc])
@@ -72,6 +72,12 @@ source + fields
                     v                           v
                Mentions 解析目标             Assets / Review 核验
 ```
+
+### MG0 原始证据
+
+[回归样例](../../../../backend/api/test/groupher_server/cms/front_desk_project_test.exs)的 V1 使用零基路径。块 p1 内依次出现 Bob、xx/post/12、Bob、yy/post/36、Doc、评论锚点、Ticket、普通用户 URL。两个 Bob 分别在 [0,0] 和 [0,2]。V2 只保留 p2 的 [0,1]，重新读取保留位置。清空后再建可重用位置。连续实例、首次合法公开及社区归属由下游结合事务事实确认。
+
+written_references 保留完整顺序。mentions 取内联节点，references 取内部候选，links 取链接节点。普通用户 URL 仅进入链接和完整候选。asset_refs 记录正文节点路径与用途，重复图片保留两处。文本和代码中的资产路径仍由审核扫描原始 JSON。
 
 ## 身份和读取
 
