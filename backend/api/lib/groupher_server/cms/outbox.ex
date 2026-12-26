@@ -177,8 +177,6 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp claim(event_id, lock_ref) do
-    now = DateTime.utc_now(:second)
-
     Repo.transaction(fn ->
       case Repo.one(from(event in Event, where: event.id == ^event_id, lock: "FOR UPDATE")) do
         nil ->
@@ -194,14 +192,24 @@ defmodule GroupherServer.CMS.Outbox do
           Repo.rollback(:outbox_event_failed)
 
         %Event{status: :running} = event ->
-          if lease_expired?(event, now) do
-            {:ok, claim_row(event, lock_ref, now)}
-          else
-            {:busy, remaining_lease(event, now)}
+          now = DateTime.utc_now(:second)
+
+          cond do
+            not lease_expired?(event, now) ->
+              {:busy, remaining_lease(event, now)}
+
+            event.event == "press.config_invalidation" ->
+              case freeze_press(event.id, event.locked_by, :press_outcome_unknown) do
+                {:ok, :pass} -> {:ok, :done}
+                error -> error
+              end
+
+            true ->
+              {:ok, claim_row(event, lock_ref, now)}
           end
 
         %Event{} = event ->
-          {:ok, claim_row(event, lock_ref, now)}
+          {:ok, claim_row(event, lock_ref, DateTime.utc_now(:second))}
       end
     end)
     |> case do
@@ -256,6 +264,14 @@ defmodule GroupherServer.CMS.Outbox do
     end
   end
 
+  defp action_failure(event_id, lock_ref, reason, _, _)
+       when reason in [:press_outcome_unknown, :press_target_changed] do
+    case freeze_press(event_id, lock_ref, reason) do
+      {:ok, :pass} -> {:error, CMS.ErrorCat.outbox_delivery_exhausted()}
+      error -> error
+    end
+  end
+
   defp action_failure(event_id, lock_ref, reason, :retry, original_error) do
     case fail(event_id, lock_ref, reason) do
       {:ok, :pass} -> original_error
@@ -278,6 +294,30 @@ defmodule GroupherServer.CMS.Outbox do
       end
 
     action_failure(event_id, lock_ref, reason, mode, original_error)
+  end
+
+  defp freeze_press(event_id, lock_ref, reason) do
+    now = DateTime.utc_now(:second)
+
+    query =
+      from(event in Event,
+        where:
+          event.id == ^event_id and event.status == :running and
+            event.locked_by == ^lock_ref and event.event == "press.config_invalidation"
+      )
+
+    {updated, _} =
+      Repo.update_all(query,
+        set: [
+          status: :failed,
+          last_error_code: error_code(reason),
+          last_error_at: now,
+          updated_at: now
+        ],
+        inc: [failure_generation: 1]
+      )
+
+    if updated == 1, do: {:ok, :pass}, else: {:error, :stale_lock}
   end
 
   defp complete(event_id, lock_ref) do
@@ -550,7 +590,8 @@ defmodule GroupherServer.CMS.Outbox do
     GroupherServer.CMS.DocTree.Publication.Effects.payload_projection(event, data)
   end
 
-  defp payload_projection(event, data) when event in ["press.cache_invalidation"] do
+  defp payload_projection(event, data)
+       when event in ["press.cache_invalidation", "press.config_invalidation"] do
     GroupherServer.CMS.Press.Effects.payload_projection(event, data)
   end
 

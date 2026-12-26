@@ -82,11 +82,7 @@ defmodule GroupherServer.CMS.Press.Commands.UpdateConfig do
        }}
     end)
 
-    present(fn confirmation ->
-      with {:ok, _effect} <- Effects.ensure_invalidation(community, command_id) do
-        present_result(confirmation)
-      end
-    end)
+    present(&present_result/1)
   end
 
   defp present_result(%Confirmation{data: %{"community" => community}}) do
