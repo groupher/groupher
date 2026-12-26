@@ -56,8 +56,9 @@ defmodule GroupherServer.Search.Query do
 
   @doc "编码规范化定义，固定对象键顺序。"
   def encode(query) do
-    with {:ok, query} <- decode(query) do
-      query |> definition() |> ordered() |> Jason.encode()
+    with {:ok, query} <- decode(query),
+         {:ok, json} <- query |> definition() |> ordered() |> Jason.encode() do
+      if byte_size(json) <= @max_bytes, do: {:ok, json}, else: {:error, :budget_exceeded}
     end
   end
 

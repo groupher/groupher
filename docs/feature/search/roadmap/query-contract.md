@@ -12,7 +12,7 @@ S0.2 与 Q1 对接使用 `Expression.validate(tree, fields, limits)`。根深度
 
 [Query](../../../../backend/api/lib/groupher_server/search/query.ex) 限制 JSON 32 KiB、来源 8 个、社区 64 个、排序 4 项。每个分支最多 8 层、32 个叶子、单个 in 32 项。关键词和单个文本值各限 256 字节。排序项使用 `{"field":"relevance","direction":"desc"}`。解码检查形状及预算，执行时再用领域字段表绑定枚举、身份和时间，逐分支验证能力。对象键重复拒绝，集合去重排序，保留逻辑树和分组顺序。
 
-[Ctx](../../../../backend/api/lib/groupher_server/search/ctx.ex) 默认执行时限 2000 毫秒，每组建议最多 15 条，索引每组最多确认 500 个候选。调用方在执行前设置可信入口、用途、身份和授权社区。执行前后及每轮补取检查时限，领域和引擎须自行按剩余时间限制阻塞调用。上述数值用于 S0 夹具，实际负载预算待 B4 核对。
+[Ctx](../../../../backend/api/lib/groupher_server/search/ctx.ex) 在入口按[集中配置](../../../../backend/api/config/config.exs)计算单次请求的截止时间，默认 2000 毫秒。若调用方已有更早期限则沿用。每组建议最多 15 条，索引每组最多确认 500 个候选。执行前后及每轮补取检查截止时间，数据库超时由 Repo 配置管理。实际负载预算待 B4 核对。
 
 ## 唯一保存形状
 

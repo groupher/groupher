@@ -19,7 +19,7 @@ defmodule GroupherServer.Search.Execution do
 
   @doc "单来源执行，直接路径透传 nil，索引路径独立校验 Cursor。"
   def run(input, %Ctx{} = ctx, pagi) do
-    ctx = start(ctx)
+    ctx = Ctx.start(ctx)
 
     with {:ok, query} <- Query.decode(input),
          {:ok, [plan]} <- Plan.build(query, ctx, :run),
@@ -51,7 +51,7 @@ defmodule GroupherServer.Search.Execution do
 
   @doc "只有所有分支通过校验才执行。保留来源顺序及空组。"
   def suggest(input, %Ctx{} = ctx) do
-    ctx = start(ctx)
+    ctx = Ctx.start(ctx)
 
     with {:ok, query} <- Query.decode(input),
          {:ok, plans} <- Plan.build(query, ctx, :suggest) do
@@ -59,14 +59,6 @@ defmodule GroupherServer.Search.Execution do
     else
       {:error, reason} -> denied(input, ctx, reason)
     end
-  end
-
-  defp start(ctx) do
-    %{
-      ctx
-      | anchor: DateTime.utc_now(),
-        deadline: System.monotonic_time(:millisecond) + ctx.timeout_ms
-    }
   end
 
   defp ready(ctx) do

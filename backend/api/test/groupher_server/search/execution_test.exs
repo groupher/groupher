@@ -276,6 +276,41 @@ defmodule GroupherServer.Search.ExecutionTest do
     assert {:error, :invalid_query} = Search.decode(~s({"version":1,"version":1,"sources":[]}))
   end
 
+  test "保存定义按实际编码字节拒绝超限，成功值必须可重新解码" do
+    sources =
+      for id <- 1..8 do
+        prefix = leaf("title_prefix", String.duplicate("x", 256), "prefix")
+        %{"resource" => "source#{id}", "filter" => %{"and" => List.duplicate(prefix, 32)}}
+      end
+
+    oversized = %{"version" => 1, "sources" => sources}
+    assert byte_size(Jason.encode!(oversized)) > 76 * 1024
+    assert {:ok, decoded} = Search.decode(oversized)
+    assert {:error, :budget_exceeded} = Search.encode(oversized)
+    assert {:error, :budget_exceeded} = Search.encode(decoded)
+
+    base = %{oversized | "sources" => Enum.take(sources, 4)}
+    base = update_in(base, ["sources", Access.at(3), "filter", "and"], &Enum.take(&1, 10))
+    assert {:ok, json} = Search.encode(base)
+    padding = 32_768 - byte_size(json)
+    assert padding in 1..256
+
+    for extra <- [-1, 0, 1] do
+      input = Map.put(base, "text", String.duplicate("x", padding + extra))
+      assert {:ok, query} = Search.decode(input)
+
+      for value <- [input, query] do
+        if extra == 1 do
+          assert {:error, :budget_exceeded} = Search.encode(value)
+        else
+          assert {:ok, encoded} = Search.encode(value)
+          assert byte_size(encoded) == 32_768 + extra
+          assert {:ok, ^query} = Search.decode(encoded)
+        end
+      end
+    end
+  end
+
   test "原始预算、空词、未知条件与外部候选均整单拒绝", %{ctx: ctx} do
     input = query(["artiment"])
 
@@ -442,7 +477,7 @@ defmodule GroupherServer.Search.ExecutionTest do
              Search.suggest(input, ctx)
 
     assert {:ok, [%{error: :budget_exceeded}, %{error: :budget_exceeded}]} =
-             Search.suggest(input, %{ctx | timeout_ms: 0})
+             Search.suggest(input, %{ctx | deadline: System.monotonic_time(:millisecond)})
 
     Process.put(:engine, :ok)
     Process.put(:rows, [])
