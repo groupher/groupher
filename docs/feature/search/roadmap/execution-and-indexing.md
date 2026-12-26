@@ -104,7 +104,11 @@ S2.1 按 article_revision、binding_revision、resource_revision 逐维比较，
 
 Doc 的 Gate 读取同时依赖公开树与正文。CMS 批量核对已发布 Doc 的公开头、正文与快照归属，缺失或错版使整批失败，避免误撤回文章和同范围评论。只在校验通过且 Gate 真实拒绝时撤回。
 
-当前逻辑实例映射与三维修订由[独立夹具](../../../../backend/api/test/groupher_server/cms/search_artiments/documents_test.exs)提供。正式接入须由 CMS 权威来源证明该映射及修订，锁定重验后才允许持久写入。旧实例终止、历史键合并和范围变更的事务接管留在 S2.3。
+S2.3 隔离验证新增 [CMS 修订存储](../../../../backend/api/priv/repo/migrations/20261226011300_create_search_revisions.exs)。文章、绑定实例、评论各自持有修订头和不可变步骤。创建与发布必须核对原操作的 ArticleEvent 和最终选版。命令持有来源锁后，在最终状态调用 [Revisions.record_in_transaction/2](../../../../backend/api/lib/groupher_server/cms/search_artiments/revisions.ex)，每个目标只推进一次。相同操作及证据可重放，冲突由外层事务整体回滚。文章和范围开闭独占父头，纯评论共享父头，随后按目标类型和规范文本键锁子项。
+
+每次绑定开闭推进父文 scope_epoch。关闭时固化原父修订及关闭边界。[RevisionHistory](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_history.ex) 以原实例及关闭步骤校验终局，批量读取关闭前的评论修订。迁回分配新实例，晚到评论不能进入旧范围。无键、缺证、错绑、跨父和重复键整批拒绝。历史身份不授权当前读取。
+
+[RevisionProjection](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_projection.ex) 仅供已准入来源事务使用。批量重验活动实例，调用 CMS.documents，再对照修订步骤及选版。确认时重取整批，旧内容或旧版本拒绝写入。已关闭范围只按历史凭据写终局。[隔离用例](../../../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)显式组合来源接口，验证重建拒写、原事务回滚及旧实例保护。现役刷新保留，正式接线、规则域和社区模块变化、历史枚举、领取重验及后台批次仍待 E5、E6 联验。
 
 单键增量任务携带键与修订，按权威来源生成当前内容或明确删除。失败不能推断为删除。写入原子比较修订，重复幂等，旧写不得覆盖新内容或复活删除项。只重试未确认项。
 
