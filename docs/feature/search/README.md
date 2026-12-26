@@ -63,3 +63,18 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 此切片不登记默认生产监听器。正式事务接线、范围批次、公平调度、超时恢复和来源覆盖仍需按[跨计划依赖表](../../migrations/interaction-search-eventhub.md)验收。S4.2、E7.3 冲突索引写权和 B4 保留联合切换门槛。
 
 活动修订接收先取 CMS 来源锁，再尝试共享索引状态锁；离线重建独占索引状态，按停写约定校验来源，不获取逐资源事务锁。隔离用例用实际 SQL 核对接收锁序，并确认已被替代的修订不写索引。
+
+## M1 Post 直接匹配
+
+[`Search.match/3` 和 `Search.match_many/3`](../../../backend/api/lib/groupher_server/search/match.ex)对一个明确的公开 Post 匹配。资源引用包含 `type: :article`、`thread: :post`、`article_id`、`community_ref`、逻辑 `scope_ref` 和期望的 `snapshot_id`。调用方使用可信 `%Search.Ctx{entry: :match, purpose: :subscription_match, communities: [community_ref]}`，绑定真实收件人 `actor` 和业务触发的 UTC `anchor`。批量最多 32 条，每项为 `%{key: key, query: query}`，也可提供各自可信的 `actor`、`anchor`。结果按唯一候选键返回；非法条件不连带其他条目。
+
+| 当前直接字段     | 权威输入与复核凭据                                                      |
+| ---------------- | ----------------------------------------------------------------------- |
+| `type`、`thread` | 限定文章类型与 Post 线程，绑定完整资源键                                |
+| `title`          | 当前公开快照，与结构检索共用标题谓词；凭据记录实际快照 ID               |
+| `state`          | 当前 Article Lifecycle 状态、版本；独立于正文                           |
+| `tag`            | 当前逻辑绑定下的权威标签关联和 slug；凭据记录排序后输入摘要，独立于正文 |
+
+全文、排序、未开放字段（包括票数）和跨社区条件均拒绝。CMS 在一个 SQL 快照中执行当前 Gate、核对绑定和模块，并评估显式条件；同收件人和锚点共享读取。命中与失配均带实际输入、候选键、条件摘要、收件人和锚点；已确认的历史公开快照返回 `superseded`，无法核实的目标快照返回 `not_ready`，无权目标不返回凭据。
+
+[原生反例](../../../backend/api/test/groupher_server/search/match_direct_test.exs)覆盖同键结果、标签与状态单独变化、旧快照和未知版本、换绑和撤权。凭据只说明该次读取的匹配与授权；即使首尾同样命中，期间也可能撤下后重新加回标签。端点一致不能证明持续匹配或持续授权。09 话题订阅仍需按[匹配合同](roadmap/query-contract.md#单资源匹配)验证正式变化来源、触发覆盖和重试交接。索引条件等待 S4.2 接管证据，本切片不接入 Subs 运行时。
