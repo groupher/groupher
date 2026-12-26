@@ -144,6 +144,9 @@ defmodule GroupherServer.CMS.Outbox do
   transient. A failed terminal-state write is returned as its persistence or
   stale-lease error, never as successful exhaustion.
 
+  A raised exception during Press configuration delivery preserves the claim:
+  the next execution can freeze an expired lease without sending again.
+
   ## Examples
 
       CMS.Outbox.execute(event_id, fn event -> {:ok, event.id} end, on_error: :classify)
@@ -241,13 +244,17 @@ defmodule GroupherServer.CMS.Outbox do
     end
   rescue
     exception ->
-      action_failure(
-        event.id,
-        lock_ref,
-        {:exception, exception.__struct__},
-        on_error,
+      if event.event == "press.config_invalidation" do
         {:error, exception}
-      )
+      else
+        action_failure(
+          event.id,
+          lock_ref,
+          {:exception, exception.__struct__},
+          on_error,
+          {:error, exception}
+        )
+      end
   end
 
   defp action_failure(

@@ -75,9 +75,17 @@ defmodule GroupherServer.CMS.Press.Invalidation do
          {:ok, :pass} <- accept_response(response) do
       {:ok, :pass}
     else
-      false -> {:error, :press_target_changed}
-      {:error, %ErrorCat.Error{}} -> {:error, :press_invalidation_auth_failed}
-      {:error, _} -> {:error, :press_outcome_unknown}
+      false ->
+        {:error, :press_target_changed}
+
+      {:error, %ErrorCat.Error{}} ->
+        {:error, :press_invalidation_auth_failed}
+
+      {:error, {:press_invalidation_http_status, status}} when status in [401, 403] ->
+        {:error, :press_invalidation_auth_failed}
+
+      {:error, _} ->
+        {:error, :press_outcome_unknown}
     end
   end
 
