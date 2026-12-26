@@ -11,6 +11,8 @@
 
 按 [MG0 独立样例与事务入口矩阵](mentions-mg0.md)核对候选和身份。F2 / MG1 沿用同一份矩阵补齐写入及清理路径。
 
+[MG1 存储与选版投影](evidence/mentions-mg1-storage.md)记录独立迁移和夹具验证。当前关系接入与授权读口仍待联验。
+
 ## 直接提及与后续联验
 
 Scenarios 见[MG0～3 首次接入与直接提醒联验](business-scenarios.md#内容关系与直接提醒)、[后续订阅与渠道复跑](business-scenarios.md#订阅与渠道)。
