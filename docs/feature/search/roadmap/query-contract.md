@@ -8,7 +8,11 @@
 
 每个 source.filter 解码为 [Helper.QueryBuilder](../../../migrations/query-builder.md) 的纯数据树。Search 负责 JSON 版本、资源与动态能力校验、变量绑定、时间锚点和预算。操作符语义以 QueryBuilder 为准，领域 SQL 编译器和外部引擎用同一组反例验证。普通列表可以直接构造内部树，不依赖 Search。
 
-S0.2 与 Q1 对接使用 `Expression.validate(tree, fields, limits)`。根深度为 1，每层逻辑节点下的子树加一，重复叶子分别计数。Search 在去重前检查 in 成员数，按原始 UTF-8 字节核对文本长度。Q1 在内部树复核 max_depth、max_leaves、max_in_values、max_text_bytes。非法表达式映射为 invalid_filter，超限返回 budget_exceeded，匿名 me 单独返回 identity_required。入口总量、来源数、时限及默认值在完整 S0.2 验收时确定。
+S0.2 与 Q1 对接使用 `Expression.validate(tree, fields, limits)`。根深度为 1，每层逻辑节点下的子树加一，重复叶子分别计数。Search 在去重前检查 in 成员数，按原始 UTF-8 字节核对文本长度。Q1 在内部树复核 max_depth、max_leaves、max_in_values、max_text_bytes。非法表达式映射为 invalid_filter，超限返回 budget_exceeded，匿名 me 单独返回 identity_required。
+
+[Query](../../../../backend/api/lib/groupher_server/search/query.ex) 限制 JSON 32 KiB、来源 8 个、社区 64 个、排序 4 项。每个分支最多 8 层、32 个叶子、单个 in 32 项。关键词和单个文本值各限 256 字节。排序项使用 `{"field":"relevance","direction":"desc"}`。解码检查形状及预算，执行时再用领域字段表绑定枚举、身份和时间，逐分支验证能力。对象键重复拒绝，集合去重排序，保留逻辑树和分组顺序。
+
+[Ctx](../../../../backend/api/lib/groupher_server/search/ctx.ex) 默认执行时限 2000 毫秒，每组建议最多 15 条，索引每组最多确认 500 个候选。调用方在执行前设置可信入口、用途、身份和授权社区。执行前后及每轮补取检查时限，领域和引擎须自行按剩余时间限制阻塞调用。上述数值用于 S0 夹具，实际负载预算待 B4 核对。
 
 ## 唯一保存形状
 

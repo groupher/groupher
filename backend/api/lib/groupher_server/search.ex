@@ -5,7 +5,25 @@ defmodule GroupherServer.Search do
       产品入口 -> Search.prepare_pagination -> Pagi -> 领域查询或索引候选
   """
 
-  alias __MODULE__.Pagination
+  alias __MODULE__.{Execution, Pagination, Query, Registry}
+
+  @doc "启动时校验领域声明，构造可信上下文使用的注册表。"
+  defdelegate registry(providers), to: Registry, as: :build
+
+  @doc "载入版本化查询定义。"
+  defdelegate decode(input), to: Query
+
+  @doc "只保存规范化定义。"
+  defdelegate encode(query), to: Query
+
+  @doc "发现当前身份允许的资源和组合。"
+  defdelegate capabilities(ctx), to: Execution
+
+  @doc "执行单来源检索。"
+  defdelegate run(query, ctx, pagi), to: Execution
+
+  @doc "执行多来源建议。"
+  defdelegate suggest(query, ctx), to: Execution
 
   @doc "按可信入口解析分页输入，索引全文在读取候选前完成 Cursor 校验。"
   defdelegate prepare_pagination(entry, input), to: Pagination, as: :prepare
