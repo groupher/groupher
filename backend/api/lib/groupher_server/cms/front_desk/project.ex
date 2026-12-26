@@ -102,6 +102,11 @@ defmodule GroupherServer.CMS.FrontDesk.Project do
   defp validate_selection(_, fields), do: {:ok, fields}
 
   defp unselected?(:full, _), do: false
+
+  defp unselected?(:search, field) do
+    field not in [:identity, :version, :body_hash, :plain_text]
+  end
+
   defp unselected?([:html], field), do: field in @comment_body and field != :html
   defp unselected?([:json, :version], field), do: field in (@formats ++ [:digest, :body_hash])
   defp unselected?(_, field), do: field in [:version, :toc]
