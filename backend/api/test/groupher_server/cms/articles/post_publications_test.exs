@@ -4,10 +4,10 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationsTest do
   import Ecto.Query
   import GroupherServer.Support.Factory
 
-  alias GroupherServer.{CMS, Repo, Subs}
+  alias GroupherServer.{CMS, Repo, Subs, Support}
   alias CMS.Articles.{BindingPersist, BindingTrashPersist, MutationLock, PostPublications}
   alias CMS.Model.{Article, ArticleBinding, ArticleEvent, PostPublication}
-  alias GroupherServer.Support.Factory.Articles, as: ArticleFixtures
+  alias Support.Factory.Articles, as: ArticleFixtures
   alias Subs.Model.RuleDomain
 
   setup do
