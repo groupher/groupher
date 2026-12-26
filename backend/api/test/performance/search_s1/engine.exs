@@ -91,7 +91,10 @@ defmodule SearchS1.Engine do
   end
 
   @doc "对隔离文档直接运行同一个 S1 排名查询，不做领域回读。"
-  def fetch_index(text, communities, size) do
+  def fetch_index(text, communities, size), do: fetch_index(text, communities, nil, size)
+
+  @doc "沿同一完整排序键续取隔离文档。"
+  def fetch_index(text, communities, after_key, size) do
     base =
       from(d in Document,
         where: d.state == :active and d.community_ref in ^communities,
@@ -106,10 +109,10 @@ defmodule SearchS1.Engine do
         }
       )
 
-    fetch_ranked(base, normalize(text), nil, size)
+    fetch_ranked(base, normalize(text), after_key, size, :canonical)
   end
 
-  defp fetch_ranked(base, text, after_key, size) do
+  defp fetch_ranked(base, text, after_key, size, key_order \\ :legacy) do
     base = from(d in subquery(base))
     matched = Enum.reduce(String.split(text), base, &match_word/2)
 
@@ -134,18 +137,24 @@ defmodule SearchS1.Engine do
 
     query =
       from(d in subquery(ranked),
-        order_by: [
-          desc: d.score,
-          asc: d.type,
-          asc: d.thread,
-          asc: d.resource_id,
-          asc: d.binding_id
-        ],
+        order_by: [desc: d.score, asc: d.type, asc: d.thread],
         limit: ^size,
         select: {d.score, d.type, d.thread, d.resource_id, d.binding_id, d.revision}
       )
 
-    query |> after_position(after_key) |> Repo.all()
+    query |> order_keys(key_order) |> after_position(after_key, key_order) |> Repo.all()
+  end
+
+  defp order_keys(query, :legacy) do
+    order_by(query, [d], asc: d.resource_id, asc: d.binding_id)
+  end
+
+  defp order_keys(query, :canonical) do
+    order_by(query, [d],
+      asc: fragment("CASE WHEN ? = 'comment' THEN ?::bigint ELSE 0 END", d.type, d.resource_id),
+      asc: fragment("? COLLATE \"C\"", d.resource_id),
+      asc: d.binding_id
+    )
   end
 
   defp match_word(word, query) do
@@ -165,9 +174,34 @@ defmodule SearchS1.Engine do
     end
   end
 
-  defp after_position(query, nil), do: query
+  defp after_position(query, nil, _), do: query
 
-  defp after_position(query, {score, type, thread, id, binding, _}) do
+  defp after_position(query, {score, type, thread, id, binding, _}, :canonical) do
+    numeric_id = if type == :comment, do: String.to_integer(id), else: 0
+
+    where(
+      query,
+      [d],
+      d.score < ^score or
+        (d.score == ^score and
+           fragment(
+             "ROW(?, ?, CASE WHEN ? = 'comment' THEN ?::bigint ELSE 0 END, ? COLLATE \"C\", ?) > ROW(?, ?, ?::bigint, ? COLLATE \"C\", ?)",
+             d.type,
+             d.thread,
+             d.type,
+             d.resource_id,
+             d.resource_id,
+             d.binding_id,
+             type(^type, d.type),
+             type(^thread, d.thread),
+             ^numeric_id,
+             type(^id, :string),
+             type(^binding, d.binding_id)
+           ))
+    )
+  end
+
+  defp after_position(query, {score, type, thread, id, binding, _}, :legacy) do
     where(
       query,
       [d],
