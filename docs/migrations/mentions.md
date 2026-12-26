@@ -11,7 +11,9 @@
 
 按 [MG0 独立样例与事务入口矩阵](mentions-mg0.md)核对候选和身份。F2 / MG1 沿用同一份矩阵补齐写入及清理路径。
 
-[MG1 存储与选版投影](evidence/mentions-mg1-storage.md)记录独立迁移和夹具验证。当前关系接入与授权读口仍待联验。
+[MG1 存储与选版投影](evidence/mentions-mg1-storage.md)记录独立迁移和夹具验证。[事务与双向查询验收](evidence/mentions-mg1-workflow.md)覆盖已选正文、事实替身、回滚和授权读口。正式写入口切换等待连续实例接线。
+
+[MG2 单跳与权限验收](evidence/mentions-mg2-query.md)覆盖 CMS 查询与普通评论深链。GraphQL、缓存及 UI 仍待接入。
 
 ## 直接提及与后续联验
 

@@ -300,9 +300,9 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
     end)
   end
 
-  defp internal_mention_cache(mentions, _source_community_id) do
+  defp internal_mention_cache(mentions, source_community_id) do
     candidates = Enum.filter(mentions, &Map.get(&1, :internal_mention_candidate?))
-    comments = CommentMentions.load(candidates)
+    comments = CommentMentions.load(candidates, source_community_id)
     ticket_candidates = Enum.filter(candidates, &(&1.type == :ticket))
 
     ticket_locators =
