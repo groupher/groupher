@@ -105,6 +105,9 @@ jobs:
           SCENARIO_BS2: ${{ !inputs.ssr_only && '1' || '0' }}
           SCENARIO_BS3: ${{ !inputs.ssr_only && '1' || '0' }}
           SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Bun test otherwise defaults NODE_ENV to test. The live services and
+          # the read-only Seed database probe both use the disposable dev target.
+          NODE_ENV: development
           SCENARIO_SSR_REPEAT_WARM: ${{ inputs.ssr_only && '1' || '0' }}
         run: |
           set -euo pipefail

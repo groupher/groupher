@@ -8,12 +8,18 @@ defmodule PostUpvoteAudit do
 
   def run([article, slug, phase]) when phase in ["vote", "undo"] do
     mark(:validate_target)
-    true = System.get_env("RUNNER_ENVIRONMENT") == "github-hosted"
-    true = System.get_env("GITHUB_JOB") == "scenarios"
-    true = System.get_env("CI") == "true"
-    true = slug == System.fetch_env!("SCENARIO_SEED_RUN")
-    {:ok, ^article} = Ecto.UUID.cast(article)
-    {:ok, :pass} = Target.check_environment(Mix.env(), System.get_env(), Repo.config())
+
+    unless System.get_env("RUNNER_ENVIRONMENT") == "github-hosted" and
+             System.get_env("GITHUB_JOB") == "scenarios" and System.get_env("CI") == "true",
+           do: fail(:runner_identity)
+
+    unless slug == System.get_env("SCENARIO_SEED_RUN") and
+             Ecto.UUID.cast(article) == {:ok, article},
+           do: fail(:fixture_identity)
+
+    unless Target.check_environment(Mix.env(), System.get_env(), Repo.config()) == {:ok, :pass},
+      do: fail(:seed_environment)
+
     mark(:start_repo)
     {:ok, _} = Application.ensure_all_started(:ecto_sql)
     {:ok, _} = Application.ensure_all_started(:postgrex)
