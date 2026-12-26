@@ -160,7 +160,6 @@ defmodule GroupherServer.Messaging.NotificationStore do
       fact = Map.merge(fact, %{notice_id: notice.id, occurred_at: notice.occurred_at})
       if waiting?(notice.id), do: Repo.rollback(:recovery_required)
       current = interaction_member(fact)
-      if current, do: NotificationScan.invalidate(fact.recipient_id, now)
 
       stored =
         Repo.all(
@@ -185,7 +184,12 @@ defmodule GroupherServer.Messaging.NotificationStore do
       display_evidence = preserve_read_reasons(evidence, stored, history.read)
       {:ok, decision} = Attribution.decide(display_evidence, history, :visible, false)
       if decision.inbox_pending, do: Repo.rollback(:unresolved)
-      record_reasons(fact, stored, evidence, decision.confirmed, now)
+      reasons_changed = record_reasons(fact, stored, evidence, decision.confirmed, now)
+
+      if current && (reasons_changed or presentation_changed?(current, decision.display)) do
+        NotificationScan.invalidate(fact.recipient_id, now)
+      end
+
       present_interaction(fact, current, decision, now)
     end
   end
@@ -292,7 +296,14 @@ defmodule GroupherServer.Messaging.NotificationStore do
     Enum.reduce(stored, evidence, fn row, acc ->
       if row.type == "subscription" and row.confirmed do
         key = {:subscription, row.ref}
-        Map.update!(acc, key, &%{&1 | authorized: true, revoked: false, inbox: nil, email: nil})
+
+        case Map.fetch!(acc, key) do
+          %{role: :proven, authorized: true} = reason ->
+            Map.put(acc, key, %{reason | revoked: false, inbox: nil, email: nil})
+
+          _ ->
+            acc
+        end
       else
         acc
       end
@@ -364,6 +375,15 @@ defmodule GroupherServer.Messaging.NotificationStore do
         prefix: @prefix
       )
     end
+
+    rows != [] or revoked != []
+  end
+
+  defp presentation_changed?(current, nil), do: current.visible or current.shape == "group"
+
+  defp presentation_changed?(current, {shape, stream, _}) do
+    not current.visible or current.shape != to_string(shape) or
+      current.stream != to_string(stream)
   end
 
   defp present_interaction(fact, current, decision, now) do

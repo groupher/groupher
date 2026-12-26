@@ -97,14 +97,28 @@ defmodule GroupherServer.Messaging.NotificationRead do
   def checked_summary(recipient, scan_limit, authorize)
       when scan_limit in 1..500 and is_function(authorize, 1) do
     locked(recipient, fn _ ->
-      with {:ok, counts} <- summary(recipient),
+      with {:ok, revision} <- verify([], authorize),
+           checked = same_revision(authorize, revision),
+           {:ok, counts} <- summary(recipient),
            {:ok, mention} <-
-             checked_count(recipient, "mention", counts.mention, scan_limit, authorize),
+             checked_count(recipient, "mention", counts.mention, scan_limit, checked),
            {:ok, notification} <-
-             checked_count(recipient, "notification", counts.notification, scan_limit, authorize) do
+             checked_count(recipient, "notification", counts.notification, scan_limit, checked),
+           {:ok, ^revision} <- verify([], authorize) do
         {:ok, %{mention: mention, notification: notification}}
+      else
+        _ -> {:error, :unavailable}
       end
     end)
+  end
+
+  defp same_revision(authorize, revision) do
+    fn ids ->
+      case authorize.(ids) do
+        {:ok, ^revision, %MapSet{} = visible} -> {:ok, revision, visible}
+        _ -> {:error, :unavailable}
+      end
+    end
   end
 
   defp checked_count(recipient, stream, count, limit, authorize) do
@@ -126,13 +140,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
     if Repo.exists?(present, prefix: @prefix) do
       count_members(recipient, stream, limit, authorize)
     else
-      case visible_ids(authorize.([])) do
-        {:ok, %MapSet{} = ids} ->
-          if MapSet.size(ids) == 0, do: {:ok, 0}, else: {:error, :unavailable}
-
-        _ ->
-          {:error, :unavailable}
-      end
+      with {:ok, _} <- verify([], authorize), do: {:ok, 0}
     end
   end
 
@@ -156,7 +164,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
     ids = Enum.map(rows, & &1.notice_id)
 
     with true <- length(rows) <= limit,
-         {:ok, %MapSet{} = visible} <- visible_ids(authorize.(ids)) do
+         {:ok, _, %MapSet{} = visible} <- authorize.(ids) do
       count =
         rows
         |> Enum.filter(&MapSet.member?(visible, &1.notice_id))
@@ -168,12 +176,6 @@ defmodule GroupherServer.Messaging.NotificationRead do
       _ -> {:error, :unavailable}
     end
   end
-
-  defp visible_ids({:ok, revision, visible}) when is_integer(revision) and revision > 0 do
-    {:ok, visible}
-  end
-
-  defp visible_ids(result), do: result
 
   @doc "按收件人汇总两类可见未读展示数。调用方须先核实投影覆盖当前授权。"
   def summary(recipient) do

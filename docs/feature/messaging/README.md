@@ -29,7 +29,7 @@ GraphQL mailbox
 
 [事实写入](../../../backend/api/lib/groupher_server/messaging/notification_store.ex)只接受上游已确认的身份和证据。批量认领事实，独立核算理由、展示与摘要。互动完整证据经 Attribution 裁决，先撤理由保留终局，同一回复同时提及只展示一条 Mention。换流保留 Single 和阅读结果。
 
-[多依据回归](../../../backend/api/test/groupher_server/messaging/notification_attribution_test.exs)使用上游核准的原事实调用 NotificationStore.reconcile。绑定首发和编辑沿用原文章 UUID、逻辑范围实例、发生 UUID 与业务时间。直接提及和每条订阅分别引用连续提及实例与 Match。提交完整证据时已确认的站内理由可独立回落。仅邮件资格不产生站内行。未决高优先级返回 unresolved，交由待查。原 Match 终止用 withdraw_subscription，事实整体撤回用 withdraw。已读订阅保留历史，当前失权仍须隐藏。具体合同与边界见[MSG4.4a](../../migrations/evidence/messaging-msg4-4a.md)。
+[多依据回归](../../../backend/api/test/groupher_server/messaging/notification_attribution_test.exs)使用上游核准的原事实调用 NotificationStore.reconcile。绑定首发和编辑沿用原文章 UUID、逻辑范围实例、发生 UUID 与业务时间。直接提及和每条订阅分别引用连续提及实例与 Match。提交完整证据时已确认的站内理由可独立回落。仅邮件资格不产生站内行。未决高优先级返回 unresolved，交由待查。原 Match 终止用 withdraw_subscription，事实整体撤回用 withdraw。已读退订只在当前授权明确有效时保留历史，拒绝或未知均不能恢复隐藏行。具体合同与边界见[MSG4.4a](../../migrations/evidence/messaging-msg4-4a.md)。
 
 关注交接由调用方在原事务内按账户 ID 顺序锁定双方，核实 Accounts.Fans.Fact.capture 返回的 relation_ref、首次创建时间、当前关系或删除证据，再调用 `Messaging.record_follow_fact_in_transaction/2`。已知评论、首发或编辑发生但证据暂缺时，[待查](../../../backend/api/lib/groupher_server/messaging/notification_wait.ex)保留原范围和资格代次，恢复时在锁内复核，过期或代次中断转隔离。
 
@@ -37,7 +37,7 @@ GraphQL mailbox
 
 [滞后续查](../../../backend/api/lib/groupher_server/messaging/notification_scan.ex)由服务端分批验证当前权限。调用 NotificationScan.page 传入本人、分类、授权修订、页大小和单批预算，首次游标为 nil。扫描未完成时仅给续查游标。完成后按最后可见活动与展示 ID 排序，游标只含固定数量的定位字段。扫描冻结首次成员上界，新增留待刷新。授权回调在锁内返回当前修订及可见事实集合，缺证拒绝推进。
 
-[阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)先核对本人和原成员，再按所见上界推进。大组复用完整覆盖证明，受限小样本按实际事实核对。checked_summary 在当前授权下按分类验证摘要。全分类确认以操作编号防重，每批最多 500 个展示。收到 pending 时以相同操作编号继续，直到返回累计确认数。过期、撤权和其他事实变化阻止旧工作推进，已提交的部分仍有凭据。正式接管仍需联验真实授权修订、缓存、GraphQL、生成客户端和在途任务。
+[阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)先核对本人和原成员，再按所见上界推进。大组复用完整覆盖证明，受限小样本按实际事实核对。checked_summary 要求两类使用同一授权修订，返回前再次核对。等价重放保留进行中的标读，实际依据或展示变化使旧工作失效。全分类确认以操作编号防重，每批最多 500 个展示。收到 pending 时以相同操作编号继续，直到返回累计确认数。过期、撤权和其他事实变化阻止旧工作推进，已提交的部分仍有凭据。正式接管仍需联验真实授权修订、缓存、GraphQL、生成客户端和在途任务。
 
 [扫描回归](../../../backend/api/test/groupher_server/messaging/notification_scan_test.exs)和[独立连接回归](../../../backend/api/test/groupher_server/messaging/notification_race_test.exs)覆盖失效、迟到和标读。[MSG3 实测记录](../../migrations/evidence/messaging-msg3.md)说明复验方式、规模和限制。早期对照见[MSG1.3～1.5](../../migrations/evidence/messaging-msg1-3-5.md)。
 

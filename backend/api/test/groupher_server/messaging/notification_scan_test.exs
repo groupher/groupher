@@ -502,8 +502,76 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:ok, %{notification: 0}} = NotificationRead.summary(owner)
   end
 
-  defp prepare_many(event, owner) do
-    for range <- [1..100, 101..200, 201..300, 301..400, 401..500, 501..501] do
+  test "等价重放保留进行中的操作", %{event: event, owner: owner} do
+    proof = %{role: :proven, authorized: true, revoked: false, inbox: {1, 1}, email: nil}
+    reasons = %{{:reply, "r1"} => proof}
+    fact = %{event | source: {:comment, 1, :reply, 9, reasons}}
+    assert {:ok, :notification} = NotificationStore.reconcile(fact)
+    operation = prepare_many(event, owner, 500)
+    assert {:ok, :notification} = NotificationStore.reconcile(fact)
+    assert {:ok, 501} = NotificationRead.all(owner, "notification", operation, &access/1)
+    assert {:ok, 501} = NotificationRead.all(owner, "notification", operation, &access/1)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(owner)
+  end
+
+  test "补充独立依据使进行中的旧标读失效，保留已提交部分", %{event: event, owner: owner} do
+    proof = %{role: :proven, authorized: true, revoked: false, inbox: {1, 1}, email: nil}
+    reasons = %{{:reply, "r1"} => proof}
+    fact = %{event | source: {:comment, 1, :reply, 9, reasons}}
+    assert {:ok, :notification} = NotificationStore.reconcile(fact)
+    operation = prepare_many(event, owner, 500)
+    updated = Map.put(reasons, {:subscription, "s1"}, proof)
+    assert {:ok, :notification} =
+             NotificationStore.reconcile(%{fact | source: {:comment, 1, :reply, 9, updated}})
+    assert {:error, :unavailable} = NotificationRead.all(owner, "notification", operation, &access/1)
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
+    assert {:ok, 1} = NotificationRead.all(owner, "notification", Ecto.UUID.generate(), &access/1)
+    assert {:error, :unavailable} = NotificationRead.all(owner, "notification", operation, &access/1)
+  end
+
+  test "摘要拒绝跨分类修订变化和最后一次核验失效", %{event: event, owner: owner} do
+    assert {:ok, [:created]} = NotificationStore.create_batch([event])
+    proof = %{role: :proven, authorized: true, revoked: false, inbox: {1, 1}, email: nil}
+    mention = %{{:mention, Ecto.UUID.generate()} => proof}
+
+    assert {:ok, :mention} =
+             NotificationStore.reconcile(%{event | source: {:comment, 1, :reply, 9, mention}})
+
+    first =
+      Repo.one!(
+        from(n in "notice_facts",
+          where: n.recipient_id == ^owner and n.occurrence_type == "comment",
+          select: n.id
+        ),
+        prefix: @prefix
+      )
+
+    changes = fn ids ->
+      revision = if ids == [] or ids == [first], do: 1, else: 2
+      {:ok, revision, MapSet.new(ids)}
+    end
+
+    assert {:error, :unavailable} = NotificationRead.checked_summary(owner, 10, changes)
+
+    assert {:error, :unavailable} =
+             NotificationRead.checked_summary(owner, 10, fn ids -> {:ok, MapSet.new(ids)} end)
+
+    Process.put(:last_summary_check, false)
+
+    late = fn ids ->
+      if ids != [] and ids != [first], do: Process.put(:last_summary_check, true)
+      revision = if ids == [] and Process.get(:last_summary_check), do: 2, else: 1
+      {:ok, revision, MapSet.new(ids)}
+    end
+
+    assert {:error, :unavailable} = NotificationRead.checked_summary(owner, 10, late)
+
+    assert {:ok, %{mention: 1, notification: 1}} =
+             NotificationRead.checked_summary(owner, 10, &access/1)
+  end
+
+  defp prepare_many(event, owner, total \\ 501) do
+    for range <- Enum.chunk_every(1..total, 100) do
       batch = for id <- range, do: %{event | source: {:upvote, to_string(id), :article, id}}
       assert {:ok, _} = NotificationStore.create_batch(batch)
     end

@@ -360,6 +360,33 @@ defmodule GroupherServer.Test.Messaging.NotificationAttributionTest do
     assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.owner)
   end
 
+  test "已读退订历史不能覆盖当前拒绝或未知授权", ctx do
+    fact = publication(ctx.event, %{@subscription => @allowed})
+    assert {:ok, :notification} = NotificationStore.reconcile(fact)
+    assert {:ok, [%{id: id}]} = NotificationStore.page(ctx.owner, 10)
+    assert {:ok, ref} = NotificationRead.reference(ctx.owner, id, &access/1)
+    assert {:ok, 1} = NotificationRead.confirm(ctx.owner, ref, &access/1)
+
+    assert {:ok, :withdrawn} =
+             NotificationStore.withdraw_subscription(
+               %{fact | proof: :subscription_withdrawn},
+               "match-a"
+             )
+
+    assert {:ok, :hidden} = NotificationStore.visibility(%{fact | proof: :hidden})
+
+    for eligibility <- [false, :unknown] do
+      denied = change(fact, %{@subscription => %{@allowed | authorized: eligibility}})
+      assert NotificationStore.reconcile(denied) in [{:ok, :withdrawn}, {:error, :unresolved}]
+      assert {:ok, []} = NotificationStore.page(ctx.owner, 10)
+      assert {:error, :unavailable} = NotificationRead.confirm(ctx.owner, ref, &access/1)
+    end
+
+    assert {:ok, :notification} = NotificationStore.reconcile(fact)
+    assert {:ok, [%{id: ^id, unread: false}]} = NotificationStore.page(ctx.owner, 10)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.owner)
+  end
+
   defp channel(mask, bit), do: if(Bitwise.band(mask, bit) == 0, do: @closed, else: @allowed)
   defp revoked, do: %{@allowed | revoked: true}
   defp access(ids), do: {:ok, 1, MapSet.new(ids)}

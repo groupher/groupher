@@ -131,7 +131,8 @@ defmodule GroupherServer.Test.Messaging.NotificationSnapshotTest do
       with {:ok, visible} <- authorize.(ids), do: {:ok, revision, visible}
     end
 
-    assert {:ok, %{notification: 1}} = NotificationRead.checked_summary(owner.id, 10, authorize)
+    assert {:ok, %{notification: 1}} =
+             NotificationRead.checked_summary(owner.id, 10, &verify.(1, &1))
 
     assert {:ok, %{entries: [_]}} =
              NotificationScan.page(owner.id, "notification", 1, 10, 10, nil, &verify.(1, &1))
@@ -150,7 +151,8 @@ defmodule GroupherServer.Test.Messaging.NotificationSnapshotTest do
     assert {:error, :unavailable} =
              NotificationRead.all(owner.id, "notification", Ecto.UUID.generate(), &verify.(1, &1))
 
-    assert {:ok, %{notification: 0}} = NotificationRead.checked_summary(owner.id, 10, authorize)
+    assert {:ok, %{notification: 0}} =
+             NotificationRead.checked_summary(owner.id, 10, &verify.(2, &1))
 
     assert {:ok, %{entries: [], complete: true}} =
              NotificationScan.page(owner.id, "notification", 2, 10, 10, nil, &verify.(2, &1))
