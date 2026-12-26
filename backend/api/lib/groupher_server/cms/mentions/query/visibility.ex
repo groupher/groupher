@@ -13,6 +13,8 @@ defmodule GroupherServer.CMS.Mentions.Query.Visibility do
   alias CMS.FrontDesk
   alias CMS.Model.{ArticleBinding, ArticlePublic, Comment, CommentBody}
 
+  @front_desk_batch 100
+
   def entries(community, rows) do
     refs = Enum.flat_map(rows, fn row -> [source(row), target(row)] end)
 
@@ -142,7 +144,9 @@ defmodule GroupherServer.CMS.Mentions.Query.Visibility do
   defp articles(community, bindings, active) do
     refs = Enum.map(bindings, &%{key: &1.article_id, type: &1.thread, article_id: &1.article_id})
 
-    with {:ok, statuses} <- FrontDesk.artiment_status(community, refs) do
+    with {:ok, statuses} <- read_batches(refs, &FrontDesk.artiment_status(community, &1)) do
+      statuses = Map.new(statuses)
+
       nodes =
         for binding <- bindings,
             %{status: :readable, article_inner_id: inner, url: url, title: title} <-
@@ -179,7 +183,7 @@ defmodule GroupherServer.CMS.Mentions.Query.Visibility do
         }
       end
 
-    with {:ok, visible} <- FrontDesk.comment(paths) do
+    with {:ok, visible} <- read_batches(paths, &FrontDesk.comment/1) do
       nodes =
         for %{comment: comment, article: parent} <- visible,
             source = Map.fetch!(articles, {:article, comment.article_id}),
@@ -197,6 +201,21 @@ defmodule GroupherServer.CMS.Mentions.Query.Visibility do
         end
 
       {:ok, nodes}
+    end
+  end
+
+  defp read_batches(refs, read) do
+    refs
+    |> Enum.chunk_every(@front_desk_batch)
+    |> Enum.reduce_while({:ok, []}, fn batch, {:ok, results} ->
+      case read.(batch) do
+        {:ok, found} -> {:cont, {:ok, [found | results]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, results} -> {:ok, results |> Enum.reverse() |> Enum.concat()}
+      {:error, _} = error -> error
     end
   end
 

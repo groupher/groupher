@@ -36,7 +36,7 @@ Mentions.mentions_graph(community_slug, {:article, article_id}) 与评论焦点�
 
 ## 公开查询接线
 
-`mentions`、`mentionedBy`、`mentionsGraph` 和 `mentionsGraphArticleComments` 统一使用 `CMS.mention_page/5`。请求使用社区与公开编号，评论另带父资源编号。只返回可披露的节点、关系和后续游标。评论选择器按评论编号分页，每条评论只列一次。GraphQL 不接受内部文章 ID 作为图定位。
+`mentions`、`mentionedBy`、`mentionsGraph` 和 `mentionsGraphArticleComments` 统一使用 `CMS.mention_page/5`。请求使用社区与公开编号，评论另带父资源编号。只返回可披露的节点、关系和后续游标。评论选择器按评论编号分页，每条评论只列一次。单个候选评论可能关联超过 100 个端点；去重后的文章状态和评论路径分别按 FrontDesk 上限分批核验，合并可见结果后再选页。GraphQL 不接受内部文章 ID 作为图定位。
 
 [Core 查询](../../../frontend/core/query/mentionsGraph.ts)按账号、社区、焦点和用途缓存。挂载、重新聚焦和写入后重新核验。请求中或失败时隐藏未经复验的结果。缺页的评论深链通过[普通评论读取](../../../frontend/core/unit/Comments/List/useCommentDeepLink.ts)获取，父级不可访问时不再尝试专用图入口。正式切换需要同步替换写端与旧任务。
 

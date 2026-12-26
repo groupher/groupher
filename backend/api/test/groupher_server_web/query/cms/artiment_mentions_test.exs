@@ -388,6 +388,83 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     assert query_error?(ctx.guest_conn, @comments_query, Map.put(vars, :after, cursor))
   end
 
+  test "评论选择器跨可见性批次保留顺序、权限和游标", ctx do
+    binding = scoped(ctx.post, ctx.community)
+    target = create_comment(ctx, binding, mock_comment("Target"))
+    path = "/#{ctx.community.slug}/post/#{binding.inner_id}#comment-#{target.inner_id}"
+    link = %{"type" => "a", "url" => path, "children" => [%{"text" => "Target"}]}
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [link, link]}]))
+    sources = for _ <- 1..99, do: create_comment(ctx, binding, body)
+    vars = %{community: ctx.community.slug, focus: locator(ctx.post, ctx.community), first: 20}
+    read = &gq_query(ctx.guest_conn, @comments_query, &1)
+
+    boundary = sample(:selector_100_endpoints, fn -> read.(vars) end)
+    expected_first = [target | Enum.take(sources, 19)]
+
+    assert Enum.map(boundary["comments"], & &1["commentInnerId"]) ==
+             Enum.map(expected_first, &to_string(&1.inner_id))
+
+    extra = create_comment(ctx, binding, body)
+    over_limit = sample(:selector_101_endpoints, fn -> read.(vars) end)
+    assert over_limit["comments"] == boundary["comments"]
+    assert over_limit["hasNextPage"]
+    assert is_binary(over_limit["endCursor"])
+
+    [hidden | remaining] = sources
+    assert {:ok, _} = CMS.Comments.delete_comment(hidden, ctx.user, Ecto.UUID.generate())
+    expected = [target | remaining] ++ [extra]
+
+    cursor =
+      Enum.reduce(Enum.chunk_every(expected, 20), nil, fn comments, cursor ->
+        result = read.(Map.put(vars, :after, cursor))
+
+        assert Enum.map(result["comments"], & &1["commentInnerId"]) ==
+                 Enum.map(comments, &to_string(&1.inner_id))
+
+        more? = List.last(comments) != extra
+        assert result["hasNextPage"] == more?
+        assert is_binary(result["endCursor"]) == more?
+        result["endCursor"]
+      end)
+
+    assert is_nil(cursor)
+
+    graph_focus = %{vars.focus | type: "COMMENT"}
+    graph_focus = Map.put(graph_focus, :commentInnerId, to_string(extra.inner_id))
+
+    assert [%{"occurrencesCount" => 2}] =
+             gq_query(ctx.guest_conn, @map_query, %{vars | focus: graph_focus})["edges"]
+  end
+
+  test "评论选择器分批核验超过上限的文章绑定", ctx do
+    binding = scoped(ctx.post, ctx.community)
+
+    references =
+      for _ <- 1..100 do
+        {_, target, _, _} = mock_article(:blog, ctx.community, ctx.user)
+
+        %{
+          "type" => "mention",
+          "key" => "blog:#{target.id}",
+          "children" => [%{"text" => "Blog reference"}]
+        }
+      end
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => references}]))
+    comment = create_comment(ctx, binding, body)
+    vars = %{community: ctx.community.slug, focus: locator(ctx.post, ctx.community), first: 1}
+
+    page =
+      sample(:selector_101_article_bindings, fn ->
+        gq_query(ctx.guest_conn, @comments_query, vars)
+      end)
+
+    assert [%{"commentInnerId" => number}] = page["comments"]
+    assert number == to_string(comment.inner_id)
+    refute page["hasNextPage"]
+    assert is_nil(page["endCursor"])
+  end
+
   defp hold(id) do
     Repo.insert!(%ArticleReviewBlock{
       article_id: id,
