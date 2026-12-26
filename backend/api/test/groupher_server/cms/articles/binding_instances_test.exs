@@ -53,7 +53,7 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       assert id == first.id
       assert closed.community_ref == x.ref
 
-      assert {:ok, [^closed]} =
+      assert {:ok, {:replayed, [^closed]}} =
                BindingInstances.close_in_transaction(
                  [first],
                  closed.close_operation_ref,
@@ -66,6 +66,9 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
                  Ecto.UUID.generate(),
                  :move
                )
+
+      assert {:error, :binding_instance_conflict} =
+               BindingInstances.close_in_transaction([last], closed.close_operation_ref, :move)
 
       assert {:ok, [^last]} =
                BindingInstances.resolve_active_scopes_in_transaction([
@@ -112,9 +115,26 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
 
       assert {:ok, _} = BindingTrashPersist.restore(article, y, trash.id, "1")
 
-      assert {:ok, ^destination} = move(article, x, y, source, Ecto.UUID.generate())
+      operation = Ecto.UUID.generate()
+      assert {:ok, ^destination} = move(article, x, y, source, operation)
       assert {:ok, %{close_reason: :merge}} = BindingInstances.history(source.id)
       refute Repo.get(ArticleBinding, source.physical_binding_id)
+      {:ok, rebuilt} = BindingPersist.mirror(article, x)
+      {:ok, fresh} = BindingInstances.open_in_transaction(rebuilt, Ecto.UUID.generate())
+      refute rebuilt.id == source.physical_binding_id
+      assert {:ok, :replayed} = move(article, x, y, source, operation)
+      assert {:error, :binding_instance_conflict} =
+               BindingInstances.close_in_transaction([fresh], operation, :merge)
+      assert Repo.get(ArticleBinding, rebuilt.id)
+
+      assert {:error, :mixed_binding_closure} =
+               BindingInstances.close_in_transaction([source, fresh], operation, :merge)
+
+      assert {:error, :binding_instance_closed} =
+               BindingInstances.close_in_transaction([source], operation, :move)
+
+      assert {:ok, [^fresh, ^destination]} =
+               BindingInstances.resolve_active_scopes_in_transaction([rebuilt, target])
 
       assert {:ok, [^destination]} =
                BindingInstances.resolve_active_scopes_in_transaction([target])
@@ -134,7 +154,7 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
 
       assert {:ok, :done} =
                Repo.transact(fn ->
-                 with {:ok, _} <-
+                 with {:ok, {:closed, [_]}} <-
                         BindingInstances.close_in_transaction(
                           [original],
                           Ecto.UUID.generate(),
@@ -191,7 +211,7 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
 
     assert {:error, :interrupted} =
              Repo.transact(fn ->
-               assert {:ok, _} =
+               assert {:ok, {:closed, [_, _]}} =
                         BindingInstances.close_in_transaction(
                           [destination, source],
                           operation,
@@ -211,7 +231,7 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
 
       assert {:ok, :done} =
                Repo.transact(fn ->
-                 with {:ok, _} <-
+                 with {:ok, {:closed, [_]}} <-
                         BindingInstances.close_in_transaction(
                           [destination],
                           operation,
@@ -222,7 +242,18 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
                end)
 
       assert {:ok, %{close_reason: :purge}} = BindingInstances.history(destination.id)
+
+      assert {:error, :mixed_binding_closure} =
+               BindingInstances.close_in_transaction([source, destination], operation, :purge)
+
+      assert {:error, :invalid_binding_closure} =
+               BindingInstances.close_in_transaction([], operation, :purge)
+
       assert {:ok, ^source} = BindingInstances.history(source.id)
+
+      assert {:ok, [^source]} =
+               BindingInstances.resolve_active_scopes_in_transaction([physical(article, x)])
+
       {:ok, :verified}
     end)
   end
@@ -248,7 +279,7 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       {:ok, lifecycle} =
         lifecycle |> CMS.Model.CommunityLifecycle.changeset(%{state: :destroy}) |> Repo.update()
 
-      assert {:ok, [closed, closed_other]} =
+      assert {:ok, {:closed, [closed, closed_other]}} =
                BindingInstances.close_in_transaction(
                  [original, other],
                  Ecto.UUID.generate(),
@@ -260,6 +291,14 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       refute Repo.get(ArticleBinding, other.physical_binding_id)
       assert {:ok, ^closed} = BindingInstances.history(original.id)
       assert {:ok, ^closed_other} = BindingInstances.history(other.id)
+
+      assert {:ok, {:replayed, [^closed_other, ^closed]}} =
+               BindingInstances.close_in_transaction(
+                 [other, original],
+                 closed.close_operation_ref,
+                 :purge
+               )
+
       assert {:ok, [^retained]} = BindingInstances.resolve_active_scopes_in_transaction([mirror])
       {:ok, :verified}
     end)
@@ -281,7 +320,10 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
   test "两个独立连接同操作认领只产生一个实例" do
     {site, binding} =
       Sandbox.unboxed_run(Repo, fn ->
-        {site, post, _, _} = mock_article(:post)
+        login = "binding_" <> String.slice(Ecto.UUID.generate(), 0, 12)
+        {:ok, user} = db_insert(:user, login: login)
+        {:ok, site} = mock_community(user)
+        {^site, post, _, _} = mock_article(:post, site, user)
         {site, physical(post, site)}
       end)
 
@@ -362,7 +404,8 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       target = Repo.get_by(ArticleBinding, article_id: article.id, community_id: to_site.id)
       reason = if target, do: :merge, else: :move
 
-      with {:ok, _} <- BindingInstances.close_in_transaction([source], operation, reason),
+      with {:ok, {:closed, [_]}} <-
+             BindingInstances.close_in_transaction([source], operation, reason),
            {:ok, _} <- BindingPersist.move(article, from_site, to_site) do
         result = physical(article, to_site)
 
@@ -374,6 +417,9 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
         else
           BindingInstances.open_in_transaction(result, operation)
         end
+      else
+        {:ok, {:replayed, [_]}} -> {:ok, :replayed}
+        {:error, _} = error -> error
       end
     end)
   end

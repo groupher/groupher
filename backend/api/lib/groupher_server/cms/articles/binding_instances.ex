@@ -78,17 +78,21 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
 
   def history(_), do: {:error, :invalid_scope_ref}
 
-  @doc "在迁出、合并、解绑或清理前按原实例关闭，禁止以当前物理行替代旧范围。"
+  @doc """
+  按原实例关闭。只有 :closed 允许在同一事务执行对应物理写入。
+  :replayed 仅返回历史终局。空集和新旧混批拒绝执行。
+  """
   @spec close_in_transaction([BindingInstance.t()], Ecto.UUID.t(), atom()) ::
-          {:ok, [BindingInstance.t()]} | {:error, term()}
+          {:ok, {:closed | :replayed, [BindingInstance.t()]}} | {:error, term()}
   def close_in_transaction(instances, operation_ref, reason)
       when is_list(instances) and reason in [:move, :merge, :unbind, :purge] do
     with {:ok, operation_ref} <- operation(operation_ref),
          {:ok, current} <- current_instances(instances),
-         {:ok, pending} <- pending_closures(current, operation_ref, reason),
-         {:ok, :verified} <- verify_active(pending),
-         {:ok, :closed} <- close(pending, operation_ref, reason) do
-      current_instances(instances)
+         {:ok, status} <- closure_status(current, operation_ref, reason) do
+      case status do
+        :replayed -> {:ok, {:replayed, current}}
+        :closed -> close_active(current, operation_ref, reason)
+      end
     end
   end
 
@@ -194,17 +198,54 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
      instance.physical_binding_id, instance.open_operation_ref}
   end
 
-  defp pending_closures(current, operation_ref, reason) do
+  defp closure_status([], _, _), do: {:error, :invalid_binding_closure}
+
+  defp closure_status(current, operation_ref, reason) do
     {pending, closed} = Enum.split_with(current, &is_nil(&1.closed_at))
 
-    if Enum.all?(closed, &(&1.close_operation_ref == operation_ref and &1.close_reason == reason)) do
-      {:ok, pending}
-    else
-      {:error, :binding_instance_closed}
+    cond do
+      closed == [] ->
+        {:ok, :closed}
+
+      Enum.any?(closed, &(&1.close_operation_ref != operation_ref or &1.close_reason != reason)) ->
+        {:error, :binding_instance_closed}
+
+      pending == [] ->
+        {:ok, :replayed}
+
+      true ->
+        {:error, :mixed_binding_closure}
     end
   end
 
-  defp verify_active([]), do: {:ok, :verified}
+  defp close_active(instances, operation_ref, reason) do
+    with {:ok, :verified} <- verify_active(instances),
+         {:ok, :verified} <- verify_closure_operation(instances, operation_ref),
+         {:ok, :closed} <- close(instances, operation_ref, reason),
+         {:ok, closed} <- current_instances(instances) do
+      {:ok, {:closed, closed}}
+    end
+  end
+
+  defp verify_closure_operation(instances, operation_ref) do
+    scopes = MapSet.new(instances, &{&1.article_id, &1.community_id})
+
+    article_ids = Enum.map(instances, & &1.article_id)
+
+    previous =
+      Repo.all(
+        from(i in BindingInstance,
+          where: i.article_id in ^article_ids and i.close_operation_ref == ^operation_ref,
+          select: {i.article_id, i.community_id}
+        )
+      )
+
+    if Enum.any?(previous, &MapSet.member?(scopes, &1)) do
+      {:error, :binding_instance_conflict}
+    else
+      {:ok, :verified}
+    end
+  end
 
   defp verify_active(instances) do
     bindings =
@@ -225,8 +266,6 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
       end
     end
   end
-
-  defp close([], _, _), do: {:ok, :closed}
 
   defp close(instances, operation_ref, reason) do
     ids = Enum.map(instances, & &1.id)
