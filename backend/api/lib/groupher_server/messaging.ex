@@ -26,6 +26,53 @@ defmodule GroupherServer.Messaging do
   defdelegate record_follow_fact_in_transaction(fact, original), to: NotificationStore
 
   @doc """
+  在原关系写事务内区分新增水位与撤销失效。
+
+  ## Examples
+
+      Messaging.follow_access_changed_in_transaction(:user_unfollowed, cancellation.payload)
+  """
+  defdelegate follow_access_changed_in_transaction(type, payload),
+    to: Messaging.NotificationAccess,
+    as: :changed_in_transaction
+
+  @doc """
+  按分类读取本人授权的展示及续查游标。
+
+  ## Examples
+
+      Messaging.inbox_page(viewer.id, :notification, 10, nil)
+  """
+  defdelegate inbox_page(recipient, stream, first, cursor), to: Messaging.ViewerInbox, as: :page
+
+  @doc """
+  核对当前授权并读取本人未读摘要。
+
+  ## Examples
+
+      Messaging.inbox_summary(viewer.id)
+  """
+  defdelegate inbox_summary(recipient), to: Messaging.ViewerInbox, as: :summary
+
+  @doc """
+  确认本人仍有效的原阅读引用。
+
+  ## Examples
+
+      Messaging.confirm_inbox(viewer.id, entry.read_ref)
+  """
+  defdelegate confirm_inbox(recipient, reference), to: Messaging.ViewerInbox, as: :confirm
+
+  @doc """
+  按原操作编号续作本人分类的冻结标读任务。
+
+  ## Examples
+
+      Messaging.confirm_all_inbox(viewer.id, :notification, operation_ref)
+  """
+  defdelegate confirm_all_inbox(recipient, stream, operation), to: Messaging.ViewerInbox, as: :all
+
+  @doc """
   Stores mention messages derived from an artiment and its parsed mentions.
 
   ## Examples

@@ -39,6 +39,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
          {:ok, _} <- Ecto.UUID.cast(event.id),
          {:ok, _} <- Ecto.UUID.cast(event.operation_ref),
          {:ok, ^ref} <- Ecto.UUID.cast(ref),
+         true <- Map.has_key?(@threads, thread),
          true <- is_struct(time, DateTime),
          true <- Enum.all?(recipients, &(is_integer(&1) and &1 > 0)) do
       {:ok,

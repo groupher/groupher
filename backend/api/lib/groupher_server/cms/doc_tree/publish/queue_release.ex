@@ -484,6 +484,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                       community,
                       snapshot,
                       release.published_by_id,
+                      release.published_at,
                       operation_ref
                     ) do
                {:cont, {:ok, :pass}}
@@ -512,6 +513,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          community,
          snapshot,
          actor_id,
+         occurred_at,
          operation_ref
        ) do
     CMS.Articles.Effects.enqueue_first_publish_notification(
@@ -519,6 +521,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
       community,
       snapshot,
       actor_id,
+      occurred_at,
       operation_ref
     )
   end
@@ -529,6 +532,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          _community,
          _snapshot,
          _actor_id,
+         _occurred_at,
          _operation_ref
        ) do
     {:ok, :unchanged}

@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   import Ecto.Query
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, Activity, CMS, Performance, Repo}
+  alias GroupherServer.{Accounts, Activity, CMS, Messaging, Performance, Repo}
 
   alias CMS.DocTree.Commands.{
     CreateWorkspaceNode,
@@ -882,7 +882,11 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
       public = Repo.get!(CMS.Model.ArticlePublic, f.article.id)
       assert member.snapshot_id == public.snapshot_id
       assert event.data["snapshot_id"] == public.snapshot_id
-      assert Enum.any?(events, &(&1.event == "article.first_published_notification"))
+      notification = Enum.find(events, &(&1.event == "article.first_published_notification"))
+      assert notification.data["occurred_at"] == DateTime.to_iso8601(release.published_at)
+      assert notification.data["snapshot_id"] == member.snapshot_id
+      assert {:ok, _} = Ecto.UUID.cast(notification.data["occurrence_ref"])
+      refute notification.data["occurrence_ref"] == notification.id
 
       assert Repo.exists?(
                from(log in Activity.Model.DocLog,
@@ -1557,6 +1561,10 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     for old <- old_events, do: assert(Repo.get!(Event, old.id) == old)
 
     assert Repo.get!(Event, first_notice.id) == first_notice
+    first_release = Repo.get!(DocsRelease, a.release_id)
+    assert first_notice.data["occurred_at"] == DateTime.to_iso8601(first_release.published_at)
+    assert first_notice.data["snapshot_id"] == a.snapshot_id
+    assert first_notice.data["snapshot_id"] != selected.id
 
     assert Repo.aggregate(
              from(row in Event,
@@ -1587,6 +1595,18 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
     assert repeated.id == event.id
     assert_unchanged(before)
+
+    assert {:ok, :captured} = Messaging.notify(:notify_admin_new_article, first_notice)
+    assert {:ok, :replayed} = Messaging.notify(:notify_admin_new_article, first_notice)
+    assert [_ | _] = first_notice.data["notify_user_ids"]
+
+    for recipient <- first_notice.data["notify_user_ids"] do
+      assert {:ok, original} =
+               Messaging.NotificationSnapshot.publication(recipient, first_notice.id)
+
+      assert original["title"] == first_notice.data["title"]
+      assert original["title"] != current.title
+    end
   end
 
   test "a restored draft with prior publication history can publish a new public head" do

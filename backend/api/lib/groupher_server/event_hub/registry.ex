@@ -5,8 +5,8 @@ defmodule GroupherServer.EventHub.Registry do
       静态装配 -> 类型与监听键索引 -> 查询
   """
 
-  @modules []
-  @execution []
+  @modules [GroupherServer.Accounts.Fans.Fact, GroupherServer.Accounts.Fans.Delivery]
+  @execution [follow_notice: :runner]
   @unused []
   @derived []
 

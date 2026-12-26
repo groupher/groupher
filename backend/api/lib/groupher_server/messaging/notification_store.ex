@@ -850,13 +850,19 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
-  defp identity({:comment, id, role, target, _}, scope, _)
-       when scope in [:binding, :shared] and id in 1..@max_id and target in 1..@max_id and
-              role in [:reply, :comment] do
-    target_type = if role == :reply, do: "comment", else: "article"
+  defp identity({:comment, id, :comment, target, _}, scope, _)
+       when scope in [:binding, :shared] and id in 1..@max_id and is_binary(target) and
+              byte_size(target) == 36 do
+    if Ecto.UUID.cast(target) == {:ok, target} do
+      {"comment", to_string(id),
+       %{group_type: "comment", target_type: "article", target_ref: target}}
+    end
+  end
 
+  defp identity({:comment, id, :reply, target, _}, scope, _)
+       when scope in [:binding, :shared] and id in 1..@max_id and target in 1..@max_id do
     {"comment", to_string(id),
-     %{group_type: to_string(role), target_type: target_type, target_ref: to_string(target)}}
+     %{group_type: "reply", target_type: "comment", target_ref: to_string(target)}}
   end
 
   defp identity({:follow, id}, :none, recipient) when id in 1..@max_id do
@@ -867,16 +873,26 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp identity({type, instance, target, id}, scope, _)
        when type in @activity_types and type in [:upvote, :collect] and
               scope in [:shared, :binding] and
-              target in [:article, :comment] and id in 1..@max_id and is_binary(instance) do
-    if byte_size(instance) <= 128 and
-         Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, instance) and
-         String.downcase(instance) != "unknown" do
+              target in [:article, :comment] and is_binary(instance) do
+    with true <- byte_size(instance) <= 128,
+         true <- Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, instance),
+         true <- String.downcase(instance) != "unknown",
+         {:ok, ref} <- interaction_target(target, id) do
       {"interaction", instance,
-       %{group_type: to_string(type), target_type: to_string(target), target_ref: to_string(id)}}
+       %{group_type: to_string(type), target_type: to_string(target), target_ref: ref}}
+    else
+      _ -> nil
     end
   end
 
   defp identity(_, _, _), do: nil
+
+  defp interaction_target(:article, id) when is_binary(id) and byte_size(id) == 36 do
+    if Ecto.UUID.cast(id) == {:ok, id}, do: {:ok, id}, else: {:error, :invalid_target}
+  end
+
+  defp interaction_target(:comment, id) when id in 1..@max_id, do: {:ok, to_string(id)}
+  defp interaction_target(_, _), do: {:error, :invalid_target}
 
   defp generations({:comment, _, _, _, evidence}, reasons) do
     Map.new(reasons, fn {type, ref} = key ->

@@ -5,6 +5,8 @@ defmodule GroupherServer.EventHub do
       use EventHub -> DSL -> Registry
   """
 
+  alias GroupherServer.EventHub.{Model, Persist, Registry}
+
   defmacro __using__(options) do
     quote do
       use GroupherServer.EventHub.DSL, unquote(options)
@@ -22,6 +24,25 @@ defmodule GroupherServer.EventHub do
 
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
+
+  @doc """
+  按当前静态合同与路由核验已持久化的原事件，并恢复业务事件。
+
+  ## Examples
+
+      EventHub.verify_source(persisted_event)
+  """
+  def verify_source(%Model.Event{} = record) do
+    registry = registry!()
+
+    with {:ok, contract} <- Registry.event(registry, record.type, record.payload_version),
+         {:ok, routes} <- Registry.routes(registry, contract),
+         true <- routes == record.expected_routes do
+      Persist.runtime_event(contract, record)
+    else
+      _ -> {:error, :invalid_source}
+    end
+  end
 
   @doc "由事务所有者提交事实与事件，按实际新增记录发送发布信号。"
   defdelegate transact(callback), to: GroupherServer.EventHub.Publication

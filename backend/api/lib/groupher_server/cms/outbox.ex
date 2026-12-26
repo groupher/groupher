@@ -56,6 +56,24 @@ defmodule GroupherServer.CMS.Outbox do
           required(:worker) => module()
         }
 
+  @doc "在原发布事务中按文章及社区去重键读取已冻结的管理员首发事件。"
+  def first_publication(article_id, dedupe_key) do
+    if Repo.in_transaction?() do
+      query =
+        from(e in Event,
+          where:
+            e.event == "article.first_published_notification" and
+              e.resource_type == "article" and e.resource_id == ^article_id and
+              e.dedupe_key == ^dedupe_key,
+          lock: "FOR UPDATE"
+        )
+
+      {:ok, Repo.one(query)}
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   @doc "Persists an event and its scheduling intent in the caller's transaction."
   @spec send(event_attrs()) :: {:ok, Event.t()} | {:error, term()}
   def send(attrs) when is_map(attrs) do

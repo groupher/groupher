@@ -462,6 +462,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
              community,
              snapshot,
              public.published_by_id,
+             public.published_at,
              first_publish?,
              operation_ref
            ) do
@@ -483,6 +484,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          community,
          snapshot,
          published_by_id,
+         occurred_at,
          true,
          operation_ref
        ) do
@@ -491,6 +493,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
       community,
       snapshot,
       published_by_id,
+      occurred_at,
       operation_ref
     )
   end
@@ -500,6 +503,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          _community,
          _snapshot,
          _published_by_id,
+         _occurred_at,
          false,
          _operation_ref
        ) do

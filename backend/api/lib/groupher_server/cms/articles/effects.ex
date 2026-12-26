@@ -37,6 +37,7 @@ defmodule GroupherServer.CMS.Articles.Effects do
                 community,
                 snapshot,
                 actor_id,
+                occurred_at,
                 operation_ref
               ),
               to: Outbox

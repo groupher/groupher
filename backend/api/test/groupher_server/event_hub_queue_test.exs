@@ -453,7 +453,8 @@ defmodule GroupherServer.EventHubQueueTest do
 
   test "空装配沿用原配置，激活的普通角色仅注册一次补扫和隔离队列" do
     options = Application.fetch_env!(:groupher_server, Oban)
-    assert Jobs.event_hub_options(EventHub.registry!(), options) == options
+    empty = Registry.assemble!([], [], [], [], %{instance: "test", build: "empty"})
+    assert Jobs.event_hub_options(empty, options) == options
     registry = grouped([Slow, Search])
     configured = Jobs.event_hub_options(registry, options)
     assert configured[:queues][:event_hub_isolated] == 1

@@ -1,0 +1,52 @@
+defmodule GroupherServer.Accounts.Inbox do
+  @moduledoc """
+  以当前登录用户为唯一收件人，委托 Messaging 读写站内消息。
+
+      登录用户 -> Accounts.Inbox -> Messaging 当前授权与读写
+  """
+
+  alias GroupherServer.{Accounts, Messaging, Pagi}
+  alias Accounts.Model.User
+  alias Pagi.Params.Cursor
+
+  @doc """
+  读取本人当前授权覆盖的未读摘要。
+
+  ## Examples
+
+      Inbox.summary(viewer)
+  """
+  def summary(%User{id: id}), do: Messaging.inbox_summary(id)
+
+  @doc """
+  按分类和服务端游标读取本人消息。
+
+  ## Examples
+
+      Inbox.page(viewer, :notification, %Cursor{first: 10})
+  """
+  def page(%User{id: id}, stream, %Cursor{first: first, after: cursor, config_revision: nil}) do
+    Messaging.inbox_page(id, stream, first, cursor)
+  end
+
+  def page(_, _, _), do: {:error, :invalid_pagination}
+
+  @doc """
+  确认签发给本人的原阅读引用。
+
+  ## Examples
+
+      Inbox.confirm(viewer, entry.read_ref)
+  """
+  def confirm(%User{id: id}, reference), do: Messaging.confirm_inbox(id, reference)
+
+  @doc """
+  以稳定操作编号发起或续作本人分类的批量标读。
+
+  ## Examples
+
+      Inbox.all(viewer, :notification, operation_ref)
+  """
+  def all(%User{id: id}, stream, operation),
+    do: Messaging.confirm_all_inbox(id, stream, operation)
+end

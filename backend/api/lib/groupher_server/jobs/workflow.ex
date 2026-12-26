@@ -139,28 +139,6 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
-  Enqueues one typed Accounts event using only stable user ids.
-
-  ## Examples
-
-      Workflow.account_event(:follow, target_user_id, follower_id)
-  """
-  def account_event(type, target_user_id, actor_user_id) when type in [:follow, :undo_follow] do
-    if Config.skip_enqueue?() do
-      {:ok, :pass}
-    else
-      %{
-        type: Atom.to_string(type),
-        version: 1,
-        user_id: target_user_id,
-        from_user_id: actor_user_id
-      }
-      |> Jobs.AccountEvent.new()
-      |> Oban.insert()
-    end
-  end
-
-  @doc """
   Enqueues a typed Community contribution-cache rebuild.
 
   ## Examples

@@ -1,0 +1,140 @@
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query'
+
+import { graphql } from '~/graphql/authoring'
+import { browserGraphQLRequest } from '~/graphql/client'
+
+import { invalidatePrefix } from './invalidation/executor'
+import { viewerQueryKeys } from './key'
+
+const viewerMailbox = graphql(`
+  query ViewerMailbox {
+    me {
+      mailbox {
+        isEmpty
+        unreadTotalCount
+        unreadMentionsCount
+        unreadNotificationsCount
+      }
+    }
+  }
+`)
+
+const pagedNotifications = graphql(`
+  query PagedNotifications($pagi: PagiInput!) {
+    pagedNotifications(pagi: $pagi) {
+      pending
+      continuation
+      entries {
+        id
+        activityType
+        activityAt
+        actorCount
+        read
+        readRef
+      }
+    }
+  }
+`)
+
+const pagedMentions = graphql(`
+  query PagedMentions($pagi: PagiInput!) {
+    pagedMentions(pagi: $pagi) {
+      pending
+      continuation
+      entries {
+        id
+        activityType
+        activityAt
+        actorCount
+        read
+        readRef
+      }
+    }
+  }
+`)
+
+const markRead = graphql(`
+  mutation MarkRead($reference: String!) {
+    markRead(reference: $reference) {
+      state
+      affectedCount
+    }
+  }
+`)
+
+const markReadAll = graphql(`
+  mutation MarkReadAll($type: MailboxType!, $operationRef: String!) {
+    markReadAll(type: $type, operationRef: $operationRef) {
+      state
+      affectedCount
+    }
+  }
+`)
+
+type Stream = 'MENTION' | 'NOTIFICATION'
+
+/** 构建当前登录会话的收件箱缓存前缀。 */
+export const inboxKey = (accountScope: string) =>
+  [...viewerQueryKeys.all, accountScope, 'inbox'] as const
+
+/** 读取当前会话的未读摘要。 */
+export const inboxSummary = (accountScope: string) =>
+  queryOptions({
+    queryKey: [...inboxKey(accountScope), 'summary'],
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const { me } = await browserGraphQLRequest(viewerMailbox, {}, { signal, accountScope })
+      if (!me?.mailbox) throw new Error('Inbox unavailable')
+      return me.mailbox
+    },
+  })
+
+/** 按分类加载收件箱，沿用服务端续查游标。 */
+export const inboxPage = (accountScope: string, stream: Stream, first: number) =>
+  infiniteQueryOptions({
+    queryKey: [...inboxKey(accountScope), stream, first],
+    initialPageParam: null as string | null,
+    staleTime: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const variables = { pagi: { cursor: { first, after: pageParam } } }
+      const options = { accountScope, signal }
+      const page =
+        stream === 'MENTION'
+          ? (await browserGraphQLRequest(pagedMentions, variables, options)).pagedMentions
+          : (await browserGraphQLRequest(pagedNotifications, variables, options)).pagedNotifications
+      if (!page) throw new Error('Inbox unavailable')
+      return page
+    },
+    getNextPageParam: (page) => page.continuation ?? undefined,
+  })
+
+/** 确认原阅读引用并刷新当前会话的收件箱。 */
+export const confirmInbox = async (
+  client: QueryClient,
+  accountScope: string,
+  reference: string,
+) => {
+  const result = await browserGraphQLRequest(markRead, { reference }, { accountScope })
+  if (!result.markRead) throw new Error('Inbox confirmation unavailable')
+  await invalidatePrefix(client, inboxKey(accountScope))
+  return result.markRead
+}
+
+/** 使用同一操作编号发起或续作分类标读。 */
+export const confirmInboxStream = async (
+  client: QueryClient,
+  accountScope: string,
+  type: Stream,
+  operationRef: string,
+) => {
+  const result = await browserGraphQLRequest(markReadAll, { type, operationRef }, { accountScope })
+  if (!result.markReadAll) throw new Error('Inbox confirmation unavailable')
+
+  if (result.markReadAll.state === 'PARTIAL') {
+    await client.resetQueries({ queryKey: inboxKey(accountScope) })
+  } else {
+    await invalidatePrefix(client, inboxKey(accountScope))
+  }
+
+  return result.markReadAll
+}

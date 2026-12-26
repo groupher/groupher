@@ -47,7 +47,10 @@ defmodule GroupherServer.Messaging.NotificationRead do
               row
               |> Map.drop([:boundary, :notice_id])
               |> Map.put(:actor_count, Map.fetch!(by_id, row.id).actor_count)
-              |> Map.put(:read_ref, token(recipient, Map.fetch!(by_id, row.id), revision))
+              |> Map.put(
+                :read_ref,
+                verified_token(recipient, Map.fetch!(by_id, row.id), revision)
+              )
             end)
 
           {:ok, %{entries: visible, continuation: next}}
@@ -200,7 +203,8 @@ defmodule GroupherServer.Messaging.NotificationRead do
     end
   end
 
-  defp token(recipient, row, revision) do
+  @doc "对锁内已经核验的展示锚点签名，调用方只传服务端读取的原成员及授权修订。"
+  def verified_token(recipient, row, revision) do
     Phoenix.Token.encrypt(
       Endpoint,
       @salt,
@@ -212,7 +216,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
   def reference(recipient, message_id, authorize) when is_function(authorize, 1) do
     locked(recipient, fn _ ->
       with {:ok, revision, [anchor]} <- verified_anchors(recipient, [message_id], authorize) do
-        {:ok, token(recipient, anchor, revision)}
+        {:ok, verified_token(recipient, anchor, revision)}
       else
         _ -> {:error, :unavailable}
       end

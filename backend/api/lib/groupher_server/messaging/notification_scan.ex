@@ -7,8 +7,9 @@ defmodule GroupherServer.Messaging.NotificationScan do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, Repo}
+  alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
+  alias Messaging.NotificationRead
   alias GroupherServerWeb.Endpoint
 
   @prefix "messaging"
@@ -456,18 +457,26 @@ defmodule GroupherServer.Messaging.NotificationScan do
   defp latest(members), do: Enum.max(Enum.map(members, & &1.time), DateTime)
 
   defp present(%{state: "scanning"} = scan, _, _, _) do
-    {:ok, %{entries: [], complete: false, continuation: cursor(scan, nil)}}
+    {:ok, %{entries: [], complete: false, pending: true, continuation: cursor(scan, nil)}}
   end
 
   defp present(scan, anchor, limit, authorize) do
     query =
       from(entry in "inbox_scan_entries",
+        join: message in "messages",
+        on: message.id == entry.message_id,
         where: entry.scan_id == ^scan.id and entry.eligible,
         order_by: [desc: entry.activity_at, desc: entry.message_id],
         limit: ^(limit + 1),
         select: %{
           id: entry.message_id,
           notice_id: entry.notice_id,
+          member_id: entry.member_id,
+          boundary: entry.boundary,
+          actor_count: entry.actor_count,
+          read: not entry.unread,
+          activity_type: message.group_type,
+          full_coverage: entry.full_coverage,
           activity_at: entry.activity_at
         }
       )
@@ -487,13 +496,25 @@ defmodule GroupherServer.Messaging.NotificationScan do
 
       {:ok,
        %{
-         entries: Enum.map(entries, &Map.delete(&1, :notice_id)),
+         entries: Enum.map(entries, &visible_entry(&1, scan)),
+         pending: false,
          complete: is_nil(next),
          continuation: next
        }}
     else
       _ -> {:error, :unavailable}
     end
+  end
+
+  defp visible_entry(entry, scan) do
+    reference =
+      if entry.full_coverage do
+        NotificationRead.verified_token(scan.recipient_id, entry, scan.revision)
+      end
+
+    entry
+    |> Map.drop([:notice_id, :member_id, :boundary, :full_coverage])
+    |> Map.put(:read_ref, reference)
   end
 
   defp cursor(scan, anchor) do

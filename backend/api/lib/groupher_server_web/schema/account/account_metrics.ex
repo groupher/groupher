@@ -12,16 +12,6 @@ defmodule GroupherServerWeb.Schema.Account.Metrics do
   use Absinthe.Schema.Notation
   import GroupherServerWeb.Schema.Helper.Fields
 
-  input_object :mailbox_mentions_filter do
-    @desc "Selects read mentions when true and unread mentions when false."
-    field(:read, :boolean, default_value: false)
-  end
-
-  input_object :mailbox_notifications_filter do
-    @desc "Selects read notifications when true and unread notifications when false."
-    field(:read, :boolean, default_value: false)
-  end
-
   input_object :user_list_filter do
     @desc "Sort order for the user list."
     field(:sort, :account_sort_enum)

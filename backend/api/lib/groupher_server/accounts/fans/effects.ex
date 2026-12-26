@@ -8,8 +8,8 @@ defmodule GroupherServer.Accounts.Fans.Effects do
           -> user cache revalidation
   """
 
-  alias GroupherServer.{Accounts, FrontDesk, Jobs}
-  alias Accounts.{Events, Model}
+  alias GroupherServer.{Accounts, EventHub, FrontDesk, Messaging}
+  alias Accounts.Model
   alias Accounts.Achievements.Commands.Achieve
   alias Accounts.Fans.Fact
   alias Helper.ORM.AdvisoryLock
@@ -37,25 +37,10 @@ defmodule GroupherServer.Accounts.Fans.Effects do
       Accounts.Fans.Effects.enqueue_event(fact)
   """
   @spec enqueue_event(Fact.t()) :: {:ok, term()} | {:error, term()}
-  def enqueue_event(%Fact{type: :user_followed, payload: payload}) do
-    Jobs.account_event(:follow, payload.recipient, payload.actor)
-  end
-
-  def enqueue_event(%Fact{type: :user_unfollowed, payload: payload}) do
-    Jobs.account_event(:undo_follow, payload.recipient, payload.actor)
-  end
-
-  @doc """
-  Reloads both Users and delivers one typed account event.
-
-  ## Examples
-
-      Effects.deliver_event(:follow, user_id, follower_id)
-  """
-  def deliver_event(type, user_id, from_user_id) when type in [:follow, :undo_follow] do
-    with {:ok, user} <- FrontDesk.fresh_user(user_id),
-         {:ok, from_user} <- FrontDesk.fresh_user(from_user_id) do
-      Events.emit(type, %{user: user, from_user: from_user})
+  def enqueue_event(%Fact{} = fact) do
+    with {:ok, :verified} <- Fact.verify_origin(fact),
+         {:ok, _} <- Messaging.follow_access_changed_in_transaction(fact.type, fact.payload) do
+      EventHub.persist(EventHub.registry!(), fact.type, 1, fact.payload, fact.meta)
     end
   end
 
