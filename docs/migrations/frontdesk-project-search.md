@@ -275,6 +275,7 @@ Scenarios 见[S2.3 真实来源隔离联验](business-scenarios.md#搜索与索�
 
 - [ ] S2.3 依赖 S2.2 和 EventHub E3/E4，E5 后按 E6.2、E6.4 对应来源在隔离环境验证真实发布事务。不等 E6.5 或 E6 整体完成，不切换正式索引写权。扩展[现有用例](../../backend/api/test/groupher_server/cms/search_artiments/outbox_test.exs)。控制两个 Worker 的提交顺序，验证事务回滚、部分失败重试、重复写、旧写晚到、删除和允许重新发布时的更高修订写入。按[变更表](../feature/search/roadmap/execution-and-indexing.md#文档与变更)覆盖父文章取消发布和重新发布、删除、解绑、适用资源的社区限制。分别验证评论平台 ReviewBlock 生效与解除、评论删除和销毁。解除审核限制不得恢复已删除或销毁的评论。验证受影响键全量更新，其他绑定不变，仍受限制的子项不复活。对照 1、100 和 10,000 条评论的父文章变更，记录事务 SQL 次数、耗时、事务写行数、锁、WAL、范围事件数、受影响键数与同步批次，排查逐评论 SQL。分列请求至响应耗时、事务耗时、提交至全部键同步完成耗时，保存 T1 到 T2 的延迟夹具供 S4.1 使用。
 - [ ] S2.3 用 10,000 条评论复测取消发布后立即重新发布。按[乱序写入步骤](../feature/search/roadmap/execution-and-indexing.md#文档与变更)让一批旧撤回在新修订写入后落库，断言重叠键非空、新修订及内容不被覆盖、受限或已删除评论不复活。
+      [Post 隔离 EventHub 接收](../feature/search/README.md#s23-隔离-eventhub-接收)已有独立装配，覆盖来源事务登记及幂等交接、暂停积压、真实领取恢复、终局先于旧领取执行及拒旧。尚无正式命令/事件注册、评论范围扫描和正常负载追平证据；不替代 E6.2、E6.4 及 S4.2/E7.3/B4 门槛。
 - [ ] S2.4 依赖 S2.3。实现 mix search.rebuild。按[停机重建](../feature/search/roadmap/execution-and-indexing.md#停机重建)对照 S2.3 各关键状态下夹具独立声明的业务预期、增量快照与全量结果。禁止用生产索引逻辑推导预期，三方的有效键、绑定、修订、检索内容必须一致。注入批次失败后从头重跑，旧任务不得复活已删项。断言失败时 rebuild_id 不变，成功时更新。
 - [ ] S2.4 在清空索引前和重建后分别运行 S1 真实关键词查询。按停机重建样例逐键验证编辑后旧词消失、新词出现、保留词仍命中，取消发布、重新发布及删除后均符合夹具预期。
       独立前置切片见[停机命令](../feature/search/README.md#postgresql-索引停机重建)和[来源事务对照](../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)。命令对隔离索引执行分批重建、终局历史枚举、批次失败回滚和 `rebuild_id` 切换。夹具直接对 `search.documents` 执行 S1 的 PostgreSQL 排名和匹配，分别检查编辑、撤回、重发和删除。正式 S2.4 仍待 S2.3 的真实增量接线与联验。

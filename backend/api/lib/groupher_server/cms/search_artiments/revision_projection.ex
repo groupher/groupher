@@ -11,6 +11,46 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
   alias CMS.Model.{ArticleBinding, BindingInstance, SearchRevisionStep}
   alias CMS.SearchArtiments.{Documents, RevisionHistory}
 
+  @revision_fields [:article_revision, :binding_revision, :resource_revision]
+
+  @doc "在领取事务中只确认事件所指修订；已被权威来源替代的事件不写索引。"
+  def receive_in_transaction(key, :current, expected) do
+    case current_in_transaction([key]) do
+      {:ok, [row]} ->
+        apply_revision(row, expected, :current)
+
+      {:error, :scope_mismatch} ->
+        with {:ok, [row]} <- closed_in_transaction([key]) do
+          apply_revision(row, expected, :superseded_only)
+        end
+
+      error ->
+        error
+    end
+  end
+
+  def receive_in_transaction(key, :closed, expected) do
+    with {:ok, [row]} <- closed_in_transaction([key]) do
+      apply_revision(row, expected, :closed)
+    end
+  end
+
+  defp apply_revision(row, expected, mode) do
+    current = Map.take(row, @revision_fields)
+
+    cond do
+      current == expected and mode != :superseded_only ->
+        with {:ok, _} <- Search.persist_documents([row]), do: {:ok, :applied}
+
+      current != expected and
+          Enum.all?(@revision_fields, &(current[&1] >= Map.fetch!(expected, &1))) ->
+        {:ok, :superseded}
+
+      true ->
+        {:error, :revision_not_available}
+    end
+  end
+
   @doc "当前证据变化时拒绝整批，禁止提交调用方传入的历史内容。"
   def persist_current_in_transaction(keys, expected) do
     with {:ok, rows} <- current_in_transaction(keys),

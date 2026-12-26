@@ -55,3 +55,11 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 [隔离入口](../../../backend/api/test/groupher_server/search/stale_index_test.exs)在测试注册表中把 S1 PostgreSQL 召回接到 `Search.run/3` 和 `Search.suggest/2`。候选只携带完整键及索引快照 ID；[CMS 确认](../../../backend/api/lib/groupher_server/cms/search_artiments/structured.ex)复用结构检索的公开 Gate、绑定和显式筛选，在同一查询读取当前公开选版及模块开关。选版过期、绑定关闭或当前读者无权时，两个入口都不交付该候选。确认不把顶层关键词重新编译进 CMS SQL。
 
 隔离夹具在真实发布事务中显式登记 S2.3 修订，冻结索引并验证 T1 后的旧候选，再显式消费修订验证 T2。正式来源尚未把修订登记、EventHub 幂等领取和消费恢复接成一条链路，本验收不代表正式队列停消费与追平。当前只覆盖 Article（含 Doc）、轻量返回与公开读取；评论确认、摘要和高亮、正式候选引擎注册与 S4.2 切换还未接入。
+
+## S2.3 隔离 EventHub 接收
+
+[Post 隔离联验](../../../backend/api/test/groupher_server/search/event_hub_index_test.exs)用独立声明在来源事务内登记修订和事件。交接后，EventHub 真实领取、执行及确认工作。暂停期间只登记工作，不消费；恢复后读取当前公开选版。事件不携带正文。[接收器](../../../backend/api/lib/groupher_server/cms/search_artiments/revision_projection.ex)在领取事务内核对三维修订，权威来源已推进时不使用旧事件写索引；关闭实例使用终局证据。
+
+此切片不登记默认生产监听器。正式事务接线、范围批次、公平调度、超时恢复和来源覆盖仍需按[跨计划依赖表](../../migrations/interaction-search-eventhub.md)验收。S4.2、E7.3 冲突索引写权和 B4 保留联合切换门槛。
+
+活动修订接收先取 CMS 来源锁，再尝试共享索引状态锁；离线重建独占索引状态，按停写约定校验来源，不获取逐资源事务锁。隔离用例用实际 SQL 核对接收锁序，并确认已被替代的修订不写索引。
