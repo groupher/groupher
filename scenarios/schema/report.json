@@ -31,6 +31,24 @@
           "required": ["steps"],
           "properties": {
             "status": { "enum": ["passed", "failed"] },
+            "failure": {
+              "type": "object",
+              "required": ["type"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "assertion",
+                    "error",
+                    "invalid_step",
+                    "incomplete",
+                    "interrupted",
+                    "timeout"
+                  ]
+                },
+                "step": { "type": "string" }
+              }
+            },
             "steps": {
               "type": "array",
               "items": {
@@ -50,6 +68,7 @@
   },
   "properties": {
     "shard": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
     "revision": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
     "version": { "const": 1 },
     "plan": { "$ref": "#/$defs/hash" },

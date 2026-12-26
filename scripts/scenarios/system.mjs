@@ -95,20 +95,53 @@ export function runSystem(plan, out, units = discoverSystem()) {
       shards.push({ shard: key, status: 1, reason: 'System 声明与计划不符', samples: [] })
       continue
     }
-    const file = join(out, task.key + '.json')
+    const directory = join(out, key)
+    mkdirSync(directory)
+    const file = join(directory, 'sample.json')
     const start = performance.now()
     const result = spawnSync(process.execPath, ['test', './scripts/scenarios/system.bun.ts'], {
       cwd: root,
       env: { ...process.env, SCENARIO_UNIT: JSON.stringify(unit), SCENARIO_SAMPLE: file },
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'pipe'],
+      encoding: 'utf8',
     })
-    const samples = existsSync(file) ? [JSON.parse(readFileSync(file, 'utf8'))] : []
-    const status = result.status ?? 1
+    const timedOut =
+      result.status !== 0 && /this test timed out after \d+ms/.test(result.stderr ?? '')
+    const samples = []
+    let reason
+    try {
+      if (!existsSync(file)) reason = '缺少原生步骤结果'
+      else {
+        const sample = JSON.parse(readFileSync(file, 'utf8'))
+        if (
+          sample?.key !== key ||
+          !Array.isArray(sample.steps) ||
+          !['passed', 'failed'].includes(sample.status) ||
+          sample.steps.some(
+            (item) =>
+              !unit.steps.includes(item?.step) || !['passed', 'failed'].includes(item.status),
+          ) ||
+          new Set(sample.steps.map((item) => item.step)).size !== sample.steps.length ||
+          (sample.status === 'passed' &&
+            (sample.steps.length !== unit.steps.length ||
+              sample.steps.some((item) => item.status !== 'passed') ||
+              sample.failure))
+        ) {
+          throw new Error('无效原生步骤结果')
+        }
+        if (timedOut && sample.failure?.type === 'interrupted') sample.failure.type = 'timeout'
+        samples.push(sample)
+      }
+    } catch {
+      reason = '无效原生步骤结果'
+    }
+    const status = result.status === 0 && samples[0]?.status !== 'passed' ? 1 : (result.status ?? 1)
     shards.push({
       shard: task.key,
+      source: unit.source,
       samples,
       status,
-      ...(!samples.length ? { reason: '缺少原生步骤结果' } : {}),
+      ...(timedOut ? { reason: '原生用例超时' } : reason ? { reason } : {}),
       durationMs: Math.round(performance.now() - start),
     })
   }
@@ -124,7 +157,7 @@ export function writeSystemReports(out, report, shards) {
   for (const part of shards) {
     if (!valid(part.shard)) throw new Error('无效 System 分片键')
     const directory = join(out, part.shard)
-    mkdirSync(directory)
+    mkdirSync(directory, { recursive: true })
     const artifact = createHash('sha256').update(JSON.stringify(part.samples)).digest('hex')
     writeFileSync(
       join(directory, 'report.json'),

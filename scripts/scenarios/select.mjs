@@ -220,20 +220,7 @@ export function makePlan({
     }
   }
 
-  // Run a shared unit once, and credit every registry owner of the selected unit.
-  for (const entry of entries) {
-    for (const [check, config] of Object.entries(entry.checks)) {
-      for (const ref of config[refFields[check]]) {
-        const key = keyFor(check, entry.id, ref)
-        const task = selected[check]?.[key]
-        if (!task || task.owners.includes(entry.id)) continue
-        task.owners.push(entry.id)
-        scenarios[entry.id] ??= {}
-        ;(scenarios[entry.id][check] ??= []).push(key)
-      }
-    }
-  }
-
+  // 缺口只属于直接选中的目标，后续共享引用只扩展已有执行键的证据归属。
   if (!checks.length || checks.includes('system')) {
     for (const entry of entries) {
       if (!entry.requirements?.length) continue
@@ -252,6 +239,20 @@ export function makePlan({
       }
     }
   }
+  // Run a shared unit once, and credit every registry owner of the selected unit.
+  for (const entry of entries) {
+    for (const [check, config] of Object.entries(entry.checks)) {
+      for (const ref of config[refFields[check]]) {
+        const key = keyFor(check, entry.id, ref)
+        const task = selected[check]?.[key]
+        if (!task || task.owners.includes(entry.id)) continue
+        task.owners.push(entry.id)
+        scenarios[entry.id] ??= {}
+        ;(scenarios[entry.id][check] ??= []).push(key)
+      }
+    }
+  }
+
   const payload = {
     version: 1,
     ...identity,

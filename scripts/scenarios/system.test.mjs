@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -8,7 +8,7 @@ import { registryInventory } from './registry.mjs'
 import { enabledChecks, runPlan } from './run.mjs'
 import { digest, makePlan, workingRevision } from './select.mjs'
 import { summarizeSystem } from './summary.mjs'
-import { discoverSystem, runSystem } from './system.mjs'
+import { discoverSystem, runSystem, writeSystemReports } from './system.mjs'
 import { root } from './validate.mjs'
 
 const requirement = (name, ...steps) => ({ name, required: ['system'], steps })
@@ -205,4 +205,124 @@ test('默认命令遇到仅缺口或未选 System 时保留原有执行范围', 
     assert.deepEqual(enabledChecks(plan, { side: 'candidate', check: ['system'] }), ['system'])
     assert.deepEqual(enabledChecks(plan, { side: 'candidate', check: ['ssr'] }), ['e2e'])
   }
+})
+
+test('共享键只回链已登记步骤，空步骤按原始目标和路径选择', (t) => {
+  const { system } = fixtures(t)
+  const targets = [
+    { ...entries[0], triggers: ['backend/api/test/groupher_server/messaging'] },
+    {
+      ...entries[1],
+      registry: 'comment.json',
+      triggers: ['backend/api/test/groupher_server/cms/comments'],
+      requirements: [...entries[1].requirements, requirement('撤权')],
+    },
+  ]
+  const { units, errors } = inventory(system, targets)
+  assert.deepEqual(errors, [])
+  const choose = (scope) => makePlan({ entries: targets, units, checks: ['system'], ...scope })
+  for (const scope of [
+    { ids: ['post.edit'] },
+    { files: ['scenarios/registry/post.json'] },
+    { files: ['backend/api/test/groupher_server/messaging/notice_test.exs'] },
+  ]) {
+    const plan = choose(scope)
+    assert.equal(plan.systemGaps, undefined)
+    assert.deepEqual(plan.scenarios['comment.reply'].system, [shared])
+    assert.deepEqual(
+      plan.selected.system[shared].requirements.map(({ name }) => name),
+      ['提及', '回复'],
+    )
+  }
+  for (const scope of [
+    { ids: ['comment.reply'] },
+    { files: ['backend/api/test/groupher_server/cms/comments/thread.ts'] },
+    { full: true },
+  ]) {
+    assert.deepEqual(choose(scope).systemGaps, [{ id: 'comment.reply', name: '撤权' }])
+  }
+})
+
+test('Bun 原生超时保留已完成步骤且整体失败', (t) => {
+  const { dir, add } = fixtures(t)
+  add(
+    'hang',
+    'hang',
+    ['ok', 'wait'],
+    `
+    await step('ok', () => {})
+    await step('wait', () => new Promise(() => {}))
+  `,
+  )
+  const file = join(dir, 'timeout.json')
+  const unit = discoverSystem(dir).get('hang')
+  const result = spawnSync(
+    process.execPath,
+    ['test', '--timeout', '120', './scripts/scenarios/system.bun.ts'],
+    {
+      cwd: root,
+      env: { ...process.env, SCENARIO_UNIT: JSON.stringify(unit), SCENARIO_SAMPLE: file },
+      encoding: 'utf8',
+    },
+  )
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /timed out after 120ms/)
+  assert.deepEqual(json(file), {
+    key: 'hang',
+    status: 'failed',
+    steps: [{ step: 'ok', status: 'passed' }],
+    failure: { type: 'interrupted', step: 'wait' },
+  })
+})
+
+test('损坏的原生样本只影响本分片，后续键继续执行', (t) => {
+  const { dir, add } = fixtures(t)
+  add(
+    'bad',
+    'bad',
+    ['ok'],
+    `
+    await step('ok', () => {})
+    await Bun.write(process.env.SCENARIO_SAMPLE, '{')
+    process.exit(0)
+  `,
+  )
+  const units = discoverSystem(dir)
+  const selected = { system: Object.fromEntries(units) }
+  const { status, shards } = runSystem({ selected }, dir, units)
+  assert.equal(status, 1)
+  assert.equal(shards[0].shard, 'bad')
+  assert.equal(shards[0].reason, '无效原生步骤结果')
+  assert.deepEqual(shards[0].samples, [])
+  assert.equal(shards[1].status, 0)
+  assert.equal(shards[2].status, 0)
+})
+
+test('同名后缀分片独立落盘，断言失败仅保留脱敏类别和步骤', (t) => {
+  const { dir, add } = fixtures(t)
+  add('example', 'example', ['ok'], "await step('ok', () => {})")
+  add(
+    'suffix',
+    'example.json',
+    ['check'],
+    `
+    const { strict: assert } = await import('node:assert')
+    await step('check', () => assert.equal('private-value', 'expected-secret'))
+  `,
+  )
+  const units = discoverSystem(dir)
+  const selected = {
+    system: { example: units.get('example'), 'example.json': units.get('example.json') },
+  }
+  const { shards, status } = runSystem({ selected }, dir, units)
+  assert.equal(status, 1)
+  writeSystemReports(dir, {}, shards)
+  for (const key of Object.keys(selected.system)) {
+    assert.equal(json(join(dir, key, 'sample.json')).key, key)
+    assert.equal(json(join(dir, key, 'report.json')).shard, key)
+  }
+  const report = json(join(dir, 'example.json', 'report.json'))
+  assert.equal(report.source, units.get('example.json').source)
+  assert.deepEqual(report.samples[0].failure, { type: 'assertion', step: 'check' })
+  assert.doesNotMatch(JSON.stringify(report), /private-value|expected-secret/)
 })

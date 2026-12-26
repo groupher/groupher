@@ -30,9 +30,9 @@
 
 1. 在 [Registry](schema/registry.json) 复用已有业务 ID。尚无任何用例时使用 `checks: {}`，在 `requirements` 中列出目标内唯一的 `name`、`required: ["system"]` 和 `steps: []`。空步骤明确表示缺口。用 `triggers` 补充关联领域路径。
 2. 接入时在 `scenarios/system/<领域>/*.system.ts` 导出 `key`、`steps` 和异步 `run(step)`。模块顶层仅声明，发现时会加载模块。执行键和步骤用小写字母开头，可含数字、点和连字符。每步调用 `await step('visible', async () => { /* 业务断言 */ })`，仅断言成功后记录通过。
-3. 在 `checks.system.tests` 登记执行键，将对应验收项的 `steps` 改为所需步骤。每项必须唯一匹配同一目标下的一个键，每个键和步骤均须有归属。多个目标可引用同键，按各自步骤核销。重复调用、未声明和漏执行均失败。
+3. 在 `checks.system.tests` 登记执行键，将对应验收项的 `steps` 改为所需步骤。每项必须唯一匹配同一目标下的一个键，每个键和步骤均须有归属。多个目标可引用同键，按各自步骤核销。空步骤缺口只计入直接选中的目标。重复调用、未声明和漏执行均失败。
 4. `pnpm scenario:affected --check system --file backend/api/lib/groupher_server/messaging/notice.ex` 查看影响范围。默认命令只在选中 System 键时运行 System。显式指定 `--check system` 时，零用例或缺口返回失败并保留计划。
-5. 运行 `pnpm scenario:run post.edit --check system --output .playwright/scenarios/example` 后，用 `pnpm scenario:summary --system --plan .playwright/scenarios/example/plan.json --artifacts .playwright/scenarios/example --output .playwright/scenarios/example/summary.json` 核对 [报告](schema/report.json)。每个键独立写入 `system/<key>/report.json`。缺分片、错版本、摘要错误或重复产物均阻止通过。已执行步骤保留结果，未走到的步骤记为 `not_run`。
+5. 运行 `pnpm scenario:run post.edit --check system --output .playwright/scenarios/example` 后，用 `pnpm scenario:summary --system --plan .playwright/scenarios/example/plan.json --artifacts .playwright/scenarios/example --output .playwright/scenarios/example/summary.json` 核对 [报告](schema/report.json)。每个键在 `system/<key>/` 下独立写入 `sample.json` 和 `report.json`。失败报告记录用例来源、错误类别和可定位的步骤，省略原始输出。缺分片、错版本、摘要错误或重复产物均阻止通过。每步结束后原子保存结果，原生超时仍保留已完成步骤。整体通过须等用例正常结束，未取得结果的步骤记为 `not_run`。
 
 [Runner 自测](../scripts/scenarios/system.test.mjs)使用独立夹具验证发现、去重、执行与汇总。[CI](../.github/workflows/scenario-performance.yml)上传 `bs1-contract-fixture` 的计划、分片和摘要。夹具只证明工具合同。真实服务、隔离会话和业务回读按 BS2、BS3 接入。
 

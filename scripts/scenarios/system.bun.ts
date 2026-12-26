@@ -1,5 +1,5 @@
 import { test } from 'bun:test'
-import { writeFileSync } from 'node:fs'
+import { renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const { key, source, steps } = JSON.parse(process.env.SCENARIO_UNIT!)
@@ -8,15 +8,45 @@ const { run } = await import(resolve(source))
 test(key, async () => {
   const results: { step: string; status: string }[] = []
   let invalid = false
+  let failure: { type: string; step?: string } | undefined
+  const file = process.env.SCENARIO_SAMPLE!
+  const save = (status = 'failed') => {
+    writeFileSync(
+      file + '.tmp',
+      JSON.stringify({
+        key,
+        status,
+        steps: results,
+        ...(failure ? { failure } : {}),
+        ...(invalid ? { reason: '未知或重复步骤' } : {}),
+      }),
+    )
+    renameSync(file + '.tmp', file)
+  }
   const step = async (name: string, assertion: () => unknown) => {
     if (!steps.includes(name) || results.some((result) => result.step === name)) {
       invalid = true
+      failure = { type: 'invalid_step', ...(steps.includes(name) ? { step: name } : {}) }
+      save()
       throw new Error('未知或重复步骤')
     }
     const result = { step: name, status: 'failed' }
+    failure ??= { type: 'interrupted', step: name }
+    save()
     results.push(result)
-    await assertion()
-    result.status = 'passed'
+    try {
+      await assertion()
+      result.status = 'passed'
+      if (failure?.type === 'interrupted' && failure.step === name) failure = undefined
+    } catch (error) {
+      failure = {
+        type: error instanceof Error && error.name === 'AssertionError' ? 'assertion' : 'error',
+        step: name,
+      }
+      throw error
+    } finally {
+      save()
+    }
   }
 
   let status = 'failed'
@@ -26,18 +56,15 @@ test(key, async () => {
       invalid ||
       results.length !== steps.length ||
       results.some((result) => result.status !== 'passed')
-    )
+    ) {
+      failure ??= { type: 'incomplete' }
       throw new Error('必需步骤未通过')
+    }
     status = 'passed'
+  } catch (error) {
+    failure ??= { type: 'error' }
+    throw error
   } finally {
-    writeFileSync(
-      process.env.SCENARIO_SAMPLE!,
-      JSON.stringify({
-        key,
-        status,
-        steps: results,
-        ...(invalid ? { reason: '未知或重复步骤' } : {}),
-      }),
-    )
+    save(status)
   }
 })
