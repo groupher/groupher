@@ -369,18 +369,31 @@ defmodule GroupherServer.Messaging.NotificationRead do
   end
 
   defp verify(rows, authorize) do
+    case verify_visibility(rows, authorize) do
+      {:error, :stale_scan} -> {:error, :unavailable}
+      result -> result
+    end
+  end
+
+  defp verify_visibility(rows, authorize) do
     ids = Enum.map(rows, & &1.notice_id)
 
     case authorize.(ids) do
       {:ok, revision, %MapSet{} = visible} when is_integer(revision) and revision > 0 ->
-        if MapSet.new(ids) == visible, do: {:ok, revision}, else: {:error, :unavailable}
+        requested = MapSet.new(ids)
+
+        cond do
+          requested == visible -> {:ok, revision}
+          MapSet.subset?(visible, requested) -> {:error, :stale_scan}
+          true -> {:error, :unavailable}
+        end
 
       _ ->
         {:error, :unavailable}
     end
   end
 
-  @doc "按分类和操作编号确认当前可见未读，重放返回原计数。"
+  @doc "按分类和操作编号确认当前可见未读，重放返回原计数及部分完成终态。"
   def all(recipient, stream, operation, authorize)
       when stream in @streams and is_function(authorize, 1) do
     with {:ok, ^operation} <- Ecto.UUID.cast(operation),
@@ -392,6 +405,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
             select: %{
               stream: r.stream,
               count: r.affected_count,
+              interrupted: r.interrupted,
               scan_id: r.scan_id,
               after_id: r.after_message_id
             }
@@ -401,7 +415,10 @@ defmodule GroupherServer.Messaging.NotificationRead do
           nil ->
             case NotificationScan.coverage(recipient, stream, authorize) do
               {:ok, %{full_coverage: true} = scan} ->
-                read_batch(scan, operation, 0, 0, authorize, now)
+                case read_batch(scan, operation, 0, 0, authorize, now) do
+                  {:error, :stale_scan} -> {:error, :unavailable}
+                  result -> result
+                end
 
               _ ->
                 with {:ok, _} <- verify_unread(recipient, stream, authorize) do
@@ -409,12 +426,25 @@ defmodule GroupherServer.Messaging.NotificationRead do
                 end
             end
 
+          %{stream: ^stream, interrupted: true, count: count} ->
+            partial(count)
+
           %{stream: ^stream, scan_id: nil, count: count} ->
             {:ok, count}
 
           %{stream: ^stream, scan_id: id, after_id: after_id, count: count} ->
-            with {:ok, scan} <- NotificationScan.resume_read(recipient, stream, id, authorize) do
-              read_batch(scan, operation, after_id, count, authorize, now)
+            result =
+              with {:ok, scan} <- NotificationScan.resume_read(recipient, stream, id, authorize) do
+                read_batch(scan, operation, after_id, count, authorize, now)
+              end
+
+            case result do
+              {:error, :stale_scan} ->
+                interrupt_scan(recipient, stream, id, now)
+                partial(count)
+
+              result ->
+                result
             end
 
           _ ->
@@ -425,6 +455,30 @@ defmodule GroupherServer.Messaging.NotificationRead do
       _ -> {:error, :invalid_operation}
     end
   end
+
+  @doc "在收件人锁内终止失效扫描的待续收据，保留已提交计数和防重键。"
+  def interrupt_scan(recipient, stream, scan_id, now) do
+    query =
+      from(r in "read_receipts",
+        where: r.recipient_id == ^recipient and r.stream == ^stream and r.scan_id == ^scan_id
+      )
+
+    Repo.update_all(
+      query,
+      [
+        set: [
+          scan_id: nil,
+          after_message_id: nil,
+          interrupted: true,
+          completed_at: now,
+          updated_at: now
+        ]
+      ],
+      prefix: @prefix
+    )
+  end
+
+  defp partial(count), do: {:ok, %{state: :partial, affected_count: count}}
 
   defp locked(recipient, operation) do
     Repo.transact_result(fn ->
@@ -517,7 +571,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
 
     {rows, tail} = Repo.all(query, prefix: @prefix) |> Enum.split(500)
 
-    with {:ok, revision} <- verify(rows, authorize),
+    with {:ok, revision} <- verify_visibility(rows, authorize),
          true <- revision == scan.revision do
       next = if tail != [], do: List.last(rows).id
 
@@ -532,7 +586,8 @@ defmodule GroupherServer.Messaging.NotificationRead do
         next
       )
     else
-      _ -> {:error, :unavailable}
+      false -> {:error, :stale_scan}
+      error -> error
     end
   end
 

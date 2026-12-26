@@ -6,6 +6,10 @@
 
 [迁移](../../../backend/api/priv/repo/migrations/20261226010800_create_inbox_scans.exs)只允许在扫描、修订和未完成操作均为空时回退。先检查受管 test 库归属及原记录，备份并通过 pg_restore 目录校验。新增前序版本时在空存储中回退 10800、10600，按 10300、10400、10401、10500、10600、10700、10800 顺序迁移。业务历史读凭据仍保留。含未完成操作时只允许按原身份续读或保留防重凭据，禁止直接删表。
 
+[部分完成收据迁移](../../../backend/api/priv/repo/migrations/20261226010801_preserve_partial_inbox_read_receipts.exs)在 10800 后执行，现有完整和待续收据默认未中断。失效收据在原操作重试或扫描清理时结算，保留防重键及累计计数，清除续作位置。带有部分完成收据时拒绝回退 10801，避免将部分完成误报为完整完成。
+
+在 `719b44ca8` 上先复现原操作在撤权、过期后返回不可用，再在专用 test 库通过扫描及独立连接回归（24 项，seed 4）。500 条已提交夹具中，扫描已失效时的续作使用 4 条 SQL（收件人锁、收据和扫描各读一次、收据更新一次）；授权回调明确拒绝剩余展示时使用 6 条。终态重放只用 2 条 SQL（收件人锁及收据读取），不会读展示或事实。扫描清理每批最多新增一条收据更新语句。计数不含事务控制；此处核对访问路径，未设性能预算。
+
 在 backend/api 下用 MIX_ENV=test mix test 运行[扫描](../../../backend/api/test/groupher_server/messaging/notification_scan_test.exs)、[独立连接](../../../backend/api/test/groupher_server/messaging/notification_race_test.exs)、[事实写入](../../../backend/api/test/groupher_server/messaging/notification_store_test.exs)、[首发](../../../backend/api/test/groupher_server/messaging/notification_snapshot_test.exs)及[关注关系](../../../backend/api/test/groupher_server/accounts/fans/follow_instance_test.exs)。使用真实关注、取消、重建和 Accounts.Fans.Fact.capture 的 relation_ref 与 created 验证原关系迟到撤销。取消动作时间仅用于原事件记录。
 
 每批先截取最多 500 个成员，再按主键关联消息和事实。扫描工作及展示均有完整覆盖标记。无权行只保留内部关联，禁止作为排序依据。冻结上界、授权修订、事实修订和过期时间均通过后才可复用。失效工作分批回收，未到期的阅读工作保留。过期、授权变化、错流、操作重复和多设备确认按原凭据校验。原成员不再有效时拒绝旧引用。历史入组关联只取首次，避免和理由相乘。

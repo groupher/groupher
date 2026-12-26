@@ -441,21 +441,19 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     operation = prepare_many(event, owner)
     assert {:ok, :hidden} = NotificationStore.visibility(%{event | proof: :hidden})
 
-    assert {:error, :unavailable} =
-             NotificationRead.all(owner, "notification", operation, &access/1)
+    partial = {:ok, %{state: :partial, affected_count: 500}}
+    assert NotificationRead.all(owner, "notification", operation, &access/1) == partial
 
     assert {:ok, :visible} = NotificationStore.visibility(%{event | proof: :visible})
 
-    assert {:error, :unavailable} =
-             NotificationRead.all(owner, "notification", operation, &access/1)
+    assert NotificationRead.all(owner, "notification", operation, &access/1) == partial
 
     assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
     assert {:ok, 500} = NotificationScan.cleanup(owner, "notification", 500)
     assert {:ok, 500} = NotificationScan.cleanup(owner, "notification", 500)
     assert {:ok, 2} = NotificationScan.cleanup(owner, "notification", 500)
 
-    assert {:error, :unavailable} =
-             NotificationRead.all(owner, "notification", operation, &access/1)
+    assert NotificationRead.all(owner, "notification", operation, &access/1) == partial
   end
 
   test "处理中断过期后保留已完成部分及原操作防重", %{event: event, owner: owner} do
@@ -468,18 +466,85 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
                prefix: @prefix
              )
 
-    assert {:error, :unavailable} =
-             NotificationRead.all(owner, "notification", operation, &access/1)
-
     assert {:ok, 500} = NotificationScan.cleanup(owner, "notification", 500)
     assert {:ok, 500} = NotificationScan.cleanup(owner, "notification", 500)
     assert {:ok, 2} = NotificationScan.cleanup(owner, "notification", 500)
+
+    receipt =
+      Repo.one!(
+        from(r in "read_receipts",
+          where: r.recipient_id == ^owner and r.operation_ref == ^Ecto.UUID.dump!(operation),
+          select:
+            map(r, [:interrupted, :completed_at, :scan_id, :after_message_id, :affected_count])
+        ),
+        prefix: @prefix
+      )
+
+    assert %{
+             interrupted: true,
+             completed_at: %DateTime{},
+             scan_id: nil,
+             after_message_id: nil,
+             affected_count: 500
+           } = receipt
+
     assert {:ok, 1} = NotificationRead.all(owner, "notification", Ecto.UUID.generate(), &access/1)
 
-    assert {:error, :unavailable} =
-             NotificationRead.all(owner, "notification", operation, &access/1)
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, fn _ ->
+               flunk("终态重放无需读取当前授权或消息")
+             end)
+
+    assert {:error, :operation_conflict} =
+             NotificationRead.all(owner, "mention", operation, &access/1)
 
     assert {:ok, %{notification: 0}} = NotificationRead.summary(owner)
+  end
+
+  test "授权暂缺可重试，明确禁止剩余展示时只返回已提交计数", %{event: event, owner: owner} do
+    operation = prepare_many(event, owner)
+
+    temporary = fn
+      [] -> access([])
+      [_] -> {:error, :unknown}
+    end
+
+    assert {:error, :unavailable} =
+             NotificationRead.all(owner, "notification", operation, temporary)
+
+    denied = fn ids ->
+      {:ok, revision, _} = access(ids)
+      {:ok, revision, MapSet.new()}
+    end
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, denied)
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, &access/1)
+
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
+  end
+
+  test "授权修订在批次间变化时不读取剩余展示", %{event: event, owner: owner} do
+    operation = prepare_many(event, owner)
+
+    changed = fn
+      [] ->
+        {:ok, revision, empty} = access([])
+        {:ok, revision + 1, empty}
+
+      _ ->
+        flunk("旧扫描不能继续查询授权明细")
+    end
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, changed)
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, &access/1)
+
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
   end
 
   test "两设备交错确认只推进所见，隐藏恢复不重放旧计数", %{event: event, owner: owner} do
@@ -521,12 +586,18 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:ok, :notification} = NotificationStore.reconcile(fact)
     operation = prepare_many(event, owner, 500)
     updated = Map.put(reasons, {:subscription, "s1"}, proof)
+
     assert {:ok, :notification} =
              NotificationStore.reconcile(%{fact | source: {:comment, 1, :reply, 9, updated}})
-    assert {:error, :unavailable} = NotificationRead.all(owner, "notification", operation, &access/1)
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, &access/1)
+
     assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
     assert {:ok, 1} = NotificationRead.all(owner, "notification", Ecto.UUID.generate(), &access/1)
-    assert {:error, :unavailable} = NotificationRead.all(owner, "notification", operation, &access/1)
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, &access/1)
   end
 
   test "摘要拒绝跨分类修订变化和最后一次核验失效", %{event: event, owner: owner} do

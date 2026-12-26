@@ -108,12 +108,20 @@ defmodule GroupherServer.Messaging.NotificationScan do
   def resume_read(recipient, stream, scan_id, authorize) do
     with %{id: ^scan_id, state: "reading", full_coverage: true} = scan <-
            Repo.one(scan_query(recipient, stream), prefix: @prefix),
-         {:ok, revision, %MapSet{} = empty} <- authorize.([]),
-         true <- MapSet.size(empty) == 0,
-         true <- fresh?(scan, revision, source_revision(recipient), DateTime.utc_now()) do
-      {:ok, scan}
+         true <- fresh?(scan, scan.revision, source_revision(recipient), DateTime.utc_now()) do
+      case authorize.([]) do
+        {:ok, revision, %MapSet{} = empty} when is_integer(revision) and revision > 0 ->
+          cond do
+            MapSet.size(empty) != 0 -> {:error, :unavailable}
+            revision != scan.revision -> {:error, :stale_scan}
+            true -> {:ok, scan}
+          end
+
+        _ ->
+          {:error, :unavailable}
+      end
     else
-      _ -> {:error, :unavailable}
+      _ -> {:error, :stale_scan}
     end
   end
 
@@ -526,6 +534,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
 
         id ->
           close(id, now)
+          GroupherServer.Messaging.NotificationRead.interrupt_scan(recipient, stream, id, now)
           removed = prune(id, limit)
           {:ok, removed}
       end

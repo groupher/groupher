@@ -37,7 +37,7 @@ GraphQL mailbox
 
 [滞后续查](../../../backend/api/lib/groupher_server/messaging/notification_scan.ex)由服务端分批验证当前权限。调用 NotificationScan.page 传入本人、分类、授权修订、页大小和单批预算，首次游标为 nil。扫描未完成时仅给续查游标。完成后按最后可见活动与展示 ID 排序，游标只含固定数量的定位字段。扫描冻结首次成员上界，新增留待刷新。授权回调在锁内返回当前修订及可见事实集合，缺证拒绝推进。
 
-[阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)先核对本人和原成员，再按所见上界推进。大组复用完整覆盖证明，受限小样本按实际事实核对。checked_summary 要求两类使用同一授权修订，返回前再次核对。等价重放保留进行中的标读，实际依据或展示变化使旧工作失效。全分类确认以操作编号防重，每批最多 500 个展示。收到 pending 时以相同操作编号继续，直到返回累计确认数。过期、撤权和其他事实变化阻止旧工作推进，已提交的部分仍有凭据。正式接管仍需联验真实授权修订、缓存、GraphQL、生成客户端和在途任务。
+[阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)先核对本人和原成员，再按所见上界推进。大组复用完整覆盖证明，受限小样本按实际事实核对。checked_summary 要求两类使用同一授权修订，返回前再次核对。等价重放保留进行中的标读，实际依据或展示变化使旧工作失效。全分类确认以操作编号防重，每批最多 500 个展示。收到 `pending` 时以相同操作编号续作，完整完成时返回累计确认数。已提交的操作遇到过期、确认撤权或原扫描失效时，返回 `%{state: :partial, affected_count: count}`，只报告原操作已经提交的展示数。相同收件人、分类与操作号的重放返回原终态，不查询消息，也不启动新工作。暂时无法确定授权时返回不可用，仍可在原扫描有效期内重试。正式接管仍需联验真实授权修订、缓存、GraphQL、生成客户端和在途任务。
 
 [扫描回归](../../../backend/api/test/groupher_server/messaging/notification_scan_test.exs)和[独立连接回归](../../../backend/api/test/groupher_server/messaging/notification_race_test.exs)覆盖失效、迟到和标读。[MSG3 实测记录](../../migrations/evidence/messaging-msg3.md)说明复验方式、规模和限制。早期对照见[MSG1.3～1.5](../../migrations/evidence/messaging-msg1-3-5.md)。
 
