@@ -3,7 +3,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.DocumentsTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
-  alias GroupherServer.{CMS, FrontDesk, Performance, Repo, Search}
+  alias GroupherServer.{CMS, FrontDesk, Performance, Repo, Search, Test}
 
   alias CMS.Model.{
     ArticleBinding,
@@ -23,8 +23,13 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.DocumentsTest do
     {community, article, _, author} = mock_article(:post)
     {:ok, other} = mock_community(author)
 
-    assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(article, other) end)
+    for site <- [community, other] do
+      assert {:ok, _} =
+               Test.PassportFixture.grant_community(author, site.slug, %{"article.mirror" => true})
+    end
+
+    assert {:ok, _} =
+             CMS.mirror_article(other, article.id, [], author, community, Ecto.UUID.generate())
 
     scopes =
       for {site, ref} <- [{community, 7}, {other, 8}], into: %{} do

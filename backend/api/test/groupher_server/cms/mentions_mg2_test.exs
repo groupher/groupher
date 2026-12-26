@@ -2,14 +2,13 @@ defmodule GroupherServer.Test.CMS.MentionsMG2Test do
   @moduledoc "真实发布与单跳读取的隔离验收。"
   use GroupherServer.TestMate, async: false
 
-  alias CMS.Articles.{BindingInstances, BindingTrashPersist}
+  alias CMS.Articles.BindingTrashPersist
   alias CMS.Mentions
   alias CMS.Model.{ArticlePublic, ArticleSnapshot}
 
   setup do
     {community, target, attrs, author} = mock_article(:post)
     binding = Repo.get_by!(ArticleBinding, article_id: target.id, community_id: community.id)
-    register_fixture(binding)
     {:ok, user} = db_insert(:user)
     node = %{"type" => "mention", "key" => "post:#{target.id}"}
     person = %{"type" => "mention", "key" => "user:#{user.login}"}
@@ -178,7 +177,6 @@ defmodule GroupherServer.Test.CMS.MentionsMG2Test do
 
   defp capture(source, community) do
     binding = Repo.get_by!(ArticleBinding, article_id: source.id, community_id: community.id)
-    register_fixture(binding)
     public = Repo.get!(ArticlePublic, source.id)
     snapshot = Repo.get!(ArticleSnapshot, public.snapshot_id) |> Repo.preload(:body)
 
@@ -190,22 +188,6 @@ defmodule GroupherServer.Test.CMS.MentionsMG2Test do
                  binding,
                  Ecto.UUID.generate()
                )
-             end)
-  end
-
-  defp register_fixture(binding) do
-    assert {:ok, _} =
-             Repo.transact_result(fn ->
-               case BindingInstances.resolve_active_scopes_in_transaction([binding]) do
-                 {:ok, [current]} ->
-                   {:ok, current}
-
-                 {:error, :binding_instance_unverified} ->
-                   BindingInstances.open_in_transaction(binding, Ecto.UUID.generate())
-
-                 {:error, _} = error ->
-                   error
-               end
              end)
   end
 

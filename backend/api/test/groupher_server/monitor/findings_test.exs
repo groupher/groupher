@@ -213,12 +213,22 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
     key = {"user", "9", id}
 
-    {:ok, _} = write_command(community.id, occurred_at, command_id: id)
-    {:ok, _} = write_command(community.id, occurred_at, command_id: id)
-    {:ok, _} = write_command(community.id, occurred_at, command_id: Ecto.UUID.generate())
-    {:ok, _} = write_command(community.id, occurred_at, initiator_type: nil)
+    {:ok, first} = write_command(community.id, occurred_at, command_id: id)
+    {:ok, second} = write_command(community.id, occurred_at, command_id: id)
+    {:ok, missing} = write_command(community.id, occurred_at, command_id: Ecto.UUID.generate())
+    {:ok, anonymous} = write_command(community.id, occurred_at, initiator_type: nil)
 
-    window = %{until: now, ingested_before: DateTime.add(now, 1, :second)}
+    window = %{
+      until: now,
+      ingested_before:
+        next_cutoff([
+          first.inserted_at,
+          second.inserted_at,
+          missing.inserted_at,
+          anonymous.inserted_at
+        ])
+    }
+
     read_pending = fn _keys, _at -> {:ok, %{key => pending}} end
 
     assert {:ok, %{result: :applied}} =
@@ -239,7 +249,11 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     assert evidence.detected_status == "unconfirmed"
     assert {:error, :finding_not_found} = Findings.detail(:global, finding_id)
 
-    next_window = %{until: DateTime.add(now, 2, :second)}
+    next_window = %{
+      until: DateTime.add(now, 2, :second),
+      ingested_before: next_cutoff([window.ingested_before, DateTime.add(now, 2)])
+    }
+
     fail_read = fn _keys, _at -> {:error, :fixture_read_failed} end
 
     assert {:error, :fixture_read_failed} =
@@ -314,12 +328,12 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     occurred = DateTime.add(now, -600, :second)
     id = Ecto.UUID.generate()
     key = {"user", "9", id}
-    {:ok, _} = write_command(community.id, occurred, command_id: id)
+    {:ok, event} = write_command(community.id, occurred, command_id: id)
 
     assert {:ok, %{result: :applied, findings: 0}} =
              scan(scope, :command_pending, %{
                until: now,
-               ingested_before: DateTime.add(now, 1, :second),
+               ingested_before: DateTime.add(event.inserted_at, 1),
                receipt_outcomes: fn _, _ ->
                  {:ok,
                   %{
@@ -344,13 +358,13 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     }
 
     b = %{a | change_id: 702, ticket_id: Ecto.UUID.generate()}
-    assert {:ok, _} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
+    assert {:ok, event_a} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(now, -900),
                until: DateTime.add(now, -300),
-               ingested_before: DateTime.add(now, 1)
+               ingested_before: DateTime.add(event_a.inserted_at, 1)
              })
 
     finding =
@@ -429,17 +443,23 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
              group["snapshot"]["evidence_metadata"]["outstanding"][missing]["state"] == "unknown"
            end)
 
-    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
-    opts = %{from: DateTime.add(now, -300), until: now, ingested_before: DateTime.add(now, 2)}
+    assert {:ok, event_b} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+
+    opts = %{
+      from: DateTime.add(now, -300),
+      until: now,
+      ingested_before: DateTime.add(event_b.inserted_at, 1)
+    }
+
     assert {:ok, _} = scan(scope, :ticket_projection_failure, opts)
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
     assert current.last_seen_at == DateTime.add(now, -60)
-    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+    assert {:ok, rebuilt} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                opts
-               | ingested_before: DateTime.add(now, 3)
+               | ingested_before: next_cutoff([rebuilt.inserted_at, opts.ingested_before])
              })
 
     assert {:ok, %{active: true}} = Findings.detail(scope, finding.finding_id)
@@ -586,20 +606,17 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     a = receipt(DateTime.add(old, -1), DateTime.add(now, -1), DateTime.add(now, 86400), nil)
     b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
 
-    assert {:ok, _} =
+    assert {:ok, event_a} =
              write_command(community.id, old,
                command_id: a.command_id,
                initiator_key: a.initiator_key
              )
 
-    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.community_id == ^community.id),
+    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.event_id == ^event_a.event_id),
       set: [inserted_at: DateTime.add(old, 1)]
     )
 
-    common = %{
-      receipt_outcomes: &CMS.command_receipt_outcomes/2,
-      ingested_before: DateTime.add(now, 1)
-    }
+    common = %{receipt_outcomes: &CMS.command_receipt_outcomes/2}
 
     assert {:ok, _} =
              scan(
@@ -620,13 +637,19 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
     assert finding.active
 
-    assert {:ok, _} =
+    assert {:ok, event_b} =
              write_command(community.id, DateTime.add(now, -600),
                command_id: b.command_id,
                initiator_key: b.initiator_key
              )
 
-    opts = Map.merge(common, %{from: DateTime.add(now, -900), until: now})
+    opts =
+      Map.merge(common, %{
+        from: DateTime.add(now, -900),
+        until: now,
+        ingested_before: DateTime.add(event_b.inserted_at, 1)
+      })
+
     assert {:ok, _} = scan(scope, :command_pending, opts)
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
     assert current.last_seen_at == DateTime.add(now, -600)
@@ -643,7 +666,10 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     b |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
 
     assert {:ok, _} =
-             scan(scope, :command_pending, %{opts | ingested_before: DateTime.add(now, 2)})
+             scan(scope, :command_pending, %{
+               opts
+               | ingested_before: DateTime.add(opts.ingested_before, 1)
+             })
 
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
     assert current.active
@@ -655,20 +681,17 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     a = receipt(DateTime.add(old, -1), DateTime.add(now, -1), DateTime.add(now, 86400), nil)
     b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
 
-    assert {:ok, _} =
+    assert {:ok, event_a} =
              write_command(community.id, old,
                command_id: a.command_id,
                initiator_key: a.initiator_key
              )
 
-    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.community_id == ^community.id),
+    Repo.update_all(from(e in Monitor.Logs.Model.Event, where: e.event_id == ^event_a.event_id),
       set: [inserted_at: DateTime.add(old, 1)]
     )
 
-    common = %{
-      receipt_outcomes: &CMS.command_receipt_outcomes/2,
-      ingested_before: DateTime.add(now, 1)
-    }
+    common = %{receipt_outcomes: &CMS.command_receipt_outcomes/2}
 
     assert {:ok, _} =
              scan(
@@ -689,13 +712,19 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
     assert finding.active
 
-    assert {:ok, _} =
+    assert {:ok, event_b} =
              write_command(community.id, DateTime.add(now, -600),
                command_id: b.command_id,
                initiator_key: b.initiator_key
              )
 
-    opts = Map.merge(common, %{from: DateTime.add(now, -900), until: now})
+    opts =
+      Map.merge(common, %{
+        from: DateTime.add(now, -900),
+        until: now,
+        ingested_before: DateTime.add(event_b.inserted_at, 1)
+      })
+
     assert {:ok, _} = scan(scope, :command_pending, opts)
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
     assert current.last_seen_at == DateTime.add(now, -600)
@@ -713,7 +742,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
                opts
                | until: DateTime.add(now, 300),
                  from: DateTime.add(now, -600),
-                 ingested_before: DateTime.add(now, 302)
+                 ingested_before: next_cutoff([opts.ingested_before, DateTime.add(now, 300)])
              })
 
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
@@ -732,13 +761,13 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     }
 
     b = %{a | change_id: 602, ticket_id: Ecto.UUID.generate()}
-    assert {:ok, _} = ticket_event(community.id, "failed", [a], old)
+    assert {:ok, event_a} = ticket_event(community.id, "failed", [a], old)
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(old, -300),
                until: DateTime.add(old, 300),
-               ingested_before: DateTime.add(now, 1)
+               ingested_before: DateTime.add(event_a.inserted_at, 1)
              })
 
     finding =
@@ -747,28 +776,34 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
         detector: "ticket_projection_failure"
       )
 
-    assert {:ok, _} = ticket_event(community.id, "rebuilt", [a], DateTime.add(old, 301))
+    assert {:ok, rebuilt_a} = ticket_event(community.id, "rebuilt", [a], DateTime.add(old, 301))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(old, -300),
                until: DateTime.add(old, 600),
-               ingested_before: DateTime.add(now, 2)
+               ingested_before: DateTime.add(rebuilt_a.inserted_at, 1)
              })
 
     assert {:ok, %{active: false}} = Findings.detail(scope, finding.finding_id)
-    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
-    opts = %{from: DateTime.add(now, -300), until: now, ingested_before: DateTime.add(now, 3)}
+    assert {:ok, event_b} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+
+    opts = %{
+      from: DateTime.add(now, -300),
+      until: now,
+      ingested_before: DateTime.add(event_b.inserted_at, 1)
+    }
+
     assert {:ok, _} = scan(scope, :ticket_projection_failure, opts)
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
     assert current.last_seen_at == DateTime.add(now, -60)
     assert current.active
-    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+    assert {:ok, rebuilt_b} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                opts
-               | ingested_before: DateTime.add(now, 4)
+               | ingested_before: next_cutoff([rebuilt_b.inserted_at, opts.ingested_before])
              })
 
     assert {:ok, %{active: false}} = Findings.detail(scope, finding.finding_id)
@@ -786,13 +821,13 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     }
 
     b = %{a | change_id: 402, ticket_id: Ecto.UUID.generate()}
-    assert {:ok, _} = ticket_event(community.id, "failed", [a], old)
+    assert {:ok, event_a} = ticket_event(community.id, "failed", [a], old)
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(old, -300),
                until: DateTime.add(old, 300),
-               ingested_before: DateTime.add(now, 1)
+               ingested_before: DateTime.add(event_a.inserted_at, 1)
              })
 
     original =
@@ -802,26 +837,27 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
       )
 
     assert original.active
-    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+    assert {:ok, event_b} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+    cutoff = DateTime.add(event_b.inserted_at, 1)
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(now, -300),
                until: now,
-               ingested_before: DateTime.add(now, 2)
+               ingested_before: cutoff
              })
 
     assert {:ok, current} = Findings.detail(scope, original.finding_id)
     assert current.last_seen_at == DateTime.add(now, -60)
     assert {:ok, %{entries: entries}} = Findings.evidence(scope, original.finding_id, %{})
     assert Enum.any?(entries, &(&1.occurred_at == DateTime.add(now, -60)))
-    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+    assert {:ok, rebuilt} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(now, -300),
                until: now,
-               ingested_before: DateTime.add(now, 3)
+               ingested_before: next_cutoff([rebuilt.inserted_at, cutoff])
              })
 
     assert {:ok, current} = Findings.detail(scope, original.finding_id)
@@ -839,17 +875,23 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     }
 
     b = %{a | change_id: 502, ticket_id: Ecto.UUID.generate()}
-    assert {:ok, _} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
+    assert {:ok, event_a} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(now, -900),
                until: DateTime.add(now, -300),
-               ingested_before: DateTime.add(now, 1)
+               ingested_before: DateTime.add(event_a.inserted_at, 1)
              })
 
-    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
-    opts = %{from: DateTime.add(now, -300), until: now, ingested_before: DateTime.add(now, 2)}
+    assert {:ok, event_b} = ticket_event(community.id, "failed", [b], DateTime.add(now, -60))
+
+    opts = %{
+      from: DateTime.add(now, -300),
+      until: now,
+      ingested_before: DateTime.add(event_b.inserted_at, 1)
+    }
+
     assert {:ok, _} = scan(scope, :ticket_projection_failure, opts)
     assert {:ok, %{entries: [finding]}} = Findings.list(scope, %{})
     assert {:ok, %{entries: entries}} = Findings.evidence(scope, finding.finding_id, %{})
@@ -858,12 +900,12 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     assert {:error, _} =
              Findings.evidence({:community, community.id + 10_000_000}, finding.finding_id, %{})
 
-    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
+    assert {:ok, rebuilt} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -10))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                opts
-               | ingested_before: DateTime.add(now, 3)
+               | ingested_before: next_cutoff([rebuilt.inserted_at, opts.ingested_before])
              })
 
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
@@ -882,20 +924,20 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
       initiator_key: "1"
     }
 
-    assert {:ok, _} = ticket_event(community.id, "failed", [input], DateTime.add(now, -600))
+    assert {:ok, event} = ticket_event(community.id, "failed", [input], DateTime.add(now, -600))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(now, -900),
                until: DateTime.add(now, -300),
-               ingested_before: DateTime.add(now, 1)
+               ingested_before: DateTime.add(event.inserted_at, 1)
              })
 
     {:ok, window} =
       Window.new(scope, %{
         from: DateTime.add(now, -300),
         until: now,
-        ingested_before: DateTime.add(now, 2)
+        ingested_before: DateTime.add(event.inserted_at, 1)
       })
 
     assert {:ok, result} = Monitor.Findings.TicketProjectionFailure.detect(window, %{})
@@ -909,7 +951,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     a = receipt(DateTime.add(now, -900), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
     b = receipt(DateTime.add(now, -600), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
 
-    assert {:ok, _} =
+    assert {:ok, event_a} =
              write_command(community.id, DateTime.add(now, -800),
                command_id: a.command_id,
                initiator_key: a.initiator_key
@@ -919,11 +961,11 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
              scan(scope, :command_pending, %{
                from: DateTime.add(now, -1000),
                until: DateTime.add(now, -400),
-               ingested_before: DateTime.add(now, 1),
+               ingested_before: DateTime.add(event_a.inserted_at, 1),
                receipt_outcomes: &CMS.command_receipt_outcomes/2
              })
 
-    assert {:ok, _} =
+    assert {:ok, event_b} =
              write_command(community.id, DateTime.add(now, -500),
                command_id: b.command_id,
                initiator_key: b.initiator_key
@@ -933,7 +975,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
              scan(scope, :command_pending, %{
                from: DateTime.add(now, -600),
                until: now,
-               ingested_before: DateTime.add(now, 2),
+               ingested_before: DateTime.add(event_b.inserted_at, 1),
                receipt_outcomes: &CMS.command_receipt_outcomes/2
              })
 
@@ -943,7 +985,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
              scan(scope, :command_pending, %{
                from: DateTime.add(now, -600),
                until: DateTime.add(now, 300),
-               ingested_before: DateTime.add(now, 301),
+               ingested_before: next_cutoff([event_b.inserted_at, DateTime.add(now, 300)]),
                receipt_outcomes: &CMS.command_receipt_outcomes/2
              })
 
@@ -1027,23 +1069,23 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     }
 
     b = %{a | change_id: 102, ticket_id: Ecto.UUID.generate()}
-    assert {:ok, _} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
+    assert {:ok, event_a} = ticket_event(community.id, "failed", [a], DateTime.add(now, -600))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(now, -900),
                until: DateTime.add(now, -300),
-               ingested_before: DateTime.add(now, 1)
+               ingested_before: DateTime.add(event_a.inserted_at, 1)
              })
 
-    assert {:ok, _} = ticket_event(community.id, "failed", [b], DateTime.add(now, -120))
-    assert {:ok, _} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -60))
+    assert {:ok, event_b} = ticket_event(community.id, "failed", [b], DateTime.add(now, -120))
+    assert {:ok, rebuilt} = ticket_event(community.id, "rebuilt", [b], DateTime.add(now, -60))
 
     assert {:ok, _} =
              scan(scope, :ticket_projection_failure, %{
                from: DateTime.add(now, -300),
                until: now,
-               ingested_before: DateTime.add(now, 2)
+               ingested_before: next_cutoff([event_b.inserted_at, rebuilt.inserted_at])
              })
 
     assert {:ok, %{entries: [finding]}} = Findings.list(scope, %{})
@@ -1052,12 +1094,14 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
   test "独立 Ticket 失败保留未知影响证据", %{scope: scope, community: community} do
     now = DateTime.utc_now(:second)
-    assert {:ok, _} = ticket_event(community.id, "failed", [], DateTime.add(now, -60, :second))
+
+    assert {:ok, event} =
+             ticket_event(community.id, "failed", [], DateTime.add(now, -60, :second))
 
     assert {:ok, %{result: :applied, findings: 1}} =
              scan(scope, :ticket_projection_failure, %{
                until: now,
-               ingested_before: DateTime.add(DateTime.utc_now(:second), 1, :second)
+               ingested_before: DateTime.add(event.inserted_at, 1)
              })
 
     assert {:ok,
@@ -1100,16 +1144,20 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
       operation_ref: nil
     }
 
-    {:ok, _} =
+    {:ok, first} =
       ticket_event(community.id, "failed", [alice, bob], DateTime.add(now, -600, :second))
 
-    {:ok, _} = ticket_event(community.id, "failed", [alice], DateTime.add(now, -300, :second))
-    {:ok, _} = ticket_event(community.id, "rebuilt", [alice], DateTime.add(now, -60, :second))
+    {:ok, second} =
+      ticket_event(community.id, "failed", [alice], DateTime.add(now, -300, :second))
+
+    {:ok, rebuilt} =
+      ticket_event(community.id, "rebuilt", [alice], DateTime.add(now, -60, :second))
 
     assert {:ok, %{result: :applied}} =
              scan(scope, :ticket_projection_failure, %{
                until: now,
-               ingested_before: DateTime.add(DateTime.utc_now(:second), 1, :second)
+               ingested_before:
+                 next_cutoff([first.inserted_at, second.inserted_at, rebuilt.inserted_at])
              })
 
     assert {:ok, %{entries: [%{finding_id: id, metrics: metrics}]}} = Findings.list(scope, %{})
@@ -1179,6 +1227,11 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
     assert {:ok, %{first_seen_at: ^historical}} = Findings.detail(scope, id)
     assert {:ok, %{evidence_expired: false, entries: [_]}} = Findings.evidence(scope, id, %{})
+  end
+
+  # 入库截止点为开区间，重复扫描同一业务窗口还须推进上次截止点。
+  defp next_cutoff(times) do
+    times |> Enum.max(DateTime) |> DateTime.add(1, :second)
   end
 
   defp write_command(community, occurred_at, attrs) do

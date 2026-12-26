@@ -5,7 +5,10 @@ defmodule GroupherServer.Search do
       产品入口 -> Search.prepare_pagination -> Pagi -> 领域查询或索引候选
   """
 
-  alias __MODULE__.{Documents, Execution, Pagination, Query, Registry}
+  alias __MODULE__.{Direct, Documents, Execution, Pagination, Query, Registry}
+
+  @doc "在领域已授权、已选列的查询上执行直接检索。"
+  defdelegate direct(base, branch, ctx, paging, spec), to: Direct, as: :run
 
   @doc "写入已核对来源的索引文档，供内部投影使用。"
   defdelegate persist_documents(inputs), to: Documents, as: :persist

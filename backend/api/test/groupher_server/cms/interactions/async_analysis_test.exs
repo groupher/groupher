@@ -139,7 +139,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncAnalysisTest do
 
       assert {:ok, _} =
                Repo.transact_result(fn ->
-                 CMS.Articles.BindingPersist.mirror(article, destination)
+                 CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
                end)
 
       old_binding =
@@ -155,7 +155,12 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncAnalysisTest do
 
       assert {:ok, _} =
                Repo.transact_result(fn ->
-                 CMS.Articles.BindingPersist.move(article, source, destination)
+                 CMS.Articles.BindingPersist.move(
+                   article,
+                   source,
+                   destination,
+                   Ecto.UUID.generate()
+                 )
                end)
 
       assert {:ok, _} = Consumer.run()
@@ -196,7 +201,12 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncAnalysisTest do
 
     assert {:ok, _} =
              Repo.transact_result(fn ->
-               CMS.Articles.BindingPersist.move(article, source, destination)
+               CMS.Articles.BindingPersist.move(
+                 article,
+                 source,
+                 destination,
+                 Ecto.UUID.generate()
+               )
              end)
 
     assert {:ok, _} = Consumer.run()

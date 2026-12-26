@@ -193,7 +193,9 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.SQLTest do
     {:ok, other} = mock_community(owner)
 
     assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(shared, other) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(shared, other, Ecto.UUID.generate())
+             end)
 
     {:ok, tag} =
       CMS.Communities.create_tag(

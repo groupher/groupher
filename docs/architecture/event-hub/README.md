@@ -77,6 +77,12 @@ mix test test/groupher_server/event_hub_test.exs
 
 [集合回归](../../../backend/api/test/groupher_server/event_hub_queue_test.exs)核对双 Worker 无重复领取、过期接管、回滚后迟到失败、热点和冷目标、领取至 10 后追加至 12。100 项处理含 97 成功、2 延期、1 隔离，后续仅两项可重领。该 Job 夹具执行 7 条业务 SQL，含锁定候选、批量领取、锁定工作、核对有效租约、读取来源、批量确认及最后空扫。测试模拟执行中租约失效，业务写入随确认回滚。见[独占成本对照](../../migrations/evidence/event-hub-e3-cost.md)，实际任务恢复另验。
 
+## 定向工作的可靠交接
+
+静态执行责任 :handoff 只允许逐项工作，监听器须提供 verify_handoff/2。Runner 在同一执行事务中对每个 completed 结果调用 verify_handoff(event, meta)，只有 {:ok, :registered} 才能确认。缺少意图、唤醒或身份证据时回滚整组，保留原领取待恢复。Progress 的 applied 仍表示实际目标覆盖。
+
+[社区缓存失效](../../../backend/api/lib/groupher_server/public_cache/directed.ex)使用 PublicCache.handoff(:community_presentation_changed, %{id: id, community: slug}, event_id) 登记原失效行与 PublicCachePurge 任务。PublicCache.verify_handoff/3 复核原行和实际在途任务。PublicCache.sweep_directed(nil) 每页最多 25 项，按返回的 next 继续，直到 nil。过期的外部尝试冻结，允许重领的待处理意图仅补缺失任务。已完成的 WorkItem 不因供应商失败重跑。参见[隔离验证](../../migrations/evidence/event-hub-e6-1-directed.md)。
+
 ## 恢复、保留与只读状态
 
 [浏览器恢复入口](../../../backend/api/lib/groupher_server_web/event_hub_recovery.ex)只接受独立浏览器 Cookie、POST、JSON、合法 Origin 和 CSRF 证明。请求仅含 work_type、work_id、failure_generation、operation_ref、reason_code。会话与账号绑定由服务端核验，审计身份由当前用户派生。拒绝混合身份、委托、测试身份和自填操作人。入口未挂载生产路由。

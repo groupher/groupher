@@ -3,7 +3,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
 
   alias GroupherServer.CMS
 
-  alias CMS.Model.{ArticleBinding, CommandReceipt, CommunitySubscriber}
+  alias CMS.Model.{Article, CommandReceipt, CommunitySubscriber}
   alias CMS.Interactions.Model.{InteractionEvent, ConsumerTodo}
   alias CMS.Interactions.Consumers
   alias CMS.Outbox.InteractionDispatcher
@@ -13,13 +13,12 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
     {:ok, mirror} = db_insert(:community)
     {:ok, actor} = db_insert(:user)
 
-    Repo.insert!(
-      ArticleBinding.changeset(%ArticleBinding{}, %{
-        article_id: post.id,
-        community_id: mirror.id,
-        inner_id: 9001
-      })
-    )
+    article = Repo.get!(Article, post.id)
+
+    {:ok, binding} =
+      Repo.transact_result(fn ->
+        CMS.Articles.BindingPersist.mirror(article, mirror, Ecto.UUID.generate())
+      end)
 
     {:ok, original} =
       CMS.Comments.create_comment(
@@ -33,7 +32,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
 
     {:ok, comment} =
       FrontDesk.comment(%{
-        article: %{community: mirror.slug, thread: :post, inner_id: 9001},
+        article: %{community: mirror.slug, thread: :post, inner_id: binding.inner_id},
         inner_id: original.inner_id
       })
 

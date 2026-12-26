@@ -143,7 +143,7 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
     attrs = %{title: "Contended move", body_bag: mock_body_bag(mock_rich_text("Draft fixture"))}
 
     {:ok, %{article: %Article{id: id}}} =
-      CMS.Tickets.Content.create_workspace(community, attrs, author)
+      CMS.Tickets.Content.create_workspace(community, attrs, author, Ecto.UUID.generate())
 
     binding = Repo.get_by!(ArticleBinding, article_id: id, community_id: community.id)
 

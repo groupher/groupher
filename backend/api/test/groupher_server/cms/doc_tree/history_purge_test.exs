@@ -42,6 +42,8 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     )
 
     assert Repo.get_by(ArticleHistoryOwner, article_id: ordinary.id, community_id: community.id)
+    original = Repo.get_by!(CMS.Model.BindingInstance, article_id: doc.id)
+    ordinary_instance = Repo.get_by!(CMS.Model.BindingInstance, article_id: ordinary.id)
     public = Repo.get!(ArticlePublic, doc.id)
     snapshot = Repo.get!(ArticleSnapshot, public.snapshot_id)
 
@@ -77,6 +79,8 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
 
     assert Repo.get_by!(CommunityLifecycle, community_id: community.id).state == :pending_destroy
     assert Repo.get!(ArticlePublic, doc.id).snapshot_id == snapshot.id
+    assert Repo.get!(CMS.Model.BindingInstance, original.id) == original
+    assert Repo.get!(CMS.Model.BindingInstance, ordinary_instance.id) == ordinary_instance
     assert Repo.get!(ArticleBody, snapshot.body_id)
     assert Repo.get_by!(ArticleHistoryOwner, article_id: doc.id)
     assert Repo.get!(Item, global_item.id).status == :open
@@ -88,6 +92,8 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
              CMS.Communities.Lifecycle.destroy(community.id, operation_ref: Ecto.UUID.generate())
 
     refute Repo.get(Article, doc.id)
+    assert Repo.get!(CMS.Model.BindingInstance, original.id).close_reason == :purge
+    assert Repo.get!(CMS.Model.BindingInstance, ordinary_instance.id).close_reason == :purge
     refute Repo.get(ArticleSnapshot, snapshot.id)
     refute Repo.get(ArticleBody, snapshot.body_id)
     assert Repo.get!(Article, ordinary.id)

@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.CMS.Articles.MutationLockOrderTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
   alias CMS.Articles.MutationLock
-  alias CMS.Model.{Article, ArticleBinding, ArticleEvent, CommunityLifecycle}
+  alias CMS.Model.{Article, ArticleEvent, CommunityLifecycle}
 
   test "lock plans cannot escape their transaction" do
     Sandbox.unboxed_run(Repo, fn ->
@@ -31,10 +31,13 @@ defmodule GroupherServer.Test.CMS.Articles.MutationLockOrderTest do
       {:ok, y} = mock_community(actor)
       article = Repo.get!(Article, public.id)
 
-      Repo.insert!(
-        ArticleBinding.changeset(%ArticleBinding{}, %{article_id: article.id, community_id: y.id})
-      )
-      event_count = Repo.aggregate(from(e in ArticleEvent, where: e.article_id == ^article.id), :count)
+      assert {:ok, _} =
+               Repo.transact(fn ->
+                 CMS.Articles.BindingPersist.mirror(article, y, Ecto.UUID.generate())
+               end)
+
+      event_count =
+        Repo.aggregate(from(e in ArticleEvent, where: e.article_id == ^article.id), :count)
 
       parent = self()
 
@@ -93,6 +96,7 @@ defmodule GroupherServer.Test.CMS.Articles.MutationLockOrderTest do
         assert {:ok, :released} = Task.await(holder, 10_000)
         assert {:ok, :written} = Task.await(writer, 10_000)
         assert Repo.get(Article, article.id)
+
         assert Repo.aggregate(from(e in ArticleEvent, where: e.article_id == ^article.id), :count) ==
                  event_count
       after

@@ -151,7 +151,12 @@ defmodule GroupherServer.EventHub.Registry do
   end
 
   defp execution!(:runner, _), do: :runner
-  defp execution!(:handoff, _), do: :handoff
+
+  defp execution!(:handoff, %{work: :work_item, module: module}) do
+    check!(function_exported?(module, :verify_handoff, 2), "missing handoff verification")
+    :handoff
+  end
+
   defp execution!(:grouped, %{mode: :batch}), do: :grouped
   defp execution!(:interaction, _), do: :interaction
   defp execution!(_, _), do: raise(ArgumentError, "invalid execution")

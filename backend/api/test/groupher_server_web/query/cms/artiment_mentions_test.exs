@@ -387,7 +387,9 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     article = Repo.get!(CMS.Model.Article, post.id)
 
     assert {:ok, {:ok, _binding}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(article, destination) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
+             end)
 
     assert {:ok, comment} =
              CMS.Comments.create_comment(
@@ -886,7 +888,8 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
              Repo.transaction(fn ->
                CMS.Articles.BindingPersist.mirror(
                  Repo.get!(CMS.Model.Article, post.id),
-                 mirror
+                 mirror,
+                 Ecto.UUID.generate()
                )
              end)
 

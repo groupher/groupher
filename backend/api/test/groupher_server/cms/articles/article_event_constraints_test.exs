@@ -25,12 +25,9 @@ defmodule GroupherServer.Test.CMS.Articles.ArticleEventConstraintsTest do
     snapshot_id = Repo.get!(ArticlePublic, article.id).snapshot_id
 
     assert {:ok, _} =
-             Repo.insert(
-               ArticleBinding.changeset(%ArticleBinding{}, %{
-                 article_id: article.id,
-                 community_id: other.id
-               })
-             )
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(article, other, Ecto.UUID.generate())
+             end)
 
     attrs = %{
       actor_type: :user,
@@ -55,7 +52,7 @@ defmodule GroupherServer.Test.CMS.Articles.ArticleEventConstraintsTest do
                {:ok, lifecycle} =
                  lifecycle |> CommunityLifecycle.changeset(%{state: :destroy}) |> Repo.update()
 
-               CMS.Articles.RetainedHistory.purge_community(lifecycle)
+               CMS.Articles.RetainedHistory.purge_community(lifecycle, Ecto.UUID.generate())
              end)
 
     assert Repo.get(Article, article.id)
@@ -78,6 +75,10 @@ defmodule GroupherServer.Test.CMS.Articles.ArticleEventConstraintsTest do
     assert {:ok, _} =
              CMS.Articles.create_article(community, :post, attrs, actor, command_id: command_id)
 
+    instance = Repo.get_by!(CMS.Model.BindingInstance, article_id: article.id)
+    assert instance.open_operation_ref == receipt_operation(command_id)
+    assert instance.community_ref == community.ref
+    assert is_nil(instance.closed_at)
     event = Repo.get_by!(ArticleEvent, article_id: article.id)
     assert event.type == :create
     assert event.working_copy_id == work.id
@@ -106,6 +107,10 @@ defmodule GroupherServer.Test.CMS.Articles.ArticleEventConstraintsTest do
                command_id: command_id
              )
 
+    instance = Repo.get_by!(CMS.Model.BindingInstance, article_id: article.id)
+    assert instance.open_operation_ref == receipt_operation(command_id)
+    assert is_nil(instance.closed_at)
+
     created =
       Repo.get_by!(ArticleEvent, operation_ref: receipt_operation(command_id), operation_index: 0)
 
@@ -124,6 +129,33 @@ defmodule GroupherServer.Test.CMS.Articles.ArticleEventConstraintsTest do
              from(event in ArticleEvent, where: event.article_id == ^article.id),
              :count
            ) == 2
+  end
+
+  test "publishing cannot register an instance for an unverified physical binding" do
+    {:ok, actor} = db_insert(:user)
+    {:ok, community} = mock_community(actor)
+    attrs = %{title: "Missing instance", body_bag: mock_body_bag(mock_rich_text("body"))}
+
+    assert {:ok, %{article: article, working_copy: work}} =
+             CMS.Articles.create_article(community, :post, attrs, actor,
+               command_id: Ecto.UUID.generate()
+             )
+
+    assert {1, _} =
+             Repo.delete_all(
+               from(i in CMS.Model.BindingInstance, where: i.article_id == ^article.id)
+             )
+
+    source = %{working_copy_id: work.id, revision: work.revision}
+    command_id = Ecto.UUID.generate()
+
+    assert {:error, :binding_instance_unverified} =
+             CMS.Articles.publish_article(article, community, source, nil, actor, command_id)
+
+    refute Repo.get(ArticlePublic, article.id)
+    refute Repo.get_by(CMS.Model.BindingInstance, article_id: article.id)
+    refute Repo.get_by(CMS.Model.CommandReceipt, command_id: command_id)
+    assert is_nil(Repo.get_by!(ArticleBinding, article_id: article.id).inner_id)
   end
 
   test "fork and publish commands record source and replay without duplicate events" do

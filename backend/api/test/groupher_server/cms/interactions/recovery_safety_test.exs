@@ -273,7 +273,9 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     {:ok, mirror} = mock_community(ctx.author)
 
     assert {:ok, _} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(ctx.article, mirror) end)
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(ctx.article, mirror, Ecto.UUID.generate())
+             end)
 
     assert {:ok, _} =
              CMS.Interactions.upvote(
@@ -289,7 +291,9 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     notification = fail_todo("notification", event.id)
 
     assert {:ok, :done} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.unmirror(ctx.article, mirror) end)
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.unmirror(ctx.article, mirror, Ecto.UUID.generate())
+             end)
 
     assert {:ok, %{outcome: :requeued}} =
              CMS.retry_interaction_work(

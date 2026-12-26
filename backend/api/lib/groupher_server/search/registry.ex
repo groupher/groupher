@@ -58,6 +58,7 @@ defmodule GroupherServer.Search.Registry do
       Map.merge(
         %{
           index: false,
+          structured_only: false,
           suggest: false,
           browse: false,
           scoped: true,
@@ -78,12 +79,15 @@ defmodule GroupherServer.Search.Registry do
 
     cond do
       not Enum.all?(
-        [spec.index, spec.suggest, spec.browse, spec.scoped, spec.audit],
+        [spec.index, spec.structured_only, spec.suggest, spec.browse, spec.scoped, spec.audit],
         &is_boolean/1
       ) ->
         {:error, :invalid_declaration}
 
       spec.audit and spec.suggest ->
+        {:error, :invalid_declaration}
+
+      spec.structured_only and spec.index ->
         {:error, :invalid_declaration}
 
       not is_list(spec.modes) or spec.modes == [] or spec.modes -- [:offset, :cursor] != [] ->
@@ -182,7 +186,13 @@ defmodule GroupherServer.Search.Registry do
          ctx
        )
        when is_map(selectors) and is_map(fields) and is_list(sorts) do
-    allowed = if spec.scoped, do: community in ctx.communities, else: is_nil(community)
+    allowed =
+      cond do
+        spec.audit and ctx.monitor_scope == :global -> is_nil(community)
+        spec.scoped -> community in ctx.communities
+        true -> is_nil(community)
+      end
+
     allowed = allowed and spec.audit == match?({:monitor, _}, ctx.entry)
 
     allowed and Enum.sort(Map.keys(selectors)) == Enum.sort(spec.dimensions) and
