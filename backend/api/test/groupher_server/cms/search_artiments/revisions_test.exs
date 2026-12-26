@@ -277,12 +277,16 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   end
 
   @tag :rebuild_fixture
-  test "第二批缺证回滚已写批次，补证后从头恢复" do
+  test "后续批次缺证原子回滚，补证后无来源 advisory lock 地重建" do
     assert {:ok, {first, second, row}} =
              Repo.transact_result(fn ->
                first = start()
                second = start()
-               [_, row] = index([article_key(first), article_key(second)])
+               comment = create_comment(first)
+
+               [_, _, row] =
+                 index([article_key(first), key(comment, first.binding), article_key(second)])
+
                {:ok, {first, second, row}}
              end)
 
@@ -299,13 +303,30 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
     assert active_snapshot([first, second]) == before
     assert {1, _} = Repo.update_all(evidence, set: [snapshot_id: row.snapshot_id])
 
-    {{:ok, %{active_count: 2, rebuild_id: next}}, capture} =
-      SqlCapture.capture(first.article.id, "rebuild from scratch", fn ->
-        Search.Rebuild.run(1)
-      end)
+    previous_attribution = System.get_env("SCENARIO_SQL_ATTRIBUTION")
+    System.put_env("SCENARIO_SQL_ATTRIBUTION", "1")
+
+    {{:ok, %{active_count: 3, rebuild_id: next}}, capture} =
+      try do
+        SqlCapture.capture(first.article.id, "rebuild from scratch", fn ->
+          Search.Rebuild.run(1)
+        end)
+      after
+        case previous_attribution do
+          nil -> System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+          value -> System.put_env("SCENARIO_SQL_ATTRIBUTION", value)
+        end
+      end
 
     counts = SqlCapture.counts(capture.queries)
     IO.inspect({counts["sql-count"], counts["query-us"]}, label: "重建两实例")
+
+    assert Enum.any?(
+             capture.queries,
+             &String.contains?(&1.normalizedSql, "FOR UPDATE SKIP LOCKED")
+           )
+
+    refute Enum.any?(capture.queries, &String.contains?(&1.normalizedSql, "advisory_xact_lock"))
     refute next == previous
     assert active_snapshot([first, second]) == before
   end

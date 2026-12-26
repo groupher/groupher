@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.SearchArtiments.RebuildSource do
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo, Search}
-  alias CMS.Model.{BindingInstance, SearchRevisionHead}
+  alias CMS.Model.{ArticleBinding, BindingInstance, SearchRevisionHead}
   alias CMS.SearchArtiments.{Documents, RevisionHistory, RevisionProjection}
 
   @doc false
@@ -45,8 +45,10 @@ defmodule GroupherServer.CMS.SearchArtiments.RebuildSource do
   defp scan(%{closed_at: nil} = instance, thread, page) do
     ctx = context(instance, thread)
 
-    with {:ok, keys} <- Documents.scan_keys(page, ctx),
-         {:ok, rows} <- project(keys, &RevisionProjection.current_in_transaction/1) do
+    with {:ok, :verified} <- verify_physical_binding(instance),
+         {:ok, keys} <- Documents.scan_keys(page, ctx),
+         {:ok, rows} <-
+           project(keys, &RevisionProjection.rebuild_current_in_transaction(&1, ctx)) do
       {:ok, {keys, rows}}
     end
   end
@@ -57,6 +59,17 @@ defmodule GroupherServer.CMS.SearchArtiments.RebuildSource do
          {:ok, rows} <- project(keys, &RevisionProjection.closed_in_transaction/1) do
       {:ok, {keys, rows}}
     end
+  end
+
+  defp verify_physical_binding(instance) do
+    query =
+      from(b in ArticleBinding,
+        where:
+          b.id == ^instance.physical_binding_id and b.article_id == ^instance.article_id and
+            b.community_id == ^instance.community_id
+      )
+
+    if Repo.exists?(query), do: {:ok, :verified}, else: {:error, :scope_mismatch}
   end
 
   defp context(instance, thread) do
