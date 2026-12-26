@@ -176,7 +176,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
     assert {:ok, count} = InteractionDispatcher.dispatch()
     assert count >= 7
-    counters = :counters.new(2, [])
+    counters = :counters.new(1, [])
     pid = self()
     handler = make_ref()
     telemetry = Keyword.fetch!(Repo.config(), :telemetry_prefix) ++ [:query]
@@ -195,9 +195,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
               :counters.add(counters, 1, 1)
             end
 
-            if Enum.any?(actor_ids, &(&1 in params)) and
-                 query =~ ~s(INSERT INTO "messaging"."notice_actors") do
-              :counters.add(counters, 2, 1)
+            if query =~ ~s(INSERT INTO "messaging"."notice_actors") do
+              send(pid, {handler, query, params})
             end
           end
         end,
@@ -207,12 +206,14 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     try do
       assert {:ok, _} = Effects.run(:notification)
       assert :counters.get(counters, 1) == 1
-      assert :counters.get(counters, 2) == 2
     after
       :telemetry.detach(handler)
     end
 
     notice = Repo.get_by!(Notice, user_id: author.id, article_id: post.id, type: :upvote)
+    batches = actor_batches(handler, notice.id)
+    assert length(batches) == 2
+    assert Enum.sort(List.flatten(batches)) == Enum.sort(actor_ids)
     assert length(notice.from_users) == 5
     assert notice.from_users_count == 7
     assert Repo.aggregate(from(a in NoticeActor, where: a.notice_id == ^notice.id), :count) == 7
@@ -480,6 +481,31 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
     assert count == 0
     refute Repo.get_by(Notice, user_id: owner.id, article_id: article.id, type: :collect)
+  end
+
+  # notice_id 和 user_id 都是整数。按实际 INSERT 列序归属，避免其他通知的编号碰撞。
+  defp actor_batches(ref, notice_id) do
+    receive do
+      {^ref, sql, params} ->
+        [_, header] = Regex.run(~r/notice_actors" \(([^)]+)\) VALUES /, sql)
+        columns = String.split(header, ",")
+        notice_column = Enum.find_index(columns, &(&1 == ~s("notice_id")))
+        user_column = Enum.find_index(columns, &(&1 == ~s("user_id")))
+
+        actors =
+          params
+          |> Enum.chunk_every(length(columns))
+          |> Enum.filter(&(Enum.fetch!(&1, notice_column) == notice_id))
+          |> Enum.map(&Enum.fetch!(&1, user_column))
+
+        if actors == [] do
+          actor_batches(ref, notice_id)
+        else
+          [actors | actor_batches(ref, notice_id)]
+        end
+    after
+      0 -> []
+    end
   end
 
   defp captured_cache_requests(requests) do
