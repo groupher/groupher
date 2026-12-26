@@ -116,8 +116,20 @@ defmodule PostUpvoteAudit do
           )
         )
 
-      if notices != [{:upvote, author}], do: fail(:unexpected_recipients)
-      :drained
+      case notices do
+        [{:upvote, ^author}] ->
+          :drained
+
+        [] ->
+          if Enum.any?(todos, &(&1.consumer == "notification" and &1.status == :terminated)),
+            do: fail(:author_notification_terminated),
+            else: fail(:author_notification_missing)
+
+        _ ->
+          if {:upvote, author} in notices,
+            do: fail(:extra_article_notices),
+            else: fail(:unexpected_recipients)
+      end
     else
       :pending
     end
