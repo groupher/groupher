@@ -21,11 +21,13 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     alias CMS.Model.Community
 
     def prepare(:post, article_ids, community_id) do
+      entries = if is_nil(community_id), do: [], else: [community_id]
+
       if Application.get_env(:groupher_server, :post_publication_joint, false) do
-        with {:ok, plan} <- MutationLock.lock_community_plan(article_ids, [community_id]),
-             ids = Enum.uniq([community_id | Enum.map(plan.binding_ids, &elem(&1, 1))]),
+        with {:ok, plan} <- MutationLock.lock_community_plan(article_ids, entries),
+             ids = Enum.uniq(entries ++ Enum.map(plan.binding_ids, &elem(&1, 1))),
              refs = Repo.all(from(c in Community, where: c.id in ^ids, select: c.ref)),
-             {:ok, domains} <- domains(refs) do
+             {:ok, domains} <- Subs.available_boundaries_in_transaction(refs) do
           {:ok, %{plan: plan, domains: domains}}
         end
       else
@@ -35,6 +37,41 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   end
 
   def prepare(_, _, _), do: {:ok, :disabled}
+
+  @doc "仅为真实审核结果或人工决定准备隔离首发的锁计划。"
+  if @test_build do
+    def prepare_review(article_id, entries) do
+      if Application.get_env(:groupher_server, :post_publication_joint, false) do
+        case GroupherServer.Repo.get(CMS.Model.Article, article_id) do
+          %{thread: :post} -> prepare(:post, [article_id], List.first(entries))
+          _ -> {:ok, :disabled}
+        end
+      else
+        {:ok, :disabled}
+      end
+    end
+  else
+    def prepare_review(_, _), do: {:ok, :disabled}
+  end
+
+  @doc "审核完成后在原事务内挂接首次公开证据。"
+  if @test_build do
+    def finish_review(
+          %{publication: %{plan: plan, domains: domains}, target: target},
+          operation_ref
+        ) do
+      with {:ok, :pass} <- CMS.Articles.MutationLock.verify_community_plan(plan),
+           {:ok, fact} <-
+             PostPublications.release_review_in_transaction(target.id, operation_ref, domains) do
+        case fact do
+          :unavailable -> {:ok, :unavailable}
+          fact -> attach_source(fact)
+        end
+      end
+    end
+  end
+
+  def finish_review(_, _), do: {:ok, :disabled}
 
   @doc "联合夹具装配 CMS 来源扫描及 Subs 站内交接路由。"
   def registry! do
@@ -73,16 +110,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
            {:ok, fact} <-
              PostPublications.record_visible_in_transaction(binding, operation_ref, domains) do
         case fact do
-          :unavailable -> {:ok, :unavailable}
+          :unavailable -> PostPublications.defer_review_in_transaction(binding, operation_ref)
           fact -> attach_source(fact)
         end
-      end
-    end
-
-    defp domains(refs) do
-      case Subs.boundaries_in_transaction(refs) do
-        {:error, :rule_domain_unverified} -> {:ok, %{}}
-        result -> result
       end
     end
 

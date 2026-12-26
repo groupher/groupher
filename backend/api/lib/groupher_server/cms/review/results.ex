@@ -36,7 +36,8 @@ defmodule GroupherServer.CMS.Review.Results do
            CMS.Review.Requests.complete_in_transaction(artiment_review_id, result),
          {:ok, :pass} <- apply_restrictions(request, context, result),
          {:ok, :pass} <- apply_wall(request, result),
-         {:ok, applied} <- CMS.Review.Requests.mark_applied_in_transaction(completed.id) do
+         {:ok, applied} <- CMS.Review.Requests.mark_applied_in_transaction(completed.id),
+         {:ok, _} <- CMS.Articles.PostPublicationJoint.finish_review(context, request.id) do
       {:ok, applied}
     else
       false -> {:ok, :stale}
@@ -52,7 +53,10 @@ defmodule GroupherServer.CMS.Review.Results do
   end
 
   defp lock_target(%ArtimentReview{target_type: :article} = request) do
-    CMS.Review.target_for_update("article:#{request.article_id}", scope_key(request))
+    CMS.Review.Target.target_for_review_transition(
+      "article:#{request.article_id}",
+      scope_key(request)
+    )
   end
 
   defp lock_target(%ArtimentReview{target_type: :comment} = request) do

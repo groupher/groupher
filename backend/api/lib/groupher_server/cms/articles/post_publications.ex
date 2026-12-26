@@ -1,10 +1,11 @@
 defmodule GroupherServer.CMS.Articles.PostPublications do
   @moduledoc """
-  在原 Post 首发事务的最终阶段固定发生身份；以匿名 Gate 批量复核原范围。
+  在 Post 原首发或解除审核的事务中固定发生身份；以匿名 Gate 批量复核原范围。
 
-      首发选版 + 连续绑定 -> P1 -> 原范围当前公开读取
+      首发选版 + 连续绑定 -> 匿名可见 -> P1 -> 原范围当前公开读取
+                             审核阻断 -> 延迟凭据 -> 审核解除时复核
 
-  当前仅供隔离调用。没有历史回填、事件登记或提及挂接。
+  当前仅供隔离调用。历史回填不受支持；事件和提及由调用方在同事务挂接。
   """
 
   import Ecto.Query
@@ -22,6 +23,109 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     BindingInstance,
     PostPublication
   }
+
+  defmodule Pending do
+    @moduledoc """
+    保存隔离首发的原连续范围和选版操作，直到审核解除事务登记 P1。
+
+        审核阻断的首发 -> 延迟凭据 -> 解除审核时复核
+    """
+    use Ecto.Schema
+
+    @schema_prefix "cms"
+    @primary_key {:article_id, Ecto.UUID, autogenerate: false}
+    schema "pending_post_publications" do
+      field(:scope_ref, :integer)
+      field(:selection_operation_ref, Ecto.UUID)
+    end
+  end
+
+  @doc "记住被审核阻断的原始连续范围；仅由隔离首发事务调用。"
+  def defer_review_in_transaction(binding, operation_ref) do
+    if review_blocked?(binding) do
+      with {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
+           {:ok, _} <-
+             Repo.insert(%Pending{
+               article_id: binding.article_id,
+               scope_ref: instance.id,
+               selection_operation_ref: operation_ref
+             }) do
+        {:ok, :unavailable}
+      end
+    else
+      {:ok, :unavailable}
+    end
+  end
+
+  @doc "审核写入完成后，在同事务内按原首发选版和连续范围尝试登记。"
+  def release_review_in_transaction(article_id, operation_ref, domains) do
+    case Repo.get(Pending, article_id) do
+      nil ->
+        {:ok, :unavailable}
+
+      pending ->
+        case Repo.get(BindingInstance, pending.scope_ref) do
+          %BindingInstance{article_id: ^article_id, closed_at: nil} = instance ->
+            release_pending(instance, pending, operation_ref, domains)
+
+          _ ->
+            discard_pending(pending)
+        end
+    end
+  end
+
+  defp release_pending(instance, pending, operation_ref, domains) do
+    scope = instance.community_id
+
+    resolution =
+      from(block in CMS.Model.ArticleReviewBlock,
+        where:
+          block.article_id == ^instance.article_id and block.resolved_by_ref == ^operation_ref and
+            (is_nil(block.community_id) or block.community_id == ^scope)
+      )
+
+    if Repo.exists?(resolution) do
+      release_selection(instance, pending, operation_ref, domains)
+    else
+      {:ok, :unavailable}
+    end
+  end
+
+  defp release_selection(instance, pending, operation_ref, domains) do
+    case Repo.one(first_selection(instance, pending.selection_operation_ref)) do
+      %{published_at: published_at, enable: enable} = selection when not is_nil(published_at) ->
+        case Enable.allow_thread(%{dashboard: %{enable: enable}}, :post) do
+          {:ok, :post} ->
+            with {:ok, fact} <- insert(instance, operation_ref, selection, domains),
+                 {:ok, _} <- Repo.delete(pending) do
+              {:ok, fact}
+            end
+
+          {:error, _} ->
+            discard_pending(pending)
+        end
+
+      %{published_at: nil} ->
+        if review_blocked?(instance), do: {:ok, :unavailable}, else: discard_pending(pending)
+
+      nil ->
+        discard_pending(pending)
+    end
+  end
+
+  defp review_blocked?(%{article_id: article_id, community_id: community_id}) do
+    Repo.exists?(
+      from(block in CMS.Model.ArticleReviewBlock,
+        where:
+          block.article_id == ^article_id and is_nil(block.resolved_at) and
+            (is_nil(block.community_id) or block.community_id == ^community_id)
+      )
+    )
+  end
+
+  defp discard_pending(pending) do
+    with {:ok, _} <- Repo.delete(pending), do: {:ok, :unavailable}
+  end
 
   @doc """
   首发调用方须持有社区、文章和选版锁，在 History 与标签完成后调用并传播错误。
