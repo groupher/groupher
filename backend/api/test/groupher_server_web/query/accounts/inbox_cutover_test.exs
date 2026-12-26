@@ -3,10 +3,15 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{Accounts, Messaging}
+  import Ecto.Query
+
+  alias GroupherServer.{Accounts, CMS, Messaging}
   alias Accounts.Fans.{Delivery, Fact}
   alias Accounts.Model.UserFollower
-  alias Messaging.{NotificationAccess, NotificationScan}
+  alias CMS.Model.Article
+  alias CMS.Outbox.Event
+  alias Messaging.{NotificationAccess, NotificationScan, NotificationStore}
+  alias GroupherServer.Performance.SqlCapture
 
   @list """
   query PagedNotifications($pagi: PagiInput!) {
@@ -197,6 +202,257 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
     assert %{"state" => "COMPLETE", "affectedCount" => 0} =
              gq_mutation(simu_conn(:user, ctx.other), @all, %{operation: operation})
+  end
+
+  test "隔离 GraphQL 混合收件箱分页、摘要、标读及撤权后重放", ctx do
+    community = deliver_co_author(ctx.owner)
+    deliver(ctx)
+
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 1}}})
+    enable_candidate()
+
+    {{first, second}, sql} =
+      SqlCapture.capture("candidate-inbox-graphql", "coauthor-page", fn ->
+        first = gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 1}}})
+        assert %{"pending" => false, "continuation" => cursor} = first
+        assert is_binary(cursor)
+        second = gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 1, after: cursor}}})
+        {first, second}
+      end)
+
+    assert %{"entries" => [entry], "continuation" => cursor} = first
+    assert %{"entries" => [next], "continuation" => nil} = second
+    {follows, requests} = Enum.split_with([entry, next], &(&1["activityType"] == "follow"))
+    assert [%{"readRef" => follow_ref}] = follows
+    assert [%{"readRef" => request_ref}] = requests
+    assert is_binary(request_ref) and is_binary(follow_ref)
+    assert Enum.count(sql.queries, &(&1.source == "article_co_author_requests")) in 1..4
+
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      account_lock =
+        Enum.find_index(sql.queries, fn query ->
+          query.source == "users" and String.contains?(query.normalizedSql, "FOR NO KEY UPDATE")
+        end)
+
+      community_lock =
+        Enum.find_index(sql.queries, fn query ->
+          query.source == "community_lifecycles" and
+            String.contains?(query.normalizedSql, "FOR SHARE SKIP LOCKED")
+        end)
+
+      assert is_integer(account_lock) and is_integer(community_lock) and
+               account_lock < community_lock
+    end
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({SqlCapture.counts(sql.queries), sql.elapsedUs}, label: "候选 GraphQL 两页 SQL")
+    end
+
+    {summary, summary_sql} =
+      SqlCapture.capture("candidate-inbox-graphql", "coauthor-summary", fn ->
+        gq_query(ctx.conn, @summary)
+      end)
+
+    assert %{"mailbox" => %{"unreadTotalCount" => 2}} = summary
+    assert Enum.any?(summary_sql.queries, &(&1.source == "article_co_author_requests"))
+
+    assert_inbox_error(simu_conn(:user, ctx.other), @confirm, %{reference: request_ref})
+    assert %{"affectedCount" => 1} = gq_mutation(ctx.conn, @confirm, %{reference: follow_ref})
+    assert %{"mailbox" => %{"unreadTotalCount" => 1}} = gq_query(ctx.conn, @summary)
+
+    suspend(community)
+    assert_inbox_error(ctx.conn, @confirm, %{reference: request_ref})
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 1, after: cursor}}})
+    assert %{"mailbox" => %{"unreadTotalCount" => 0}} = gq_query(ctx.conn, @summary)
+
+    assert {:ok, _} =
+             CMS.Communities.Lifecycle.release_blocker(
+               community.slug,
+               :moderation_suspend,
+               nil,
+               operation_ref: Ecto.UUID.generate()
+             )
+
+    assert_inbox_error(ctx.conn, @confirm, %{reference: request_ref})
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 1, after: cursor}}})
+    assert %{"mailbox" => %{"unreadTotalCount" => 1}} = gq_query(ctx.conn, @summary)
+    operation = Ecto.UUID.generate()
+    receipt = %{"affectedCount" => 1, "state" => "COMPLETE"}
+
+    {result, mark_sql} =
+      SqlCapture.capture("candidate-inbox-graphql", "coauthor-mark-all", fn ->
+        gq_mutation(ctx.conn, @all, %{operation: operation})
+      end)
+
+    assert result == receipt
+    assert Enum.any?(mark_sql.queries, &(&1.source == "article_co_author_requests"))
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({SqlCapture.counts(summary_sql.queries), summary_sql.elapsedUs},
+        label: "候选 GraphQL 摘要 SQL"
+      )
+
+      IO.inspect({SqlCapture.counts(mark_sql.queries), mark_sql.elapsedUs},
+        label: "候选 GraphQL 批量标读 SQL"
+      )
+    end
+
+    suspend(community)
+    assert gq_mutation(ctx.conn, @all, %{operation: operation}) == receipt
+    assert %{"mailbox" => %{"unreadTotalCount" => 0}} = gq_query(ctx.conn, @summary)
+  end
+
+  test "候选 GraphQL 待续操作遇社区撤权恢复后只重放部分终态", ctx do
+    enable_candidate()
+    community = deliver_co_author(ctx.owner)
+    deliver(ctx)
+
+    assert %{"entries" => [_, _]} =
+             gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
+    scan =
+      from(s in "inbox_scans",
+        where: s.recipient_id == ^ctx.owner.id and s.stream == "notification",
+        select: %{id: s.id, versions: s.community_versions}
+      )
+      |> Repo.one!(prefix: "messaging")
+
+    assert Map.has_key?(scan.versions, Integer.to_string(community.id))
+
+    assert {1, _} =
+             Repo.update_all(
+               from(s in "inbox_scans", where: s.id == ^scan.id),
+               [set: [state: "reading"]],
+               prefix: "messaging"
+             )
+
+    # 扫描由真实 GraphQL 创建；仅模拟先前大批次已提交的收据。
+    operation = Ecto.UUID.generate()
+    now = DateTime.utc_now()
+
+    assert {1, _} =
+             Repo.insert_all(
+               "read_receipts",
+               [
+                 %{
+                   recipient_id: ctx.owner.id,
+                   stream: "notification",
+                   operation_ref: Ecto.UUID.dump!(operation),
+                   affected_count: 500,
+                   scan_id: scan.id,
+                   after_message_id: 1,
+                   inserted_at: now,
+                   updated_at: now
+                 }
+               ],
+               prefix: "messaging"
+             )
+
+    suspend(community)
+
+    assert {:ok, _} =
+             CMS.Communities.Lifecycle.release_blocker(
+               community.slug,
+               :moderation_suspend,
+               nil,
+               operation_ref: Ecto.UUID.generate()
+             )
+
+    receipt = %{"state" => "PARTIAL", "affectedCount" => 500}
+    assert gq_mutation(ctx.conn, @all, %{operation: operation}) == receipt
+    assert gq_mutation(ctx.conn, @all, %{operation: operation}) == receipt
+    assert %{"mailbox" => %{"unreadTotalCount" => 2}} = gq_query(ctx.conn, @summary)
+  end
+
+  test "候选 GraphQL 拒绝未知来源，不把缺证解释成空列表或未读零", ctx do
+    enable_candidate()
+    deliver(ctx)
+
+    assert {:ok, [:created]} =
+             NotificationStore.create_batch([
+               %{
+                 recipient_id: ctx.owner.id,
+                 actor_id: ctx.actor.id,
+                 occurred_at: DateTime.utc_now(),
+                 scope: {:shared, 0},
+                 proof: :confirmed,
+                 source: {:upvote, "1", :article, Ecto.UUID.generate()}
+               }
+             ])
+
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+    assert_inbox_error(ctx.conn, @summary, %{})
+    assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
+  end
+
+  test "真实管理员请求仍被候选拒绝，结束命令尚未推进原收件人修订", ctx do
+    enable_candidate()
+    {:ok, community} = mock_community(ctx.actor)
+
+    assert {:ok, request} =
+             CMS.Communities.Admins.Requests.Commands.Create.execute(
+               community,
+               ctx.owner,
+               :invite,
+               %{},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
+    assert {:ok, :created} = Messaging.notify(:community_admin_request, event)
+    assert {:ok, revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
+    assert {:ok, _} =
+             CMS.Communities.Admins.cancel(
+               request.id,
+               request.revision,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, ^revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
+    assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
+  end
+
+  defp enable_candidate do
+    key = :inbox_authority_candidate
+    Application.put_env(:groupher_server, key, true)
+    on_exit(fn -> Application.delete_env(:groupher_server, key) end)
+  end
+
+  defp assert_inbox_error(conn, query, variables) do
+    response = conn |> post("/graphql", query: query, variables: variables) |> json_response(200)
+    assert %{"errors" => [_ | _]} = response
+    assert inspect(response["errors"]) =~ "inbox_unavailable"
+  end
+
+  defp deliver_co_author(subject) do
+    {community, post, _, author} = mock_article(:post)
+
+    assert {:ok, request} =
+             CMS.Articles.CoAuthors.Commands.CreateRequest.execute(
+               Repo.get!(Article, post.id),
+               subject,
+               :invite,
+               %{"article.read_draft" => true},
+               author,
+               Ecto.UUID.generate()
+             )
+
+    event = Repo.get_by!(Event, resource_id: request.id, event: "article.co_author_request")
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
+    community
+  end
+
+  defp suspend(community) do
+    assert {:ok, _} =
+             CMS.Communities.Lifecycle.apply_blocker(
+               community.slug,
+               %{blocker_type: :moderation_suspend, cause_code: "candidate_inbox"},
+               operation_ref: Ecto.UUID.generate()
+             )
   end
 
   defp deliver(ctx) do

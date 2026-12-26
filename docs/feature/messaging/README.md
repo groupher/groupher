@@ -53,7 +53,13 @@ GraphQL mailbox
 
 `ca477d45d` 验证的普通全局权限 `community.application.review` 和社区凭据授权不参与这条用户请求准入。受审核限制的公开分支使用不同权限：社区管理员替换权限、授予和撤销路径修改 `review.read`，Passport 全局授予和撤销事务修改 `review.platform.read`。全局路径是内部事务接口，未新增 GraphQL 字段。文章审核限制施加、解除与这两种权限编辑共用[审核授权复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/review_access.ex)：锁定关联账号，在同一事务复核前后 Gate，只推进请求读资格实际改变的收件人修订。无关权限、无关账号和仍被其他权限覆盖的变化不推进修订。
 
-候选授权未接入 `ViewerInbox`。Root 能通过管理 Gate，但现有 Seed 临时 Root 在持有账号锁的事务内恢复原值；新增持久 Root 编辑入口时须联验。归档保留当前公开和共同作者管理资格。
+`ViewerInbox` 的候选授权仅在测试构建中可用，还需隔离用例显式开启。真实 GraphQL 的 `pagedNotifications`、`me.mailbox`、`markRead`、`markReadAll` 共用关注和共同作者请求核验器；生产构建保持原授权。Root 能通过管理 Gate，但现有 Seed 临时 Root 在持有账号锁的事务内恢复原值；新增持久 Root 编辑入口时须联验。归档保留当前公开和共同作者管理资格。
+
+### 社区管理员请求接入边界
+
+[请求详情 Gate](../../../backend/api/lib/groupher_server/cms/communities/admins.ex)先匹配原社区，再分别检查创建人、请求对象或当前拥有 `admin.invite` 的管理人。当前管理分支允许 Lord 或 Root；普通管理员即使有 `review.read` 也不满足。创建人失去管理资格后仍可读自己的请求；仅靠管理资格读取的人在撤权后失去资格。这些角色只决定当前读取资格，不能让没有原通知事实的账号直接获得一条收件箱消息。
+
+管理员请求暂不加入候选来源。真实取消命令会推进请求修订，但不会推进原收件人的收件箱修订；申请的创建通知发给**当时**的 Lords，不能用结束时的管理员名单代替。最小接入需要把原请求 UUID、社区、发生和请求修订纳入扫描连续性证据，并让仅凭管理资格的引用同时绑定实际 Lord 或 Root 授权版本。应先在原命令与锁序下验证取消、决定、过期及管理资格撤销恢复，再接入候选分页、摘要和标读。
 
 在统一收件箱候选中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间或合法文章分类时拒绝认领。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
 

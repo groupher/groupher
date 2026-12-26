@@ -10,7 +10,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
   alias Messaging.{NotificationAuthority, NotificationScan, NotificationStore}
-  import NotificationAuthority, only: [supported?: 1]
+  import NotificationAuthority, only: [scoped?: 1, supported?: 1]
   alias GroupherServerWeb.Endpoint
 
   @prefix "messaging"
@@ -99,7 +99,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
 
   @doc "分流核对授权。已完成的覆盖证明可复用投影，缺证时只能在预算内核实事实。"
   def checked_summary(recipient, scan_limit, authorize)
-      when scan_limit in 1..500 and is_function(authorize, 1) do
+      when scan_limit in 1..500 and supported?(authorize) do
     locked(recipient, fn _ ->
       with {:ok, revision} <- verify([], authorize),
            checked = same_revision(authorize, revision),
@@ -114,6 +114,19 @@ defmodule GroupherServer.Messaging.NotificationRead do
         _ -> {:error, :unavailable}
       end
     end)
+  end
+
+  defp same_revision(authorize, revision) when scoped?(authorize) do
+    fn
+      :facts, ids ->
+        case authorize.(:facts, ids) do
+          {:ok, ^revision, visible, versions} -> {:ok, revision, visible, versions}
+          _ -> {:error, :unavailable}
+        end
+
+      :versions, versions ->
+        authorize.(:versions, versions)
+    end
   end
 
   defp same_revision(authorize, revision) do
@@ -168,7 +181,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
     ids = Enum.map(rows, & &1.notice_id)
 
     with true <- length(rows) <= limit,
-         {:ok, _, %MapSet{} = visible} <- authorize.(ids) do
+         {:ok, _, %MapSet{} = visible, _} <- NotificationAuthority.capture(authorize, ids) do
       count =
         rows
         |> Enum.filter(&MapSet.member?(visible, &1.notice_id))

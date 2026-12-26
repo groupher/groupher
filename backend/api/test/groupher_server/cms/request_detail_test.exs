@@ -12,6 +12,7 @@ defmodule GroupherServer.Test.CMS.RequestDetailTest do
     {:ok, owner} = db_insert(:user)
     {:ok, subject} = db_insert(:user)
     {:ok, outsider} = db_insert(:user)
+    {:ok, non_lord} = db_insert(:user)
     {:ok, community} = mock_community(owner)
     admin = Repo.get_by!(CommunityAdmin, community_id: community.id, user_id: owner.id)
     admin |> Ecto.Changeset.change(is_lord: true) |> Repo.update!()
@@ -26,6 +27,17 @@ defmodule GroupherServer.Test.CMS.RequestDetailTest do
     assert {:error, :permission_denied} =
              CMS.community_admin_request_detail(request.id, community.id, outsider)
 
+    %CommunityAdmin{}
+    |> CommunityAdmin.changeset(%{
+      community_id: community.id,
+      user_id: non_lord.id,
+      permissions: %{"review.read" => true}
+    })
+    |> Repo.insert!()
+
+    assert {:error, :permission_denied} =
+             CMS.community_admin_request_detail(request.id, community.id, non_lord)
+
     Repo.update!(Ecto.Changeset.change(admin, user_id: outsider.id))
     assert {:ok, false} = CMS.check_community_admin_management_access(community.ref, owner)
     assert {:ok, true} = CMS.check_community_admin_management_access(community.ref, outsider)
@@ -36,6 +48,11 @@ defmodule GroupherServer.Test.CMS.RequestDetailTest do
 
       assert id == request.id
     end
+
+    Repo.update!(Ecto.Changeset.change(Repo.get!(CommunityAdmin, admin.id), is_lord: false))
+
+    assert {:error, :permission_denied} =
+             CMS.community_admin_request_detail(request.id, community.id, outsider)
   end
 
   test "共同作者请求须与原文章一致，解绑后请求身份不能绕过资源权限" do
