@@ -726,6 +726,253 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
   end
 
+  test "真实审核限制和 Passport 撤权恢复后旧引用失效" do
+    {community, post, _, owner} = mock_article(:post)
+    article = Repo.get!(Article, post.id)
+    {:ok, subject} = db_insert(:user)
+    {:ok, unrelated} = db_insert(:user)
+    deliver_request(invite(article, owner, subject))
+
+    assert {:ok, _} =
+             CreateRequest.execute(
+               article,
+               unrelated,
+               :apply,
+               %{"article.read_draft" => true},
+               unrelated,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} = Accounts.follow_user(unrelated, subject)
+    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: unrelated.id)
+    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn ->
+               Delivery.handle(follow, %{item_key: Delivery.target_key(subject.id)})
+             end)
+
+    notice = request_notice_id(subject, community, post)
+    assert {:ok, messages} = NotificationStore.page(subject.id, 10)
+    request_message = Enum.find(messages, &(&1.notice_id == notice)).id
+
+    member =
+      %CommunityAdmin{}
+      |> CommunityAdmin.changeset(%{
+        user_id: subject.id,
+        community_id: community.id,
+        permissions: %{}
+      })
+      |> Repo.insert!()
+
+    authorize = NotificationAccess.scoped_authorizer(subject.id)
+
+    reference = fn ->
+      assert {:ok, reference} = NotificationRead.reference(subject.id, request_message, authorize)
+      reference
+    end
+
+    initial = reference.()
+    scope = "community:#{community.id}"
+
+    hold = &apply_inbox_review_hold(article, &1)
+
+    release = fn scope, block ->
+      Repo.transact_result(fn ->
+        with {:ok, lifecycle} <- CMS.Articles.Lifecycle.lock(article) do
+          CMS.Articles.Lifecycle.end_review_blocks(
+            lifecycle,
+            scope,
+            [block.id],
+            Ecto.UUID.generate(),
+            "review_approved"
+          )
+        end
+      end)
+    end
+
+    edit = fn permissions ->
+      current = Repo.get!(CommunityAdmin, member.id)
+
+      CMS.update_community_admin_permissions(
+        community.ref,
+        member.id,
+        current.revision,
+        permissions,
+        owner,
+        Ecto.UUID.generate()
+      )
+    end
+
+    assert {:ok, unrelated_revision, _} = NotificationAccess.authorize(unrelated.id, [])
+    assert {:ok, initial_revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = hold.(scope)
+
+               assert {:error, :unavailable} =
+                        NotificationRead.confirm(subject.id, initial, authorize)
+
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert {:ok, ^initial_revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    {result, sql} =
+      SqlCapture.capture("review-hold", "coauthor-visibility", fn -> hold.(scope) end)
+
+    assert {:ok, block} = result
+    assert_trash_access_sql(sql, 1)
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, initial, authorize)
+    assert {:ok, %{entries: [%{id: follow_id}]}} = scoped_scan(subject, nil, 10, 500)
+    refute follow_id == request_message
+
+    {result, sql} =
+      SqlCapture.capture("review-release", "coauthor-visibility", fn -> release.(scope, block) end)
+
+    assert {:ok, :pass} = result
+    assert_trash_access_sql(sql, 1)
+    after_hold = NotificationRead.confirm(subject.id, initial, authorize)
+
+    assert {:ok, block} = hold.(scope)
+    assert {:ok, _} = edit.(%{"review.read" => true})
+    local = reference.()
+    assert {:ok, local_revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = edit.(%{})
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert {:ok, ^local_revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    {result, sql} =
+      SqlCapture.capture("review-community-edit", "coauthor-visibility", fn -> edit.(%{}) end)
+
+    assert {:ok, _} = result
+    assert_trash_access_sql(sql, 1)
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, local, authorize)
+    assert {:ok, _} = edit.(%{"review.read" => true})
+    after_local = NotificationRead.confirm(subject.id, local, authorize)
+    assert {:ok, :pass} = release.(scope, block)
+
+    assert {:ok, _} = hold.("platform")
+    global = %GlobalGrant{subject_id: subject.id, current: nil}
+
+    grant = fn scope ->
+      Repo.transact_result(fn ->
+        Passport.grant_in_transaction(subject, scope, %{"review.platform.read" => true})
+      end)
+    end
+
+    assert {:ok, row} = grant.(global)
+    platform = reference.()
+
+    {result, sql} =
+      SqlCapture.capture("review-global-edit", "coauthor-visibility", fn ->
+        Repo.transact_result(fn ->
+          Passport.revoke_in_transaction(subject, %{global | current: row}, [
+            "review.platform.read"
+          ])
+        end)
+      end)
+
+    assert {:ok, revoked} = result
+    assert_trash_access_sql(sql, 1)
+
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, platform, authorize)
+    assert {:ok, _} = grant.(%{global | current: revoked})
+    after_global = NotificationRead.confirm(subject.id, platform, authorize)
+
+    assert {:ok, ^unrelated_revision, _} = NotificationAccess.authorize(unrelated.id, [])
+
+    assert {after_hold, after_local, after_global} ==
+             {{:error, :unavailable}, {:error, :unavailable}, {:error, :unavailable}}
+
+    assert {:ok, restored_revision, _} = NotificationAccess.authorize(subject.id, [])
+    assert {:ok, masked_block} = hold.(scope)
+    assert {:ok, _} = edit.(%{})
+    assert {:ok, :pass} = release.(scope, masked_block)
+    assert {:ok, ^restored_revision, _} = NotificationAccess.authorize(subject.id, [])
+    assert {:ok, %{entries: [_, _]}} = scoped_scan(subject, nil, 10, 500)
+
+    assert {:ok, 2} =
+             NotificationRead.all(subject.id, "notification", Ecto.UUID.generate(), authorize)
+  end
+
+  test "并发审核撤权提交前标读等待收件人锁，提交后拒绝原引用" do
+    {community, article, subject, reference} =
+      Sandbox.unboxed_run(Repo, fn ->
+        {community, post, _, owner} = mock_article(:post)
+        article = Repo.get!(Article, post.id)
+        {:ok, subject} = db_insert(:user)
+        deliver_request(invite(article, owner, subject))
+        assert {:ok, %{entries: [%{read_ref: reference}]}} = scoped_scan(subject, nil, 10, 500)
+        {community, article, subject, reference}
+      end)
+
+    parent = self()
+
+    writer =
+      Task.async(fn ->
+        Sandbox.unboxed_run(Repo, fn ->
+          Repo.transact_result(fn ->
+            assert {:ok, _} = apply_inbox_review_hold(article, "community:#{community.id}")
+            send(parent, :review_changed)
+
+            receive do
+              :commit_review -> {:ok, :committed}
+            after
+              5000 -> Repo.rollback(:review_timeout)
+            end
+          end)
+        end)
+      end)
+
+    assert_receive :review_changed, 5000
+
+    reader =
+      Task.async(fn ->
+        Sandbox.unboxed_run(Repo, fn ->
+          send(parent, :confirm_started)
+
+          NotificationRead.confirm(
+            subject.id,
+            reference,
+            NotificationAccess.scoped_authorizer(subject.id)
+          )
+        end)
+      end)
+
+    assert_receive :confirm_started, 5000
+
+    try do
+      assert Task.yield(reader, 100) == nil
+    after
+      send(writer.pid, :commit_review)
+    end
+
+    assert {:ok, :committed} = Task.await(writer)
+    assert {:error, :unavailable} = Task.await(reader)
+  end
+
+  defp apply_inbox_review_hold(article, scope) do
+    Repo.transact_result(fn ->
+      with {:ok, lifecycle} <- CMS.Articles.Lifecycle.lock(article) do
+        CMS.Articles.Lifecycle.apply_review_block(lifecycle, %{
+          operation_ref: Ecto.UUID.generate(),
+          scope_key: scope,
+          type: :manual_hold,
+          source_ref: Ecto.UUID.generate(),
+          source: :human,
+          applied_at: DateTime.utc_now(:second)
+        })
+      end
+    end)
+  end
+
   test "作用域扫描跨页；社区恢复拒绝旧游标和请求引用，其他社区与关注仍有效" do
     {first_community, post, _, owner} = mock_article(:post)
     {other_community, other_post, _, other_owner} = mock_article(:post)

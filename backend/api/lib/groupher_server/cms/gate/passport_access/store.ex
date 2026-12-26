@@ -136,7 +136,11 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Store do
   def review_scope_grants(%User{id: user_id} = actor) when is_integer(user_id) do
     with {:ok, %GlobalScope{global: global} = global_scope} <- Passport.global_scope(actor),
          {:ok, platform?} <-
-           Passport.allowed?(actor, global_scope, GroupherServer.Passport.GateAction.review_platform_read()) do
+           Passport.allowed?(
+             actor,
+             global_scope,
+             GroupherServer.Passport.GateAction.review_platform_read()
+           ) do
       community_ids =
         if global.is_root do
           []
@@ -160,7 +164,12 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Store do
                    global: global,
                    community: %{is_lord: member.is_lord, permissions: permissions}
                  },
-                 {:ok, true} <- Passport.allowed?(actor, scope, GroupherServer.Passport.GateAction.review_read()) do
+                 {:ok, true} <-
+                   Passport.allowed?(
+                     actor,
+                     scope,
+                     GroupherServer.Passport.GateAction.review_read()
+                   ) do
               [member.community_id | ids]
             else
               _ -> ids
@@ -431,7 +440,15 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Store do
              if value == false, do: old, else: value
            end),
          {:ok, normalized} <- Passport.validate_permissions(:community, combined) do
-      persist_community(user_id, community_id, member, normalized)
+      CMS.Articles.CoAuthors.ReviewAccess.change_permission(
+        user_id,
+        community_id,
+        existing,
+        normalized,
+        fn ->
+          persist_community(user_id, community_id, member, normalized)
+        end
+      )
     end
   end
 
@@ -443,7 +460,15 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Store do
          {:ok, :pass} <- validate_removals(removals, :community),
          remaining <- cascade_removals(existing, removals),
          {:ok, normalized} <- Passport.validate_permissions(:community, remaining) do
-      persist_community(user_id, community_id, member, normalized)
+      CMS.Articles.CoAuthors.ReviewAccess.change_permission(
+        user_id,
+        community_id,
+        existing,
+        normalized,
+        fn ->
+          persist_community(user_id, community_id, member, normalized)
+        end
+      )
     end
   end
 
@@ -583,5 +608,4 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Store do
 
     if dependent == [], do: remaining, else: cascade_removals(remaining, dependent)
   end
-
 end

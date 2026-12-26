@@ -341,6 +341,17 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Articles.CoAuthors,
     as: :verify_community_versions
 
+  @doc "在全局权限写事务中复核审核读取权对共同作者请求的影响。"
+  defdelegate change_co_author_review_permission(
+                user_id,
+                scope,
+                before,
+                after_permissions,
+                change
+              ),
+              to: GroupherServer.CMS.Articles.CoAuthors.ReviewAccess,
+              as: :change_permission
+
   @doc "Lists the authenticated actor's own Article co-author memberships."
   defdelegate list_own_article_co_author_memberships(actor),
     to: GroupherServer.CMS.Articles.CoAuthors,

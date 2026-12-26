@@ -12,16 +12,12 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
 
   alias CMS.Model.{
     Article,
-    ArticleBinding,
     ArticleCoAuthorEvent,
     ArticleCoAuthorRequest,
-    ArticleReviewBlock,
     Author,
-    Community,
-    CommunityAdmin
+    Community
   }
 
-  alias GroupherServer.Passport.GateAction
   alias CMS.Outbox.DedupeKey
 
   @request_events [:created, :decided, :cancelled, :expired]
@@ -144,31 +140,6 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
       end)
 
     lock_and_invalidate(recipients, [community_id])
-  end
-
-  @doc "移除社区审核权限时，仅使持锁成员在该社区有审核限制的共同作者请求失效。"
-  def community_reviewer_removed(%CommunityAdmin{} = member) do
-    review_read = GateAction.review_read()
-
-    if member.permissions[review_read] == true and reviewed_request_in_community?(member) do
-      invalidate_recipients([member.user_id])
-    else
-      {:ok, :unchanged}
-    end
-  end
-
-  defp reviewed_request_in_community?(member) do
-    Repo.exists?(
-      from(request in ArticleCoAuthorRequest,
-        join: binding in ArticleBinding,
-        on:
-          binding.article_id == request.article_id and
-            binding.community_id == ^member.community_id,
-        join: block in ArticleReviewBlock,
-        on: block.article_id == request.article_id and block.community_id == binding.community_id,
-        where: request.subject_user_id == ^member.user_id and is_nil(block.resolved_at)
-      )
-    )
   end
 
   defp lock_and_invalidate([], _), do: {:ok, :unchanged}
