@@ -9,10 +9,13 @@ const manifest = JSON.parse(
 
 // 只报告明确入口。动态调用和领域调用链需人工复核。
 const writes =
-  /\b(?:Outbox\.send|Events\.record_change|CMS\.Events\.emit|Jobs\.(?:account_event|subscribe_community|search_index|interaction_dispatch|interaction_consume|outbox_new)|Indexer\.(?:enqueue_upsert|enqueue_delete|enqueue_metrics|register_permanent_deletion)|SearchArtiments\.(?:upsert|delete(?:_confirmed)?|update_metrics(?:_confirmed)?)|Communities\.subscribe_(?:many_)?ifnot|Publications\.enqueue_due_reconciliations)\s*\(/g
+  /\b(Outbox\.send|Events\.record_change|CMS\.Events\.emit|CMS\.communities_subscribe_default_ifnot|Jobs\.(?:account_event|subscribe_community|search_index|interaction_dispatch|interaction_consume|outbox_new)|Indexer\.(?:enqueue_upsert|enqueue_delete|enqueue_metrics|register_permanent_deletion)|SearchArtiments\.(?:upsert|delete(?:_confirmed)?|update_metrics(?:_confirmed)?)|Communities\.subscribe_(?:many_)?ifnot|Publications\.enqueue_due_reconciliations)\s*\(/g
 
 function code(source) {
-  return source.replace(/"""[\s\S]*?"""/g, '').replace(/^\s*#.*$/gm, '')
+  return source
+    .replace(/"""[\s\S]*?"""/g, '')
+    .replace(/^\s*(?:#|@(?:module)?doc\b).*$/gm, '')
+    .replace(/\s+/g, ' ')
 }
 
 /** 清单与源码 -> 静态路由和写入口核对 -> 差异报告。 */
@@ -41,6 +44,12 @@ export function report(inventory, sources) {
     for (const entry of row.entry.split(',')) {
       if (!source.includes(entry)) missing.push(path + ':' + entry)
     }
+    for (const step of row.via ?? []) {
+      const target = code(sources[step.source] ?? '')
+      for (const anchor of step.anchors) {
+        if (!target.includes(anchor)) missing.push(path + ':' + step.source + ':' + anchor)
+      }
+    }
     if (!row.receiver || !row.phase || !row.decision) unowned.push(path)
   }
 
@@ -54,10 +63,16 @@ export function report(inventory, sources) {
   }
 
   for (const [file, source] of Object.entries(sources)) {
-    const count = [...code(source).matchAll(writes)].length
-    const expected = inventory.writes[file] ?? 0
-    if (count > expected) unowned.push(file + ' +' + (count - expected))
-    if (count < expected) missing.push(file + ' -' + (expected - count))
+    const actual = new Map()
+    for (const [, call] of code(source).matchAll(writes)) {
+      actual.set(call, (actual.get(call) ?? 0) + 1)
+    }
+    const expected = inventory.writes[file] ?? {}
+    for (const call of new Set([...actual.keys(), ...Object.keys(expected)])) {
+      const delta = (actual.get(call) ?? 0) - (expected[call] ?? 0)
+      if (delta > 0) unowned.push(file + ':' + call + ' +' + delta)
+      if (delta < 0) missing.push(file + ':' + call + ' ' + delta)
+    }
   }
   for (const file of Object.keys(inventory.writes)) {
     if (!sources[file]) missing.push(file)
