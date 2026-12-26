@@ -46,6 +46,11 @@
 
 ## MSG1.1 候选与待核证据
 
+交叉审查约定
+
+- 收件人、范围、发生任一未知时暂缓，缺失或无效时拒绝。CMS 消费 FrontDesk 的有序 written_references，确认引用种类及稳定目标。基线 Parser 将普通站内用户路径 /u/bob 保留为链接，结构化用户节点带 inline_mention。Messaging 只核验 CMS 提供的 reference_kind，禁止重解正文。Ticket 正文和 Ticket 引用排除。独立评论须有父级允许评论、原绑定及评论访问复核的 parent_access 证据，未知暂缓。
+- role 独立表示发生时角色，authorized 表示资格。若 Reply 存在性未知，即使自身渠道关闭，可能受影响的 Comment 仍按渠道待查。inbox_pending 只阻塞受影响的展示，email_pending 记录待核资格。已证 Mention 或独立邮件资格可先裁决。email 仅表示候选资格，实际发送须重新授权，已受理后不再发送。
+
 [纯裁决](../../../../backend/api/lib/groupher_server/messaging/attribution.ex) 与[独立集合对照](../../../../backend/api/test/groupher_server/messaging/attribution_test.exs)只处理同次发生的直接提醒和订阅。输入为单个 Notice 的权威完整快照，缺失角色用 unknown 显式占位。调用方先合并来源、保留终局撤销凭据，再提交裁决。失败不能作为空集合。输出 pending 时由后续事务登记可靠待查，禁止先写临时行。
 
 - Notice 候选为 {recipient, scope, occurrence}。明确无范围用 none，明确共享用 shared，绑定用原 Binding，未证暂缓。Reason 为 Notice 加 {kind, instance}。提及用连续 R，互动用角色实例，订阅用授权关系与条件及 Match 实例。P1 由首次合法公开提供，编辑新触发另取发生。父级扫描 ID、版本、位置和访问路径均不参与去重。

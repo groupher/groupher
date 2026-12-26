@@ -11,10 +11,12 @@ defmodule GroupherServer.Messaging.AttributionTest do
     read: false,
     confirmed: MapSet.new(),
     pending: false,
+    inbox_pending: false,
+    email_pending: false,
     email: false,
     delta: %{mention: 0, notification: 0}
   }
-  @valid %{authorized: true, revoked: false, inbox: {1, 1}, email: {2, 2}}
+  @valid %{role: :proven, authorized: true, revoked: false, inbox: {1, 1}, email: {2, 2}}
   @mention {:mention, :r1}
   @reply {:reply, :reply1}
   @comment {:comment, :comment1}
@@ -26,16 +28,30 @@ defmodule GroupherServer.Messaging.AttributionTest do
     roles = MapSet.new(Map.keys(reasons))
     replies = for {:reply, _} = key <- roles, do: key
     comments = for {:comment, _} = key <- roles, into: MapSet.new(), do: key
-    excluded = if replies == [], do: MapSet.new(), else: comments
+    proven_reply = Enum.any?(replies, &(reasons[&1].role == :proven))
 
     live =
-      for key <- MapSet.difference(roles, excluded),
+      for key <- roles,
           not reasons[key].revoked,
           access != :withdrawn and not history.withdrawn,
           into: MapSet.new(),
           do: key
 
-    authorized = for key <- live, reasons[key].authorized == true, into: MapSet.new(), do: key
+    authorized =
+      for key <- live,
+          reasons[key].authorized == true,
+          reasons[key].role == :proven,
+          key not in comments or replies == [],
+          into: MapSet.new(),
+          do: key
+
+    disputed =
+      for key <- live,
+          reasons[key].authorized != false,
+          key not in comments or not proven_reply,
+          key not in authorized,
+          into: MapSet.new(),
+          do: key
 
     enabled = fn channel ->
       for key <- live,
@@ -50,10 +66,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
     inbox = MapSet.intersection(candidates, authorized)
 
     unknown =
-      for {kind, _} = key <- live,
-          key in candidates,
-          reasons[key].authorized == :unknown,
-          do: kind
+      for {kind, _} = key <- disputed, key in candidates, do: kind
 
     types = MapSet.new(inbox, &elem(&1, 0))
 
@@ -93,13 +106,17 @@ defmodule GroupherServer.Messaging.AttributionTest do
         {stream, count.(display) - count.(history.display)}
       end
 
+    email_waiting = not accepted? and not MapSet.disjoint?(enabled.(:email), disputed)
+
     %{
       history
       | display: display,
         shape: (display && elem(display, 0)) || history.shape,
         withdrawn: history.withdrawn or access == :withdrawn,
         confirmed: confirmed,
-        pending: waiting,
+        pending: waiting or email_waiting,
+        inbox_pending: waiting,
+        email_pending: email_waiting,
         delta: delta,
         email:
           access == :visible and not accepted? and
@@ -128,7 +145,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
           snapshot =
             seen
             |> Map.put_new(@mention, %{@valid | authorized: :unknown})
-            |> Map.put_new(@reply, %{@valid | authorized: :unknown})
+            |> Map.put_new(@reply, %{@valid | role: :unknown})
 
           next = check(snapshot, history)
 
@@ -163,7 +180,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
 
     fallback =
       check(
-        Map.merge(revoked, %{@sub => @valid, @reply => %{@valid | authorized: :unknown}}),
+        Map.merge(revoked, %{@sub => @valid, @reply => %{@valid | role: :unknown}}),
         row
       )
 
@@ -186,13 +203,14 @@ defmodule GroupherServer.Messaging.AttributionTest do
 
     for disabled <- [nil, {1, 2}] do
       row = check(%{@mention => %{unknown | inbox: disabled}, {:reply, :other} => @valid})
-      refute row.pending
+      refute row.inbox_pending
+      assert row.email_pending
       assert row.display == {:group, :notification, :reply}
     end
   end
 
   test "CMT-03 角色未知先暂缓，确定没有 Reply 才能按 Comment 认领" do
-    unknown = %{@valid | authorized: :unknown}
+    unknown = %{@valid | role: :unknown}
     waiting = check(%{@reply => unknown, @comment => @valid})
     assert waiting.pending and waiting.display == nil
     refute waiting.email
@@ -201,6 +219,40 @@ defmodule GroupherServer.Messaging.AttributionTest do
     resolved = check(%{@comment => @valid}, waiting)
     assert resolved.display == {:group, :notification, :comment}
     assert resolved.email
+  end
+
+  test "未知 Reply 自身关闭时按 Comment 的渠道保留待查，独立资格仍有效" do
+    unknown = %{@valid | role: :unknown, inbox: nil, email: nil}
+
+    for {inbox?, email?} <- [{true, false}, {false, true}, {true, true}, {false, false}] do
+      comment = %{
+        @valid
+        | inbox: if(inbox?, do: {1, 1}),
+          email: if(email?, do: {2, 2})
+      }
+
+      reasons = %{@reply => unknown, @comment => comment}
+      row = check(reasons)
+      assert row.pending == (inbox? or email?)
+      assert row.inbox_pending == inbox?
+      assert row.email_pending == email?
+      assert row.display == nil
+      refute row.email
+
+      mention = check(Map.put(reasons, @mention, %{@valid | email: nil}))
+      assert mention.display == {:single, :mention, :mention}
+      refute mention.email
+      assert mention.email_pending == email?
+      refute MapSet.member?(mention.confirmed, @comment)
+
+      independent = check(Map.put(reasons, @sub, %{@valid | inbox: nil}))
+      assert independent.email
+      assert independent.inbox_pending == inbox?
+      accepted = check(Map.put(reasons, @sub, @valid), independent, :visible, true)
+      refute accepted.email
+      refute accepted.email_pending
+      assert accepted.inbox_pending == inbox?
+    end
   end
 
   test "CMT-03 双角色中撤销 Reply 后，Comment 不能贡献站内或邮件" do
@@ -293,6 +345,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
   test "V1 两处、V2 移位、V3 首次公开，恢复沿用 P1，R2 独立于迟到撤销" do
     draft = %{
       source: :post,
+      reference_kind: :inline_mention,
       target: {:user, :bob},
       author: :alice,
       confirmed: true,
@@ -343,7 +396,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
       {:post, :user, :bob, :denied},
       {:post, :user, :bob, :deleted},
       {:post, :url, :bob, :link},
-      {:post, :code, :bob, :text},
+      {:post, :user, :bob, :link},
       {:post, :doc, :doc1, :link},
       {:post, :comment, :c1, :link},
       {:post, :ticket, :t1, :link}
@@ -352,6 +405,8 @@ defmodule GroupherServer.Messaging.AttributionTest do
     for {source, target, id, proof} <- candidates do
       evidence = %{
         source: source,
+        reference_kind: if(proof == :link, do: :link, else: :inline_mention),
+        parent_access: :allowed,
         target: {target, id},
         author: :alice,
         mention_instance: :r1,
@@ -377,6 +432,94 @@ defmodule GroupherServer.Messaging.AttributionTest do
              Attribution.decide({:error, :parse}, row, :visible, false)
 
     assert check(%{}, row).display == nil
+  end
+
+  test "未知身份暂缓，缺失或无效字段拒绝，已证排除单独返回" do
+    for {recipient, scope, occurrence} <- [
+          {:unknown, :x, :p1},
+          {:bob, :unknown, :p1},
+          {:bob, :x, :unknown}
+        ] do
+      assert {:ok, :pending} = Attribution.notice_key(recipient, scope, occurrence)
+    end
+
+    assert {:error, :missing_identity} = Attribution.notice_key(nil, :unknown, :p1)
+    assert {:error, :invalid_identity} = Attribution.notice_key(:bob, :x, "")
+    assert {:error, :invalid_identity} = Attribution.notice_key(0, :x, :p1)
+    assert {:error, :invalid_identity} = Attribution.notice_key(:bob, :x, %{path: [1]})
+
+    evidence = %{
+      source: :post,
+      target: {:user, :bob},
+      reference_kind: :inline_mention,
+      author: :alice,
+      confirmed: true,
+      mention_instance: :r1,
+      scope: :x,
+      occurrence: :p1
+    }
+
+    for field <- Map.keys(evidence) do
+      assert {:error, :invalid_evidence} =
+               Attribution.mention_identity(Map.delete(evidence, field))
+    end
+
+    for invalid <- [
+          %{source: :unsupported},
+          %{target: {:unsupported, :bob}},
+          %{reference_kind: :text}
+        ] do
+      assert {:error, :invalid_evidence} =
+               Attribution.mention_identity(Map.merge(evidence, invalid))
+    end
+
+    for unknown <- [
+          %{target: {:user, :unknown}},
+          %{occurrence: :unknown},
+          %{mention_instance: :unknown}
+        ] do
+      assert {:ok, :pending} = Attribution.mention_identity(Map.merge(evidence, unknown))
+    end
+
+    link = %{evidence | reference_kind: :link}
+    assert {:ok, :excluded} = Attribution.mention_identity(link)
+    assert {:ok, :excluded} = Attribution.mention_identity(%{evidence | source: :ticket})
+    assert {:ok, :excluded} = Attribution.mention_identity(%{evidence | target: {:ticket, :t1}})
+
+    comment = %{evidence | source: :comment}
+    assert {:error, :invalid_evidence} = Attribution.mention_identity(comment)
+
+    assert {:ok, :pending} =
+             Attribution.mention_identity(Map.put(comment, :parent_access, :unknown))
+
+    assert {:ok, :excluded} =
+             Attribution.mention_identity(Map.put(comment, :parent_access, :denied))
+
+    assert {:ok, {{:bob, :x, :p1}, @mention}} =
+             Attribution.mention_identity(Map.put(comment, :parent_access, :allowed))
+  end
+
+  test "非法角色、来源、实例及渠道证明均拒绝裁决，未知资格不能披露" do
+    for reasons <- [
+          %{@reply => %{@valid | role: :invalid}},
+          %{@reply => Map.delete(@valid, :role)},
+          %{{:unknown, :r1} => @valid},
+          %{{:reply, :unknown} => @valid},
+          %{@mention => %{@valid | email: {:unknown, :unknown}}},
+          %{@mention => %{@valid | inbox: {false, false}}}
+        ] do
+      assert {:error, :invalid_evidence} = Attribution.decide(reasons, @empty, :visible, false)
+    end
+
+    unknown = %{@valid | role: :unknown}
+
+    for key <- [@mention, @reply, @comment, @sub] do
+      result = check(%{key => unknown})
+      assert result.inbox_pending and result.email_pending
+      assert result.display == nil
+      refute result.email
+      assert result.confirmed == MapSet.new()
+    end
   end
 
   defp key(user, scope, occurrence) do
