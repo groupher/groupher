@@ -61,8 +61,6 @@ defmodule GroupherServer.PublicCache.Persist do
            | :missing}
           | {:error, term()}
   def claim(id, lock_ref) when is_binary(lock_ref) and lock_ref != "" do
-    now = DateTime.utc_now(:second)
-
     case Repo.one(from(row in Invalidation, where: row.id == ^id, lock: "FOR UPDATE")) do
       nil ->
         {:ok, :missing}
@@ -74,14 +72,33 @@ defmodule GroupherServer.PublicCache.Persist do
         {:ok, :dead}
 
       %Invalidation{status: :delivering} = row ->
-        if lease_expired?(row, now) do
-          {:ok, update_claim(row, lock_ref, now)}
-        else
-          {:ok, {:busy, remaining_lease_seconds(row, now)}}
+        now = DateTime.utc_now(:second)
+
+        cond do
+          not lease_expired?(row, now) -> {:ok, {:busy, remaining_lease_seconds(row, now)}}
+          Map.has_key?(row.payload, "zone") -> freeze(row)
+          true -> {:ok, update_claim(row, lock_ref, now)}
         end
 
       %Invalidation{} = row ->
-        {:ok, update_claim(row, lock_ref, now)}
+        now = DateTime.utc_now(:second)
+
+        if Map.has_key?(row.payload, "zone") and DateTime.compare(row.available_at, now) == :gt do
+          {:ok, {:busy, DateTime.diff(row.available_at, now, :second)}}
+        else
+          {:ok, update_claim(row, lock_ref, now)}
+        end
+    end
+  end
+
+  @doc false
+  def freeze(%Invalidation{status: :delivering} = row) do
+    now = DateTime.utc_now(:second)
+    changes = %{status: :dead, last_error_code: "external_unknown", last_error_at: now}
+
+    case Repo.update(Ecto.Changeset.change(row, changes)) do
+      {:ok, _} -> {:ok, :dead}
+      error -> error
     end
   end
 
