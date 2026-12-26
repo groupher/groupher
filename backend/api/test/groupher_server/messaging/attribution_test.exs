@@ -1,7 +1,8 @@
 defmodule GroupherServer.Messaging.AttributionTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.Messaging.Attribution
+  alias GroupherServer.Messaging
+  alias Messaging.Attribution
 
   @empty %{
     shape: nil,
@@ -22,16 +23,18 @@ defmodule GroupherServer.Messaging.AttributionTest do
 
   # 从完整集合重算，不调用生产裁决、顺序表或计数函数。
   defp reference(reasons, history, access, accepted?) do
+    roles = MapSet.new(Map.keys(reasons))
+    replies = for {:reply, _} = key <- roles, do: key
+    comments = for {:comment, _} = key <- roles, into: MapSet.new(), do: key
+    excluded = if replies == [], do: MapSet.new(), else: comments
+
     live =
-      for {key, proof} <- reasons,
-          not proof.revoked,
+      for key <- MapSet.difference(roles, excluded),
+          not reasons[key].revoked,
           access != :withdrawn and not history.withdrawn,
           into: MapSet.new(),
           do: key
 
-    replies = for {:reply, _} = key <- live, do: key
-    comments = for {:comment, _} = key <- live, into: MapSet.new(), do: key
-    live = if replies == [], do: live, else: MapSet.difference(live, comments)
     authorized = for key <- live, reasons[key].authorized == true, into: MapSet.new(), do: key
 
     enabled = fn channel ->
@@ -188,13 +191,47 @@ defmodule GroupherServer.Messaging.AttributionTest do
     end
   end
 
+  test "CMT-03 角色未知先暂缓，确定没有 Reply 才能按 Comment 认领" do
+    unknown = %{@valid | authorized: :unknown}
+    waiting = check(%{@reply => unknown, @comment => @valid})
+    assert waiting.pending and waiting.display == nil
+    refute waiting.email
+    assert waiting.confirmed == MapSet.new()
+
+    resolved = check(%{@comment => @valid}, waiting)
+    assert resolved.display == {:group, :notification, :comment}
+    assert resolved.email
+  end
+
+  test "CMT-03 双角色中撤销 Reply 后，Comment 不能贡献站内或邮件" do
+    roles = %{@reply => @valid, @comment => @valid}
+    revoked = Map.put(roles, @reply, %{@valid | revoked: true})
+
+    for history <- [@empty, check(roles)] do
+      removed = check(revoked, history)
+      assert removed.display == nil
+      refute removed.email
+      refute MapSet.member?(removed.confirmed, @comment)
+
+      subscribed = check(Map.put(revoked, @sub, %{@valid | email: nil}), history)
+      assert subscribed.display == {:single, :notification, :subscription}
+      refute subscribed.email
+      refute MapSet.member?(subscribed.confirmed, @comment)
+      assert MapSet.member?(subscribed.confirmed, @sub)
+      assert check(Map.put(revoked, @sub, @valid), history).email
+    end
+  end
+
   test "互动撤回后普通订阅独立展示，整体撤回凭据拒绝迟到创建" do
     reply = {:reply, :other}
     comment = {:comment, :another}
     group = check(%{reply => @valid, comment => @valid, @sub => @valid})
     assert group.display == {:group, :notification, :reply}
     refute MapSet.member?(group.confirmed, comment)
-    single = check(%{reply => %{@valid | revoked: true}, @sub => @valid}, group)
+
+    single =
+      check(%{reply => %{@valid | revoked: true}, comment => @valid, @sub => @valid}, group)
+
     assert single.display == {:single, :notification, :subscription}
     assert single.delta.notification == 1
     terminal = check(%{@sub => @valid}, single, :withdrawn)

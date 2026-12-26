@@ -42,12 +42,20 @@ defmodule GroupherServer.Messaging.Attribution do
   def mention_identity(%{confirmed: _}), do: {:ok, :excluded}
   def mention_identity(_), do: {:error, :invalid_evidence}
 
-  @doc "以完整证据重算同一发生。渠道证明为发生时与当前的连续启用代次，关闭用 nil。"
+  @doc """
+  以完整证据重算同一发生。保留已撤销的角色证明，先按发生时角色裁决，再核验资格。
+  未知角色用 authorized: :unknown 占位，确定缺席时移除占位。
+  渠道证明为发生时与当前的连续启用代次，关闭用 nil。
+  """
   def decide(reasons, history, access, accepted?)
       when is_map(reasons) and access in [:visible, :hidden, :withdrawn] and is_boolean(accepted?) do
     withdrawn = history.withdrawn or access == :withdrawn
-    active = Map.reject(reasons, fn {_, reason} -> reason.revoked or withdrawn end)
-    active = prefer_reply(active)
+
+    active =
+      reasons
+      |> prefer_reply()
+      |> Map.reject(fn {_, reason} -> reason.revoked or withdrawn end)
+
     eligible = Map.filter(active, fn {_, reason} -> reason.authorized == true end)
 
     inbox =
