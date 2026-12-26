@@ -153,9 +153,21 @@ defmodule GroupherServer.CMS.Comments.Persist do
              where: body.comment_id == ^comment.id and body.version == ^expected_version
            )
            |> Repo.update_all(set: updates) do
-        {1, _} -> {:ok, Repo.preload(comment, :body, force: true)}
+        {1, _} -> preload_full_body(comment)
         {0, _} -> body_update_error(comment.id)
       end
+    end
+  end
+
+  @doc "强制回读完整正文，避免复用调用方已有的部分选列。"
+  @spec preload_full_body(Comment.t()) :: T.domain_res(Comment.t())
+  def preload_full_body(%Comment{} = comment) do
+    case Repo.preload(comment, :body, force: true) do
+      %Comment{body: %CommentBody{} = body} = loaded ->
+        {:ok, %{loaded | body: %{body | project_selection: :full}}}
+
+      _ ->
+        {:error, CMS.ErrorCat.comment_body_not_found()}
     end
   end
 
@@ -198,9 +210,12 @@ defmodule GroupherServer.CMS.Comments.Persist do
   defp question_post?(_article), do: false
 
   defp insert_body(%Comment{} = comment, payload) do
-    %CommentBody{}
-    |> CommentBody.changeset(body_attrs(payload, 1) |> Map.put(:comment_id, comment.id))
-    |> Repo.insert()
+    attrs = Map.put(body_attrs(payload, 1), :comment_id, comment.id)
+
+    case Repo.insert(CommentBody.changeset(%CommentBody{}, attrs)) do
+      {:ok, body} -> {:ok, %{body | project_selection: :full}}
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   defp body_attrs(payload, version) do
