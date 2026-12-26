@@ -28,6 +28,7 @@ defmodule GroupherServer.CMS.Model.CommentBody do
     field(:body_hash, :string)
     field(:schema_version, :integer)
     field(:version, :integer, default: 1)
+    field(:project_selection, :any, virtual: true)
     timestamps(type: :utc_datetime)
   end
 
