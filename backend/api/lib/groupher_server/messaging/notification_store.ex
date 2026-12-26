@@ -186,11 +186,14 @@ defmodule GroupherServer.Messaging.NotificationStore do
       if decision.inbox_pending, do: Repo.rollback(:unresolved)
       reasons_changed = record_reasons(fact, stored, evidence, decision.confirmed, now)
 
-      if current && (reasons_changed or presentation_changed?(current, decision.display)) do
+      display = history_display(decision.display, history, evidence)
+      hidden = temporarily_hidden?(stored, evidence, history.read)
+
+      if current && (reasons_changed or presentation_changed?(current, display, hidden)) do
         NotificationScan.invalidate(fact.recipient_id, now)
       end
 
-      present_interaction(fact, current, decision, now)
+      present_interaction(fact, current, %{decision | display: display}, hidden, now)
     end
   end
 
@@ -313,6 +316,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp generation({generation, generation}), do: generation
   defp generation(_), do: nil
 
+  defp read?(nil), do: false
+  defp read?(current), do: current.read == true or not is_nil(current.read_at)
+
   defp interaction_history(current, stored) do
     confirmed =
       for row <- stored,
@@ -321,7 +327,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
           do: {String.to_existing_atom(row.type), row.ref}
 
     shape = if current, do: String.to_existing_atom(current.shape)
-    read = current != nil and (current.read == true or not is_nil(current.read_at))
+    read = read?(current)
 
     %{
       shape: shape,
@@ -379,18 +385,53 @@ defmodule GroupherServer.Messaging.NotificationStore do
     rows != [] or revoked != []
   end
 
-  defp presentation_changed?(current, nil), do: current.visible or current.shape == "group"
+  # 只有确认过的依据暂时失权时保留原成员。永久撤销仍关闭空组。
+  defp temporarily_hidden?(stored, evidence, read) do
+    Enum.any?(stored, fn row ->
+      key = {String.to_existing_atom(row.type), row.ref}
+      reason = Map.fetch!(evidence, key)
+      historical = read and row.type == "subscription"
+      row.confirmed != nil and (not reason.revoked or historical) and reason.authorized != true
+    end)
+  end
 
-  defp presentation_changed?(current, {shape, stream, _}) do
+  defp history_display(
+         {:single, :notification, :subscription} = display,
+         %{shape: :group, read: true},
+         evidence
+       ) do
+    active =
+      Enum.any?(evidence, fn {{type, _}, reason} ->
+        type == :subscription and not reason.revoked and reason.authorized == true
+      end)
+
+    if active, do: display, else: {:group, :notification, :history}
+  end
+
+  defp history_display(display, _, _), do: display
+
+  defp presentation_changed?(current, nil, hidden) do
+    current.visible or (current.shape == "group" and not hidden)
+  end
+
+  defp presentation_changed?(current, {shape, stream, _}, _) do
     not current.visible or current.shape != to_string(shape) or
       current.stream != to_string(stream)
   end
 
-  defp present_interaction(fact, current, decision, now) do
+  defp present_interaction(fact, current, decision, hidden, now) do
     case decision.display do
+      nil when hidden and not is_nil(current) ->
+        set_member_visibility(fact, current, false, now)
+        :withdrawn
+
       nil ->
         if current, do: remove_contribution(fact, current, now)
         :withdrawn
+
+      {:group, :notification, :history} ->
+        set_member_visibility(fact, current, true, now)
+        :notification
 
       {:group, :notification, role} when role in [:reply, :comment] ->
         if fact.group.group_type != to_string(role), do: Repo.rollback(:identity_conflict)
@@ -534,11 +575,13 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp visible_basis?(id) do
     query =
       from(r in "notice_reasons",
+        join: member in "message_members",
+        on: member.notice_id == r.notice_id and member.active,
         join: m in "messages",
-        on: m.single_notice_id == r.notice_id,
+        on: m.id == member.message_id,
         where:
           r.notice_id == ^id and r.type == "subscription" and not is_nil(r.confirmed_at) and
-            not is_nil(m.read_at)
+            (not is_nil(m.read_at) or member.generation <= m.read_through)
       )
 
     active_reason?(id) or Repo.exists?(query, prefix: @prefix)
@@ -626,7 +669,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
       true ->
         current = interaction_member(Map.put(fact, :notice_id, notice_id))
-        if current && is_nil(current.read_at), do: remove_contribution(fact, current, now)
+        if current && not read?(current), do: remove_contribution(fact, current, now)
         :withdrawn
     end
   end
