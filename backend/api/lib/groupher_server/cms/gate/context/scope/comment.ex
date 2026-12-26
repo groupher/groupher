@@ -41,10 +41,4 @@ defmodule GroupherServer.CMS.Gate.Context.Scope.Comment do
 
   @doc "Builds the explicit cross-thread public discussion scope."
   def all_public, do: %__MODULE__{thread: :all, policy_mode: :public}
-
-  @doc "Scopes one graph-confirmed Comment by its own state, independently of parent body admission."
-  def mentioned_target(thread, community_id)
-      when thread in @threads and is_integer(community_id) do
-    %__MODULE__{thread: thread, policy_mode: :mentioned_target, community_id: community_id}
-  end
 end

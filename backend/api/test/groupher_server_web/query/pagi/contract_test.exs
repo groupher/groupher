@@ -2,7 +2,7 @@ defmodule GroupherServerWeb.PagiContractTest do
   use ExUnit.Case, async: true
   alias GroupherServerWeb.Schema
 
-  @pages ~w(community_admin_directory_page community_admin_page user_page community_page collect_folder_page article_collection_page comment_collection_page post_page blog_page changelog_page doc_page paged_mailbox_mentions paged_mailbox_notifications community_asset_page article_asset_ref_page trash_page artiment_mention_page article_log_page community_activity_page community_application_page community_application_event_page search_artiment_page community_article_trash_page browser_session_page)a
+  @pages ~w(community_admin_directory_page community_admin_page user_page community_page collect_folder_page article_collection_page comment_collection_page post_page blog_page changelog_page doc_page paged_mailbox_mentions paged_mailbox_notifications community_asset_page article_asset_ref_page trash_page article_log_page community_activity_page community_application_page community_application_event_page search_artiment_page community_article_trash_page browser_session_page)a
 
   test "every paginated resource exposes entries and the single PageInfo union" do
     for name <- @pages do
@@ -17,6 +17,24 @@ defmodule GroupherServerWeb.PagiContractTest do
              ),
              "#{name} exposes obsolete metadata"
     end
+  end
+
+  test "引用列表与图分页共用独立的公开游标" do
+    for name <- [
+          :artiment_mention_page,
+          :mentions_graph_page,
+          :mentions_graph_article_comments_page
+        ] do
+      page = Absinthe.Schema.lookup_type(Schema, name)
+      assert Map.has_key?(page.fields, :has_next_page)
+      assert Map.has_key?(page.fields, :end_cursor)
+      refute Map.has_key?(page.fields, :revision)
+      refute Map.has_key?(page.fields, :page_info)
+    end
+
+    query = Absinthe.Schema.lookup_type(Schema, :query)
+    refute Map.has_key?(query.fields, :mentioned_comment)
+    refute Map.has_key?(query.fields, :mentions_graph_revision)
   end
 
   test "obsolete pagination types and entry points are deleted" do

@@ -871,14 +871,6 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Comments.comment_body/3)
     end
 
-    @desc "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-    field :mentioned_comment, :mentioned_comment_content do
-      arg(:community, non_null(:string))
-      arg(:locator, non_null(:mentions_graph_locator_input))
-
-      resolve(&R.CMS.Comments.mentioned_comment/3)
-    end
-
     @desc "Comment Lite page using the shared offset/cursor pagination contract"
     field :comment_page, non_null(:comment_page) do
       arg(:article, non_null(:article_path_input))
@@ -909,19 +901,21 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     end
 
     @desc "mentions created by an artiment"
-    field :mentions, :artiment_mention_page do
+    field :mentions, non_null(:artiment_mention_page) do
       arg(:community, non_null(:string))
       arg(:source, non_null(:mentions_graph_locator_input))
-      pagi()
+      arg(:after, :string)
+      arg(:first, :integer, default_value: 20)
 
       resolve(&R.CMS.ArtimentMentions.mentions/3)
     end
 
     @desc "artiments mentioning an internal target"
-    field :mentioned_by, :artiment_mention_page do
+    field :mentioned_by, non_null(:artiment_mention_page) do
       arg(:community, non_null(:string))
       arg(:target, non_null(:mention_target_input))
-      pagi()
+      arg(:after, :string)
+      arg(:first, :integer, default_value: 20)
 
       resolve(&R.CMS.ArtimentMentions.mentioned_by/3)
     end
@@ -942,18 +936,11 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.ArtimentStatus.read/3)
     end
 
-    @desc "Reads the revision of the mention graph around a focused resource."
-    field :mentions_graph_revision, non_null(:id) do
-      arg(:community, non_null(:string))
-      arg(:focus, non_null(:mentions_graph_locator_input))
-      resolve(&R.CMS.ArtimentMentions.mentions_graph_revision/3)
-    end
-
     @desc "Pages article comments associated with a focused mention graph resource."
     field :mentions_graph_article_comments, non_null(:mentions_graph_article_comments_page) do
       arg(:community, non_null(:string))
       arg(:focus, non_null(:mentions_graph_locator_input))
-      arg(:after, :id)
+      arg(:after, :string)
       arg(:first, :integer, default_value: 20)
       resolve(&R.CMS.ArtimentMentions.mentions_graph_article_comments/3)
     end

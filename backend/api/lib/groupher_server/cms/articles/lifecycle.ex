@@ -14,7 +14,6 @@ defmodule GroupherServer.CMS.Articles.Lifecycle do
 
   alias GroupherServer.{CMS, Repo}
   alias CMS.Articles.{MutationLock, Workflow}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Articles.{Bindings, Effects, ErrorCat}
   alias CMS.Model.{Article, ArticleLifecycle}
   alias CMS.ReviewBlocks
@@ -57,8 +56,7 @@ defmodule GroupherServer.CMS.Articles.Lifecycle do
                destroyed_at: state_time(state, :destroy, now, lifecycle.destroyed_at)
              })
              |> Repo.update(),
-           {:ok, :pass} <- ReviewBlocks.recompute(updated),
-           {:ok, :pass} <- Revision.bump() do
+           {:ok, :pass} <- ReviewBlocks.recompute(updated) do
         {:ok, updated}
       end
     else

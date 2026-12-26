@@ -122,7 +122,7 @@ FrontDesk 是跨域定位入口，CommandPipeline 是执行设施，均在上述
 
 ### Mentions 与 Messaging：关系归属合理，写入参数暴露了存储细节
 
-**当前链路。** CMS.ArtimentMentions 负责捕获内容关系。投递显式用户提及时，Effects.Notifications 锁定来源 endpoint、核对当前 revision 与公开可见性，将捕获的收件人与当前关系取交集，并排除作者。随后 CMS 传递来源事实及已核实的收件人 ID，Messaging 构造含 read、block_linker、inserted_at 等字段的行并在事务内记录，将捕获的完整 recipient_ids 写入 outbox 的 consumed_user_ids。例如捕获乙、丙而仅乙仍符合条件时，只给乙入箱，两人都进入消费标记。迁移前追踪 block_linker 的分组消费者以确定字段 owner。提交后再使 Accounts 邮箱缓存失效。提及关系与消息行初始化分别由 CMS 和 Messaging 负责。[关系捕获](../../../backend/api/lib/groupher_server/cms/artiment_mentions/capture.ex) · [投递与消费标记](../../../backend/api/lib/groupher_server/cms/artiment_mentions/effects/notifications.ex) · [Messaging 入口](../../../backend/api/lib/groupher_server/messaging.ex)
+**当前链路。** CMS.Mentions 捕获内容关系，`CMS.Mentions.Effects` 登记并交付 `mention.notify`。投递时锁定来源选版，复核连续绑定与公开可见性，将冻结的实例 ID 与当前显式用户提及取交集，并排除作者。Messaging 在同一事务内写邮箱，Effects 将冻结的实例 ID 记为 `consumed_instance_ids`；事务成功后使相关 Accounts 邮箱缓存失效。迁移前追踪 `block_linker` 的分组消费者以确定字段 owner。[关系捕获](../../../backend/api/lib/groupher_server/cms/mentions/workflow.ex) · [投递与消费标记](../../../backend/api/lib/groupher_server/cms/mentions/effects.ex) · [Messaging 入口](../../../backend/api/lib/groupher_server/messaging.ex)
 
 **场景与建议。** 作者在 S1 提及乙，worker 投递前作者发布 S2 并删掉提及。简单消费“曾经 @乙”的事件会发出过时消息；把版本核验移入 Messaging 又会让它理解 Article 与 Comment 的可见性。保留 CMS 对当前关系的复核，将跨域输入缩为已核实的来源、作者、收件人与投递身份，由 Messaging 初始化未读、时间和消息字段。保留消息写入与消费标记的原子性。这样新增邮箱展示字段只需修改 Messaging，新增可提及的内容类型主要修改 CMS 的捕获和可见性逻辑。用“移除提及后延迟投递”“暂不可见后重试”“写入后重试”“标记已读后重试”验证无误投、无丢失和无重复。
 

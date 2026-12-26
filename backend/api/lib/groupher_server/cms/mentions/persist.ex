@@ -43,6 +43,10 @@ defmodule GroupherServer.CMS.Mentions.Persist do
 
   def remove(_), do: {:error, :invalid_mention_resource}
 
+  def remove_source(id) when is_binary(id) and byte_size(id) == 36 do
+    remove_rows(from(row in Relation, where: row.source_article_id == ^id))
+  end
+
   defp remove_rows(query) do
     ids = Repo.all(from(row in query, order_by: row.id, lock: "FOR UPDATE", select: row.id))
     revoke(ids, DateTime.utc_now(:second))

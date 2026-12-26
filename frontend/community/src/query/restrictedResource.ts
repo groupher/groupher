@@ -1,6 +1,4 @@
-import type { MentionsGraphFocus } from '~/query/mentionsGraph'
-
-import { loadRestrictedResource } from '../server/restrictedResource'
+import { type ArtimentStatusInput, loadRestrictedResource } from '../server/restrictedResource'
 
 export type RestrictedResourceNode = NonNullable<Awaited<ReturnType<typeof loadRestrictedResource>>>
 
@@ -9,7 +7,7 @@ const stableArticleId = (value: string | null | undefined): boolean =>
 
 async function restrictedNode(
   community: string,
-  focus: MentionsGraphFocus,
+  focus: ArtimentStatusInput,
 ): Promise<RestrictedResourceNode | null> {
   const stableId = focus.articleInnerId
   const graphFocus =
@@ -23,7 +21,7 @@ async function restrictedNode(
 export async function loadResourceWithStatus<T>(
   load: () => Promise<T | null | undefined>,
   community: string,
-  focus: MentionsGraphFocus,
+  focus: ArtimentStatusInput,
 ): Promise<{ resource: T | null; restricted: RestrictedResourceNode | null }> {
   try {
     const resource = await load()
