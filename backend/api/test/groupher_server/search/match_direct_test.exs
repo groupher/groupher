@@ -2,8 +2,12 @@ defmodule GroupherServer.Search.MatchDirectTest do
   @moduledoc "用原生 Post、绑定、标签和 Gate 对照指定资源的直接匹配。"
   use GroupherServer.TestMate, async: false
 
+  import Ecto.Query
+
   alias GroupherServer.{CMS, Performance, Repo, Search, Test}
+  alias CMS.Model.ArticleEvent
   alias CMS.Model.{ArticleLifecycle, ArticlePublic, ArticleWorkingCopy, BindingInstance}
+  alias CMS.Outbox.Event
   alias Performance.SqlCapture
   alias Search.Ctx
 
@@ -202,6 +206,138 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     assert Map.drop(latest, [:snapshot_id, :requested_snapshot_id]) ==
              Map.drop(h1, [:snapshot_id, :requested_snapshot_id])
+  end
+
+  test "MEH-09：真实发布链可去重和排序，但不覆盖同一快照内的标签变化", fixture do
+    %{site: site, article: article, owner: owner, resource: resource} = fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    rule = query(leaf("tag", tag.slug))
+    {before_events, before_effects} = continuity_sources(fixture)
+    base = Enum.max_by(before_events, & &1.sequence)
+    assert base.after_snapshot_id == resource.snapshot_id
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, start} = topic_match(fixture, resource, rule)
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:not_matched, _} = topic_match(fixture, resource, rule)
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, ^start} = topic_match(fixture, resource, rule)
+
+    {after_events, after_effects} = continuity_sources(fixture)
+    assert MapSet.new(after_events) == MapSet.new(before_events)
+    new_effects = after_effects -- before_effects
+    assert length(new_effects) == 3
+    assert length(Enum.uniq_by(new_effects, & &1.operation_ref)) == 3
+
+    for effect <- new_effects do
+      assert effect.resource_id == to_string(site.id)
+
+      assert effect.data == %{
+               "community" => site.slug,
+               "community_id" => site.id,
+               "thread" => "post"
+             }
+    end
+
+    middle = publish_title(fixture, resource, "只修改标题一次")
+    latest = publish_title(fixture, middle, "只修改标题两次")
+    assert {:matched, current} = topic_match(fixture, latest, rule)
+    assert current.resource_key == start.resource_key
+    assert current.tag_digest == start.tag_digest
+
+    {events, effects} = continuity_sources(fixture)
+    assert MapSet.new(effects) == MapSet.new(after_effects)
+    head = Enum.max_by(events, & &1.sequence)
+    segment = Enum.filter(events, &(&1.sequence > base.sequence))
+
+    assert {:ok, [first, second]} = publication_chain(base, head, [head | segment])
+    assert first.after_snapshot_id == middle.snapshot_id
+    assert second.after_snapshot_id == latest.snapshot_id
+    assert first.before_snapshot_id == resource.snapshot_id
+    assert second.before_snapshot_id == middle.snapshot_id
+    assert first.previous_event_id == nil and second.previous_event_id == nil
+    assert first.id != second.id and first.operation_ref != second.operation_ref
+
+    missing_middle = Enum.reject(segment, &(&1.id == first.id))
+
+    assert {:pending, :article_history_gap} =
+             topic_continuity(base, head, missing_middle, :unknown)
+
+    missing_tail = Enum.reject(segment, &(&1.id == head.id))
+    assert {:pending, :article_history_gap} = topic_continuity(base, head, missing_tail, :unknown)
+
+    assert {:pending, :tag_interval_unverified} =
+             topic_continuity(base, head, [head | segment], :unknown)
+  end
+
+  defp continuity_sources(%{article: article, site: site}) do
+    resource_id = to_string(site.id)
+
+    {{:ok, sources}, capture} =
+      SqlCapture.capture(article.id, "MEH-09 来源记录", fn ->
+        events = Repo.all(from(event in ArticleEvent, where: event.article_id == ^article.id))
+
+        effects =
+          Repo.all(
+            from(effect in Event,
+              where:
+                effect.resource_type == "community" and effect.resource_id == ^resource_id and
+                  effect.event == "community.taxonomy_changed"
+            )
+          )
+
+        {:ok, {events, effects}}
+      end)
+
+    assert capture.status == "collected"
+
+    assert Enum.map(capture.queries, &{&1.verb, &1.source}) ==
+             [{"SELECT", "article_events"}, {"SELECT", "outbox_events"}]
+
+    IO.inspect(SqlCapture.counts(capture.queries)["query-us"], label: "MEH-09 来源 SQL 微秒")
+    sources
+  end
+
+  # 仅验证夹具从真实 ArticleEvent 取得的有界发布链，不生成话题证明。
+  defp publication_chain(base, head, delivered) do
+    ordered = delivered |> Enum.uniq() |> Enum.sort_by(& &1.sequence)
+    publications = Enum.filter(ordered, &(&1.type == :publish))
+
+    linked? =
+      [base | ordered]
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.all?(fn [previous, event] ->
+        event.article_id == base.article_id and event.sequence == previous.sequence + 1
+      end)
+
+    snapshots_linked? =
+      [base | publications]
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.all?(fn [previous, event] ->
+        event.before_snapshot_id == previous.after_snapshot_id
+      end)
+
+    if linked? and snapshots_linked? and List.last(ordered, base) == head do
+      {:ok, publications}
+    else
+      {:pending, :article_history_gap}
+    end
+  end
+
+  defp topic_continuity(base, head, delivered, :unknown) do
+    case publication_chain(base, head, delivered) do
+      {:ok, _publications} -> {:pending, :tag_interval_unverified}
+      {:pending, _} = pending -> pending
+    end
   end
 
   defp topic_match(fixture, resource, rule) do
