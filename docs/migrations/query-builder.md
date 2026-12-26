@@ -293,6 +293,8 @@ MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_t
 
 两轮均完成种子生成，在原第 75 行返回 unsupported_artiment。测试传递的文章投影缺少 thread，导致 counts 返回错误元组，随后 Map.fetch! 报错。该失败基线已存在。单次耗时不能排除首次超时的环境影响，未据此更改生产逻辑或超时参数。
 
+仅修复 FullCommunityTest 的投影和统计准备后，在同一候选归档的隔离库按原 seed 单独复测。按 binding.inner_id 取首篇文章，投影携带 thread，分发首批互动事件并发布首篇文章和首条评论的点赞统计。原断言和 300 秒限制保留。复测 1 项通过，283.1 秒，711654 条 SQL，累计查询耗时 241.441 秒。一次通过不足以证明超时已消除。
+
 ## Q4 · 用户选择、订阅和贡献
 
 - [字面量构造](../../backend/api/lib/helper/query_builder/text.ex) 由 SQL.filter、Accounts 用户选择和 CMS 管理员候选共同使用。登录名或昵称按中段 ILIKE 匹配。保留空串匹配非 NULL 值、空白按原字符匹配、ID 降序和最多 15 条。原先可以扩大匹配范围的百分号、下划线和反斜杠改为字面量。NUL 或非法 UTF-8 在执行前拒绝。管理员授权、成员与 pending 排除先于文本 OR 和限量。文章共同作者也调用 Accounts.search_users，沿用该入口的字面量行为。
