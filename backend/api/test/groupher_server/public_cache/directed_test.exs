@@ -104,6 +104,11 @@ defmodule GroupherServer.PublicCache.DirectedTest do
     Repo.one!(from(j in Oban.Job, where: j.args["invalidation_id"] == ^row.id))
   end
 
+  defp sweep_through(id, cursor \\ nil) do
+    assert {:ok, %{next: next}} = PublicCache.sweep_directed(cursor)
+    if next && next < id, do: sweep_through(id, next)
+  end
+
   defp consume(context), do: EventHub.consume(context.registry, :purge, 0, 1)
 
   test "没有持久证据不能确认，缺少 Oban 时意图与工作一同回滚", context do
@@ -149,9 +154,11 @@ defmodule GroupherServer.PublicCache.DirectedTest do
                PublicCache.verify_handoff(row.type, context.data, id)
              end)
 
-    assert {:ok, %{scheduled: 1}} = PublicCache.sweep_directed(nil)
-    assert {:ok, %{scheduled: 0}} = PublicCache.sweep_directed(nil)
-    assert job(row).id != original.id
+    sweep_through(row.id)
+    replacement = job(row)
+    assert replacement.id != original.id
+    sweep_through(row.id)
+    assert job(row).id == replacement.id
     assert {:ok, []} = consume(context)
   end
 
@@ -192,7 +199,17 @@ defmodule GroupherServer.PublicCache.DirectedTest do
 
     assert is_binary(lock)
     assert {:ok, :pass} = Jobs.PublicCachePurge.perform(job)
-    assert {:ok, %{scheduled: 0, frozen: 0}} = PublicCache.sweep_directed(nil)
+
+    assert {:ok, other} =
+             Repo.transact_result(fn ->
+               PublicCache.handoff(row.type, context.data, Ecto.UUID.generate())
+             end)
+
+    Repo.delete!(job(other))
+    sweep_through(max(row.id, other.id))
+    assert job(other).queue == "cloudflare_purge"
+    assert job(row).id == job.id
+    assert %{status: :dead, attempts: 1, locked_by: ^lock} = Repo.get!(Invalidation, row.id)
     assert {:ok, []} = consume(context)
     assert Repo.get_by!(Model.WorkItem, event_id: id).claim_generation == 1
     Req.Test.verify!(__MODULE__)
@@ -213,7 +230,9 @@ defmodule GroupherServer.PublicCache.DirectedTest do
     assert seconds >= 60
     assert {:snooze, remaining} = Jobs.PublicCachePurge.perform(job)
     assert remaining > 0
-    assert {:ok, %{scheduled: 0}} = PublicCache.sweep_directed(nil)
+    sweep_through(row.id)
+    assert job(row).id == job.id
+    assert %{status: :pending, attempts: 1} = Repo.get!(Invalidation, row.id)
     now = DateTime.utc_now(:second)
 
     Repo.update!(
@@ -224,7 +243,9 @@ defmodule GroupherServer.PublicCache.DirectedTest do
 
     assert {:ok, claim} = PublicCache.claim(row.id, "crashed")
     Repo.update!(Ecto.Changeset.change(claim, locked_at: DateTime.add(now, -300)))
-    assert {:ok, %{frozen: 1}} = PublicCache.sweep_directed(nil)
+    sweep_through(row.id)
+    assert job(row).id == job.id
+    assert %{status: :dead, locked_by: "crashed"} = Repo.get!(Invalidation, row.id)
     assert {:ok, :dead} = PublicCache.claim(row.id, "replacement")
     assert %{status: :dead, locked_by: "crashed", attempts: 2} = Repo.get!(Invalidation, row.id)
     Req.Test.verify!(__MODULE__)
@@ -271,16 +292,16 @@ defmodule GroupherServer.PublicCache.DirectedTest do
     Process.exit(pid, :kill)
     assert_receive {:DOWN, ^mon, :process, ^pid, :killed}, 3_000
 
-    Sandbox.unboxed_run(Repo, fn ->
-      row = Repo.get_by!(Invalidation, causation_id: id)
-      assert Repo.get_by!(Model.WorkItem, event_id: id).claim_generation == 2
-      Repo.delete!(job(row))
-      assert {:ok, %{scheduled: 1}} = PublicCache.sweep_directed(nil)
-      assert {:ok, []} = consume(context)
-      Req.Test.expect(__MODULE__, fn conn -> Req.Test.json(conn, %{"success" => true}) end)
-      assert {:ok, :pass} = Jobs.PublicCachePurge.perform(job(row))
-      assert %{status: :delivered, attempts: 1} = Repo.get!(Invalidation, row.id)
-    end)
+    # 进程退出的证据已提交，补扫放回沙箱，避免写入其他用例的任务。
+    :ok = Sandbox.checkout(Repo)
+    row = Repo.get_by!(Invalidation, causation_id: id)
+    assert Repo.get_by!(Model.WorkItem, event_id: id).claim_generation == 2
+    Repo.delete!(job(row))
+    sweep_through(row.id)
+    assert {:ok, []} = consume(context)
+    Req.Test.expect(__MODULE__, fn conn -> Req.Test.json(conn, %{"success" => true}) end)
+    assert {:ok, :pass} = Jobs.PublicCachePurge.perform(job(row))
+    assert %{status: :delivered, attempts: 1} = Repo.get!(Invalidation, row.id)
   end
 
   defp cleanup(id) do
