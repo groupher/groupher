@@ -7,17 +7,21 @@ defmodule PostUpvoteAudit do
   alias CMS.Model.{Community, CommunitySubscriber}
 
   def run([article, slug, phase]) when phase in ["vote", "undo"] do
+    mark(:validate_target)
     true = System.get_env("RUNNER_ENVIRONMENT") == "github-hosted"
     true = System.get_env("GITHUB_JOB") == "scenarios"
     true = System.get_env("CI") == "true"
     true = slug == System.fetch_env!("SCENARIO_SEED_RUN")
     {:ok, ^article} = Ecto.UUID.cast(article)
     {:ok, :pass} = Target.check_environment(Mix.env(), System.get_env(), Repo.config())
+    mark(:start_repo)
     {:ok, _} = Application.ensure_all_started(:ecto_sql)
     {:ok, _} = Application.ensure_all_started(:postgrex)
     {:ok, _} = Repo.start_link(pool_size: 1)
+    mark(:admit_database)
     {:ok, :pass} = Target.admit()
 
+    mark(:read_evidence)
     community = Repo.get_by!(Community, slug: slug)
     actions = if phase == "vote", do: [:add], else: [:add, :remove]
     wait(article, community, actions, System.monotonic_time(:millisecond) + 25_000)
@@ -115,9 +119,11 @@ defmodule PostUpvoteAudit do
   end
 
   defp fail(reason) do
-    IO.puts("BS3_AUDIT:#{reason}")
+    mark(reason)
     System.halt(1)
   end
+
+  defp mark(stage), do: IO.puts("BS3_AUDIT:#{stage}")
 end
 
 PostUpvoteAudit.run(System.argv())

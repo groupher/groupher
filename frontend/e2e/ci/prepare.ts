@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { repoRoot } from '../fixtures/seed'
 
@@ -24,20 +26,37 @@ export default function prepare() {
           cwd: repoRoot,
           stdio: 'inherit',
         })
-      scenario('run', [
-        'post.upvote',
-        'post.undo-upvote',
-        '--check',
-        'system',
-        '--head',
-        process.env.SCENARIO_HEAD!,
-        '--output',
-        output,
-      ])
+      const key = 'post.upvote.roundtrip'
+      const plan = `${output}/plan.json`
+      try {
+        scenario('run', [
+          'post.upvote',
+          'post.undo-upvote',
+          '--check',
+          'system',
+          '--head',
+          process.env.SCENARIO_HEAD!,
+          '--output',
+          output,
+        ])
+      } catch (error) {
+        const reportPath = join(repoRoot, output, 'system', key, 'report.json')
+        if (existsSync(reportPath)) {
+          const report = JSON.parse(readFileSync(reportPath, 'utf8'))
+          if (report.cleanup === 'pending' && report.seedRun) {
+            scenario('recover', ['--plan', plan, '--key', key, '--run', report.seedRun])
+            writeFileSync(
+              join(repoRoot, output, 'recovery.json'),
+              JSON.stringify({ key, plan: report.plan, run: report.seedRun, cleanup: 'cleaned' }),
+            )
+          }
+        }
+        throw error
+      }
       scenario('summary', [
         '--system',
         '--plan',
-        `${output}/plan.json`,
+        plan,
         '--artifacts',
         output,
         '--output',
