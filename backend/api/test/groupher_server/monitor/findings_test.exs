@@ -1148,10 +1148,17 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     {:ok, old_event} = write_command(community.id, historical, %{})
     {:ok, recent_event} = write_command(community.id, recent, %{})
 
-    {:ok, first} =
-      Window.new(scope, %{from: DateTime.add(historical, -1, :day), until: DateTime.add(now, 1)})
+    # 入库截止为开区间，两条日志都必须严格早于首轮截止。
+    latest_inserted_at = Enum.max([old_event.inserted_at, recent_event.inserted_at], DateTime)
 
-    {:ok, second} = Window.new(scope, %{from: first.from, until: DateTime.add(now, 2)})
+    {:ok, first} =
+      Window.new(scope, %{
+        from: DateTime.add(historical, -1, :day),
+        until: DateTime.add(latest_inserted_at, 1, :second)
+      })
+
+    {:ok, second} =
+      Window.new(scope, %{from: first.from, until: DateTime.add(first.until, 1, :second)})
 
     current = %{
       candidate()

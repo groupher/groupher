@@ -34,8 +34,8 @@ defmodule GroupherServer.Test.Monitor.LogsLifecycleRound3Test do
              Repo.get!(Finding, finding.finding_id)
 
     b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400))
-    assert {:ok, _} = log(community.id, DateTime.add(now, -600), b)
-    scan(scope, DateTime.add(now, -900), now, DateTime.add(now, 1))
+    assert {:ok, event_b} = log(community.id, DateTime.add(now, -600), b)
+    scan(scope, DateTime.add(now, -900), now, DateTime.add(event_b.inserted_at, 1, :second))
     assert Repo.get!(Finding, finding.finding_id).active
 
     assert {:ok, %{entries: [_]}} =
