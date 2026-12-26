@@ -49,7 +49,17 @@ mix test test/groupher_server/event_hub_test.exs
 
 [WorkItems](../../../backend/api/lib/groupher_server/event_hub/work_items.ex)按监听键、事件及子项区分固定工作、已知目标和动态范围。[Progress](../../../backend/api/lib/groupher_server/event_hub/progress.ex)按监听键与规范目标合并请求，领取时捕获确认上限。确认和失败先取得行锁，再校验数据库时钟和领取代次。部分推进保留最早等待，追平才清空。
 
-[E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。当前只提供夹具交接及单项领取，批量调度和领域执行在 E3 验证。
+[E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。
+
+## 普通批量交接
+
+[Batch](../../../backend/api/lib/groupher_server/event_hub/batch.ex)的 `dispatch(registry, limit)` 自管事务，按到期时间和 ID 锁定最多 100 条待派发来源，跳过已锁行。固定工作使用 main，已知目标或范围由监听器的纯函数 `work_keys(event)` 返回 1 至 64 个键。范围表示后续待展开的工作。声明快照保存 expanded 标记，和 merge_key 互斥。批量与单条复核均从已锁事实推导，调用方不能覆盖已声明的目标。每批最多登记 1024 个去向，预估凭据不超过 256 KiB。超限时只交接此前完整来源，余项留待下一轮。上限为夹具候选值。
+
+逐项键和合并目标分别排序后批量写入。同一目标按来源扫描顺序分配连续请求代次。登记与实际去向确认同事务，短写回滚。发现无效来源时先回滚，再单独加锁复核。成功结果含 dispatched 和 isolated，调用方须继续扫描直到无到期来源。重复唤醒跳过已确认来源。
+
+[批量回归](../../../backend/api/test/groupher_server/event_hub_batch_test.exs)在独立库检验 1、10、100 条同目标来源。三组均为一次锁源查询、一次逐项插入、一次进度写入和一次来源确认。双连接反向来源顺序下，先等待目标 1，目标 2 仍可加锁。数据库锁超时返回 dispatch_unavailable，整个批次回滚，来源继续待派发。100 条中有一条非法来源时，首轮仅隔离该条，下一轮交接其余 99 条，生成 198 个子项和 99 次合并请求。
+
+启用应用配置 event_hub_signals 后，批量事务提交才发出 `[:groupher_server, :event_hub, :dispatch]`。每次有效调用记录批次耗时、派发和隔离来源数、子项及合并请求数。空扫、回滚和重放不计。关闭采集仍可交接。仅普通事件夹具已验证，独占计时、批量领取及领域执行继续在 E3 验证。Interaction 保留专用结构化源及批量 SQL。
 
 ## 盘点与放行
 

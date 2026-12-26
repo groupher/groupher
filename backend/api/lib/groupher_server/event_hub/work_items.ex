@@ -12,13 +12,24 @@ defmodule GroupherServer.EventHub.WorkItems do
 
   @doc "在来源交接事务内批量登记已校验的子项。"
   def register(event_id, listener_key, item_keys, now) do
+    identities = Enum.map(item_keys, &{listener_key, event_id, &1})
+
+    with {:ok, _} <- register_many(identities, now) do
+      {:ok, %{"items" => item_keys}}
+    end
+  end
+
+  @doc false
+  def register_many([], _), do: {:ok, 0}
+
+  def register_many(identities, now) do
     rows =
-      for item_key <- item_keys do
+      for {listener, event, key} <- Enum.sort(identities) do
         %{
           id: Ecto.UUID.generate(),
-          event_id: event_id,
-          listener_key: listener_key,
-          item_key: item_key,
+          event_id: event,
+          listener_key: listener,
+          item_key: key,
           available_at: now,
           inserted_at: now,
           updated_at: now
@@ -29,7 +40,7 @@ defmodule GroupherServer.EventHub.WorkItems do
            conflict_target: [:listener_key, :event_id, :item_key],
            on_conflict: :nothing
          ) do
-      {count, _} when count == length(rows) -> {:ok, %{"items" => item_keys}}
+      {count, _} when count == length(rows) -> {:ok, count}
       _ -> {:error, :incomplete_registration}
     end
   end

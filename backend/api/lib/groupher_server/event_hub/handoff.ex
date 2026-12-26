@@ -37,10 +37,16 @@ defmodule GroupherServer.EventHub.Handoff do
   def handoff(_, _, _), do: {:error, :invalid_items}
 
   defp transact(registry, event_id, items) do
-    case Repo.transact_result(fn -> locked_handoff(registry, event_id, items) end) do
+    case recheck(registry, event_id, items) do
       {:ok, {:isolated, reason}} -> {:error, reason}
+      {:ok, {:replayed, evidence}} -> {:ok, evidence}
       result -> result
     end
+  end
+
+  @doc false
+  def recheck(registry, event_id, items) do
+    Repo.transact_result(fn -> locked_handoff(registry, event_id, items) end)
   end
 
   defp locked_handoff(registry, event_id, items) do
@@ -56,7 +62,7 @@ defmodule GroupherServer.EventHub.Handoff do
         {:error, :unknown_event_id}
 
       {%{dispatch_status: :dispatched, handoff: evidence}, _} ->
-        {:ok, evidence}
+        {:ok, {:replayed, evidence}}
 
       {%{dispatch_status: :failed}, _} ->
         {:error, :dispatch_failed}
@@ -72,7 +78,7 @@ defmodule GroupherServer.EventHub.Handoff do
 
   defp handoff_pending(registry, record, items, now) do
     case plan(registry, record, items) do
-      {:ok, plan} ->
+      {:ok, {plan, _, _}} ->
         with {:ok, evidence} <- register(plan, record.id, now) do
           record
           |> Ecto.Changeset.change(
@@ -103,20 +109,23 @@ defmodule GroupherServer.EventHub.Handoff do
     end
   end
 
-  defp plan(registry, record, items) do
+  @doc false
+  def plan(registry, record, items) when is_map(items) do
     with {:ok, contract} <- Registry.event(registry, record.type, record.payload_version),
          {:ok, routes} <- Registry.routes(registry, contract),
          true <- routes == record.expected_routes,
          {:ok, event} <- Persist.runtime_event(contract, record),
          true <- Map.keys(items) -- contract.listeners == [],
          {:ok, destinations} <- destinations(registry, contract.listeners, event, items),
-         {:ok, destinations} <- bounded(destinations) do
-      {:ok, destinations}
+         {:ok, plan} <- bounded(destinations) do
+      {:ok, plan}
     else
       false -> {:error, :invalid_route}
       {:error, reason} -> {:error, reason}
     end
   end
+
+  def plan(_, _, _), do: {:error, :invalid_items}
 
   defp destinations(registry, keys, event, items) do
     Enum.reduce_while(keys, {:ok, []}, fn key, {:ok, acc} ->
@@ -133,10 +142,32 @@ defmodule GroupherServer.EventHub.Handoff do
     end
   end
 
+  defp destination(%{expanded: true, module: module}, event, :default) do
+    item_keys(module.work_keys(event))
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] -> reraise error, __STACKTRACE__
+    _ -> {:error, :invalid_items}
+  end
+
+  defp destination(%{expanded: true}, _, _), do: {:error, :invalid_items}
+
   defp destination(%{work: :work_item}, _, :default), do: {:ok, {:items, ["main"]}}
 
-  defp destination(%{work: :work_item}, _, items)
-       when is_list(items) and length(items) in 1..64 do
+  defp destination(%{work: :work_item}, _, items), do: item_keys(items)
+
+  defp destination(%{work: :progress, module: module}, event, :default) do
+    case target_key(:target, module.merge_key(event)) do
+      nil -> {:error, :invalid_target}
+      key -> {:ok, {:progress, key}}
+    end
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error] -> reraise error, __STACKTRACE__
+    _ -> {:error, :invalid_target}
+  end
+
+  defp destination(_, _, _), do: {:error, :invalid_items}
+
+  defp item_keys(items) when is_list(items) and length(items) in 1..64 do
     keys = Enum.map(items, &item_key/1)
 
     if nil in keys or length(Enum.uniq(keys)) != length(keys) do
@@ -146,16 +177,7 @@ defmodule GroupherServer.EventHub.Handoff do
     end
   end
 
-  defp destination(%{work: :progress, module: module}, event, :default) do
-    case target_key(:target, module.merge_key(event)) do
-      nil -> {:error, :invalid_target}
-      key -> {:ok, {:progress, key}}
-    end
-  rescue
-    _ -> {:error, :invalid_target}
-  end
-
-  defp destination(_, _, _), do: {:error, :invalid_items}
+  defp item_keys(_), do: {:error, :invalid_items}
 
   defp item_key({kind, target}) when kind in [:target, :scope], do: target_key(kind, target)
   defp item_key(_), do: nil
@@ -173,6 +195,16 @@ defmodule GroupherServer.EventHub.Handoff do
 
   # 预留 bigint 最大代次的编码长度，在任何写入之前核对总量。
   defp bounded(destinations) do
+    {count, bytes} = size(destinations)
+
+    cond do
+      count > 256 -> {:error, :too_many_items}
+      bytes > 16_384 -> {:error, :handoff_too_large}
+      true -> {:ok, {destinations, count, bytes}}
+    end
+  end
+
+  defp size(destinations) do
     preview =
       Map.new(destinations, fn
         {key, {:items, items}} ->
@@ -188,11 +220,7 @@ defmodule GroupherServer.EventHub.Handoff do
         {_, {:progress, _}}, total -> total + 1
       end)
 
-    cond do
-      count > 256 -> {:error, :too_many_items}
-      byte_size(Jason.encode!(%{"listeners" => preview})) > 16_384 -> {:error, :handoff_too_large}
-      true -> {:ok, destinations}
-    end
+    {count, byte_size(Jason.encode!(%{"listeners" => preview}))}
   end
 
   defp register([], _, _), do: {:ok, %{"unused" => true}}
