@@ -4,10 +4,14 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
 
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Messaging}
+  alias Accounts.Fans.{Delivery, Fact}
+  alias Accounts.Model.UserFollower
   alias CMS.Articles.CoAuthors.Commands.CreateRequest
+  alias CMS.Articles.CoAuthors.Query, as: CoAuthorQuery
   alias CMS.Model.{Article, ArticlePublic, ArticleSnapshot, CommunityAdmin}
   alias CMS.Outbox.Event
   alias Messaging.{NotificationRead, NotificationRequest, NotificationSnapshot, NotificationStore}
+  alias GroupherServer.Performance.SqlCapture
 
   test "首发事务冻结独立发生与业务时间，重放只保留原名单" do
     {community, article, _, recipient} = mock_article(:post)
@@ -127,5 +131,105 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
                :count,
                prefix: "messaging"
              )
+  end
+
+  test "真实共同作者请求与关注同时入箱，隔离复核仅承认原请求当前身份" do
+    {_, post, _, owner} = mock_article(:post)
+    {:ok, subject} = db_insert(:user)
+    {:ok, stranger} = db_insert(:user)
+    article = Repo.get!(Article, post.id)
+
+    {:ok, request} =
+      CreateRequest.execute(
+        article,
+        subject,
+        :invite,
+        %{"article.read_draft" => true},
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    event = Repo.get_by!(Event, resource_id: request.id, event: "article.co_author_request")
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
+    assert {:ok, _} = Accounts.follow_user(stranger, subject)
+    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: stranger.id)
+    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn ->
+               Delivery.handle(follow, %{item_key: Delivery.target_key(subject.id)})
+             end)
+
+    assert {:ok, %{notification: 2}} = NotificationRead.summary(subject.id)
+    assert {:error, %{reason: :inbox_unavailable}} = Accounts.Inbox.summary(subject)
+
+    assert {:error, %{reason: :inbox_unavailable}} =
+             Accounts.Inbox.page(subject, :notification, %GroupherServer.Pagi.Params.Cursor{
+               first: 10
+             })
+
+    original = {request.id, article.id, request.revision, :created}
+    wrong_article = {request.id, Ecto.UUID.generate(), request.revision, :created}
+    wrong_event = {request.id, article.id, request.revision, :cancelled}
+    missing = {Ecto.UUID.generate(), article.id, request.revision, :created}
+    candidates = [original, wrong_article, wrong_event, missing]
+    expected = MapSet.new([original])
+    assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(subject, candidates)
+    assert {:ok, denied} = CoAuthorQuery.visible_request_occurrences(stranger, candidates)
+    assert MapSet.size(denied) == 0
+
+    {:ok, second} =
+      CreateRequest.execute(
+        article,
+        stranger,
+        :invite,
+        %{"article.read_draft" => true},
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    another = {second.id, article.id, second.revision, :created}
+
+    {single, single_sql} =
+      SqlCapture.capture("coauthor-one", "coauthor-access", fn ->
+        CoAuthorQuery.visible_request_occurrences(owner, [original])
+      end)
+
+    {batch, batch_sql} =
+      SqlCapture.capture("coauthor-two", "coauthor-access", fn ->
+        CoAuthorQuery.visible_request_occurrences(owner, [original, another])
+      end)
+
+    assert single == {:ok, expected}
+    assert batch == {:ok, MapSet.new([original, another])}
+    counts = SqlCapture.counts(batch_sql.queries)
+    assert counts["sql-count"] == SqlCapture.counts(single_sql.queries)["sql-count"]
+    assert Enum.count(batch_sql.queries, &(&1.source == "article_co_author_requests")) == 1
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({counts, batch_sql.elapsedUs, SqlCapture.fingerprints(batch_sql.queries)},
+        label: "共同作者请求批量复核 SQL"
+      )
+    end
+
+    expired_at = DateTime.add(DateTime.utc_now(:second), -1, :second)
+    assert {:ok, _} = second |> Ecto.Changeset.change(expires_at: expired_at) |> Repo.update()
+
+    assert {:ok, ^expected} =
+             CoAuthorQuery.visible_request_occurrences(owner, [original, another])
+
+    assert {:ok, _} =
+             CMS.Articles.CoAuthors.cancel_request(
+               request.id,
+               request.revision,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    cancelled = {request.id, article.id, request.revision + 1, :cancelled}
+    expected = MapSet.new([cancelled])
+
+    assert {:ok, ^expected} =
+             CoAuthorQuery.visible_request_occurrences(subject, [original, cancelled])
   end
 end

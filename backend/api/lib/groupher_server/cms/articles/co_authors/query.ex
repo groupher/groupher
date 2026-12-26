@@ -9,6 +9,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
 
   alias GroupherServer.{Accounts, CMS, Pagi, Repo}
   alias Accounts.Model.User
+  alias CMS.Articles.CoAuthors.Requests
   alias CMS.Model.{Article, ArticleCoAuthor, ArticleCoAuthorRequest, Author}
   alias Helper.ORM
   alias Helper.ORM.Pagi.Order
@@ -222,6 +223,73 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
       nil -> {:error, :request_not_found}
     end
   end
+
+  @doc """
+  核对 `{请求 UUID, 文章 UUID, 请求修订, 事件}` 并返回当前可见的原发生集合。
+
+  复用详情的文章权限与管理 Gate；同一篇文章只复核一次。本查询不提供收件箱扫描的授权修订。
+  """
+  def visible_request_occurrences(%User{} = actor, candidates)
+      when is_list(candidates) and length(candidates) <= 500 do
+    ids =
+      for {id, _, _, _} <- candidates, Ecto.UUID.cast(id) == {:ok, id}, do: id
+
+    if length(ids) == length(candidates) do
+      requests =
+        Repo.all(
+          from(request in ArticleCoAuthorRequest,
+            join: article in Article,
+            on: article.id == request.article_id,
+            join: author in assoc(article, :author),
+            where: request.id in ^ids,
+            select: {request, article, author}
+          )
+        )
+
+      expected = MapSet.new(candidates)
+      now = DateTime.utc_now()
+
+      visible =
+        requests
+        |> Enum.filter(fn {request, _, _} ->
+          occurrence = request_occurrence(request)
+          current_request?(request, now) and MapSet.member?(expected, occurrence)
+        end)
+        |> Enum.group_by(
+          fn {_, article, author} -> %{article | author: author} end,
+          fn {request, _, _} -> request end
+        )
+        |> Enum.flat_map(fn {article, requests} ->
+          if match?({:ok, _}, permissions(article, actor)) do
+            manager? =
+              Enum.any?(requests, &(&1.subject_user_id != actor.id)) and manager?(article, actor)
+
+            for request <- requests, request.subject_user_id == actor.id or manager? do
+              request_occurrence(request)
+            end
+          else
+            []
+          end
+        end)
+
+      {:ok, MapSet.new(visible)}
+    else
+      {:error, :permission_denied}
+    end
+  end
+
+  def visible_request_occurrences(_, _), do: {:error, :permission_denied}
+
+  defp request_occurrence(request) do
+    event = if request.status == :pending, do: :created, else: request.status
+    {request.id, request.article_id, request.revision, event}
+  end
+
+  defp current_request?(%{status: :pending, revision: revision} = request, now) do
+    match?({:ok, :pass}, Requests.pending(request, revision, now))
+  end
+
+  defp current_request?(_, _), do: true
 
   @doc "Loads the current member row for one Article User, if a membership exists."
   def member_for_user(%Article{} = article, user_id) when is_integer(user_id) do
