@@ -17,6 +17,8 @@ defmodule Helper.QueryBuilder.Expression do
     boolean: [:eq]
   }
   @budget_keys [:max_depth, :max_leaves, :max_in_values, :max_text_bytes]
+  @min_integer -9_223_372_036_854_775_808
+  @max_integer 9_223_372_036_854_775_807
   @max_seconds Date.diff(~D[9999-12-31], ~D[0000-01-01]) * 86_400
 
   @type reason ::
@@ -132,7 +134,7 @@ defmodule Helper.QueryBuilder.Expression do
   defp validate_value(:in, _, _, _), do: {:error, :invalid_type}
 
   defp validate_value(:within, _, value, _) when is_binary(value) do
-    duration(value)
+    duration_seconds(value)
   end
 
   defp validate_value(:within, _, _, _), do: {:error, :invalid_type}
@@ -141,7 +143,7 @@ defmodule Helper.QueryBuilder.Expression do
        when op in [:contains, :prefix] and is_binary(value) do
     cond do
       byte_size(value) > limits.max_text_bytes -> {:error, :budget_exceeded}
-      not String.valid?(value) or String.trim(value) == "" -> {:error, :invalid_value}
+      not valid_string?(value) or String.trim(value) == "" -> {:error, :invalid_value}
       true -> {:ok, value}
     end
   end
@@ -165,14 +167,17 @@ defmodule Helper.QueryBuilder.Expression do
   end
 
   defp scalar(%{type: :reference, value_type: :integer}, value) when is_integer(value) do
-    if value > 0, do: {:ok, value}, else: {:error, :invalid_value}
+    if value in 1..@max_integer, do: {:ok, value}, else: {:error, :invalid_value}
   end
 
   defp scalar(%{type: :reference, value_type: :string}, value) when is_binary(value) do
-    if String.valid?(value) and value != "", do: {:ok, value}, else: {:error, :invalid_value}
+    if valid_string?(value) and value != "", do: {:ok, value}, else: {:error, :invalid_value}
   end
 
-  defp scalar(%{type: :integer}, value) when is_integer(value), do: {:ok, value}
+  defp scalar(%{type: :integer}, value) when is_integer(value) do
+    if value in @min_integer..@max_integer, do: {:ok, value}, else: {:error, :invalid_value}
+  end
+
   defp scalar(%{type: :float}, value) when is_float(value), do: {:ok, value}
   defp scalar(%{type: :boolean}, value) when is_boolean(value), do: {:ok, value}
 
@@ -194,18 +199,35 @@ defmodule Helper.QueryBuilder.Expression do
 
   defp scalar(_, _), do: {:error, :invalid_type}
 
-  defp duration(value) when byte_size(value) <= 13 do
+  defp valid_string?(value) do
+    String.valid?(value) and not String.contains?(value, <<0>>)
+  end
+
+  @doc "使用调用方给定的 UTC 锚点计算左闭右开的滚动时间窗口。"
+  def window(duration, now) when is_binary(duration) do
+    with {:ok, _} <- scalar(%{type: :utc_datetime}, now),
+         {:ok, seconds} <- duration_seconds(duration),
+         true <- DateTime.to_unix(now) - seconds >= DateTime.to_unix(~U[0000-01-01 00:00:00Z]) do
+      {:ok, {DateTime.add(now, -seconds, :second), now}}
+    else
+      _ -> {:error, :invalid_value}
+    end
+  end
+
+  def window(_, _), do: {:error, :invalid_value}
+
+  defp duration_seconds(value) when byte_size(value) <= 13 do
     case Regex.run(~r/\A([1-9][0-9]*)([mhd])\z/, value) do
       [_, count, unit] ->
         seconds =
           String.to_integer(count) * Map.fetch!(%{"m" => 60, "h" => 3600, "d" => 86_400}, unit)
 
-        if seconds <= @max_seconds, do: {:ok, value}, else: {:error, :invalid_value}
+        if seconds <= @max_seconds, do: {:ok, seconds}, else: {:error, :invalid_value}
 
       nil ->
         {:error, :invalid_value}
     end
   end
 
-  defp duration(_), do: {:error, :invalid_value}
+  defp duration_seconds(_), do: {:error, :invalid_value}
 end

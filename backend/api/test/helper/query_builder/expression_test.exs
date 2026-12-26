@@ -27,6 +27,16 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.ExpressionTest do
   @anchor ~U[2024-03-01 12:00:00Z]
   @vote {:gte, :upvotes, 10}
 
+  test "滚动窗口共享 UTC 锚点，不截断微秒或越过日历下界" do
+    now = ~U[2024-05-01 00:00:00.125Z]
+    assert {:ok, {~U[2024-04-30 23:59:00.125Z], ^now}} = Expression.window("1m", now)
+    assert {:ok, {~U[2024-04-30 00:00:00.125Z], ^now}} = Expression.window("24h", now)
+    assert {:ok, {~U[2024-02-29 12:00:00Z], @anchor}} = Expression.window("1d", @anchor)
+    assert {:error, :invalid_value} = Expression.window("1d", ~U[0000-01-01 00:00:00Z])
+    assert {:error, :invalid_value} = Expression.window("1d", %{now | utc_offset: 3600})
+    assert {:error, :invalid_value} = Expression.window(1, now)
+  end
+
   test "嵌套逻辑和同字段区间保留顺序，不折叠重复条件" do
     tree =
       {:and,
@@ -122,6 +132,36 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.ExpressionTest do
     for tree <- invalid do
       assert {:error, _} = Expression.validate(tree, @fields, @limits)
       assert {:error, _} = Expression.validate({:or, [@vote, {:not, tree}]}, @fields, @limits)
+    end
+  end
+
+  test "拒绝 PostgreSQL 无法绑定的 NUL 与超出 bigint 范围的值" do
+    fields = put_in(@fields, [:author_id, :value_type], :string)
+    nul = "a" <> <<0>> <> "中"
+
+    for tree <- [
+          {:contains, :title, nul},
+          {:prefix, :title, nul},
+          {:eq, :author_id, nul},
+          {:in, :author_id, ["ok", nul]}
+        ] do
+      assert {:error, :invalid_value} = Expression.validate({:or, [@vote, tree]}, fields, @limits)
+    end
+
+    min = -9_223_372_036_854_775_808
+    max = 9_223_372_036_854_775_807
+
+    for tree <- [{:eq, :upvotes, min}, {:eq, :upvotes, max}, {:eq, :author_id, max}] do
+      assert {:ok, ^tree} = Expression.validate(tree, @fields, @limits)
+    end
+
+    for tree <- [
+          {:eq, :upvotes, min - 1},
+          {:gte, :upvotes, max + 1},
+          {:eq, :author_id, max + 1},
+          {:in, :author_id, [1, max + 1]}
+        ] do
+      assert {:error, :invalid_value} = Expression.validate({:not, tree}, @fields, @limits)
     end
   end
 

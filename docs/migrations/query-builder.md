@@ -1,6 +1,6 @@
 # QueryBuilder 通用查询表达式与 Ecto 构造工具
 
-> Q0 基线与 Q1 纯表达式已在本地验证，Q2～Q5 按批次交付。
+> Q0 基线和 Q1 纯表达式已合入。Q2 基于 #682 在独立工作区验证。Q3～Q5 按批次交付。
 
 [总实施顺序](frontdesk-project-search.md) · [Search 资源分支与序列化](../feature/search/roadmap/query-contract.md) · [领域边界](../rules/be-context-module-structure.md) · [Pagi 合同](../architecture/pagination.md)
 
@@ -90,12 +90,12 @@ tree = {:and, [{:gte, :upvotes, 10}, {:lt, :upvotes, 20}]}
 {:ok, ^tree} = Helper.QueryBuilder.Expression.validate(tree, fields, limits)
 ```
 
-- 字段表按资源分支提供，枚举增加 values，引用增加 value_type，支持正整数与非空 UTF-8 字符串。数字区分 integer 和 float，时间使用 UTC DateTime。叶子必须同时符合类型允许的操作和字段 ops。is_null 另要求 nullable，禁止带值。within 接受正整数及 m/h/d，拒绝超出日历范围的时长。纯模块不展开时间窗口。
+- 字段表按资源分支提供，枚举增加 values，引用增加 value_type，支持正整数与非空 UTF-8 字符串。数字区分 integer 和 float，时间使用 UTC DateTime。整数限 PostgreSQL bigint 的有符号 64 位范围，整数引用另要求正值。文本与字符串引用拒绝嵌入 U+0000。超界或含 NUL 的叶子在构造 SQL 前使整树返回 invalid_value。叶子必须同时符合类型允许的操作和字段 ops。is_null 另要求 nullable，禁止带值。within 接受正整数及 m/h/d，拒绝超出日历范围的时长。validate 保留原始时长，编译阶段按调用方传入的 UTC 锚点展开。
 - 四个预算值由调用方提供，示例只用于测试。根深度为 1，组合、not 各增加一层。重复叶子逐个计数。in 按去重前成员数限量，单文本按原始 UTF-8 字节计量。空串和纯空白文本拒绝，普通列表的空词策略由入口决定。非法条件整树失败。
 - 错误原因为 invalid_shape、unknown_field、unsupported_operation、invalid_type、invalid_value、invalid_limits、budget_exceeded。Search 将前五种映射为 invalid_filter，超限映射为 budget_exceeded。invalid_limits 表示调用方配置错误。匿名 me 在 Search 解析时返回 identity_required。
 - Search.Query 先处理外部版本、规范化、能力、资源字段映射和变量，再按分支校验内部树。Search.Ctx 持有授权、身份、用途、预算和 UTC 锚点。省略 filter 时跳过校验，不能把非法树转换为空过滤。原始输入在规范化前也要检查预算。续页和复核沿用首屏锚点。
 - v1 的 upvotes 只在声明支持的 Article 分支提供。Q2 负责比较构造。领域按授权绑定批量读取 ArticleStats、article/upvote/fixed ReactionStats 和相同维度的 StatsPublicationFence，沿用 search_counts/2 的零票语义。统计修复中、缺 ArticleStats 或正 revision 缺 ReactionStats 不能用零或 NULL 替代。先排除无权目标，再确认统计可用性，最后求值。缺证时 run 返回 source_unavailable，suggest 仅该组报错，M1 保留 not_ready 和复核依据。
-- 票数过滤按原候选顺序，9、10、11 票使用 gte 10 时只保留后两项。双绑定独立鉴权，9/10/11、零票、缺证、跨绑定及补取仍待 Q2 与 Search 联验。全文按相关性与稳定键排序，热门列表走 SQL。现役排序和刷新路径保留至联合切换。
+- 票数过滤按原候选顺序，9、10、11 票使用 gte 10 时只保留后两项。双绑定独立鉴权。9/10/11、零票、缺证和跨绑定已在 Q2 对照，补取仍待 Search 联验。全文按相关性与稳定键排序，热门列表走 SQL。现役排序和刷新路径保留至联合切换。
 
 ## 排序所有权
 
@@ -209,6 +209,43 @@ elixir -r lib/helper/query_builder/expression.ex -e 'ExUnit.start(); Code.requir
 ```
 
 Q0 中 ORM.find_all 和订阅 loader 的异常只作历史反例。修复时将对应断言改为目标过滤和正确类型，保留旧结果记录。不得把误过滤或错类型作为后续等价条件。
+
+## Q2 · SQL 编译与交接
+
+[SQL.filter/5](../../backend/api/lib/helper/query_builder/sql.ex) 接收已授权的 Ecto 查询、内部树、字段声明、预算与选项。先校验整树，再把一条完整的 dynamic 谓词追加到已有条件。返回 `{:ok, query}` 或 `{:error, reason}`，不执行查询。领域负责授权、资源分支、命名 binding、字段映射与统计可用性。
+
+```elixir
+fields = %{
+  upvotes: %{
+    type: :integer,
+    ops: [:eq, :gt, :gte, :lt, :lte],
+    nullable: false,
+    source: {:value, dynamic([reaction: r], coalesce(r.count, 0)), :integer}
+  }
+}
+
+Helper.QueryBuilder.SQL.filter(authorized, {:gte, :upvotes, 10}, fields, limits, now: anchor)
+```
+
+| 声明                           | 构造与边界                                                                                                                                           |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{:field, binding, column}`    | 从命名 binding 读取持久化字段及 Ecto 类型，拒绝缺失 binding、未知列与虚拟字段。枚举、引用支持 eq 和 in，布尔支持 eq。                                |
+| `{:value, dynamic, ecto_type}` | 领域计算值显式声明参数类型。整数、浮点与 UTC 时间支持 eq、gt、gte、lt、lte。                                                                         |
+| `{:predicate, fun}`            | 领域函数接收操作和已处理的值，返回 tagged dynamic 或错误。关联使用针对当前 binding 的 EXISTS，保留空关联行。                                         |
+| 文本与空值                     | contains、prefix 采用 ILIKE，依次转义反斜杠、百分号、下划线，再添加通配符。可空字段显式声明 is_null。叶子先将 NULL 归为 false，再组合 and、or、not。 |
+| 时间                           | within 要求传入固定 UTC now，使用左闭右开区间。保留参数微秒精度。自然日边界由调用方提供，使用 gte 和 lt。                                            |
+
+默认 `mode: :pagi` 拒绝已有 order_by、limit 或 offset，返回 invalid_pagination_query。普通列表显式传 `mode: :list`，保留调用方的排序与截断。未识别模式返回 invalid_mode，缺失映射或回调返回形状不符时返回 invalid_mapping。字段表与回调只接受领域内部声明。Search 负责外部输入映射和预算，Pagi 负责最终排序。
+
+[PG 对照](../../backend/api/test/helper/query_builder/sql_test.exs) 覆盖授权外同名、字面量参数、NULL 下的 NOT、空关联和当前绑定。固定 2024-03-01 UTC 正午向前一天，闰日同秒三行按时间和 ID 降序分两页，total_count 均为 3。纯窗口测试另覆盖月末、微秒精度和日历下界。
+
+[Stats 对照](../../backend/api/test/helper/query_builder/stats_filter_test.exs) 在测试内复现领域连接和就绪检查，用 search_counts/2 逐项核对。11、9、30、10 和合法零票按 gte 10 保留 A、C、D。双绑定按社区分别确认。缺 ArticleStats、修复中、正 revision 缺 ReactionStats 均在 NOT 或 OR 前返回 source_unavailable。Gate 先排除隐藏目标。批量检查和候选过滤分别执行一条 SQL，逐项参考读取在采样之外。
+
+基线 0f5eee301 本地隔离库单次样本，五个候选，seed 621213，max_cases 1。两次 SQL 分别为 7949 和 2753 微秒，连同编译和结果读取共 11653 微秒。此样本只用于核对查询形状与次数。Search 批量回读、并发一致性、候选补取、续页与入口预算由 06 联验。Q3、Q4 才接入具体列表。
+
+```bash
+MEH03_Q2_REPORT=1 MIX_ENV=test mix test test/helper/query_builder/{expression,sql,stats_filter}_test.exs --seed 621213 --max-cases 1
+```
 
 ## 验证命令
 
