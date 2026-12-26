@@ -394,15 +394,15 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
                assert {:ok, _} =
                         CMS.Articles.Lifecycle.transition(article, :destroy, lifecycle.version)
 
-               assert {:ok, {:closed, [_]}} =
-                        CMS.Articles.BindingInstances.close_in_transaction(
-                          [binding],
-                          operation,
-                          :purge
+               assert {:ok, :retained} =
+                        CMS.Articles.RetainedHistory.remove_workspace(
+                          article,
+                          community.id,
+                          operation
                         )
 
-               assert {:ok, :retained} =
-                        CMS.Articles.RetainedHistory.remove_workspace(article, community.id)
+               assert %{close_operation_ref: ^operation, close_reason: :purge} =
+                        Repo.get!(BindingInstance, binding.id)
 
                assert {:ok, _} =
                         Revisions.record_in_transaction(
@@ -593,7 +593,8 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
 
   defp register({community, article, _, actor}) do
     created = Repo.get_by!(CMS.Model.ArticleEvent, article_id: article.id, type: :create)
-    binding = open(article, community, created.operation_ref)
+    binding = instance(article, community)
+    assert binding.open_operation_ref == created.operation_ref
 
     assert {:ok, _} =
              Revisions.record_in_transaction(
@@ -626,15 +627,17 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   end
 
   defp move(%{article: article, community: from, binding: old, actor: actor}, destination) do
-    operation = Ecto.UUID.generate()
-
-    assert {:ok, {:closed, [_]}} =
-             CMS.Articles.BindingInstances.close_in_transaction([old], operation, :move)
+    command = Ecto.UUID.generate()
 
     assert {:ok, _} =
-             CMS.move_article(from, destination, article.id, [], actor, Ecto.UUID.generate())
+             CMS.move_article(from, destination, article.id, [], actor, command)
 
-    fresh = open(article, destination, operation)
+    operation = operation(command)
+    fresh = instance(article, destination)
+    assert fresh.open_operation_ref == operation
+
+    assert %{close_operation_ref: ^operation, close_reason: :move} =
+             Repo.get!(BindingInstance, old.id)
 
     assert {:ok, _} =
              Revisions.record_in_transaction(
@@ -647,12 +650,12 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
 
   defp operation(command), do: Repo.get_by!(CommandReceipt, command_id: command).operation_ref
 
-  defp open(article, community, operation) do
+  defp instance(article, community) do
     physical =
       Repo.get_by!(CMS.Model.ArticleBinding, article_id: article.id, community_id: community.id)
 
-    assert {:ok, instance} =
-             CMS.Articles.BindingInstances.open_in_transaction(physical, operation)
+    assert {:ok, [instance]} =
+             CMS.Articles.BindingInstances.resolve_active_scopes_in_transaction([physical])
 
     instance
   end
