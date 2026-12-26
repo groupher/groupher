@@ -18,12 +18,17 @@ async function invoke(root: string, args: string[], token?: string) {
   const env = { ...process.env }
   delete env.GROUPHER_USER_TOKEN
   if (token) env.GROUPHER_USER_TOKEN = token
-  const { stdout } = await exec('pnpm', ['--silent', 'seed', ...args], {
-    cwd: root,
-    env,
-    timeout: 120_000,
-    maxBuffer: 2 * 1024 * 1024,
-  })
+  // 与 Playwright 走同一个 Seed 入口，避免受监督的 Bun 子进程再经 pnpm 解析运行时。
+  const { stdout } = await exec(
+    process.execPath,
+    ['local/dev-hub/src/server/cli.ts', 'seed', ...args],
+    {
+      cwd: root,
+      env,
+      timeout: 120_000,
+      maxBuffer: 2 * 1024 * 1024,
+    },
+  )
   return stdout
 }
 

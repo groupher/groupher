@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { createLocalSeed } from './local.ts'
 
@@ -10,6 +12,33 @@ const environment = {
 }
 const account = (alias: string) => ({ alias, login: `user-${alias}`, status: 'active' })
 const profiles = ['owner', 'editor', 'limited'].map(account)
+
+test('从指定 checkout 直接调用 Bun Seed CLI', async () => {
+  const scratch = join(process.cwd(), '.playwright')
+  await mkdir(scratch, { recursive: true })
+  const root = await mkdtemp(join(scratch, 'seed-cli-'))
+  try {
+    const cli = join(root, 'local/dev-hub/src/server')
+    await mkdir(cli, { recursive: true })
+    await writeFile(
+      join(cli, 'cli.ts'),
+      `
+        const expected = ['seed', 'case', 'theme-edit-permission', '--community',
+          ${JSON.stringify(run)}, '--run', ${JSON.stringify(run)}, '--json']
+        if (JSON.stringify(process.argv.slice(2)) !== JSON.stringify(expected) ||
+            process.env.GROUPHER_USER_TOKEN) process.exit(1)
+        console.log(JSON.stringify({
+          ...${JSON.stringify(response(['case', 'theme-edit-permission']))},
+          environment: process.cwd(),
+        }))
+      `,
+    )
+    const seed = createLocalSeed({ ...environment, root }, run)
+    await expect(seed.prepareCommunity()).resolves.toEqual({ community: run, owner: 'owner' })
+  } finally {
+    await rm(root, { recursive: true })
+  }
+})
 
 test('旧 36 字符 run 超出社区 slug 上限，拒绝在发起 Seed 前创建社区', async () => {
   let calls = 0
