@@ -220,6 +220,17 @@ defmodule GroupherServer.CMS.ImportFlowTest do
     assert {:ok, completed} = Import.apply(community, job.job_ref)
     assert completed.status == :completed
     assert completed.counts.pages == 6
+
+    instances =
+      Repo.all(
+        from(i in CMS.Model.BindingInstance,
+          where: i.community_id == ^community.id and i.open_operation_ref == ^job.job_ref
+        )
+      )
+
+    assert length(instances) == 6
+    assert length(Enum.uniq_by(instances, & &1.article_id)) == 6
+    assert Enum.all?(instances, &is_nil(&1.closed_at))
     assert Repo.aggregate(ImportSourceMapping, :count) == 6
 
     mappings = Repo.all(from(mapping in ImportSourceMapping, order_by: mapping.external_ref))
@@ -304,6 +315,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
 
     assert {:ok, first_import} = Import.apply(community, first_job.job_ref)
     first_doc_id = first_import.first_imported_doc_id
+    first_instance = Repo.get_by!(CMS.Model.BindingInstance, article_id: first_doc_id)
 
     assert Repo.get_by(ArticleLifecycle, article_id: first_doc_id)
 
@@ -340,6 +352,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
              ])
 
     assert {:ok, second_import} = Import.apply(community, second_job.job_ref)
+    assert first_instance == Repo.get_by!(CMS.Model.BindingInstance, article_id: first_doc_id)
     assert second_import.first_imported_doc_id == first_doc_id
     assert source_mapping_count(community) == 1
 

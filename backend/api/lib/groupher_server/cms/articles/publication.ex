@@ -9,7 +9,17 @@ defmodule GroupherServer.CMS.Articles.Publication do
 
   alias GroupherServer.{CMS, Accounts, Activity, Repo}
   alias Accounts.Model.User
-  alias CMS.Articles.{Bindings, Lifecycle, MutationLock, Numbering, Publishable, Public}
+
+  alias CMS.Articles.{
+    BindingInstances,
+    Bindings,
+    Lifecycle,
+    MutationLock,
+    Numbering,
+    Publishable,
+    Public
+  }
+
   alias CMS.Artiment.PlateJSON
   alias CMS.ArtimentMentions
   alias CMS.Articles.WorkingCopy.Snapshotter
@@ -54,6 +64,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, :pass} <- MutationLock.lock_community_admission(article.id),
          {:ok, locked_article} <- lock_article(article.id),
          {:ok, %{binding: binding}} <- Bindings.get(locked_article, community),
+         {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
          {:ok, binding} <- Numbering.assign_binding_inner_id(binding),
          {:ok, lifecycle} <- Lifecycle.lock(locked_article),
          {:ok, source_work, source_ref} <- resolve_source(locked_article, source),
@@ -89,7 +100,6 @@ defmodule GroupherServer.CMS.Articles.Publication do
              operation_ref,
              first_publish?
            ),
-         {:ok, _binding} <- CMS.Articles.BindingPersist.ensure_binding(locked_article, community),
          {:ok, _finalized} <-
            maybe_finalize_first_publish(user, locked_article, community, first_publish?),
          {:ok, _events} <-

@@ -360,7 +360,9 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostSourceTest do
     original = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: source.id)
 
     for {from, to} <- [{source, destination}, {destination, source}] do
-      assert {:ok, _} = Repo.transact(fn -> BindingPersist.move(post, from, to) end)
+      assert {:ok, _} =
+               Repo.transact(fn -> BindingPersist.move(post, from, to, Ecto.UUID.generate()) end)
+
       assert Repo.get!(ArticleBinding, original.id).community_id == to.id
       refute Repo.get_by(ArticleBinding, article_id: post.id, community_id: from.id)
     end

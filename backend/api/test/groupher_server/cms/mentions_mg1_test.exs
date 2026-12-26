@@ -304,7 +304,12 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
 
   test "同一连续实例的两个独立绑定保留不同发生，解除一个不影响另一份", ctx do
     {:ok, destination} = mock_community(ctx.author)
-    assert {:ok, _} = Repo.transact_result(fn -> BindingPersist.mirror(ctx.post, destination) end)
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               BindingPersist.mirror(ctx.post, destination, Ecto.UUID.generate())
+             end)
+
     x = selected(ctx.post, ctx.community)
     y = selected(ctx.post, destination)
     assert {:ok, %{current: [row]}} = capture(x)
@@ -427,42 +432,85 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert Repo.get!(Relation, row.id).id == row.id
   end
 
-  test "目标路径核对物理归属后只保存逻辑实例，解绑重建不复用旧边", ctx do
+  test "无活动实例的目标路径拒绝捕获且不补建", ctx do
     {_, target, _, _} = mock_article(:blog, ctx.community, ctx.author)
     binding = Repo.get_by!(ArticleBinding, article_id: target.id, community_id: ctx.community.id)
-    path = "/#{ctx.community.slug}/blog/#{binding.inner_id}"
-
-    assert {:ok, %{written_references: written}} =
-             CMS.FrontDesk.project([%{"type" => "a", "url" => path}], [:written_references])
-
-    selection = %{selected(ctx.post, ctx.community) | written_references: written}
-    assert {:error, :binding_instance_unverified} = capture(selection)
     scope = active_scope(binding)
+
+    assert {:ok, {:closed, [_]}} =
+             Repo.transact_result(fn ->
+               with {:ok, current} <- BindingInstances.history(scope.instance_id) do
+                 BindingInstances.close_in_transaction([current], Ecto.UUID.generate(), :unbind)
+               end
+             end)
+
+    selection = path_selection(ctx, binding)
+    assert {:error, :binding_instance_unverified} = capture(selection)
+
+    assert {:error, :binding_instance_unverified} =
+             Repo.transact_result(fn ->
+               BindingInstances.resolve_active_scopes_in_transaction([binding])
+             end)
+
+    refute Repo.get_by(Relation, target_article_id: target.id)
+  end
+
+  test "目标路径核对物理归属后只保存逻辑实例，解绑重建不复用旧边", ctx do
+    {_, target, _, _} = mock_article(:blog, ctx.community, ctx.author)
+    {:ok, other} = mock_community(ctx.author)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               other,
+               target.id,
+               [],
+               ctx.author,
+               ctx.community,
+               Ecto.UUID.generate()
+             )
+
+    binding = Repo.get_by!(ArticleBinding, article_id: target.id, community_id: ctx.community.id)
+    scope = active_scope(binding)
+    selection = path_selection(ctx, binding)
     assert {:ok, %{current: [first]}} = capture(selection)
     assert first.target_binding_ref == scope.instance_id
     assert first.target_article_id == target.id
     assert is_nil(first.source_binding_ref)
 
+    assert {:ok, :done} =
+             CMS.Articles.unmirror(ctx.community, target.id, ctx.author, Ecto.UUID.generate())
+
     assert {:ok, %{removed: 1}} =
              Repo.transact_result(fn ->
-               with {:ok, current} <- BindingInstances.history(scope.instance_id),
-                    {:ok, {:closed, _}} <-
-                      BindingInstances.close_in_transaction(
-                        [current],
-                        Ecto.UUID.generate(),
-                        :unbind
-                      ) do
-                 Mentions.retire_binding_in_transaction(scope.instance_id)
-               end
+               Mentions.retire_binding_in_transaction(scope.instance_id)
              end)
 
     assert is_nil(Repo.get(Relation, first.id))
-    assert {:error, :binding_instance_unverified} = capture(selection)
-    rebuilt = active_scope(binding)
-    assert {:ok, %{current: [second]}} = capture(selection)
-    assert second.target_binding_ref == rebuilt.instance_id
-    refute rebuilt.instance_id == scope.instance_id
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               ctx.community,
+               target.id,
+               [],
+               ctx.author,
+               other,
+               Ecto.UUID.generate()
+             )
+
+    rebuilt = Repo.get_by!(ArticleBinding, article_id: target.id, community_id: ctx.community.id)
+    assert {:ok, %{current: [second]}} = capture(path_selection(ctx, rebuilt))
+    assert second.target_binding_ref == active_scope(rebuilt).instance_id
+    refute second.target_binding_ref == scope.instance_id
     refute first.id == second.id
+  end
+
+  defp path_selection(ctx, binding) do
+    path = "/#{ctx.community.slug}/blog/#{binding.inner_id}"
+
+    assert {:ok, %{written_references: written}} =
+             CMS.FrontDesk.project([%{"type" => "a", "url" => path}], [:written_references])
+
+    %{selected(ctx.post, ctx.community) | written_references: written}
   end
 
   defp reject(code, attrs) do
@@ -521,21 +569,8 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
   end
 
   defp active_scope(binding) do
-    {:ok, instance} =
-      Repo.transact_result(fn ->
-        case BindingInstances.resolve_active_scopes_in_transaction([binding]) do
-          {:ok, [current]} ->
-            {:ok, current}
-
-          {:error, :binding_instance_unverified} ->
-            BindingInstances.open_in_transaction(binding, Ecto.UUID.generate())
-
-          {:error, _} = error ->
-            error
-        end
-      end)
-
-    %{binding: binding, instance_id: instance.id}
+    assert {:ok, scope} = Repo.transact_result(fn -> CMS.Mentions.Query.active_scope(binding) end)
+    scope
   end
 
   defp publication(selection, occurrence) do
@@ -564,11 +599,9 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
 
   defp move(post, from, to, instance) do
     Repo.transact_result(fn ->
-      with {:ok, source} <- BindingInstances.history(instance),
-           {:ok, {:closed, _}} <-
-             BindingInstances.close_in_transaction([source], Ecto.UUID.generate(), :move),
-           {:ok, _} <- Mentions.retire_binding_in_transaction(instance) do
-        BindingPersist.move(Repo.get!(Article, post.id), from, to)
+      with {:ok, _} <-
+             BindingPersist.move(Repo.get!(Article, post.id), from, to, Ecto.UUID.generate()) do
+        Mentions.retire_binding_in_transaction(instance)
       end
     end)
   end

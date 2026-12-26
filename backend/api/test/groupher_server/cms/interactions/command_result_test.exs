@@ -51,7 +51,12 @@ defmodule GroupherServer.Test.CMS.Interactions.CommandResultTest do
   test "Article reaction result reads the current binding and Community slug" do
     {community, post, _attrs, user} = mock_article(:post)
     {:ok, mirror} = mock_community(user)
-    {:ok, binding} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(post, mirror) end)
+
+    {:ok, binding} =
+      Repo.transact(fn ->
+        CMS.Articles.BindingPersist.mirror(post, mirror, Ecto.UUID.generate())
+      end)
+
     command_id = Ecto.UUID.generate()
     raw = CMS.Interactions.upvote(%{post | community: mirror}, user, command_id)
 
@@ -61,12 +66,17 @@ defmodule GroupherServer.Test.CMS.Interactions.CommandResultTest do
     assert inner_id == binding.inner_id
 
     assert {:ok, :done} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.unmirror(post, mirror) end)
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.unmirror(post, mirror, Ecto.UUID.generate())
+             end)
 
     assert {:error, %{reason: :binding_not_found}} =
              CMS.Interactions.CommandResult.build(raw, user)
 
-    {:ok, new_binding} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(post, mirror) end)
+    {:ok, new_binding} =
+      Repo.transact(fn ->
+        CMS.Articles.BindingPersist.mirror(post, mirror, Ecto.UUID.generate())
+      end)
 
     assert {:ok, renamed} =
              CMS.Communities.update(

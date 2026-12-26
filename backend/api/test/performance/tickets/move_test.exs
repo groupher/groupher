@@ -92,7 +92,7 @@ defmodule GroupherServer.Performance.TicketMoveTest do
           attrs = %{title: "Scenario rank #{index}", digest: "Column fixture", body_bag: body_bag}
 
           {:ok, %{article: article}} =
-            CMS.Tickets.Content.create_workspace(community, attrs, author)
+            CMS.Tickets.Content.create_workspace(community, attrs, author, Ecto.UUID.generate())
 
           binding =
             Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)

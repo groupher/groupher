@@ -36,7 +36,12 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
       ctx
 
     {:ok, b} = mock_community(owner)
-    assert {:ok, _} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(article, b) end)
+
+    assert {:ok, _} =
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(article, b, Ecto.UUID.generate())
+             end)
+
     b_binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: b.id)
 
     upvote =
@@ -196,7 +201,12 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
        ctx do
     %{article: article, owner: owner, actor: actor, scope: scope, binding: a} = ctx
     {:ok, b} = mock_community(owner)
-    assert {:ok, _} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(article, b) end)
+
+    assert {:ok, _} =
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(article, b, Ecto.UUID.generate())
+             end)
+
     b_binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: b.id)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
 

@@ -23,23 +23,19 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       {:ok, y} = mock_community(actor)
       article = Repo.get!(Article, post.id)
       binding = physical(article, x)
-      operation = Ecto.UUID.generate()
-
-      assert {:error, :binding_instance_unverified} =
-               BindingInstances.resolve_active_scopes_in_transaction([binding])
-
-      assert {:ok, first} = BindingInstances.open_in_transaction(binding, operation)
+      first = active(binding)
+      operation = first.open_operation_ref
       assert {:ok, ^first} = BindingInstances.open_in_transaction(binding, operation)
 
       assert {:error, :binding_instance_conflict} =
                BindingInstances.open_in_transaction(binding, Ecto.UUID.generate())
 
-      assert {:ok, middle} = move(article, x, y, first, Ecto.UUID.generate())
+      assert {:ok, middle} = move(article, x, y, Ecto.UUID.generate())
 
       assert {:error, :binding_scope_mismatch} =
                BindingInstances.resolve_active_scopes_in_transaction([binding])
 
-      assert {:ok, last} = move(article, y, x, middle, Ecto.UUID.generate())
+      assert {:ok, last} = move(article, y, x, Ecto.UUID.generate())
       assert first.id < middle.id and middle.id < last.id
       assert first.physical_binding_id == middle.physical_binding_id
       assert last.physical_binding_id == binding.id
@@ -91,15 +87,13 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       {:ok, y} = mock_community(actor)
       article = Repo.get!(Article, post.id)
 
-      {:ok, source} =
-        BindingInstances.open_in_transaction(physical(article, x), Ecto.UUID.generate())
+      source = active(physical(article, x))
 
-      {:ok, target} = BindingPersist.mirror(article, y)
+      {:ok, target} = BindingPersist.mirror(article, y, Ecto.UUID.generate())
 
-      {:ok, destination} =
-        BindingInstances.open_in_transaction(target, Ecto.UUID.generate())
+      destination = active(target)
 
-      {:ok, repeated} = BindingPersist.mirror(article, y)
+      {:ok, repeated} = BindingPersist.mirror(article, y, Ecto.UUID.generate())
 
       assert {:ok, [^destination, ^source, ^destination]} =
                BindingInstances.resolve_active_scopes_in_transaction([
@@ -115,16 +109,20 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
 
       assert {:ok, _} = BindingTrashPersist.restore(article, y, trash.id, "1")
 
-      operation = Ecto.UUID.generate()
-      assert {:ok, ^destination} = move(article, x, y, source, operation)
+      command_id = Ecto.UUID.generate()
+      assert {:ok, _} = CMS.Articles.move(x, y, article.id, [], actor, command_id)
+      operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id).operation_ref
+      assert destination == active(target)
       assert {:ok, %{close_reason: :merge}} = BindingInstances.history(source.id)
       refute Repo.get(ArticleBinding, source.physical_binding_id)
-      {:ok, rebuilt} = BindingPersist.mirror(article, x)
-      {:ok, fresh} = BindingInstances.open_in_transaction(rebuilt, Ecto.UUID.generate())
+      {:ok, rebuilt} = BindingPersist.mirror(article, x, Ecto.UUID.generate())
+      fresh = active(rebuilt)
       refute rebuilt.id == source.physical_binding_id
-      assert {:ok, :replayed} = move(article, x, y, source, operation)
+      assert {:ok, _} = CMS.Articles.move(x, y, article.id, [], actor, command_id)
+
       assert {:error, :binding_instance_conflict} =
                BindingInstances.close_in_transaction([fresh], operation, :merge)
+
       assert Repo.get(ArticleBinding, rebuilt.id)
 
       assert {:error, :mixed_binding_closure} =
@@ -148,30 +146,19 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       {_, post, _, actor} = mock_article(:post)
       {:ok, y} = mock_community(actor)
       article = Repo.get!(Article, post.id)
-      {:ok, target} = BindingPersist.mirror(article, y)
       operation = Ecto.UUID.generate()
-      {:ok, original} = BindingInstances.open_in_transaction(target, operation)
+      {:ok, target} = BindingPersist.mirror(article, y, operation)
+      original = active(target)
 
-      assert {:ok, :done} =
-               Repo.transact(fn ->
-                 with {:ok, {:closed, [_]}} <-
-                        BindingInstances.close_in_transaction(
-                          [original],
-                          Ecto.UUID.generate(),
-                          :unbind
-                        ) do
-                   BindingPersist.unmirror(article, y)
-                 end
-               end)
+      assert {:ok, :done} = BindingPersist.unmirror(article, y, Ecto.UUID.generate())
 
-      {:ok, rebuilt} = BindingPersist.mirror(article, y)
+      {:ok, rebuilt} = BindingPersist.mirror(article, y, Ecto.UUID.generate())
       refute target.id == rebuilt.id
 
       assert {:error, :binding_instance_conflict} =
                BindingInstances.open_in_transaction(rebuilt, operation)
 
-      assert {:ok, fresh} =
-               BindingInstances.open_in_transaction(rebuilt, Ecto.UUID.generate())
+      fresh = active(rebuilt)
 
       refute fresh.id == original.id
       assert {:ok, %{close_reason: :unbind}} = BindingInstances.history(original.id)
@@ -180,18 +167,16 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
   end
 
   test "批量终止及删除失败一起回滚，成功后只保留原终局" do
-    {:ok, {article, x, y, source, destination, target}} =
+    {:ok, {article, x, _y, source, destination, target}} =
       Repo.transact(fn ->
         {x, post, _, actor} = mock_article(:post)
         {:ok, y} = mock_community(actor)
         article = Repo.get!(Article, post.id)
-        {:ok, target} = BindingPersist.mirror(article, y)
+        {:ok, target} = BindingPersist.mirror(article, y, Ecto.UUID.generate())
 
-        {:ok, source} =
-          BindingInstances.open_in_transaction(physical(article, x), Ecto.UUID.generate())
+        source = active(physical(article, x))
 
-        {:ok, destination} =
-          BindingInstances.open_in_transaction(target, Ecto.UUID.generate())
+        destination = active(target)
 
         {:ok, {article, x, y, source, destination, target}}
       end)
@@ -218,7 +203,9 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
                           :purge
                         )
 
-               assert {:ok, :done} = BindingPersist.unmirror(article, y)
+               assert {1, _} =
+                        Repo.delete_all(from(b in ArticleBinding, where: b.id == ^target.id))
+
                {:error, :interrupted}
              end)
 
@@ -237,7 +224,8 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
                           operation,
                           :purge
                         ) do
-                   BindingPersist.unmirror(article, y)
+                   {:ok, _} = Repo.delete(target)
+                   {:ok, :done}
                  end
                end)
 
@@ -263,30 +251,26 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
       {x, post, _, actor} = mock_article(:post)
       {:ok, y} = mock_community(actor)
       article = Repo.get!(Article, post.id)
-      {:ok, mirror} = BindingPersist.mirror(article, y)
-      {:ok, retained} = BindingInstances.open_in_transaction(mirror, Ecto.UUID.generate())
+      {:ok, mirror} = BindingPersist.mirror(article, y, Ecto.UUID.generate())
+      retained = active(mirror)
 
-      {:ok, original} =
-        BindingInstances.open_in_transaction(physical(article, x), Ecto.UUID.generate())
+      original = active(physical(article, x))
 
       {_, second, _, _} = mock_article(:post, x, actor)
 
-      {:ok, other} =
-        BindingInstances.open_in_transaction(physical(second, x), Ecto.UUID.generate())
+      other = active(physical(second, x))
 
       lifecycle = Repo.get_by!(CMS.Model.CommunityLifecycle, community_id: x.id)
 
       {:ok, lifecycle} =
         lifecycle |> CMS.Model.CommunityLifecycle.changeset(%{state: :destroy}) |> Repo.update()
 
-      assert {:ok, {:closed, [closed, closed_other]}} =
-               BindingInstances.close_in_transaction(
-                 [original, other],
-                 Ecto.UUID.generate(),
-                 :purge
-               )
-
-      assert {:ok, :purged} = CMS.Articles.RetainedHistory.purge_community(lifecycle)
+      operation = Ecto.UUID.generate()
+      assert {:ok, :purged} = CMS.Articles.RetainedHistory.purge_community(lifecycle, operation)
+      assert {:ok, closed} = BindingInstances.history(original.id)
+      assert {:ok, closed_other} = BindingInstances.history(other.id)
+      assert closed.close_operation_ref == operation
+      assert closed_other.close_operation_ref == operation
       refute Repo.get(ArticleBinding, original.physical_binding_id)
       refute Repo.get(ArticleBinding, other.physical_binding_id)
       assert {:ok, ^closed} = BindingInstances.history(original.id)
@@ -300,6 +284,32 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
                )
 
       assert {:ok, [^retained]} = BindingInstances.resolve_active_scopes_in_transaction([mirror])
+      {:ok, :verified}
+    end)
+  end
+
+  test "无实例的物理行不能经镜像、发布核验或隐藏补开" do
+    in_transaction(fn ->
+      {x, post, _, actor} = mock_article(:post)
+      {:ok, y} = mock_community(actor)
+      article = Repo.get!(Article, post.id)
+
+      missing =
+        %ArticleBinding{}
+        |> ArticleBinding.changeset(%{article_id: article.id, community_id: y.id})
+        |> Repo.insert!()
+
+      assert {:error, :binding_instance_unverified} =
+               BindingPersist.mirror(article, y, Ecto.UUID.generate())
+
+      assert {:error, :binding_instance_unverified} =
+               BindingPersist.ensure_binding(article, y)
+
+      assert {:error, :binding_instance_unverified} =
+               BindingTrashPersist.hide(article, y, actor)
+
+      refute Repo.exists?(from(i in BindingInstance, where: i.physical_binding_id == ^missing.id))
+      assert active(physical(article, x)).closed_at == nil
       {:ok, :verified}
     end)
   end
@@ -329,13 +339,17 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
 
     on_exit(fn ->
       Sandbox.unboxed_run(Repo, fn ->
-        Repo.delete_all(from(i in BindingInstance, where: i.article_id == ^binding.article_id))
         assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(site.slug)
+        Repo.delete_all(from(i in BindingInstance, where: i.article_id == ^binding.article_id))
       end)
     end)
 
     parent = self()
-    operation = Ecto.UUID.generate()
+
+    operation =
+      Sandbox.unboxed_run(Repo, fn ->
+        Repo.get_by!(BindingInstance, physical_binding_id: binding.id).open_operation_ref
+      end)
 
     first =
       connection(fn ->
@@ -399,29 +413,17 @@ defmodule GroupherServer.Test.CMS.Articles.BindingInstancesTest do
     assert {:ok, :verified} = Repo.transact(fun)
   end
 
-  defp move(article, from_site, to_site, source, operation) do
+  defp move(article, from_site, to_site, operation) do
     Repo.transact(fn ->
-      target = Repo.get_by(ArticleBinding, article_id: article.id, community_id: to_site.id)
-      reason = if target, do: :merge, else: :move
-
-      with {:ok, {:closed, [_]}} <-
-             BindingInstances.close_in_transaction([source], operation, reason),
-           {:ok, _} <- BindingPersist.move(article, from_site, to_site) do
-        result = physical(article, to_site)
-
-        if target do
-          with {:ok, [instance]} <-
-                 BindingInstances.resolve_active_scopes_in_transaction([result]) do
-            {:ok, instance}
-          end
-        else
-          BindingInstances.open_in_transaction(result, operation)
-        end
-      else
-        {:ok, {:replayed, [_]}} -> {:ok, :replayed}
-        {:error, _} = error -> error
+      with {:ok, _} <- BindingPersist.move(article, from_site, to_site, operation) do
+        {:ok, active(physical(article, to_site))}
       end
     end)
+  end
+
+  defp active(binding) do
+    assert {:ok, [instance]} = BindingInstances.resolve_active_scopes_in_transaction([binding])
+    instance
   end
 
   defp physical(article, site) do

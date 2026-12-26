@@ -329,7 +329,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       cleanup_sites([b, a])
 
       assert {:ok, _} =
-               Repo.transact(fn -> BindingPersist.mirror(Repo.get!(Article, post.id), b) end)
+               Repo.transact(fn ->
+                 BindingPersist.mirror(Repo.get!(Article, post.id), b, Ecto.UUID.generate())
+               end)
 
       parent = self()
 
@@ -547,11 +549,13 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       cleanup_sites([b, a])
       post = Repo.get!(Article, public.id)
       a_binding = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: a.id)
-      assert {:ok, _} = Repo.transact(fn -> BindingPersist.mirror(post, b) end)
+
+      assert {:ok, _} =
+               Repo.transact(fn -> BindingPersist.mirror(post, b, Ecto.UUID.generate()) end)
 
       with_paused_command(
         :unmirror_revision,
-        fn -> Repo.transact(fn -> BindingPersist.unmirror(post, b) end) end,
+        fn -> Repo.transact(fn -> BindingPersist.unmirror(post, b, Ecto.UUID.generate()) end) end,
         fn _holder ->
           writer = connection(fn -> create_comment_command(public, actor) end)
           assert {:ok, {:ok, comment}} = Task.yield(writer, 3_000)
@@ -575,13 +579,18 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       {:ok, actor} = db_insert(:user)
       cleanup_sites([b, a])
       post = Repo.get!(Article, public.id)
-      assert {:ok, _} = Repo.transact(fn -> BindingPersist.mirror(post, b) end)
+
+      assert {:ok, _} =
+               Repo.transact(fn -> BindingPersist.mirror(post, b, Ecto.UUID.generate()) end)
+
       parent = self()
 
       writer =
         with_paused_command(
           :binding_deleted,
-          fn -> Repo.transact(fn -> BindingPersist.unmirror(post, a) end) end,
+          fn ->
+            Repo.transact(fn -> BindingPersist.unmirror(post, a, Ecto.UUID.generate()) end)
+          end,
           fn holder ->
             writer =
               connection(fn ->
@@ -615,11 +624,13 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       {:ok, voter} = db_insert(:user)
       post = Repo.get!(Article, public.id)
       a_binding = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: a.id)
-      assert {:ok, _binding} = Repo.transact(fn -> BindingPersist.mirror(post, b) end)
+
+      assert {:ok, _binding} =
+               Repo.transact(fn -> BindingPersist.mirror(post, b, Ecto.UUID.generate()) end)
 
       with_paused_command(
         :binding_deleted,
-        fn -> Repo.transact(fn -> BindingPersist.unmirror(post, b) end) end,
+        fn -> Repo.transact(fn -> BindingPersist.unmirror(post, b, Ecto.UUID.generate()) end) end,
         fn holder ->
           assert_vote_commits(holder, Map.put(public, :community, a), voter)
           event = vote_event(post, voter)
@@ -636,7 +647,10 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
       cleanup_sites([b, a])
       {:ok, voter} = db_insert(:user)
       post = Repo.get!(Article, public.id)
-      assert {:ok, _binding} = Repo.transact(fn -> BindingPersist.mirror(post, b) end)
+
+      assert {:ok, _binding} =
+               Repo.transact(fn -> BindingPersist.mirror(post, b, Ecto.UUID.generate()) end)
+
       b_binding = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: b.id)
       owner_pid = self()
       target = Map.put(public, :community, b)
@@ -649,7 +663,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
             task =
               connection(fn ->
                 send(owner_pid, {:remover, backend_pid()})
-                Repo.transact(fn -> BindingPersist.unmirror(post, b) end)
+                Repo.transact(fn -> BindingPersist.unmirror(post, b, Ecto.UUID.generate()) end)
               end)
 
             assert_receive {:remover, waiter}, 2_000

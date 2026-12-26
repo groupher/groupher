@@ -200,7 +200,9 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     {:ok, other} = mock_community(user)
 
     assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(post, other) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(post, other, Ecto.UUID.generate())
+             end)
 
     for scope <- [community, other] do
       path = %{community: scope.slug, thread: :post, inner_id: article_inner_id(post, scope)}
