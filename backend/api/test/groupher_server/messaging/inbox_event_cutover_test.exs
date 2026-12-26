@@ -3,6 +3,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
+  alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, CMS, Messaging}
   alias GroupherServer.Passport
   alias Passport.Scope.GlobalGrant
@@ -720,6 +721,254 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     _restored = grant.()
     assert {:ok, ^expected} = verify.()
     assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
+  end
+
+  test "作用域扫描跨页；社区恢复拒绝旧游标和请求引用，其他社区与关注仍有效" do
+    {first_community, post, _, owner} = mock_article(:post)
+    {other_community, other_post, _, other_owner} = mock_article(:post)
+    {:ok, unrelated} = mock_community(owner)
+    {:ok, alternate} = mock_community(owner)
+    {:ok, subject} = db_insert(:user)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               alternate,
+               post.id,
+               [],
+               owner,
+               first_community,
+               Ecto.UUID.generate()
+             )
+
+    deliver_request(invite(Repo.get!(Article, post.id), owner, subject))
+    deliver_request(invite(Repo.get!(Article, other_post.id), other_owner, subject))
+    assert {:ok, _} = Accounts.follow_user(owner, subject)
+    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: owner.id)
+    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn ->
+               Delivery.handle(follow, %{item_key: Delivery.target_key(subject.id)})
+             end)
+
+    authorize = NotificationAccess.scoped_authorizer(subject.id)
+    scan = &scoped_scan(subject, &1, 1, 500)
+
+    {result, sql} =
+      SqlCapture.capture("community-proof-page", "scoped-inbox", fn -> scan.(nil) end)
+
+    assert {:ok, %{continuation: cursor, entries: [first]}} = result
+    assert is_binary(cursor)
+
+    version_queries = Enum.filter(sql.queries, &(&1.source == "community_lifecycles"))
+    assert length(version_queries) in 1..4
+
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      version_locks =
+        Enum.filter(version_queries, &String.contains?(&1.normalizedSql, "FOR SHARE SKIP LOCKED"))
+
+      assert version_locks != []
+
+      assert Enum.all?(version_locks, fn query ->
+               String.contains?(query.normalizedSql, ~s("community_id" = ANY)) and
+                 String.contains?(query.normalizedSql, ~s(ORDER BY c0."community_id"))
+             end)
+    end
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect(
+        {SqlCapture.counts(sql.queries), sql.elapsedUs, SqlCapture.fingerprints(version_queries)},
+        label: "作用域扫描版本锁 SQL"
+      )
+    end
+
+    restrict_community(unrelated)
+    assert {:ok, %{continuation: next, entries: [second]}} = scan.(cursor)
+    assert {:ok, %{continuation: nil, entries: [third]}} = scan.(next)
+    assert {:ok, projected} = NotificationStore.page(subject.id, 10)
+
+    references =
+      Map.new([first, second, third], fn entry ->
+        row = Enum.find(projected, &(&1.id == entry.id))
+        {row.notice_id || :follow, entry.read_ref}
+      end)
+
+    first_notice = request_notice_id(subject, first_community, post)
+    other_notice = request_notice_id(subject, other_community, other_post)
+    restrict_community(first_community)
+    assert {:error, :unavailable} = scan.(cursor)
+    restore_community(first_community)
+    assert {:error, :unavailable} = scan.(cursor)
+
+    assert {:error, :unavailable} =
+             NotificationRead.confirm(subject.id, references[first_notice], authorize)
+
+    assert {:ok, 1} = NotificationRead.confirm(subject.id, references[other_notice], authorize)
+    assert {:ok, 1} = NotificationRead.confirm(subject.id, references.follow, authorize)
+  end
+
+  test "500 条确认提交后社区暂停并恢复，原操作只重放部分终态" do
+    {community, post, _, owner} = mock_article(:post)
+    {:ok, subject} = db_insert(:user)
+    article = Repo.get!(Article, post.id)
+
+    fixture =
+      for id <- 1..500 do
+        %{
+          recipient_id: subject.id,
+          actor_id: owner.id,
+          occurred_at: DateTime.utc_now(),
+          scope: {:shared, 0},
+          proof: :confirmed,
+          source: {:upvote, to_string(id), :article, Ecto.UUID.generate()}
+        }
+      end
+
+    assert {:ok, created} = NotificationStore.create_batch(fixture)
+    assert length(created) == 500
+    deliver_request(invite(article, owner, subject))
+    request_id = request_notice_id(subject, community, post)
+    real_authority = NotificationAccess.scoped_authorizer(subject.id)
+
+    # 500 条独立展示只用于触发真实批次；待续的共同作者请求走真实 CMS Gate。
+    authority = fn
+      :facts, ids ->
+        {real, fixture_ids} = Enum.split_with(ids, &(&1 == request_id))
+
+        with {:ok, revision, visible, versions} <- real_authority.(:facts, real) do
+          {:ok, revision, MapSet.union(visible, MapSet.new(fixture_ids)),
+           Map.merge(versions, Map.new(fixture_ids, &{&1, %{}}))}
+        end
+
+      :versions, versions ->
+        real_authority.(:versions, versions)
+    end
+
+    {:ok, revision, _} = NotificationAccess.authorize(subject.id, [])
+    page = &NotificationScan.page(subject.id, "notification", revision, 1, 500, &1, authority)
+    assert {:ok, %{pending: true, continuation: cursor}} = page.(nil)
+    assert {:ok, %{pending: false}} = page.(cursor)
+    operation = Ecto.UUID.generate()
+    confirm = fn -> NotificationRead.all(subject.id, "notification", operation, authority) end
+    assert {:ok, %{state: :pending, affected_count: 500}} = confirm.()
+    restrict_community(community)
+    restore_community(community)
+    terminal = {:ok, %{state: :partial, affected_count: 500}}
+    assert confirm.() == terminal
+    assert confirm.() == terminal
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(subject.id)
+  end
+
+  test "独立连接持有社区写锁时标读不等待；恢复后拒绝原引用" do
+    {community, subject, reference} =
+      Sandbox.unboxed_run(Repo, fn ->
+        {community, post, _, owner} = mock_article(:post)
+        {:ok, subject} = db_insert(:user)
+        deliver_request(invite(Repo.get!(Article, post.id), owner, subject))
+        assert {:ok, %{entries: [%{read_ref: reference}]}} = scoped_scan(subject, nil, 1, 500)
+        {community, subject, reference}
+      end)
+
+    parent = self()
+
+    writer =
+      Task.async(fn ->
+        Sandbox.unboxed_run(Repo, fn ->
+          Repo.transaction(fn ->
+            Repo.one!(
+              from(row in CMS.Model.CommunityLifecycle,
+                where: row.community_id == ^community.id,
+                lock: "FOR UPDATE"
+              )
+            )
+
+            send(parent, :community_locked)
+
+            receive do
+              :release_community -> restrict_community(community)
+            after
+              10_000 -> Repo.rollback(:reader_did_not_finish)
+            end
+          end)
+        end)
+      end)
+
+    confirm = fn ->
+      Sandbox.unboxed_run(Repo, fn ->
+        NotificationRead.confirm(
+          subject.id,
+          reference,
+          NotificationAccess.scoped_authorizer(subject.id)
+        )
+      end)
+    end
+
+    assert_receive :community_locked, 5_000
+
+    try do
+      reader = Task.async(confirm)
+      assert {:ok, {:error, :unavailable}} = Task.yield(reader, 5_000)
+    after
+      send(writer.pid, :release_community)
+    end
+
+    assert {:ok, _} = Task.await(writer, 10_000)
+    assert {:error, :unavailable} = confirm.()
+    Sandbox.unboxed_run(Repo, fn -> restore_community(community) end)
+    assert {:error, :unavailable} = confirm.()
+  end
+
+  defp scoped_scan(subject, cursor, size, batch) do
+    {:ok, revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    NotificationScan.page(
+      subject.id,
+      "notification",
+      revision,
+      size,
+      batch,
+      cursor,
+      NotificationAccess.scoped_authorizer(subject.id)
+    )
+  end
+
+  defp deliver_request(request) do
+    event = Repo.get_by!(Event, resource_id: request.id, event: "article.co_author_request")
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
+  end
+
+  defp request_notice_id(subject, _community, post) do
+    request =
+      Repo.get_by!(ArticleCoAuthorRequest, article_id: post.id, subject_user_id: subject.id)
+
+    occurrence = "article_co_author:#{request.id}:#{request.revision}:created"
+
+    Repo.one!(
+      from(n in "notice_facts",
+        where: n.recipient_id == ^subject.id and n.occurrence_ref == ^occurrence,
+        select: n.id
+      ),
+      prefix: "messaging"
+    )
+  end
+
+  defp restrict_community(community) do
+    assert {:ok, _} =
+             CMS.Communities.Lifecycle.apply_blocker(
+               community.slug,
+               %{blocker_type: :moderation_suspend, cause_code: "scoped_inbox"},
+               operation_ref: Ecto.UUID.generate()
+             )
+  end
+
+  defp restore_community(community) do
+    assert {:ok, _} =
+             CMS.Communities.Lifecycle.release_blocker(
+               community.slug,
+               :moderation_suspend,
+               nil,
+               operation_ref: Ecto.UUID.generate()
+             )
   end
 
   defp request_check(article, subject, request) do

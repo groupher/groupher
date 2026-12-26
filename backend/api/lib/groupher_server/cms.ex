@@ -319,6 +319,28 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Articles.CoAuthors,
     as: :request_scope
 
+  @doc """
+  为隔离收件箱复核原请求并取社区修订。
+
+  ## Examples
+
+      CMS.article_co_author_inbox_proofs(viewer, [{request_id, revision, :created}])
+  """
+  defdelegate article_co_author_inbox_proofs(viewer, occurrences),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :inbox_request_proofs
+
+  @doc """
+  在原读取事务中复核已签发的社区修订。
+
+  ## Examples
+
+      CMS.verify_article_inbox_community_versions(%{community_id => version})
+  """
+  defdelegate verify_article_inbox_community_versions(versions),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :verify_community_versions
+
   @doc "Lists the authenticated actor's own Article co-author memberships."
   defdelegate list_own_article_co_author_memberships(actor),
     to: GroupherServer.CMS.Articles.CoAuthors,

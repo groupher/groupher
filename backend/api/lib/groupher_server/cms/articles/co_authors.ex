@@ -57,6 +57,12 @@ defmodule GroupherServer.CMS.Articles.CoAuthors do
     end
   end
 
+  @doc "为隔离收件箱复核共同作者请求并取得锁定的社区版本。"
+  defdelegate inbox_request_proofs(actor, occurrences), to: Query
+
+  @doc "在读取事务中验证隔离收件箱签发的社区版本。"
+  defdelegate verify_community_versions(versions), to: Query
+
   @doc "先核验当前文章访问资格，再按请求对象或当前管理人返回详情。"
   def request_detail(request_id, %User{} = actor) do
     with {:ok, request} <- Query.load_request(request_id),

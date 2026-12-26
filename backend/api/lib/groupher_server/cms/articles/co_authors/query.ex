@@ -244,50 +244,76 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
       for {id, _, _, _} <- candidates, Ecto.UUID.cast(id) == {:ok, id}, do: id
 
     if length(ids) == length(candidates) do
-      requests =
-        Repo.all(
-          from(request in ArticleCoAuthorRequest,
-            join: article in Article,
-            on: article.id == request.article_id,
-            join: author in assoc(article, :author),
-            where: request.id in ^ids,
-            select: {request, article, author}
-          )
-        )
-
-      expected = MapSet.new(candidates)
-      now = DateTime.utc_now()
-
-      visible =
-        requests
-        |> Enum.filter(fn {request, _, _} ->
-          occurrence = request_occurrence(request)
-          current_request?(request, now) and MapSet.member?(expected, occurrence)
-        end)
-        |> Enum.group_by(
-          fn {_, article, author} -> %{article | author: author} end,
-          fn {request, _, _} -> request end
-        )
-        |> Enum.flat_map(fn {article, requests} ->
-          if match?({:ok, _}, permissions(article, actor)) do
-            manager? =
-              Enum.any?(requests, &(&1.subject_user_id != actor.id)) and manager?(article, actor)
-
-            for request <- requests, request.subject_user_id == actor.id or manager? do
-              request_occurrence(request)
-            end
-          else
-            []
-          end
-        end)
-
-      {:ok, MapSet.new(visible)}
+      {:ok, visible_occurrences(request_rows(ids), MapSet.new(candidates), actor)}
     else
       {:error, :permission_denied}
     end
   end
 
   def visible_request_occurrences(_, _), do: {:error, :permission_denied}
+
+  @doc "在同一事务核验请求 UUID、原发生和其文章的全部社区依赖。"
+  def inbox_request_proofs(%User{} = actor, candidates) when length(candidates) <= 500 do
+    ids = for {id, _, _} <- candidates, Ecto.UUID.cast(id) == {:ok, id}, do: id
+
+    with true <- Repo.in_transaction?() and length(ids) == length(candidates),
+         rows <- request_rows(ids),
+         true <-
+           Enum.all?(rows, fn {_, article, _} -> article.thread in [:post, :blog, :changelog] end),
+         articles = Map.new(rows, fn {request, article, _} -> {request.id, article.id} end),
+         true <- map_size(articles) == length(Enum.uniq(ids)),
+         {:ok, dependencies} <- request_community_versions(Enum.uniq(Map.values(articles))),
+         versions = Map.new(dependencies, fn {_, community, version} -> {community, version} end),
+         {:ok, :current} <- verify_community_versions(versions) do
+      per_article =
+        Enum.group_by(dependencies, &elem(&1, 0), fn {_, community, version} ->
+          {Integer.to_string(community), version}
+        end)
+
+      expected =
+        MapSet.new(candidates, fn {id, revision, event} -> {id, articles[id], revision, event} end)
+
+      visible = visible_occurrences(rows, expected, actor)
+
+      {:ok,
+       Map.new(expected, fn {id, article, revision, event} = occurrence ->
+         {{id, revision, event},
+          {MapSet.member?(visible, occurrence), Map.new(Map.get(per_article, article, []))}}
+       end)}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  @doc "锁定现行社区版本；遇到并发写入不等待，避免反向等待已持账号锁的事务。"
+  def verify_community_versions(versions) when map_size(versions) == 0, do: {:ok, :current}
+
+  def verify_community_versions(versions) when is_map(versions) and map_size(versions) <= 128 do
+    if Repo.in_transaction?() do
+      ids = Map.keys(versions)
+
+      current =
+        Repo.all(
+          from(lifecycle in CommunityLifecycle,
+            where: lifecycle.community_id in ^ids,
+            order_by: lifecycle.community_id,
+            lock: "FOR SHARE SKIP LOCKED",
+            select: {lifecycle.community_id, lifecycle.version}
+          )
+        )
+        |> Map.new()
+
+      cond do
+        current == versions -> {:ok, :current}
+        map_size(current) != map_size(versions) -> {:error, :unavailable}
+        true -> {:error, :stale_scan}
+      end
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  def verify_community_versions(_), do: {:error, :unavailable}
 
   @doc "隔离采集候选文章的社区可见性依赖。版本快照用于比较连续性，不能代替 Gate。"
   def request_community_versions(article_ids)
@@ -298,15 +324,55 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
           left_join: lifecycle in CommunityLifecycle,
           on: lifecycle.community_id == binding.community_id,
           where: binding.article_id in ^article_ids,
+          limit: 4097,
           select: {binding.article_id, binding.community_id, lifecycle.version}
         )
       )
 
-    if Enum.all?(versions, fn {_, _, version} -> is_integer(version) end) do
+    if length(versions) <= 4096 and
+         Enum.all?(versions, fn {_, _, version} -> is_integer(version) end) do
       {:ok, MapSet.new(versions)}
     else
       {:error, :unavailable}
     end
+  end
+
+  defp request_rows(ids) do
+    Repo.all(
+      from(request in ArticleCoAuthorRequest,
+        join: article in Article,
+        on: article.id == request.article_id,
+        join: author in assoc(article, :author),
+        where: request.id in ^ids,
+        select: {request, article, author}
+      )
+    )
+  end
+
+  defp visible_occurrences(requests, expected, actor) do
+    now = DateTime.utc_now()
+
+    requests
+    |> Enum.filter(fn {request, _, _} ->
+      current_request?(request, now) and MapSet.member?(expected, request_occurrence(request))
+    end)
+    |> Enum.group_by(
+      fn {_, article, author} -> %{article | author: author} end,
+      fn {request, _, _} -> request end
+    )
+    |> Enum.flat_map(fn {article, requests} ->
+      if match?({:ok, _}, permissions(article, actor)) do
+        manager? =
+          Enum.any?(requests, &(&1.subject_user_id != actor.id)) and manager?(article, actor)
+
+        for request <- requests, request.subject_user_id == actor.id or manager? do
+          request_occurrence(request)
+        end
+      else
+        []
+      end
+    end)
+    |> MapSet.new()
   end
 
   defp request_occurrence(request) do

@@ -9,7 +9,8 @@ defmodule GroupherServer.Messaging.NotificationRead do
   import Ecto.Query
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
-  alias Messaging.{NotificationScan, NotificationStore}
+  alias Messaging.{NotificationAuthority, NotificationScan, NotificationStore}
+  import NotificationAuthority, only: [supported?: 1]
   alias GroupherServerWeb.Endpoint
 
   @prefix "messaging"
@@ -204,19 +205,17 @@ defmodule GroupherServer.Messaging.NotificationRead do
   end
 
   @doc "对锁内已经核验的展示锚点签名，调用方只传服务端读取的原成员及授权修订。"
-  def verified_token(recipient, row, revision) do
-    Phoenix.Token.encrypt(
-      Endpoint,
-      @salt,
-      {recipient, row.id, row.member_id, row.notice_id, row.boundary, revision}
-    )
+  def verified_token(recipient, row, revision, proof \\ nil) do
+    reference = {recipient, row.id, row.member_id, row.notice_id, row.boundary, revision}
+    reference = if is_nil(proof), do: reference, else: Tuple.insert_at(reference, 6, proof)
+    Phoenix.Token.encrypt(Endpoint, @salt, reference)
   end
 
   @doc "签发绑定本人、原成员、事实和权限修订的引用。核验器返回当前修订和合法事实集合。"
-  def reference(recipient, message_id, authorize) when is_function(authorize, 1) do
+  def reference(recipient, message_id, authorize) when supported?(authorize) do
     locked(recipient, fn _ ->
       with {:ok, revision, [anchor]} <- verified_anchors(recipient, [message_id], authorize) do
-        {:ok, verified_token(recipient, anchor, revision)}
+        {:ok, verified_token(recipient, anchor, revision, anchor.community_versions)}
       else
         _ -> {:error, :unavailable}
       end
@@ -225,22 +224,31 @@ defmodule GroupherServer.Messaging.NotificationRead do
 
   @doc "锁内重验原成员与连续权限，按所见上界确认。未知证据或原锚点失效时拒绝。"
   def confirm(recipient, reference, authorize)
-      when is_binary(reference) and is_function(authorize, 1) do
+      when is_binary(reference) and supported?(authorize) do
     case Phoenix.Token.decrypt(Endpoint, @salt, reference) do
-      {:ok, {^recipient, id, member_id, notice_id, boundary, revision}} ->
-        locked(recipient, fn now ->
-          with {:ok, ^revision, [_]} <- verified_anchors(recipient, [id], authorize),
-               true <- valid_anchor?(recipient, id, member_id, notice_id, boundary),
-               row when not is_nil(row) <- current_message(recipient, id) do
-            advance(recipient, row, boundary, now)
-          else
-            _ -> {:error, :unavailable}
-          end
-        end)
+      {:ok, {^recipient, _, _, _, _, _} = anchor} ->
+        confirm_anchor(Tuple.insert_at(anchor, 6, nil), authorize)
+
+      {:ok, {^recipient, _, _, _, _, _, proof} = anchor} when is_map(proof) ->
+        confirm_anchor(anchor, authorize)
 
       _ ->
         {:error, :invalid_reference}
     end
+  end
+
+  defp confirm_anchor({recipient, id, member_id, notice_id, boundary, revision, proof}, authorize) do
+    locked(recipient, fn now ->
+      with {:ok, :current} <- NotificationAuthority.validate(authorize, proof),
+           {:ok, ^revision, [%{community_versions: ^proof}]} <-
+             verified_anchors(recipient, [id], authorize),
+           true <- valid_anchor?(recipient, id, member_id, notice_id, boundary),
+           row when not is_nil(row) <- current_message(recipient, id) do
+        advance(recipient, row, boundary, now)
+      else
+        _ -> {:error, :unavailable}
+      end
+    end)
   end
 
   defp current_message(recipient, id) do
@@ -315,9 +323,9 @@ defmodule GroupherServer.Messaging.NotificationRead do
     rows = Repo.all(query, prefix: @prefix)
 
     with true <- length(rows) == length(ids),
-         {:ok, revision} <- verify(rows, authorize),
+         {:ok, revision, by_notice} <- verify_with_proof(rows, authorize),
          true <- revision == scan.revision do
-      {:ok, revision, rows}
+      {:ok, revision, put_community_versions(rows, by_notice)}
     else
       _ -> {:error, :unavailable}
     end
@@ -365,10 +373,21 @@ defmodule GroupherServer.Messaging.NotificationRead do
       end)
 
     with true <- length(rows) <= 500 and length(anchors) == length(ids),
-         {:ok, revision} <- verify(rows, authorize) do
-      {:ok, revision, anchors}
+         {:ok, revision, by_notice} <- verify_with_proof(rows, authorize) do
+      {:ok, revision, put_community_versions(anchors, by_notice)}
     else
       _ -> {:error, :unavailable}
+    end
+  end
+
+  defp put_community_versions(rows, by_notice) do
+    Enum.map(rows, &Map.put(&1, :community_versions, Map.get(by_notice, &1.notice_id)))
+  end
+
+  defp verify_with_proof(rows, authorize) do
+    case verify_visibility_with_proof(rows, authorize) do
+      {:error, :stale_scan} -> {:error, :unavailable}
+      result -> result
     end
   end
 
@@ -380,14 +399,21 @@ defmodule GroupherServer.Messaging.NotificationRead do
   end
 
   defp verify_visibility(rows, authorize) do
+    with {:ok, revision, _} <- verify_visibility_with_proof(rows, authorize) do
+      {:ok, revision}
+    end
+  end
+
+  defp verify_visibility_with_proof(rows, authorize) do
     ids = Enum.map(rows, & &1.notice_id)
 
-    case authorize.(ids) do
-      {:ok, revision, %MapSet{} = visible} when is_integer(revision) and revision > 0 ->
+    case NotificationAuthority.capture(authorize, ids) do
+      {:ok, revision, %MapSet{} = visible, by_notice}
+      when is_integer(revision) and revision > 0 ->
         requested = MapSet.new(ids)
 
         cond do
-          requested == visible -> {:ok, revision}
+          requested == visible -> {:ok, revision, by_notice}
           MapSet.subset?(visible, requested) -> {:error, :stale_scan}
           true -> {:error, :unavailable}
         end
@@ -399,7 +425,7 @@ defmodule GroupherServer.Messaging.NotificationRead do
 
   @doc "按分类和操作编号确认当前可见未读，重放返回原计数及部分完成终态。"
   def all(recipient, stream, operation, authorize)
-      when stream in @streams and is_function(authorize, 1) do
+      when stream in @streams and supported?(authorize) do
     with {:ok, ^operation} <- Ecto.UUID.cast(operation),
          {:ok, operation} <- Ecto.UUID.dump(operation) do
       locked(recipient, fn now ->
@@ -575,8 +601,10 @@ defmodule GroupherServer.Messaging.NotificationRead do
 
     {rows, tail} = Repo.all(query, prefix: @prefix) |> Enum.split(500)
 
-    with {:ok, revision} <- verify_visibility(rows, authorize),
-         true <- revision == scan.revision do
+    with {:ok, revision, by_notice} <- verify_visibility_with_proof(rows, authorize),
+         true <- revision == scan.revision,
+         {:ok, versions} <- NotificationAuthority.merge_all(scan.community_versions, by_notice),
+         true <- versions == scan.community_versions do
       next = if tail != [], do: List.last(rows).id
 
       mark_all(

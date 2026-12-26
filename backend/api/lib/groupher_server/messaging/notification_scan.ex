@@ -9,7 +9,8 @@ defmodule GroupherServer.Messaging.NotificationScan do
   import Ecto.Query
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
-  alias Messaging.NotificationRead
+  alias Messaging.{NotificationAuthority, NotificationRead}
+  import NotificationAuthority, only: [supported?: 1]
   alias GroupherServerWeb.Endpoint
 
   @prefix "messaging"
@@ -20,11 +21,12 @@ defmodule GroupherServer.Messaging.NotificationScan do
   @doc "当前授权回调须返回实际修订和本批合法事实集合，未知授权拒绝推进。"
   def page(recipient, stream, revision, limit, scan_limit, continuation, authorize)
       when stream in ["notification", "mention"] and is_integer(revision) and revision > 0 and
-             limit in 1..100 and scan_limit in 1..500 and is_function(authorize, 1) do
+             limit in 1..100 and scan_limit in 1..500 and supported?(authorize) do
     locked(recipient, fn now ->
-      with {:ok, ^revision, %MapSet{} = empty} <- authorize.([]),
+      with {:ok, ^revision, %MapSet{} = empty, _} <- NotificationAuthority.capture(authorize, []),
            true <- MapSet.size(empty) == 0,
-           {:ok, scan, anchor} <- start_or_resume(recipient, stream, revision, continuation, now),
+           {:ok, scan, anchor} <-
+             start_or_resume(recipient, stream, revision, continuation, authorize, now),
            {:ok, scan} <- build(scan, scan_limit, authorize, now) do
         present(scan, anchor, limit, authorize)
       else
@@ -111,7 +113,8 @@ defmodule GroupherServer.Messaging.NotificationScan do
         after_id: s.after_member_id,
         state: s.state,
         full_coverage: s.full_coverage,
-        expires_at: s.expires_at
+        expires_at: s.expires_at,
+        community_versions: s.community_versions
       }
     )
   end
@@ -120,10 +123,11 @@ defmodule GroupherServer.Messaging.NotificationScan do
   def coverage(recipient, stream, authorize) do
     with %{state: "ready"} = scan <-
            Repo.one(scan_query(recipient, stream), prefix: @prefix),
-         {:ok, revision, %MapSet{} = empty} <- authorize.([]),
+         {:ok, revision, %MapSet{} = empty, _} <- NotificationAuthority.capture(authorize, []),
          true <- MapSet.size(empty) == 0,
          true <- fresh?(scan, revision, source_revision(recipient), DateTime.utc_now()),
-         true <- scan.high == high_water(recipient) do
+         true <- scan.high == high_water(recipient),
+         {:ok, :current} <- NotificationAuthority.validate(authorize, scan.community_versions) do
       {:ok, scan}
     else
       _ -> {:error, :unavailable}
@@ -135,12 +139,20 @@ defmodule GroupherServer.Messaging.NotificationScan do
     with %{id: ^scan_id, state: "reading", full_coverage: true} = scan <-
            Repo.one(scan_query(recipient, stream), prefix: @prefix),
          true <- fresh?(scan, scan.revision, source_revision(recipient), DateTime.utc_now()) do
-      case authorize.([]) do
-        {:ok, revision, %MapSet{} = empty} when is_integer(revision) and revision > 0 ->
+      case NotificationAuthority.capture(authorize, []) do
+        {:ok, revision, %MapSet{} = empty, _} when is_integer(revision) and revision > 0 ->
           cond do
-            MapSet.size(empty) != 0 -> {:error, :unavailable}
-            revision != scan.revision -> {:error, :stale_scan}
-            true -> {:ok, scan}
+            MapSet.size(empty) != 0 ->
+              {:error, :unavailable}
+
+            revision != scan.revision ->
+              {:error, :stale_scan}
+
+            true ->
+              with {:ok, :current} <-
+                     NotificationAuthority.validate(authorize, scan.community_versions) do
+                {:ok, scan}
+              end
           end
 
         _ ->
@@ -174,34 +186,51 @@ defmodule GroupherServer.Messaging.NotificationScan do
     Repo.one(query, prefix: @prefix) || 0
   end
 
-  defp start_or_resume(recipient, stream, revision, nil, now) do
+  defp start_or_resume(recipient, stream, revision, nil, authorize, now) do
     current = Repo.one(scan_query(recipient, stream), prefix: @prefix)
     source = source_revision(recipient)
 
-    if current && current.state == "reading" && fresh?(current, revision, source, now) do
-      {:error, :unavailable}
-    else
-      begin_scan(current, recipient, stream, revision, source, now)
+    status =
+      if current && fresh?(current, revision, source, now) do
+        NotificationAuthority.validate(authorize, current.community_versions)
+      else
+        {:error, :stale_scan}
+      end
+
+    case status do
+      {:ok, :current} when current.state == "reading" ->
+        {:error, :unavailable}
+
+      {:ok, :current} ->
+        begin_scan(current, recipient, stream, revision, source, authorize, now, true)
+
+      {:error, :stale_scan} ->
+        begin_scan(current, recipient, stream, revision, source, authorize, now, false)
+
+      error ->
+        error
     end
   end
 
-  defp start_or_resume(recipient, stream, revision, cursor, now) when is_binary(cursor) do
+  defp start_or_resume(recipient, stream, revision, cursor, authorize, now)
+       when is_binary(cursor) do
     with {:ok, {^recipient, ^stream, ^revision, id, source, anchor}} <-
            Phoenix.Token.decrypt(Endpoint, @salt, cursor),
          %{id: ^id, source_revision: ^source} = scan <-
            Repo.one(scan_query(recipient, stream), prefix: @prefix),
          true <-
-           scan.state != "reading" and fresh?(scan, revision, source_revision(recipient), now) do
+           scan.state != "reading" and fresh?(scan, revision, source_revision(recipient), now),
+         {:ok, :current} <- NotificationAuthority.validate(authorize, scan.community_versions) do
       {:ok, scan, anchor}
     else
       _ -> {:error, :unavailable}
     end
   end
 
-  defp begin_scan(current, recipient, stream, revision, source, now) do
+  defp begin_scan(current, recipient, stream, revision, source, authorize, now, reusable?) do
     high = high_water(recipient)
 
-    if not is_nil(current) and fresh?(current, revision, source, now) and
+    if reusable? and
          (current.state == "scanning" or current.high == high) do
       {:ok, current, nil}
     else
@@ -217,6 +246,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
       else
         id = Ecto.UUID.bingenerate()
         expires = DateTime.add(now, @ttl_seconds)
+        versions = NotificationAuthority.initial(authorize)
 
         row = %{
           id: id,
@@ -224,6 +254,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
           stream: stream,
           access_revision: revision,
           source_revision: source,
+          community_versions: versions,
           member_high_water: high,
           full_coverage: true,
           state: "scanning",
@@ -241,6 +272,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
            stream: stream,
            revision: revision,
            source_revision: source,
+           community_versions: versions,
            high: high,
            after_id: 0,
            state: "scanning",
@@ -330,7 +362,9 @@ defmodule GroupherServer.Messaging.NotificationScan do
     rows = Enum.filter(batch, & &1.eligible_stream)
     revision = scan.revision
 
-    with {:ok, ^revision, %MapSet{} = visible} <- authorize.(Enum.map(rows, & &1.notice_id)) do
+    with {:ok, ^revision, %MapSet{} = visible, by_notice} <-
+           NotificationAuthority.capture(authorize, Enum.map(rows, & &1.notice_id)),
+         {:ok, versions} <- NotificationAuthority.merge_all(scan.community_versions, by_notice) do
       rows = Enum.map(rows, &Map.put(&1, :eligible, MapSet.member?(visible, &1.notice_id)))
 
       full =
@@ -349,11 +383,26 @@ defmodule GroupherServer.Messaging.NotificationScan do
               s.id == ^scan.id and
                 s.after_member_id == ^scan.after_id
           ),
-          [set: [state: state, after_member_id: after_id, full_coverage: full, updated_at: now]],
+          [
+            set: [
+              state: state,
+              after_member_id: after_id,
+              full_coverage: full,
+              community_versions: versions,
+              updated_at: now
+            ]
+          ],
           prefix: @prefix
         )
 
-      {:ok, %{scan | state: state, after_id: after_id, full_coverage: full}}
+      {:ok,
+       %{
+         scan
+         | state: state,
+           after_id: after_id,
+           full_coverage: full,
+           community_versions: versions
+       }}
     end
   end
 
@@ -511,7 +560,10 @@ defmodule GroupherServer.Messaging.NotificationScan do
     revision = scan.revision
     ids = Enum.map(entries, & &1.notice_id)
 
-    with {:ok, ^revision, %MapSet{} = visible} <- authorize.(ids),
+    with {:ok, ^revision, %MapSet{} = visible, by_notice} <-
+           NotificationAuthority.capture(authorize, ids),
+         {:ok, versions} <- NotificationAuthority.merge_all(scan.community_versions, by_notice),
+         true <- versions == scan.community_versions,
          true <- MapSet.new(ids) == visible do
       next =
         if remaining != [] do
@@ -521,7 +573,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
 
       {:ok,
        %{
-         entries: Enum.map(entries, &visible_entry(&1, scan)),
+         entries: Enum.map(entries, &visible_entry(&1, scan, by_notice)),
          pending: false,
          complete: is_nil(next),
          continuation: next
@@ -531,10 +583,15 @@ defmodule GroupherServer.Messaging.NotificationScan do
     end
   end
 
-  defp visible_entry(entry, scan) do
+  defp visible_entry(entry, scan, by_notice) do
     reference =
       if entry.full_coverage do
-        NotificationRead.verified_token(scan.recipient_id, entry, scan.revision)
+        NotificationRead.verified_token(
+          scan.recipient_id,
+          entry,
+          scan.revision,
+          Map.get(by_notice, entry.notice_id)
+        )
       end
 
     entry
