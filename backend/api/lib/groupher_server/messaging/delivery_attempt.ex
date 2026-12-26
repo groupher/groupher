@@ -10,7 +10,7 @@ defmodule GroupherServer.Messaging.DeliveryAttempt do
   """
 
   @enforce_keys [:identity, :items, :owner, :request_ref]
-  defstruct @enforce_keys ++ [state: :unknown, started: false, outcome: nil]
+  defstruct @enforce_keys ++ [state: :unknown, started: false, outcome: nil, message: nil]
 
   @doc """
   从已选定的整包构造不可变尝试。归属需由调用方同时提交。

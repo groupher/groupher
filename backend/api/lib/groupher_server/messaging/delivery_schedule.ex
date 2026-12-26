@@ -7,7 +7,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
   """
 
   alias GroupherServer.Messaging
-  alias Messaging.DeliveryAttempt
+  alias Messaging.{DeliveryAttempt, DeliveryMessage}
 
   defstruct items: %{}, attempts: %{}
 
@@ -35,7 +35,16 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
       _previous ->
         if valid_due?(due) do
           slot = Enum.find_value(@frequencies, &slot(due, &1))
-          item = %{revision: revision, route: route, slot: slot, owner: nil, attempt: nil}
+
+          item = %{
+            revision: revision,
+            route: route,
+            slot: slot,
+            owner: nil,
+            attempt: nil,
+            eligibility: :planned
+          }
+
           {:ok, %{schedule | items: Map.put(schedule.items, id, item)}}
         else
           {:error, :invalid_plan}
@@ -75,27 +84,104 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
   `current` 是冻结提交边界核验的逐项有效修订，缺证或过期时不冻结。
   领取归逐项目所有；冻结时只组合仍属于该执行者的兼容项目。
   """
-  def freeze(
+  def freeze(%__MODULE__{} = schedule, claim, identity, request_ref, current) do
+    freeze_package(schedule, claim, identity, request_ref, current, nil)
+  end
+
+  @doc """
+  冻结前按当前逐项目证据分流。失效或待核验项目退出本次领取，
+  只有合格项目冻结。空包只提交分流结果，不生成 Attempt。
+  """
+  def freeze_checked(
         %__MODULE__{} = schedule,
-        %{owner: owner, revisions: revisions},
+        %{owner: owner, revisions: revisions} = claim,
         {:email, account, key, _generation} = identity,
         request_ref,
-        %{channel_enabled: true, revisions: current, now: now}
+        %{channel_enabled: true, now: now, proofs: proofs}
       )
-      when is_map(revisions) and revisions == current and is_integer(now) do
+      when is_map(revisions) and is_integer(now) and is_map(proofs) do
+    rows = Map.take(schedule.items, Map.keys(revisions))
+
+    case validate_claim(schedule, {account, key}, rows, owner, revisions, now) do
+      {:ok, :claimed} ->
+        outcomes = Map.new(rows, fn {id, item} -> {id, checked_reason(item, proofs[id])} end)
+        freeze_eligible(schedule, claim, identity, request_ref, now, rows, outcomes)
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  def freeze_checked(%__MODULE__{}, _claim, _identity, _request_ref, _current) do
+    {:error, :stale_claim}
+  end
+
+  defp freeze_package(
+         %__MODULE__{} = schedule,
+         %{owner: owner, revisions: revisions},
+         {:email, account, key, _generation} = identity,
+         request_ref,
+         %{channel_enabled: true, revisions: current, now: now},
+         message
+       )
+       when is_map(revisions) and revisions == current and is_integer(now) do
     request_key = {account, key}
     ids = Enum.sort(Map.keys(revisions))
     rows = Map.take(schedule.items, ids)
 
     with {:ok, attempt} <- DeliveryAttempt.freeze(identity, ids, owner, request_ref),
          {:ok, :claimed} <- validate_claim(schedule, request_key, rows, owner, revisions, now) do
+      attempt = %{attempt | message: message}
       frozen = Map.new(rows, fn {id, item} -> {id, %{item | attempt: identity}} end)
       attempts = Map.put(schedule.attempts, request_key, attempt)
       {:ok, {%{schedule | items: Map.merge(schedule.items, frozen), attempts: attempts}, attempt}}
     end
   end
 
-  def freeze(%__MODULE__{}, _claim, _identity, _request_ref, _current), do: {:error, :stale_claim}
+  defp freeze_package(_schedule, _claim, _identity, _request_ref, _current, _message) do
+    {:error, :stale_claim}
+  end
+
+  defp checked_reason(%{revision: revision}, %{revision: revision, reasons: reasons}) do
+    DeliveryMessage.reason(reasons)
+  end
+
+  defp checked_reason(_item, _proof), do: {:error, :deferred}
+
+  defp freeze_eligible(schedule, claim, identity, request_ref, now, rows, outcomes) do
+    eligible = for {id, {:ok, reason}} <- Enum.sort(outcomes), do: {id, reason}
+
+    withdrawn =
+      for {id, {:error, status}} <- outcomes, into: %{} do
+        {id, %{rows[id] | owner: nil, slot: nil, eligibility: status}}
+      end
+
+    schedule = %{schedule | items: Map.merge(schedule.items, withdrawn)}
+
+    case eligible do
+      [] ->
+        {:ok, {schedule, %{attempt: nil, outcomes: outcomes}}}
+
+      [{first, _reason} | _rest] ->
+        {_recipient, _address, disclosure} = rows[first].route
+        {:email, _account, key, _generation} = identity
+        {ids, reasons} = Enum.unzip(eligible)
+        revisions = Map.take(claim.revisions, ids)
+
+        with {:ok, message} <- DeliveryMessage.build(disclosure, key, reasons),
+             {:ok, {frozen, attempt}} <-
+               freeze_package(
+                 schedule,
+                 %{claim | revisions: revisions},
+                 identity,
+                 request_ref,
+                 %{channel_enabled: true, revisions: revisions, now: now},
+                 message
+               ) do
+          {:ok, {frozen, %{attempt: attempt, outcomes: outcomes}}}
+        end
+    end
+  end
 
   @doc """
   只领取冻结请求的首次调用。关闭渠道或任一地址修订变化时整包只对账。

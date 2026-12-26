@@ -1,6 +1,6 @@
 # MSG5.a：供应商故障与未知受理合同
 
-> MEH-10 隔离实现。覆盖 MSG5.2 故障分类与冻结主路径，以及 MSG5.1 / MSG5.3 的重排、领取和组包反例；MSG5.a 整体验收仍未完成。
+> MEH-10 隔离实现。覆盖 MSG5.2 故障分类、MSG5.1 / MSG5.3 重排与冻结，以及 MSG5.4 / MSG5.7 的逐项复核与披露反例；MSG5.a 整体验收仍未完成。
 
 见 [DeliveryMan 目标合同](inbox-and-delivery.md)、[MSG5](../../../migrations/messaging.md#msg5-deliveryman-与渠道) 和 [REL-04/05](../../../migrations/business-scenarios.md#联合故障与恢复反例)。
 
@@ -32,14 +32,24 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
 
 ```sh
 elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_message.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
   -e 'ExUnit.start()' \
-  -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs
+  -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs
 ```
+
+## 冻结前复核与披露
+
+`DeliverySchedule.freeze_checked/5` 从当前领取逐项核对修订及理由。已核实的理由按提及、直接互动、订阅顺序只选一个；缺证或过期理由不参与文案。没有合法理由时，明确失效项退出排期，未决项留待补扫取得新证据；两者均不进入冻结包。没有有效项目时只提交分流结果，不创建 Attempt，也不占用外部请求键。
+
+[DeliveryMessage](../../../../backend/api/lib/groupher_server/messaging/delivery_message.ex) 将模板化文案与原请求键一同冻结；项目和理由归属留在本地。私有包的外发表示只有固定主题、通用正文、固定重新授权入口及不透明请求键，标题、预览、身份、原链接和供应商附加参数均不进入表示。路由留在独立的地址复核边界，未加入真实地址。键由调用方独立生成，隔离实现只校验 128 位十六进制表示，不能证明其熵或来源。`/inbox` 是夹具路径，真实入口的重新授权尚未验收。
+
+[披露测试](../../../../backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs) 覆盖同窗混合资格、未决项独立补扫、已结项目不重开、多理由回落、关闭重开后 A/B/C 与仅 C，以及私有敏感字段不出现在冻结表示。
 
 ## 正式接入缺口
 
 - 基准已具备站内持久化、防重、隔离事实和阅读路径，以及 Oban 依赖；现有 `notice_dedup` 只核对站内写入，不能作为外部受理证据。API 仅发现 Bamboo 测试配置，未发现可复用的正式邮件供应商接入。
 - 仍须逐来源联验稳定身份、站内切换和 MSG4.4b，再接入邮件目标、偏好、地址版本及权威连续资格。须实现 Delivery/Attempt/AttemptItem 的事务归属、可靠意图和补扫，核实提交后至实际调用以及暂停恢复的执行边界。
 - 须选定服务并核实账户范围、查询一致性、幂等窗口、最大在途时间、最终拒绝/封键能力和回调认证、事件去重与关联；然后验 Retry-After、预算、回调先到/重复/退信，以及自动与人工核对的生产串行化。证据不足的范围保持冻结。值守人员及升级路径尚未确定。
-- MSG5.1 / MSG5.3 仍缺真实事务、持久化归属和恢复联验。时间窗口、静默与有效期、合并文案、释放后重排、隐私及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。
+- MSG5.1 / MSG5.3 / MSG5.4 / MSG5.7 仍缺真实事务、持久化归属、补扫与恢复联验。时间窗口、静默与有效期、真实模板和地址路由、释放后重排、隐私清理及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。
