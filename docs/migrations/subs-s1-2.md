@@ -47,7 +47,7 @@ CMS 范围存储方案为 cms.binding_instances，id 是 scope_ref，使用只�
 
 隔离副本另行叠加 07 的创建接线补丁，SHA256 `8a23caecc4ab352dcd5c9e6de6c1b2c396371a5616306243c8945939f790ee98`。五项用例均要求真实创建返回唯一实例，验证原操作、物理行、文章、社区 ref 与逻辑范围一致。重放仅保留原实例，回滚按原实例 ID 和文章均查不到记录。补丁不在本基线中。
 
-现行创建路径未接入实例时返回 `binding_instance_unverified`。此时缺证，不能将物理 ID 作为逻辑实例，也不能从发布入口补建。管理员首次发布通知、普通公开读取、订阅关系均不能证明独立的私有授权。
+[创建接线](../../backend/api/lib/groupher_server/cms/articles/identity.ex)已随 #700 合入。双连接用例要求每次真实创建只返回一个逻辑实例，核对创建操作、物理行、文章和原社区 ref，重放只保留原实例，回滚按原 ID 和文章均查不到记录。缺实例时返回 `binding_instance_unverified`，禁止以物理 ID 代替逻辑实例或从发布入口补建。管理员首次发布通知、普通公开读取、订阅关系均不能证明独立的私有授权。
 
 ```bash
 TEST_REF_ISOLATED=1 MIX_ENV=test mix test --seed 9 test/groupher_server/cms/communities/subscribe/subs_publication_boundary_test.exs
@@ -61,7 +61,7 @@ MSG4.4a 独立夹具通过 105 项。公开 Post 的命令、来源与站内读�
 
 ## 复验与待签收条件
 
-[原生测试](../../backend/api/test/groupher_server/cms/communities/subscribe/subs_s1_2_test.exs) 在独立测试库通过 12 项。1 项调用真实 BindingPersist 事务，确认 X→Y→X 复用同一物理行，源社区不再持有该绑定。11 项为独立模型，以符号标识代替实际 UUID，覆盖同秒反序提交、回滚、暂停再订、渠道、授权实例、缺证、移动合并及多目标去重。模型使用给定提交顺序，未执行真实并发、授权或生产 Match。
+[原生测试](../../backend/api/test/groupher_server/cms/communities/subscribe/subs_s1_2_test.exs) 在独立测试库通过 12 项。1 项调用真实 BindingPersist 事务，确认 X→Y→X 复用同一物理行，源社区不再持有该绑定。#700 合入后还核对三次逻辑身份互不相同，迁出关闭原实例。11 项为独立模型，以符号标识代替实际 UUID，覆盖同秒反序提交、回滚、暂停再订、渠道、授权实例、缺证、移动合并及多目标去重。模型使用给定提交顺序，未执行真实并发、授权或生产 Match。
 
 资格核验显式比较当前社区、目标及逻辑实例。原 P1 在 X1 可用，迁出和回迁后均失效。回迁时即使社区、目标、条件和渠道相同，原实例 101 也不能借 103 恢复。独立编辑按 103 重新判断。话题模型跨暂停保留首次命中记录。恢复换区间后，同目标的新编辑具备资格但不能再次认领。未命中目标可首次认领。移除条件再建立新条件后，以新的合格变化重新认领。
 

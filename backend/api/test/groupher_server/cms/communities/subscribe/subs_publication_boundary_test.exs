@@ -132,6 +132,7 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPublicationBoundaryTest do
       refute Repo.get_by(ArticleEvent, operation_ref: source.event.operation_ref)
       refute Repo.get_by(Event, operation_ref: source.event.operation_ref)
       refute Repo.get_by(CMS.Model.BindingInstance, article_id: source.id)
+      refute Repo.get(CMS.Model.BindingInstance, source.scope)
       refute captured_revision(f, source)
       assert {:ok, post} = publish(f)
       assert Repo.get!(ArticlePublic, post.id)
@@ -269,21 +270,13 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPublicationBoundaryTest do
                }
              ])
 
-    # 仅核实来源。实例尚未接入时拒绝用物理 ID 充当范围。
-    scope =
-      case BindingInstances.resolve_active_scopes_in_transaction([binding]) do
-        {:error, :binding_instance_unverified} ->
-          nil
-
-        {:ok, [instance]} ->
-          assert instance.open_operation_ref == receipt.operation_ref
-          assert instance.physical_binding_id == binding.id
-          assert instance.article_id == post.id
-          assert instance.community_ref == f.site.ref
-          assert {:ok, %{scope_type: :binding, scope_ref: ref}} = BindingInstances.scope(instance)
-          assert ref == instance.id
-          ref
-      end
+    assert {:ok, [instance]} = BindingInstances.resolve_active_scopes_in_transaction([binding])
+    assert instance.open_operation_ref == receipt.operation_ref
+    assert instance.physical_binding_id == binding.id
+    assert instance.article_id == post.id
+    assert instance.community_ref == f.site.ref
+    assert {:ok, %{scope_type: :binding, scope_ref: scope}} = BindingInstances.scope(instance)
+    assert scope == instance.id
 
     %{id: post.id, revision: revision, event: event, scope: scope}
   end
@@ -341,7 +334,10 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPublicationBoundaryTest do
           from(i in CMS.Model.BindingInstance, where: i.article_id == ^post.id, select: i.id)
         )
 
-      assert scopes == List.wrap(source.scope)
+      assert scopes == [source.scope]
+      assert {:ok, instance} = BindingInstances.history(source.scope)
+      assert instance.open_operation_ref == source.event.operation_ref
+      assert is_nil(instance.closed_at)
     end)
   end
 end
