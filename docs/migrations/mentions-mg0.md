@@ -2,16 +2,16 @@
 
 > MG0 身份已交叉审查。纯模型对照已运行，实际正文事务和交接仍待验。回到[实施计划](mentions.md)和[内容引用合同](../feature/article/roadmap/mentions.md)查看阶段边界。
 
-当前基线 eb7ccd521cfb01b51939b11b15100d06a648c879。#672 已合入 856d01f19，[FrontDesk 样例](../../backend/api/test/groupher_server/cms/front_desk_project_test.exs)覆盖位置、绑定、错误整单返回与解码预算。#670 已合入 eb7ccd521，按 [MSG0 盘点](../feature/messaging/roadmap/msg0-msg1-1.md)、[Attribution](../../backend/api/lib/groupher_server/messaging/attribution.ex)和[归因对照](../../backend/api/test/groupher_server/messaging/attribution_test.exs)核对角色、渠道和未知身份。事务入口最初按 d311019a4 盘点，F2 接入前逐项复核合入后的实际调用链。
+当前基线 84885dbb81687f3a8dfd51b5c28bee39d9b6cc1a。#672 已合入 856d01f19，[FrontDesk 样例](../../backend/api/test/groupher_server/cms/front_desk_project_test.exs)覆盖位置、绑定、错误整单返回与解码预算。#670 已合入 eb7ccd521，按 [MSG0 盘点](../feature/messaging/roadmap/msg0-msg1-1.md)、[Attribution](../../backend/api/lib/groupher_server/messaging/attribution.ex)和[归因对照](../../backend/api/test/groupher_server/messaging/attribution_test.exs)核对角色、渠道和未知身份。事务入口最初按 d311019a4 盘点，#674 合入后复核评论路径。F2 接入前逐项复核其余写入和清理入口。
 
-[MG0 独立测试](../../backend/api/test/groupher_server/cms/mentions_mg0_test.exs)使用固定期望，覆盖有序候选、评论三依据、未知角色、移位与重加、共享范围及拒绝样例。2026-12-26 在上述基线及本页对应测试改动上，使用独立 Dev Hub test 库，PostgreSQL 14.23、910 条迁移，ExUnit seed 4。MG0 七项与 FrontDesk、Attribution 联跑共 28 项通过，0 失败，2.1 秒。
+[MG0 独立测试](../../backend/api/test/groupher_server/cms/mentions_mg0_test.exs)使用固定期望，覆盖有序候选、评论三依据、未知角色、移位与重加、共享范围及拒绝样例。2026-12-26 在当前基线及本页对应测试改动上，使用独立恢复副本，PostgreSQL 14.23、911 条迁移，ExUnit seed 4。MG0 七项与 FrontDesk、Attribution 和 Post 通知联跑共 37 项通过，0 失败，3.9 秒。
 
 ```sh
 cd backend/api
-MIX_ENV=test mix test test/groupher_server/cms/mentions_mg0_test.exs test/groupher_server/cms/front_desk_project_test.exs test/groupher_server/messaging/attribution_test.exs --seed 4
+MIX_ENV=test mix test test/groupher_server/cms/mentions_mg0_test.exs test/groupher_server/cms/front_desk_project_test.exs test/groupher_server/messaging/attribution_test.exs test/groupher_server/cms/events/notify/post_test.exs --seed 4
 ```
 
-本次 F0 发布与读取样本分别为 156、13 次 SQL，F1 的 650 字节输入投影耗时 83 微秒。单次样本仅供后续同夹具对照。MG0 授权输入为固定夹具，真实版本选取、跨事务唯一性与交接另验。
+本次 F0 发布与读取样本分别为 156、13 次 SQL，F1 的 650 字节输入投影耗时 70 微秒。单次样本仅供后续同夹具对照。MG0 授权输入为固定夹具，真实版本选取、跨事务唯一性与交接另验。
 
 ## 独立对照
 
@@ -46,17 +46,19 @@ MIX_ENV=test mix test test/groupher_server/cms/mentions_mg0_test.exs test/grouph
 
 ### 发生、角色与渠道
 
+原绑定按连续逻辑实例识别，物理行 ID 只用于核对当前绑定。普通文章迁往空目标时可复用物理行，迁往已有目标时删除源行并复用目标行。X→Y→X 三次范围各自独立，迁出终止旧实例，隐藏恢复沿用原实例。迁移、合并及重放不补发首发。旧撤销只作用于原实例。按 [BindingPersist](../../backend/api/lib/groupher_server/cms/articles/binding_persist.ex) 的 move_binding 两个分支核对。
+
 CMS 提供发生时角色、原范围及当前定位。Notice 以收件人、原触发范围、规范发生唯一。Reason 在 Notice 内按种类和实例独立。位置、版本、当前访问路径、扫描和命令 ID 均不参与发生身份。
 
 #### 范围与发生编码
 
-按 MSG1.2 的独立数据库演练约定，持久化键为 (recipient_id, scope_kind, scope_ref, occurrence_kind, occurrence_ref)。纯模型只接收标量，接入时保留种类，避免同号跨域碰撞。
+按[命名规则](../rules/naming.md)和 MSG1.2 约定，目标持久化键为 (recipient_id, scope_type, scope_ref, occurrence_type, occurrence_ref)。纯模型只接收标量，接入时保留种类，避免同号跨域碰撞。
 
 | 证据                         | 持久化约定                                                                                                                                                                             |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 明确无范围、明确共享         | (none, 0)、(shared, 0) 分开唯一。未证范围留在来源待查                                                                                                                                  |
-| 原 Binding、社区             | (binding, 正 bigint Binding ID)、(community, 正 bigint 社区 ID)。提及按实际发布或评论绑定，社区订阅与同绑定 P1 汇合时沿用原 Binding。解绑不级联清除历史范围                            |
-| 评论创建含回复               | occurrence_kind 为 comment，occurrence_ref 为评论稳定 ID 的十进制文本。评论 123 的 Reply、Comment、Mention 共用一次发生。Reply 只作依据，拒绝 reply 发生。后续编辑新增提及另取编辑发生 |
+| 原 Binding、社区             | (binding, 正 bigint 逻辑实例 ID)、(community, 正 bigint 社区 ID)。提及按实际发布或评论绑定，社区订阅与同绑定 P1 汇合时沿用原逻辑实例。解绑不级联清除历史范围                           |
+| 评论创建含回复               | occurrence_type 为 comment，occurrence_ref 为评论稳定 ID 的十进制文本。评论 123 的 Reply、Comment、Mention 共用一次发生。Reply 只作依据，拒绝 reply 发生。后续编辑新增提及另取编辑发生 |
 | 发布、编辑、父级影响多个目标 | 分别使用 publication、edit。CMS 来源事务为每个独立目标认领规范小写 UUID，P1、PA、PB 各自可重放。提及与订阅引用同一份原事实。连续提及实例另用规范小写 UUID，恢复和重投沿用原值          |
 
 MSG1.2 独立约束夹具中，评论 123 三份证据只认领一个 Notice 和一个活动归属，另用 reply 发生被拒绝。纯模型样例中的 comment/123 是带类型的标量示例，落库拆为 comment 与 123。按演练约束核对 ASCII、无尾随空格、occurrence_ref 最多 128 字节、instance_ref 最多 160 字节。角色未证时保留事实级待查，证实后才建 Reason。纯模型的 unknown 占位仅用于裁决。
@@ -65,10 +67,10 @@ MSG1.2 独立约束夹具中，评论 123 三份证据只认领一个 Notice 和
 
 | 纯模型输入               | 持久化字段                                                                      |
 | ------------------------ | ------------------------------------------------------------------------------- |
-| binding/17、community/17 | scope_kind 分别为 binding、community，scope_ref 均为 bigint 17                  |
-| publication/P、edit/E    | occurrence_kind 分别为 publication、edit，occurrence_ref 只存对应 UUID          |
-| comment/123、follow/123  | occurrence_kind 分别为 comment、follow，occurrence_ref 均为正整数十进制文本 123 |
-| {mention, R}             | notice_reasons.kind 为 mention，instance_ref 为 R 的 UUID，不含发生或位置       |
+| binding/17、community/17 | scope_type 分别为 binding、community，scope_ref 均为 bigint 17                  |
+| publication/P、edit/E    | occurrence_type 分别为 publication、edit，occurrence_ref 只存对应 UUID          |
+| comment/123、follow/123  | occurrence_type 分别为 comment、follow，occurrence_ref 均为正整数十进制文本 123 |
+| {mention, R}             | notice_reasons.type 为 mention，instance_ref 为 R 的 UUID，不含发生或位置       |
 
 同次回复沿用 comment/123 的发生，Reply 的实例只参与依据唯一性。上述用例核对纯模型对照值，MSG1.2 的物理约束由独立数据库演练验证。
 
@@ -84,6 +86,8 @@ MSG1.2 独立约束夹具中，评论 123 三份证据只认领一个 Notice 和
 | 共享 Doc，Bob 同时订阅 X、Y                    | 触发 X、Y、明确共享时分别有 2、2、3 份独立邮件资格。交换到达顺序结果相同。范围未证暂缓。X 解绑后仅在合同允许且 Y 重新授权时改定位，原触发不变，否则隐藏 |
 
 ## F2 = MG1 事务入口矩阵
+
+[订阅切换记录](subs-s1-1.md)确认，旧 comment.created 订阅路径已退出，Post 仍走 comment.post_created，回复保留 comment.replied。显式触发通知的测试未证明普通评论和回复会自动产生 Notice。MG1 需保留同次角色证据，真实创建至收件人回读由 E6.4 与 MSG4.2 联验。
 
 路径相对 backend/api/lib/groupher_server/cms。基线入口供定位，待验列是目标合同。正文领域持有事务及选版，FrontDesk 只提取。CMS.Mentions 在同一事务确认目标、作用域、连续实例、发生和撤销意图。同源串行复验，异源无全局锁。
 

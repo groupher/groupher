@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Comment do
         -> complete / retry / snooze / terminal failure
   """
 
-  alias GroupherServer.{CMS, ErrorCat, Jobs, Repo}
+  alias GroupherServer.{CMS, ErrorCat, Repo}
   alias CMS.Outbox
   alias CMS.Comments.ErrorCat, as: CommentErrorCat
   alias CMS.Model.Article
@@ -71,38 +71,10 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Comment do
         # This acknowledged intent must not depend on a Community still existing.
         {:ok, :effects_not_required}
 
-      action ->
-        comment_effects(action, event)
+      _ ->
+        {:error, CommentErrorCat.unknown_outbox_event()}
     end
   end
-
-  defp comment_effects(action, event)
-       when action == "comment.created" do
-    with {:ok, context} <- CMS.Comments.Effects.delivery_context(event) do
-      case context.community do
-        nil ->
-          {:ok, :community_gone}
-
-        community ->
-          with {:ok, _} <- enqueue_comment_job(action, context.comment, context.actor, community) do
-            {:ok, :effects_enqueued}
-          end
-      end
-    end
-  end
-
-  defp comment_effects(_action, _event), do: {:error, CommentErrorCat.unknown_outbox_event()}
-
-  defp enqueue_comment_job("comment.created", _comment, actor, community) do
-    with {:ok, _} <-
-           enqueue(:subscribe_community, community.id, fn ->
-             Jobs.subscribe_community(community, actor)
-           end) do
-      {:ok, :pass}
-    end
-  end
-
-  defp enqueue(type, key, fun), do: Jobs.enqueue_best_effort(type, key, fun)
 
   defp purge_comment_cache(event) do
     with {:ok, tags} <-

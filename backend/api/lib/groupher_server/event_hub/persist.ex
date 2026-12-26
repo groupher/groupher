@@ -13,11 +13,12 @@ defmodule GroupherServer.EventHub.Persist do
   def persist(registry, type, version, payload, meta) do
     with true <- Repo.in_transaction?(),
          {:ok, contract} <- Registry.event(registry, type, version),
+         {:ok, routes} <- Registry.routes(registry, contract),
          {:ok, policy} <- policy(contract),
          {:ok, meta} <- validate_meta(meta, policy),
          {:ok, data} <- encode(contract, payload),
          {:ok, key} <- business_key(policy, payload) do
-      insert(contract, key, data, meta)
+      insert(contract, key, data, meta, routes)
     else
       false -> {:error, :transaction_required}
       {:error, reason} -> {:error, reason}
@@ -115,7 +116,7 @@ defmodule GroupherServer.EventHub.Persist do
   defp valid_dimension?(s) when is_binary(s), do: String.trim(s) != ""
   defp valid_dimension?(_), do: false
 
-  defp insert(contract, key, data, meta) do
+  defp insert(contract, key, data, meta, routes) do
     now = DateTime.utc_now(:second)
 
     attrs = %{
@@ -124,6 +125,7 @@ defmodule GroupherServer.EventHub.Persist do
       business_key: key,
       payload_version: contract.version,
       payload: data,
+      expected_routes: routes,
       operation_ref: meta.operation_ref,
       suboperation_ref: meta.suboperation_ref,
       causation_id: meta.causation_id,
@@ -170,8 +172,13 @@ defmodule GroupherServer.EventHub.Persist do
     end
   end
 
-  defp runtime_event(contract, record) do
-    with {:ok, payload} <- decode(contract, record.payload) do
+  @doc "按当前合同读回事实，重验身份和字段。"
+  def runtime_event(%{persistence: nil}, _record), do: {:error, :missing_persistence_policy}
+
+  def runtime_event(contract, record) do
+    with {:ok, payload} <- decode(contract, record.payload),
+         {:ok, key} <- business_key(contract.persistence, payload),
+         true <- key == record.business_key do
       meta = %Meta{
         operation_ref: record.operation_ref,
         suboperation_ref: record.suboperation_ref,
@@ -187,6 +194,9 @@ defmodule GroupherServer.EventHub.Persist do
          payload: payload,
          meta: meta
        }}
+    else
+      false -> {:error, :invalid_business_key}
+      {:error, reason} -> {:error, reason}
     end
   end
 end

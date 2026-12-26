@@ -125,9 +125,18 @@ Scenarios 见[Q 与 Search 原生验收](business-scenarios.md#搜索与索引)�
 
 ### S0 · 协议与权限（可先启动）
 
-- [ ] S0.1 按[字段矩阵](../feature/search/roadmap/execution-and-indexing.md#索引字段依赖)登记当前与目标用途、同步动作和排序差异。盘点 GraphQL、调用方选集、任务和配置，逐入口列出资源、可信身份、检索字段、分页和去向。确定 CMS、Accounts、Monitor 根门面的分工，标出禁用操作。无需等待 F 或 Q 完整交付。
+首批见[入口盘点](../feature/search/README.md#s01-入口盘点)及[分页准备](../feature/search/roadmap/query-contract.md#分页与排序)。产品决策 A 已确认。独立分页只依赖 S0.1，完整 Query、Ctx 和预算仍等 03 的 Q1。根深度、叶子计数、值规模和错误形状须先与 03 统一，S3.1～4 再接 Q2 和当前 Stats。S0.3 按声明检查回调，运行期批量发现只缩小资源范围。S0.4 在全部分支通过后选择直接或索引路径，保持可信入口，日志拒绝交 Monitor 审计一次。
+
+07 协同旧刷新及 EventHub 来源的交接，11 负责 B4 同负载对照。联合切换前继续刷新，按来源确认接管、停消费和追平后再退出旧路径。
+
+- [x] S0.1 按[字段矩阵](../feature/search/roadmap/execution-and-indexing.md#索引字段依赖)登记当前与目标用途、同步动作和排序差异。盘点 GraphQL、调用方选集、任务和配置，逐入口列出资源、可信身份、检索字段、分页和去向。确定 CMS、Accounts、Monitor 根门面的分工，标出禁用操作。无需等待 F 或 Q 完整交付。
 - [ ] S0.2 依赖 S0.1、Q1。按[查询合同](../feature/search/roadmap/query-contract.md)实现 Query、Ctx、独立分页与预算。覆盖 JSON 往返、未知版本、匿名 me、空范围、嵌套 NOT、无关键词逐分支限制、超限、外部列表注入。覆盖空或纯空白 contains、prefix 和嵌套 NOT，非法输入不执行检索。
-- [ ] S0.2 按[入口配置表](../feature/search/roadmap/query-contract.md#分页与排序)确定模式、页长、上限与 revision。复用 Pagi.from_input/2，在 Pagi 根门面增加 validate/3 委托。通过 mix lint.context 检查 Search 没有直接调用 Pagi.Params 的行为函数。用 A、B 不同配置覆盖全局省略社区、单选、多选及合法范围收缩，断言均取平台配置。另测列表和 Monitor 各取自己的配置，suggest 不分页。验证无显式配置的索引 Cursor 续页参数，省略 config_revision 通过，传 0 返回 invalid_config_context。
+- [x] S0.2 按[入口配置表](../feature/search/roadmap/query-contract.md#分页与排序)确定模式、页长、上限与 revision。复用 Pagi.from_input/2，在 Pagi 根门面增加 validate/3 委托。通过 mix lint.context 检查 Search 没有直接调用 Pagi.Params 的行为函数。用 A、B 不同配置覆盖全局省略社区、单选、多选及合法范围收缩，断言均取平台配置。另测列表和 Monitor 各取自己的配置，suggest 不分页。验证无显式配置的索引 Cursor 续页参数，省略 config_revision 通过，传 0 返回 invalid_config_context。
+
+本地验收基线 `fbffa5c2c`，独立 test 库，seed 621213。原生 Search、Accounts、社区管理、日志和索引回归 42 项通过，补充 strict Context 根门面后复验 [Search 分页](../../backend/api/test/groupher_server/search/pagination_test.exs) 和 Pagi Params 共 8 项通过。原生回归使用平台和队列替身。A/B 范围收缩使用内存夹具，真实权限发现留给 S0.3，真实游标和授权分页留给 S3.4、S4.1。
+
+从 backend/api 执行 `MIX_ENV=test mix test test/groupher_server/search test/groupher_server/pagi/params_test.exs --seed 621213 --max-cases 1`。单次调用采样仅覆盖 Search.prepare_pagination/2，Repo query Telemetry 记录 0 条 SQL。全局首调、列表、Monitor、索引首屏、续页、拒绝 revision 0 和 suggest 依次耗时 1882、1、0、0、1、2、0 微秒，含首次加载，低于计时分辨率记为 0。未测真实索引或负载。mix lint.context 和基于上述 SHA 的 mix lint.style 通过。
+
 - [ ] S0.3 依赖 S0.2。按[领域回调](../feature/search/roadmap/search-context.md#领域-provider-回调)实现静态注册。用假来源验证重复键和缺函数启动失败，分别验证 Offset、Cursor 返回页，候选列表返回命中，空列表零 SQL。未使用 Search 索引的资源只测声明的输入。对照 A/B/C 社区合法组合，切换身份、禁用模块后重验，记录批量发现 SQL 数。另按[跨社区反例](../feature/search/roadmap/search-context.md#跨社区能力)验证仅 A 启用 Doc 时 A+B 只查 A、B 单查被拒、越权 Log 或非法字段整单拒绝、合法空范围零检索。
 - [ ] S0.4 依赖 S0.3。用假来源验证 run、suggest、capabilities。按[执行规则](../feature/search/roadmap/execution-and-indexing.md)断言有无关键词的调用路径、分组限量、拒绝不支持的排序与 Offset、日志拒绝只审计一次。索引全文分别测试 nil 默认 Cursor、显式 Cursor 成功、显式 Offset 拒绝。领域直接分页按入口默认值及支持的显式模式测试。建议覆盖命中与超时并存、空组、预算耗尽，以及越权分支导致整单拒绝且零检索。按[建议分组](../feature/search/roadmap/query-contract.md#建议分组)断言所有来源超时或耗尽预算仍按序返回错误组，全部无命中只返回空组。验证直接路径透传 nil、索引路径自行分页。禁止出域时检查零外发。
 - [ ] S0.5 仅依赖 S0.1。固定索引夹具，包括完整键、绑定、修订、标题和正文。给出预期命中顺序、同分决胜和删除样本，供 S1 独立运行。

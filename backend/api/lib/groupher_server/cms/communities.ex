@@ -36,7 +36,6 @@ defmodule GroupherServer.CMS.Communities do
   alias CMS.Communities.Categories.Commands.Update, as: UpdateCategoryCommand
   alias CMS.Communities.Subscriptions.Commands.Subscribe, as: SubscribeCommand
   alias CMS.Communities.Subscriptions.Commands.Unsubscribe, as: UnsubscribeCommand
-  alias CMS.Communities.Subscriptions.Setup, as: SubscriptionsSetup
   alias CMS.Communities.Subscribers.Query, as: SubscribersQuery
   alias CMS.Communities.Tags.Query, as: Tags
   alias CMS.Communities.Tags.Stats, as: Stats
@@ -326,23 +325,6 @@ defmodule GroupherServer.CMS.Communities do
           T.domain_res(Community.t())
   def unsubscribe(community, %User{} = user, command_id) do
     UnsubscribeCommand.execute(community, user, command_id)
-  end
-
-  @doc "Runs `subscribe_ifnot` through the public `Communities` boundary."
-  @spec subscribe_ifnot(Community.t(), User.t()) :: T.domain_res(Community.t())
-  def subscribe_ifnot(%Community{} = community, %User{} = user) do
-    SubscriptionsSetup.subscribe_ifnot(community, user)
-  end
-
-  @doc "在互动消费者事务中集合核对已有订阅关系。"
-  def subscribe_many_ifnot(subscriptions) do
-    SubscriptionsSetup.subscribe_many_ifnot(subscriptions)
-  end
-
-  @doc "Runs `subscribe_default_ifnot` through the public `Communities` boundary."
-  @spec subscribe_default_ifnot(User.t()) :: T.domain_res(atom() | Community.t())
-  def subscribe_default_ifnot(%User{} = user) do
-    SubscriptionsSetup.subscribe_default_ifnot(user)
   end
 
   # Count

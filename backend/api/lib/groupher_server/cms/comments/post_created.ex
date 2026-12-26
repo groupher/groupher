@@ -9,8 +9,7 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
 
   import Ecto.Query
   alias GroupherServer.{Analysis, CMS, Jobs, PublicCache, Repo}
-  alias CMS.Gate.Context.Scope.Comment, as: CommentContext
-  alias CMS.Model.{Article, ArticleBinding, ArtimentReview, Comment, Community}
+  alias CMS.Model.{Article, ArticleBinding, ArtimentReview, Community}
   alias CMS.Outbox.Event
   alias CMS.Review.RequestSubmission
 
@@ -141,7 +140,6 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
              event.operation_ref
            ),
          {:ok, _} <- sync_search(data["count_changed"], article_id),
-         {:ok, _} <- subscribe(event),
          {:ok, _} <- record_contribution(data) do
       {:ok, :applied}
     end
@@ -226,28 +224,6 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
 
   defp sync_search(false, _id), do: {:ok, :pass}
   defp sync_search(true, id), do: Jobs.search_index(:sync_article_metrics, :post, id)
-
-  defp subscribe(%Event{data: data, resource_id: article_id}) do
-    community_id = data["community_id"]
-    comment_id = data["comment_id"]
-    actor_id = data["actor_id"]
-    scope = CMS.Gate.scope(Comment, nil, :list, CommentContext.all_public())
-
-    query =
-      from([comment, gate_comment_binding: binding] in scope,
-        where:
-          comment.id == ^comment_id and comment.article_id == ^article_id and
-            comment.author_id == ^actor_id and
-            binding.community_id == ^community_id and
-            as(:gate_comment_lifecycle).state == :visible
-      )
-
-    if Repo.exists?(query) do
-      Jobs.subscribe_community(%Community{id: community_id}, %{id: actor_id})
-    else
-      {:ok, :subscription_not_required}
-    end
-  end
 
   defp purge(%Event{data: %{"comments_revision" => nil}}), do: {:ok, :pass}
 

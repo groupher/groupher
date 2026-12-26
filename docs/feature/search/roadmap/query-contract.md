@@ -8,6 +8,8 @@
 
 每个 source.filter 解码为 [Helper.QueryBuilder](../../../migrations/query-builder.md) 的纯数据树。Search 负责 JSON 版本、资源与动态能力校验、变量绑定、时间锚点和预算。操作符语义以 QueryBuilder 为准，领域 SQL 编译器和外部引擎用同一组反例验证。普通列表可以直接构造内部树，不依赖 Search。
 
+S0.2 与 Q1 对接使用 `Expression.validate(tree, fields, limits)`。根深度为 1，每层逻辑节点下的子树加一，重复叶子分别计数。Search 在去重前检查 in 成员数，按原始 UTF-8 字节核对文本长度。Q1 在内部树复核 max_depth、max_leaves、max_in_values、max_text_bytes。非法表达式映射为 invalid_filter，超限返回 budget_exceeded，匿名 me 单独返回 identity_required。入口总量、来源数、时限及默认值在完整 S0.2 验收时确定。
+
 ## 唯一保存形状
 
 每种资源一个分支。下面的编辑器请求查找 xx 社区的文档、更新日志和活跃成员。membership 为拟议字段，只有 Accounts 实际声明后才能使用。
@@ -97,17 +99,17 @@ ctx 由服务端绑定身份、租户、入口用途、允许范围和预算。�
 
 可信产品入口确定分页配置，communities 只限定检索范围。全局入口省略社区、选一个或多个社区，或授权后只剩一个社区，均按同一入口配置执行。不会合并社区配置，也不生成跨社区 revision。
 
-| 入口                       | 配置来源                                         |
-| -------------------------- | ------------------------------------------------ |
-| 社区列表和社区内结构化筛选 | 对应列表的有效配置                               |
-| 全局、跨社区直接查询       | 平台默认配置，不继承社区列表偏好                 |
-| 索引全文查询（含社区内）   | 固定 Cursor，平台默认页长及上限，无社区 revision |
-| Monitor 日志查询           | Monitor 入口配置                                 |
-| 编辑器、Mention 等 suggest | 分组限量，不使用 Pagi                            |
+| 入口                       | 配置来源                                          |
+| -------------------------- | ------------------------------------------------- |
+| 社区列表和社区内结构化筛选 | 对应列表的有效配置                                |
+| 全局、跨社区直接查询       | 平台默认 Offset，20 条，上限 100，无资源 revision |
+| 索引全文查询（含社区内）   | 固定 Cursor，20 条，上限 100，无资源 revision     |
+| Monitor 日志查询           | Monitor 入口配置，现行列表固定 Cursor 50          |
+| 编辑器、Mention 等 suggest | 分组限量，不使用 Pagi                             |
 
 例如 A 用 Offset、20 条、revision 7，B 用 Cursor、50 条、revision 12。全局全文查询 A+B 和只选 B 都默认按平台页长返回 Cursor。仅修改 B 的列表分页偏好不使全局游标失效，授权范围变化仍须重验。
 
-复用 [Pagi](../../../architecture/pagination.md)。Search.run 拒绝外部列表，按实际路径检查分页模式是否可用。显式模式不替换。区分输入解析与最终校验，避免两次补默认值。
+复用 [Pagi](../../../architecture/pagination.md)。[Search.prepare_pagination/2](../../../../backend/api/lib/groupher_server/search.ex) 接收可信入口和独立分页输入。全局用 :global，全文索引用 :index，列表和日志分别传 {:list, config}、{:monitor, config}。列表无显式配置时传 {:list, nil}。直接路径返回 params 和可选 config，索引路径返回已校验的 Cursor，:suggest 仅接受 nil 并返回 {:ok, :unpaged}。入口选择在范围收缩前完成，授权后仍沿用原入口。Search.run 拒绝外部列表，按实际路径检查分页模式是否可用。显式模式不替换。区分输入解析与最终校验，避免两次补默认值。
 
 ```text
 Search.run -> check shape and supported mode
@@ -118,7 +120,7 @@ Search.run -> check shape and supported mode
 ```
 
 - 领域直接查询保留 nil。显式输入用 [Pagi.from_input/2](../../../../backend/api/lib/groupher_server/pagi.ex) 按入口有效页长解析成 Struct，保留调用方的 config_revision。由领域调用 [Helper.ORM.Pagi.run](../../../../backend/api/lib/helper/orm/pagi.ex) 完成最终校验和默认值填充。平台默认时省略 config，显式资源配置时传入同一有效配置。不能在 Search 提前把 nil 转成带 revision 0 的参数再交给无显式配置的 Pagi。
-- 索引全文查询使用 Pagi.from_input/2，再调用拟新增的 Pagi.validate(params, config, false)。config 取平台配置并将 api 设为 :cursor，false 表示没有显式资源配置。候选确认不再分页。
+- 索引全文查询使用 Pagi.from_input/2，再调用 Pagi.validate(params, config, false)。config 取平台配置并将 api 设为 :cursor，false 表示没有显式资源配置。候选确认不再分页。
 - 遵循[跨 Context 规则](../../../rules/be-context-module-structure.md)，由 GroupherServer.Pagi 根门面委托 [Params.validate/3](../../../../backend/api/lib/groupher_server/pagi/params.ex)。Search 只调用根门面，仍可匹配分页 Struct。
 - 两条路径均遵守 revision 规则。显式分页且无资源配置时不得携带 revision。有配置时显式分页需提供匹配的 revision，过期返回 config_mismatch，缺失或配置上下文错误返回 invalid_config_context。
 - 索引首屏省略 pagi 时，内部填充的 revision 0 不作为客户端续页参数。下一页用首屏返回的游标作为 after，省略 config_revision。显式传入 config_revision: 0 应返回 invalid_config_context。
@@ -133,9 +135,15 @@ Search.run -> check shape and supported mode
 
 ## 排名与统计回读
 
-**产品待确认 A**。建议首版全文按相关性、稳定键排序，不以实时点赞、评论和回复数量影响排名。热门列表用领域 SQL，票数过滤用 QueryBuilder 与当前 Stats。若要求全文按热度排序，先证明全局次序与续页正确性，未支持时明确拒绝，禁止只在当前页重排。决定前保留旧刷新和排名依赖，不阻塞基础实验。
+**产品决策 A，2026-12-26 已确认。** 首版全文按相关性降序、稳定键决胜。点赞、评论和回复数量只用于实时展示及已声明的领域过滤。热门列表走领域 SQL，票数过滤用 QueryBuilder 与当前 Stats。全文热度排序整单拒绝，禁止当前页重排。旧刷新和排名依赖保留至 B4 同负载对照通过且 S4.2、E6.5、E7.3 完成对应索引的联合切换。
 
 CMS 按类型与 Binding 批量确认候选、Gate 及当前版本，按选集批量读取公开统计，保留 StatsPublicationFence。私人状态仅按当前身份从 Fact 读取。按原顺序过滤并有界补取，禁止逐项调用 [ArticleStats](../../../../backend/api/lib/groupher_server/cms/article_stats.ex) 的单资源读取。用 1、10、50、100 条候选和 0%、50%、90% 无效比例，交叉高低选择性、双绑定、前 100 条无效，比较 run 与 suggest 的 SQL 指纹、返回行数、补取批次、连接等待和 p95。按读多写少、写多读少和混合负载核对 B4 净成本，按实际合批交付量核算。
+
+票数条件 `upvotes` 仅用于声明支持的 Article，允许整数 eq、gt、gte、lt、lte。未证明 Comment 票数或混合类型范围时拒绝。CMS 在授权和版本确认后按文章批量读取已发布的 article/upvote/fixed 统计。同一文章的票数可供多个合法绑定复用，结果键和定位仍按绑定区分。
+
+就绪判定沿用 `ArticleStats.search_counts/2`。缺 ReactionStats 时，只有 ArticleStats 存在且无 fence，或 ArticleStats 存在且 fence 正常、latest_revision 为 0，才可表示零票。缺 ArticleStats、repair_required 或正 revision 缺 ReactionStats 时先判未就绪，禁止把缺证当零、NULL 或 false 再经 OR、NOT 命中。run 返回 source_unavailable，suggest 仅该组报错，M1 返回 not_ready 和可复核凭据。直接 SQL 须区分缺证与真实失配，不能丢掉缺证行后声称精确总数。
+
+S3.4 和 S4.1 对照 9、10、11 票的阈值、合法零票和缺证反例。候选 A/B/C/D 分别为 11/9/30/10 票，gte 10 且页长 2 时先交付 A、C，再交付 D。撤权和统计变化后重验并按原序补取。M1 另验正文未变而票数跨阈值，缺少连续性或变化来源时禁止开放订阅。
 
 ## 单资源匹配
 

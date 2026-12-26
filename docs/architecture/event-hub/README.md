@@ -41,14 +41,22 @@ mix test test/groupher_server/event_hub_test.exs
 
 领域在 Repo.transact_result 的事实事务中调用 `EventHub.persist(registry, type, version, payload, meta)`，传递原操作 UUID 和 UTC 秒精度的原发生时间。调用方必须传播错误。重复登记返回首次事实，关键字段、版本或原发生时间冲突时回滚。待派发意图随事件同一行保存。
 
-[合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源接入、WorkItem 与 Progress 另行实施。
+[合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源另行接入。
+
+## 工作和目标进度
+
+[交接入口](../../../backend/api/lib/groupher_server/event_hub/handoff.ex)在单事件事务内校验发布时的预期路由，写入独立工作和目标请求，再保存实际去向。已确认来源重放只读取首次交接凭据。缺失监听器和未知合同隔离，明确登记无监听用途时可记录零去向。
+
+[WorkItems](../../../backend/api/lib/groupher_server/event_hub/work_items.ex)按监听键、事件及子项区分固定工作、已知目标和动态范围。[Progress](../../../backend/api/lib/groupher_server/event_hub/progress.ex)按监听键与规范目标合并请求，领取时捕获确认上限。确认和失败先取得行锁，再校验数据库时钟和领取代次。部分推进保留最早等待，追平才清空。
+
+[E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。当前只提供夹具交接及单项领取，批量调度和领域执行在 E3 验证。
 
 ## 盘点与放行
 
 [清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由及指定门面委派。同文件替换不同调用时分别报告缺失和新增。动态分派、同名调用移位及未登记的别名需人工核对。
 
-当前 Home 会话初始化经 CMS 门面调用订阅 Setup，缺省社区或已有关系时跳过。新增关系时同步更新计数与用户资料。目标合同要求无主动选项时零订阅，保留会话有效性及独立的默认社区导航和访问语义。B2 单列冷会话与预热会话的增量，S2 切换前核对读者和退订限制。
+Home 会话只读取登录状态、用户和委托身份。默认推荐独立查询公开社区，主动订阅与取消遵循读权限。评论及互动均已移除隐式写入。见 [S1.1 切换记录](../../migrations/subs-s1-1.md)。
 
 首批主线为 d311019a4。独立 secondary 的 PostgreSQL 14.23 测试库已迁移 909 条，最新版本 20261221000200。只读索引查询使用 pg_indexes，筛选 cms 下的 outbox、interaction、search 和 member_preview_batch 前缀。应用声明检查及查询只访问内存和构建模块，无业务 SQL。测试命令和实测结果见[实施记录](../../migrations/event-hub.md#首批实施记录)。
 
-B0 仍缺修正计时后的 S2 对照。11 负责复测，07 负责 E0.A 的隐式写入及在途清理。评论路径经 Comments Job，互动通知组直接批量写入。先保留原负载证据，再做第二份对照。E0.B 的外部恢复依据、期限和长期防重须按目标补证。Search 保留文档键、待确认删除和定期对账，等联合切换。E2 另定物理结构。
+B0 已留存原始负载，B2 按同版前后分别核对冷会话、预热及后台交付。生产切换前须确认旧专属任务归零，并保留混合工作重试。E0.B 的外部恢复依据、期限和长期防重须按目标补证。Search 保留文档键、待确认删除和定期对账，等联合切换。E2 另定物理结构。

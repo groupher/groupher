@@ -158,18 +158,18 @@ defmodule GroupherServer.CMS.MentionsMG0Test do
       {:comment, "comment", "123", r3}
     ]
 
-    for {source, kind, ref, instance} <- facts do
+    for {source, occurrence_type, ref, instance} <- facts do
       notice = %{
         recipient_id: 2,
-        scope_kind: "binding",
+        scope_type: "binding",
         scope_ref: 17,
-        occurrence_kind: kind,
+        occurrence_type: occurrence_type,
         occurrence_ref: ref
       }
 
-      reason = %{kind: "mention", instance_ref: instance}
-      scope = "#{notice.scope_kind}/#{notice.scope_ref}"
-      occurrence = "#{notice.occurrence_kind}/#{notice.occurrence_ref}"
+      reason = %{type: "mention", instance_ref: instance}
+      scope = "#{notice.scope_type}/#{notice.scope_ref}"
+      occurrence = "#{notice.occurrence_type}/#{notice.occurrence_ref}"
 
       evidence = %{
         @comment
@@ -182,7 +182,7 @@ defmodule GroupherServer.CMS.MentionsMG0Test do
       assert {:ok, {{2, "binding/17", ^occurrence}, {:mention, ^instance}}} =
                Attribution.mention_identity(evidence)
 
-      assert String.split(occurrence, "/", parts: 2) == [kind, ref]
+      assert String.split(occurrence, "/", parts: 2) == [occurrence_type, ref]
       assert String.split(scope, "/", parts: 2) == ["binding", "17"]
       refute occurrence == reason.instance_ref
     end
