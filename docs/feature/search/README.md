@@ -2,7 +2,7 @@
 
 > 状态：current
 
-现行入口由 CMS、Accounts 和 Monitor 各自提供。[顶层 Search](../../../backend/api/lib/groupher_server/search.ex) 提供内部分页准备。S0.2～4 的查询、注册与执行在独立夹具中验证，生产接入见[顶层 Search 与产品入口](roadmap/search-context.md)和[跨模块任务与验收](../../migrations/frontdesk-project-search.md)。
+现行入口由 CMS、Accounts 和 Monitor 各自提供。[顶层 Search](../../../backend/api/lib/groupher_server/search.ex) 提供查询、注册、执行和分页准备。S3 在独立测试入口验证真实用户、社区、日志与结构化内容检索。当前授权和接管边界见[顶层 Search 与产品入口](roadmap/search-context.md)和[跨模块任务与验收](../../migrations/frontdesk-project-search.md)。
 
 GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex) 调用 `CMS.search_communities` 或 `CMS.search_artiments`，内容搜索接收 query 与分页参数。修改结果时核对 [GraphQL 查询测试](../../../backend/api/test/groupher_server_web/query/cms/search_test.exs)，修改索引更新时核对 [Outbox 测试](../../../backend/api/test/groupher_server/cms/search_artiments/outbox_test.exs)。
 

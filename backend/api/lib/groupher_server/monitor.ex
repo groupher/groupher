@@ -9,6 +9,18 @@ defmodule GroupherServer.Monitor do
 
   alias __MODULE__.Logs
 
+  @doc "声明只在 Monitor 入口可用的日志检索。"
+  defdelegate search_resources(), to: Logs.Search
+
+  @doc "按当前 Passport 事实发现日志字段。"
+  defdelegate search_capabilities(ctx), to: Logs.Search
+
+  @doc "执行日志游标查询并记录读取审计。"
+  defdelegate search(query, ctx, pagi), to: Logs.Search
+
+  @doc "记录检索计划拒绝。"
+  defdelegate audit_denied(ctx, reason), to: Logs.Search
+
   @doc "保存一条日志事件。相同事件标识重投时返回原记录。"
   defdelegate record_log(attrs), to: Logs, as: :record
 

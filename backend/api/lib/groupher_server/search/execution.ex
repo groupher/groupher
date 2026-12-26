@@ -7,7 +7,7 @@ defmodule GroupherServer.Search.Execution do
 
   alias GroupherServer.{Pagi, Search}
   alias Pagi.Params
-  alias Search.{Ctx, Index, Pagination, Plan, Query, Registry}
+  alias Search.{Ctx, Direct, Index, Pagination, Plan, Query, Registry}
   alias Helper.ORM.Pagi.{Config, Page}
 
   @doc "返回当前身份可使用的资源及逐社区能力。"
@@ -24,6 +24,7 @@ defmodule GroupherServer.Search.Execution do
     with {:ok, query} <- Query.decode(input),
          {:ok, [plan]} <- Plan.build(query, ctx, :run),
          {:ok, page} <- prepare(plan, ctx, pagi),
+         {:ok, ctx} <- Direct.anchor(plan, ctx, page.params),
          {:ok, ctx} <- ready(ctx) do
       case execute(plan, ctx, page) do
         {:ok, _} = result -> checked(result, ctx)

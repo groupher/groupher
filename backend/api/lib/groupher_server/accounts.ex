@@ -11,6 +11,18 @@ defmodule GroupherServer.Accounts do
 
   alias __MODULE__.Query
 
+  @doc "声明公开身份检索能力。"
+  defdelegate search_resources(), to: __MODULE__.Search.Directory
+
+  @doc "按可信用途发现可访问的用户字段。"
+  defdelegate search_capabilities(ctx), to: __MODULE__.Search.Directory
+
+  @doc "执行用户目录分页。"
+  defdelegate search(query, ctx, pagi), to: __MODULE__.Search.Directory
+
+  @doc "按已授权范围返回用户建议。"
+  defdelegate suggest(query, ctx), to: __MODULE__.Search.Directory
+
   @doc "Checks the digest and validity of an API credential."
   defdelegate verify_api_credential(raw_token), to: __MODULE__.Credentials, as: :verify_api
 

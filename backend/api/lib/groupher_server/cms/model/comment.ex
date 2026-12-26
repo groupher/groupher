@@ -57,8 +57,13 @@ defmodule GroupherServer.CMS.Model.Comment do
 
   @flop_options [
     filterable: [],
-    sortable: [:inserted_at, :id],
-    pagination_types: [:page, :first]
+    sortable: [:inserted_at, :id, :binding_id],
+    pagination_types: [:page, :first],
+    adapter_opts: [
+      join_fields: [
+        binding_id: [binding: :gate_comment_binding, field: :id, ecto_type: :integer]
+      ]
+    ]
   ]
 
   @delete_hint "this comment is deleted"
