@@ -40,7 +40,16 @@ defmodule GroupherServer.EventHub.DSL do
     validate!(
       Keyword.keyword?(options) and
         Keyword.keys(options) --
-          [:required, :optional, :version, :identity, :compare, :validator, :require_suboperation] ==
+          [
+            :required,
+            :optional,
+            :version,
+            :identity,
+            :compare,
+            :validator,
+            :require_suboperation,
+            :retention
+          ] ==
           [],
       "invalid event options"
     )
@@ -67,7 +76,13 @@ defmodule GroupherServer.EventHub.DSL do
   end
 
   defp persistence!(options, required, fields) do
-    case Keyword.take(options, [:identity, :compare, :validator, :require_suboperation]) do
+    case Keyword.take(options, [
+           :identity,
+           :compare,
+           :validator,
+           :require_suboperation,
+           :retention
+         ]) do
       [] ->
         nil
 
@@ -76,6 +91,8 @@ defmodule GroupherServer.EventHub.DSL do
         compare = policy[:compare]
         validator = policy[:validator]
         require_suboperation = Keyword.get(policy, :require_suboperation, false)
+        retention = Keyword.get(policy, :retention, :retain)
+        validate!(retention in [:retain, :managed], "invalid retention policy")
 
         validate!(
           is_list(identity) and identity != [] and is_list(compare),
@@ -99,7 +116,8 @@ defmodule GroupherServer.EventHub.DSL do
           identity: identity,
           compare: compare,
           validator: validator,
-          require_suboperation: require_suboperation
+          require_suboperation: require_suboperation,
+          retention: retention
         }
     end
   end

@@ -10,7 +10,7 @@
 
 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex)的静态装配含模块、执行责任、无监听用途及已知派生边。应用启动校验静态装配。检查命令和原生测试另按应用模块清单核对漏登。调用方可复用一次装配结果，通过 event/3 和 listener/2 查询原子或字符串名称。未知名称、未知版本和缺失执行责任均失败。派生报告列出参与环路的边，领域负责无变化时停止。
 
-在 backend/api 运行以下命令。CLI 只加载当前构建，实例为当前节点名，构建标识由应用版本和装配模块摘要组成。用 --instance 和 --build 核对预期身份，--event 和 --listener 筛选当前路由。CLI 只显示声明与字段名。历史交接证据待 E4。
+在 backend/api 运行以下命令。CLI 只加载当前构建，实例为当前节点名，构建标识由应用版本和装配模块摘要组成。用 --instance 和 --build 核对预期身份，--event 和 --listener 筛选当前路由。CLI 只显示声明与字段名。历史交接证据用 Query.inspect_event/2 查询。
 
 ```sh
 MIX_ENV=test mix event_hub.check
@@ -33,7 +33,7 @@ mix test test/groupher_server/event_hub_test.exs
 
 [Payload](../../../backend/api/lib/groupher_server/event_hub/payload.ex)从已解码 JSON 对象恢复声明键，校验版本、必填、额外字段和标量范围。当前支持 UTF-8 字符串、64 位整数和布尔值。领域验证器须明确返回 true，并负责类型、长度及枚举。互动夹具的 256 字节上限只用于样例。复合字段另按领域合同评审。
 
-[Listener](../../../backend/api/lib/groupher_server/event_hub/listener.ex)以 handle/2 或 handle_batch/1 推导单条或批量。只有 merge_key/1 才使用 Progress。目标键由类型及 1 至 8 个有序维度组成，维度为正整数或最长 128 字节的非空字符串。这是首批选定的规范，接入前须核对真实键。单项成功返回 completed 或 covered 代次，失败分 retry 与 failed。批次逐项回报身份、领取代次和结果，整批错误须回滚。E3 负责覆盖检查和确认，E4 负责恢复。interaction 预留给专用事务。
+[Listener](../../../backend/api/lib/groupher_server/event_hub/listener.ex)以 handle/2 或 handle_batch/1 推导单条或批量。只有 merge_key/1 才使用 Progress。目标键由类型及 1 至 8 个有序维度组成，维度为正整数或最长 128 字节的非空字符串。这是首批选定的规范，接入前须核对真实键。单项成功返回 completed 或 covered 代次，失败分 retry 与 failed。批次逐项回报身份、领取代次和结果，整批错误须回滚。E3 负责覆盖检查和确认，恢复见下文。interaction 预留给专用事务。
 
 ## 事务内登记
 
@@ -76,6 +76,14 @@ mix test test/groupher_server/event_hub_test.exs
 声明 grouped 的批量监听器采用单组短事务，锁定、执行和确认同事务。整组失败回滚后另开事务校验原代次再补记。其他普通角色沿用跨事务租约。启用 event_hub_signals 时，已提交执行组通过 `[:groupher_server, :event_hub, :execute]` 报告完成、推进、追平、延期及隔离，不携带来源或用户身份。
 
 [集合回归](../../../backend/api/test/groupher_server/event_hub_queue_test.exs)核对双 Worker 无重复领取、过期接管、回滚后迟到失败、热点和冷目标、领取至 10 后追加至 12。100 项处理含 97 成功、2 延期、1 隔离，后续仅两项可重领。该 Job 夹具执行 7 条业务 SQL，含锁定候选、批量领取、锁定工作、核对有效租约、读取来源、批量确认及最后空扫。测试模拟执行中租约失效，业务写入随确认回滚。见[独占成本对照](../../migrations/evidence/event-hub-e3-cost.md)，实际任务恢复另验。
+
+## 恢复、保留与只读状态
+
+[恢复入口](../../../backend/api/lib/groupher_server/event_hub/recovery.ex)锁定目标，重验发起权限和失败代次，审计、重置与唤醒在同一事务中提交。操作 UUID 和工作类型、工作 ID、失败代次分别唯一。外部未知结果、永久拒绝和未到期等待维持原状态。
+
+[保留入口](../../../backend/api/lib/groupher_server/event_hub/retention.ex)只处理显式候选，每批最多 20 项。重查实际交接、工作状态、覆盖、历史依赖、审计和期限。独立重建须由领域证明目标与恢复依据完整，历史依赖保留至覆盖确认。默认 retention: :retain，只有发布时声明 :managed 的来源才可清理。清理事务同时写入退役凭据，保留事件 ID、类型、业务键 SHA-256 摘要和登记时间。首次插入后在同一事务检查退役凭据，命中立即回滚。即使装配改为 :retain 也执行检查。摘要仅用于稳定身份，低熵键仍可枚举，须按受限资料管理。
+
+[只读查询](../../../backend/api/lib/groupher_server/event_hub/query.ex)按工作单位提供有界状态，单来源检查使用实际交接证据核对覆盖。已退役返回 retired，缺证据返回 unknown。生产通过 :groupher_server 的 :event_hub_authority 装配受信模块，提供 authorize/3、recoverable/2、admit/3、retention/1、dependency/3。须核实角色及资源范围，拒绝无法证明的请求。当前只有测试 owner，缺失或装配不完整时拒绝管理操作与 :managed 新写入。CLI 支持 `mix event_hub.status --listener notices --failed`，无授权返回 unauthorized。详见[恢复与回档记录](../../migrations/evidence/event-hub-e4-recovery.md)。
 
 ## 盘点与放行
 

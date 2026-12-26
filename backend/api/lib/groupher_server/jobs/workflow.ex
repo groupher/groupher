@@ -28,6 +28,20 @@ defmodule GroupherServer.Jobs.Workflow do
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
   @doc """
+  登记有界普通工作补扫，返回入队结果供事务所有者检查。
+
+  ## Examples
+
+      Jobs.Workflow.event_hub_wake(operation_ref)
+  """
+  def event_hub_wake(operation_ref) do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(Jobs.EventHubWake.new(%{operation_ref: operation_ref}))
+    end
+  end
+
+  @doc """
   按固定队列唤醒互动消费者。
 
   ## Examples

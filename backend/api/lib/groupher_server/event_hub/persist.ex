@@ -17,7 +17,8 @@ defmodule GroupherServer.EventHub.Persist do
          {:ok, policy} <- policy(contract),
          {:ok, meta} <- validate_meta(meta, policy),
          {:ok, data} <- encode(contract, payload),
-         {:ok, key} <- business_key(policy, payload) do
+         {:ok, key} <- business_key(policy, payload),
+         {:ok, :current} <- EventHub.Retention.admit(contract, key, meta) do
       insert(contract, key, data, meta, routes)
     else
       false -> {:error, :transaction_required}
@@ -141,6 +142,8 @@ defmodule GroupherServer.EventHub.Persist do
            returning: true
          ) do
       {1, [record]} ->
+        if EventHub.Retention.retired?(attrs.type, key), do: Repo.rollback(:expired_fact)
+
         with {:ok, event} <- runtime_event(contract, record) do
           EventHub.Publication.inserted()
           {:ok, event}
@@ -154,7 +157,11 @@ defmodule GroupherServer.EventHub.Persist do
   defp existing(contract, attrs) do
     case Repo.get_by(Model.Event, type: attrs.type, business_key: attrs.business_key) do
       nil ->
-        {:error, :event_unavailable}
+        if EventHub.Retention.retired?(attrs.type, attrs.business_key) do
+          {:error, :expired_fact}
+        else
+          {:error, :event_unavailable}
+        end
 
       record ->
         fields =
