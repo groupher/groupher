@@ -210,7 +210,7 @@ if (import.meta.main) {
         files: values.file,
         full: values.full || (positionals.length === 0 && values.file.length === 0),
       })
-  runPlan(plan, values)
+  await runPlan(plan, values)
 }
 
 /** 默认保留已有执行器，只有选中 System 键时才追加系统检查。 */
@@ -225,7 +225,7 @@ export function enabledChecks(plan, values) {
 }
 
 /** 核验工作区并执行固定计划，返回本次产物目录。 */
-export function runPlan(plan, values, systemUnits) {
+export async function runPlan(plan, values, systemUnits) {
   verifyPlan(plan)
   if (!['baseline', 'candidate'].includes(values.side)) throw new Error('未知测量端')
   const commit = plan[values.side]
@@ -259,7 +259,7 @@ export function runPlan(plan, values, systemUnits) {
     const start = performance.now()
     let result
     try {
-      if (check === 'system') result = run(plan, directory, systemUnits)
+      if (check === 'system') result = await run(plan, directory, systemUnits)
       else if (['bundle', 'load'].includes(check)) result = run(plan, directory, values.side)
       else result = run(plan, directory, values['full-e2e'], values.list)
       verifyWorkspace()

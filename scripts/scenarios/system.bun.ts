@@ -2,7 +2,8 @@ import { test } from 'bun:test'
 import { renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const { key, source, steps } = JSON.parse(process.env.SCENARIO_UNIT!)
+const unit = JSON.parse(process.env.SCENARIO_UNIT!)
+const { key, source, steps } = unit
 const { run } = await import(resolve(source))
 
 test(key, async () => {
@@ -51,7 +52,14 @@ test(key, async () => {
 
   let status = 'failed'
   try {
-    await run(step)
+    if (process.env.SCENARIO_SEED_RUN && (await Bun.stdin.text()) !== 'start')
+      throw new Error('System 监督方未确认启动')
+    if (unit.environment === 'local') {
+      const { runLocalCase } = await import('../../scenarios/support/environment/runner.ts')
+      await runLocalCase(unit, step, run)
+    } else {
+      await run(step)
+    }
     if (
       invalid ||
       results.length !== steps.length ||

@@ -36,6 +36,18 @@
 
 [Runner 自测](../scripts/scenarios/system.test.mjs)使用独立夹具验证发现、去重、执行与汇总。[CI](../.github/workflows/scenario-performance.yml)上传 `bs1-contract-fixture` 的计划、分片和摘要。夹具只证明工具合同。真实服务、隔离会话和业务回读按 BS2、BS3 接入。
 
+## BS2 本地受管执行
+
+默认用例只接收 `step`，离线执行，不读取 Hub、不准备 Seed。需要真实服务时在用例模块声明 `export const environment = 'local'`，另以 `export const seedUsers = ['member', 'reader']` 登记额外身份。已有 owner、editor、limited 由 Seed 创建，guest 使用独立匿名会话。声明随执行键冻结到计划中，发现阶段只加载声明。
+
+受管用例的 `run(step, context)` 使用 [本地执行入口](support/environment/runner.ts)提供的 `context.community`、`await context.actor(alias)` 和 `await context.publishPost(key, title, markdown)`。后者只准备已发布 Post，返回文章与快照引用。业务动作和断言由领域用例经 `actor.graphql(query, variables)` 发往当前 Community 的同源 `/graphql`。每个身份独立保存 Cookie，先用正式 CurrentUser 探针核对账号。错误只报告安全类别，禁止输出令牌、正文或原始响应。
+
+开始前通过 `pnpm devhub doctor --service community --json` 核对当前 checkout、full 实例、专属 dev 库、迁移与服务。使用受管 Phoenix、Auth 和 Community，产品入口只接受当前环境的规范 HTTPS。Runner 不启动服务。未就绪、错环境或存在未结记录时阻塞。CI 的隔离 job 另行接入，本地模式拒绝 CI。输出目录使用当前 checkout 的 `.playwright/scenarios/` 下的新目录。
+
+每次执行在 [监督进程](support/environment/supervise.ts)中分配独立 Seed run，启动 Bun 前先在 `.tmp/scenario-recovery/` 登记归属。该目录只供本机回收，排除在上传目录外。父进程核对进程组退出后，按原身份清单重新列出账号，预览并核对本轮社区、阻塞项与未确认文章，再执行清理。报告须具备 `environment`、`seedRun`、`instanceId` 及 `cleanup: "cleaned"` 才能通过。
+
+失败、超时、强杀或清理未确认时保留记录。外层用 `pnpm scenario:recover --plan <原计划路径> --key <执行键> --run <Seed run>` 重新核验同一环境及旧进程终止证据后才可回收。单个 checkout 同时只准入一个受管执行，子进程须等待监督方登记进程组后才可准备数据。禁止按前缀清理、自动重发或删记录绕过核验。归属不明或 pending 时保留现场，由操作员核对。原生工具测试和受管业务验收分开记录。
+
 ## 现有断言和前提
 
 下面按数据来源归纳断言范围。完整映射由命令生成。已覆盖仅指有对应断言，部分覆盖表示还缺目标事实，未覆盖限于这组全栈用例。

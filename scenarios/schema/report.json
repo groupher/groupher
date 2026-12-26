@@ -67,6 +67,11 @@
     }
   },
   "properties": {
+    "environment": { "const": "local" },
+    "seedRun": { "type": "string", "pattern": "^sys-[a-f0-9]{32}$" },
+    "instanceId": { "type": "string", "minLength": 1 },
+    "cleanup": { "enum": ["cleaned", "pending"] },
+    "blocked": { "type": "boolean" },
     "shard": { "type": "string", "minLength": 1 },
     "source": { "type": "string", "minLength": 1 },
     "revision": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
