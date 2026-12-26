@@ -24,7 +24,7 @@ be00 的 Dev Hub secondary 测试库，开始前 cms.communities_subscribers 为
 在已迁移的独立测试库执行，工作目录 backend/api。原生两项通过，连同 Home 会话与主动重放共五项通过，seed 8。
 
 ```bash
-MIX_ENV=test mix test --seed 8 test/groupher_server/cms/communities/subscribe/subs_s0_test.exs test/groupher_server_web/query/accounts/account_test.exs:228 test/groupher_server_web/mutation/cms/community_subscription_test.exs
+MIX_ENV=test mix test --seed 8 test/groupher_server/cms/communities/subscribe/subs_s0_test.exs test/groupher_server_web/query/accounts/account_test.exs:229 test/groupher_server_web/mutation/cms/community_subscription_test.exs
 ```
 
 ## S0.3 首批选项与权限

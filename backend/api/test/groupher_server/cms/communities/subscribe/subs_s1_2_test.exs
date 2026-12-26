@@ -16,11 +16,12 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
   @rule %{
     community: :x,
     recipient: :bob,
-    relation: :s1,
+    subscription_id: :s1,
     condition: :c1,
     period: :a1,
     start: 1,
     channels: %{inbox: {:i1, 1}, email: {:e1, 1}},
+    frequency: :instant,
     authorization: :public
   }
 
@@ -47,7 +48,8 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
     with true <- rule.community == occurrence.community,
          true <- occurrence.scope_type == :binding,
          true <- is_integer(occurrence.scope_ref) and occurrence.scope_ref > 0,
-         true <- current_scope == Map.take(occurrence, @scope_fields),
+         true <- is_map(current_scope) and Map.get(current_scope, :visible, true),
+         true <- Map.take(current_scope, @scope_fields) == Map.take(occurrence, @scope_fields),
          true <- rule.period != nil and rule.start <= occurrence.boundary,
          true <- rule.authorization != :unknown,
          true <- rule.authorization == occurrence.authorization,
@@ -61,7 +63,7 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
   defp notice(occurrence, rule, mention, current_scope) do
     reasons =
       if qualifies?(rule, occurrence, :inbox, current_scope) do
-        [{:subscription, rule.relation, rule.condition}]
+        [{:subscription, rule.subscription_id, rule.condition}]
       else
         []
       end
@@ -127,7 +129,7 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
   test "暂停、恢复、重订和改选不借新代次补旧事实" do
     paused = %{@rule | period: nil}
     resumed = %{@rule | period: :a2, start: 3}
-    restarted = %{resumed | relation: :s2, condition: :c2, start: 4}
+    restarted = %{resumed | subscription_id: :s2, condition: :c2, start: 4}
     reselected = %{resumed | condition: :c3, start: 5}
     refute qualifies?(paused, occurrence(1), :inbox, @scope)
 
@@ -142,7 +144,19 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
     assert qualifies?(reselected, occurrence(5), :inbox, @scope)
   end
 
-  test "邮件关开与站内独立，频率变化保留原代次" do
+  defp email_schedule(rule, occurrence, current_scope) do
+    if qualifies?(rule, occurrence, :email, current_scope) do
+      {generation, _start} = rule.channels.email
+
+      key =
+        {rule.subscription_id, rule.condition, occurrence.scope_type, occurrence.scope_ref,
+         occurrence.occurrence_type, occurrence.occurrence_ref}
+
+      %{key: key, generation: generation, frequency: rule.frequency}
+    end
+  end
+
+  test "邮件关开与站内独立，改频只重排同一原资格" do
     old = occurrence(1)
     closed = %{@rule | channels: %{inbox: {:i1, 1}}}
     reopened = %{closed | channels: %{inbox: {:i1, 1}, email: {:e2, 3}}}
@@ -150,7 +164,14 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
     refute qualifies?(reopened, old, :email, @scope)
     assert qualifies?(reopened, old, :inbox, @scope)
     assert qualifies?(reopened, occurrence(3), :email, @scope)
-    assert qualifies?(Map.put(@rule, :frequency, :weekly), old, :email, @scope)
+    instant = email_schedule(@rule, old, @scope)
+    assert %{frequency: :instant, generation: :e1} = instant
+    weekly = email_schedule(%{@rule | frequency: :weekly}, old, @scope)
+    assert weekly == %{instant | frequency: :weekly}
+    refute email_schedule(%{reopened | frequency: :weekly}, old, @scope)
+
+    assert %{frequency: :weekly, generation: :e2} =
+             email_schedule(%{reopened | frequency: :weekly}, occurrence(3), @scope)
   end
 
   test "私有实例退出再加入不承接旧资格，缺证不放行" do
@@ -190,31 +211,78 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
     assert MapSet.delete(MapSet.new([old_key, new_key]), old_key) == MapSet.new([new_key])
   end
 
-  test "原实例关闭只终止其影响键；合并沿用目标，隐藏恢复不换实例" do
-    source = occurrence(1, %{scope_ref: 101})
+  test "合并终止源资格，目标隐藏后恢复沿用原命中" do
+    source = occurrence(1)
     target = occurrence(1, %{scope_ref: 102, community: :y, occurrence_ref: :p2})
-    key = fn fact -> {fact.community, fact.scope_ref, fact.target_ref} end
-    previous = MapSet.new([key.(source), key.(target)])
-    merged = MapSet.delete(previous, key.(source))
-    assert merged == MapSet.new([key.(target)])
-    hidden = Map.put(target, :visible, false)
-    restored = %{hidden | visible: true}
-    assert key.(restored) == key.(target)
-    assert restored.occurrence_ref == target.occurrence_ref
-    reattached = %{target | scope_ref: 103}
-    refute MapSet.member?(merged, key.(reattached))
+    target_scope = %{@scope | community: :y, scope_ref: 102}
+    target_rule = %{@rule | community: :y, subscription_id: :s2, condition: :c2}
+    assert qualifies?(@rule, source, :inbox, @scope)
+    assert {:matched, history} = claim_topic(%{}, target_rule, target, target_scope)
+
+    # 合并后只有目标实例仍有效，源和目标的原依据独立。
+    refute qualifies?(@rule, source, :inbox, target_scope)
+    assert {:ineligible, ^history} = claim_topic(history, @rule, source, target_scope)
+    assert qualifies?(target_rule, target, :inbox, target_scope)
+    hidden = Map.put(target_scope, :visible, false)
+    refute qualifies?(target_rule, target, :inbox, hidden)
+    assert {:suspended, ^history} = claim_topic(history, target_rule, target, hidden)
+
+    restored = Map.put(hidden, :visible, true)
+    assert qualifies?(target_rule, target, :inbox, restored)
+    assert {:duplicate, ^history} = claim_topic(history, target_rule, target, restored)
+    assert Map.values(history) == [:p2]
+
+    assert {:ineligible, ^history} =
+             claim_topic(history, target_rule, target, %{target_scope | scope_ref: 103})
   end
 
-  defp claim_topic(matches, rule, occurrence, current_scope) do
+  # 编辑须先核对前序归属。仅当来源已证明编辑本身首次有效时才取该编辑。
+  defp claim_topic(matches, rule, occurrence, current_scope, evidence \\ :unknown) do
     key =
       {rule.condition, occurrence.scope_type, occurrence.scope_ref, occurrence.target_type,
        occurrence.target_ref}
 
+    trigger = first_trigger(occurrence, evidence)
+
     cond do
-      not qualifies?(rule, occurrence, :inbox, current_scope) -> {:ineligible, matches}
-      Map.has_key?(matches, key) -> {:duplicate, matches}
-      true -> {:matched, Map.put(matches, key, occurrence.occurrence_ref)}
+      current_scope == Map.put(Map.take(occurrence, @scope_fields), :visible, false) ->
+        {:suspended, matches}
+
+      not qualifies?(rule, occurrence, :inbox, current_scope) ->
+        {:ineligible, matches}
+
+      Map.has_key?(matches, key) ->
+        {:duplicate, matches}
+
+      trigger == :pending ->
+        {:pending, matches}
+
+      qualifies?(rule, trigger, :inbox, current_scope) ->
+        {:matched, Map.put(matches, key, trigger.occurrence_ref)}
+
+      true ->
+        {:ineligible, matches}
     end
+  end
+
+  defp first_trigger(_occurrence, {:equivalent, prior}), do: prior
+  defp first_trigger(occurrence, :first_eligible), do: occurrence
+  defp first_trigger(%{occurrence_type: :publication} = occurrence, :unknown), do: occurrence
+  defp first_trigger(_, _), do: :pending
+
+  test "编辑先到时缺证待查，已证等价归原发生，首次有效编辑可独立认领" do
+    first = occurrence(1)
+    edit = occurrence(3, %{occurrence_type: :edit, occurrence_ref: :edit_2})
+    assert {:pending, %{}} = claim_topic(%{}, @rule, edit, @scope)
+    assert {:matched, history} = claim_topic(%{}, @rule, edit, @scope, {:equivalent, first})
+    assert Map.values(history) == [:p1]
+    assert {:duplicate, ^history} = claim_topic(history, @rule, first, @scope)
+
+    later_rule = %{@rule | start: 2}
+    assert {:ineligible, %{}} = claim_topic(%{}, later_rule, first, @scope)
+    assert {:ineligible, %{}} = claim_topic(%{}, later_rule, edit, @scope, {:equivalent, first})
+    assert {:matched, edited} = claim_topic(%{}, later_rule, edit, @scope, :first_eligible)
+    assert Map.values(edited) == [:edit_2]
   end
 
   test "暂停恢复保留话题首次命中，重建条件才允许重新认领" do
@@ -238,7 +306,7 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostBoundaryModelTest do
     rebuilt = %{resumed | condition: :c2, period: :a3, start: 4}
     assert {:ineligible, ^both} = claim_topic(both, rebuilt, edit, @scope)
     next_edit = %{edit | occurrence_ref: :edit_3, boundary: 4}
-    assert {:matched, updated} = claim_topic(both, rebuilt, next_edit, @scope)
+    assert {:matched, updated} = claim_topic(both, rebuilt, next_edit, @scope, :first_eligible)
     assert map_size(updated) == 3
     assert {:duplicate, ^updated} = claim_topic(updated, rebuilt, next_edit, @scope)
   end
