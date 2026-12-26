@@ -12,7 +12,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   alias EventHub.{Runner, WorkItems}
   alias Performance.SqlCapture
   alias ReviewBot.Model.ReviewBotConfig
-  alias Subs.Model.Match
+  alias Subs.Model.{Match, RuleDomain}
   alias Subs.Persist.Matches
   alias Test.Subs.MatchRegistry
 
@@ -224,12 +224,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   end
 
   test "解除审核才登记原选版的 P1、真实提及与来源；回滚和恢复不重复登记", f do
-    assert {:ok, %{community: config}} = ReviewBot.configs_for_target(f.community.id, :article)
-
-    config
-    |> ReviewBotConfig.changeset(%{review_mode: :ai_first, version: config.version + 1})
-    |> Repo.update!()
-
+    require_review(f.community)
     command = Ecto.UUID.generate()
 
     {published, held_sql} =
@@ -383,6 +378,144 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
              )
   end
 
+  test "审核中镜像和草稿编辑不替换原连续范围及选版", f do
+    require_review(f.community)
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(f.community, :post, f.attrs, f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    article = Repo.get!(CMS.Model.Article, post.id)
+    public = Repo.get!(CMS.Model.ArticlePublic, post.id)
+    pending = Repo.get!(CMS.Articles.PostPublications.Pending, post.id)
+    destination = community_without_domain(f.author)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               destination,
+               post.id,
+               [],
+               f.author,
+               f.community,
+               Ecto.UUID.generate()
+             )
+
+    work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: post.id, scope_type: :default)
+
+    assert {:ok, _} =
+             CMS.Articles.save_working_copy(
+               article,
+               f.community,
+               work.id,
+               %{title: "Draft edited during review"},
+               work.revision,
+               f.author,
+               Ecto.UUID.generate()
+             )
+
+    assert Repo.get!(CMS.Model.ArticlePublic, post.id).snapshot_id == public.snapshot_id
+    assert {:ok, _} = clear_initial_review(f.community, post.id)
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    assert fact.scope_ref == pending.scope_ref
+    assert fact.community_id == f.community.id
+    assert fact.selection_ref == public.snapshot_id
+    assert fact.rule_boundary == f.rule.boundary
+  end
+
+  test "审核中进入回收站不发布，永久删除清理原凭据", f do
+    require_review(f.community)
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(f.community, :post, f.attrs, f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    article = Repo.get!(CMS.Model.Article, post.id)
+    pending = Repo.get!(CMS.Articles.PostPublications.Pending, post.id)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    assert Repo.reload!(pending) == pending
+    refute Repo.get_by(PostPublication, target_ref: post.id)
+
+    assert {:ok, %{done: true}} = CMS.Articles.permanently_delete_trashed(item.hash_id, f.author)
+    refute Repo.get(CMS.Model.Article, post.id)
+    refute Repo.get(CMS.Articles.PostPublications.Pending, post.id)
+    refute Repo.get_by(PostPublication, target_ref: post.id)
+  end
+
+  test "审核中重新选版不补发原选版或替代选版的 P1", f do
+    require_review(f.community)
+
+    assert {:ok, %{article: article, public: original}} =
+             CMS.Articles.create_and_publish_article(f.community, :post, f.attrs, f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    work =
+      Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               f.community,
+               work.id,
+               %{title: "New selection during review"},
+               work.revision,
+               f.author,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
+               :last_publish_time,
+               f.author,
+               minutes: -CMS.Gate.RateLimit.Publish.Config.publish_throttle().interval_minutes
+             )
+
+    assert {:ok, %{public: replacement}} =
+             CMS.Articles.publish_article(
+               article,
+               f.community,
+               %{working_copy_id: saved.id, revision: saved.revision},
+               original.snapshot_id,
+               f.author,
+               Ecto.UUID.generate()
+             )
+
+    refute replacement.snapshot_id == original.snapshot_id
+    assert {:ok, _} = clear_initial_review(f.community, article.id)
+    refute Repo.get(CMS.Articles.PostPublications.Pending, article.id)
+    refute Repo.get_by(PostPublication, target_ref: article.id)
+  end
+
+  defp require_review(community) do
+    assert {:ok, %{community: config}} = ReviewBot.configs_for_target(community.id, :article)
+
+    config
+    |> ReviewBotConfig.changeset(%{review_mode: :ai_first, version: config.version + 1})
+    |> Repo.update!()
+  end
+
+  defp clear_initial_review(community, article_id) do
+    hold =
+      Repo.one!(
+        from(block in CMS.Model.ArticleReviewBlock,
+          where:
+            block.article_id == ^article_id and block.community_id == ^community.id and
+              block.type == :ai_review_hold and is_nil(block.resolved_at),
+          order_by: [desc: block.id],
+          limit: 1
+        )
+      )
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               CMS.Review.Requests.claim_in_transaction(hold.artiment_review_id)
+             end)
+
+    CMS.Review.apply_result_internal(hold.artiment_review_id, %{"status" => "clear"})
+  end
+
   test "三页首发扫描可接管失联领取，原条件去重，暂停恢复和重订不会追认", f do
     readers = for _ <- 1..12, do: choose_reader(f)
     {paused_reader, paused_rule} = Enum.at(readers, 4)
@@ -499,6 +632,73 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert {:ok, _} = EventHub.sweep(registry)
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     assert matches(fact) == first
+  end
+
+  test "镜像到无规则域的社区后仍扫描原公开范围", f do
+    for _ <- 1..4, do: choose_reader(f)
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+    destination = community_without_domain(f.author)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               destination,
+               fact.target_ref,
+               [],
+               f.author,
+               f.community,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert length(matches(fact)) == 4
+    assert {:ok, _} = EventHub.sweep(registry)
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert {:ok, ^handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, []} = scan_next(registry)
+
+    found = matches(fact)
+    assert length(found) == 5
+    assert length(Enum.uniq_by(found, & &1.condition_id)) == 5
+
+    assert Enum.all?(found, fn match ->
+             match.community_ref == f.community.ref and match.scope_ref == fact.scope_ref and
+               match.source_event_id == root.id
+           end)
+
+    assert Repo.all(from(p in PostPublication, where: p.target_ref == ^fact.target_ref)) == [fact]
+  end
+
+  test "原规则域不可用时不匹配，原绑定终止后停止重试", f do
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+    destination = community_without_domain(f.author)
+
+    RuleDomain
+    |> Repo.get!(f.community.ref)
+    |> Ecto.Changeset.change(
+      retired_at: DateTime.utc_now(:second),
+      post_enabled_from_boundary: nil
+    )
+    |> Repo.update!()
+
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+
+    assert {:ok,
+            [%WorkItem{status: :pending, last_error_code: "post_scan_source_unavailable"} = work]} =
+             scan_next(registry)
+
+    assert matches(fact) == []
+    assert {:ok, _} = move(f, destination, fact)
+
+    Repo.update!(
+      Ecto.Changeset.change(work, available_at: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert matches(fact) == []
+    refute Repo.get_by(Event, type: "subs_post_scan_page", causation_id: root.id)
   end
 
   test "来源选版身份冲突时不建立 Match 或扫描游标", f do
@@ -640,7 +840,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     Sandbox.unboxed_run(Repo, fn ->
       f = fixture()
       for _ <- 1..4, do: choose_reader(f)
-      {:ok, destination} = scan_community(f.author)
+      destination = community_without_domain(f.author)
       command = Ecto.UUID.generate()
       assert {:ok, post} = publish(f, command)
       {fact, root, _, _} = evidence(f, post.id, command)
@@ -792,6 +992,18 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   defp scan_community(author) do
     slug = scan_slug()
     mock_community(author, %{slug: slug, aka: slug, title: slug})
+  end
+
+  defp community_without_domain(author) do
+    Application.put_env(:groupher_server, :subs_community_commands, false)
+
+    try do
+      assert {:ok, community} = scan_community(author)
+      refute Repo.get(RuleDomain, community.ref)
+      community
+    after
+      Application.put_env(:groupher_server, :subs_community_commands, true)
+    end
   end
 
   defp scan_slug do

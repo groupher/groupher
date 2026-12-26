@@ -93,9 +93,20 @@ defmodule GroupherServer.Subs.Query do
 
   @doc "按稳定社区引用排序取得完整共享边界，调用者已经持有社区准入。"
   def boundaries(refs) when is_list(refs) do
-    if Repo.in_transaction?() do
-      refs = Enum.sort(Enum.uniq(refs))
+    refs = Enum.uniq(refs)
 
+    with {:ok, boundaries} <- available_boundaries(refs) do
+      if map_size(boundaries) == length(refs) do
+        {:ok, boundaries}
+      else
+        {:error, :rule_domain_unverified}
+      end
+    end
+  end
+
+  @doc "按稳定社区引用排序锁定仍有规则域的社区；缺失社区不提供资格证据。"
+  def available_boundaries(refs) when is_list(refs) do
+    if Repo.in_transaction?() do
       rows =
         Repo.all(
           from(d in RuleDomain,
@@ -107,11 +118,7 @@ defmodule GroupherServer.Subs.Query do
           )
         )
 
-      if Enum.map(rows, & &1.community_ref) == refs do
-        {:ok, Map.new(rows, &{&1.community_ref, &1})}
-      else
-        {:error, :rule_domain_unverified}
-      end
+      {:ok, Map.new(rows, &{&1.community_ref, &1})}
     else
       {:error, :transaction_required}
     end
