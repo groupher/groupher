@@ -25,6 +25,18 @@ defmodule GroupherServer.CMS do
   @doc "批量读取公开选版及明确的撤回、删除状态。"
   defdelegate documents(keys, ctx), to: __MODULE__.SearchArtiments.Documents
 
+  @doc "声明社区目录检索能力。"
+  defdelegate search_resources(), to: __MODULE__.Communities.Search
+
+  @doc "按当前社区可见性发现检索范围。"
+  defdelegate search_capabilities(ctx), to: __MODULE__.Communities.Search
+
+  @doc "执行社区目录分页。"
+  defdelegate search(query, ctx, pagi), to: __MODULE__.Communities.Search
+
+  @doc "返回已授权社区建议。"
+  defdelegate suggest(query, ctx), to: __MODULE__.Communities.Search
+
   @doc "读取 Analysis 尚未交接或入账的最早互动时间查询。"
   defdelegate interaction_analysis_pending_query(article_id, type, emotion),
     to: GroupherServer.CMS.Outbox.InteractionQueue,

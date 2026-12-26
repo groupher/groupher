@@ -235,11 +235,17 @@ Scenarios 见[S2.3 真实来源隔离联验](business-scenarios.md#搜索与索�
 
 ### S3 · 领域执行（各项并行，依赖 S0.4 和 Q2）
 
+本地对照以 `3aac35ea2` 为基线，seed 621213。Search、QueryBuilder、现役用户与社区日志、CMS 选版、绑定及 FrontDesk 共 106 项通过，13.1 秒。SQL 仅记录查询耗时，不包含队列和编码。应用入口切换仍归 S4.2。
+
 - [ ] S3.1 Accounts 用户。用同一身份和关键词分别验证 global_search、editor_reference、mention。由可信入口设置 purpose，按领域发现及提及权限先过滤再排序限量。用前 15 个全局候选均不可提及、下一位可提及的夹具证明 UI2 不依赖前端过滤。按授权范围查 login 和 nickname，断言中段匹配、私有字段拒绝和本域执行 SQL。
 - [ ] S3.2 CMS 社区。验证查社区与查社区内资源相互独立，双社区选择、改名和空范围不串数据。
 - [ ] S3.3 [Monitor](../../backend/api/lib/groupher_server/monitor.ex) 日志。先核实真实字段，再验证社区、平台、跨社区和归属未知的允许与拒绝审计。模拟替换存储后调用方保持不变，全局建议不触发日志检索。
 
+  [用户和社区](../../backend/api/test/groupher_server/search/directory_test.exs)覆盖同身份三用途、前 15 位排除、有权限的下一位、字面量中段、空范围、改名、撤权及混合建议。用户建议 1 条 SQL，分页 2 条，复测分别为 581、628 μs。提及名单由可信夹具提供，正式入口待提供用途和来源权限凭证。
+
 - [ ] S3.4 CMS.Artiment 领域查询。通过 CMS 根入口按 type/thread 选择文章或评论，由领域建立 Gate 范围与绑定，再经 QueryBuilder 和 Pagi 执行。用无关键词状态、标签、近七天评论及投票阈值测试；只开放实际支持字段。验证双绑定隔离、精确总数、同分翻页、无索引仍能执行结构化查询。
+
+  [结构查询](../../backend/api/test/groupher_server/search/structured_test.exs)覆盖公开镜像、移动合并、双绑定、标签、公开状态、评论七天窗口、零票、阈值及 NOT、OR 缺证拒绝。票数筛选 4 条 SQL，复测 29698 μs。当前只提供公开单类型、单线程结构分支。全文与索引确认等 S4.1，真实修订及来源交接等 E5 后 E6.2、E6.4 和 S2.3。旧刷新退出依赖 E6.5、E7.3 和 B4 联合验收。
 
 - [ ] S3.4 同批以真实 CMS 查询调用 Pagi.run，按[分页与排序](../feature/search/roadmap/query-contract.md#分页与排序)记录有效配置、页长、返回键与错误。以下断言不能仅用假 Provider 验证。索引对照项在 S4.1 接通后执行，不阻塞 S3.4。
 

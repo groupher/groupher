@@ -41,6 +41,9 @@ defmodule GroupherServer.Search.Plan do
          {:ok, sort} <- sort(query, spec, index),
          {:ok, scopes} <- scope(scopes, tree, query.communities, spec, sort, index) do
       cond do
+        Map.get(spec, :structured_only, false) and query.text != "" ->
+          {:error, :capability_unavailable}
+
         action == :suggest and not spec.suggest ->
           {:error, :capability_unavailable}
 
@@ -76,6 +79,10 @@ defmodule GroupherServer.Search.Plan do
         {:error, :capability_unavailable}
 
       checked == [] ->
+        {:error, :capability_unavailable}
+
+      Map.get(spec, :structured_only, false) and
+          length(Enum.uniq_by(checked, & &1.selectors)) > 1 ->
         {:error, :capability_unavailable}
 
       not Enum.all?(checked, &Filter.supported?(tree, &1.fields)) ->

@@ -12,6 +12,7 @@ defmodule GroupherServer.Search.Ctx do
                 anchor: nil,
                 deadline: nil,
                 index_scopes: %{},
+                mention_user_ids: nil,
                 suggest_limit: 15,
                 candidate_limit: 500
               ]

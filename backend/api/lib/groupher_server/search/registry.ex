@@ -58,6 +58,7 @@ defmodule GroupherServer.Search.Registry do
       Map.merge(
         %{
           index: false,
+          structured_only: false,
           suggest: false,
           browse: false,
           scoped: true,
@@ -78,12 +79,15 @@ defmodule GroupherServer.Search.Registry do
 
     cond do
       not Enum.all?(
-        [spec.index, spec.suggest, spec.browse, spec.scoped, spec.audit],
+        [spec.index, spec.structured_only, spec.suggest, spec.browse, spec.scoped, spec.audit],
         &is_boolean/1
       ) ->
         {:error, :invalid_declaration}
 
       spec.audit and spec.suggest ->
+        {:error, :invalid_declaration}
+
+      spec.structured_only and spec.index ->
         {:error, :invalid_declaration}
 
       not is_list(spec.modes) or spec.modes == [] or spec.modes -- [:offset, :cursor] != [] ->
