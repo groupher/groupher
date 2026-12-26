@@ -5,7 +5,10 @@ defmodule GroupherServer.Search do
       产品入口 -> Search.prepare_pagination -> Pagi -> 领域查询或索引候选
   """
 
-  alias __MODULE__.{Execution, Pagination, Query, Registry}
+  alias __MODULE__.{Documents, Execution, Pagination, Query, Registry}
+
+  @doc "写入已核对来源的索引文档，供内部投影使用。"
+  defdelegate persist_documents(inputs), to: Documents, as: :persist
 
   @doc "启动时校验领域声明，构造可信上下文使用的注册表。"
   defdelegate registry(providers), to: Registry, as: :build

@@ -43,7 +43,7 @@ defmodule GroupherServer.EventHub.Retention do
   def clean(actor, ids) when is_list(ids) and length(ids) in 1..20 do
     with {:ok, owner} <- Authority.owner(),
          true <- Enum.all?(ids, &valid_id?/1) and Enum.uniq(ids) == ids,
-         {:ok, :authorized} <- owner.authorize(:clean, actor, nil) do
+         {:ok, _} <- Authority.authorize(owner, :clean, actor, %{}, nil) do
       Repo.transact_result(fn ->
         for id <- Enum.sort(ids), reduce: {:ok, []} do
           {:ok, results} ->
@@ -76,7 +76,7 @@ defmodule GroupherServer.EventHub.Retention do
         {:ok, :unknown}
 
       source ->
-        with {:ok, :authorized} <- owner.authorize(:clean, actor, source),
+        with {:ok, _} <- Authority.authorize(owner, :clean, actor, %{}, source),
              {:ok, :managed} <- managed(source),
              {:ok, :expired} <- owner.retention(source),
              {:ok, work} when is_list(work) <- dependencies(owner, source) do

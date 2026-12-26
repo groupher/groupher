@@ -267,6 +267,21 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert json_only.version == 1
     assert full.version == 2
 
+    fields = [:version, :body_hash, :plain_text]
+    partial = Repo.one!(from(body in query, select: struct(body, ^fields)))
+    selected = %{partial | project_selection: :search}
+    assert {:ok, projected} = FrontDesk.project(selected, fields)
+    assert projected == Map.take(full, fields)
+
+    assert {:error, %{details: %{field: :html, reason: :unavailable}}} =
+             FrontDesk.project(selected, [:html])
+
+    assert {:error, %{details: %{field: :version, reason: :unavailable}}} =
+             FrontDesk.project(partial, fields)
+
+    assert {:error, %{details: %{field: :plain_text, reason: :unavailable}}} =
+             FrontDesk.project(%{selected | plain_text: nil}, fields)
+
     for source <- [json_only, %Comment{body: json_only}] do
       assert {:error, %{details: %{field: :version, reason: :unavailable}}} =
                FrontDesk.project(source, [:version])

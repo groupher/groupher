@@ -17,7 +17,7 @@ defmodule GroupherServer.EventHub.Query do
   def status(actor, filters) do
     with {:ok, owner} <- Authority.owner(),
          {:ok, options} <- validate(filters),
-         {:ok, :authorized} <- owner.authorize(:status, actor, options) do
+         {:ok, _} <- Authority.authorize(owner, :status, actor, %{}, options) do
       Repo.transact_result(fn ->
         now =
           Repo.one!(
@@ -36,14 +36,13 @@ defmodule GroupherServer.EventHub.Query do
       end)
     else
       {:error, _} = error -> error
-      _ -> {:error, :unauthorized}
     end
   end
 
   @doc "按稳定来源 ID 核对实际交接去向与对应覆盖代次。"
   def inspect_event(actor, id) when is_binary(id) and byte_size(id) == 36 do
     with {:ok, owner} <- Authority.owner(),
-         {:ok, :authorized} <- owner.authorize(:inspect, actor, id),
+         {:ok, _} <- Authority.authorize(owner, :inspect, actor, %{}, id),
          {:ok, ^id} <- Ecto.UUID.cast(id) do
       Repo.transact_result(fn ->
         case Repo.one(

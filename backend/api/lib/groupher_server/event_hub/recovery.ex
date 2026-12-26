@@ -14,15 +14,15 @@ defmodule GroupherServer.EventHub.Recovery do
   @frozen ~w(unknown_outcome external_unknown delivery_unknown permanent_rejection)
 
   @doc "仅对已授权的失败对象及指定代次恢复一次。"
-  def retry(request) do
+  def retry(request, principal) do
     with {:ok, owner} <- Authority.owner(),
          {:ok, request} <- validate(request),
-         {:ok, :authorized} <- owner.authorize(:retry, request, nil) do
+         {:ok, audited} <- Authority.authorize(owner, :retry, principal, request, nil) do
       Repo.transact_result(fn ->
         with {:ok, row} <- lock(request),
-             {:ok, :authorized} <- owner.authorize(:retry, request, row),
+             {:ok, ^audited} <- Authority.authorize(owner, :retry, principal, request, row),
              {:ok, :current} <- generation(row, request) do
-          recover(owner, row, request)
+          recover(owner, row, audited)
         else
           {:error, _} = error -> error
           _ -> {:error, :unauthorized}
@@ -37,17 +37,14 @@ defmodule GroupherServer.EventHub.Recovery do
            work_id: id,
            operation_ref: operation,
            failure_generation: generation,
-           actor_type: actor_type,
-           actor_ref: actor,
            reason_code: reason
          } = request
        )
-       when type in [:event, :work_item, :progress] and actor_type in [:platform, :owner] and
+       when type in [:event, :work_item, :progress] and
               is_integer(generation) and generation in 1..@max_generation and
-              is_binary(actor) and byte_size(actor) in 1..128 and is_binary(reason) and
-              byte_size(reason) in 1..128 and map_size(request) == 7 do
-    if valid_id?(id) and valid_id?(operation) and String.valid?(actor) and
-         String.trim(actor) != "" and
+              is_binary(reason) and
+              byte_size(reason) in 1..128 and map_size(request) == 5 do
+    if valid_id?(id) and valid_id?(operation) and
          Regex.match?(~r/\A[a-z][a-z0-9_]*\z/, reason) do
       {:ok, request}
     else

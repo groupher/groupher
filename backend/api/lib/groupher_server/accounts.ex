@@ -464,6 +464,11 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Profiles.ErrorCat,
     as: :account_login
 
+  @doc "在调用方事务中锁定并复核当前浏览器会话的登录时效。"
+  defdelegate require_recent_browser_session(ref, user_id),
+    to: GroupherServer.Accounts.Profiles.BrowserSessions,
+    as: :require_recent
+
   @doc "Delegates Accounts.Profiles.BrowserSessions.active_for_user?/2 through the Accounts Context boundary."
   defdelegate profiles_browser_sessions_active_for_user?(arg1, arg2),
     to: GroupherServer.Accounts.Profiles.BrowserSessions,

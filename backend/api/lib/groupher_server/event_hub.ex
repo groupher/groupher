@@ -32,6 +32,9 @@ defmodule GroupherServer.EventHub do
   @doc "领取并处理指定普通监听器的一批工作。"
   defdelegate consume(registry, listener, partition, limit), to: GroupherServer.EventHub.Runner
 
+  @doc "按受信浏览器主体和指定失败代次执行人工恢复。"
+  defdelegate retry(request, principal), to: GroupherServer.EventHub.Recovery
+
   @doc "补扫到期来源并返回普通监听角色的唤醒集合。"
   defdelegate sweep(registry), to: GroupherServer.EventHub.Schedule
 end

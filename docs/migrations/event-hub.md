@@ -152,6 +152,8 @@ E4.4 用领域夹具在确认范围 WorkItem 前后及分页中途杀进程，�
 
 ## E5 Accounts 首条真实链路
 
+[关注事务事实](evidence/accounts-follow-facts.md)记录实例来源、写入锁序和当前单路投递边界。统一消息事务可用后再接管登记及消费。
+
 Scenarios 见[E5 首条真实异步链路及存储切换复跑](business-scenarios.md#事件与真实来源)。
 
 **前置** E4 通过，旧 AccountEvent 队列、消息去重和撤销语义可核对。确认新旧节点的切换边界。

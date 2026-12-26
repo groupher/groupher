@@ -19,6 +19,12 @@ defmodule GroupherServer.CMS do
   @doc "从已授权的选定版本提取指定字段。"
   defdelegate project(source, fields), to: __MODULE__.FrontDesk
 
+  @doc "按可信逻辑实例枚举文章及评论完整键。"
+  defdelegate scan_keys(page, ctx), to: __MODULE__.SearchArtiments.Documents
+
+  @doc "批量读取公开选版及明确的撤回、删除状态。"
+  defdelegate documents(keys, ctx), to: __MODULE__.SearchArtiments.Documents
+
   @doc "读取 Analysis 尚未交接或入账的最早互动时间查询。"
   defdelegate interaction_analysis_pending_query(article_id, type, emotion),
     to: GroupherServer.CMS.Outbox.InteractionQueue,
