@@ -6,6 +6,8 @@
 
 ## 当前路径
 
+查阅[MSG0 入口和在途清单、MSG1.1 候选及反例](roadmap/msg0-msg1-1.md)。身份仍待 MG0 联审，纯裁决尚未接入生产路径。
+
 ```text
 Accounts.Fans / CMS / Interaction
    +-- request / first publication --> Messaging.Notify --> Notices
