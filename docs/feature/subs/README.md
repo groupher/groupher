@@ -4,7 +4,7 @@
 
 [产品与领域设计](roadmap/design.md) · [匹配、通知与可靠性](roadmap/matching.md) · [分阶段实施计划](../../migrations/subs.md) · [EventHub 设计](../../architecture/roadmap/event-hub.md)
 
-用户在一个社区内选择关心的动态、资源或话题。目标顶层 Context 为 `GroupherServer.Subs`，负责用户主动建立的关系、选项、匹配和渠道选择，Messaging 负责实际提醒安排。业务直接通知与订阅提醒共享 Messaging。首次 Match 通过 EventHub 交接，原资格由 Subs 批量核验，[恢复暂停项](roadmap/matching.md#新候选与旧资格恢复)由 Messaging 按范围定位。新模块尚未实现。
+用户在一个社区内选择关心的动态、资源或话题。`GroupherServer.Subs` 负责用户主动建立的关系、选项、匹配和渠道选择，Messaging 负责实际提醒安排。首次 Match 通过 EventHub 登记交接，原资格的批量复核及 Messaging 的消费与[恢复暂停项](roadmap/matching.md#新候选与旧资格恢复)仍待接入。
 
 ## 当前可用路径
 
@@ -27,6 +27,12 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 提交本人社区选择时，受信用户从调用方传入。请求只含 `action`、`subscription_id`、`revision`。首次选择用 `select` 和两个零值，暂停、恢复或取消使用本人原关系及当前修订。命令凭据保留原身份、修订和边界，重放重新核验当前读权限。暂停保留条件和人数，恢复切换区间，取消再订使用新关系与新条件。
 
 社区创建命令在隔离模式下建立规则域。模块更新在相同事务中变更域状态。模块关闭停止资格，重开增加域代次与起点，保留本人暂停和条件。来源事务按稳定社区 ref 共享锁定完整域集合，选择变化排他锁定。生效边界仅证明规则区间，原授权、绑定和发生仍由来源核验。
+
+## S2.2 隔离持久化
+
+[Match 入口](../../../backend/api/lib/groupher_server/subs/persist/matches.ex)在调用方已有的事务中接收可信公开 Post 原发生。调用方须先由 CMS 核验原 P1、连续绑定实例、原选版以及匿名和收件人的当前读权限，并传播错误使事务回滚。Subs 共享锁定原规则域，复核本人条件、独立代次和生效边界后，按 `(condition_id, scope_ref, occurrence_ref)` 插入。重试返回首次 Match；原目标、选版、操作等身份冲突时拒绝。事件只带 Match 与最小事实引用，继承原操作及业务时间，与 Match 同事务提交。
+
+[11500 排演和验收](../../migrations/evidence/subs-matches.md)使用真实公开 Post 与本人选择，P1 及其 EventHub 来源由夹具代替。事件声明和监听器只加载到测试显式装配的 registry；生产 registry 保持为空。未接入真实来源、候选扫描、消费或通知展示。直接提及仍使用独立依据。
 
 ## 接入顺序
 
