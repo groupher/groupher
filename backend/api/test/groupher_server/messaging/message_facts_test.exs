@@ -13,13 +13,13 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
   setup do
     {:ok, user} = db_insert(:user)
     {:ok, other} = db_insert(:user)
-    owner = %{recipient_id: user.id, scope_kind: "binding", scope_ref: 7}
+    owner = %{recipient_id: user.id, scope_type: "binding", scope_ref: 7}
     {:ok, owner: owner, other: other.id}
   end
 
   test "空范围、共享、绑定和同父级多目标各自唯一，未知及无效身份拒绝", %{owner: owner, other: other} do
-    none = %{owner | scope_kind: "none", scope_ref: 0}
-    shared = %{none | scope_kind: "shared"}
+    none = %{owner | scope_type: "none", scope_ref: 0}
+    shared = %{none | scope_type: "shared"}
     id = fact(none, "pa")
     refute id == fact(shared, "pa")
     refute id == fact(owner, "pa")
@@ -31,7 +31,7 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
     reject(:check_violation, fn -> fact(%{owner | scope_ref: 0}, "pa") end)
     reject(:check_violation, fn -> fact(owner, "unknown") end)
     reject(:check_violation, fn -> fact(owner, "pa", "unknown") end)
-    reject(:not_null_violation, fn -> fact(%{owner | scope_kind: nil}, "pa") end)
+    reject(:not_null_violation, fn -> fact(%{owner | scope_type: nil}, "pa") end)
     reject(:not_null_violation, fn -> fact(owner, nil) end)
     reject(:foreign_key_violation, fn -> fact(%{owner | recipient_id: -1}, "pa") end)
   end
@@ -43,9 +43,9 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
     r2 = Ecto.UUID.generate()
     notice = fact(owner, publication, "publication")
     insert("notice_reasons", reason(notice, r1))
-    insert("notice_reasons", %{reason(notice, Ecto.UUID.generate()) | kind: "subscription"})
+    insert("notice_reasons", %{reason(notice, Ecto.UUID.generate()) | type: "subscription"})
     reject(:unique_violation, fn -> fact(owner, publication, "publication") end)
-    refute fact(%{owner | scope_kind: "community"}, publication, "publication") == notice
+    refute fact(%{owner | scope_type: "community"}, publication, "publication") == notice
     refute fact(%{owner | scope_ref: 8}, publication, "publication") == notice
     edited = fact(owner, edit, "edit")
     refute edited == notice
@@ -69,7 +69,7 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
   } do
     actor = Repo.get!(User, other)
     recipient = Repo.get!(User, owner.recipient_id)
-    owner = %{owner | scope_kind: "none", scope_ref: 0}
+    owner = %{owner | scope_type: "none", scope_ref: 0}
     assert {:ok, _} = Accounts.Fans.follow(actor, recipient)
     first = Repo.get_by!(UserFollower, user_id: recipient.id, follower_id: actor.id)
     assert {:ok, _} = Accounts.Fans.undo_follow(actor, recipient)
@@ -81,8 +81,8 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
     # 消费次序 A、B、U。关系来自真实命令，消息侧仅用隔离存储对照。
     group =
       group(owner, %{
-        group_kind: "follow",
-        target_kind: "user",
+        group_type: "follow",
+        target_type: "user",
         target_ref: Integer.to_string(recipient.id),
         latest_generation: 2
       })
@@ -163,9 +163,9 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
     notice = fact(owner, "123", "comment")
     reject(:check_violation, fn -> fact(owner, "123", "reply") end)
 
-    for kind <- ["comment", "reply", "mention"] do
-      instance = if kind == "mention", do: Ecto.UUID.generate(), else: "123"
-      insert("notice_reasons", %{reason(notice, instance) | kind: kind})
+    for type <- ["comment", "reply", "mention"] do
+      instance = if type == "mention", do: Ecto.UUID.generate(), else: "123"
+      insert("notice_reasons", %{reason(notice, instance) | type: type})
       reject(:unique_violation, fn -> fact(owner, "123", "comment") end)
     end
 
@@ -196,17 +196,17 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
     assert byte_size(match) == 110
     fact(owner, request, "request")
     notice = fact(owner, resource, "resource_change")
-    insert("notice_reasons", %{reason(notice, match) | kind: "subscription"})
+    insert("notice_reasons", %{reason(notice, match) | type: "subscription"})
 
     occurrence = String.duplicate("a", 128)
     instance = String.duplicate("b", 160)
     fact(owner, occurrence)
-    insert("notice_reasons", %{reason(notice, instance) | kind: "subscription"})
+    insert("notice_reasons", %{reason(notice, instance) | type: "subscription"})
     reject(:check_violation, fn -> fact(owner, occurrence <> "x") end)
     reject(:check_violation, fn -> fact(owner, occurrence <> " ") end)
 
     reject(:check_violation, fn ->
-      insert("notice_reasons", %{reason(notice, instance <> "x") | kind: "subscription"})
+      insert("notice_reasons", %{reason(notice, instance <> "x") | type: "subscription"})
     end)
   end
 
@@ -246,7 +246,7 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
     reject(:check_violation, fn -> group(owner, %{stream: "mention"}) end)
 
     reject(:check_violation, fn ->
-      group(owner, %{group_kind: "reply", target_kind: "article"})
+      group(owner, %{group_type: "reply", target_type: "article"})
     end)
 
     message = single(owner, notice)
@@ -284,7 +284,7 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
         channel: "inbox",
         state: "pending",
         due_at: @now,
-        target_kind: "article",
+        target_type: "article",
         target_ref: "abc"
       })
 
@@ -547,27 +547,27 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
       insert(
         "notice_facts",
         Map.merge(owner, %{
-          occurrence_kind: "follow",
+          occurrence_type: "follow",
           occurrence_ref: ref,
           occurred_at: follower_row.inserted_at
         })
       )
 
-    reason_id = insert("notice_reasons", %{reason(notice, ref) | kind: "follow"})
+    reason_id = insert("notice_reasons", %{reason(notice, ref) | type: "follow"})
     {notice, reason_id}
   end
 
-  defp fact(owner, ref, kind \\ "resource_change") do
+  defp fact(owner, ref, type \\ "resource_change") do
     insert(
       "notice_facts",
-      Map.merge(owner, %{occurrence_kind: kind, occurrence_ref: ref, occurred_at: @now})
+      Map.merge(owner, %{occurrence_type: type, occurrence_ref: ref, occurred_at: @now})
     )
   end
 
   defp reason(notice, instance) do
     %{
       notice_id: notice,
-      kind: "mention",
+      type: "mention",
       instance_ref: instance,
       source_revision: 1,
       role_state: "proven",
@@ -594,8 +594,8 @@ defmodule GroupherServer.Test.Messaging.MessageFactsTest do
     fields = %{
       shape: "group",
       stream: "notification",
-      group_kind: "reply",
-      target_kind: "comment",
+      group_type: "reply",
+      target_type: "comment",
       target_ref: "12",
       latest_generation: 1,
       read_through: 0,

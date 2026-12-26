@@ -6,8 +6,8 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
   use Ecto.Migration
 
   @prefix "messaging"
-  @scope [:recipient_id, :scope_kind, :scope_ref]
-  @scope_fk [recipient_id: :recipient_id, scope_kind: :scope_kind, scope_ref: :scope_ref]
+  @scope [:recipient_id, :scope_type, :scope_ref]
+  @scope_fk [recipient_id: :recipient_id, scope_type: :scope_type, scope_ref: :scope_ref]
   @uuid_pattern "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
   @tables ~w(read_receipts notice_deliveries notice_waits unread_summaries message_members messages notice_reasons notice_facts)a
 
@@ -47,9 +47,9 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
   defp create_facts do
     create table(:notice_facts, prefix: @prefix) do
       add(:recipient_id, recipient(), null: false)
-      add(:scope_kind, :string, size: 16, null: false)
+      add(:scope_type, :string, size: 16, null: false)
       add(:scope_ref, :bigint, null: false)
-      add(:occurrence_kind, :string, size: 32, null: false)
+      add(:occurrence_type, :string, size: 32, null: false)
       add(:occurrence_ref, :text, null: false)
       add(:occurred_at, :timestamptz, null: false)
       add(:withdrawn_at, :timestamptz)
@@ -59,23 +59,23 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     end
 
     check(:notice_facts, :notice_facts_scope_check, """
-    (scope_kind IN ('none', 'shared') AND scope_ref = 0)
-    OR (scope_kind IN ('binding', 'community') AND scope_ref > 0)
+    (scope_type IN ('none', 'shared') AND scope_ref = 0)
+    OR (scope_type IN ('binding', 'community') AND scope_ref > 0)
     """)
 
     check(:notice_facts, :notice_facts_occurrence_check, """
-    occurrence_kind IN ('publication', 'edit', 'comment', 'interaction',
+    occurrence_type IN ('publication', 'edit', 'comment', 'interaction',
       'follow', 'request', 'ticket', 'resource_change')
     AND octet_length(occurrence_ref) <= 128 AND occurrence_ref ~ '^[A-Za-z0-9][A-Za-z0-9_./:-]*$'
     AND lower(occurrence_ref) <> 'unknown' AND revision > 0
-    AND (occurrence_kind NOT IN ('publication', 'edit') OR occurrence_ref ~ '#{@uuid_pattern}')
-    AND (occurrence_kind NOT IN ('comment', 'follow') OR
+    AND (occurrence_type NOT IN ('publication', 'edit') OR occurrence_ref ~ '#{@uuid_pattern}')
+    AND (occurrence_type NOT IN ('comment', 'follow') OR
       (occurrence_ref ~ '^[1-9][0-9]{0,18}$' AND
         (octet_length(occurrence_ref) < 19 OR occurrence_ref COLLATE "C" <= '9223372036854775807')))
     """)
 
     create(
-      unique_index(:notice_facts, @scope ++ [:occurrence_kind, :occurrence_ref],
+      unique_index(:notice_facts, @scope ++ [:occurrence_type, :occurrence_ref],
         prefix: @prefix,
         name: :notice_facts_identity_index
       )
@@ -92,7 +92,7 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
   defp create_reasons do
     create table(:notice_reasons, prefix: @prefix) do
       add(:notice_id, reference(:notice_facts), null: false)
-      add(:kind, :string, size: 32, null: false)
+      add(:type, :string, size: 32, null: false)
       add(:instance_ref, :text, null: false)
       add(:source_revision, :bigint, null: false)
       add(:role_state, :string, size: 12, null: false)
@@ -106,12 +106,12 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     end
 
     check(:notice_reasons, :notice_reasons_identity_check, """
-    kind IN ('mention', 'reply', 'comment', 'subscription', 'upvote', 'collect',
+    type IN ('mention', 'reply', 'comment', 'subscription', 'upvote', 'collect',
       'follow', 'request', 'publication', 'ticket')
     AND octet_length(instance_ref) <= 160 AND instance_ref ~ '^[A-Za-z0-9][A-Za-z0-9_./:-]*$'
     AND lower(instance_ref) <> 'unknown' AND source_revision > 0
-    AND (kind <> 'mention' OR instance_ref ~ '#{@uuid_pattern}')
-    AND (kind <> 'follow' OR
+    AND (type <> 'mention' OR instance_ref ~ '#{@uuid_pattern}')
+    AND (type <> 'follow' OR
       (instance_ref ~ '^[1-9][0-9]{0,18}$' AND
         (octet_length(instance_ref) < 19 OR instance_ref COLLATE "C" <= '9223372036854775807')))
     AND role_state = 'proven'
@@ -120,15 +120,15 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     AND (email_generation IS NULL OR email_generation > 0)
     """)
 
-    create(unique_index(:notice_reasons, [:notice_id, :kind, :instance_ref], prefix: @prefix))
+    create(unique_index(:notice_reasons, [:notice_id, :type, :instance_ref], prefix: @prefix))
     create(unique_index(:notice_reasons, [:id, :notice_id], prefix: @prefix))
-    create(index(:notice_reasons, [:kind, :instance_ref, :notice_id], prefix: @prefix))
+    create(index(:notice_reasons, [:type, :instance_ref, :notice_id], prefix: @prefix))
   end
 
   defp create_messages do
     create table(:messages, prefix: @prefix) do
       add(:recipient_id, recipient(), null: false)
-      add(:scope_kind, :string, size: 16, null: false)
+      add(:scope_type, :string, size: 16, null: false)
       add(:scope_ref, :bigint, null: false)
       add(:shape, :string, size: 8, null: false)
       add(:stream, :string, size: 16, null: false)
@@ -138,8 +138,8 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
       add(:revision, :bigint, null: false, default: 1)
       add(:single_notice_id, reference(:notice_facts, @scope_fk))
       add(:read_at, :timestamptz)
-      add(:group_kind, :string, size: 16)
-      add(:target_kind, :string, size: 16)
+      add(:group_type, :string, size: 16)
+      add(:target_type, :string, size: 16)
       add(:target_ref, :text)
       add(:latest_generation, :bigint)
       add(:read_through, :bigint)
@@ -148,8 +148,8 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     end
 
     check(:messages, :messages_scope_check, """
-    (scope_kind IN ('none', 'shared') AND scope_ref = 0)
-    OR (scope_kind IN ('binding', 'community') AND scope_ref > 0)
+    (scope_type IN ('none', 'shared') AND scope_ref = 0)
+    OR (scope_type IN ('binding', 'community') AND scope_ref > 0)
     """)
 
     check(:messages, :messages_state_check, """
@@ -160,16 +160,16 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
 
     check(:messages, :messages_shape_check, """
     (shape = 'single' AND single_notice_id IS NOT NULL
-      AND group_kind IS NULL AND target_kind IS NULL AND target_ref IS NULL
+      AND group_type IS NULL AND target_type IS NULL AND target_ref IS NULL
       AND latest_generation IS NULL AND read_through IS NULL AND closed_at IS NULL)
     OR (shape = 'group' AND stream = 'notification' AND single_notice_id IS NULL
-      AND read_at IS NULL AND group_kind IS NOT NULL AND target_kind IS NOT NULL
+      AND read_at IS NULL AND group_type IS NOT NULL AND target_type IS NOT NULL
       AND target_ref IS NOT NULL AND octet_length(target_ref) <= 64 AND target_ref ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$'
       AND lower(target_ref) <> 'unknown'
-      AND ((group_kind = 'comment' AND target_kind = 'article')
-        OR (group_kind = 'reply' AND target_kind = 'comment')
-        OR (group_kind = 'follow' AND target_kind = 'user')
-        OR (group_kind IN ('upvote', 'collect') AND target_kind IN ('article', 'comment')))
+      AND ((group_type = 'comment' AND target_type = 'article')
+        OR (group_type = 'reply' AND target_type = 'comment')
+        OR (group_type = 'follow' AND target_type = 'user')
+        OR (group_type IN ('upvote', 'collect') AND target_type IN ('article', 'comment')))
       AND latest_generation IS NOT NULL AND read_through IS NOT NULL
       AND read_through BETWEEN 0 AND latest_generation
       AND (NOT unread OR read_through < latest_generation))
@@ -192,7 +192,7 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     )
 
     create(
-      unique_index(:messages, @scope ++ [:group_kind, :target_kind, :target_ref],
+      unique_index(:messages, @scope ++ [:group_type, :target_type, :target_ref],
         prefix: @prefix,
         name: :messages_open_group_index,
         where: "shape = 'group' AND closed_at IS NULL"
@@ -213,7 +213,7 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
       add(:notice_id, reference(:notice_facts, @scope_fk), null: false)
       add(:message_id, reference(:messages, @scope_fk ++ [shape: :shape]), null: false)
       add(:recipient_id, :bigint, null: false)
-      add(:scope_kind, :string, size: 16, null: false)
+      add(:scope_type, :string, size: 16, null: false)
       add(:scope_ref, :bigint, null: false)
       add(:shape, :string, size: 8, null: false)
       add(:single_notice_id, :bigint)
@@ -303,14 +303,14 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     create table(:notice_waits, prefix: @prefix) do
       add(:notice_id, reference(:notice_facts, @scope_fk), null: false)
       add(:recipient_id, :bigint, null: false)
-      add(:scope_kind, :string, size: 16, null: false)
+      add(:scope_type, :string, size: 16, null: false)
       add(:scope_ref, :bigint, null: false)
       add(:reason_id, reference(:notice_reasons, notice_id: :notice_id))
       add(:channel, :string, size: 12, null: false)
       add(:state, :string, size: 16, null: false)
       add(:due_at, :timestamptz)
       add(:generation, :bigint, null: false, default: 1)
-      add(:target_kind, :string, size: 16, null: false)
+      add(:target_type, :string, size: 16, null: false)
       add(:target_ref, :text, null: false)
       add(:expires_at, :timestamptz)
       timestamps()
@@ -320,7 +320,7 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     channel IN ('inbox', 'email') AND generation > 0
     AND state IN ('pending', 'suspended', 'isolated')
     AND (state <> 'pending' OR due_at IS NOT NULL)
-    AND target_kind IN ('article', 'comment', 'ticket', 'user', 'request')
+    AND target_type IN ('article', 'comment', 'ticket', 'user', 'request')
     AND octet_length(target_ref) <= 64 AND target_ref ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$' AND lower(target_ref) <> 'unknown'
     """)
 
@@ -343,7 +343,7 @@ defmodule GroupherServer.Repo.Migrations.CreateMessageFacts do
     create(index(:notice_waits, [:due_at, :id], prefix: @prefix, where: "state = 'pending'"))
 
     create(
-      index(:notice_waits, [:target_kind, :target_ref, :scope_kind, :scope_ref, :id],
+      index(:notice_waits, [:target_type, :target_ref, :scope_type, :scope_ref, :id],
         prefix: @prefix,
         name: :notice_waits_restore_index,
         where: "state = 'suspended'"

@@ -1,5 +1,13 @@
 # MSG1.2 消息存储约束与隔离演练
 
+## #680 命名修订复验
+
+2026-12-26，同步 `bd5d1f21b740862e1b88f77fcc0f88c1f144b07f` 后，按[命名规则](../../rules/naming.md#分类字段统一使用-type)统一分类字段为 `type` 及领域限定的 `scope_type`、`occurrence_type`、`group_type`、`target_type`。下方保留首轮证据，当前版本按此处复验。
+
+- 独立测试库按 E2.1、E2.2、MSG1.2 顺序迁移，末三版为 `20261226010101`、`20261226010102`、`20261226010200`。空库再次回退再迁移，版本数 912 → 911 → 912，表数 239 → 231 → 239。回退后 E2.2 工作项和进度表仍在，版本集合、表清单和指纹均与备份基线一致。
+- E2.2 后的备份 SHA256 为 `c92ea495395e5e13a63012a82fd81d00e43035769c652102ca2670a032c79881`。专属恢复副本复核 911 条迁移、231 表及空夹具，按统一数组转换表示核对 713 条约束，恢复副本已回收。保留私有备份。
+- `MIX_ENV=test mix lint.db_columns` 通过。定向回归 137 项通过，含后继八项并发夹具。本次只提交迁移、对应原生测试和本页的命名修订。
+
 2026-12-26，基线 `eb7ccd521cfb01b51939b11b15100d06a648c879`。本地候选为[迁移 20261226010200](../../../backend/api/priv/repo/migrations/20261226010200_create_message_facts.exs)和[原生夹具](../../../backend/api/test/groupher_server/messaging/message_facts_test.exs)。本页记录已验证的物理边界及 MSG1.3 待验事务。阶段条件见[实施计划](../messaging.md#msg1-固定身份与数据库设计)，行为依据见[事实归因与展示组](../../feature/messaging/roadmap/messages.md#事实归因与展示组)和[换流与已读](../../feature/messaging/roadmap/inbox-and-delivery.md#换流与已读的共同边界)。
 
 本批在本地独立库新增八表和 31 个索引。现役 `messaging.notices`、`mentions`、`notice_actors`、`notice_dedup` 继续承担原读写。目标事实表使用 `notice_facts`，避免占用旧表名。无旧行转换、生产者切换、渠道发送或规模压测。MSG2/3 另验统一接管及旧入口停用。
@@ -15,8 +23,8 @@
 
 | 对象            | 落库边界                                                                                                                                        | 反例                                                                                             |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Notice          | `recipient_id, scope_kind, scope_ref, occurrence_kind, occurrence_ref` 唯一。明确无范围、共享分别用 `none/0`、`shared/0`，Binding 或社区用正 ID | 任一身份未证时由上游保留待查，缺失拒绝。无范围重复写只认一次。不同收件人、范围或独立发生分别认领 |
-| Reason          | `notice_id, kind, instance_ref` 唯一。角色已证才建行，授权状态独立。撤销保留 `revoked_at`，站内确认保留 `confirmed_at`                          | 同一 R 重放不重复，R2 不继承 R1 撤销。未知实例不得入键。业务权威提供原触发和当前资格             |
+| Notice          | `recipient_id, scope_type, scope_ref, occurrence_type, occurrence_ref` 唯一。明确无范围、共享分别用 `none/0`、`shared/0`，Binding 或社区用正 ID | 任一身份未证时由上游保留待查，缺失拒绝。无范围重复写只认一次。不同收件人、范围或独立发生分别认领 |
+| Reason          | `notice_id, type, instance_ref` 唯一。角色已证才建行，授权状态独立。撤销保留 `revoked_at`，站内确认保留 `confirmed_at`                          | 同一 R 重放不重复，R2 不继承 R1 撤销。未知实例不得入键。业务权威提供原触发和当前资格             |
 | Single 与 Group | `messages` 持有展示和阅读。Single 按 `single_notice_id` 唯一，复合外键直接核对收件人与范围。组按完整分组键且 `closed_at IS NULL` 唯一           | 隐藏不释放开放位。跨人、跨范围、错误目标类型、空代次及越界阅读拒绝                               |
 | 活动归属        | `message_members` 按 Notice 部分唯一，条件为 `active`。复合外键校验双方归属、形态及 Single 绑定。组内代次唯一                                   | 同一事实不能同时激活单行及组成员。失活历史保留，隐藏仍占位。展示读取须核验当前活动关联           |
 | 待查与投递      | `notice_waits` 按事实或已证依据、渠道分别唯一。事实级与依据级各用一条部分唯一索引。Delivery 按 Notice、渠道和投递范围唯一                       | 空依据不能绕过防重。待查不得引用另一事实的理由。已受理保留时间与键，未知结果须对账               |
