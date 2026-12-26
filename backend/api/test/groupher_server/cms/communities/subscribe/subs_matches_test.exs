@@ -1,3 +1,5 @@
+Code.require_file("../../../../support/subs_match_registry.exs", __DIR__)
+
 defmodule GroupherServer.Test.Subs.MatchesTest do
   @moduledoc "真实 Post 和条件进入隔离 Match 入口；P1 及其来源事件由夹具表示。"
   use GroupherServer.TestMate, async: false
@@ -9,15 +11,7 @@ defmodule GroupherServer.Test.Subs.MatchesTest do
   alias Performance.SqlCapture
   alias Subs.Persist.Matches
   alias Subs.Model.Match
-
-  defmodule IsolatedInbox do
-    use GroupherServer.EventHub, key: :isolated_subs_inbox
-
-    listen([:subs_match_created])
-
-    @impl true
-    def handle(_, _), do: {:ok, :completed}
-  end
+  alias Test.Subs.MatchRegistry
 
   setup do
     key = :subs_community_commands
@@ -51,14 +45,7 @@ defmodule GroupherServer.Test.Subs.MatchesTest do
         recipient_id: f.second.recipient_id
     }
 
-    registry =
-      EventHub.Registry.assemble!(
-        [Subs.MatchEvents, IsolatedInbox],
-        [isolated_subs_inbox: :runner],
-        [],
-        [],
-        %{instance: "test", build: "subs-match"}
-      )
+    registry = MatchRegistry.registry!()
 
     {first_result, fresh} =
       SqlCapture.capture("fresh", "subs_match", fn -> claim(first, registry) end)
@@ -124,13 +111,14 @@ defmodule GroupherServer.Test.Subs.MatchesTest do
 
   test "交接失效及交接登记后的外层故障均回滚，可重新领取", f do
     origin = origin(f, f.first)
-    empty = EventHub.Registry.assemble!([], [], [], [], %{instance: "test", build: "empty"})
-    assert {:error, :unknown_event} = claim(origin, empty)
+    assert {:error, :unknown_event} = claim(origin, EventHub.registry!())
     refute Repo.get_by(Match, occurrence_ref: origin.occurrence_ref)
 
     assert {:error, {:abort, ref}} =
              EventHub.transact(fn ->
-               assert {:ok, record} = Matches.claim_in_transaction(EventHub.registry!(), origin)
+               assert {:ok, record} =
+                        Matches.claim_in_transaction(MatchRegistry.registry!(), origin)
+
                assert event_for(record)
                {:error, {:abort, record.match_ref}}
              end)
@@ -213,7 +201,7 @@ defmodule GroupherServer.Test.Subs.MatchesTest do
     }
   end
 
-  defp claim(origin, registry \\ EventHub.registry!()) do
+  defp claim(origin, registry \\ MatchRegistry.registry!()) do
     EventHub.transact(fn -> Matches.claim_in_transaction(registry, origin) end)
   end
 

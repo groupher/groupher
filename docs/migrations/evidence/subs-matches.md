@@ -23,6 +23,10 @@
 
 两条共同查询分别用于获取共享域锁及锁后读本人条件与渠道。首次执行新增 Match、登记 EventHub 事实并查询退役标记；重放仅尝试唯一键插入并读回原 Match，未新增事实。
 
+## 07 联验调用
+
+从 `backend/api` 显式加载 [`test/support/subs_match_registry.exs`](../../../backend/api/test/support/subs_match_registry.exs)，取得 `GroupherServer.Test.Subs.MatchRegistry.registry!()`。在持有 CMS 原 P1、绑定和当前 Gate 核验的事务内，将此 registry 和由原证据填充的 `%Subs.Model.Match{authorization_type: :public_post}` 传给 `Subs.Persist.Matches.claim_in_transaction/2`。使用原来源事件 ID、原 P1 UUID、原操作和原发生时间；错误须交给事务所有者回滚。事务提交后，可将同一 registry 和新 `subs_match_created` 事件 ID 传给 `EventHub.handoff/3`，核对原 WorkItem。生产 `EventHub.registry!()` 保持空装配，不能代替联验 registry。
+
 ## 仍缺的接口
 
 - CMS：按原 P1 批量读不可变首次公开事实，核对原选版、绑定实例、资格边界及匿名和收件人的当前 Gate，区分缺证、临时隐藏和终止。

@@ -32,7 +32,7 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 
 [Match 入口](../../../backend/api/lib/groupher_server/subs/persist/matches.ex)在调用方已有的事务中接收可信公开 Post 原发生。调用方须先由 CMS 核验原 P1、连续绑定实例、原选版以及匿名和收件人的当前读权限，并传播错误使事务回滚。Subs 共享锁定原规则域，复核本人条件、独立代次和生效边界后，按 `(condition_id, scope_ref, occurrence_ref)` 插入。重试返回首次 Match；原目标、选版、操作等身份冲突时拒绝。事件只带 Match 与最小事实引用，继承原操作及业务时间，与 Match 同事务提交。
 
-[11500 排演和验收](../../migrations/evidence/subs-matches.md)使用真实公开 Post 与本人选择，P1 及其 EventHub 来源由夹具代替。当前注册事件无 Messaging 路由；未接入真实来源、候选扫描、消费或通知展示。直接提及仍使用独立依据。
+[11500 排演和验收](../../migrations/evidence/subs-matches.md)使用真实公开 Post 与本人选择，P1 及其 EventHub 来源由夹具代替。事件声明和监听器只加载到测试显式装配的 registry；生产 registry 保持为空。未接入真实来源、候选扫描、消费或通知展示。直接提及仍使用独立依据。
 
 ## 接入顺序
 
