@@ -273,7 +273,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
 
     assert {:ok, _binding} =
              Repo.transact_result(fn ->
-               CMS.Articles.BindingPersist.mirror(article, destination)
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
              end)
 
     ticket = create_and_publish_ticket(destination, p1, admin)

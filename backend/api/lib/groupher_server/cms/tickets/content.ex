@@ -29,14 +29,15 @@ defmodule GroupherServer.CMS.Tickets.Content do
   }
 
   @doc "Creates a Ticket Article and its default WorkingCopy in the caller transaction."
-  def create_workspace(%Community{} = community, attrs, %Author{} = author, _opts \\ []) do
+  def create_workspace(%Community{} = community, attrs, %Author{} = author, operation_ref) do
     with {:ok, user} <- user_for_author(author),
          {:ok, article} <-
            CMS.Articles.Identity.create_loaded(
              community,
              :ticket,
              attrs,
-             author
+             author,
+             operation_ref
            ),
          work_attrs <- Map.merge(attrs, %{scope_type: :default, scope_id: article.id}),
          {:ok, working_copy} <- Store.create_loaded(article, work_attrs, user, community.id) do

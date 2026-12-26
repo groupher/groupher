@@ -572,7 +572,7 @@ defmodule GroupherServer.CMS.Communities.Lifecycle do
           {:error, reason} -> Repo.rollback(reason)
         end
 
-        case CMS.Articles.RetainedHistory.purge_community(destroyed) do
+        case CMS.Articles.RetainedHistory.purge_community(destroyed, operation_ref) do
           {:ok, :purged} -> {:ok, :pass}
           {:error, reason} -> Repo.rollback(reason)
         end

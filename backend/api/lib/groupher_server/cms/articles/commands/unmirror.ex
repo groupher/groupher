@@ -33,7 +33,7 @@ defmodule GroupherServer.CMS.Articles.Commands.Unmirror do
 
     change(fn canonical, operation_ref ->
       with {:ok, binding} <- Store.binding(canonical.id, community.id),
-           {:ok, :done} <- BindingPersist.unmirror(canonical, community),
+           {:ok, :done} <- BindingPersist.unmirror(canonical, community, operation_ref),
            {:ok, _} <-
              BindingSupport.invalidate_scope(community, binding, canonical.thread, operation_ref) do
         {:ok, canonical}

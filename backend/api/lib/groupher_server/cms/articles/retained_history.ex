@@ -10,6 +10,7 @@ defmodule GroupherServer.CMS.Articles.RetainedHistory do
   """
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.{BindingInstances, MutationLock}
 
   alias CMS.Model.{
     Article,
@@ -33,11 +34,22 @@ defmodule GroupherServer.CMS.Articles.RetainedHistory do
   }
 
   @doc "Removes mutable/public content after the caller transitions an ordinary Article to destroy."
-  def remove_workspace(%Article{thread: thread} = article, community_id) when thread != :doc do
+  def remove_workspace(%Article{thread: thread} = article, community_id, operation_ref)
+      when thread != :doc do
     with true <- Repo.in_transaction?(),
          %CMS.Model.ArticleLifecycle{state: :destroy} <-
            Repo.get_by(CMS.Model.ArticleLifecycle, article_id: article.id),
-         {:ok, :pass} <- ensure_unprotected(article, community_id) do
+         {:ok, :pass} <- ensure_unprotected(article, community_id),
+         {:ok, :pass} <- MutationLock.lock_article_rows([article.id]),
+         bindings <-
+           Repo.all(
+             from(b in ArticleBinding,
+               where: b.article_id == ^article.id,
+               order_by: b.id,
+               lock: "FOR UPDATE"
+             )
+           ),
+         {:ok, _} <- BindingInstances.close_for_purge_in_transaction(bindings, operation_ref) do
       Repo.delete_all(
         from(t in ArticleBindingTrash,
           where: t.article_id == ^article.id and t.community_id == ^community_id
@@ -45,7 +57,7 @@ defmodule GroupherServer.CMS.Articles.RetainedHistory do
       )
 
       remove_editable(article.id)
-      Repo.delete_all(from(b in ArticleBinding, where: b.article_id == ^article.id))
+      delete_bindings(bindings)
       Repo.delete_all(from(t in TrashedArticle, where: t.article_id == ^article.id))
       Repo.delete_all(from(s in ArticleStats, where: s.article_id == ^article.id))
       {:ok, :retained}
@@ -89,38 +101,39 @@ defmodule GroupherServer.CMS.Articles.RetainedHistory do
   end
 
   @doc "Releases one destroyed Community's ownership without deleting Article history."
-  def purge_community(%CommunityLifecycle{state: :destroy, community_id: id}) do
-    if Repo.in_transaction?() do
-      ids =
-        Repo.all(
-          from(o in ArticleHistoryOwner,
-            where: o.community_id == ^id,
-            order_by: o.article_id,
-            select: o.article_id
-          )
-        )
-
-      Enum.each(ids, fn article_id ->
-        Repo.one!(from(a in Article, where: a.id == ^article_id, lock: "FOR UPDATE"))
-
-        Repo.delete_all(
-          from(o in ArticleHistoryOwner,
-            where: o.article_id == ^article_id and o.community_id == ^id
-          )
-        )
-
-        Repo.delete_all(
-          from(b in ArticleBinding, where: b.article_id == ^article_id and b.community_id == ^id)
-        )
-      end)
-
+  def purge_community(%CommunityLifecycle{state: :destroy, community_id: id}, operation_ref) do
+    with true <- Repo.in_transaction?(),
+         owners <-
+           Repo.all(
+             from(o in ArticleHistoryOwner, where: o.community_id == ^id, select: o.article_id)
+           ),
+         bound <-
+           Repo.all(from(b in ArticleBinding, where: b.community_id == ^id, select: b.article_id)),
+         {:ok, :pass} <- MutationLock.lock_article_rows(owners ++ bound),
+         bindings <-
+           Repo.all(
+             from(b in ArticleBinding,
+               where: b.community_id == ^id,
+               order_by: b.id,
+               lock: "FOR UPDATE"
+             )
+           ),
+         {:ok, _} <- BindingInstances.close_for_purge_in_transaction(bindings, operation_ref) do
+      Repo.delete_all(from(o in ArticleHistoryOwner, where: o.community_id == ^id))
+      delete_bindings(bindings)
       {:ok, :purged}
     else
-      {:error, :transaction_required}
+      false -> {:error, :transaction_required}
+      {:error, _} = error -> error
     end
   end
 
-  def purge_community(_), do: {:error, :community_destroy_required}
+  def purge_community(_, _), do: {:error, :community_destroy_required}
+
+  defp delete_bindings(bindings) do
+    ids = Enum.map(bindings, & &1.id)
+    Repo.delete_all(from(b in ArticleBinding, where: b.id in ^ids))
+  end
 
   defp remove_editable(article_id) do
     works =

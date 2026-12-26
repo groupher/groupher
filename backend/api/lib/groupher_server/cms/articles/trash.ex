@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
 
   alias GroupherServer.{Activity, AlertWall, CMS, Repo, Pagi}
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
-  alias CMS.Articles.{Effects, Lifecycle, Bindings}
+  alias CMS.Articles.{BindingInstances, Effects, Lifecycle, Bindings}
   alias CMS.Communities.Tags.Stats
 
   alias CMS.Model.{
@@ -159,6 +159,10 @@ defmodule GroupherServer.CMS.Articles.Trash do
          %Community{} = community <- Repo.get(Community, item.community_id) do
       CMS.Gate.with_community_check(actor, :restore, community, article, fn canonical ->
         with {:ok, lifecycle} <- Lifecycle.lock(canonical),
+             {:ok, :verified} <-
+               BindingInstances.verify_community_bindings_in_transaction(community.id, [
+                 canonical.id
+               ]),
              {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, item.restore_state),
              {:ok, _deleted} <- Repo.delete(item),
              {:ok, _ticket_effect} <-
@@ -191,6 +195,8 @@ defmodule GroupherServer.CMS.Articles.Trash do
     with {:ok, opts} <- validate_operation_ref_opts(opts),
          %Community{} = community <- Repo.get(Community, item.community_id),
          {:ok, lifecycle} <- Lifecycle.lock(canonical),
+         {:ok, :verified} <-
+           BindingInstances.verify_community_bindings_in_transaction(community.id, [canonical.id]),
          {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, item.restore_state),
          {:ok, _deleted} <- Repo.delete(item),
          {:ok, _ticket_effect} <-
@@ -263,7 +269,11 @@ defmodule GroupherServer.CMS.Articles.Trash do
            ),
          {:ok, _references} <- CMS.Articles.PermanentArticle.prepare_delete(canonical),
          {:ok, _history} <-
-           CMS.Articles.RetainedHistory.remove_workspace(canonical, item.community_id),
+           CMS.Articles.RetainedHistory.remove_workspace(
+             canonical,
+             item.community_id,
+             Keyword.fetch!(opts, :operation_ref)
+           ),
          {:ok, _versions} <-
            CMS.Articles.PermanentVersions.purge_in_transaction(canonical, item.community_id),
          {:ok, _deleted_article} <- Repo.delete(canonical),

@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   import Ecto.Query
   alias GroupherServer.{Accounts, AlertWall, CMS, Repo, ReviewBot}
   alias Accounts.Model.User
-  alias CMS.Articles.{Numbering, Publishable, WorkingCopy.Snapshotter}
+  alias CMS.Articles.{BindingInstances, Numbering, Publishable, WorkingCopy.Snapshotter}
   alias CMS.Artiment.PlateJSON
   alias CMS.ArtimentMentions
 
@@ -232,6 +232,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
         Repo.get_by!(ArticleBinding, article_id: row.article.id, community_id: community.id)
 
       with first_publish? <- is_nil(lifecycles[row.article.id].first_published_at),
+           {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
            {:ok, binding} <- Numbering.assign_binding_inner_id(binding),
            {:ok, selected} <-
              SelectPublic.select(

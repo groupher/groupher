@@ -24,6 +24,8 @@
 
 ### Press · CMS.Press 与 Press 服务
 
+以下为 E0.B 基线。后续配置事件拆分、去重及冻结验证见 [E6.1 Press](evidence/event-hub-e6-1-press.md)。
+
 - [配置命令](../../backend/api/lib/groupher_server/cms/press/commands/update_config.ex) 事务登记 press.cache_invalidation，键为社区和 operation_ref。present 用 command_id 调 ensure_invalidation，需核对两个引用是否一致，防止补登第二条。[文章派生](../../backend/api/lib/groupher_server/cms/articles/effects/outbox.ex) 249–309 行另按父事件 ID 登记，和 Search、CDN 一起提交。旧失败子项由各自 owner 恢复，重放父项不重置。
 - [Press 工作](../../backend/api/lib/groupher_server/cms/outbox/workflow/press.ex) 按社区 ID 重读当前 slug，CMSOutboxPress 在 press 最多 8 次。[HTTP 调用](../../backend/api/lib/groupher_server/cms/press/invalidation.ex) 读内部服务配置，接收超时 5 秒，2xx 作为成功。缺社区或无端点可直接返回通过。非成功响应、鉴权和传输失败进入通用错误路径。当前未见旧 slug、服务接收水位、限流截止或未知对账证明。
 - **候选键与期限**。区分配置变更和父事实，按稳定社区、来源实例、目标服务与冻结路由范围认领。若按目标合并，保存覆盖的来源和失效水位。旧路径改名、删除或重建须独立证明原缓存清除。保留配置版本、原 slug、目标部署和清理回执至旧缓存和迟到写均可排除。缺服务需显式区分禁用与故障。最大重试期和旧缓存存活时间待 Press 确认。用 [本地端点测试](../../backend/api/test/groupher_server/cms/press/invalidation_test.exs) 复核失败子项隔离、三路登记回滚和命令重放。

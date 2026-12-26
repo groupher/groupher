@@ -1,6 +1,28 @@
-# CMS 连续绑定实例隔离验收
+# CMS 连续绑定实例验收
 
-基线 2a996742333caa9208e370549bcb44edece400c6，分支 dude/meh-07-scope。新增 [20261226010500](../../../backend/api/priv/repo/migrations/20261226010500_create_binding_instances.exs)、[模型](../../../backend/api/lib/groupher_server/cms/model/binding_instance.ex)及[事务入口](../../../backend/api/lib/groupher_server/cms/articles/binding_instances.ex)。仅供 MG1 和 S1.2 的独立联验。生产命令、既有物理绑定、E6 路由和触发器未变更。
+独立存储阶段基线 2a996742333caa9208e370549bcb44edece400c6，分支 dude/meh-07-scope。新增 [20261226010500](../../../backend/api/priv/repo/migrations/20261226010500_create_binding_instances.exs)、[模型](../../../backend/api/lib/groupher_server/cms/model/binding_instance.ex)及[事务入口](../../../backend/api/lib/groupher_server/cms/articles/binding_instances.ex)。仅供 MG1 和 S1.2 的独立联验。生产命令、既有物理绑定、E6 路由和触发器未变更。
+
+## 命令接线
+
+基线 2c33eb7fe6588bc6c61559fb1e26f65209e1bcb9，分支 dude/meh-07-binding。使用既有 20261226010500 表。普通创建、组合发布与 Ticket 用户、工作项、案例走 Identity.create_loaded。Doc 工作区新建、复制及批量导入通过 Docs.Content.create_workspace。各入口都在插入物理行后以原 operation_ref 开启逻辑实例，草稿即有实例。发布和导入已有目标只核验原实例。先核验再编号和捕获提及，缺证拒绝整个事务。
+
+镜像首次插入才登记，重试复用已核验实例。迁入空目标关闭源后复用物理 ID 开新实例，合并保留目标实例。解绑检查通过后结束原实例，重建重新分配。隐藏与恢复保留原实例。全局永久删除按文章锁定全部绑定，Doc 清理和社区销毁按原范围锁定并在级联前关闭。保留其他社区及历史终局。现行写入没有旧数据补开路径。E6 和 MG1 消费仍需独立验收。
+
+在专属 test 库核对迁移后，以 TEST_REF_ISOLATED=1 MIX_ENV=test mix test 配合 --seed 0 实测。404 项通过，0 失败，86.9 秒。覆盖[实例命令](../../../backend/api/test/groupher_server/cms/articles/binding_instances_test.exs)、[真实创建与发布](../../../backend/api/test/groupher_server/cms/articles/article_event_constraints_test.exs)、[双连接锁](../../../backend/api/test/groupher_server/cms/articles/doc_binding_lock_concurrency_test.exs)、[六篇导入与重复导入](../../../backend/api/test/groupher_server/cms/import_flow_test.exs)、[Doc 清理回滚](../../../backend/api/test/groupher_server/cms/doc_tree/history_purge_test.exs)、[Ticket 命令](../../../backend/api/test/groupher_server/cms/tickets/commands/mutate_test.exs)、受影响的分析、互动、回读和查询夹具。#697 的 1ac02f864 基线测试单独取样，双方镜像调用使用明确 operation_ref，17 项通过。正式集成时复核新增调用。
+
+命令 SQL 采样以独立 Sandbox 的同一 Post 和两个社区执行，计数排除事务控制。时间单位为微秒，未归属 SQL 为 0。首个样本含冷启动。仅核对访问路径。
+
+| 命令              | SQL | 实例表 SQL | 查询时间 | 窗口时间 |
+| ----------------- | --: | ---------: | -------: | -------: |
+| 组合创建与发布    | 140 |          3 |   282351 |   612565 |
+| 同一 Receipt 重放 |   9 |          0 |     2390 |     3869 |
+| 镜像              |  57 |          2 |    51275 |    98326 |
+| 合并              |  87 |          5 |    72884 |   112721 |
+| 迁入空目标        |  87 |          7 |    24755 |    32115 |
+| 重新镜像          |  57 |          2 |    12709 |    16952 |
+| 解绑              |  41 |          5 |    15973 |    24061 |
+
+生产切换前应核对现有物理行与实例匹配、旧命令在途和清理边界。存量缺证保留拒绝态，不以当前行推断历史。未启用强制触发器或正式压测。
 
 ## 接口和锁
 
@@ -12,7 +34,7 @@
 
 迁往空目标先关闭源实例，物理移动保留行 ID，随后分配新实例。已有目标时关闭源，保留目标实例。隐藏、恢复与重复镜像复用活动实例。永久清理先按原实例关闭再执行删除。读取缺少实例或原三元组不符时拒绝，不从旧行自动补建。逻辑 ID 为正 bigint，跨文本传输用规范十进制，不可用浮点。原范围和当前定位独立。
 
-## 物理入口与未接管边界
+## 独立存储阶段的物理入口与边界
 
 - [普通创建](../../../backend/api/lib/groupher_server/cms/articles/identity.ex)和[Doc 创建](../../../backend/api/lib/groupher_server/cms/docs/content.ex)插入首行。[绑定写入](../../../backend/api/lib/groupher_server/cms/articles/binding_persist.ex)负责镜像、发布时确保绑定、移动和解绑。[编号](../../../backend/api/lib/groupher_server/cms/articles/numbering.ex)仅设置 inner_id。[隐藏与恢复](../../../backend/api/lib/groupher_server/cms/articles/binding_trash_persist.ex)只写关联表。
 - [普通清理](../../../backend/api/lib/groupher_server/cms/articles/retained_history.ex)按文章或社区删除绑定，[Doc 清理](../../../backend/api/lib/groupher_server/cms/doc_tree/workspace_trash_purge.ex)按文章和社区删除。[Doc 历史清理](../../../backend/api/lib/groupher_server/cms/doc_tree/history_purge.ex)和 [Seed 清理](../../../backend/api/lib/groupher_server/cms/seeds/full_community.ex)还可能经文章或社区删除触发物理级联。
