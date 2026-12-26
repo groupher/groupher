@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
   alias GroupherServer.{Accounts, CMS, Messaging}
   alias Accounts.Fans.{Delivery, Fact}
   alias Accounts.Model.UserFollower
-  alias CMS.Model.Article
+  alias CMS.Model.{Article, CommunityAdmin}
   alias CMS.Outbox.Event
   alias Messaging.{NotificationAccess, NotificationScan, NotificationStore}
   alias GroupherServer.Performance.SqlCapture
@@ -385,7 +385,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
   end
 
-  test "真实管理员请求仍被候选拒绝，结束命令尚未推进原收件人修订", ctx do
+  test "取消管理员邀请仅推进原收件人修订，回滚和重放不推进", ctx do
     enable_candidate()
     {:ok, community} = mock_community(ctx.actor)
 
@@ -402,18 +402,112 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
     assert {:ok, :created} = Messaging.notify(:community_admin_request, event)
     assert {:ok, revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
+    assert {:ok, actor_revision, _} = NotificationAccess.authorize(ctx.actor.id, [])
     assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
 
-    assert {:ok, _} =
-             CMS.Communities.Admins.cancel(
-               request.id,
-               request.revision,
-               ctx.actor,
+    command_id = Ecto.UUID.generate()
+    next_revision = revision + 1
+
+    cancel = fn ->
+      CMS.Communities.Admins.cancel(request.id, request.revision, ctx.actor, command_id)
+    end
+
+    assert {:error, :rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = cancel.()
+               assert {:ok, ^next_revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
+               Repo.rollback(:rollback)
+             end)
+
+    assert {:ok, ^revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
+    assert %{status: :pending, revision: 1} = Repo.reload!(request)
+
+    {{:ok, cancelled}, sql} =
+      SqlCapture.capture("candidate-inbox-graphql", "admin-cancel", cancel)
+
+    assert cancelled.status == "cancelled"
+    assert {:ok, ^next_revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
+    assert Enum.count(sql.queries, &(&1.source == "inbox_revisions")) == 1
+    assert Enum.count(sql.queries, &(&1.source == "inbox_scans")) == 1
+
+    {{:ok, ^cancelled}, replay_sql} =
+      SqlCapture.capture("candidate-inbox-graphql", "admin-cancel-replay", cancel)
+
+    refute Enum.any?(replay_sql.queries, &(&1.source in ["inbox_revisions", "inbox_scans"]))
+
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      locks =
+        for query <- sql.queries, String.contains?(query.normalizedSql, "FOR UPDATE"), do: query
+
+      assert Enum.map(locks, & &1.source) == [
+               "communities",
+               "users",
+               "communities_admins",
+               "community_admin_requests"
+             ]
+
+      assert Enum.at(locks, 1).normalizedSql =~ ~r/ORDER BY \w+\."id" FOR UPDATE/
+
+      assert List.last(locks).sequence <
+               Enum.find(sql.queries, &(&1.source == "inbox_revisions")).sequence
+
+      IO.inspect(SqlCapture.counts(sql.queries), label: "管理员请求取消 SQL")
+      IO.inspect(SqlCapture.counts(replay_sql.queries), label: "管理员请求取消重放 SQL")
+    end
+
+    assert {:ok, ^next_revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
+    assert {:ok, ^actor_revision, _} = NotificationAccess.authorize(ctx.actor.id, [])
+    assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
+  end
+
+  test "取消管理员申请批量失效创建时的 Lords", ctx do
+    {:ok, community} = mock_community(ctx.actor)
+    {:ok, former_lord} = db_insert(:user)
+    {:ok, new_lord} = db_insert(:user)
+
+    add_lord = fn user ->
+      Repo.insert!(%CommunityAdmin{community_id: community.id, user_id: user.id, is_lord: true})
+    end
+
+    former_member = add_lord.(former_lord)
+
+    assert {:ok, request} =
+             CMS.Communities.Admins.Requests.Commands.Create.execute(
+               community,
+               ctx.owner,
+               :apply,
+               %{},
+               ctx.owner,
                Ecto.UUID.generate()
              )
 
-    assert {:ok, ^revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
-    assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
+    Repo.update!(Ecto.Changeset.change(former_member, is_lord: false))
+    add_lord.(new_lord)
+
+    revision = fn user ->
+      assert {:ok, value, _} = NotificationAccess.authorize(user.id, [])
+      value
+    end
+
+    affected = [ctx.actor, former_lord]
+    unaffected = [ctx.owner, new_lord]
+    expected = Enum.map(affected, &(revision.(&1) + 1))
+    unchanged = Enum.map(unaffected, revision)
+
+    {{:ok, _}, sql} =
+      SqlCapture.capture("candidate-inbox-graphql", "admin-application-cancel", fn ->
+        CMS.Communities.Admins.cancel(
+          request.id,
+          request.revision,
+          ctx.owner,
+          Ecto.UUID.generate()
+        )
+      end)
+
+    assert Enum.map(affected, revision) == expected
+    assert Enum.map(unaffected, revision) == unchanged
+    assert Enum.count(sql.queries, &(&1.source == "inbox_revisions")) == 1
+    assert Enum.count(sql.queries, &(&1.source == "inbox_scans")) == 1
   end
 
   defp enable_candidate do
