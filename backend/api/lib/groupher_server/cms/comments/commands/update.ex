@@ -96,10 +96,11 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
              community: community.slug,
              thread: thread,
              inner_id: binding.inner_id
-           }) do
+           }),
+         {:ok, loaded} <- Persist.preload_full_body(current) do
       {:ok,
        %{
-         comment: GroupherServer.Repo.preload(current, :body),
+         comment: loaded,
          article: article,
          command_id: receipt.command_id
        }}
