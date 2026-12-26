@@ -2,6 +2,8 @@ defmodule GroupherServer.Messaging.DeliveryAttempt do
   @moduledoc """
   MSG5.a 隔离合同：一次冻结尝试的发送门槛与受理裁决。
 
+      frozen attempt -> first-call claim -> provider observation -> reconciliation
+
   调用方须在同一串行化边界读取当前尝试、复核整包并提交领取，
   然后才可执行请求。模块本身不存储状态，也不调用供应商。
   本批不接受原键重试：尚无核实过的供应商幂等与在途请求保证。
