@@ -153,7 +153,7 @@ defmodule GroupherServer.EventHub.DSL do
   defp listener!(module, listens, options) do
     callbacks =
       for {name, _} = signature <- Module.definitions_in(module),
-          name in [:handle, :handle_batch, :merge_key, :work_keys],
+          name in [:handle, :handle_batch, :merge_key, :work_keys, :verify_handoff],
           do: signature
 
     allowed = [handle: 2, handle_batch: 1, merge_key: 1, work_keys: 1, verify_handoff: 2]
