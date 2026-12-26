@@ -1,4 +1,3 @@
-import RestrictedCommentFromHash from '@community/components/RestrictedCommentFromHash'
 import RestrictedResource from '@community/components/RestrictedResource'
 import { prefetchComments } from '@community/query/commentSurface'
 import { communityQueries } from '@community/query/queries'
@@ -54,14 +53,8 @@ export const Route = createFileRoute('/$community/blog/$id')({
 
 function BlogRouteDetail() {
   const { restricted } = Route.useLoaderData()
-  const { community, id } = Route.useParams()
   if (restricted) {
-    return (
-      <>
-        <RestrictedResource node={restricted} />
-        <RestrictedCommentFromHash community={community} articleId={id} />
-      </>
-    )
+    return <RestrictedResource node={restricted} />
   }
   return <BlogDetail />
 }

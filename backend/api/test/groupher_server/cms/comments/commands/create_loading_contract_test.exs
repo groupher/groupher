@@ -85,7 +85,7 @@ defmodule GroupherServer.Test.CMS.Comments.Commands.CreateLoadingContractTest do
              &String.starts_with?(&1, ~s(INSERT INTO "cms"."comment_lifecycles"))
            )
 
-    for table <- ["artiment_reviews", "analysis_metric_events", "mention_endpoints"] do
+    for table <- ["artiment_reviews", "analysis_metric_events", "mention_relations"] do
       refute Enum.any?(statements, &String.starts_with?(&1, ~s(INSERT INTO "cms"."#{table}")))
     end
 

@@ -1587,35 +1587,15 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Artiment.Config,
     as: :threads
 
-  @doc "Projects a bounded, anonymous public MentionsGraph page."
-  defdelegate page_mention_graph(community, focus, after_cursor, first),
-    to: GroupherServer.CMS.ArtimentMentions.MentionsGraph,
+  @doc "按公开定位读取请求社区中的关系和评论。"
+  defdelegate mention_page(community, direction, locator, after_cursor, first),
+    to: GroupherServer.CMS.Mentions.Public,
     as: :page
 
   @doc "Reads Artiment status independently of graph relationships."
   defdelegate artiment_status(community, locator),
     to: GroupherServer.CMS.FrontDesk,
     as: :artiment_status
-
-  @doc "Reads the opaque MentionsGraph revision after validating its focus."
-  defdelegate mention_graph_revision(community, focus),
-    to: GroupherServer.CMS.ArtimentMentions.MentionsGraph,
-    as: :revision
-
-  @doc "Lists public Comment seeds for one readable Article focus."
-  defdelegate page_mention_graph_article_comments(community, focus, after_cursor, first),
-    to: GroupherServer.CMS.ArtimentMentions.MentionsGraph,
-    as: :article_comments
-
-  @doc "Lists current Mentions written by one public source."
-  defdelegate page_outgoing_mentions(community, source, pagi),
-    to: GroupherServer.CMS.ArtimentMentions.Query,
-    as: :mentions
-
-  @doc "Lists public sources that currently mention a target."
-  defdelegate page_incoming_mentions(community, target, pagi),
-    to: GroupherServer.CMS.ArtimentMentions.Query,
-    as: :mentioned_by
 
   @doc "Delegates GroupherServer.CMS.Artiment.Threads.article_enums/0 through the CMS Context boundary."
   defdelegate artiment_threads_article_enums(),
@@ -1722,11 +1702,6 @@ defmodule GroupherServer.CMS do
 
   @doc "Delegates GroupherServer.CMS.Comments.comment_view/2 through the CMS Context boundary."
   defdelegate comment_view(arg1, arg2), to: GroupherServer.CMS.Comments, as: :comment_view
-
-  @doc "Reads one graph-confirmed Comment independently of its parent body."
-  defdelegate mentioned_comment(community, locator, viewer),
-    to: GroupherServer.CMS.Comments,
-    as: :mentioned_comment
 
   @doc "Builds the typed error for a Comment whose body row is missing."
   def comment_body_not_found_error do

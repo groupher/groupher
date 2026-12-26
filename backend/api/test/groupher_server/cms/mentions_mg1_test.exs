@@ -128,7 +128,9 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     refute Repo.get(CMS.Model.Comment, comment_id)
     refute Repo.get(Relation, instance_id)
     refute Repo.get_by(Receipt, instance_id: instance_id)
-    assert {:ok, %{entries: []}} = Mentions.mentioned_by(ctx.community.slug, {:user, ctx.bob.id})
+
+    assert {:ok, %{entries: [%{source: %{type: :post}}]}} =
+             Mentions.mentioned_by(ctx.community.slug, {:user, ctx.bob.id})
   end
 
   test "分页按首次时间与 ID 续读，游标不可跨焦点或方向复用", ctx do
@@ -240,6 +242,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
   test "来源拒绝后整笔回滚，原绑定和选版不匹配时无关系残留", ctx do
     selection = selected(ctx.post, ctx.community)
     fact = publication(selection, @p1)
+    before = Repo.get_by!(Relation, source_article_id: ctx.post.id)
 
     assert {:error, :source_rejected} =
              Repo.transact_result(fn ->
@@ -250,7 +253,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
                end
              end)
 
-    refute Repo.get_by(Relation, source_article_id: ctx.post.id)
+    assert Repo.get_by!(Relation, source_article_id: ctx.post.id) == before
     refute Repo.get_by(Receipt, source_ref: ctx.post.id)
     assert {:error, :stale_mention_selection} = capture(%{selection | community_id: 0})
 
@@ -352,7 +355,11 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert {:ok, [_]} = attach(first, fact)
 
     moved = edit_comment(comment, ctx.author, first, scope, [%{"text" => "移位"}, node])
-    assert {:ok, %{entries: []}} = Mentions.mentions(ctx.community.slug, {:comment, comment.id})
+
+    assert {:ok, %{entries: [%{id: same_id, occurrences_count: 1}]}} =
+             Mentions.mentions(ctx.community.slug, {:comment, comment.id})
+
+    assert same_id == row.id
     assert {:ok, %{current: [same]}} = capture(moved)
     assert same.id == row.id
     assert same.positions["items"] |> Enum.map(& &1["path"]) == [[1]]
@@ -363,8 +370,8 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
              Integer.to_string(comment.id)
 
     removed = edit_comment(comment, ctx.author, moved, scope, [%{"text" => "删除所有引用并保留普通正文"}])
-    assert {:ok, %{current: [], removed: [removed_id]}} = capture(removed)
-    assert removed_id == row.id
+    assert {:ok, %{current: [], removed: []}} = capture(removed)
+    refute Repo.get(Relation, row.id)
     assert Repo.get_by!(Receipt, instance_id: row.id).revoked_at
     added = edit_comment(comment, ctx.author, removed, scope, [node])
     assert {:ok, %{current: [new]}} = capture(added)
@@ -480,11 +487,6 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert {:ok, :done} =
              CMS.Articles.unmirror(ctx.community, target.id, ctx.author, Ecto.UUID.generate())
 
-    assert {:ok, %{removed: 1}} =
-             Repo.transact_result(fn ->
-               Mentions.retire_binding_in_transaction(scope.instance_id)
-             end)
-
     assert is_nil(Repo.get(Relation, first.id))
 
     assert {:ok, _} =
@@ -597,12 +599,9 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     end)
   end
 
-  defp move(post, from, to, instance) do
+  defp move(post, from, to, _instance) do
     Repo.transact_result(fn ->
-      with {:ok, _} <-
-             BindingPersist.move(Repo.get!(Article, post.id), from, to, Ecto.UUID.generate()) do
-        Mentions.retire_binding_in_transaction(instance)
-      end
+      BindingPersist.move(Repo.get!(Article, post.id), from, to, Ecto.UUID.generate())
     end)
   end
 end

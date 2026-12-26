@@ -9,7 +9,6 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
   alias CMS.Outbox.InteractionDispatcher
   alias CMS.Articles.{BindingPersist, Bindings}
   alias CMS.Articles.Commands.BindingSupport
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Articles.Bindings.Tags
   alias CMS.Model.{Article, ArticleBinding, ArticleBindingTag, ArticleHistoryOwner}
 
@@ -150,9 +149,20 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
              Enum.sort([community.id, destination.id])
   end
 
-  test "repeating a mirror does not advance the global Mentions revision",
+  test "重复镜像沿用原绑定实例",
        ~m(community destination post user)a do
-    {:ok, before_revision} = Revision.current()
+    assert {:ok, _article} =
+             CMS.Articles.mirror(
+               destination,
+               post.id,
+               [],
+               user,
+               community,
+               Ecto.UUID.generate()
+             )
+
+    binding = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: destination.id)
+    assert {:ok, scope} = Repo.transact_result(fn -> CMS.Mentions.Query.active_scope(binding) end)
 
     assert {:ok, _article} =
              CMS.Articles.mirror(
@@ -164,21 +174,8 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
                Ecto.UUID.generate()
              )
 
-    {:ok, after_first_mirror} = Revision.current()
-    assert after_first_mirror == before_revision + 1
-
-    assert {:ok, _article} =
-             CMS.Articles.mirror(
-               destination,
-               post.id,
-               [],
-               user,
-               community,
-               Ecto.UUID.generate()
-             )
-
-    assert {:ok, after_retry} = Revision.current()
-    assert after_retry == after_first_mirror
+    assert {:ok, ^scope} =
+             Repo.transact_result(fn -> CMS.Mentions.Query.active_scope(binding) end)
   end
 
   test "fetch_binding/2 and fetch_pin/2 return tagged catalog errors for missing rows",

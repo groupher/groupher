@@ -443,7 +443,7 @@ defmodule GroupherServer.CMS.Articles.DocsPublicReadScopeTest do
         CMS.Model.Comment,
         nil,
         :read,
-        CMS.Gate.Context.Scope.Comment.mentioned_target(:doc, fixture.y.id)
+        CMS.Gate.Context.Scope.Comment.for_thread(:doc, community_id: fixture.y.id)
       )
 
     {sql, _} = Ecto.Adapters.SQL.to_sql(:all, Repo, query)

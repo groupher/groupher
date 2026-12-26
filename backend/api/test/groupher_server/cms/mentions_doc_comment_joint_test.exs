@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
 
   import Ecto.Query
   alias GroupherServer.{CMS, Jobs, Messaging, Repo}
-  alias CMS.Model.Mentions.{Edge, Endpoint}
+  alias CMS.Model.Mentions.Relation
 
   alias CMS.Model.{
     Article,
@@ -43,16 +43,13 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
              CMS.Comments.create_comment(:post, post, bag(ctx), ctx.author, command)
 
     parent = Repo.get_by!(Event, event: "comment.post_created", resource_id: post.id)
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
+    resource = "comment:#{comment.id}"
 
-    assert %{
-             "source_endpoint_id" => endpoint_id,
-             "notify_user_ids" => [recipient_id]
-           } = parent.data["mention_notification"]
+    edge =
+      Repo.get_by!(Relation, source_comment_id: comment.id, target_user_id: ctx.recipient.id)
 
-    assert endpoint_id == endpoint.id
-    assert recipient_id == ctx.recipient.id
-    refute Repo.get_by(Event, event: "mention.notify", resource_id: endpoint.id)
+    assert parent.data["mention_notification"]["instance_ids"] == [edge.id]
+    refute Repo.get_by(Event, event: "mention.notify", resource_id: resource)
 
     body = Repo.get_by!(CommentBody, comment_id: comment.id)
 
@@ -65,10 +62,10 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
                Ecto.UUID.generate()
              )
 
-    notification = Repo.get_by!(Event, event: "mention.notify", resource_id: endpoint.id)
-    assert notification.data["notify_user_ids"] == [ctx.recipient.id]
-    assert {:ok, :pass} = project(endpoint.id)
-    assert {:ok, :pass} = project(endpoint.id)
+    notification = Repo.get_by!(Event, event: "mention.notify", resource_id: resource)
+    assert notification.data["instance_ids"] == [edge.id]
+    assert {:ok, :pass} = project(resource)
+    assert {:ok, :pass} = project(resource)
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
              1
@@ -86,30 +83,29 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
             Ecto.UUID.generate()
           )
 
-        endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-        assert {:ok, :pass} = project(endpoint.id)
-        assert {:ok, :pass} = project(endpoint.id)
-        {comment, endpoint}
+        resource = "comment:#{comment.id}"
+        assert {:ok, :pass} = project(resource)
+        assert {:ok, :pass} = project(resource)
+        comment
       end
 
-    parent = Repo.get_by!(Endpoint, type: :doc, article_id: ctx.doc.id)
-
-    assert Enum.all?(comments, fn {_comment, endpoint} ->
-             endpoint.parent_endpoint_id == parent.id
+    assert Enum.all?(comments, fn comment ->
+             Repo.aggregate(
+               from(r in Relation,
+                 where: r.source_comment_id == ^comment.id and r.source_parent_id == ^ctx.doc.id
+               ),
+               :count
+             ) == 2
            end)
-
-    assert Repo.aggregate(
-             from(e in Endpoint, where: e.type == :doc and e.article_id == ^ctx.doc.id),
-             :count
-           ) == 1
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
              2
 
-    {comment, endpoint} = hd(comments)
+    comment = hd(comments)
+    resource = "comment:#{comment.id}"
 
     original_edges =
-      Repo.all(from(edge in Edge, where: edge.source_endpoint_id == ^endpoint.id))
+      Repo.all(from(edge in Relation, where: edge.source_comment_id == ^comment.id))
 
     assert length(original_edges) == 2
     body = Repo.get_by!(CommentBody, comment_id: comment.id)
@@ -124,61 +120,43 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, :pass} = project(endpoint.id)
+    assert {:ok, :pass} = project(resource)
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
              2
 
-    assert Repo.all(from(edge in Edge, where: edge.source_endpoint_id == ^endpoint.id))
-           |> Enum.map(&{&1.edge_key, &1.mentioned_at})
+    assert Repo.all(from(edge in Relation, where: edge.source_comment_id == ^comment.id))
+           |> Enum.map(&{&1.id, &1.first_seen_at})
            |> Enum.sort() ==
-             original_edges |> Enum.map(&{&1.edge_key, &1.mentioned_at}) |> Enum.sort()
+             original_edges |> Enum.map(&{&1.id, &1.first_seen_at}) |> Enum.sort()
   end
 
   test "Doc Comment mention capture uses the request Community with multiple history owners",
        ctx do
-    {request_community, _, _, _} = mock_article(:post)
+    {:ok, request_community} = mock_community(ctx.author)
+    GroupherServer.Test.DocsPublicReadFixture.publish_peer(ctx.doc, request_community)
 
-    assert {:ok, _binding} =
-             Repo.insert(
-               ArticleBinding.changeset(%ArticleBinding{}, %{
-                 article_id: ctx.doc.id,
-                 community_id: request_community.id
-               }),
-               mode: :savepoint
-             )
+    binding =
+      Repo.get_by!(ArticleBinding, article_id: ctx.doc.id, community_id: request_community.id)
 
     assert Repo.aggregate(
              from(owner in ArticleHistoryOwner, where: owner.article_id == ^ctx.doc.id),
              :count
            ) == 2
 
-    assert {:ok, %{comment: comment}} =
-             CMS.Comments.Commands.Create.create(
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               request_community,
                :doc,
-               %{id: ctx.doc.id, community: ctx.community},
+               binding.inner_id,
                bag(ctx),
                ctx.author,
                Ecto.UUID.generate()
              )
 
-    operation_ref = Ecto.UUID.generate()
-
-    assert {:ok, {:ok, _captured}} =
-             Repo.transaction(fn ->
-               CMS.Comments.Mentions.update(comment, operation_ref, request_community.id)
-             end)
-
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-
-    assert %Event{data: %{"community_id" => community_id}} =
-             Repo.get_by!(Event,
-               event: "mention.notify",
-               resource_id: endpoint.id,
-               operation_ref: operation_ref
-             )
-
-    assert community_id == request_community.id
+    event = Repo.get_by!(Event, event: "mention.notify", resource_id: "comment:#{comment.id}")
+    assert event.data["community_id"] == request_community.id
+    assert event.data["binding_id"] == binding.id
   end
 
   test "Article Snapshot publication delivers its User mention once", ctx do
@@ -208,9 +186,9 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
                Ecto.UUID.generate()
              )
 
-    endpoint = Repo.get_by!(Endpoint, type: :post, article_id: article.id)
-    assert {:ok, :pass} = project(endpoint.id)
-    assert {:ok, :pass} = project(endpoint.id)
+    resource = "post:#{article.id}"
+    assert {:ok, :pass} = project(resource)
+    assert {:ok, :pass} = project(resource)
     mention = Repo.get_by!(Mention, article_id: article.id, to_user_id: ctx.recipient.id)
     assert mention.content_token == "article-snapshot:#{public.snapshot_id}"
     assert Repo.aggregate(from(m in Mention, where: m.article_id == ^article.id), :count) == 1
@@ -226,17 +204,19 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
         Ecto.UUID.generate()
       )
 
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    event = Repo.get_by!(Event, event: "mention.notify", resource_id: endpoint.id)
+    resource = "comment:#{comment.id}"
+    event = Repo.get_by!(Event, event: "mention.notify", resource_id: resource)
     {:ok, filtered} = db_insert(:user)
-    candidates = [ctx.recipient.id, ctx.author.id, filtered.id]
+
+    candidates =
+      Enum.sort(event.data["instance_ids"] ++ [Ecto.UUID.generate(), Ecto.UUID.generate()])
 
     event
-    |> Event.changeset(%{data: Map.put(event.data, "notify_user_ids", candidates)})
+    |> Event.changeset(%{data: Map.put(event.data, "instance_ids", candidates)})
     |> Repo.update!()
 
     assert {:ok, :pass} = deliver_event(event.id)
-    assert Repo.get!(Event, event.id).data["consumed_user_ids"] == candidates
+    assert Repo.get!(Event, event.id).data["consumed_instance_ids"] == candidates
 
     assert Repo.exists?(
              from(m in Mention,
@@ -252,7 +232,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
            )
   end
 
-  test "soft deleting a Doc Comment keeps its incoming and outgoing edges", ctx do
+  test "永久墓碑终止 Doc 评论引用，旧通知不能发送", ctx do
     {:ok, comment} =
       CMS.Comments.create_comment(
         ctx.community,
@@ -263,46 +243,29 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
         Ecto.UUID.generate()
       )
 
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
+    resource = "comment:#{comment.id}"
 
     before_edges =
-      Repo.all(from(edge in Edge, where: edge.source_endpoint_id == ^endpoint.id))
+      Repo.all(from(edge in Relation, where: edge.source_comment_id == ^comment.id))
 
     assert length(before_edges) == 2
 
     comment = Map.put(comment, :request_community_slug, ctx.community.slug)
     assert {:ok, _} = CMS.Comments.delete_comment(comment, ctx.author, Ecto.UUID.generate())
 
-    assert Repo.all(from(edge in Edge, where: edge.source_endpoint_id == ^endpoint.id))
-           |> Enum.map(& &1.edge_key)
-           |> Enum.sort() == Enum.map(before_edges, & &1.edge_key) |> Enum.sort()
-
-    focus = %{type: :doc, article_inner_id: ctx.doc.inner_id}
-
-    assert {:ok, seeds} =
-             CMS.page_mention_graph_article_comments(ctx.community.slug, focus, nil, 20)
-
-    assert Enum.any?(seeds.comments, &(&1.comment_inner_id == comment.inner_id))
-
-    comment_focus = %{
-      type: :comment,
-      article_inner_id: ctx.doc.inner_id,
-      comment_inner_id: comment.inner_id
-    }
-
-    assert {:ok, page} =
-             CMS.page_mention_graph(
-               ctx.community.slug,
-               comment_focus,
-               nil,
-               20
+    refute Repo.exists?(
+             from(r in Relation,
+               where: r.source_comment_id == ^comment.id or r.target_comment_id == ^comment.id
              )
+           )
 
-    assert Enum.any?(page.nodes, &(&1.type == :comment and &1.status == :deleted))
-    assert length(page.edges) == 1
-    assert Enum.any?(page.nodes, &(&1.type == :blog))
+    assert {:error, :mention_focus_unavailable} =
+             CMS.Mentions.mentions(ctx.community.slug, {:comment, comment.id})
 
-    assert {:ok, :pass} = project(endpoint.id)
+    assert {:ok, %{entries: []}} =
+             CMS.Mentions.mentioned_by(ctx.community.slug, {:user, ctx.recipient.id})
+
+    assert {:ok, :pass} = project(resource)
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
              0
@@ -319,8 +282,8 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
         Ecto.UUID.generate()
       )
 
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    event = Repo.get_by!(Event, event: "mention.notify", resource_id: endpoint.id)
+    resource = "comment:#{comment.id}"
+    event = Repo.get_by!(Event, event: "mention.notify", resource_id: resource)
 
     Repo.update_all(
       from(state in ArticleLifecycle,
@@ -329,16 +292,10 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
       set: [state: :deleted]
     )
 
-    refute CMS.ArtimentMentions.Query.source_visible?(endpoint, ctx.community.id)
+    assert {:error, :mention_focus_unavailable} =
+             CMS.Mentions.mentions(ctx.community.slug, {:article, ctx.doc.id})
 
-    doc_focus = %{type: :doc, article_inner_id: ctx.doc.inner_id}
-
-    assert {:ok, graph} =
-             CMS.page_mention_graph(ctx.community.slug, doc_focus, nil, 20)
-
-    assert Enum.any?(graph.nodes, &(&1.type == :doc and &1.status == :deleted))
-
-    assert {:snooze, 3_600} = project(endpoint.id)
+    assert {:snooze, 3_600} = project(resource)
     assert Repo.get!(Event, event.id).status != :done
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
@@ -351,13 +308,13 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
       set: [state: :published]
     )
 
-    assert {:ok, :pass} = project(endpoint.id)
+    assert {:ok, :pass} = project(resource)
     assert Repo.get!(Event, event.id).status == :done
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
              1
 
-    assert {:ok, :pass} = project(endpoint.id)
+    assert {:ok, :pass} = project(resource)
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
              1
@@ -374,8 +331,8 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
         Ecto.UUID.generate()
       )
 
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    event = Repo.get_by!(Event, event: "mention.notify", resource_id: endpoint.id)
+    resource = "comment:#{comment.id}"
+    event = Repo.get_by!(Event, event: "mention.notify", resource_id: resource)
 
     Repo.update_all(
       from(state in ArticleLifecycle,
@@ -390,7 +347,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
       set: [inserted_at: expired_at]
     )
 
-    assert {:ok, :pass} = project(endpoint.id)
+    assert {:ok, :pass} = project(resource)
     assert Repo.get!(Event, event.id).status == :done
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
@@ -408,8 +365,8 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
         Ecto.UUID.generate()
       )
 
-    endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    first_event = Repo.get_by!(Event, event: "mention.notify", resource_id: endpoint.id)
+    resource = "comment:#{comment.id}"
+    first_event = Repo.get_by!(Event, event: "mention.notify", resource_id: resource)
     body = Repo.get_by!(CommentBody, comment_id: comment.id)
     comment = Map.put(comment, :request_community_slug, ctx.community.slug)
 
@@ -422,7 +379,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
                Ecto.UUID.generate()
              )
 
-    events = Repo.all(from(event in Event, where: event.resource_id == ^endpoint.id))
+    events = Repo.all(from(event in Event, where: event.resource_id == ^resource))
     notifications = Enum.filter(events, &(&1.event == "mention.notify"))
     assert length(notifications) == 2
     [second_notification] = Enum.reject(notifications, &(&1.id == first_event.id))
@@ -474,10 +431,10 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
     mock_body_bag(Jason.encode!(ast))
   end
 
-  defp project(endpoint_id) do
+  defp project(resource) do
     case Repo.one(
            from(event in Event,
-             where: event.event == "mention.notify" and event.resource_id == ^endpoint_id,
+             where: event.event == "mention.notify" and event.resource_id == ^resource,
              order_by: [desc: event.inserted_at],
              limit: 1
            )
