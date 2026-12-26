@@ -283,8 +283,12 @@ defmodule GroupherServer.Test.CMS.Comments.DocCommentEmotions do
 
       parent_comment = %{parent_comment | request_community_slug: community.slug}
 
-      {:ok, records} =
-        ORM.find_all(CommentUserEmotion, %{comment_id: parent_comment.id, user_id: user.id})
+      records =
+        Repo.all(
+          from(e in CommentUserEmotion,
+            where: e.comment_id == ^parent_comment.id and e.user_id == ^user.id
+          )
+        )
 
       assert Enum.sort(Enum.map(records, & &1.emotion)) == ["downvote", "heart"]
 

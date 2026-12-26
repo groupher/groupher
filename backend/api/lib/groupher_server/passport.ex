@@ -30,6 +30,9 @@ defmodule GroupherServer.Passport do
   defdelegate global_facts(user_id), to: Store
   @doc "规范联合查询返回的全局权限事实。"
   defdelegate global_row_facts(row), to: Store
+  @doc "在事务内锁定并复核当前 root 权限。"
+  defdelegate require_root_in_transaction(user_id), to: Store
+
   @doc "读取账号的全局 root 属性。"
   defdelegate system_root?(user_id), to: Store
   @doc "依据实体和当前 action 判定请求是否授权。"

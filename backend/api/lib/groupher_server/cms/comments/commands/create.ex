@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         -> runner transaction + CMS.Gate.check_*_in_transaction
         -> canonical aggregate transaction + durable Comment effects
         -> commit
-        -> best-effort mention / notification / subscription jobs
+        -> best-effort mention / notification jobs
   """
 
   use GroupherServer.CommandPipeline,
@@ -305,14 +305,10 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
-  defp finish_creation(thread, article, comment, user, community, context) do
-    with {:ok, result} <-
-           Summary.with_creation(article, comment, context.operation_ref, fn ->
-             finish_create_new(thread, article, comment, community, context)
-           end),
-         {:ok, _event} <- Effects.created(comment, user, community, context.operation_ref) do
-      {:ok, result}
-    end
+  defp finish_creation(thread, article, comment, _user, community, context) do
+    Summary.with_creation(article, comment, context.operation_ref, fn ->
+      finish_create_new(thread, article, comment, community, context)
+    end)
   end
 
   defp finish_create_new(thread, article, comment, community, context) do
@@ -632,21 +628,19 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          operation_ref,
          configs
        ) do
-    content = %{
-      title: "",
-      body: comment.body.plain_text,
-      images: CMS.Review.Media.comment_images(comment.body.json, community_id)
-    }
+    with {:ok, evidence} <- CMS.Review.Media.comment_evidence(comment.body, community_id) do
+      content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
-    target = %{
-      type: :comment,
-      new_comment: true,
-      comment_id: comment.id,
-      lifecycle: lifecycle,
-      operation_ref: operation_ref
-    }
+      target = %{
+        type: :comment,
+        new_comment: true,
+        comment_id: comment.id,
+        lifecycle: lifecycle,
+        operation_ref: operation_ref
+      }
 
-    CMS.Review.RequestSubmission.register_in_transaction(target, content, configs, :publish)
+      CMS.Review.RequestSubmission.register_in_transaction(target, content, configs, :publish)
+    end
   end
 
   defp update_active_timestamp(_thread, _article, %Comment{is_article_author: true}) do

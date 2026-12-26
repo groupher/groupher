@@ -140,11 +140,13 @@ defmodule GroupherServer.CMS.Review.Commands.Recheck do
        when state in [:published, :archived] do
     with %ArticlePublic{snapshot_id: snapshot_id} = public <-
            Repo.get_by(ArticlePublic, article_id: article.id),
-         %ArticleSnapshot{} = snapshot <- Repo.get(ArticleSnapshot, snapshot_id) do
+         %ArticleSnapshot{} = snapshot <- Repo.get(ArticleSnapshot, snapshot_id),
+         {:ok, %{plain_text: text}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(snapshot), [:plain_text]) do
       {:ok,
        %{
          title: public.title || snapshot.title || "",
-         body: CMS.Articles.Body.document(snapshot).plain_text || "",
+         body: text,
          images: CMS.Review.Media.article_snapshot_images(snapshot.id)
        }}
     else
@@ -160,17 +162,13 @@ defmodule GroupherServer.CMS.Review.Commands.Recheck do
          scope_key: scope_key
        }) do
     with %CommentBody{} = body <- Repo.get_by(CommentBody, comment_id: comment.id),
-         {:ok, title} <- comment_parent_title(article, comment) do
-      {:ok,
-       %{
-         title: title,
-         body: body.plain_text || "",
-         images:
-           CMS.Review.Media.comment_images(
-             body.json,
+         {:ok, title} <- comment_parent_title(article, comment),
+         {:ok, evidence} <-
+           CMS.Review.Media.comment_evidence(
+             %{body | project_selection: :full},
              comment_image_communities(scope_key, article.id)
-           )
-       }}
+           ) do
+      {:ok, %{title: title, body: evidence.plain_text, images: evidence.images}}
     else
       _ -> {:error, CMS.ErrorCat.invalid_review_block()}
     end

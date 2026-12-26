@@ -18,7 +18,7 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 
 - [订阅命令](../../../backend/api/lib/groupher_server/cms/communities/subscriptions/commands/subscribe.ex)和[取消命令](../../../backend/api/lib/groupher_server/cms/communities/subscriptions/commands/unsubscribe.ex)通过事务管线处理社区关系。[Persist](../../../backend/api/lib/groupher_server/cms/communities/subscriptions/persist.ex)只负责关系读写。当前计数和资料更新与命令耦合。
 - [订阅测试](../../../backend/api/test/groupher_server/cms/communities/subscribe/subscribe_test.exs)覆盖 Setup、订阅状态、人数、成员 ID 和订阅者分页。迁移还须覆盖真实 GraphQL 命令、Receipt 重放及现有[社区列表查询](../../../frontend/core/schemas/pages/community.ts)。
-- 现有[评论后续工作](../../../backend/api/lib/groupher_server/cms/comments/post_created.ex)及[互动消费者](../../../backend/api/lib/groupher_server/cms/interactions/consumers/effects.ex)含自动订阅路径。目标删除这些隐式写入。历史关系不能证明用户选择过某类提醒或邮件。
+- 会话、评论和互动均不创建订阅。Home 的默认推荐独立查询公开社区，主动订阅可撤销。现有关系不能证明用户选择过某类提醒或邮件。见 [S1.1 切换记录](../../migrations/subs-s1-1.md)。
 
 ## 接入顺序
 

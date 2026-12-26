@@ -10,6 +10,8 @@ defmodule GroupherServer.Test.Seeds.FullCommunityTest do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Artiment.Const
   alias CMS.Dashboard.Fields, as: Dashboard
+  alias CMS.Interactions.Projection.AsyncStats
+  alias CMS.Outbox.InteractionDispatcher
   alias Helper.ORM
 
   alias CMS.Model.{
@@ -18,7 +20,6 @@ defmodule GroupherServer.Test.Seeds.FullCommunityTest do
     ArticlePublic,
     Comment,
     Community,
-    ArticlePublic,
     PostState
   }
 
@@ -61,7 +62,8 @@ defmodule GroupherServer.Test.Seeds.FullCommunityTest do
             join: public in ArticlePublic,
             on: public.article_id == article.id,
             where: binding.community_id == ^community.id and article.thread == :post,
-            select: %{id: article.id, cat: state.cat, title: public.title}
+            order_by: [asc: binding.inner_id],
+            select: %{id: article.id, thread: article.thread, cat: state.cat, title: public.title}
           )
         )
 
@@ -72,6 +74,9 @@ defmodule GroupherServer.Test.Seeds.FullCommunityTest do
       comments_count =
         from(c in Comment, where: c.article_id == ^post.id) |> count()
 
+      # 只发布首篇文章和首条评论的投票统计，避免消费整套种子的所有投影。
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      assert {:ok, [_]} = AsyncStats.publish([post.id])
       post_counts = CMS.Interactions.counts([post]) |> Map.fetch!({:post, post.id})
 
       assert comments_count >= 23
@@ -104,6 +109,9 @@ defmodule GroupherServer.Test.Seeds.FullCommunityTest do
             order_by: [asc: c.id]
           )
         )
+
+      assert {:ok, [_]} =
+               AsyncStats.publish([to_string(top_comment.id)], {"comment", "upvote", "fixed"})
 
       comment_counts =
         CMS.Interactions.counts([top_comment]) |> Map.fetch!({:comment, top_comment.id})

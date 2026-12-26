@@ -58,7 +58,7 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     article_id = Ecto.UUID.generate()
 
     comment = %{
-      event: "comment.created",
+      event: "comment.replied",
       worker: CMSOutboxComment,
       operation_ref: Ecto.UUID.generate(),
       dedupe_key: DedupeKey.encode([article_id, 12]),

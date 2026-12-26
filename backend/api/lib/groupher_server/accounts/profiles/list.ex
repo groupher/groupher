@@ -69,9 +69,15 @@ defmodule GroupherServer.Accounts.Profiles.List do
       Accounts.Profiles.List.default_community_suggestions()
   """
   def default_community_suggestions do
+    case CMS.query_builder_filter_pack(CMS.communities_public_query(), %{category: "pl"}) do
+      {:ok, query} -> default_suggestions(query)
+      {:error, _} = error -> error
+    end
+  end
+
+  defp default_suggestions(query) do
     query =
-      CMS.communities_public_query()
-      |> GroupherServer.CMS.query_builder_filter_pack(%{category: "pl"})
+      query
       |> where([community], community.slug != "home")
       |> distinct(true)
       |> order_by([community], desc: community.inserted_at, desc: community.id)

@@ -6,11 +6,11 @@
 
 ## 读取声明
 
-[声明入口](../../../backend/api/lib/groupher_server/event_hub.ex)通过单次 use 导入 event/2 和 listen/1。事件名称与监听键使用小写原子。声明 required 和 optional 字段，版本默认 1。监听模块设置 key，在处理函数前列出监听类型。纯发布模块只声明事件。编译后通过 **event_hub**/0 读取合同。
+[声明入口](../../../backend/api/lib/groupher_server/event_hub.ex)通过单次 use 导入 event/2 和 listen/1。事件名称与监听键使用小写原子。声明 required 和 optional 字段，版本默认 1。监听模块设置 key，在处理函数前列出监听类型。纯发布模块只声明事件。编译后通过 `__event_hub__/0` 读取合同。
 
 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex)的静态装配含模块、执行责任、无监听用途及已知派生边。应用启动校验静态装配。检查命令和原生测试另按应用模块清单核对漏登。调用方可复用一次装配结果，通过 event/3 和 listener/2 查询原子或字符串名称。未知名称、未知版本和缺失执行责任均失败。派生报告列出参与环路的边，领域负责无变化时停止。
 
-在 backend/api 运行以下命令。CLI 只加载当前构建，实例为当前节点名，构建标识由应用版本和装配模块摘要组成。用 --instance 和 --build 核对预期身份，--event 和 --listener 筛选当前路由。CLI 只显示声明与字段名。历史交接证据待 E4。
+在 backend/api 运行以下命令。CLI 只加载当前构建，实例为当前节点名，构建标识由应用版本和装配模块摘要组成。用 --instance 和 --build 核对预期身份，--event 和 --listener 筛选当前路由。CLI 只显示声明与字段名。历史交接证据用 Query.inspect_event/2 查询。
 
 ```sh
 MIX_ENV=test mix event_hub.check
@@ -33,12 +33,72 @@ mix test test/groupher_server/event_hub_test.exs
 
 [Payload](../../../backend/api/lib/groupher_server/event_hub/payload.ex)从已解码 JSON 对象恢复声明键，校验版本、必填、额外字段和标量范围。当前支持 UTF-8 字符串、64 位整数和布尔值。领域验证器须明确返回 true，并负责类型、长度及枚举。互动夹具的 256 字节上限只用于样例。复合字段另按领域合同评审。
 
-[Listener](../../../backend/api/lib/groupher_server/event_hub/listener.ex)以 handle/2 或 handle_batch/1 推导单条或批量。只有 merge_key/1 才使用 Progress。目标键由类型及 1 至 8 个有序维度组成，维度为正整数或最长 128 字节的非空字符串。这是首批选定的规范，接入前须核对真实键。单项成功返回 completed 或 covered 代次，失败分 retry 与 failed。批次逐项回报身份、领取代次和结果，整批错误须回滚。E3 负责覆盖检查和确认，E4 负责恢复。interaction 预留给专用事务。
+[Listener](../../../backend/api/lib/groupher_server/event_hub/listener.ex)以 handle/2 或 handle_batch/1 推导单条或批量。只有 merge_key/1 才使用 Progress。目标键由类型及 1 至 8 个有序维度组成，维度为正整数或最长 128 字节的非空字符串。这是首批选定的规范，接入前须核对真实键。单项成功返回 completed 或 covered 代次，失败分 retry 与 failed。批次逐项回报身份、领取代次和结果，整批错误须回滚。E3 负责覆盖检查和确认，恢复见下文。interaction 预留给专用事务。
+
+## 事务内登记
+
+[持久化入口](../../../backend/api/lib/groupher_server/event_hub/persist.ex)使用已装配的 Registry。领域声明 identity 指定必填业务键，compare 指定额外不可变字段，validator 指向本模块的单参数校验函数。需要子变化身份时声明 require_suboperation。省略持久化策略的声明只支持登记查询。事件名及字段名最长 128 字节，字段最多 64 个，JSON 编码上限 16 KiB。
+
+领域在 Repo.transact_result 的事实事务中调用 `EventHub.persist(registry, type, version, payload, meta)`，传递原操作 UUID 和 UTC 秒精度的原发生时间。调用方必须传播错误。重复登记返回首次事实，关键字段、版本或原发生时间冲突时回滚。待派发意图随事件同一行保存。
+
+[合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源另行接入。
+
+事实事务所有者使用 `EventHub.transact/1` 时，开启 event_hub_signals 可在提交后发送 `[:groupher_server, :event_hub, :publish]`。仅统计本次实际插入的事件，重放和回滚不计。已有事务内部调用 persist 仍由该外层所有者负责提交，不能嵌套调用 transact。
+
+## 工作和目标进度
+
+[交接入口](../../../backend/api/lib/groupher_server/event_hub/handoff.ex)在单事件事务内校验发布时的预期路由，写入独立工作和目标请求，再保存实际去向。已确认来源重放只读取首次交接凭据。缺失监听器和未知合同隔离，明确登记无监听用途时可记录零去向。
+
+[WorkItems](../../../backend/api/lib/groupher_server/event_hub/work_items.ex)按监听键、事件及子项区分固定工作、已知目标和动态范围。[Progress](../../../backend/api/lib/groupher_server/event_hub/progress.ex)按监听键与规范目标合并请求，领取时捕获确认上限。确认和失败先取得行锁，再校验数据库时钟和领取代次。部分推进保留最早等待，追平才清空。
+
+[E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。
+
+## 普通批量交接
+
+[Batch](../../../backend/api/lib/groupher_server/event_hub/batch.ex)的 `dispatch(registry, limit)` 自管事务，按到期时间和 ID 锁定最多 100 条待派发来源，跳过已锁行。固定工作使用 main，已知目标或范围由监听器的纯函数 `work_keys(event)` 返回 1 至 64 个键。范围表示后续待展开的工作。声明快照保存 expanded 标记，和 merge_key 互斥。批量与单条复核均从已锁事实推导，调用方不能覆盖已声明的目标。每批最多登记 1024 个去向，预估凭据不超过 256 KiB。超限时只交接此前完整来源，余项留待下一轮。上限为夹具候选值。
+
+逐项键和合并目标分别排序后批量写入。同一目标按来源扫描顺序分配连续请求代次。登记与实际去向确认同事务，短写回滚。发现无效来源时先回滚，再单独加锁复核。成功结果含 dispatched 和 isolated，调用方须继续扫描直到无到期来源。重复唤醒跳过已确认来源。
+
+[批量回归](../../../backend/api/test/groupher_server/event_hub_batch_test.exs)在独立库检验 1、10、100 条同目标来源。三组均为一次锁源查询、一次逐项插入、一次进度写入和一次来源确认。双连接反向来源顺序下，先等待目标 1，目标 2 仍可加锁。数据库锁超时返回 dispatch_unavailable，整个批次回滚，来源继续待派发。100 条中有一条非法来源时，首轮仅隔离该条，下一轮交接其余 99 条，生成 198 个子项和 99 次合并请求。
+
+启用应用配置 event_hub_signals 后，批量事务提交才发出 `[:groupher_server, :event_hub, :dispatch]`。每次有效调用记录批次耗时、派发和隔离来源数、子项及合并请求数。空扫、回滚和重放不计。关闭采集仍可交接。仅普通事件夹具已验证，独占计时、批量领取及领域执行继续在 E3 验证。Interaction 保留专用结构化源及批量 SQL。
+
+## 集合领取与执行
+
+普通监听器按监听键和分区调用 `WorkItems.claim_batch/3`，合并目标调用 `Progress.claim_batch/2`。领取事务以数据库时间筛选到期或租约过期项，跳过已锁工作。逐项按可用时间排序。合并目标以首次等待与最近推进中较晚的时间排序，部分推进保留首次等待，给其他已等待目标留出机会。单批最多 100 项。合并目标每个键占一个席位，逐项工作的目标配额待后续验证。
+
+[Runner](../../../backend/api/lib/groupher_server/event_hub/runner.ex)在独立事务内按 ID 顺序加锁，核对角色、状态、代次及锁后租约。逐项处理把 item_key 放入 Meta，合并处理传递规范目标及领取快照。批处理逐一核对回报身份及代次，漏报、重复、外来或超出快照的结果整组回滚。成功和可靠延期、隔离在同一组内批量确认。整组错误先回滚，再另开事务复核并记录失败。临时失败采用有界退避和抖动，明确永久错误及第八次失败进入隔离。
+
+[有限唤醒](../../../backend/api/lib/groupher_server/jobs/event_hub_consume.ex)使用 listener、partition 标识普通消费角色。普通角色使用 cms_outbox，最多四批，批间检查 1500 ms 预算。声明 isolated 的角色使用 event_hub_isolated，单并发且每次最多一批 10 项。仅在所有处置成功提交后返回成功。执行异常由 Oban 处理，过期领取仍由补扫发现。
+
+[补扫入口](../../../backend/api/lib/groupher_server/jobs/event_hub_wake.ex)交接到期来源后扫描工作和目标，按角色与分区登记去重任务。未登记角色和 Interaction 专用执行不进入普通消费。应用按静态装配生成 Oban 配置，普通事件启用每分钟补扫，隔离角色启用独立队列。空装配沿用原配置，真实来源仍由各领域控制。
+
+声明 grouped 的批量监听器采用单组短事务，锁定、执行和确认同事务。整组失败回滚后另开事务校验原代次再补记。其他普通角色沿用跨事务租约。启用 event_hub_signals 时，已提交执行组通过 `[:groupher_server, :event_hub, :execute]` 报告完成、推进、追平、延期及隔离，不携带来源或用户身份。
+
+[集合回归](../../../backend/api/test/groupher_server/event_hub_queue_test.exs)核对双 Worker 无重复领取、过期接管、回滚后迟到失败、热点和冷目标、领取至 10 后追加至 12。100 项处理含 97 成功、2 延期、1 隔离，后续仅两项可重领。该 Job 夹具执行 7 条业务 SQL，含锁定候选、批量领取、锁定工作、核对有效租约、读取来源、批量确认及最后空扫。测试模拟执行中租约失效，业务写入随确认回滚。见[独占成本对照](../../migrations/evidence/event-hub-e3-cost.md)，实际任务恢复另验。
+
+## 定向工作的可靠交接
+
+静态执行责任 :handoff 只允许逐项工作，监听器须提供 verify_handoff/2。Runner 在同一执行事务中对每个 completed 结果调用 verify_handoff(event, meta)，只有 {:ok, :registered} 才能确认。缺少意图、唤醒或身份证据时回滚整组，保留原领取待恢复。Progress 的 applied 仍表示实际目标覆盖。
+
+[社区缓存失效](../../../backend/api/lib/groupher_server/public_cache/directed.ex)使用 PublicCache.handoff(:community_presentation_changed, %{id: id, community: slug}, event_id) 登记原失效行与 PublicCachePurge 任务。PublicCache.verify_handoff/3 复核原行和实际在途任务。PublicCache.sweep_directed(nil) 每页最多 25 项，按返回的 next 继续，直到 nil。过期的外部尝试冻结，允许重领的待处理意图仅补缺失任务。已完成的 WorkItem 不因供应商失败重跑。参见[隔离验证](../../migrations/evidence/event-hub-e6-1-directed.md)。
+
+## 恢复、保留与只读状态
+
+[浏览器恢复入口](../../../backend/api/lib/groupher_server_web/event_hub_recovery.ex)只接受独立浏览器 Cookie、POST、JSON、合法 Origin 和 CSRF 证明。请求仅含 work_type、work_id、failure_generation、operation_ref、reason_code。会话与账号绑定由服务端核验，审计身份由当前用户派生。拒绝混合身份、委托、测试身份和自填操作人。入口未挂载生产路由。
+
+[恢复事务](../../../backend/api/lib/groupher_server/event_hub/recovery.ex)按来源、逐项工作、浏览器会话、全局权限、领域事实顺序锁定。先核对活跃会话、root 和独立授权，再在锁内核对登录未满十分钟、当前 root、授权清单、领域归属及失败代次。已有凭据也须复核。审计、重置与唤醒在同一事务中提交。操作 UUID 和工作类型、工作 ID、失败代次分别唯一。外部未知结果、永久拒绝和未到期等待维持原状态。
+
+[保留入口](../../../backend/api/lib/groupher_server/event_hub/retention.ex)只处理显式候选，每批最多 20 项。重查实际交接、工作状态、覆盖、历史依赖、审计和期限。独立重建须由领域证明目标与恢复依据完整，历史依赖保留至覆盖确认。默认 retention: :retain，只有发布时声明 :managed 的来源才可清理。清理事务同时写入退役凭据，保留事件 ID、类型、业务键 SHA-256 摘要和登记时间。首次插入后在同一事务检查退役凭据，命中立即回滚。即使装配改为 :retain 也执行检查。摘要仅用于稳定身份，低熵键仍可枚举，须按受限资料管理。
+
+[只读查询](../../../backend/api/lib/groupher_server/event_hub/query.ex)按工作单位提供有界状态，单来源检查使用实际交接证据核对覆盖。已退役返回 retired，缺证据返回 unknown。[授权配置](../../../backend/api/lib/groupher_server/event_hub/authority.ex)以 :groupher_server 的 :event_hub_authority 指定受信模块，提供 recovery_scope/0、authorize/4、recoverable/2、admit/3、retention/1、dependency/3。:event_hub_recovery_grants 按恢复范围登记允许的用户 ID，:event_hub_management_grants 独立按 status、inspect、clean 登记。各节点按已签认范围部署，撤销须同步更新。缺失或不完整时拒绝管理操作，缺失 owner 时拒绝 :managed 新写入。CLI 无浏览器主体，返回 unauthorized。详见[恢复与回档记录](../../migrations/evidence/event-hub-e4-recovery.md)。
 
 ## 盘点与放行
 
-[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告检查静态路由、入口标记和指定写调用计数，动态分派及同文件同数量替换需要人工核对。
+[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由及指定门面委派。同文件替换不同调用时分别报告缺失和新增。动态分派、同名调用移位及未登记的别名需人工核对。
+
+Home 会话只读取登录状态、用户和委托身份。默认推荐独立查询公开社区，主动订阅与取消遵循读权限。评论及互动均已移除隐式写入。见 [S1.1 切换记录](../../migrations/subs-s1-1.md)。
 
 首批主线为 d311019a4。独立 secondary 的 PostgreSQL 14.23 测试库已迁移 909 条，最新版本 20261221000200。只读索引查询使用 pg_indexes，筛选 cms 下的 outbox、interaction、search 和 member_preview_batch 前缀。应用声明检查及查询只访问内存和构建模块，无业务 SQL。测试命令和实测结果见[实施记录](../../migrations/event-hub.md#首批实施记录)。
 
-B0 仍缺修正计时后的 S2 对照。11 负责复测，07 负责 E0.A 的隐式写入及在途清理。评论路径经 Comments Job，互动通知组直接批量写入。先保留原负载证据，再做第二份对照。E0.B 的外部恢复依据、期限和长期防重须按目标补证。Search 保留文档键、待确认删除和定期对账，等联合切换。E2 另定物理结构。
+B0 已留存原始负载，B2 按同版前后分别核对冷会话、预热及后台交付。生产切换前须确认旧专属任务归零，并保留混合工作重试。[E0.B 定向清单](../../migrations/event-hub-e0-b.md)列出五类工作及独立故障验证。外部恢复依据、期限和长期防重仍须按目标签认。Search 保留文档键、待确认删除和定期对账，等联合切换。E2 另定物理结构。

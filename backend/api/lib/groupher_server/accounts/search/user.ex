@@ -11,11 +11,11 @@ defmodule GroupherServer.Accounts.Search.User do
   """
 
   import Ecto.Query, warn: false
-  import Helper.Utils, only: [done: 1]
 
   alias GroupherServer.{Accounts}
   alias Accounts.Model.User
   alias GroupherServer.Repo
+  alias Helper.QueryBuilder.Text
 
   @search_items_count 15
 
@@ -28,14 +28,15 @@ defmodule GroupherServer.Accounts.Search.User do
   """
   @spec search(String.t()) :: {:ok, [User.t()]} | {:error, any()}
   def search(name) do
-    query =
-      User
-      |> where([u], ilike(u.nickname, ^"%#{name}%") or ilike(u.login, ^"%#{name}%"))
+    case Text.contains_any(User, [:nickname, :login], name) do
+      {:ok, query} ->
+        users =
+          query |> order_by([user], desc: user.id) |> limit(@search_items_count) |> Repo.all()
 
-    query
-    |> order_by([user], desc: user.id)
-    |> limit(@search_items_count)
-    |> Repo.all()
-    |> done()
+        {:ok, users}
+
+      {:error, _} = error ->
+        error
+    end
   end
 end

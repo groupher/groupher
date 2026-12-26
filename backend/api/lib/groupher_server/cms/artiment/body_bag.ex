@@ -222,6 +222,32 @@ defmodule GroupherServer.CMS.Artiment.BodyBag do
     end)
   end
 
+  @doc false
+  def validate_json_size(json) when byte_size(json) <= @max_json_bytes, do: {:ok, json}
+  def validate_json_size(_), do: {:error, :too_large}
+
+  @doc "校验已解码节点的预算和 Plate 形状，不重新编码。"
+  def validate_ast(ast) when is_list(ast) do
+    if validate_structure(ast) == [] and Enum.all?(ast, &plate_node?/1) do
+      {:ok, ast}
+    else
+      {:error, :invalid_ast}
+    end
+  end
+
+  defp plate_node?(%{"text" => text} = node) when is_binary(text) do
+    not Map.has_key?(node, "children") and not Map.has_key?(node, "type")
+  end
+
+  defp plate_node?(%{"type" => type} = node) when is_binary(type) and type != "" do
+    case Map.get(node, "children", []) do
+      children when is_list(children) -> Enum.all?(children, &plate_node?/1)
+      _ -> false
+    end
+  end
+
+  defp plate_node?(_), do: false
+
   defp validate_json(:json, json) when byte_size(json) > @max_json_bytes do
     [json: "exceeds the #{@max_json_bytes} byte limit"]
   end
@@ -359,8 +385,9 @@ defmodule GroupherServer.CMS.Artiment.BodyBag do
 
   defp apply_body_bag(changeset), do: {:error, changeset}
 
-  defp document_toc(%{"items" => items}) when is_list(items), do: items
-  defp document_toc(%{items: items}) when is_list(items), do: items
-  defp document_toc(items) when is_list(items), do: items
-  defp document_toc(_toc), do: []
+  @doc false
+  def document_toc(%{"items" => items}) when is_list(items), do: items
+  def document_toc(%{items: items}) when is_list(items), do: items
+  def document_toc(items) when is_list(items), do: items
+  def document_toc(_toc), do: []
 end

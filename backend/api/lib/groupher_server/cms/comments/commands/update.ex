@@ -96,10 +96,11 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
              community: community.slug,
              thread: thread,
              inner_id: binding.inner_id
-           }) do
+           }),
+         {:ok, loaded} <- Persist.preload_full_body(current) do
       {:ok,
        %{
-         comment: GroupherServer.Repo.preload(current, :body),
+         comment: loaded,
          article: article,
          command_id: receipt.command_id
        }}
@@ -153,12 +154,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
   end
 
   defp register_comment_review(%Comment{} = comment, lifecycle, community_id, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs_for_target(community_id, :comment) do
-      content = %{
-        title: "",
-        body: comment.body.plain_text,
-        images: CMS.Review.Media.comment_images(comment.body.json, community_id)
-      }
+    with {:ok, configs} <- ReviewBot.configs_for_target(community_id, :comment),
+         {:ok, evidence} <- CMS.Review.Media.comment_evidence(comment.body, community_id) do
+      content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
       target = %{
         type: :comment,

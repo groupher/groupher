@@ -2,9 +2,11 @@
 
 > 状态：current
 
-本页记录当前代码入口。规划中，同次回复并 @ 只展示一条 Mention，按 Notice 独立保存提醒依据与渠道结果。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。新设计尚未实施，按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)阅读。
+本页记录当前代码入口。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。现役入口仍使用原存储，隔离实现按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)验收。
 
 ## 当前路径
+
+查阅[MSG0 入口和在途清单、MSG1.1 候选及反例](roadmap/msg0-msg1-1.md)。身份仍待 MG0 联审，纯裁决尚未接入生产路径。
 
 ```text
 Accounts.Fans / CMS / Interaction
@@ -22,6 +24,18 @@ GraphQL mailbox
 - [Accounts.Mailbox](../../../backend/api/lib/groupher_server/accounts/mailbox.ex)维护账户摘要与缓存。[MarkRead](../../../backend/api/lib/groupher_server/messaging/commands/mark_read.ex)和 [MarkReadAll](../../../backend/api/lib/groupher_server/messaging/commands/mark_read_all.ex)的 change 直接调用 Persist。现有代码能改行，不据此认定所有入口都已在同事务刷新摘要。用[查询](../../../backend/api/test/groupher_server_web/query/accounts/mailbox_test.exs)、[已读操作](../../../backend/api/test/groupher_server_web/mutation/accounts/mailbox_test.exs)及[账户摘要](../../../backend/api/test/groupher_server/accounts/mailbox/mailbox_test.exs)交叉验证。
 - [SendNotice](../../../backend/api/lib/groupher_server/messaging/commands/send_notice.ex)区分独立命令和调用方持有事务的批量操作。前者在事务中更新摘要，提交后失效缓存。后者返回受影响收件人，外层负责同事务同步摘要和提交后失效。[Notify](../../../backend/api/lib/groupher_server/messaging/notify.ex)包含请求和首发的专门路径，逐类核对实际落库，不能把返回成功直接当作送达。
 - [Mentions.Persist](../../../backend/api/lib/groupher_server/messaging/mentions/persist.ex)按目标、内容版本与收件人防重。文章过滤作者自身，评论分支在该函数中不做同样过滤。修改前核对上游过滤和[提及测试](../../../backend/api/test/groupher_server/messaging/mention_test.exs)。
+
+## 隔离读写与授权
+
+[事实写入](../../../backend/api/lib/groupher_server/messaging/notification_store.ex)只接受上游已确认的身份和证据。批量认领事实，独立核算理由、展示与摘要。互动完整证据经 Attribution 裁决，先撤理由保留终局，同一回复同时提及只展示一条 Mention。换流保留 Single 和阅读结果。
+
+关注交接由调用方在原事务内按账户 ID 顺序锁定双方，核实原创建凭据与当前关系或删除证据，再调用 `Messaging.record_follow_fact_in_transaction/2`。已知评论发生但证据暂缺时，[待查](../../../backend/api/lib/groupher_server/messaging/notification_wait.ex)保留原范围和资格代次，恢复时在锁内复核，过期或代次中断转隔离。
+
+[首发快照](../../../backend/api/lib/groupher_server/messaging/notification_snapshot.ex)使用 CMS 明确提供的原始业务发生与时间，冻结捕获名单和原作者。管理员首发与绑定首次公开 P1 分立。回读复核本人有效成员及原社区 Gate。[请求详情](../../../backend/api/lib/groupher_server/messaging/notification_request.ex)经 CMS 领域门面核验原资源、当前权限与请求身份。
+
+[阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)在已追平投影上按本人及分类分页，单条使用所见上界，全分类使用操作凭据。[滞后续查](../../../backend/api/lib/groupher_server/messaging/notification_scan.ex)按活动顺序分批验证当前权限。现有游标包含已见组集合，大小随翻页增长，仅用于小样本对照。正式接管须完成固定长度续查、当前权限与原实例重验、缓存、GraphQL、生成客户端及在途任务联验。
+
+在受管独立测试库运行 `MIX_ENV=test mix test test/groupher_server/messaging/notification_store_test.exs test/groupher_server/messaging/notification_race_test.exs test/groupher_server/messaging/notification_snapshot_test.exs test/groupher_server/cms/request_detail_test.exs`。规模对照见[MSG1.3～1.5](../../migrations/evidence/messaging-msg1-3-5.md)。
 
 ## 名称和数据现状
 

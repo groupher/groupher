@@ -32,7 +32,7 @@ Workspace / Editor / GraphQL / AI / MCP
 
 ## 静态注册与动态能力
 
-应用静态登记 CMS、Accounts、Monitor。Search 遍历根门面的 search_resources/0，以提供声明的模块为调用目标。下例省略字段和排序明细。
+应用静态登记 CMS、Accounts、Monitor。启动时调用 `Search.registry(providers)`，把返回的只读表放入可信 Ctx。Search 遍历根门面的 search_resources/0，以提供声明的模块为调用目标。下例省略字段和排序明细。
 
 ```elixir
 # CMS
@@ -43,9 +43,22 @@ end
 
 index: true 表示由 Search 维护全文索引。省略时领域自行查询，仍可使用任意内部索引。启动时检查重复键、字段类型、操作符、排序和声明所需函数。Registry 只汇集声明，具体匹配哪些列由文档生成方或领域查询决定。请求时按入口和所选社区批量求部署策略、模块、权限和实际执行能力的交集，避免逐字段或逐社区查库。执行前重新校验。capabilities 只用于发现选项。发现后撤销资源访问权，run 和 suggest 均须在检索前拒绝。若召回后才撤销某条记录的权限，CMS 在确认候选时按当前 Gate 排除该项。
 
-Artiment 通过 type 区分 article、comment，通过 thread 区分 post、doc、blog、changelog 等。是否开放 Ticket 由 CMS 明确声明，不能因 Mentions 支持 Ticket 就自动纳入搜索。公开范围、私有范围和资源回读由领域提供。Registry 不再维护第二份资源枚举。
+[Provider](../../../../backend/api/lib/groupher_server/search/provider.ex) 声明资源、字段、排序和默认顺序。每个根门面的 search_capabilities/1 一次返回该领域各资源的组合列表。每项携带 community、枚举 selectors、字段到可用操作的映射和 sorts。Search 先按可信入口和社区范围筛选，再按已知枚举收缩组合。未知条件在 NOT 下仍保持未知。每个合法组合必须支持全部谓词。日志只在 Monitor 入口发现，拒绝交 audit_denied/2。索引声明还需提供 engine，fetch/4 返回有序候选和耗尽标记，version/0 提供排名与重建版本。
+
+Artiment 声明 dimensions 为 [:type, :thread]，每个组合都须给出这两个选择值。type 区分 article、comment，thread 区分 post、doc、blog、changelog。评论沿用父文章线程，单独校验权限和字段。是否开放 Ticket 由 CMS 明确声明，不能因 Mentions 支持 Ticket 就自动纳入搜索。公开范围、私有范围和资源回读由领域提供。Registry 不再维护第二份资源枚举。
 
 ## 跨社区能力
+
+S3 在独立测试入口注册 Accounts、CMS 和 Monitor 的领域门面。现行 GraphQL 入口仍按原有授权和配置运行。服务端绑定身份、用途、授权范围，执行时重新发现。直接查询以 [Search.Direct](../../../../backend/api/lib/groupher_server/search/direct.ex) 统一组合关键词与结构条件，分页交给 Pagi。签名游标绑定身份、入口、用途与有效范围，恢复首屏时间锚点。
+
+| 资源                                                                                         | 可信范围与字段                                                                       | 执行方式                                                                                             |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| [用户](../../../../backend/api/lib/groupher_server/accounts/search/directory.ex)             | 全局公开身份字段。编辑器和提及核验登录身份，提及入口另需可信 mention_user_ids 目标集 | login、nickname 字面量中段匹配，先授权再限量。显式社区条件拒绝                                       |
+| [社区](../../../../backend/api/lib/groupher_server/cms/communities/search.ex)                | Gate 当前可见社区与可信社区引用取交集，公开 title、slug                              | 按稳定引用选择，改名后回读最新值                                                                     |
+| [文章和评论](../../../../backend/api/lib/groupher_server/cms/search_artiments/structured.ex) | 仅公开结构条件，单类型、单线程，按社区模块和当前绑定确认                             | 文章支持状态、标题、绑定标签及票数，评论支持可见状态与创建时间。排序以 ID 和绑定决胜，双绑定分别计数 |
+| [日志](../../../../backend/api/lib/groupher_server/monitor/logs/search.ex)                   | Monitor 入口按单社区或平台 Passport 授权，未知和跨范围拒绝                           | 事件、级别、耗时和发生时间过滤，固定 Cursor。执行与拒绝各记录一次审计                                |
+
+提及授权名单目前由服务端夹具提供，未收到可信证据时拒绝，真实用途接入需核对提及来源权限。结构查询只消费当前公开统计。索引全文、历史实例、增量权威修订及唯一写权分别按 S2.3、S4.1 和联合切换验收。
 
 先按当前身份允许发现的每个社区独立计算有效能力，再向 UI 展示并集及适用社区。字段、运算和排序也保留范围。不得用一个全局布尔值描述所有社区。
 

@@ -1,0 +1,176 @@
+defmodule GroupherServer.CMS.Mentions.Workflow do
+  @moduledoc """
+  已选正文的关系变更和首次公开关联由原命令事务持有。
+  事实由来源提供，提及只认领连续实例及其原范围。
+
+      原命令事务 -> Workflow -> Query / Persist
+  """
+
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Mentions.{Persist, Projection, Query}
+
+  def capture_article_in_transaction(public, snapshot, binding, operation_ref) do
+    with {:ok, scope} <- Query.active_scope(binding),
+         {:ok, selection} <- Projection.article(public, snapshot, scope, operation_ref) do
+      capture_in_transaction(selection)
+    end
+  end
+
+  def capture_comment_in_transaction(comment, binding, operation_ref) do
+    with {:ok, scope} <- Query.active_scope(binding),
+         {:ok, selection} <- Projection.comment(comment, scope, operation_ref) do
+      capture_in_transaction(selection)
+    end
+  end
+
+  def capture_in_transaction(%{selection_key: key} = selection) do
+    with true <- Repo.in_transaction?(),
+         {:ok, source} <- Query.lock_selection(key),
+         {:ok, _} <- verify_selection(selection, source),
+         {:ok, current} <- Query.current(key),
+         {:ok, targets} <- Query.targets(selection) do
+      Persist.sync(selection, current, targets)
+    else
+      false -> {:error, :mention_capture_requires_transaction}
+      {:error, _} = error -> error
+    end
+  end
+
+  def capture_in_transaction(_), do: {:error, :invalid_mention_selection}
+
+  def retire_binding_in_transaction(instance_id)
+      when is_integer(instance_id) and instance_id > 0 do
+    if Repo.in_transaction?() do
+      Persist.retire_binding(instance_id)
+    else
+      {:error, :mention_capture_requires_transaction}
+    end
+  end
+
+  def retire_binding_in_transaction(_), do: {:error, :unconfirmed_mention_scope}
+
+  def remove_in_transaction(resource) do
+    if Repo.in_transaction?() do
+      Persist.remove(resource)
+    else
+      {:error, :mention_capture_requires_transaction}
+    end
+  end
+
+  def attach_occurrence_in_transaction(key, fact) do
+    with true <- Repo.in_transaction?(),
+         {:ok, source} <- Query.lock_selection(key),
+         {:ok, _} <- verify_fact(key, fact),
+         {:ok, current} <- Query.current(key),
+         {:ok, rows} <- direct_mentions(current, key, source),
+         {:ok, existing} <- Query.receipts(Enum.map(rows, & &1.id)) do
+      Persist.attach(rows, existing, fact)
+    else
+      false -> {:error, :mention_capture_requires_transaction}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp verify_selection(
+         %{
+           selection_key:
+             {:comment, id,
+              %{binding_id: binding, instance_id: instance, community_id: community}, version},
+           binding_id: binding,
+           binding_ref: instance,
+           community_id: community,
+           source: %{type: :comment, comment_id: id, parent: %{article_id: parent}},
+           revision: %{version: version, body_hash: hash}
+         },
+         %{community_id: community, parent_id: parent, body_hash: hash}
+       ) do
+    {:ok, :current}
+  end
+
+  defp verify_selection(
+         %{
+           selection_key:
+             {type, id, %{binding_id: binding, instance_id: instance, community_id: community},
+              snapshot},
+           binding_id: binding,
+           binding_ref: instance,
+           community_id: community,
+           source: %{type: type, article_id: id},
+           revision: %{snapshot_id: snapshot}
+         },
+         %{community_id: community}
+       ) do
+    {:ok, :current}
+  end
+
+  defp verify_selection(_, _), do: {:error, :stale_mention_selection}
+
+  defp verify_fact(
+         {type, id, %{instance_id: binding}, revision},
+         %{
+           target_type: type,
+           target_ref: id,
+           scope_type: scope,
+           scope_ref: range,
+           occurrence_type: occurrence_type,
+           occurrence_ref: ref,
+           selection_ref: revision,
+           occurred_at: %DateTime{}
+         }
+       ) do
+    cond do
+      scope == :binding and range == binding ->
+        verify_occurrence(type, id, occurrence_type, ref)
+
+      type == :doc and scope == :shared and range == 0 ->
+        verify_occurrence(type, id, occurrence_type, ref)
+
+      true ->
+        {:error, :unconfirmed_mention_scope}
+    end
+  end
+
+  defp verify_fact(_, _), do: {:error, :unconfirmed_mention_fact}
+
+  defp verify_occurrence(:comment, id, :comment, ref) when is_integer(id) do
+    if ref == Integer.to_string(id) do
+      {:ok, :confirmed}
+    else
+      {:error, :unconfirmed_mention_fact}
+    end
+  end
+
+  defp verify_occurrence(type, _, occurrence_type, ref)
+       when (occurrence_type == :edit or (occurrence_type == :publication and type != :comment)) and
+              is_binary(ref) and
+              byte_size(ref) == 36 do
+    case Ecto.UUID.cast(ref) do
+      {:ok, ^ref} -> {:ok, :confirmed}
+      _ -> {:error, :unconfirmed_mention_fact}
+    end
+  end
+
+  defp verify_occurrence(_, _, _, _), do: {:error, :unconfirmed_mention_fact}
+
+  defp direct_mentions(_rows, {:ticket, _, _, _}, _source), do: {:ok, []}
+
+  defp direct_mentions(rows, key, source) do
+    if Enum.all?(rows, &current_revision?(&1, key, source)) do
+      eligible =
+        Enum.filter(rows, fn row ->
+          row.reference_type == :inline_mention and not is_nil(row.target_user_id) and
+            row.target_user_id != source.author_id
+        end)
+
+      {:ok, eligible}
+    else
+      {:error, :stale_mention_selection}
+    end
+  end
+
+  defp current_revision?(row, {:comment, _, _, version}, source) do
+    row.comment_version == version and row.comment_body_hash == source.body_hash
+  end
+
+  defp current_revision?(row, {_, _, _, snapshot}, _source), do: row.snapshot_id == snapshot
+end

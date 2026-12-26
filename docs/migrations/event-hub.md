@@ -8,12 +8,13 @@ E0 代表合同和 E1 已在本地实施，详见[首批实施记录](#首批实
 
 ## 首批实施记录
 
-基线 d311019a4，详见[模块指南](../architecture/event-hub/README.md)及[清单](event-hub-inventory.json)。本地报告覆盖 29 条 Outbox 路由、53 条路径。静态检测范围内漏登、未知、重复和未归属均为 0。命令调用链、领域清理期限和外部未知结果仍需逐项补证。
+基线 d311019a4，详见[模块指南](../architecture/event-hub/README.md)及[清单](event-hub-inventory.json)。首轮 v1 本地报告覆盖 29 条 Outbox 路由、53 条路径。基于 fbffa5c2c 的 v2 补登 Home 会话初始化及门面调用链，按调用名称检查同文件等量替换。复测覆盖 29 条路由、54 条路径，静态检测范围内漏登、未知、重复和未归属均为 0。命令调用链、领域清理期限和外部未知结果仍需逐项补证。
 
-- 根目录执行 pnpm report:event-hub 及 bun test scripts/report-event-hub.test.mjs，报告测试 2 项通过。
+- E0.A 以 eb7ccd521 为集成基线，沿用 v2 清单结构。删除 Home 自动订阅、comment.created 父事件及三条评论与互动订阅路径。保留旧调用识别规则，便于发现回流。按调用报告覆盖 28 条路由和 49 条路径，漏登、未知、重复及未归属均为 0。11 完成 B2 固定对照，07 负责集成和在途盘点。详见 [S1.1 切换记录](subs-s1-1.md)。
+- 根目录执行 pnpm report:event-hub 及 bun test scripts/report-event-hub.test.mjs，v2 报告测试 4 项通过。
 - backend/api 执行 mix test test/groupher_server/event_hub_test.exs test/groupher_server/cms/outbox_event_owners_test.exs test/groupher_server/cms/outbox_dedupe_test.exs，12 项通过，14.2 秒。覆盖漏登、重复、异常验证器、未知类型、间接环路、派生终止及 JSON 往返。夹具与实际装配隔离。
 - MIX_ENV=test mix event_hub.check 和 mix event_hub.list 核对当前构建，真实声明 0 项。MIX_ENV=test mix run --no-start 下启动 telemetry，监听 [:groupher_server, :repo, :query]。用 :timer.tc 分别测 Registry.current!/0 和 Registry.event(registry, "unknown", 1)，单次 92 和 3 微秒，当前进程 SQL 0 次。仅代表空装配和未知类型读取。
-- B0 原始复测待 11 完成。E0.A 及第二份基线由 07 负责。E0.B 按外部目标补证。E2 至 E8 待实施，生产验收待定。
+- 首批记录时 B0 原始复测待 11 完成。E0.A 及第二份基线由 07 负责。E0.B 逐目标记录现役调用与恢复缺口，见[定向清单及隔离验证](event-hub-e0-b.md)。E2 进展见下文，生产验收待定。
 
 与 [Subs 实施计划](subs.md)共享 E0.A 自动订阅清理证据。主动关系与消息产品按 Subs 计划独立交付。
 
@@ -44,7 +45,7 @@ E5～E7 全部完成 → E8
 | 当前实现                                                                                                                                       | 保留或复用                                        | 迁移与删除条件                                                                                                        |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | CMS.Events.Event / Handler / Helper                                                                                                            | 公共事件封装、handle 与 tagged tuple              | E1 定义 Event、Listener，E6 按真实调用迁回领域 helper，删除旧封装和手写 route                                         |
-| CMS.Events.Notify / SubscribeCommunity                                                                                                         | 通知生成、撤销及收件人规则                        | E0.A 删除互动触发的自动订阅、专属 Handler、Job 和测试预期                                                             |
+| CMS.Events.Notify                                                                                                                              | 通知生成、撤销及收件人规则                        | E0.A 已在本地移除自动订阅及其专属 Handler 和 Job，保留直接通知                                                        |
 | Accounts.Fans.Effects / Accounts.Events.Notify / Jobs.AccountEvent                                                                             | 关注事实、通知和撤销、提交后缓存刷新              | E5 替换专用转发，保留必要领域读取，旧 Job 排空后删除                                                                  |
 | CMS.Outbox.send / Event / Status / DedupeKey                                                                                                   | 事务检查、有效身份、版本、唯一冲突处理            | E2/E6 拆解到 Persist、Model 和 Const。去重维度归领域，删除旧入口与冗余状态字段                                        |
 | WorkerRegistry / Dispatcher / ScheduleCheck / ScheduleConfig                                                                                   | 受控映射、补扫、唤醒、配置                        | E1～E4 统一到 Registry、Dispatcher 与 Jobs。E6/E7 移除旧映射及重复定时器                                              |
@@ -73,8 +74,8 @@ Scenarios 见[E0.A 与 Subs S1.1 共验](business-scenarios.md#互动与基线)�
 
 ### E0 补充放行项
 
-- **E0.A 独立产品修正**。按[总计划 B0](interaction-search-eventhub.md#b0-复测)用修正计时后的原始 Interaction S2 工作负载先留证，再与 Subs S1.1 一次性移除评论、互动、Job、批量 subscribe_many_ifnot 和在途自动订阅。验收主动订阅、回复与点赞通知、头像和统计，不导入历史关系。复跑同负载记录第二份基线。后续框架收益以第二份为对照，原始基线仍用于核对整体成本。
-- **E0.B 定向执行和身份**。用 Asset、Press、CDN、Review、Email 分别走通持久意图、稳定工作键、认领、故障恢复和人工重投设计。每类登记关系实例、事务 owner、历史资格依据、最长重试期、源保留期、长期去重依据与超期行为。记录当前静态检查和清理依赖。未证明可恢复的工作不得切换。
+- **E0.A 独立产品修正**。按[总计划 B0](interaction-search-eventhub.md#b0-复测)用修正计时后的原始 Interaction S2 工作负载先留证，再与 Subs S1.1 一次性移除 Home 会话、评论和互动的自动订阅、专属 Job 与批量入口，按授权清点并处置在途工作。验收主动订阅、回复与点赞通知、头像和统计，不导入历史关系。复跑同负载记录第二份基线。后续框架收益以第二份为对照，原始基线仍用于核对整体成本。
+- **[E0.B 定向执行和身份](event-hub-e0-b.md)**。用 Asset、Press、CDN、Review、Email 分别走通持久意图、稳定工作键、认领、故障恢复和人工重投设计。每类登记关系实例、事务 owner、历史资格依据、最长重试期、源保留期、长期去重依据与超期行为。记录当前静态检查和清理依赖。未证明可恢复的工作不得切换。
 
 **出口** 交付带版本的清单、报告、可复现基线、按批次的删除目标和未决项 owner。未知路径必须说明如何补证，涉及该路径的切换不得提前开始。不能把讨论时抽样当作 E0 完成。
 
@@ -96,6 +97,8 @@ E1.4 交付可直接编译的纯发布、纯监听和混合模块样例。Regist
 
 ## E2 事实与工作持久化
 
+E2.1 已通过本地独立库演练，见[持久化记录](evidence/event-hub-e2-1.md)。[E2.2 工作与进度](evidence/event-hub-e2-2.md)已完成迁移演练、锁等待复验及单次 SQL 采样。[E2.3 SQL 对照与 E2.4 保留夹具](evidence/event-hub-e2-3.md)已核对 10 与 100 项的热点、冷目标和混合批次。100 项互动交接现行 6 条 SQL，通用逐事件夹具 1000 条，另有一次扫描。保留 Interaction 结构化源和专用批量 SQL。独占计时、锁等待分布及长周期保留仍待验证。
+
 **前置** E1 合同稳定；E0 给出去重身份、保留期和物理存储候选。涉及表变更先按项目迁移流程排演。
 
 | 任务          | 产出和验收                                                                                                                                 |
@@ -109,6 +112,10 @@ E2.4 用持久化夹具验证已知目标键、动态范围键、实际路由记
 **出口** 提交 DDL 排演、并发和事务测试证据。公共 Meta 能表达 Interaction 的子变化及真实日期，事件与业务事实同成同败。
 
 ## E3 分发、领取和执行
+
+本地 E3.1 已验证普通事件批量交接，详见[模块指南](../architecture/event-hub/README.md#普通批量交接)。1、10、100 条同目标来源均执行 4 条业务 SQL。99 条有效来源和 1 条坏来源分轮交接，双连接锁等待、超时回滚和提交后派发信号已复验。
+
+E3.2 与 E3.3 已验证[集合领取、Runner 与有限唤醒](../architecture/event-hub/README.md#集合领取与执行)。100 项夹具执行 7 条业务 SQL，可靠处置后 Job 返回成功。执行中租约过期时业务写入与确认一同回滚。[独占成本对照](evidence/event-hub-e3-cost.md)记录普通夹具的短事务、持久租约、热点与锁等待。测试装配已验证分组恢复、热点让位、慢角色隔离、补扫和 Oban 入队。真实业务计时和多节点调度待验。当前装配仍为空，真实来源接管按后续批次执行。
 
 **前置** E2 模型和查询计划通过；备妥双节点、热点目标、部分失败、外部调用替身。
 
@@ -127,6 +134,8 @@ E3.5 验证提交后信号不计回滚与幂等重放，批次与子项分开，
 
 ## E4 恢复、清理与只读查询
 
+本地[审计与回档记录](evidence/event-hub-e4-recovery.md)覆盖双唯一约束、空库往返、含数据恢复和受控重投。测试装配已验证恢复、清理、状态查询、双 Worker、未知冻结和范围分页中断。清理与同键重提通过双连接锁等待验证，退役凭据阻止过期事实复活。默认拒绝未经授权的管理操作。真实 owner 的权限重验、消费和保留策略及供应商对账仍需各领域接入验证。
+
 **前置** E3 提供可靠执行身份和故障注入点；列出各领域的重试资格、授权、失败代次和数据保留依赖。
 
 | 任务          | 产出和验收                                                                                                                                                                                                                                                      |
@@ -142,6 +151,8 @@ E4.4 用领域夹具在确认范围 WorkItem 前后及分页中途杀进程，�
 **出口** Dispatcher 停止、连接中断、Worker 崩溃、持续外部失败和重启恢复演练通过。记录积压、追平、隔离及人工处置证据，三条 Mix 命令保持只读。
 
 ## E5 Accounts 首条真实链路
+
+[关注事务事实](evidence/accounts-follow-facts.md)记录实例来源、写入锁序和当前单路投递边界。统一消息事务可用后再接管登记及消费。
 
 Scenarios 见[E5 首条真实异步链路及存储切换复跑](business-scenarios.md#事件与真实来源)。
 

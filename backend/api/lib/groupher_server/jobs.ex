@@ -9,6 +9,26 @@ defmodule GroupherServer.Jobs do
   """
 
   @doc """
+  仅在普通事件有实际装配时注册补扫和隔离队列。
+
+  ## Examples
+
+      Jobs.event_hub_options(EventHub.registry!(), Application.fetch_env!(:groupher_server, Oban))
+  """
+  defdelegate event_hub_options(registry, options),
+    to: GroupherServer.Jobs.EventHubWake,
+    as: :options
+
+  @doc """
+  在恢复事务内登记普通 EventHub 唤醒。
+
+  ## Examples
+
+      Jobs.event_hub_wake(operation_ref)
+  """
+  defdelegate event_hub_wake(operation_ref), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   唤醒独立互动消费角色。
 
   ## Examples
@@ -99,6 +119,24 @@ defmodule GroupherServer.Jobs do
   defdelegate public_cache_purge_job(arg1), to: GroupherServer.Jobs.Workflow
 
   @doc """
+  在调用方事务中登记必须可发现的缓存失效任务。
+
+  ## Examples
+
+      Jobs.require_public_cache_purge(id)
+  """
+  defdelegate require_public_cache_purge(id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  核对原失效身份的在途任务。
+
+  ## Examples
+
+      Jobs.public_cache_purge_registered?(id)
+  """
+  defdelegate public_cache_purge_registered?(id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   Delegates public_cache_purge_new/1 to the Jobs workflow owner.
 
   ## Examples
@@ -171,15 +209,6 @@ defmodule GroupherServer.Jobs do
       Jobs.snapshot_refresh_new(%{type: "article"}, [queue: :snapshot])
   """
   defdelegate snapshot_refresh_new(arg1, arg2), to: GroupherServer.Jobs.Workflow
-
-  @doc """
-  Delegates subscribe_community/2 to the Jobs workflow owner.
-
-  ## Examples
-
-      Jobs.subscribe_community(%{id: 10}, %{id: 20})
-  """
-  defdelegate subscribe_community(arg1, arg2), to: GroupherServer.Jobs.Workflow
 
   @doc """
   Delegates Jobs.CommunitySetup.new/1 through the Jobs Context boundary.

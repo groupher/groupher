@@ -22,7 +22,9 @@ defmodule GroupherServer.EventHub.Listener do
   @callback handle(target(), progress()) :: result()
   @callback handle_batch([input()]) :: {:ok, [report()]} | {:error, failure()}
   @callback merge_key(Event.t()) :: target()
-  @optional_callbacks handle: 2, handle_batch: 1, merge_key: 1
+  @callback verify_handoff(Event.t(), Meta.t()) :: {:ok, :registered} | {:error, term()}
+  @callback work_keys(Event.t()) :: [{:target | :scope, target()}]
+  @optional_callbacks handle: 2, handle_batch: 1, merge_key: 1, work_keys: 1, verify_handoff: 2
 
   @doc "目标由稳定类型及有序维度组成，限制键大小。"
   def target({type, parts} = target)

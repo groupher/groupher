@@ -44,7 +44,8 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
 
   defp browser_cookie?(conn), do: Map.has_key?(conn.req_cookies, "groupher-auth.token")
 
-  defp verified_post?(conn), do: conn.method == "POST" and valid_browser_mutation?(conn)
+  @doc "供独立浏览器操作核对 POST、JSON、CSRF 证明和来源。"
+  def verified_post?(conn), do: conn.method == "POST" and valid_browser_mutation?(conn)
 
   defp check_documents(conn, config) do
     case Request.parse(conn, config) do

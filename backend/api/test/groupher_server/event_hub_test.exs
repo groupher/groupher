@@ -18,6 +18,8 @@ defmodule GroupherServer.EventHubTest do
     @impl true
     def handle(%Event{type: :followed}, %Meta{}), do: {:ok, :completed}
     def handle(%Event{type: :unfollowed}, %Meta{}), do: {:ok, :completed}
+    @impl true
+    def verify_handoff(_, _), do: {:error, :missing_intent}
   end
 
   defmodule Stats do
@@ -56,7 +58,7 @@ defmodule GroupherServer.EventHubTest do
   end
 
   @modules [Facts, Notices, Stats, Search, Cleanup]
-  @execution [notices: :runner, stats: :grouped, search: :handoff, cleanup: :runner]
+  @execution [notices: :handoff, stats: :grouped, search: :runner, cleanup: :runner]
   @identity %{instance: "test", build: "fixture"}
   defp registry(modules \\ @modules, execution \\ @execution, unused \\ []) do
     Registry.assemble!(modules, execution, unused, [cleanup: :asset_checked], @identity)
@@ -66,10 +68,10 @@ defmodule GroupherServer.EventHubTest do
     result = registry()
 
     assert %{
-             notices: %{mode: :each, work: :work_item, execution: :runner},
+             notices: %{mode: :each, work: :work_item, execution: :handoff},
              stats: %{mode: :batch, work: :work_item, execution: :grouped},
              cleanup: %{mode: :each, work: :progress, execution: :runner},
-             search: %{mode: :batch, work: :progress, execution: :handoff}
+             search: %{mode: :batch, work: :progress, execution: :runner}
            } = result.listeners
 
     assert {:ok, %{listeners: [:search], module: Facts}} = Registry.event(result, "published", 1)
@@ -84,6 +86,16 @@ defmodule GroupherServer.EventHubTest do
     assert {:error, :identity_mismatch} = Registry.describe(result, build: "other")
     assert {:error, :identity_mismatch} = Registry.describe(result, instance: "other")
     assert result.cycles == [asset_checked: :asset_checked]
+  end
+
+  test "只有提供持久交接复核的逐项监听器可登记为 handoff" do
+    assert_raise ArgumentError, ~r/missing handoff verification/, fn ->
+      registry(@modules, Keyword.put(@execution, :stats, :handoff))
+    end
+
+    assert_raise ArgumentError, ~r/invalid execution/, fn ->
+      registry(@modules, Keyword.put(@execution, :search, :handoff))
+    end
   end
 
   test "缺失、重复、未知和矛盾登记失败" do
@@ -153,8 +165,20 @@ defmodule GroupherServer.EventHubTest do
           {"", "event :a, required: [:x], optional: [:x]"},
           {"", "event :a, required: [], optional: [:x, :x]"},
           {"", "event :a, required: [], version: 0"},
+          {"", "event :a, required: [:x], identity: [], compare: [], validator: :valid?"},
+          {"", "event :a, required: [:x], identity: [:y], compare: [], validator: :valid?"},
+          {"", "event :a, required: [:x], identity: [:x], compare: [:x], validator: :valid?"},
+          {"", "event :a, required: [:x], identity: [:x], compare: [], validator: :missing"},
+          {"",
+           "event :a, required: [:x], identity: [:x], compare: [], validator: :valid?\ndef valid?(_, _), do: true"},
+          {"", "event :a, required: [" <> Enum.map_join(1..65, ",", &":field#{&1}") <> "]"},
+          {"", "event :" <> String.duplicate("x", 129) <> ", required: []"},
           {"key: :x", "event :a, required: []"},
           {"", "listen [:a]\ndef handle(_, _), do: nil"},
+          {"", "event :a, required: []\ndef verify_handoff(_, _), do: nil"},
+          {"key: :x", "listen [:a]\ndef handle(_, _), do: nil\ndef verify_handoff(_), do: nil"},
+          {"key: :x",
+           "listen [:a]\ndef handle(_, _), do: nil\ndefp verify_handoff(_, _), do: nil"},
           {"key: :x", "listen []"},
           {"key: :x", "listen :a"},
           {"key: :x", "listen [:a, :a]"},

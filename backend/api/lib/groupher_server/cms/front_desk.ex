@@ -33,6 +33,9 @@ defmodule GroupherServer.CMS.FrontDesk do
 
   @max_batch 100
 
+  @doc "从已授权的选定版本提取指定字段。"
+  defdelegate project(source, fields), to: CMS.FrontDesk.Project
+
   @doc "Reads one resource status by locator, or a bounded batch by resolved identities."
   def artiment_status(community, refs) when is_list(refs) and length(refs) <= @max_batch do
     CMS.Artiment.Status.read_many(community, refs)

@@ -63,6 +63,11 @@ defmodule GroupherServer.EventHub.Registry do
         function_exported?(module, :merge_key, 1) == (listener.work == :progress),
         "invalid merge contract"
       )
+
+      check!(
+        function_exported?(module, :work_keys, 1) == listener.expanded,
+        "invalid work contract"
+      )
     end
 
     events =
@@ -146,7 +151,12 @@ defmodule GroupherServer.EventHub.Registry do
   end
 
   defp execution!(:runner, _), do: :runner
-  defp execution!(:handoff, _), do: :handoff
+
+  defp execution!(:handoff, %{work: :work_item, module: module}) do
+    check!(function_exported?(module, :verify_handoff, 2), "missing handoff verification")
+    :handoff
+  end
+
   defp execution!(:grouped, %{mode: :batch}), do: :grouped
   defp execution!(:interaction, _), do: :interaction
   defp execution!(_, _), do: raise(ArgumentError, "invalid execution")
@@ -175,6 +185,63 @@ defmodule GroupherServer.EventHub.Registry do
     case lookup(registry.listeners, registry.listener_names, key) do
       nil -> {:error, :unknown_listener}
       contract -> {:ok, contract}
+    end
+  end
+
+  @doc "生成可持久化的静态路由快照，用于核对尚未交接的来源。"
+  def routes(_, %{listeners: listeners}) when length(listeners) > 32 do
+    {:error, :too_many_listeners}
+  end
+
+  def routes(registry, event) do
+    Enum.reduce_while(event.listeners, {:ok, %{}}, fn key, {:ok, routes} ->
+      case listener(registry, key) do
+        {:ok, %{types: types} = listener} ->
+          if event.type in types do
+            route = %{
+              "work" => Atom.to_string(listener.work),
+              "mode" => Atom.to_string(listener.mode),
+              "execution" => Atom.to_string(listener.execution)
+            }
+
+            route = if listener.expanded, do: Map.put(route, "expanded", true), else: route
+            route = if listener.isolated, do: Map.put(route, "isolated", true), else: route
+            {:cont, {:ok, Map.put(routes, Atom.to_string(key), route)}}
+          else
+            {:halt, {:error, :unknown_listener}}
+          end
+
+        {:error, reason} ->
+          {:halt, {:error, reason}}
+      end
+    end)
+    |> case do
+      {:ok, routes} when map_size(routes) > 0 ->
+        bounded_routes(with_retention(event, %{"listeners" => routes}))
+
+      {:ok, _} when is_binary(event.unused_reason) ->
+        bounded_routes(with_retention(event, %{"unused_reason" => event.unused_reason}))
+
+      {:ok, _} ->
+        {:error, :unknown_listener}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp with_retention(%{persistence: %{retention: :managed}}, routes) do
+    Map.put(routes, "retention", "managed")
+  end
+
+  defp with_retention(_, routes), do: routes
+
+  defp bounded_routes(routes) do
+    if byte_size(Map.get(routes, "unused_reason", "")) <= 16_384 and
+         byte_size(Jason.encode!(routes)) <= 16_384 do
+      {:ok, routes}
+    else
+      {:error, :routes_too_large}
     end
   end
 

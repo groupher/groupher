@@ -25,7 +25,7 @@ defmodule GroupherServer.Application do
   @doc "Starts the environment-appropriate Groupher supervision tree."
   @spec start(any, any) :: {:error, any} | {:ok, pid}
   def start(_type, _args) do
-    GroupherServer.EventHub.registry!()
+    registry = GroupherServer.EventHub.registry!()
     GroupherServer.CMS.assets_endpoints_validate!()
     validate_public_cache!()
 
@@ -40,7 +40,7 @@ defmodule GroupherServer.Application do
       ] ++
         maybe_dns_cluster_worker() ++
         maybe_endpoint_worker() ++
-        maybe_finch_worker() ++ maybe_oban_worker() ++ maybe_cache_workers()
+        maybe_finch_worker() ++ maybe_oban_worker(registry) ++ maybe_cache_workers()
 
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
@@ -85,7 +85,7 @@ defmodule GroupherServer.Application do
     if seed_env?(), do: [], else: [{Finch, name: GroupherServer.Finch}]
   end
 
-  defp maybe_oban_worker do
+  defp maybe_oban_worker(registry) do
     if test_env?() or seed_env?() do
       []
     else
@@ -97,7 +97,11 @@ defmodule GroupherServer.Application do
            telemetry_prefix: [:groupher_server, :interaction_repo]},
           id: GroupherServer.InteractionRepo
         ),
-        {Oban, Application.fetch_env!(:groupher_server, Oban)},
+        {Oban,
+         GroupherServer.Jobs.event_hub_options(
+           registry,
+           Application.fetch_env!(:groupher_server, Oban)
+         )},
         GroupherServer.CMS.Outbox.Dispatcher,
         GroupherServer.CMS.Outbox.InteractionDispatcher
       ]

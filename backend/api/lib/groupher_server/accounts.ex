@@ -11,6 +11,18 @@ defmodule GroupherServer.Accounts do
 
   alias __MODULE__.Query
 
+  @doc "声明公开身份检索能力。"
+  defdelegate search_resources(), to: __MODULE__.Search.Directory
+
+  @doc "按可信用途发现可访问的用户字段。"
+  defdelegate search_capabilities(ctx), to: __MODULE__.Search.Directory
+
+  @doc "执行用户目录分页。"
+  defdelegate search(query, ctx, pagi), to: __MODULE__.Search.Directory
+
+  @doc "按已授权范围返回用户建议。"
+  defdelegate suggest(query, ctx), to: __MODULE__.Search.Directory
+
   @doc "Checks the digest and validity of an API credential."
   defdelegate verify_api_credential(raw_token), to: __MODULE__.Credentials, as: :verify_api
 
@@ -463,6 +475,11 @@ defmodule GroupherServer.Accounts do
   defdelegate account_login_error(arg1),
     to: GroupherServer.Accounts.Profiles.ErrorCat,
     as: :account_login
+
+  @doc "在调用方事务中锁定并复核当前浏览器会话的登录时效。"
+  defdelegate require_recent_browser_session(ref, user_id),
+    to: GroupherServer.Accounts.Profiles.BrowserSessions,
+    as: :require_recent
 
   @doc "Delegates Accounts.Profiles.BrowserSessions.active_for_user?/2 through the Accounts Context boundary."
   defdelegate profiles_browser_sessions_active_for_user?(arg1, arg2),

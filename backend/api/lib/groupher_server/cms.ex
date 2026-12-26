@@ -16,6 +16,27 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "从已授权的选定版本提取指定字段。"
+  defdelegate project(source, fields), to: __MODULE__.FrontDesk
+
+  @doc "按可信逻辑实例枚举文章及评论完整键。"
+  defdelegate scan_keys(page, ctx), to: __MODULE__.SearchArtiments.Documents
+
+  @doc "批量读取公开选版及明确的撤回、删除状态。"
+  defdelegate documents(keys, ctx), to: __MODULE__.SearchArtiments.Documents
+
+  @doc "声明社区目录检索能力。"
+  defdelegate search_resources(), to: __MODULE__.Communities.Search
+
+  @doc "按当前社区可见性发现检索范围。"
+  defdelegate search_capabilities(ctx), to: __MODULE__.Communities.Search
+
+  @doc "执行社区目录分页。"
+  defdelegate search(query, ctx, pagi), to: __MODULE__.Communities.Search
+
+  @doc "返回已授权社区建议。"
+  defdelegate suggest(query, ctx), to: __MODULE__.Communities.Search
+
   @doc "读取 Analysis 尚未交接或入账的最早互动时间查询。"
   defdelegate interaction_analysis_pending_query(article_id, type, emotion),
     to: GroupherServer.CMS.Outbox.InteractionQueue,
@@ -62,6 +83,9 @@ defmodule GroupherServer.CMS do
   defdelegate logs_read(community, actor, action, filter, scope),
     to: GroupherServer.CMS.Logs.Workflow,
     as: :read
+
+  @doc "按稳定社区引用重新校验可读身份，载入当前日志权限事实。"
+  defdelegate log_search_scope(actor, ref), to: __MODULE__.Logs.Workflow, as: :search_scope
 
   @doc "按当前社区以及日志权限读取发现或证据。"
   defdelegate logs_findings(community, actor, action, options, scope),
@@ -189,6 +213,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Communities.Admins,
     as: :page_requests
 
+  @doc "按原社区范围和当前权限读取单个管理员请求。"
+  defdelegate community_admin_request_detail(request_id, community_id, actor),
+    to: GroupherServer.CMS.Communities.Admins,
+    as: :request_detail
+
+  @doc "核对管理员请求事件与原社区的归属，返回稳定社区标识。"
+  defdelegate community_admin_request_scope(request_id, community_slug),
+    to: GroupherServer.CMS.Communities.Admins,
+    as: :request_scope
+
   @doc "Creates a Community Admin invite or application."
   defdelegate create_community_admin_request(
                 community_ref,
@@ -274,6 +308,16 @@ defmodule GroupherServer.CMS do
   defdelegate page_article_co_author_requests(article_id, actor, pagi),
     to: GroupherServer.CMS.Articles.CoAuthors,
     as: :requests
+
+  @doc "按当前文章访问与请求身份读取共同作者请求。"
+  defdelegate article_co_author_request_detail(request_id, actor),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :request_detail
+
+  @doc "核对共同作者请求事件与原文章的归属。"
+  defdelegate article_co_author_request_scope(request_id, article_id),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :request_scope
 
   @doc "Lists the authenticated actor's own Article co-author memberships."
   defdelegate list_own_article_co_author_memberships(actor),
@@ -827,11 +871,6 @@ defmodule GroupherServer.CMS do
   @doc "Executes a typed Article effect through the public CMS boundary."
   @spec articles_effect(map()) :: {:ok, term()} | {:error, term()}
   defdelegate articles_effect(effect), to: GroupherServer.CMS.Articles.Effects, as: :run
-
-  @doc "Delivers one typed Comment effect for the Jobs boundary."
-  defdelegate comments_deliver_effect(type, payload),
-    to: GroupherServer.CMS.Comments.Effects,
-    as: :deliver
 
   @doc "Resolves the canonical ArticleBinding for an Article and Community reference."
   @spec resolve_article_binding(term(), term()) ::
@@ -1887,11 +1926,6 @@ defmodule GroupherServer.CMS do
   defdelegate tag_article(article, tag_id, actor, command_id),
     to: GroupherServer.CMS.Communities,
     as: :set_tag
-
-  @doc "Delegates GroupherServer.CMS.Communities.subscribe_default_ifnot/1 through the CMS Context boundary."
-  defdelegate communities_subscribe_default_ifnot(arg1),
-    to: GroupherServer.CMS.Communities,
-    as: :subscribe_default_ifnot
 
   @doc "Delegates GroupherServer.CMS.Communities.subscribe/3 through the CMS Context boundary."
   defdelegate subscribe_to_community(arg1, arg2, command_id),

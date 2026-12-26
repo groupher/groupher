@@ -5,8 +5,26 @@ defmodule GroupherServer.CMS.Logs.Workflow do
       GraphQL -> CMS Passport admission -> Monitor
   """
 
-  alias GroupherServer.{Auth, CMS, Monitor}
+  import Ecto.Query
+  alias GroupherServer.{Auth, CMS, Monitor, Repo}
   alias Auth.Actor
+  alias CMS.Model.Community
+
+  @doc "沿用公开社区 Gate，仅选取绑定 Passport 所需的社区身份。"
+  def search_scope(actor, ref) when is_binary(ref) do
+    query =
+      from(c in CMS.Communities.Query.public_query(),
+        where: c.ref == ^ref,
+        select: struct(c, [:id])
+      )
+
+    with %Community{} = community <- Repo.one(query),
+         {:ok, scope} <- CMS.Gate.PassportAccess.community_scope(actor, community) do
+      {:ok, {community.id, scope}}
+    else
+      _ -> {:error, :permission_denied}
+    end
+  end
 
   @doc "用与 Events 相同的社区权限读取发现及证据。"
   def findings(community, actor, action, options, scope) do

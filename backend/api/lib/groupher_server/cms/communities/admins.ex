@@ -58,6 +58,27 @@ defmodule GroupherServer.CMS.Communities.Admins do
 
   def page_requests(_, _, _), do: {:error, :permission_denied}
 
+  @doc "核对原事件中的社区定位与请求归属。"
+  def request_scope(request_id, slug) when is_binary(slug) do
+    case Query.request_context(request_id) do
+      {:ok, _, %{slug: ^slug, id: id}} -> {:ok, id}
+      _ -> {:error, :invalid_community}
+    end
+  end
+
+  @doc "只允许请求对象、创建人或当前管理人查看指定社区的请求。"
+  def request_detail(request_id, community_id, %User{} = actor) do
+    with {:ok, request, community} <- Query.request_context(request_id),
+         true <- community.id == community_id,
+         true <-
+           actor.id in [request.subject_user_id, request.created_by_id] or
+             match?({:ok, :pass}, authorize_manager(actor, community)) do
+      Query.present_request(request)
+    else
+      _ -> {:error, :permission_denied}
+    end
+  end
+
   @doc "Lists only the authenticated actor's own Community Admin memberships."
   def list_own_memberships(%User{} = actor), do: Query.own_memberships(actor)
   def list_own_memberships(_), do: {:error, :permission_denied}

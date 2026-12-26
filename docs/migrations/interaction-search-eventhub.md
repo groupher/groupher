@@ -6,14 +6,14 @@
 
 ## 进度与分工
 
-| 计划                                                                 | 当前依据                                                  | 下一步与共享边界                                                                                                          |
-| -------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [Interaction SQL](../feature/interaction/roadmap/interaction-sql.md) | S1、S2 已合入 dev 至 e8d375fb0，开放压力仍积压，B0 未复测 | S3 负责 Mutation 轻量读取和结果组装，保留现有 Progress、消费者、文档键保护                                                |
-| [EventHub](event-hub.md)                                             | E0～E8 待实施                                             | 盘点真实写入、恢复和定时对账，统一执行，领域负责业务资格                                                                  |
-| [FrontDesk 与 Search](frontdesk-project-search.md)                   | 从 b7fdd75cb 恢复设计，尚未施工                           | F 负责资源提取，Q 负责表达式，Search 负责检索、修订和匹配。与 SQL S3 按函数划分 Article、Comment 读取，不重复建立查询体系 |
-| [Subs](subs.md)                                                      | S0～S6 待实施                                             | 盘点隐式来源，负责关系、条件、连续区间与当前有效内容首次命中                                                              |
-| [Messaging](messaging.md)                                            | MSG0～MSG6 待实施                                         | 核实消息表及现有消费者，负责依据、展示、未读摘要、渠道与汇总，Accounts 只提供用户入口                                     |
-| [CMS.Mentions](mentions.md)                                          | MG0～MG3 待实施                                           | F2 与 MG1 共用一次改造，图查询和直接提醒分别验收                                                                          |
+| 计划                                                                 | 当前依据                                                                                                             | 下一步与共享边界                                                                                                          |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [Interaction SQL](../feature/interaction/roadmap/interaction-sql.md) | S1、S2 已合入 dev 至 e8d375fb0，[B0 已复测](../feature/interaction/roadmap/interaction-b0-retest.md)，开放压力仍积压 | S3 负责 Mutation 轻量读取和结果组装，保留现有 Progress、消费者、文档键保护                                                |
+| [EventHub](event-hub.md)                                             | E0～E8 待实施                                                                                                        | 盘点真实写入、恢复和定时对账，统一执行，领域负责业务资格                                                                  |
+| [FrontDesk 与 Search](frontdesk-project-search.md)                   | 从 b7fdd75cb 恢复设计，尚未施工                                                                                      | F 负责资源提取，Q 负责表达式，Search 负责检索、修订和匹配。与 SQL S3 按函数划分 Article、Comment 读取，不重复建立查询体系 |
+| [Subs](subs.md)                                                      | S0～S6 待实施                                                                                                        | 盘点隐式来源，负责关系、条件、连续区间与当前有效内容首次命中                                                              |
+| [Messaging](messaging.md)                                            | MSG0～MSG6 待实施                                                                                                    | 核实消息表及现有消费者，负责依据、展示、未读摘要、渠道与汇总，Accounts 只提供用户入口                                     |
+| [CMS.Mentions](mentions.md)                                          | MG0～MG3 待实施                                                                                                      | F2 与 MG1 共用一次改造，图查询和直接提醒分别验收                                                                          |
 
 ## 实施顺序与并行范围
 
@@ -156,6 +156,10 @@ B0～B6 是逻辑测量节点，可复用阶段提交和隔离回放，无须七
 本计划保留业务切换依赖和 B0～B6 测量节点。B3～B6 与 Load 复用业务动作、停流追平和结果对账。未来能力单列，当前应交付或保留的能力缺证据不签收，各阶段继续执行[现有原生验收](../infra/tooling/acceptance/scenarios.md)，不把规划中的执行器或界面设为无关批次的前置条件。
 
 ### B0 复测
+
+2026-12-26，MEH-11 已完成 [B0 本地复测](../feature/interaction/roadmap/interaction-b0-retest.md)。固定实际 49.977/s，排空 416ms。开放实际 278.854/s，停写 30.218s 未结清，原库重启后 7.876s 恢复并对账通过。混合热点本次 p95 上界在预算内，Dispatcher 和 Analysis 短停机恢复通过。历史输入、主机压力与计时边界有差异，容量和生产验收待定。B0 留证已完成，E0.A 仍须满足隐式来源清单和 Subs S0.1，B2 另取同基线单变量对照。
+
+以下保留原复测要求和命令。
 
 先核对施工 SHA 与实际加载模块。历史报告早于 e69a450b5 的计时修正。固定 e8d375fb0 使用 [candidate](https://github.com/groupher/groupher/blob/e8d375fb0/backend/api/test/performance/support/s2_revision.exs#L49-L53) 加载该 HEAD，baseline 会加载 S2 前的 d8ad32702。S3.0 可同时以相同起点独立建立前台基线，若起点变化则补同版对照。B0 完成前禁止 E0.A 删除自动订阅或在对照环境实际接管影响负载的路径。隔离开发无需等待。正式压测错峰。
 

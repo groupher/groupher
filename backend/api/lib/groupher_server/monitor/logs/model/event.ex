@@ -5,7 +5,14 @@ defmodule GroupherServer.Monitor.Logs.Model.Event do
       HTTP / Receipt / worker -> 日志写入 -> Event
   """
   use Ecto.Schema
+  use Flop.Schema
   import Ecto.Changeset
+
+  @flop_options [
+    filterable: [],
+    sortable: [:occurred_at, :event_id],
+    pagination_types: [:first]
+  ]
 
   @primary_key {:event_id, Ecto.UUID, autogenerate: true}
   @schema_prefix Helper.Constant.DBPrefix.monitor()

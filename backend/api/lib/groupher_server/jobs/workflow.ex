@@ -28,6 +28,20 @@ defmodule GroupherServer.Jobs.Workflow do
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
   @doc """
+  登记有界普通工作补扫，返回入队结果供事务所有者检查。
+
+  ## Examples
+
+      Jobs.Workflow.event_hub_wake(operation_ref)
+  """
+  def event_hub_wake(operation_ref) do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(Jobs.EventHubWake.new(%{operation_ref: operation_ref}))
+    end
+  end
+
+  @doc """
   按固定队列唤醒互动消费者。
 
   ## Examples
@@ -176,6 +190,39 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
+  可靠交接必须登记真实任务，不能使用可跳过入队的路径。
+
+  ## Examples
+
+      Jobs.Workflow.require_public_cache_purge(id)
+  """
+  def require_public_cache_purge(id) do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(public_cache_purge_job(id))
+    end
+  end
+
+  @doc """
+  仅承认原 Worker、队列和失效身份的在途任务。
+
+  ## Examples
+
+      Jobs.Workflow.public_cache_purge_registered?(id)
+  """
+  def public_cache_purge_registered?(id) do
+    query =
+      Oban.Job.query(
+        args: %{invalidation_id: id},
+        worker: Jobs.PublicCachePurge,
+        queue: :cloudflare_purge,
+        state: [:available, :scheduled, :retryable, :executing]
+      )
+
+    Repo.exists?(query)
+  end
+
+  @doc """
   Enqueues an optional job without allowing enqueue failure to fail the
   completed business operation.
 
@@ -215,19 +262,6 @@ defmodule GroupherServer.Jobs.Workflow do
 
     :exit, _reason ->
       log_best_effort_failure(job_name, resource_ref, :exit)
-  end
-
-  @doc """
-  Enqueues community subscription after a successful comment mutation.
-
-  ## Examples
-
-      Jobs.subscribe_community(community, actor)
-  """
-  @spec subscribe_community(struct(), struct()) ::
-          {:ok, Oban.Job.t() | :pass} | {:error, term()}
-  def subscribe_community(target, actor) do
-    comments_job(:subscribe_community, %{community_id: target.id, actor_id: actor.id})
   end
 
   @doc """
@@ -338,16 +372,6 @@ defmodule GroupherServer.Jobs.Workflow do
       |> Jobs.TicketFeedback.new(
         scheduled_at: DateTime.add(DateTime.utc_now(), 250, :millisecond)
       )
-      |> Oban.insert()
-    end
-  end
-
-  defp comments_job(type, payload) do
-    if Config.skip_enqueue?() do
-      {:ok, :pass}
-    else
-      %{type: Atom.to_string(type), version: 1, payload: payload}
-      |> Jobs.Comments.new()
       |> Oban.insert()
     end
   end

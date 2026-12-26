@@ -284,6 +284,38 @@ describe('article query mutation helpers', () => {
     ).toHaveLength(1)
   })
 
+  it('reconciles a lost confirmation across loaded pages without changing another viewer', async () => {
+    const client = setupClient()
+    const firstPage = articleQueryKeys.statsBatch('home', THREAD.POST, ['7', '42'])
+    const secondPage = articleQueryKeys.statsBatch('home', THREAD.POST, ['42', '73'])
+    const otherViewer = viewerQueryKeys.articleInteractionStates('bob', ['home:POST:42'])
+    const otherState = client.getQueryData(viewerKey)
+    const firstNeighbor = { ...stats, innerId: '7', upvotesCount: 12 }
+    const secondNeighbor = { ...stats, innerId: '73', upvotesCount: 8 }
+    client.setQueryData(firstPage, [firstNeighbor, stats])
+    client.setQueryData(secondPage, [stats, secondNeighbor])
+    client.setQueryData(otherViewer, otherState)
+
+    browserGraphQLRequest
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce({ upvotePost: reactionResult(true) })
+
+    await executeArticleUpvote(client, article, true)
+
+    const [lost, retried] = browserGraphQLRequest.mock.calls
+    expect(retried[1]).toEqual(lost[1])
+    const confirmed = client.getQueryData<typeof stats>(statsKey)
+    expect(confirmed).toMatchObject({ upvotesCount: 4, interactionRevision: 1 })
+    expect(client.getQueryData(firstPage)).toEqual([firstNeighbor, confirmed])
+    expect(client.getQueryData(secondPage)).toEqual([confirmed, secondNeighbor])
+    expect(client.getQueryData(viewerKey)).toMatchObject({
+      'home:POST:42': { viewerHasUpvoted: true, publishedUpvotesCount: 4 },
+    })
+    expect(client.getQueryData(otherViewer)).toEqual(otherState)
+    expect(readArticleUpvoteReceipt('bob', 'home:POST:42')).toBeNull()
+    client.clear()
+  })
+
   it('retains an unresolved ID across attempts and discards a definitively rejected ID', async () => {
     const client = setupClient()
     browserGraphQLRequest

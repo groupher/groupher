@@ -24,7 +24,7 @@ defmodule GroupherServer.EventHub.DSL do
   defmacro listen(types) do
     quote do
       if Enum.any?(Module.definitions_in(__MODULE__), fn {name, _} ->
-           name in [:handle, :handle_batch, :merge_key]
+           name in [:handle, :handle_batch, :merge_key, :work_keys, :verify_handoff]
          end) do
         raise ArgumentError, "listen must precede callbacks"
       end
@@ -39,7 +39,18 @@ defmodule GroupherServer.EventHub.DSL do
 
     validate!(
       Keyword.keyword?(options) and
-        Keyword.keys(options) -- [:required, :optional, :version] == [],
+        Keyword.keys(options) --
+          [
+            :required,
+            :optional,
+            :version,
+            :identity,
+            :compare,
+            :validator,
+            :require_suboperation,
+            :retention
+          ] ==
+          [],
       "invalid event options"
     )
 
@@ -47,10 +58,68 @@ defmodule GroupherServer.EventHub.DSL do
     required = Keyword.fetch!(options, :required)
     optional = Keyword.get(options, :optional, [])
     version = Keyword.get(options, :version, 1)
-    validate!(is_integer(version) and version > 0, "invalid version")
+    validate!(is_integer(version) and version in 1..2_147_483_647, "invalid version")
     validate!(is_list(required) and is_list(optional), "invalid fields")
     names!(required ++ optional, "invalid or duplicate fields")
-    %{type: type, required: required, optional: optional, version: version}
+
+    fields = required ++ optional
+    validate!(length(fields) <= 64, "too many fields")
+    persistence = persistence!(options, required, fields)
+
+    %{
+      type: type,
+      required: required,
+      optional: optional,
+      version: version,
+      persistence: persistence
+    }
+  end
+
+  defp persistence!(options, required, fields) do
+    case Keyword.take(options, [
+           :identity,
+           :compare,
+           :validator,
+           :require_suboperation,
+           :retention
+         ]) do
+      [] ->
+        nil
+
+      policy ->
+        identity = policy[:identity]
+        compare = policy[:compare]
+        validator = policy[:validator]
+        require_suboperation = Keyword.get(policy, :require_suboperation, false)
+        retention = Keyword.get(policy, :retention, :retain)
+        validate!(retention in [:retain, :managed], "invalid retention policy")
+
+        validate!(
+          is_list(identity) and identity != [] and is_list(compare),
+          "invalid persistence fields"
+        )
+
+        names!(identity ++ compare, "duplicate persistence fields")
+
+        validate!(
+          identity -- required == [] and compare -- fields == [],
+          "unknown persistence fields"
+        )
+
+        validate!(
+          is_atom(validator) and validator not in [nil, true, false] and
+            is_boolean(require_suboperation),
+          "invalid persistence policy"
+        )
+
+        %{
+          identity: identity,
+          compare: compare,
+          validator: validator,
+          require_suboperation: require_suboperation,
+          retention: retention
+        }
+    end
   end
 
   defmacro __before_compile__(env) do
@@ -60,12 +129,17 @@ defmodule GroupherServer.EventHub.DSL do
     options = Module.get_attribute(module, :hub_options)
 
     validate!(
-      Keyword.keyword?(options) and Keyword.keys(options) in [[], [:key]],
+      Keyword.keyword?(options) and Keyword.keys(options) -- [:key, :isolated] == [],
       "invalid options"
     )
 
     validate!(events != [] or listens != [], "empty declaration")
     names!(Enum.map(events, & &1.type), "duplicate event")
+
+    for %{persistence: %{validator: validator}} <- events do
+      validate!(Module.defines?(module, {validator, 1}, :def), "missing payload validator")
+    end
+
     listener = listener!(module, listens, options)
     contract = %{module: module, events: events, listener: listener}
 
@@ -79,10 +153,10 @@ defmodule GroupherServer.EventHub.DSL do
   defp listener!(module, listens, options) do
     callbacks =
       for {name, _} = signature <- Module.definitions_in(module),
-          name in [:handle, :handle_batch, :merge_key],
+          name in [:handle, :handle_batch, :merge_key, :work_keys, :verify_handoff],
           do: signature
 
-    allowed = [handle: 2, handle_batch: 1, merge_key: 1]
+    allowed = [handle: 2, handle_batch: 1, merge_key: 1, work_keys: 1, verify_handoff: 2]
 
     validate!(
       callbacks -- allowed == [] and Enum.all?(callbacks, &Module.defines?(module, &1, :def)),
@@ -108,7 +182,20 @@ defmodule GroupherServer.EventHub.DSL do
           end
 
         work = if :merge_key in Keyword.keys(callbacks), do: :progress, else: :work_item
-        %{key: key, module: module, types: types, mode: mode, work: work}
+        expanded = :work_keys in Keyword.keys(callbacks)
+        validate!(not expanded or work == :work_item, "work_keys conflicts with merge_key")
+        isolated = Keyword.get(options, :isolated, false)
+        validate!(is_boolean(isolated), "invalid execution isolation")
+
+        %{
+          key: key,
+          module: module,
+          types: types,
+          mode: mode,
+          work: work,
+          expanded: expanded,
+          isolated: isolated
+        }
 
       _ ->
         raise ArgumentError, "duplicate listen"
@@ -120,8 +207,8 @@ defmodule GroupherServer.EventHub.DSL do
   end
 
   defp name?(name) do
-    is_atom(name) and name not in [nil, true, false] and
-      Regex.match?(~r/^[a-z][a-z0-9_]*$/, Atom.to_string(name))
+    is_atom(name) and name not in [nil, true, false] and byte_size(Atom.to_string(name)) <= 128 and
+      Regex.match?(~r/\A[a-z][a-z0-9_]*\z/, Atom.to_string(name))
   end
 
   defp validate!(true, _), do: {:ok, :valid}

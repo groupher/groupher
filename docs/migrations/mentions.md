@@ -9,6 +9,12 @@
 | MG2 查询与 UI     | MG1 后同步更新 GraphQL、codegen、前端缓存、评论选择器和普通深链                                                                                                                                                              | 验证一跳双向、自引用过滤和双向去重、跨页新增删除、不可披露来源、撤权清缓存、无 Binding、评论父级拒绝。移除全局版本查询、专用评论特权读取及旧游标格式                 |
 | MG3 直接提及      | MG1、E5 后对应 E6 来源及 MSG2/3 目标能力就绪，与 E6.4 / MSG4.2 联验。正式启用前统一消息存储须已切换或同窗切换。无需 MG2 完整 UI、Subs 或邮件                                                                                 | R1 跨版本未投递、移除再加 R2、先撤后建、审核期间 R1 延续到 V3 首次公开 P1、双 Binding 单次提醒、X 解绑后 Y 合法定位与拒绝两例、回滚重放、同人双角色及跨 Binding 隔离 |
 
+按 [MG0 独立样例与事务入口矩阵](mentions-mg0.md)核对候选和身份。F2 / MG1 沿用同一份矩阵补齐写入及清理路径。
+
+[MG1 存储与选版投影](evidence/mentions-mg1-storage.md)记录独立迁移和夹具验证。[事务与双向查询验收](evidence/mentions-mg1-workflow.md)覆盖已选正文、事实替身、回滚和授权读口。正式写入口切换等待连续实例接线。
+
+[MG2 单跳与权限验收](evidence/mentions-mg2-query.md)覆盖 CMS 查询与普通评论深链。GraphQL、缓存及 UI 仍待接入。
+
 ## 直接提及与后续联验
 
 Scenarios 见[MG0～3 首次接入与直接提醒联验](business-scenarios.md#内容关系与直接提醒)、[后续订阅与渠道复跑](business-scenarios.md#订阅与渠道)。

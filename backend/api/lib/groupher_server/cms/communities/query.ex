@@ -88,35 +88,31 @@ defmodule GroupherServer.CMS.Communities.Query do
     sort = Map.get(filter, :sort, :desc_inserted)
 
     with {:ok, :pass} <- Contract.validate_filter(filter),
-         true <- sort in Contract.sort_values() do
-      query =
-        public_query()
-        |> QueryBuilder.filter_pack(Map.delete(filter, :sort))
-
-      with {:ok, page} <-
-             ORM.pagi(query, pagi,
-               for: Community,
-               order: order_by_views(sort),
-               surface: "communities.list",
-               query_fingerprint:
-                 :erlang.term_to_binary(Map.put(filter, :sort, sort)) |> Base.encode64()
-             ) do
-        entries =
-          Enum.map(page.entries, fn community ->
-            case viewer do
-              %User{meta: meta} when not is_nil(meta) ->
-                %{
-                  community
-                  | viewer_has_subscribed: community.id in meta.subscribed_communities_ids
-                }
-
-              _ ->
+         true <- sort in Contract.sort_values(),
+         {:ok, query} <- QueryBuilder.filter_pack(public_query(), Map.delete(filter, :sort)),
+         {:ok, page} <-
+           ORM.pagi(query, pagi,
+             for: Community,
+             order: order_by_views(sort),
+             surface: "communities.list",
+             query_fingerprint:
+               :erlang.term_to_binary(Map.put(filter, :sort, sort)) |> Base.encode64()
+           ) do
+      entries =
+        Enum.map(page.entries, fn community ->
+          case viewer do
+            %User{meta: meta} when not is_nil(meta) ->
+              %{
                 community
-            end
-          end)
+                | viewer_has_subscribed: community.id in meta.subscribed_communities_ids
+              }
 
-        {:ok, %{page | entries: entries}}
-      end
+            _ ->
+              community
+          end
+        end)
+
+      {:ok, %{page | entries: entries}}
     else
       {:error, _reason} = error -> error
       false -> {:error, Pagi.unsupported_sort()}
