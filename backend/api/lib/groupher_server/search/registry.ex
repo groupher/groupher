@@ -186,7 +186,13 @@ defmodule GroupherServer.Search.Registry do
          ctx
        )
        when is_map(selectors) and is_map(fields) and is_list(sorts) do
-    allowed = if spec.scoped, do: community in ctx.communities, else: is_nil(community)
+    allowed =
+      cond do
+        spec.audit and ctx.monitor_scope == :global -> is_nil(community)
+        spec.scoped -> community in ctx.communities
+        true -> is_nil(community)
+      end
+
     allowed = allowed and spec.audit == match?({:monitor, _}, ctx.entry)
 
     allowed and Enum.sort(Map.keys(selectors)) == Enum.sort(spec.dimensions) and

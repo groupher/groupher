@@ -84,6 +84,9 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Logs.Workflow,
     as: :read
 
+  @doc "按稳定社区引用重新校验可读身份，载入当前日志权限事实。"
+  defdelegate log_search_scope(actor, ref), to: __MODULE__.Logs.Workflow, as: :search_scope
+
   @doc "按当前社区以及日志权限读取发现或证据。"
   defdelegate logs_findings(community, actor, action, options, scope),
     to: GroupherServer.CMS.Logs.Workflow,

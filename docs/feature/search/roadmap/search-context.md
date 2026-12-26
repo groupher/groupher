@@ -56,6 +56,7 @@ S3 在独立测试入口注册 Accounts、CMS 和 Monitor 的领域门面。现�
 | [用户](../../../../backend/api/lib/groupher_server/accounts/search/directory.ex)             | 全局公开身份字段。编辑器和提及核验登录身份，提及入口另需可信 mention_user_ids 目标集 | login、nickname 字面量中段匹配，先授权再限量。显式社区条件拒绝                                       |
 | [社区](../../../../backend/api/lib/groupher_server/cms/communities/search.ex)                | Gate 当前可见社区与可信社区引用取交集，公开 title、slug                              | 按稳定引用选择，改名后回读最新值                                                                     |
 | [文章和评论](../../../../backend/api/lib/groupher_server/cms/search_artiments/structured.ex) | 仅公开结构条件，单类型、单线程，按社区模块和当前绑定确认                             | 文章支持状态、标题、绑定标签及票数，评论支持可见状态与创建时间。排序以 ID 和绑定决胜，双绑定分别计数 |
+| [日志](../../../../backend/api/lib/groupher_server/monitor/logs/search.ex)                   | Monitor 入口按单社区或平台 Passport 授权，未知和跨范围拒绝                           | 事件、级别、耗时和发生时间过滤，固定 Cursor。执行与拒绝各记录一次审计                                |
 
 提及授权名单目前由服务端夹具提供，未收到可信证据时拒绝，真实用途接入需核对提及来源权限。结构查询只消费当前公开统计。索引全文、历史实例、增量权威修订及唯一写权分别按 S2.3、S4.1 和联合切换验收。
 

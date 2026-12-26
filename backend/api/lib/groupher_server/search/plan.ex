@@ -75,6 +75,10 @@ defmodule GroupherServer.Search.Plan do
     checked = if communities == [], do: applicable, else: selected
 
     cond do
+      spec.audit and communities not in [nil, []] and
+          communities != Enum.map(applicable, & &1.community) ->
+        {:error, :capability_unavailable}
+
       not spec.scoped and not is_nil(communities) ->
         {:error, :capability_unavailable}
 
