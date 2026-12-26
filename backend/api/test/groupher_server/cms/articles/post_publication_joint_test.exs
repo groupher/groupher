@@ -39,7 +39,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   defp fixture do
     {:ok, author} = scan_user()
     {:ok, reader} = scan_user()
-    {:ok, community} = mock_community(author, %{slug: scan_slug()})
+    {:ok, community} = scan_community(author)
 
     assert {:ok, %{current: rule}} =
              Subs.update_community(community, reader, Ecto.UUID.generate(), %{
@@ -163,7 +163,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       )
     end
 
-    {:ok, destination} = mock_community(f.author)
+    {:ok, destination} = scan_community(f.author)
 
     assert {:ok, _} =
              CMS.Articles.move(f.community, destination, id, [], f.author, Ecto.UUID.generate())
@@ -355,7 +355,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     first = matches(fact)
     assert length(first) == 4
 
-    {:ok, another} = mock_community(f.author)
+    {:ok, another} = scan_community(f.author)
 
     assert {:ok, _} =
              CMS.Articles.move(
@@ -511,7 +511,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     Sandbox.unboxed_run(Repo, fn ->
       f = fixture()
       for _ <- 1..4, do: choose_reader(f)
-      {:ok, destination} = mock_community(f.author, %{slug: scan_slug()})
+      {:ok, destination} = scan_community(f.author)
       command = Ecto.UUID.generate()
       assert {:ok, post} = publish(f, command)
       {fact, root, _, _} = evidence(f, post.id, command)
@@ -658,6 +658,11 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   defp scan_user do
     login = scan_slug()
     db_insert(:user, %{login: login, email: "#{login}@example.com"})
+  end
+
+  defp scan_community(author) do
+    slug = scan_slug()
+    mock_community(author, %{slug: slug, aka: slug, title: slug})
   end
 
   defp scan_slug do
