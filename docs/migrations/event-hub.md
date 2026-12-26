@@ -14,7 +14,7 @@ E0 代表合同和 E1 已在本地实施，详见[首批实施记录](#首批实
 - 根目录执行 pnpm report:event-hub 及 bun test scripts/report-event-hub.test.mjs，v2 报告测试 4 项通过。
 - backend/api 执行 mix test test/groupher_server/event_hub_test.exs test/groupher_server/cms/outbox_event_owners_test.exs test/groupher_server/cms/outbox_dedupe_test.exs，12 项通过，14.2 秒。覆盖漏登、重复、异常验证器、未知类型、间接环路、派生终止及 JSON 往返。夹具与实际装配隔离。
 - MIX_ENV=test mix event_hub.check 和 mix event_hub.list 核对当前构建，真实声明 0 项。MIX_ENV=test mix run --no-start 下启动 telemetry，监听 [:groupher_server, :repo, :query]。用 :timer.tc 分别测 Registry.current!/0 和 Registry.event(registry, "unknown", 1)，单次 92 和 3 微秒，当前进程 SQL 0 次。仅代表空装配和未知类型读取。
-- 首批记录时 B0 原始复测待 11 完成。E0.A 及第二份基线由 07 负责。E0.B 按外部目标补证。E2 进展见下文，生产验收待定。
+- 首批记录时 B0 原始复测待 11 完成。E0.A 及第二份基线由 07 负责。E0.B 逐目标记录现役调用与恢复缺口，见[定向清单及隔离验证](event-hub-e0-b.md)。E2 进展见下文，生产验收待定。
 
 与 [Subs 实施计划](subs.md)共享 E0.A 自动订阅清理证据。主动关系与消息产品按 Subs 计划独立交付。
 
@@ -75,7 +75,7 @@ Scenarios 见[E0.A 与 Subs S1.1 共验](business-scenarios.md#互动与基线)�
 ### E0 补充放行项
 
 - **E0.A 独立产品修正**。按[总计划 B0](interaction-search-eventhub.md#b0-复测)用修正计时后的原始 Interaction S2 工作负载先留证，再与 Subs S1.1 一次性移除 Home 会话、评论和互动的自动订阅、专属 Job 与批量入口，按授权清点并处置在途工作。验收主动订阅、回复与点赞通知、头像和统计，不导入历史关系。复跑同负载记录第二份基线。后续框架收益以第二份为对照，原始基线仍用于核对整体成本。
-- **E0.B 定向执行和身份**。用 Asset、Press、CDN、Review、Email 分别走通持久意图、稳定工作键、认领、故障恢复和人工重投设计。每类登记关系实例、事务 owner、历史资格依据、最长重试期、源保留期、长期去重依据与超期行为。记录当前静态检查和清理依赖。未证明可恢复的工作不得切换。
+- **[E0.B 定向执行和身份](event-hub-e0-b.md)**。用 Asset、Press、CDN、Review、Email 分别走通持久意图、稳定工作键、认领、故障恢复和人工重投设计。每类登记关系实例、事务 owner、历史资格依据、最长重试期、源保留期、长期去重依据与超期行为。记录当前静态检查和清理依赖。未证明可恢复的工作不得切换。
 
 **出口** 交付带版本的清单、报告、可复现基线、按批次的删除目标和未决项 owner。未知路径必须说明如何补证，涉及该路径的切换不得提前开始。不能把讨论时抽样当作 E0 完成。
 
