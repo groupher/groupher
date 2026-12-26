@@ -44,6 +44,30 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     assert Enum.all?(edges, &(&1.from == "/#{community.slug}/post/#{source.inner_id}"))
   end
 
+  test "不存在的评论不可作为焦点，发布不会为它写入悬空边" do
+    {community, article, _, author} = mock_article(:post)
+    parent_number = article_inner_id(article, community)
+    focus = %{type: :post, article_inner_id: parent_number}
+    missing = Map.merge(focus, %{type: :comment, comment_inner_id: 999_999})
+
+    assert {:error, _} = CMS.mention_page(community.slug, :graph, missing, nil, 20)
+
+    url = "/#{community.slug}/post/#{parent_number}#comment-999999"
+    link = %{"type" => "a", "url" => url, "children" => [%{"text" => "Missing comment"}]}
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [link]}]))
+
+    assert {:error, :unconfirmed_mention_target} =
+             CMS.Articles.create_and_publish_article(
+               community,
+               :blog,
+               %{title: "Missing comment reference", digest: "Missing comment", body_bag: body},
+               author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{edges: []}} = CMS.mention_page(community.slug, :graph, focus, nil, 20)
+  end
+
   test "两处相同引用保留计数，重复读取不扩展关系" do
     {community, source, _, author} = mock_article(:post)
     {_, target, _, _} = mock_article(:blog, community, author)
