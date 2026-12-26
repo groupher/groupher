@@ -7,7 +7,7 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
   """
 
   alias GroupherServer.Messaging
-  alias Messaging.{DeliveryAttempt, DeliveryMessage}
+  alias Messaging.{DeliveryAttempt, DeliveryMessage, DeliveryWindow}
 
   defstruct items: %{}, attempts: %{}
 
@@ -236,8 +236,18 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
   end
 
   defp valid_due?(due) do
-    Enum.all?(due, fn {frequency, time} -> frequency in @frequencies and is_integer(time) end)
+    Enum.all?(due, fn {frequency, time} -> valid_slot?(frequency, time) end)
   end
+
+  defp valid_slot?(frequency, time) when frequency in @frequencies and is_integer(time), do: true
+
+  defp valid_slot?(frequency, %DeliveryWindow{opens_at: first, closes_at: last, due_at: due})
+       when frequency in [:daily, :weekly] and is_integer(first) and is_integer(last) and
+              is_integer(due) do
+    first < last and last <= due
+  end
+
+  defp valid_slot?(_frequency, _time), do: false
 
   @doc """
   仅按原尝试对账。此切片不调度已释放项目。
@@ -275,12 +285,15 @@ defmodule GroupherServer.Messaging.DeliverySchedule do
         due <= now
 
       [{_, {frequency, due}} = first | rest] when frequency in [:daily, :weekly] ->
-        due <= now and Enum.all?(rest, &(&1 == first))
+        due_second(due) <= now and Enum.all?(rest, &(&1 == first))
 
       _rows ->
         false
     end
   end
+
+  defp due_second(%DeliveryWindow{due_at: due}), do: due
+  defp due_second(due) when is_integer(due), do: due
 
   defp validate_claim(schedule, request_key, rows, owner, revisions, now) do
     if not Map.has_key?(schedule.attempts, request_key) and

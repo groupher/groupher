@@ -1,6 +1,6 @@
 # MSG5.a：供应商故障与未知受理合同
 
-> MEH-10 隔离实现。覆盖 MSG5.2 故障分类、MSG5.1 / MSG5.3 重排与冻结、MSG5.4 / MSG5.7 逐项复核与披露，以及 MSG5.5 冻结与恢复反例；MSG5.a 整体验收仍未完成。
+> MEH-10 隔离实现。覆盖 MSG5.2 故障分类、MSG5.1 / MSG5.3 重排与冻结、MSG5.4 / MSG5.7 逐项复核与披露、MSG5.5 冻结与恢复，以及 MSG5.6 日历与复扫反例；MSG5.a 整体验收仍未完成。
 
 见 [DeliveryMan 目标合同](inbox-and-delivery.md)、[MSG5](../../../migrations/messaging.md#msg5-deliveryman-与渠道) 和 [REL-04/05](../../../migrations/business-scenarios.md#联合故障与恢复反例)。
 
@@ -33,6 +33,7 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
 ```sh
 elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_message.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_window.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
   -e 'ExUnit.start()' \
   -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs \
@@ -54,9 +55,15 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
 
 [竞争测试](../../../../backend/api/test/groupher_server/messaging/delivery_freeze_race_test.exs) 暂停执行者并改变权威证据，在同一串行边界执行重新核验与夹具调用；独立供应商账本用于模拟本地确认丢失。查无记录、超出首次执行窗口、人工核对或迟到的失败都不释放未知包。该夹具未证明真实网络在途请求的约束，也不提供原键重试；正式接入须核实数据库提交和实际调用之间的协调，不能缓存一次许可供恢复后使用。
 
+## 时区、静默与停机复扫
+
+[DeliveryWindow](../../../../backend/api/lib/groupher_server/messaging/delivery_window.ex) 以 UTC 秒接受业务发生与复扫时刻。按显式 IANA 时区、发送墙钟时间和 ISO 周起始日生成相邻半开 UTC 窗口，跳时取第一个有效时刻，回拨取第一次。已结窗口的终点用于定位下一可用窗口，迟到事实不重开已结窗口。时区或频率变化须重算同一 Delivery 并推进排期修订。不同窗口即使因停机或静默延到同一秒也不能组入同一个包。
+
+领取和首次调用前，以当前时刻和到期点中的较晚者复核静默与有效期。跨午夜静默结束时仅恢复仍有效的项目；已经冻结的尝试继续按原身份对账，不因复扫进入新窗口。[日历测试](../../../../backend/api/test/groupher_server/messaging/delivery_window_test.exs) 使用仓库现有 Bun/ICU 的 IANA 转换数据，通过夹具注入 `Calendar.TimeZoneDatabase`，无需宿主本地时钟或默认时区。用上面的排期测试命令追加 `-r backend/api/test/groupher_server/messaging/delivery_window_test.exs`；命令需能在 `PATH` 找到 `bun`。
+
 ## 正式接入缺口
 
 - 基准已具备站内持久化、防重、隔离事实和阅读路径，以及 Oban 依赖；现有 `notice_dedup` 只核对站内写入，不能作为外部受理证据。API 仅发现 Bamboo 测试配置，未发现可复用的正式邮件供应商接入。
 - 仍须逐来源联验稳定身份、站内切换和 MSG4.4b，再接入邮件目标、偏好、地址版本及权威连续资格。须实现 Delivery/Attempt/AttemptItem 的事务归属、可靠意图和补扫，核实提交后至实际调用以及暂停恢复的执行边界。
 - 须选定服务并核实账户范围、查询一致性、幂等窗口、最大在途时间、最终拒绝/封键能力和回调认证、事件去重与关联；然后验 Retry-After、预算、回调先到/重复/退信，以及自动与人工核对的生产串行化。证据不足的范围保持冻结。值守人员及升级路径尚未确定。
-- MSG5.1 / MSG5.3 / MSG5.4 / MSG5.7 仍缺真实事务、持久化归属、补扫与恢复联验。时间窗口、静默与有效期、真实模板和地址路由、释放后重排、隐私清理及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。
+- 真实事务、持久化归属、可靠重排和补扫仍待联验。API 尚未配置正式 IANA 时区数据库；须接入权威偏好、窗口封账及有效期证据。MSG5.6 的 10/50/100 项影响范围和共享 Doc 触发矩阵另验。真实模板和地址路由、释放后重排、隐私清理及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。
