@@ -102,6 +102,8 @@ S2.1 按 article_revision、binding_revision、resource_revision 逐维比较，
 
 [CMS 批量来源](../../../../backend/api/lib/groupher_server/cms/search_artiments/documents.ex)限定内部索引上下文，actor 为 nil，purpose 为 index。可信 index_scopes 按逻辑实例提供父文、thread、社区引用及物理绑定 ID。CMS 核对绑定和社区，按单实例先枚举文章、再按评论 ID 升序扫描。scan_keys/2 接收 scope_ref、limit 和 after，空页为末尾。documents/2 按输入顺序返回内容及状态，每批 1～100 键。错绑、重复、缺失来源或选版失败拒绝整批。公开选版和评论所需字段分别用 FrontDesk.project/2 投影。评论只读取 version、body_hash、plain_text，明确标记选列。文章进入回收站仍可恢复，按 withdrawn 处理。文章 destroy 和评论删除、销毁按 deleted 处理。
 
+Doc 的 Gate 读取同时依赖公开树与正文。CMS 批量核对已发布 Doc 的公开头、正文与快照归属，缺失或错版使整批失败，避免误撤回文章和同范围评论。只在校验通过且 Gate 真实拒绝时撤回。
+
 当前逻辑实例映射与三维修订由[独立夹具](../../../../backend/api/test/groupher_server/cms/search_artiments/documents_test.exs)提供。正式接入须由 CMS 权威来源证明该映射及修订，锁定重验后才允许持久写入。旧实例终止、历史键合并和范围变更的事务接管留在 S2.3。
 
 单键增量任务携带键与修订，按权威来源生成当前内容或明确删除。失败不能推断为删除。写入原子比较修订，重复幂等，旧写不得覆盖新内容或复活删除项。只重试未确认项。

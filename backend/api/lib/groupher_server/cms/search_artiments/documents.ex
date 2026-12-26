@@ -181,6 +181,12 @@ defmodule GroupherServer.CMS.SearchArtiments.Documents do
         on: l.article_id == a.id,
         left_join: p in ArticlePublic,
         on: p.article_id == a.id,
+        left_join: body in ArticlePublicBody,
+        on: a.thread == :doc and body.article_id == a.id and body.snapshot_id == p.snapshot_id,
+        left_join: snapshot in ArticleSnapshot,
+        on: a.thread == :doc and snapshot.id == p.snapshot_id and snapshot.article_id == a.id,
+        left_join: doc in ArticleSnapshotDoc,
+        on: doc.snapshot_id == snapshot.id,
         left_join: dashboard in assoc(c, :dashboard),
         where: b.id in ^ids,
         select:
@@ -191,6 +197,8 @@ defmodule GroupherServer.CMS.SearchArtiments.Documents do
              thread: a.thread,
              state: l.state,
              snapshot_id: p.snapshot_id,
+             public_body_ready: not is_nil(body.snapshot_id) and not is_nil(body.plain_text),
+             doc_snapshot_ready: not is_nil(doc.snapshot_id),
              enable: dashboard.enable
            }}
       )
@@ -335,6 +343,10 @@ defmodule GroupherServer.CMS.SearchArtiments.Documents do
   end
 
   defp parent(%{snapshot_id: nil}, _), do: {:error, :missing_publication}
+
+  # Doc 的 Gate 同时检查公开树和正文。先独立核实选版，避免把损坏的投影当成撤回。
+  defp parent(%{thread: :doc, public_body_ready: false}, _), do: {:error, :missing_public_body}
+  defp parent(%{thread: :doc, doc_snapshot_ready: false}, _), do: {:error, :snapshot_mismatch}
   defp parent(_, nil), do: {:ok, %{state: :withdrawn}}
 
   defp parent(scope, source) do

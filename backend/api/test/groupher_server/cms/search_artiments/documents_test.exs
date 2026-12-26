@@ -172,6 +172,75 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.DocumentsTest do
     end
   end
 
+  test "已发布 Doc 缺少公开正文，文章和同绑定评论均拒绝整批", %{ctx: ctx} do
+    %{doc: doc, ctx: ctx, keys: [article, comment] = keys} = doc_sources(ctx)
+
+    {{:ok, [%{state: :active}, %{state: :active}]}, evidence} =
+      SqlCapture.capture(doc.id, "doc_sources", fn -> CMS.documents(keys, ctx) end)
+
+    counts = SqlCapture.counts(evidence.queries)
+    assert counts["sql-count"] == 4
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "Doc 公开选版")
+    assert {1, _} = Repo.delete_all(from(b in ArticlePublicBody, where: b.article_id == ^doc.id))
+    assert {:error, {key, :missing_public_body}} = CMS.documents(keys, ctx)
+    assert key in keys
+    assert {:error, {^article, :missing_public_body}} = CMS.documents([article], ctx)
+    assert {:error, {^comment, :missing_public_body}} = CMS.documents([comment], ctx)
+  end
+
+  test "已发布 Doc 公开正文错版，整批拒绝且不返回部分结果", %{ctx: ctx} do
+    %{doc: doc, ctx: ctx, keys: [article, comment], author: author, community: community} =
+      doc_sources(ctx)
+
+    previous = Repo.get!(ArticlePublic, doc.id)
+
+    assert {:ok, next} =
+             CMS.Seeds.Docs.update(
+               community,
+               doc.id,
+               %{title: "下一版"},
+               author,
+               Ecto.UUID.generate()
+             )
+
+    refute next.snapshot_id == previous.snapshot_id
+
+    assert {1, _} =
+             Repo.update_all(from(b in ArticlePublicBody, where: b.article_id == ^doc.id),
+               set: [snapshot_id: previous.snapshot_id]
+             )
+
+    assert {:error, {key, :missing_public_body}} = CMS.documents([article, comment], ctx)
+    assert key in [article, comment]
+    assert {:error, {^article, :missing_public_body}} = CMS.documents([article], ctx)
+    assert {:error, {^comment, :missing_public_body}} = CMS.documents([comment], ctx)
+    post = {:article, :post, ctx.index_scopes[7].article_id, 7}
+    assert {:ok, [%{state: :active}]} = CMS.documents([post], ctx)
+    assert {:error, {^article, :missing_public_body}} = CMS.documents([article, post], ctx)
+    assert {:error, {^comment, :missing_public_body}} = CMS.documents([post, comment], ctx)
+  end
+
+  test "Doc 真实审核撤权和撤回均只撤出有效文档", %{ctx: ctx} do
+    %{doc: doc, ctx: ctx, keys: keys} = doc_sources(ctx)
+    assert {:ok, [%{state: :active}, %{state: :active}]} = CMS.documents(keys, ctx)
+
+    hold =
+      Repo.insert!(%CMS.Model.ArticleReviewBlock{
+        article_id: doc.id,
+        type: :human_review_hold,
+        source: :request,
+        source_ref: Ecto.UUID.generate(),
+        applied_at: DateTime.utc_now(:second)
+      })
+
+    assert {:ok, [%{state: :withdrawn}, %{state: :withdrawn}]} = CMS.documents(keys, ctx)
+    Repo.delete!(hold)
+    assert {:ok, [%{state: :active}, %{state: :active}]} = CMS.documents(keys, ctx)
+    lifecycle = Repo.get_by!(ArticleLifecycle, article_id: doc.id)
+    assert {:ok, _} = CMS.Articles.Lifecycle.transition(doc, :draft, lifecycle.version)
+    assert {:ok, [%{state: :withdrawn}, %{state: :withdrawn}]} = CMS.documents(keys, ctx)
+  end
+
   test "文章回收站状态可恢复，已删评论保持终局", fixture do
     %{ctx: ctx, article: article, author: author} = fixture
     comment = create_comment(fixture, "保留终局")
@@ -217,6 +286,37 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.DocumentsTest do
     assert {:ok, _} = CMS.Comments.delete_comment(comment, author, Ecto.UUID.generate())
     compare_rebuild(fixture, comment_keys, 5, article_keys, [], article_keys, [])
     assert {:ok, [%{state: :deleted}, %{state: :deleted}]} = CMS.documents(comment_keys, ctx)
+  end
+
+  defp doc_sources(ctx) do
+    {community, doc, _, author} = mock_article(:doc)
+    binding = Repo.get_by!(ArticleBinding, article_id: doc.id, community_id: community.id)
+
+    scope = %{
+      article_id: doc.id,
+      community_ref: community.ref,
+      physical_binding_id: binding.id,
+      thread: :doc
+    }
+
+    ctx = %{
+      ctx
+      | communities: [community.ref | ctx.communities],
+        index_scopes: Map.put(ctx.index_scopes, 9, scope)
+    }
+
+    {:ok, comment} =
+      CMS.Comments.create_comment(
+        community,
+        :doc,
+        article_inner_id(doc, community),
+        mock_comment("Doc 讨论"),
+        author,
+        Ecto.UUID.generate()
+      )
+
+    keys = [{:article, :doc, doc.id, 9}, {:comment, :doc, Integer.to_string(comment.id), 9}]
+    %{doc: doc, ctx: ctx, keys: keys, author: author, community: community}
   end
 
   defp publish_title(%{article: article, author: author, community: community}, title) do
