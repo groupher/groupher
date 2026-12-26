@@ -207,6 +207,45 @@ defmodule GroupherServer.Test.Messaging.NotificationRaceTest do
     end)
   end
 
+  test "最后一份依据永久撤销与迟到确认并发，旧组不重开", %{event: event} do
+    proof = %{role: :proven, authorized: true, revoked: false, inbox: {3, 3}, email: nil}
+
+    fact = %{
+      event
+      | scope: {:binding, 1},
+        source: {:comment, 1, :reply, 8, %{{:reply, "r1"} => proof}}
+    }
+
+    revoked = %{
+      fact
+      | source: {:comment, 1, :reply, 8, %{{:reply, "r1"} => %{proof | revoked: true}}}
+    }
+
+    owner = event.recipient_id
+
+    original =
+      Sandbox.unboxed_run(Repo, fn ->
+        assert {:ok, [:created]} = NotificationStore.create_batch([fact])
+        assert {:ok, [%{id: id}]} = NotificationStore.page(owner, 10)
+        id
+      end)
+
+    results = race([revoked, fact, fact], &NotificationStore.reconcile/1)
+    assert hd(results) == {:ok, :withdrawn}
+    assert Enum.all?(results, &(&1 in [{:ok, :withdrawn}, {:ok, :notification}]))
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert {:ok, []} = NotificationStore.page(owner, 10)
+      assert {:ok, %{notification: 0}} = NotificationRead.summary(owner)
+      assert {:ok, :withdrawn} = NotificationStore.reconcile(fact)
+      next = %{fact | source: {:comment, 2, :reply, 8, %{{:reply, "r2"} => proof}}}
+      assert {:ok, [:created]} = NotificationStore.create_batch([next])
+      assert {:ok, [%{id: id}]} = NotificationStore.page(owner, 10)
+      refute id == original
+      assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
+    end)
+  end
+
   defp race(items, operation) do
     parent = self()
 

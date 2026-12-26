@@ -734,7 +734,7 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     original = %{
       actor: event.actor_id,
       recipient: event.recipient_id,
-      relation: 42,
+      relation_ref: 42,
       created: DateTime.to_unix(@time)
     }
 
@@ -784,13 +784,13 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
                assert {:ok, :created} =
                         Messaging.record_follow_fact_in_transaction(newer, %{
                           original
-                          | relation: 43
+                          | relation_ref: 43
                         })
 
                assert {:ok, :replayed} =
                         Messaging.record_follow_fact_in_transaction(newer, %{
                           original
-                          | relation: 43
+                          | relation_ref: 43
                         })
 
                assert {:ok, :replayed} =
