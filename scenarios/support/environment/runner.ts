@@ -1,3 +1,4 @@
+import { isSystemRun } from '../../../scripts/scenarios/seed-run.ts'
 import { openActor } from '../actors/actor.ts'
 import { createLocalSeed } from '../seed/local.ts'
 import { openLocalEnvironment, type LocalEnvironment } from './local.ts'
@@ -15,6 +16,7 @@ type Unit = {
 type Plan = { id: string; candidate: string }
 type Step = (name: string, assert: () => unknown) => Promise<void>
 type Actor = Awaited<ReturnType<typeof openActor>>
+type Phase = 'environment' | 'seed-prepare' | 'seed-user' | 'session' | 'actor' | 'case'
 export type LocalContext = {
   community: string
   actor: (alias: string) => Promise<Actor>
@@ -42,7 +44,12 @@ export async function executeLocal(root: string, plan: Plan, unit: Unit, file: s
     )(root, plan.candidate)
     await assertNoResidualRuns(environment)
   } catch {
-    return { status: 1, blocked: true, reason: 'System 环境未就绪或存在未结记录' }
+    return {
+      status: 1,
+      blocked: true,
+      stage: 'environment',
+      reason: 'System 环境未就绪或存在未结记录',
+    }
   }
   const result = await superviseSystem(
     environment,
@@ -73,11 +80,12 @@ export async function runLocalCase(
   step: Step,
   run: (step: Step, context: LocalContext) => Promise<void>,
   hooks = { openLocalEnvironment, createLocalSeed, openActor },
+  stage: (phase: Phase) => void = () => {},
 ) {
+  stage('environment')
   const seedRun = process.env.SCENARIO_SEED_RUN
   const head = process.env.SCENARIO_HEAD
-  if (!seedRun || !/^sys-[a-f0-9]{32}$/.test(seedRun) || !head)
-    throw new Error('System 未取得受管执行身份')
+  if (!isSystemRun(seedRun) || !head) throw new Error('System 未取得受管执行身份')
   const environment = await (
     unit.environment === 'github' ? openGithubEnvironment : hooks.openLocalEnvironment
   )(process.cwd(), head)
@@ -87,16 +95,26 @@ export async function runLocalCase(
   const actors = new Map<string, Promise<Actor>>()
   const actor = (alias: string) => {
     if (!actors.has(alias)) {
-      const open = async () =>
-        hooks.openActor(environment, alias === 'guest' ? null : await seed.login(alias))
+      const open = async () => {
+        stage('session')
+        const session = alias === 'guest' ? null : await seed.login(alias)
+        stage('actor')
+        const result = await hooks.openActor(environment, session)
+        stage('case')
+        return result
+      }
       actors.set(alias, open())
     }
     return actors.get(alias)!
   }
   try {
+    stage('seed-prepare')
     const { community } = await seed.prepareCommunity()
+    stage('seed-user')
     for (const alias of unit.seedUsers) await seed.createUser(alias)
+    stage('session')
     const owner = await seed.login('owner')
+    stage('case')
     await run(step, {
       community,
       actor,

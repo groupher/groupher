@@ -81,6 +81,7 @@ export function createLocalSeed(environment: Environment, run: string, execute =
   return {
     run,
     async prepareCommunity() {
+      if (run.length > 30) throw new Error('Seed 社区 slug 超长')
       const result = await request(['case', 'theme-edit-permission', '--community', run])
       if (result.community?.slug !== run) throw new Error('Seed 社区不符')
       const profiles = ['owner', 'editor', 'limited'].map((alias) => account(result[alias], alias))

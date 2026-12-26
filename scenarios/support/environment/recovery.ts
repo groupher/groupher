@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { link, lstat, mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { isSystemRun } from '../../../scripts/scenarios/seed-run.ts'
 import type { LocalEnvironment } from './local.ts'
 
 type Environment = Pick<
@@ -22,11 +23,9 @@ type Record = Scope & {
   state: State
 }
 
-const validRun = (run: string) => /^sys-[a-f0-9]{32}$/.test(run)
-
 /** 每次尝试分配新身份，重跑同一执行键也不会复用旧社区。 */
 export function newRun() {
-  return 'sys-' + randomUUID().replaceAll('-', '')
+  return 'sys-' + randomBytes(12).toString('hex')
 }
 
 async function directory(root: string) {
@@ -71,7 +70,7 @@ export function groupStopped(group: number) {
 /** 在启动前落盘，所有状态变更均由本轮监督进程串行执行。 */
 export async function reserveRecovery(environment: Environment, scope: Scope) {
   if (
-    !validRun(scope.run) ||
+    !isSystemRun(scope.run) ||
     !/^[a-f0-9]{64}$/.test(scope.plan) ||
     !/^[a-z][a-z0-9.-]*$/.test(scope.key)
   )
@@ -172,7 +171,7 @@ export async function recoverRun(
   scope: Scope,
   clean: (run: string) => Promise<{ run: string; status: string }>,
 ) {
-  if (!validRun(scope.run)) throw new Error('System 回收范围无效')
+  if (!isSystemRun(scope.run)) throw new Error('System 回收范围无效')
   await environment.assertCurrent()
   const root = await directory(environment.root)
   const file = join(root, scope.run + '.json')

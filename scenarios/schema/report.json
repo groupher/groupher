@@ -46,7 +46,10 @@
                     "timeout"
                   ]
                 },
-                "step": { "type": "string" }
+                "step": { "type": "string" },
+                "stage": {
+                  "enum": ["environment", "seed-prepare", "seed-user", "session", "actor", "case"]
+                }
               }
             },
             "steps": {
@@ -68,7 +71,8 @@
   },
   "properties": {
     "environment": { "enum": ["local", "github"] },
-    "seedRun": { "type": "string", "pattern": "^sys-[a-f0-9]{32}$" },
+    "stage": { "enum": ["environment", "supervisor", "cleanup"] },
+    "seedRun": { "type": "string", "pattern": "^sys-[a-f0-9]{24}$" },
     "instanceId": { "type": "string", "minLength": 1 },
     "cleanup": { "enum": ["cleaned", "pending"] },
     "blocked": { "type": "boolean" },

@@ -404,12 +404,17 @@ test('受管声明随计划冻结，离线键独立执行，只有已核验清�
         steps: [{ step: 'observed', status: 'passed' }],
       }),
     )
-    return { status: 0, run: 'sys-' + 'a'.repeat(32), instanceId: 'fixture', cleanup: 'cleaned' }
+    return { status: 0, run: 'sys-' + 'a'.repeat(24), instanceId: 'fixture', cleanup: 'cleaned' }
   })
   assert.equal(complete.summary.passed, true)
   assert.equal(complete.result.status, 0)
   const [plain, local] = complete.reports
-  for (const change of [{ cleanup: 'pending' }, { instanceId: '' }, { seedRun: undefined }]) {
+  for (const change of [
+    { cleanup: 'pending' },
+    { instanceId: '' },
+    { seedRun: undefined },
+    { seedRun: 'sys-' + 'a'.repeat(32) },
+  ]) {
     assert.equal(
       summarizeSystem(plan, [plain, { ...local, ...change }], { run: 'local' }).passed,
       false,
@@ -467,6 +472,6 @@ test('缺少监督身份时原生入口在准备 Seed 前拒绝受管用例', (t
     key: 'unbound',
     status: 'failed',
     steps: [],
-    failure: { type: 'error' },
+    failure: { type: 'error', stage: 'environment' },
   })
 })

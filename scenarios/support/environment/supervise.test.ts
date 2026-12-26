@@ -10,6 +10,68 @@ import { superviseSystem } from './supervise.ts'
 const plan = 'a'.repeat(64)
 const key = 'post.upvote.fixture'
 
+test('新 run 保留 96 位随机量且可直接作为社区 slug', () => {
+  const first = newRun()
+  expect(first).toMatch(/^sys-[a-f0-9]{24}$/)
+  expect(first.length).toBe(28)
+  expect(newRun()).not.toBe(first)
+})
+
+test('准备与登录异常只记录固定阶段，清理异常保留回收记录', async () => {
+  for (const phase of ['seed-prepare', 'session', 'cleanup']) {
+    const { environment, directory, remove } = await fixture()
+    try {
+      const module = new URL('./runner.ts', import.meta.url).href
+      const source = join(directory, 'fixture.ts')
+      await writeFile(
+        source,
+        `
+        export async function run(step) {
+          const { runLocalCase } = await import(${JSON.stringify(module)})
+          const fail = () => { throw new Error('secret-token') }
+          const hooks = {
+            openLocalEnvironment: async () => ({ instanceId: 'fixture' }),
+            createLocalSeed: (_, run) => ({
+              prepareCommunity: async () => '${phase}' === 'seed-prepare' ? fail() : { community: run },
+              login: async () => '${phase}' === 'session' ? fail() : {},
+              close() {},
+            }),
+          }
+          let stage
+          try {
+            await runLocalCase({ seedUsers: [] }, step, async () => step('ok', () => {}), hooks,
+              (value) => { stage = value })
+          } catch {
+            await Bun.write(${JSON.stringify(join(directory, 'phase'))}, stage)
+            throw new Error('secret-token')
+          }
+        }
+      `,
+      )
+      const sample = join(directory, 'sample.json')
+      const result = await superviseSystem(
+        environment,
+        plan,
+        { key, source, steps: ['ok'] },
+        sample,
+        async () => {
+          throw new Error('secret-token')
+        },
+        3000,
+      )
+      expect(result.status).toBe(1)
+      expect(result.cleanup).toBe('pending')
+      expect(JSON.stringify(result)).not.toContain('secret-token')
+      expect(await readFile(sample, 'utf8')).not.toContain('secret-token')
+      if (phase === 'cleanup') expect(result.stage).toBe('cleanup')
+      else expect(await readFile(join(directory, 'phase'), 'utf8')).toBe(phase)
+      await expect(assertNoResidualRuns(environment)).rejects.toThrow('未核实')
+    } finally {
+      await remove()
+    }
+  }
+})
+
 async function fixture() {
   const base = fileURLToPath(new URL('../../../.playwright/scenarios/', import.meta.url))
   await mkdir(base, { recursive: true })

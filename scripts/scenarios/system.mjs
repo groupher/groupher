@@ -1,3 +1,4 @@
+import { isSystemRun } from './seed-run.ts'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -129,7 +130,7 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
       try {
         result = await managed(plan, unit, file)
       } catch {
-        result = { status: 1, reason: 'System 受管执行或清理失败' }
+        result = { status: 1, stage: 'supervisor', reason: 'System 受管执行或清理失败' }
       }
     } else {
       const env = { ...process.env, SCENARIO_UNIT: JSON.stringify(unit), SCENARIO_SAMPLE: file }
@@ -176,7 +177,7 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
     }
     const clean =
       !unit.environment ||
-      (result.cleanup === 'cleaned' && /^sys-[a-f0-9]{32}$/.test(result.run) && !!result.instanceId)
+      (result.cleanup === 'cleaned' && isSystemRun(result.run) && !!result.instanceId)
     const status =
       result.status === 0 && (samples[0]?.status !== 'passed' || !clean) ? 1 : (result.status ?? 1)
     shards.push({
@@ -187,6 +188,7 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
       ...(unit.environment
         ? {
             environment: unit.environment,
+            ...(result.stage ? { stage: result.stage } : {}),
             ...(result.run ? { seedRun: result.run } : {}),
             ...(result.instanceId ? { instanceId: result.instanceId } : {}),
             ...(result.cleanup ? { cleanup: result.cleanup } : {}),

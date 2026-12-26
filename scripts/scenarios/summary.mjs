@@ -1,5 +1,6 @@
 import { detectNPlusOne } from './n-plus-one.mjs'
 import { execFileSync } from 'node:child_process'
+import { isSystemRun } from './seed-run.ts'
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -533,7 +534,7 @@ export function summarizeSystem(plan, reports, identity) {
     if (
       task.environment &&
       (report?.environment !== task.environment ||
-        !/^sys-[a-f0-9]{32}$/.test(report.seedRun) ||
+        !isSystemRun(report.seedRun) ||
         !report.instanceId ||
         report.cleanup !== 'cleaned' ||
         report.blocked)

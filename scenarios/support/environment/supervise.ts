@@ -89,14 +89,26 @@ export async function superviseSystem(
   } catch {
     child.stdin.destroy()
     terminate()
-    return { run, status: 1, reason: 'System 监督记录失败', cleanup: 'pending' }
+    return {
+      run,
+      status: 1,
+      stage: 'supervisor',
+      reason: 'System 监督记录失败',
+      cleanup: 'pending',
+    }
   } finally {
     clearTimeout(timer)
   }
   try {
     await recovery.exited()
   } catch {
-    return { run, status: 1, reason: 'System 进程组未确认退出', cleanup: 'pending' }
+    return {
+      run,
+      status: 1,
+      stage: 'supervisor',
+      reason: 'System 进程组未确认退出',
+      cleanup: 'pending',
+    }
   }
   if (timedOut || status !== 0) {
     return {
@@ -109,7 +121,7 @@ export async function superviseSystem(
   try {
     await recovery.cleanup(cleanup)
   } catch {
-    return { run, status: 1, reason: 'System 清理未确认', cleanup: 'pending' }
+    return { run, status: 1, stage: 'cleanup', reason: 'System 清理未确认', cleanup: 'pending' }
   }
   return { run, status: 0, cleanup: 'cleaned' }
 }

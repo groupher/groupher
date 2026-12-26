@@ -9,7 +9,8 @@ const { run } = await import(resolve(source))
 test(key, async () => {
   const results: { step: string; status: string }[] = []
   let invalid = false
-  let failure: { type: string; step?: string } | undefined
+  let failure: { type: string; step?: string; stage?: string } | undefined
+  let stage = 'environment'
   const file = process.env.SCENARIO_SAMPLE!
   const save = (status = 'failed') => {
     writeFileSync(
@@ -56,7 +57,9 @@ test(key, async () => {
       throw new Error('System 监督方未确认启动')
     if (unit.environment === 'local' || unit.environment === 'github') {
       const { runLocalCase } = await import('../../scenarios/support/environment/runner.ts')
-      await runLocalCase(unit, step, run)
+      await runLocalCase(unit, step, run, undefined, (phase) => {
+        stage = phase
+      })
     } else {
       await run(step)
     }
@@ -70,7 +73,7 @@ test(key, async () => {
     }
     status = 'passed'
   } catch (error) {
-    failure ??= { type: 'error' }
+    failure ??= { type: 'error', ...(unit.environment ? { stage } : {}) }
     throw error
   } finally {
     save(status)

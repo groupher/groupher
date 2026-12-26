@@ -11,6 +11,16 @@ const environment = {
 const account = (alias: string) => ({ alias, login: `user-${alias}`, status: 'active' })
 const profiles = ['owner', 'editor', 'limited'].map(account)
 
+test('旧 36 字符 run 超出社区 slug 上限，拒绝在发起 Seed 前创建社区', async () => {
+  let calls = 0
+  const seed = createLocalSeed(environment, 'sys-' + 'a'.repeat(32), async () => {
+    calls++
+    return '{}'
+  })
+  await expect(seed.prepareCommunity()).rejects.toThrow('slug 超长')
+  expect(calls).toBe(0)
+})
+
 function envelope(command: string, result: unknown, status = 'completed') {
   return { environment: environment.root, run, command, status, result }
 }
