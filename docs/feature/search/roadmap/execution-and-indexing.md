@@ -100,6 +100,10 @@ S2.1 按 article_revision、binding_revision、resource_revision 逐维比较，
 
 [独立存储测试](../../../../backend/api/test/groupher_server/search/documents_test.exs)使用夹具修订。Search.persist_documents 每批 1～100 项，先拒绝批内重复键，再按完整键顺序插入缺项、锁定全部目标、比较并批量更新。任一冲突整批回滚。真实权威来源及事务重验由 S2.3 接入。
 
+[CMS 批量来源](../../../../backend/api/lib/groupher_server/cms/search_artiments/documents.ex)限定内部索引上下文，actor 为 nil，purpose 为 index。可信 index_scopes 按逻辑实例提供父文、thread、社区引用及物理绑定 ID。CMS 核对绑定和社区，按单实例先枚举文章、再按评论 ID 升序扫描。scan_keys/2 接收 scope_ref、limit 和 after，空页为末尾。documents/2 按输入顺序返回内容及状态，每批 1～100 键。错绑、重复、缺失来源或选版失败拒绝整批。公开选版和评论所需字段分别用 FrontDesk.project/2 投影。评论只读取 version、body_hash、plain_text，明确标记选列。文章进入回收站仍可恢复，按 withdrawn 处理。文章 destroy 和评论删除、销毁按 deleted 处理。
+
+当前逻辑实例映射与三维修订由[独立夹具](../../../../backend/api/test/groupher_server/cms/search_artiments/documents_test.exs)提供。正式接入须由 CMS 权威来源证明该映射及修订，锁定重验后才允许持久写入。旧实例终止、历史键合并和范围变更的事务接管留在 S2.3。
+
 单键增量任务携带键与修订，按权威来源生成当前内容或明确删除。失败不能推断为删除。写入原子比较修订，重复幂等，旧写不得覆盖新内容或复活删除项。只重试未确认项。
 
 S2.3 用同一父文章分别挂 1、100 和 10,000 条评论，执行取消发布、解绑和审核限制。固定绑定数，分别记录写事务 SQL 数与耗时、写入行数、锁等待、WAL、事件数、实际影响键数和后台批次。核对无逐评论查库，分开报告用户操作耗时（请求开始至响应，单列事务耗时）和后台同步耗时（事务提交至全部受影响键更新完成，含排队）。
