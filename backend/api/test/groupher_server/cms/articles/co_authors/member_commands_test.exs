@@ -2,7 +2,8 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.MemberCommandsTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, Messaging, Repo}
+  alias GroupherServer.Performance.SqlCapture
 
   alias CMS.Articles.CoAuthors.Commands.{
     CancelRequest,
@@ -14,6 +15,8 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.MemberCommandsTest do
   }
 
   alias CMS.Articles.CoAuthors.Query
+  alias CMS.Outbox.Event
+  alias Messaging.{NotificationAccess, NotificationRead, NotificationStore}
 
   alias CMS.Model.{
     Article,
@@ -123,26 +126,48 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.MemberCommandsTest do
     article = load_article(public.id)
     {:ok, subject} = db_insert(:user)
     member = accept_invite(article, owner, subject)
+    before = access_revision(subject)
+    owner_before = access_revision(owner)
 
-    assert {:ok, %ArticleCoAuthor{} = updated} =
-             UpdatePermissions.execute(
-               article,
-               member.id,
-               member.revision,
-               %{"article.read_draft" => true},
-               owner,
-               Ecto.UUID.generate()
-             )
+    {result, sql} =
+      SqlCapture.capture("member-update", "coauthor-member-access", fn ->
+        UpdatePermissions.execute(
+          article,
+          member.id,
+          member.revision,
+          %{"article.read_draft" => true},
+          owner,
+          Ecto.UUID.generate()
+        )
+      end)
+
+    assert {:ok, %ArticleCoAuthor{} = updated} = result
+    assert_access_sql(sql, 1)
+    assert access_revision(subject) == before + 1
+    assert access_revision(owner) == owner_before
 
     assert updated.revision == member.revision + 1
     assert updated.permissions == %{"article.read_draft" => true}
     assert Enum.any?(article_events(article.id, subject.id), &(&1.type == :revoke))
+
+    assert {:ok, ^updated} =
+             UpdatePermissions.execute(
+               article,
+               updated.id,
+               updated.revision,
+               updated.permissions,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert access_revision(subject) == before + 1
   end
 
   test "removal cancels a pending application and records both transitions" do
     {_community, public, _article, owner} = mock_article(:post)
     article = load_article(public.id)
     {:ok, subject} = db_insert(:user)
+    {:ok, stranger} = db_insert(:user)
     member = accept_invite(article, owner, subject)
 
     assert {:ok, pending} =
@@ -155,14 +180,31 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.MemberCommandsTest do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, %ArticleCoAuthor{} = removed} =
-             RemoveMember.execute(
-               article,
-               member.id,
-               member.revision,
-               owner,
-               Ecto.UUID.generate()
-             )
+    before = Enum.map([owner, subject, stranger], &access_revision/1)
+    [owner_revision, subject_revision, stranger_revision] = before
+
+    remove = fn ->
+      RemoveMember.execute(article, member.id, member.revision, owner, Ecto.UUID.generate())
+    end
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = remove.()
+               assert access_revision(owner) == owner_revision + 1
+               assert access_revision(subject) == subject_revision + 1
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert Repo.get!(ArticleCoAuthor, member.id)
+    assert Repo.get!(ArticleCoAuthorRequest, pending.id).status == :pending
+    assert Enum.map([owner, subject, stranger], &access_revision/1) == before
+
+    {result, sql} = SqlCapture.capture("member-remove", "coauthor-member-access", remove)
+    assert {:ok, %ArticleCoAuthor{} = removed} = result
+    assert_access_sql(sql, 2)
+    assert access_revision(owner) == owner_revision + 1
+    assert access_revision(subject) == subject_revision + 1
+    assert access_revision(stranger) == stranger_revision
 
     refute Repo.get(ArticleCoAuthor, removed.id)
     assert Repo.get!(ArticleCoAuthorRequest, pending.id).status == :cancelled
@@ -170,17 +212,78 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.MemberCommandsTest do
     assert Enum.any?(article_events(article.id, subject.id), &(&1.type == :request_cancel))
   end
 
-  test "member exit deletes only the actor's membership and records exit" do
+  test "member exit preserves the public request subject's eligibility but invalidates old read references" do
     {_community, public, _article, owner} = mock_article(:post)
     article = load_article(public.id)
     {:ok, subject} = db_insert(:user)
-    member = accept_invite(article, owner, subject)
 
-    assert {:ok, %ArticleCoAuthor{} = exited} =
-             LeaveMember.execute(article, member.revision, subject, Ecto.UUID.generate())
+    assert {:ok, pending} =
+             CreateRequest.execute(
+               article,
+               subject,
+               :apply,
+               @base_permissions,
+               subject,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, {request, member}} =
+             DecideRequest.execute(
+               article,
+               pending.id,
+               pending.revision,
+               :accept,
+               @base_permissions,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    event =
+      Repo.get_by!(Event,
+        resource_id: request.id,
+        dedupe_key:
+          CMS.Outbox.DedupeKey.encode([
+            request.id,
+            request.revision,
+            :decided,
+            subject.id
+          ])
+      )
+
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
+    assert {:ok, [%{id: message, notice_id: notice}]} = NotificationStore.page(subject.id, 10)
+    occurrence = {request.id, article.id, request.revision, :decided}
+    expected = MapSet.new([occurrence])
+
+    authorize = fn [^notice] ->
+      {:ok, allowed} = Query.visible_request_occurrences(subject, [occurrence])
+      assert allowed == expected
+      {:ok, access_revision(subject), MapSet.new([notice])}
+    end
+
+    assert {:ok, old_reference} = NotificationRead.reference(subject.id, message, authorize)
+    before = access_revision(subject)
+    owner_before = access_revision(owner)
+
+    {result, sql} =
+      SqlCapture.capture("member-exit", "coauthor-member-access", fn ->
+        LeaveMember.execute(article, member.revision, subject, Ecto.UUID.generate())
+      end)
+
+    assert {:ok, %ArticleCoAuthor{} = exited} = result
+    assert_access_sql(sql, 1)
 
     refute Repo.get(ArticleCoAuthor, exited.id)
     assert Enum.any?(article_events(article.id, subject.id), &(&1.type == :exit))
+    assert access_revision(subject) == before + 1
+    assert access_revision(owner) == owner_before
+    assert {:ok, ^expected} = Query.visible_request_occurrences(subject, [occurrence])
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, old_reference, authorize)
+
+    _restored = accept_invite(article, owner, subject)
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, old_reference, authorize)
+    assert {:ok, fresh_reference} = NotificationRead.reference(subject.id, message, authorize)
+    assert {:ok, 1} = NotificationRead.confirm(subject.id, fresh_reference, authorize)
   end
 
   test "an accepted co-author can save a WorkingCopy and loses access after removal" do
@@ -278,6 +381,30 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.MemberCommandsTest do
   end
 
   defp load_article(article_id), do: Repo.get!(Article, article_id) |> Repo.preload(:author)
+
+  defp access_revision(user) do
+    {:ok, revision, _} = NotificationAccess.authorize(user.id, [])
+    revision
+  end
+
+  defp assert_access_sql(sql, recipients) do
+    assert [%{verb: "INSERT", rows: ^recipients}] =
+             Enum.filter(sql.queries, &(&1.source == "inbox_revisions"))
+
+    assert [%{verb: "UPDATE"}] = Enum.filter(sql.queries, &(&1.source == "inbox_scans"))
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({sql.requestId, SqlCapture.counts(sql.queries), sql.elapsedUs})
+
+      sql.queries
+      |> Enum.filter(fn query ->
+        query.source in ["inbox_revisions", "inbox_scans"] or
+          String.contains?(Map.get(query, :normalizedSql, ""), "FOR UPDATE")
+      end)
+      |> Enum.map(&Map.take(&1, [:source, :normalizedSql]))
+      |> IO.inspect(label: "成员命令锁与修订 SQL")
+    end
+  end
 
   defp accept_invite(article, owner, subject) do
     {:ok, request} =

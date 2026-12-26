@@ -91,7 +91,16 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.RemoveMember do
          true <- member.revision == revision,
          {:ok, :pass} <- may_remove(locked.article, member, actor, mode),
          {:ok, _deleted} <- Repo.delete(member),
-         {:ok, :pass} <- cancel_pending(locked, subject_id, actor, operation),
+         {:ok, cancelled} <- cancel_pending(locked, subject_id, actor, operation),
+         {:ok, :pass} <-
+           Effects.member_removed(
+             article.id,
+             subject_id,
+             cancelled,
+             actor,
+             locked.owner,
+             operation
+           ),
          {:ok, _event} <-
            Effects.record_event(%{
              article_id: member.article_id,
@@ -132,7 +141,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.RemoveMember do
 
     requests
     |> Enum.with_index()
-    |> Enum.reduce_while({:ok, :pass}, fn {request, index}, _acc ->
+    |> Enum.reduce_while({:ok, []}, fn {request, index}, {:ok, cancelled_requests} ->
       now = DateTime.utc_now(:second)
 
       with {:ok, cancelled} <-
@@ -156,21 +165,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.RemoveMember do
                request_id: cancelled.id,
                operation_ref: operation,
                operation_index: index
-             }),
-           {:ok, _} <-
-             Effects.request_closed(
-               cancelled,
-               actor,
-               [
-                 if(actor.id == request.subject_user_id,
-                   do: request.created_by_id,
-                   else: request.subject_user_id
-                 )
-               ],
-               locked.owner,
-               operation
-             ) do
-        {:cont, {:ok, :pass}}
+             }) do
+        {:cont, {:ok, [cancelled | cancelled_requests]}}
       else
         {:error, _} = error -> {:halt, error}
       end

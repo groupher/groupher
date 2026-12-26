@@ -5,6 +5,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
       request command -> Outbox intent -> Messaging Notice after commit
   """
 
+  import Ecto.Query
+
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.Model.{ArticleCoAuthorEvent, ArticleCoAuthorRequest}
@@ -34,6 +36,53 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
     do: subject
 
   def original_recipient(%ArticleCoAuthorRequest{type: :apply}, %User{id: owner}), do: owner
+
+  @doc "成员权限实际变化时，仅使有关联请求的成员自己的旧引用失效。"
+  def member_permissions_changed(%{revision: revision}, %{revision: revision}, _subject) do
+    {:ok, :unchanged}
+  end
+
+  def member_permissions_changed(before, _updated, subject) do
+    before.article_id
+    |> member_request_recipients(subject)
+    |> invalidate_recipients()
+  end
+
+  @doc "移除或退出同时关闭待处理请求时，合并成员和终态的失效收件人。"
+  def member_removed(article_id, subject, cancelled_requests, actor, owner, operation) do
+    recipients =
+      member_request_recipients(article_id, subject) ++
+        Enum.map(cancelled_requests, &original_recipient(&1, owner))
+
+    with {:ok, _} <- invalidate_recipients(recipients) do
+      Enum.reduce_while(cancelled_requests, {:ok, :pass}, fn request, _ ->
+        recipient = if actor.id == subject, do: request.created_by_id, else: subject
+
+        case enqueue_request_notice(request, :cancelled, actor, [recipient], operation) do
+          {:ok, _} -> {:cont, {:ok, :pass}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp member_request_recipients(article_id, subject) do
+    if Repo.exists?(
+         from(request in ArticleCoAuthorRequest,
+           where: request.article_id == ^article_id and request.subject_user_id == ^subject
+         )
+       ) do
+      [subject]
+    else
+      []
+    end
+  end
+
+  defp invalidate_recipients([]), do: {:ok, :unchanged}
+
+  defp invalidate_recipients(recipients) do
+    Messaging.invalidate_inbox_access_in_transaction(recipients, DateTime.utc_now())
+  end
 
   @doc "在原事务中登记待处理请求的创建通知。"
   def request_notice(
