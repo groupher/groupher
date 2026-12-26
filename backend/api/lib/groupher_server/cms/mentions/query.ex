@@ -64,6 +64,16 @@ defmodule GroupherServer.CMS.Mentions.Query do
 
   defp focus_query(_, _), do: {:error, :invalid_mention_focus}
 
+  defp focus_edges(:graph, id, source, target) do
+    query =
+      from(row in Relation,
+        where: field(row, ^source) == ^id or field(row, ^target) == ^id,
+        where: not is_nil(row.target_article_id) or not is_nil(row.target_comment_id)
+      )
+
+    {:ok, query}
+  end
+
   defp focus_edges(direction, id, source, target) when direction in [:incoming, :outgoing] do
     field = if direction == :outgoing, do: source, else: target
     {:ok, from(row in Relation, where: field(row, ^field) == ^id)}

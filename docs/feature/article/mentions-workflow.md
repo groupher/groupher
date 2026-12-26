@@ -23,3 +23,9 @@ end
 Mentions.mentions(community_slug, {:article, article_id}) 查询出边。Mentions.mentioned_by(community_slug, {:user, user_id}) 查询入边。文章和评论焦点均需当前社区的可读绑定。评论通过父资源和 inner_id 定位。返回 entries 和 next_cursor，按 first_seen_at 与边 ID 倒序，最多 20 条。续页传 after，游标绑定社区、方向与焦点。
 
 [Query](../../../backend/api/lib/groupher_server/cms/mentions/query.ex)先检查焦点，[Visibility](../../../backend/api/lib/groupher_server/cms/mentions/query/visibility.ex)逐批通过 FrontDesk 核验两端、连续实例与选版。不可披露的边不计入结果。隐藏不删除关系，恢复后重新核验。用[事务与双向读取测试](../../../backend/api/test/groupher_server/cms/mentions_mg1_test.exs)验证回滚、旧选版拒绝、绑定回迁与分页。
+
+## 单跳查询
+
+Mentions.mentions_graph(community_slug, {:article, article_id}) 与评论焦点共用查询入口。一次读取合并入边和出边，每条边保留方向和次数。自引用、用户和外链不进入单跳结果。分页与双向读取共用排序，游标另按单跳查询隔离。
+
+评论链接使用父资源公开路径和评论 inner_id。普通评论读取独立复核父级和评论权限。审核限制或社区隐藏生效后，受限焦点拒绝，另一端不披露对应关系。见[单跳与深链测试](../../../backend/api/test/groupher_server/cms/mentions_mg2_test.exs)和[验收记录](../../migrations/evidence/mentions-mg2-query.md)。

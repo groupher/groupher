@@ -13,6 +13,8 @@
 
 [MG1 存储与选版投影](evidence/mentions-mg1-storage.md)记录独立迁移和夹具验证。[事务与双向查询验收](evidence/mentions-mg1-workflow.md)覆盖已选正文、事实替身、回滚和授权读口。正式写入口切换等待连续实例接线。
 
+[MG2 单跳与权限验收](evidence/mentions-mg2-query.md)覆盖 CMS 查询与普通评论深链。GraphQL、缓存及 UI 仍待接入。
+
 ## 直接提及与后续联验
 
 Scenarios 见[MG0～3 首次接入与直接提醒联验](business-scenarios.md#内容关系与直接提醒)、[后续订阅与渠道复跑](business-scenarios.md#订阅与渠道)。

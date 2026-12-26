@@ -18,6 +18,11 @@ defmodule GroupherServer.CMS.Mentions do
     Query.page(community, :incoming, target, opts)
   end
 
+  @doc "只返回焦点直接相邻的公开文章和评论，保留边方向和次数。"
+  def mentions_graph(community, focus, opts \\ []) do
+    Query.page(community, :graph, focus, opts)
+  end
+
   @doc "在选版命令内核验原绑定、一次提取并登记文章关系。"
   defdelegate capture_article_in_transaction(public, snapshot, binding, operation_ref),
     to: Workflow
