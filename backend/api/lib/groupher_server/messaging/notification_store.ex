@@ -1,0 +1,1226 @@
+defmodule GroupherServer.Messaging.NotificationStore do
+  @moduledoc """
+  MSG2.1 隔离验证已确认的站内事实。上游提供原始实例、收件人及授权证明。
+  已证互动可附加订阅依据，整体撤销必须有终局证明。读回仅用于核对投影。
+
+      confirmed facts -> recipient lock -> notice and membership -> unread summary
+  """
+
+  import Ecto.Query
+  alias GroupherServer.{Accounts, Messaging, Repo}
+  alias Accounts.Model.User
+  alias Messaging.{Attribution, NoticeContract}
+
+  @prefix "messaging"
+  @max_id 9_223_372_036_854_775_807
+  @request_types NoticeContract.request_types()
+  @actions NoticeContract.request_actions()
+  @request_events NoticeContract.request_events()
+  @activity_types NoticeContract.activity_types()
+  @identity [:recipient_id, :scope_type, :scope_ref, :occurrence_type, :occurrence_ref]
+  @scope [:recipient_id, :scope_type, :scope_ref]
+
+  @doc "校验原创建证据，并在原事务内写入或终止对应关系实例。"
+  def record_follow_fact_in_transaction(
+        %{
+          actor_id: actor,
+          recipient_id: recipient,
+          scope: {:none, 0},
+          source: {:follow, relation},
+          occurred_at: %DateTime{} = time,
+          proof: proof
+        } = fact,
+        %{actor: actor, recipient: recipient, relation: relation, created: created}
+      )
+      when proof in [:confirmed, :withdrawn] and is_integer(created) and actor != recipient do
+    cond do
+      not Repo.in_transaction?() ->
+        {:error, :transaction_required}
+
+      DateTime.to_unix(time, :microsecond) != created * 1_000_000 ->
+        {:error, :identity_conflict}
+
+      proof == :withdrawn ->
+        withdraw(fact)
+
+      true ->
+        case create_batch([fact]) do
+          {:ok, [status]} -> {:ok, status}
+          {:error, reason} -> {:error, reason}
+        end
+    end
+  end
+
+  def record_follow_fact_in_transaction(_, _), do: {:error, :identity_conflict}
+
+  @doc "按原输入顺序返回批内处理结果。缺少证明或收件人时整批拒绝。"
+  def create_batch(events) when is_list(events) do
+    with {:ok, facts} <- normalize_batch(events, :confirmed),
+         true <- Enum.all?(facts, &(&1.reasons != [])),
+         {:ok, results} <- persist(facts, &create_batch_locked/2) do
+      {:ok, results}
+    else
+      false -> {:error, :invalid_fact}
+      error -> error
+    end
+  end
+
+  @doc "按已证明的完整互动证据重算单次发生。撤销证据可先于确认到达。"
+  def reconcile(%{proof: :confirmed, source: {:comment, id, role, target, evidence}} = event)
+      when is_map(evidence) and map_size(evidence) > 0 do
+    with true <- valid_evidence?(evidence),
+         {:ok, [fact]} <-
+           normalize_batch([%{event | source: {:comment, id, role, target, %{}}}], :confirmed),
+         true <- fact.recipient_id != fact.actor_id do
+      persist([fact], fn _, now -> reconcile_locked(fact, evidence, now) end)
+    else
+      _ -> {:error, :invalid_fact}
+    end
+  end
+
+  def reconcile(_), do: {:error, :invalid_fact}
+
+  defp valid_evidence?(evidence) do
+    Enum.all?(evidence, fn
+      {{type, ref}, %{role: :proven, authorized: false, revoked: true, inbox: nil, email: nil}} ->
+        valid_instance?(type, ref)
+
+      {{type, ref},
+       %{
+         role: :proven,
+         authorized: true,
+         revoked: revoked,
+         inbox: {generation, generation},
+         email: nil
+       }}
+      when type in [:mention, :comment, :reply, :subscription] and is_binary(ref) and
+             is_integer(generation) and generation > 0 and is_boolean(revoked) ->
+        valid_instance?(type, ref)
+
+      _ ->
+        false
+    end)
+  end
+
+  defp valid_instance?(type, ref) do
+    type in [:mention, :comment, :reply, :subscription] and is_binary(ref) and
+      byte_size(ref) <= 160 and Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, ref) and
+      String.downcase(ref) != "unknown" and
+      (type != :mention or Ecto.UUID.cast(ref) == {:ok, ref})
+  end
+
+  defp reconcile_locked(fact, evidence, now) do
+    attrs = timestamps(Map.take(fact, [:occurred_at | @identity]), now)
+    Repo.insert_all("notice_facts", [attrs], prefix: @prefix, on_conflict: :nothing)
+
+    notice =
+      Repo.one!(
+        from(n in "notice_facts",
+          where: ^Map.to_list(key(fact)),
+          select: %{id: n.id, occurred_at: n.occurred_at, withdrawn_at: n.withdrawn_at}
+        ),
+        prefix: @prefix
+      )
+
+    if notice.withdrawn_at do
+      :withdrawn
+    else
+      fact = Map.merge(fact, %{notice_id: notice.id, occurred_at: notice.occurred_at})
+      if waiting?(notice.id), do: Repo.rollback(:recovery_required)
+      current = interaction_member(fact)
+
+      stored =
+        Repo.all(
+          from(r in "notice_reasons",
+            where: r.notice_id == ^notice.id,
+            select: %{
+              id: r.id,
+              type: r.type,
+              ref: r.instance_ref,
+              revoked: r.revoked_at,
+              confirmed: r.confirmed_at
+            }
+          ),
+          prefix: @prefix
+        )
+
+      evidence = retain_history(stored, evidence)
+      history = interaction_history(current, stored)
+      {:ok, decision} = Attribution.decide(evidence, history, :visible, false)
+      if decision.pending, do: Repo.rollback(:unresolved)
+      record_reasons(fact, stored, evidence, decision.confirmed, now)
+      present_interaction(fact, current, decision, now)
+    end
+  end
+
+  defp waiting?(notice_id) do
+    Repo.exists?(
+      from(w in "notice_waits",
+        where:
+          w.notice_id == ^notice_id and w.channel == "inbox" and
+            is_nil(w.reason_id)
+      ),
+      prefix: @prefix
+    )
+  end
+
+  defp interaction_member(fact) do
+    query =
+      from(member in "message_members",
+        join: message in "messages",
+        on: message.id == member.message_id,
+        where: member.notice_id == ^fact.notice_id and member.active,
+        select: %{
+          member_id: member.id,
+          id: message.id,
+          shape: message.shape,
+          stream: message.stream,
+          read_at: message.read_at,
+          unread: message.unread,
+          visible: member.visible,
+          actor_id: member.actor_id,
+          group_type: message.group_type,
+          target_type: message.target_type,
+          target_ref: message.target_ref,
+          read: member.generation <= message.read_through
+        }
+      )
+
+    current = Repo.one(query, prefix: @prefix)
+
+    if current &&
+         (current.actor_id != fact.actor_id or
+            (current.shape == "group" and
+               Map.take(current, [:group_type, :target_type, :target_ref]) != fact.group)) do
+      Repo.rollback(:identity_conflict)
+    end
+
+    current
+  end
+
+  defp retain_history(stored, evidence) do
+    Enum.reduce(stored, evidence, fn row, acc ->
+      key = {String.to_existing_atom(row.type), row.ref}
+
+      case Map.fetch(acc, key) do
+        {:ok, reason} ->
+          Map.put(acc, key, %{reason | revoked: reason.revoked or not is_nil(row.revoked)})
+
+        :error when not is_nil(row.revoked) ->
+          Map.put(acc, key, %{
+            role: :proven,
+            authorized: false,
+            revoked: true,
+            inbox: nil,
+            email: nil
+          })
+
+        :error ->
+          Repo.rollback(:incomplete_evidence)
+      end
+    end)
+  end
+
+  defp interaction_history(current, stored) do
+    confirmed =
+      for row <- stored,
+          row.confirmed,
+          into: MapSet.new(),
+          do: {String.to_existing_atom(row.type), row.ref}
+
+    shape = if current, do: String.to_existing_atom(current.shape)
+    read = current != nil and (current.read == true or not is_nil(current.read_at))
+
+    %{
+      shape: shape,
+      withdrawn: false,
+      display: nil,
+      read: read,
+      confirmed: confirmed,
+      pending: false,
+      inbox_pending: false,
+      email_pending: false,
+      email: false,
+      delta: %{mention: 0, notification: 0}
+    }
+  end
+
+  defp record_reasons(fact, stored, evidence, confirmed, now) do
+    existing = Map.new(stored, &{{String.to_existing_atom(&1.type), &1.ref}, &1})
+
+    rows =
+      for {{type, ref} = key, reason} <- evidence, not Map.has_key?(existing, key) do
+        allowed = MapSet.member?(confirmed, key)
+
+        timestamps(
+          %{
+            notice_id: fact.notice_id,
+            type: to_string(type),
+            instance_ref: ref,
+            source_revision: 1,
+            role_state: "proven",
+            authorization_state: if(reason.revoked, do: "denied", else: "allowed"),
+            confirmed_at: if(allowed, do: now),
+            revoked_at: if(reason.revoked, do: now),
+            inbox_generation: if(allowed, do: elem(reason.inbox, 0))
+          },
+          now
+        )
+      end
+
+    Repo.insert_all("notice_reasons", rows, prefix: @prefix)
+    revoked = for {key, row} <- existing, is_nil(row.revoked), evidence[key].revoked, do: row.id
+
+    if revoked != [] do
+      Repo.update_all(
+        from(r in "notice_reasons", where: r.id in ^revoked),
+        [set: [revoked_at: now, updated_at: now]],
+        prefix: @prefix
+      )
+    end
+  end
+
+  defp present_interaction(fact, current, decision, now) do
+    case decision.display do
+      nil ->
+        if current, do: set_member_visibility(fact, current, false, now)
+        :withdrawn
+
+      {:group, :notification, role} when role in [:reply, :comment] ->
+        if fact.group.group_type != to_string(role), do: Repo.rollback(:identity_conflict)
+
+        if current do
+          set_member_visibility(fact, current, true, now)
+        else
+          write_fresh([fact], now)
+        end
+
+        :notification
+
+      {_, stream, _} ->
+        single_interaction(fact, current, to_string(stream), decision.read, now)
+        stream
+    end
+  end
+
+  defp set_member_visibility(fact, current, visible, now) do
+    if current.visible != visible do
+      Repo.update_all(
+        from(m in "message_members", where: m.id == ^current.member_id),
+        [set: [visible: visible, updated_at: now]],
+        prefix: @prefix
+      )
+
+      refresh(fact.recipient_id, current.id, now)
+    end
+  end
+
+  defp single_interaction(fact, %{shape: "single"} = current, stream, read, now) do
+    if current.stream != stream or not current.visible do
+      if current.unread, do: adjust_summary(fact.recipient_id, -1, now, current.stream)
+
+      Repo.update_all(
+        from(m in "message_members", where: m.id == ^current.member_id),
+        [set: [visible: true, updated_at: now]],
+        prefix: @prefix
+      )
+
+      update_row("messages", current.id,
+        stream: stream,
+        visible: true,
+        unread: not read,
+        activity_at: fact.occurred_at,
+        updated_at: now
+      )
+
+      if not read, do: adjust_summary(fact.recipient_id, 1, now, stream)
+    end
+  end
+
+  defp single_interaction(fact, current, stream, read, now) do
+    if current do
+      Repo.update_all(
+        from(m in "message_members", where: m.id == ^current.member_id),
+        [set: [active: false, visible: false, updated_at: now]],
+        prefix: @prefix
+      )
+
+      refresh(fact.recipient_id, current.id, now)
+    end
+
+    message =
+      Map.merge(Map.take(fact, @scope), %{
+        shape: "single",
+        stream: stream,
+        visible: true,
+        activity_at: fact.occurred_at,
+        read_at: if(read, do: now),
+        unread: not read,
+        single_notice_id: fact.notice_id
+      })
+
+    {1, [%{id: id}]} =
+      Repo.insert_all("messages", [timestamps(message, now)], prefix: @prefix, returning: [:id])
+
+    Repo.insert_all("message_members", [member(fact, id, nil, now)], prefix: @prefix)
+    if not read, do: adjust_summary(fact.recipient_id, 1, now, stream)
+  end
+
+  @doc "只撤销同一发生的整体事实。先撤后建也保留终局凭据。"
+  def withdraw(%{source: {:comment, id, role, target, _}} = event) do
+    withdraw_fact(%{event | source: {:comment, id, role, target, %{}}})
+  end
+
+  def withdraw(event), do: withdraw_fact(event)
+
+  defp withdraw_fact(event) do
+    with {:ok, facts} <- normalize_batch([event], :withdrawn),
+         {:ok, [result]} <- persist(facts, fn [fact], now -> [retire(fact, now)] end) do
+      {:ok, result}
+    end
+  end
+
+  @doc "重新验证同一发生的可见性。隐藏不改变成员代次、阅读进度或开放位置。"
+  def visibility(%{proof: proof} = event) when proof in [:hidden, :visible] do
+    event =
+      case event do
+        %{source: {:comment, id, role, target, _}} ->
+          %{event | source: {:comment, id, role, target, %{}}}
+
+        _ ->
+          event
+      end
+
+    with {:ok, facts} <- normalize_batch([event], proof) do
+      persist(facts, fn [fact], now ->
+        case lookup(fact) do
+          %{withdrawn_at: nil, notice_id: id, member_id: member_id} when not is_nil(member_id) ->
+            if proof == :visible and not active_reason?(id), do: Repo.rollback(:unavailable)
+
+            {1, [%{message_id: message_id}]} =
+              Repo.update_all(
+                from(m in "message_members",
+                  where: m.notice_id == ^id and m.active,
+                  select: %{message_id: m.message_id}
+                ),
+                [set: [visible: proof == :visible, updated_at: now]],
+                prefix: @prefix
+              )
+
+            refresh(fact.recipient_id, message_id, now)
+            proof
+
+          _ ->
+            :unavailable
+        end
+      end)
+    end
+  end
+
+  defp active_reason?(id) do
+    query =
+      from(r in "notice_reasons",
+        where:
+          r.notice_id == ^id and is_nil(r.revoked_at) and
+            not is_nil(r.confirmed_at) and r.authorization_state == "allowed"
+      )
+
+    Repo.exists?(query, prefix: @prefix)
+  end
+
+  @doc "只核销原通知中独立的订阅依据，保留互动成员及其阅读结果。"
+  def withdraw_subscription(event, instance) when is_binary(instance) do
+    with {:ok, facts} <- normalize_batch([event], :subscription_withdrawn) do
+      persist(facts, fn [fact], now ->
+        case lookup(fact) do
+          %{withdrawn_at: nil, notice_id: id} ->
+            query =
+              from(r in "notice_reasons",
+                where:
+                  r.notice_id == ^id and
+                    r.type == "subscription" and r.instance_ref == ^instance and
+                    is_nil(r.revoked_at)
+              )
+
+            case Repo.update_all(query, [set: [revoked_at: now, updated_at: now]],
+                   prefix: @prefix
+                 ) do
+              {1, _} -> :withdrawn
+              {0, _} -> :unchanged
+            end
+
+          _ ->
+            :unavailable
+        end
+      end)
+    end
+  end
+
+  defp lookup(fact) do
+    case Map.get(load_existing([fact]), key(fact)) do
+      nil ->
+        nil
+
+      rows ->
+        verify_occurrence(rows, fact)
+        hd(rows)
+    end
+  end
+
+  @doc "按收件人读取隔离投影。正式列表还需当前授权及失效校验。"
+  def page(recipient_id, limit, stream \\ "notification")
+      when limit in 1..100 and stream in ["mention", "notification"] do
+    {:ok, rows} = projected_page(recipient_id, limit, stream, nil)
+    {:ok, Enum.map(rows, &Map.delete(&1, :boundary))}
+  end
+
+  @doc "内部读取已追平投影及可见代次上界。调用方负责在响应前将上界封装为阅读引用。"
+  def projected_page(recipient_id, limit, stream, anchor)
+      when limit in 1..101 and stream in ["mention", "notification"] do
+    query =
+      from(m in "messages",
+        as: :message,
+        where: m.recipient_id == ^recipient_id and m.stream == ^stream and m.visible,
+        where:
+          exists(
+            from(member in "message_members",
+              select: 1,
+              where:
+                member.message_id == parent_as(:message).id and member.active and member.visible
+            )
+          ),
+        order_by: [desc: m.activity_at, desc: m.id],
+        limit: ^limit,
+        select: %{
+          id: m.id,
+          shape: m.shape,
+          activity_at: m.activity_at,
+          unread: m.unread,
+          group_type: m.group_type,
+          target_ref: m.target_ref,
+          notice_id: m.single_notice_id
+        }
+      )
+
+    rows = Repo.all(after_anchor(query, anchor), prefix: @prefix)
+    stats = member_stats(Enum.map(rows, & &1.id))
+
+    {:ok,
+     Enum.map(rows, fn row ->
+       {count, boundary} = Map.fetch!(stats, row.id)
+       Map.merge(row, %{actor_count: if(row.shape == "group", do: count), boundary: boundary})
+     end)}
+  end
+
+  defp after_anchor(query, nil), do: query
+
+  defp after_anchor(query, {time, id}) do
+    from(m in query, where: m.activity_at < ^time or (m.activity_at == ^time and m.id < ^id))
+  end
+
+  # 仅用于隔离小样本的精确对照。大组的增量投影和实时授权在 MSG3 联验。
+  defp member_stats([]), do: %{}
+
+  defp member_stats(ids) do
+    query =
+      from(member in "message_members",
+        join: message in "messages",
+        on: message.id == member.message_id,
+        where: member.message_id in ^ids and member.active and member.visible,
+        group_by: member.message_id,
+        select:
+          {member.message_id,
+           {filter(
+              count(member.actor_id, :distinct),
+              not message.unread or member.generation > message.read_through
+            ), max(member.generation)}}
+      )
+
+    Map.new(Repo.all(query, prefix: @prefix))
+  end
+
+  defp normalize_batch(events, proof) do
+    facts = Enum.map(events, &normalize(&1, proof))
+    if Enum.any?(facts, &is_nil/1), do: {:error, :invalid_fact}, else: {:ok, facts}
+  end
+
+  defp normalize(
+         %{
+           recipient_id: recipient,
+           scope: {scope, ref},
+           occurred_at: %DateTime{} = time,
+           actor_id: actor,
+           source: source,
+           proof: proof
+         },
+         proof
+       )
+       when recipient in 1..@max_id do
+    with true <- scope?(scope, ref),
+         true <-
+           actor in 1..@max_id or
+             (is_nil(actor) and match?({:request, _, _, _, :expired, :result}, source)),
+         {type, id, group} <- identity(source, scope, recipient),
+         reasons when is_list(reasons) <- reasons(source, type, id, group) do
+      %{
+        recipient_id: recipient,
+        scope_type: Atom.to_string(scope),
+        scope_ref: ref,
+        occurrence_type: type,
+        occurrence_ref: id,
+        occurred_at: time,
+        actor_id: actor,
+        group: group,
+        reasons: reasons
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  defp normalize(_, _), do: nil
+
+  defp scope?(scope, 0) when scope in [:none, :shared], do: true
+  defp scope?(scope, ref), do: scope in [:community, :binding] and ref in 1..@max_id
+
+  defp identity({:publication, uuid}, :community, _) when is_binary(uuid) do
+    if byte_size(uuid) == 36 and Ecto.UUID.cast(uuid) == {:ok, uuid} do
+      {"publication", uuid, nil}
+    end
+  end
+
+  defp identity({:request, type, id, revision, event, action}, scope, _)
+       when type in @request_types and event in @request_events and action in @actions and
+              revision in 1..@max_id and is_binary(id) do
+    valid_scope =
+      (type == :community_admin and scope == :community) or
+        (type == :article_co_author and scope in [:binding, :shared])
+
+    valid_action =
+      (event == :created and action in [:invite, :apply]) or
+        (event != :created and action == :result)
+
+    if valid_scope and valid_action and byte_size(id) == 36 and Ecto.UUID.cast(id) == {:ok, id} do
+      {"request", "#{type}:#{id}:#{revision}:#{event}", nil}
+    end
+  end
+
+  defp identity({:comment, id, role, target, _}, scope, _)
+       when scope in [:binding, :shared] and id in 1..@max_id and target in 1..@max_id and
+              role in [:reply, :comment] do
+    target_type = if role == :reply, do: "comment", else: "article"
+
+    {"comment", to_string(id),
+     %{group_type: to_string(role), target_type: target_type, target_ref: to_string(target)}}
+  end
+
+  defp identity({:follow, id}, :none, recipient) when id in 1..@max_id do
+    {"follow", Integer.to_string(id),
+     %{group_type: "follow", target_type: "user", target_ref: to_string(recipient)}}
+  end
+
+  defp identity({type, instance, target, id}, scope, _)
+       when type in @activity_types and type in [:upvote, :collect] and
+              scope in [:shared, :binding] and
+              target in [:article, :comment] and id in 1..@max_id and is_binary(instance) do
+    if byte_size(instance) <= 128 and
+         Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, instance) and
+         String.downcase(instance) != "unknown" do
+      {"interaction", instance,
+       %{group_type: to_string(type), target_type: to_string(target), target_ref: to_string(id)}}
+    end
+  end
+
+  defp identity(_, _, _), do: nil
+
+  defp reasons({:request, _, _, _, _, action}, _, id, _), do: [{"request", "#{id}:#{action}"}]
+
+  defp reasons({:comment, _, _, _, evidence}, _, _, _) when evidence == %{}, do: []
+
+  defp reasons({:comment, _, role, _, evidence}, _, _, _) when is_map(evidence) do
+    history = %{
+      shape: nil,
+      withdrawn: false,
+      display: nil,
+      read: false,
+      confirmed: MapSet.new(),
+      pending: false,
+      inbox_pending: false,
+      email_pending: false,
+      email: false,
+      delta: %{mention: 0, notification: 0}
+    }
+
+    with {:ok, %{display: {:group, :notification, ^role}, pending: false, confirmed: confirmed}} <-
+           Attribution.decide(evidence, history, :visible, false),
+         true <-
+           Enum.all?(confirmed, fn {type, ref} ->
+             type in [role, :subscription] and is_binary(ref) and byte_size(ref) <= 160 and
+               Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, ref) and
+               String.downcase(ref) != "unknown"
+           end) do
+      Enum.map(confirmed, fn {type, ref} -> {to_string(type), ref} end)
+    end
+  end
+
+  defp reasons({:comment, _, _, _, _}, _, _, _), do: nil
+  defp reasons(_, type, id, group), do: [{if(group, do: group.group_type, else: type), id}]
+
+  @doc "只从本人可见的请求行定位原请求。每次由当前请求权限查询返回详情，拒绝时不披露原始标识。"
+  def request_detail(recipient, message_id, authorize) when is_function(authorize, 2) do
+    query =
+      from(m in "messages",
+        join: n in "notice_facts",
+        on: n.id == m.single_notice_id,
+        join: r in "notice_reasons",
+        on: r.notice_id == n.id and r.type == "request",
+        where:
+          m.recipient_id == ^recipient and m.id == ^message_id and m.visible and
+            n.occurrence_type == "request" and is_nil(n.withdrawn_at) and is_nil(r.revoked_at),
+        select: {n.occurrence_ref, r.instance_ref, n.scope_type, n.scope_ref}
+      )
+
+    with {identity, instance, scope_type, scope_ref} <- Repo.one(query, prefix: @prefix),
+         [type, id, revision, event] <- String.split(identity, ":"),
+         [^type, ^id, ^revision, ^event, action] <- String.split(instance, ":"),
+         {revision, ""} <- Integer.parse(revision),
+         {:ok, detail} <-
+           authorize.(recipient, %{
+             type: type,
+             id: id,
+             revision: revision,
+             scope: {scope_type, scope_ref},
+             event: event,
+             action: action
+           }) do
+      {:ok, detail}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp persist(facts, operation) do
+    recipients = facts |> Enum.map(& &1.recipient_id) |> Enum.uniq() |> Enum.sort()
+
+    Repo.transact_result(fn ->
+      locked =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^recipients,
+            order_by: u.id,
+            select: u.id,
+            lock: "FOR NO KEY UPDATE"
+          )
+        )
+
+      if locked == recipients do
+        now = DateTime.utc_now()
+        {:ok, operation.(facts, now)}
+      else
+        {:error, :missing_recipient}
+      end
+    end)
+  end
+
+  defp claim(fact, now, withdrawal) do
+    attrs = Map.take(fact, [:occurred_at | @identity]) |> Map.put(:withdrawn_at, withdrawal)
+
+    case Repo.insert_all("notice_facts", [timestamps(attrs, now)],
+           prefix: @prefix,
+           on_conflict: :nothing,
+           returning: [:id]
+         ) do
+      {1, [%{id: id}]} ->
+        {:new, id}
+
+      {0, []} ->
+        query =
+          from(n in "notice_facts",
+            where: ^Map.to_list(Map.take(fact, @identity)),
+            select: %{id: n.id, withdrawn_at: n.withdrawn_at, occurred_at: n.occurred_at}
+          )
+
+        existing = Repo.one!(query, prefix: @prefix)
+        verify_follow_time(existing, fact)
+
+        if is_nil(existing.withdrawn_at) do
+          verify_occurrence(Map.fetch!(load_existing([fact]), key(fact)), fact)
+        end
+
+        {:existing, existing}
+    end
+  end
+
+  defp create_batch_locked([], _now), do: []
+
+  defp create_batch_locked(facts, now) do
+    distinct =
+      facts
+      |> Enum.group_by(&key/1)
+      |> Enum.map(fn {_, [first | _] = same} ->
+        if Enum.any?(same, &(signature(&1) != signature(first))) do
+          Repo.rollback(:identity_conflict)
+        end
+
+        %{first | reasons: Enum.uniq(Enum.flat_map(same, & &1.reasons))}
+      end)
+
+    by_key = Map.new(distinct, &{key(&1), &1})
+    distinct = facts |> Enum.uniq_by(&key/1) |> Enum.map(&Map.fetch!(by_key, key(&1)))
+
+    inputs =
+      Enum.map(distinct, fn fact ->
+        timestamps(Map.take(fact, [:occurred_at | @identity]), now)
+      end)
+
+    {_, inserted} =
+      Repo.insert_all("notice_facts", inputs,
+        prefix: @prefix,
+        on_conflict: :nothing,
+        returning: [:id | @identity]
+      )
+
+    new = Map.new(inserted, &{key(&1), &1.id})
+    old = Enum.reject(distinct, &Map.has_key?(new, key(&1)))
+    existing = load_existing(old)
+
+    {results, _} =
+      Enum.map_reduce(facts, MapSet.new(), fn fact, seen ->
+        id = key(fact)
+
+        cond do
+          Map.has_key?(new, id) and not MapSet.member?(seen, id) ->
+            {:created, MapSet.put(seen, id)}
+
+          Map.has_key?(new, id) ->
+            {:replayed, seen}
+
+          true ->
+            {replay_status(Map.fetch!(existing, id), fact), seen}
+        end
+      end)
+
+    fresh = for fact <- distinct, id = new[key(fact)], do: Map.put(fact, :notice_id, id)
+
+    additional =
+      for fact <- old,
+          [row | _] = rows <- [Map.fetch!(existing, key(fact))],
+          is_nil(row.withdrawn_at),
+          missing = fact.reasons -- Enum.map(rows, & &1.reason),
+          missing != [] do
+        Map.put(%{fact | reasons: missing}, :notice_id, row.notice_id)
+      end
+
+    write_reasons(fresh ++ additional, now)
+    write_fresh(fresh, now)
+    results
+  end
+
+  defp key(fact), do: Map.take(fact, @identity)
+
+  defp signature(fact) do
+    {fact.actor_id, fact.group, Enum.reject(fact.reasons, &(elem(&1, 0) == "subscription"))}
+  end
+
+  defp load_existing([]), do: %{}
+
+  defp load_existing(facts) do
+    keys = Enum.map(facts, &key/1)
+
+    types = %{
+      recipient_id: :integer,
+      scope_type: :string,
+      scope_ref: :integer,
+      occurrence_type: :string,
+      occurrence_ref: :string
+    }
+
+    query =
+      from(k in values(keys, types),
+        join: n in "notice_facts",
+        on:
+          n.recipient_id == k.recipient_id and n.scope_type == k.scope_type and
+            n.scope_ref == k.scope_ref and n.occurrence_type == k.occurrence_type and
+            n.occurrence_ref == k.occurrence_ref,
+        left_join: member in "message_members",
+        on: member.notice_id == n.id and member.active,
+        left_join: message in "messages",
+        on: message.id == member.message_id,
+        left_join: reason in "notice_reasons",
+        on: reason.notice_id == n.id,
+        select:
+          {map(n, ^@identity),
+           %{
+             notice_id: n.id,
+             member_id: member.id,
+             withdrawn_at: n.withdrawn_at,
+             occurred_at: n.occurred_at,
+             actor_id: member.actor_id,
+             group_type: message.group_type,
+             target_ref: message.target_ref,
+             target_type: message.target_type,
+             reason: {reason.type, reason.instance_ref}
+           }}
+      )
+
+    Repo.all(query, prefix: @prefix) |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp verify_follow_time(row, %{occurrence_type: "follow"} = fact) do
+    if DateTime.compare(row.occurred_at, fact.occurred_at) != :eq do
+      Repo.rollback(:identity_conflict)
+    end
+  end
+
+  defp verify_follow_time(_, _), do: nil
+
+  defp replay_status([%{withdrawn_at: time} = row | _], fact) when not is_nil(time) do
+    verify_follow_time(row, fact)
+    :withdrawn
+  end
+
+  defp replay_status([%{member_id: nil} | _], %{occurrence_type: "comment"}) do
+    Repo.rollback(:reconciliation_required)
+  end
+
+  defp replay_status([row | _] = rows, fact) do
+    verify_follow_time(row, fact)
+    actual = if row.group_type, do: Map.take(row, [:group_type, :target_type, :target_ref])
+
+    if actual != fact.group or row.actor_id != fact.actor_id or
+         Enum.reject(Enum.map(rows, & &1.reason), &(elem(&1, 0) == "subscription")) !=
+           elem(signature(fact), 2) do
+      Repo.rollback(:identity_conflict)
+    end
+
+    :replayed
+  end
+
+  defp verify_occurrence([row | _], %{occurrence_type: "comment"} = fact) do
+    if row.actor_id && row.actor_id != fact.actor_id, do: Repo.rollback(:identity_conflict)
+
+    if row.group_type && Map.take(row, [:group_type, :target_type, :target_ref]) != fact.group do
+      Repo.rollback(:identity_conflict)
+    end
+  end
+
+  defp verify_occurrence(rows, fact), do: replay_status(rows, fact)
+
+  defp write_reasons([], _), do: nil
+
+  defp write_reasons(facts, now) do
+    reasons =
+      for fact <- facts, {type, instance} <- fact.reasons do
+        timestamps(
+          %{
+            notice_id: fact.notice_id,
+            type: type,
+            instance_ref: instance,
+            source_revision: 1,
+            role_state: "proven",
+            authorization_state: "allowed",
+            inbox_generation: 1,
+            confirmed_at: now
+          },
+          now
+        )
+      end
+
+    Repo.insert_all("notice_reasons", reasons, prefix: @prefix)
+  end
+
+  defp write_fresh([], _), do: nil
+
+  defp write_fresh(facts, now) do
+    {singles, grouped} = Enum.split_with(facts, &is_nil(&1.group))
+    {single_members, single_deltas} = singles(singles, now)
+    {group_members, group_deltas} = groups(grouped, now)
+    Repo.insert_all("message_members", single_members ++ group_members, prefix: @prefix)
+    summaries(single_deltas ++ group_deltas, now)
+  end
+
+  defp singles([], _), do: {[], []}
+
+  defp singles(facts, now) do
+    rows =
+      Enum.map(facts, fn fact ->
+        Map.merge(Map.take(fact, @scope), %{
+          single_notice_id: fact.notice_id,
+          shape: "single",
+          stream: "notification",
+          activity_at: fact.occurred_at,
+          visible: true,
+          unread: true
+        })
+        |> timestamps(now)
+      end)
+
+    {_, inserted} =
+      Repo.insert_all("messages", rows, prefix: @prefix, returning: [:id, :single_notice_id])
+
+    ids = Map.new(inserted, &{&1.single_notice_id, &1.id})
+    members = Enum.map(facts, fn fact -> member(fact, ids[fact.notice_id], nil, now) end)
+    {members, Enum.map(facts, & &1.recipient_id)}
+  end
+
+  @group_fields @scope ++ [:group_type, :target_type, :target_ref]
+  defp groups([], _), do: {[], []}
+
+  defp groups(facts, now) do
+    grouped = Enum.group_by(facts, &Map.merge(Map.take(&1, @scope), &1.group))
+    keys = Map.keys(grouped)
+
+    types = %{
+      recipient_id: :integer,
+      scope_type: :string,
+      scope_ref: :integer,
+      group_type: :string,
+      target_type: :string,
+      target_ref: :string
+    }
+
+    query =
+      from(k in values(keys, types),
+        join: m in "messages",
+        on:
+          m.recipient_id == k.recipient_id and m.scope_type == k.scope_type and
+            m.scope_ref == k.scope_ref and m.group_type == k.group_type and
+            m.target_type == k.target_type and
+            m.target_ref == k.target_ref and is_nil(m.closed_at),
+        select:
+          {map(m, ^@group_fields),
+           %{id: m.id, generation: m.latest_generation, activity: m.activity_at, unread: m.unread}}
+      )
+
+    old = Map.new(Repo.all(query, prefix: @prefix))
+
+    rows =
+      Enum.map(grouped, fn {key, entries} ->
+        row = old[key] || %{generation: 0, activity: nil}
+        times = Enum.map(entries, & &1.occurred_at)
+        latest = Enum.max(Enum.reject([row.activity | times], &is_nil/1), DateTime)
+
+        Map.merge(key, %{
+          shape: "group",
+          stream: "notification",
+          visible: true,
+          unread: true,
+          activity_at: latest,
+          latest_generation: row.generation + length(entries),
+          read_through: 0
+        })
+        |> timestamps(now)
+      end)
+
+    {updates, inserts} = Enum.split_with(rows, &Map.has_key?(old, Map.take(&1, @group_fields)))
+    update_groups(updates, old, now)
+
+    {_, inserted} =
+      Repo.insert_all("messages", inserts, prefix: @prefix, returning: [:id | @group_fields])
+
+    ids = Map.new(inserted, &{Map.take(&1, @group_fields), &1.id})
+
+    members =
+      for {key, entries} <- grouped, {fact, offset} <- Enum.with_index(entries, 1) do
+        row = old[key] || %{generation: 0, id: ids[key]}
+        member(fact, row.id, row.generation + offset, now)
+      end
+
+    deltas = for key <- keys, !old[key] or not old[key].unread, do: key.recipient_id
+    {members, deltas}
+  end
+
+  defp update_groups([], _, _), do: nil
+
+  defp update_groups(rows, old, now) do
+    values =
+      Enum.map(rows, fn row ->
+        %{
+          id: old[Map.take(row, @group_fields)].id,
+          generation: row.latest_generation,
+          activity: row.activity_at
+        }
+      end)
+
+    query =
+      from(m in "messages",
+        join:
+          v in values(values, %{id: :integer, generation: :integer, activity: :utc_datetime_usec}),
+        on: m.id == v.id,
+        update: [
+          set: [
+            latest_generation: v.generation,
+            activity_at: v.activity,
+            unread: true,
+            visible: true,
+            updated_at: ^now
+          ],
+          inc: [revision: 1]
+        ]
+      )
+
+    Repo.update_all(query, [], prefix: @prefix)
+  end
+
+  defp member(fact, message_id, generation, now) do
+    Map.merge(Map.take(fact, @scope), %{
+      notice_id: fact.notice_id,
+      message_id: message_id,
+      shape: if(generation, do: "group", else: "single"),
+      generation: generation,
+      single_notice_id: if(is_nil(generation), do: fact.notice_id),
+      actor_id: fact.actor_id,
+      occurred_at: fact.occurred_at
+    })
+    |> timestamps(now)
+  end
+
+  defp summaries([], _), do: nil
+
+  defp summaries(recipients, now) do
+    rows =
+      for {recipient, count} <- Enum.frequencies(recipients) do
+        timestamps(
+          %{recipient_id: recipient, stream: "notification", visible_unread_count: count},
+          now
+        )
+      end
+
+    conflict =
+      from(s in "unread_summaries",
+        update: [
+          set: [
+            visible_unread_count:
+              s.visible_unread_count + fragment("EXCLUDED.visible_unread_count"),
+            updated_at: ^now
+          ],
+          inc: [revision: 1]
+        ]
+      )
+
+    Repo.insert_all("unread_summaries", rows,
+      prefix: @prefix,
+      conflict_target: [:recipient_id, :stream],
+      on_conflict: conflict
+    )
+  end
+
+  defp retire(fact, now) do
+    case claim(fact, now, now) do
+      {:new, _} ->
+        :withdrawn
+
+      {:existing, %{withdrawn_at: nil, id: id}} ->
+        update_row("notice_facts", id, withdrawn_at: now, updated_at: now)
+        Repo.delete_all(from(w in "notice_waits", where: w.notice_id == ^id), prefix: @prefix)
+
+        {_, _} =
+          Repo.update_all(
+            from(r in "notice_reasons", where: r.notice_id == ^id and is_nil(r.revoked_at)),
+            [set: [revoked_at: now, updated_at: now]],
+            prefix: @prefix
+          )
+
+        result =
+          Repo.update_all(
+            from(m in "message_members",
+              where: m.notice_id == ^id and m.active,
+              select: %{message_id: m.message_id}
+            ),
+            [set: [active: false, visible: false, withdrawn_at: now, updated_at: now]],
+            prefix: @prefix
+          )
+
+        case result do
+          {1, [%{message_id: message_id}]} -> refresh(fact.recipient_id, message_id, now)
+          {0, []} -> nil
+        end
+
+        :withdrawn
+
+      {:existing, _} ->
+        :replayed
+    end
+  end
+
+  defp refresh(recipient, id, now) do
+    row =
+      Repo.one!(
+        from(m in "messages",
+          where: m.id == ^id,
+          select: %{
+            unread: m.unread,
+            shape: m.shape,
+            read_at: m.read_at,
+            stream: m.stream,
+            through: m.read_through,
+            closed_at: m.closed_at
+          }
+        ),
+        prefix: @prefix
+      )
+
+    remaining = from(m in "message_members", where: m.message_id == ^id and m.active)
+
+    latest =
+      Repo.one!(from(m in remaining, where: m.visible, select: max(m.occurred_at)),
+        prefix: @prefix
+      )
+
+    open =
+      row.shape == "group" and
+        Repo.exists?(from(m in remaining, where: m.generation > ^row.through), prefix: @prefix)
+
+    unread =
+      case row.shape do
+        "single" ->
+          is_nil(row.read_at) and not is_nil(latest)
+
+        "group" ->
+          open and
+            Repo.exists?(from(m in remaining, where: m.generation > ^row.through and m.visible),
+              prefix: @prefix
+            )
+      end
+
+    closed = if row.shape == "group" and not open, do: row.closed_at || now, else: row.closed_at
+
+    update_row("messages", id,
+      visible: not is_nil(latest),
+      unread: unread,
+      activity_at: latest,
+      closed_at: closed,
+      updated_at: now
+    )
+
+    if row.unread and not unread, do: adjust_summary(recipient, -1, now, row.stream)
+    if not row.unread and unread, do: adjust_summary(recipient, 1, now, row.stream)
+  end
+
+  defp adjust_summary(recipient, delta, now, stream) do
+    key = %{recipient_id: recipient, stream: stream}
+
+    Repo.insert_all("unread_summaries", [timestamps(key, now)],
+      prefix: @prefix,
+      on_conflict: :nothing
+    )
+
+    {1, _} =
+      Repo.update_all(
+        from(s in "unread_summaries", where: ^Map.to_list(key)),
+        [inc: [visible_unread_count: delta, revision: 1], set: [updated_at: now]],
+        prefix: @prefix
+      )
+  end
+
+  defp update_row(table, id, fields) do
+    {1, _} =
+      Repo.update_all(
+        from(row in table, where: row.id == ^id),
+        [set: fields, inc: [revision: 1]],
+        prefix: @prefix
+      )
+  end
+
+  defp timestamps(attrs, now), do: Map.merge(attrs, %{inserted_at: now, updated_at: now})
+end
