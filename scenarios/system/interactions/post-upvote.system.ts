@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+
 import { print } from 'graphql'
 
 import { GraphQLRejection } from '../../support/actors/actor.ts'
 import type { LocalContext } from '../../support/environment/runner.ts'
 
 export const key = 'post.upvote.roundtrip'
-export const environment = 'local'
+export const environment = 'github'
 export const seedUsers = ['member', 'reader']
 export const steps = [
   'published-post',
@@ -15,9 +16,11 @@ export const steps = [
   'vote',
   'vote-replay',
   'vote-readback',
+  'vote-drained-no-subscription',
   'undo',
   'undo-replay',
   'undo-readback',
+  'drained-no-subscription',
 ]
 
 type Step = (name: string, assertion: () => Promise<void>) => Promise<void>
@@ -43,7 +46,12 @@ function checkPath(item: Path, article: Path) {
 }
 
 /** 固定同一篇 Post 的命令和读者，按真实已发布修订核对最终结果。 */
-export async function run(step: Step, context: LocalContext) {
+export async function run(
+  step: Step,
+  context: LocalContext,
+  audit = async (articleId: string, community: string, phase: 'vote' | 'undo') =>
+    (await import('./post-upvote-audit.ts')).assertDrained(articleId, community, phase),
+) {
   const docs = await import('../../../frontend/core/lib/graphql/generated/graphql.ts')
   const page = print(docs.PagedPostsDocument)
   const stats = print(docs.ArticleStatsDocument)
@@ -54,8 +62,10 @@ export async function run(step: Step, context: LocalContext) {
     ['member', 'reader', 'guest'].map((alias) => context.actor(alias)),
   )
   let publishedPath: Path | undefined
+  let articleId: string | undefined
   await step('published-post', async () => {
-    const { articleId } = await context.publishPost('published', 'System vote', 'Published post')
+    const published = await context.publishPost('published', 'System vote', 'Published post')
+    articleId = published.articleId
     const { postPage } = await reader.graphql<{
       postPage: { entries: { id: string; innerId: string }[] }
     }>(page, { filter: { community: context.community }, thread: 'POST' })
@@ -154,6 +164,10 @@ export async function run(step: Step, context: LocalContext) {
         if (attempt < 7) await delay(Math.min(250 * 2 ** attempt, 4000))
       }
       throw new Error('Post 投票公开状态未追平')
+    })
+    await step(voted ? 'vote-drained-no-subscription' : 'drained-no-subscription', async () => {
+      assert.ok(articleId)
+      await audit(articleId, context.community, action)
     })
   }
 }

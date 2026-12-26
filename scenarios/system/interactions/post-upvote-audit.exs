@@ -1,0 +1,123 @@
+defmodule PostUpvoteAudit do
+  import Ecto.Query
+
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo, Subs}
+  alias GroupherServer.Seed.Target
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
+  alias CMS.Model.{Community, CommunitySubscriber}
+
+  def run([article, slug, phase]) when phase in ["vote", "undo"] do
+    true = System.get_env("RUNNER_ENVIRONMENT") == "github-hosted"
+    true = System.get_env("GITHUB_JOB") == "scenarios"
+    true = System.get_env("CI") == "true"
+    true = slug == System.fetch_env!("SCENARIO_SEED_RUN")
+    {:ok, ^article} = Ecto.UUID.cast(article)
+    {:ok, :pass} = Target.check_environment(Mix.env(), System.get_env(), Repo.config())
+    {:ok, _} = Application.ensure_all_started(:ecto_sql)
+    {:ok, _} = Application.ensure_all_started(:postgrex)
+    {:ok, _} = Repo.start_link(pool_size: 1)
+    {:ok, :pass} = Target.admit()
+
+    community = Repo.get_by!(Community, slug: slug)
+    actions = if phase == "vote", do: [:add], else: [:add, :remove]
+    wait(article, community, actions, System.monotonic_time(:millisecond) + 25_000)
+  end
+
+  defp wait(article, community, actions, deadline) do
+    case inspect_article(article, community, actions) do
+      :drained ->
+        :ok
+
+      :pending ->
+        if System.monotonic_time(:millisecond) >= deadline, do: fail(:not_drained)
+        Process.sleep(300)
+        wait(article, community, actions, deadline)
+    end
+  end
+
+  defp inspect_article(article, community, actions) do
+    events =
+      Repo.all(
+        from(e in InteractionEvent,
+          where: e.article_ref == ^article and e.target_type == :article and e.type == :upvote
+        )
+      )
+
+    if Enum.sort(Enum.map(events, & &1.action)) != actions, do: fail(:event_cardinality)
+    [member] = Enum.uniq(Enum.map(events, & &1.identity_ref))
+    [author] = Enum.uniq(Enum.map(events, & &1.author_user_ref))
+    true = member != author and Enum.all?(events, &(&1.community_ref == community.id))
+
+    assert_no_subscription(Repo.reload!(community), Repo.get!(Accounts.Model.User, member))
+
+    if Enum.any?(events, & &1.wakeup_pending) do
+      :pending
+    else
+      inspect_consumers(article, author, events)
+    end
+  end
+
+  defp inspect_consumers(article, author, events) do
+    ids = Enum.map(events, & &1.id)
+    todos = Repo.all(from(t in ConsumerTodo, where: t.event_id in ^ids))
+
+    for event <- events do
+      expected = ~w(analysis stats ticket)
+
+      expected =
+        if event.action == :add, do: ~w(achievement notification) ++ expected, else: expected
+
+      actual = for todo <- todos, todo.event_id == event.id, do: todo.consumer
+      if Enum.sort(actual) != Enum.sort(expected), do: fail(:unexpected_consumer)
+    end
+
+    progress =
+      Repo.all(
+        from(p in ConsumerProgress,
+          where: p.target_type == "article" and p.target_ref == ^article and p.type == "upvote"
+        )
+      )
+
+    if Enum.sort(Enum.map(progress, & &1.consumer)) != ~w(cache preview stats),
+      do: fail(:unexpected_projection)
+
+    if Enum.any?(todos, &(&1.status == :failed)) or Enum.any?(progress, &(&1.status == :failed)),
+      do: fail(:consumer_failed)
+
+    if Enum.all?(todos, &(&1.status in [:done, :terminated])) and
+         Enum.all?(progress, &(&1.applied == &1.requested and is_nil(&1.lease_until))) do
+      recipients =
+        Repo.all(
+          from(n in Messaging.Model.Notice,
+            where: n.article_id == ^article and n.type == :upvote,
+            select: n.user_id
+          )
+        )
+
+      if recipients != [author], do: fail(:unexpected_recipients)
+      :drained
+    else
+      :pending
+    end
+  end
+
+  defp assert_no_subscription(community, member) do
+    if Repo.exists?(from(s in CommunitySubscriber, where: s.community_id == ^community.id)) or
+         Repo.exists?(
+           from(s in Subs.Model.Subscription, where: s.community_ref == ^community.ref)
+         ) or
+         community.subscribers_count != 0 or
+         (community.meta && community.meta.subscribed_user_ids not in [nil, []]) or
+         member.subscribed_communities_count != 0 or
+         (member.meta && member.meta.subscribed_communities_ids not in [nil, []]) do
+      fail(:implicit_subscription)
+    end
+  end
+
+  defp fail(reason) do
+    IO.puts("BS3_AUDIT:#{reason}")
+    System.halt(1)
+  end
+end
+
+PostUpvoteAudit.run(System.argv())

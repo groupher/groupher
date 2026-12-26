@@ -103,6 +103,8 @@ jobs:
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
           SCENARIO_BS2: ${{ !inputs.ssr_only && '1' || '0' }}
+          SCENARIO_BS3: ${{ !inputs.ssr_only && '1' || '0' }}
+          SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           SCENARIO_SSR_REPEAT_WARM: ${{ inputs.ssr_only && '1' || '0' }}
         run: |
           set -euo pipefail
@@ -113,12 +115,23 @@ jobs:
             test -s .playwright/scenarios/bs2-ci/bs2.github.identity/bs2.github.identity/report.json
             test -s .playwright/scenarios/bs2-ci/bs2.github.interrupt/recovery.json
           fi
+          if [ "$SCENARIO_BS3" = 1 ]; then
+            test -s .playwright/scenarios/bs3-ci/summary.json
+          fi
       - uses: actions/upload-artifact@v7
         if: always() && !inputs.load_only && !inputs.ssr_only
         with:
           name: bs2-isolated-evidence-${{ github.run_attempt }}
           path: .playwright/scenarios/bs2-ci
           if-no-files-found: error
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v7
+        if: always() && !inputs.load_only && !inputs.ssr_only
+        with:
+          name: bs3-post-evidence-${{ github.run_attempt }}
+          path: .playwright/scenarios/bs3-ci
+          if-no-files-found: error
+          include-hidden-files: true
       - uses: actions/upload-artifact@v7
         if: always() && !inputs.load_only
         with:

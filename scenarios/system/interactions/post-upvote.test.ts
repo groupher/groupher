@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+
 import { parse } from 'graphql'
 
 import { GraphQLRejection } from '../../support/actors/actor.ts'
@@ -60,10 +61,18 @@ function fixture(fault: string) {
   } as unknown as LocalContext
   const seen: string[] = []
   const execute = () =>
-    run(async (name, check) => {
-      seen.push(name)
-      await check()
-    }, context)
+    run(
+      async (name, check) => {
+        seen.push(name)
+        await check()
+      },
+      context,
+      async (article, community) => {
+        expect(article).toBe('article')
+        expect(community).toBe(path.community)
+        if (fault === 'drain') throw new Error('排空检查失败')
+      },
+    )
   return { execute, seen, commands }
 }
 
@@ -82,7 +91,7 @@ test('读者找不到 Seed 发布的 Post 时停在发布步骤，不发送点�
 })
 
 test('错误拒绝码、私有状态串用及重放重复计数不能通过', async () => {
-  for (const fault of ['guest', 'leak', 'repeat']) {
+  for (const fault of ['guest', 'leak', 'repeat', 'drain']) {
     const { execute } = fixture(fault)
     await expect(execute()).rejects.toThrow()
   }

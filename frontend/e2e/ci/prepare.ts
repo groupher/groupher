@@ -17,6 +17,33 @@ export default function prepare() {
         probe('recover')
       }
     }
+    if (process.env.SCENARIO_BS3 === '1') {
+      const output = '.playwright/scenarios/bs3-ci'
+      const scenario = (script: string, args: string[]) =>
+        execFileSync('bun', [`scripts/scenarios/${script}.mjs`, ...args], {
+          cwd: repoRoot,
+          stdio: 'inherit',
+        })
+      scenario('run', [
+        'post.upvote',
+        'post.undo-upvote',
+        '--check',
+        'system',
+        '--head',
+        process.env.SCENARIO_HEAD!,
+        '--output',
+        output,
+      ])
+      scenario('summary', [
+        '--system',
+        '--plan',
+        `${output}/plan.json`,
+        '--artifacts',
+        output,
+        '--output',
+        `${output}/summary.json`,
+      ])
+    }
     execFileSync('pnpm', ['--silent', 'seed', 'home', 'prepare', '--json'], {
       cwd: repoRoot,
       stdio: 'inherit',

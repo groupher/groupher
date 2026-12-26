@@ -106,6 +106,11 @@
         "name": "撤销、重放与独立读回",
         "required": ["system"],
         "steps": ["undo", "undo-replay", "undo-readback"]
+      },
+      {
+        "name": "后台排空后无隐式订阅或订阅外发",
+        "required": ["system"],
+        "steps": ["drained-no-subscription"]
       }
     ],
     "checks": {
@@ -131,6 +136,11 @@
         "name": "点赞、重放与独立读回",
         "required": ["system"],
         "steps": ["vote", "vote-replay", "vote-readback"]
+      },
+      {
+        "name": "后台排空后无隐式订阅或订阅外发",
+        "required": ["system"],
+        "steps": ["vote-drained-no-subscription"]
       }
     ],
     "checks": {
