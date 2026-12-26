@@ -88,15 +88,22 @@ const beneath = (file, prefix) => file === prefix || file.startsWith(prefix + '/
 const under = (file, paths) => paths.some((prefix) => beneath(file, prefix))
 
 // 汇总器按基线预算要求样本，候选新增的触发范围也需要执行。
-function readBudgets(baseline) {
+export function readBudgets(baseline, candidateRoot = root) {
   const paths = ['scenarios/budgets/sql.json', 'scenarios/budgets/bundle.json']
   const approved = git('ls-tree', '--name-only', baseline, '--', ...paths)
     .split('\n')
     .filter(Boolean)
     .flatMap((path) => JSON.parse(git('show', `${baseline}:${path}`)).budgets)
-  const proposed = paths.flatMap(
-    (path) => JSON.parse(readFileSync(join(root, path), 'utf8')).budgets,
-  )
+  const proposed = paths.flatMap((path) => {
+    try {
+      const { budgets } = JSON.parse(readFileSync(join(candidateRoot, path), 'utf8'))
+      if (!Array.isArray(budgets)) throw new Error(`预算分区无效 ${path}`)
+      return budgets
+    } catch (error) {
+      if (error.code === 'ENOENT') return []
+      throw error
+    }
+  })
   return [...approved, ...proposed]
 }
 

@@ -68,11 +68,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
       Repo.get_by!(CommandReceipt, initiator_key: to_string(actor.id), command_id: command_id)
 
     event = Repo.get_by!(InteractionEvent, operation_ref: receipt.operation_ref)
-    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
-    assert {:ok, _} = CMS.Interactions.Consumers.run(:notification)
-
-    assert %{status: :done} =
-             Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+    deliver_notification!(event.id)
 
     target = [article_id: post.id, user_id: owner.id, type: :upvote]
     notice = Repo.get_by!(Notice, target)
@@ -86,6 +82,29 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
 
     assert Repo.get!(CommunitySubscriber, membership.id) == membership
     assert_projection(conn, community, actor, filter, true)
+  end
+
+  # 只推进到本次点赞的通知完成，避免依赖首批容量或等待整条队列清空。
+  defp deliver_notification!(event_id, remaining \\ 20)
+
+  defp deliver_notification!(event_id, 0) do
+    flunk("notification #{event_id} exceeded 20 batches")
+  end
+
+  defp deliver_notification!(event_id, remaining) do
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:notification)
+
+    case Repo.get_by(ConsumerTodo, event_id: event_id, consumer: "notification") do
+      %{status: :done} ->
+        :ok
+
+      %{status: status} when status in [:failed, :terminated] ->
+        flunk("notification #{event_id} ended with #{status}")
+
+      _ ->
+        deliver_notification!(event_id, remaining - 1)
+    end
   end
 
   defp category_filter(community) do

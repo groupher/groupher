@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
-import { makePlan } from './select.mjs'
+import { makePlan, readBudgets } from './select.mjs'
 
 const e2e = (key, source) => [key, { key, source, selection: `[fullstack] › ${source} › test` }]
 const units = {
@@ -33,6 +35,29 @@ const entries = [
   },
 ]
 const choose = (files = [], options = {}) => makePlan({ entries, units, files, ...options })
+
+test('候选删除 SQL 预算后仍按基线选择，现存分区的解析及读取错误继续抛出', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'scenario-budgets-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'scenarios/budgets')
+  mkdirSync(dir, { recursive: true })
+  const sql = join(dir, 'sql.json')
+  writeFileSync(sql, readFileSync(new URL('../../scenarios/budgets/sql.json', import.meta.url)))
+  writeFileSync(join(dir, 'bundle.json'), JSON.stringify({ budgets: [] }))
+  rmSync(sql)
+
+  const file = 'backend/api/test/groupher_server_web/mutation/cms/community_subscription_test.exs'
+  const plan = choose([file], { budgets: readBudgets('HEAD', root) })
+  assert.deepEqual(Object.keys(plan.selected.sql), ['comment.page/author-scaling'])
+
+  writeFileSync(sql, '{')
+  assert.throws(() => readBudgets('HEAD', root), SyntaxError)
+  writeFileSync(sql, '{}')
+  assert.throws(() => readBudgets('HEAD', root), /预算分区无效/)
+  rmSync(sql)
+  mkdirSync(sql)
+  assert.throws(() => readBudgets('HEAD', root), { code: 'EISDIR' })
+})
 
 test('订阅回归文件按实际预算只触发评论作者 SQL，文档及相邻目录不触发', () => {
   const file = 'backend/api/test/groupher_server_web/mutation/cms/community_subscription_test.exs'
