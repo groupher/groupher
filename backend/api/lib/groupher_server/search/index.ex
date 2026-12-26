@@ -8,6 +8,8 @@ defmodule GroupherServer.Search.Index do
   alias Helper.ORM.Pagi.{CursorCodec, Page}
   @surface "search.index"
   @order %{"fields" => ["relevance", "key"], "directions" => ["desc", "asc"]}
+  @first_refill 64
+  @max_refill 128
 
   @doc "执行索引查询或建议，建议不预读下一条。"
   def run(plan, ctx, params) do
@@ -31,7 +33,7 @@ defmodule GroupherServer.Search.Index do
   defp candidates(%{query: %{scopes: []}}, _, _, _), do: {:ok, []}
 
   defp candidates(plan, ctx, position, limit) do
-    fetch(plan, ctx, position, limit, ctx.candidate_limit, [])
+    fetch(plan, ctx, position, limit, ctx.candidate_limit, [], limit)
   end
 
   defp position(_, ctx, _, nil), do: {:ok, nil, ctx}
@@ -88,11 +90,10 @@ defmodule GroupherServer.Search.Index do
     })
   end
 
-  defp fetch(_, _, _, 0, _, hits), do: {:ok, Enum.reverse(hits)}
-  defp fetch(_, _, _, _, 0, _), do: {:error, :budget_exceeded}
+  defp fetch(_, _, _, _, 0, _, _), do: {:error, :budget_exceeded}
 
-  defp fetch(plan, ctx, position, needed, remaining, hits) do
-    size = min(needed, remaining)
+  defp fetch(plan, ctx, position, needed, remaining, hits, batch) do
+    size = min(batch, remaining)
 
     with true <- System.monotonic_time(:millisecond) < ctx.deadline,
          {:ok, %{candidates: candidates, exhausted: exhausted}} <-
@@ -100,8 +101,8 @@ defmodule GroupherServer.Search.Index do
          {:ok, candidates} <- validate_batch(candidates, size, exhausted),
          {:ok, accepted} <- confirm(plan, ctx, candidates) do
       cond do
-        exhausted ->
-          {:ok, Enum.reverse(hits, accepted)}
+        exhausted or length(accepted) >= needed ->
+          {:ok, Enum.reverse(hits, Enum.take(accepted, needed))}
 
         candidates == [] ->
           {:error, :source_unavailable}
@@ -115,7 +116,8 @@ defmodule GroupherServer.Search.Index do
             last.position,
             needed - length(accepted),
             remaining - length(candidates),
-            Enum.reverse(accepted, hits)
+            Enum.reverse(accepted, hits),
+            refill_size(batch)
           )
       end
     else
@@ -124,6 +126,9 @@ defmodule GroupherServer.Search.Index do
       _ -> {:error, :source_unavailable}
     end
   end
+
+  defp refill_size(batch) when batch < @first_refill, do: @first_refill
+  defp refill_size(_), do: @max_refill
 
   defp validate_batch(candidates, size, exhausted)
        when is_list(candidates) and is_boolean(exhausted) do

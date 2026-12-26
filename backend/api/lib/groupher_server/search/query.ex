@@ -101,7 +101,7 @@ defmodule GroupherServer.Search.Query do
   end
 
   defp text(value) when is_binary(value) do
-    if String.valid?(value), do: {:ok, String.trim(value)}, else: {:error, :invalid_query}
+    if valid_string?(value), do: {:ok, String.trim(value)}, else: {:error, :invalid_query}
   end
 
   defp text(_), do: {:error, :invalid_query}
@@ -225,6 +225,13 @@ defmodule GroupherServer.Search.Query do
   defp value(_, value), do: scalar(value)
 
   defp scalar(%{"var" => "me"} = value) when map_size(value) == 1, do: {:ok, value}
+
+  defp scalar(value)
+       when is_integer(value) and
+              value not in -9_223_372_036_854_775_808..9_223_372_036_854_775_807 do
+    {:error, :invalid_filter}
+  end
+
   defp scalar(value) when is_boolean(value) or is_number(value), do: {:ok, value}
 
   defp scalar(value) when is_binary(value) and byte_size(value) > @limits.max_text_bytes do
@@ -255,9 +262,11 @@ defmodule GroupherServer.Search.Query do
   defp unique?(list, key), do: length(Enum.uniq_by(list, &Map.fetch!(&1, key))) == length(list)
 
   defp identifier?(value) do
-    is_binary(value) and byte_size(value) <= @limits.max_text_bytes and String.valid?(value) and
+    is_binary(value) and byte_size(value) <= @limits.max_text_bytes and valid_string?(value) and
       String.trim(value) != ""
   end
+
+  defp valid_string?(value), do: String.valid?(value) and not String.contains?(value, <<0>>)
 
   defp collect(list, fun) do
     Enum.reduce_while(list, {:ok, []}, fn item, {:ok, acc} ->

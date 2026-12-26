@@ -201,6 +201,26 @@ defmodule GroupherServer.Search.ExecutionTest do
     assert {:error, :invalid_declaration} = Search.registry([Invalid])
   end
 
+  test "NUL 和越界整数在发现或检索前整单拒绝", %{ctx: ctx} do
+    input = query(["artiment", "user"])
+    assert {:error, :invalid_query} = Search.suggest(%{input | "text" => "a\0b"}, ctx)
+    assert {:error, :invalid_query} = Search.suggest(Map.put(input, "communities", ["a\0b"]), ctx)
+
+    for condition <- [
+          leaf("title", "a\0b", "prefix"),
+          leaf("upvotes", 9_223_372_036_854_775_808),
+          leaf("upvotes", -9_223_372_036_854_775_809),
+          leaf("author", [1, 9_223_372_036_854_775_808], "in")
+        ] do
+      tree = %{"not" => %{"or" => [leaf("thread", "doc"), condition]}}
+      assert {:error, :invalid_filter} = Search.suggest(filter(input, tree), ctx)
+    end
+
+    refute_received {:discover, _}
+    refute_received {:fetch, _, _, _, _}
+    refute_received {:suggest, _}
+  end
+
   test "type 与 thread 独立，只有文章范围允许票数过滤", %{ctx: ctx} do
     Process.put(:types, [:article, :comment])
     input = query(["artiment"])
@@ -419,7 +439,7 @@ defmodule GroupherServer.Search.ExecutionTest do
              Search.run(input, ctx, %{cursor: %{first: 2}})
 
     assert_received {:fetch, _, anchor, nil, 3}
-    assert_received {:fetch, _, ^anchor, 3, 1}
+    assert_received {:fetch, _, ^anchor, 3, 64}
     next = %{cursor: %{first: 2, after: cursor}}
 
     assert {:ok, %Page.Cursor{entries: [%{key: 4}], has_next_page: false}} =
@@ -493,6 +513,51 @@ defmodule GroupherServer.Search.ExecutionTest do
              Search.run(query(["artiment"]), %{ctx | candidate_limit: 3}, %{cursor: %{first: 2}})
 
     assert_received {:fetch, _, _, nil, 3}
+    refute_received {:fetch, _, _, _, _}
+  end
+
+  test "稀疏候选有界补取，500 条最多六次，预算用尽不返回空页", %{ctx: ctx} do
+    Process.put(:rows, Enum.to_list(1..600))
+    Process.put(:hidden, Enum.to_list(1..500))
+
+    assert {:error, :budget_exceeded} =
+             Search.run(query(["artiment"]), ctx, %{cursor: %{first: 5}})
+
+    for {position, size} <- [{nil, 6}, {6, 64}, {70, 128}, {198, 128}, {326, 128}, {454, 46}] do
+      assert_received {:fetch, _, _, ^position, ^size}
+    end
+
+    refute_received {:fetch, _, _, _, _}
+  end
+
+  test "补批超出预读目标时从最后交付项续取，末页不丢命中", %{ctx: ctx} do
+    Process.put(:rows, Enum.to_list(1..12))
+    Process.put(:hidden, [1, 2, 3, 4, 5, 6])
+    input = query(["artiment"])
+
+    assert {:ok, %Page.Cursor{entries: first, has_next_page: true, end_cursor: cursor}} =
+             Search.run(input, ctx, %{cursor: %{first: 5}})
+
+    assert Enum.map(first, & &1.key) == [7, 8, 9, 10, 11]
+    assert_received {:fetch, _, _, nil, 6}
+    assert_received {:fetch, _, _, 6, 64}
+
+    assert {:ok, %Page.Cursor{entries: [%{key: 12}], has_next_page: false}} =
+             Search.run(input, ctx, %{cursor: %{first: 5, after: cursor}})
+
+    assert_received {:fetch, _, _, 11, 6}
+    refute_received {:fetch, _, _, _, _}
+  end
+
+  test "建议仅补足组限量，补批后不探测下一页", %{ctx: ctx} do
+    Process.put(:rows, Enum.to_list(1..100))
+    Process.put(:hidden, [1, 2])
+
+    assert {:ok, [%{hits: [%{key: 3}, %{key: 4}]}]} =
+             Search.suggest(query(["artiment"]), %{ctx | suggest_limit: 2})
+
+    assert_received {:fetch, _, _, nil, 2}
+    assert_received {:fetch, _, _, 2, 64}
     refute_received {:fetch, _, _, _, _}
   end
 end
