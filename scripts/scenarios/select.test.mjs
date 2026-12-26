@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
-import { makePlan } from './select.mjs'
+import { makePlan, readBudgets } from './select.mjs'
 
 const e2e = (key, source) => [key, { key, source, selection: `[fullstack] › ${source} › test` }]
 const units = {
@@ -32,6 +35,66 @@ const entries = [
   },
 ]
 const choose = (files = [], options = {}) => makePlan({ entries, units, files, ...options })
+
+test('候选删除 SQL 预算后仍按基线选择，现存分区的解析及读取错误继续抛出', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'scenario-budgets-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'scenarios/budgets')
+  mkdirSync(dir, { recursive: true })
+  const sql = join(dir, 'sql.json')
+  writeFileSync(sql, readFileSync(new URL('../../scenarios/budgets/sql.json', import.meta.url)))
+  writeFileSync(join(dir, 'bundle.json'), JSON.stringify({ budgets: [] }))
+  rmSync(sql)
+
+  const file = 'backend/api/test/groupher_server_web/mutation/cms/community_subscription_test.exs'
+  const plan = choose([file], { budgets: readBudgets('HEAD', root) })
+  assert.deepEqual(Object.keys(plan.selected.sql), ['comment.page/author-scaling'])
+
+  writeFileSync(sql, '{')
+  assert.throws(() => readBudgets('HEAD', root), SyntaxError)
+  writeFileSync(sql, '{}')
+  assert.throws(() => readBudgets('HEAD', root), /预算分区无效/)
+  rmSync(sql)
+  mkdirSync(sql)
+  assert.throws(() => readBudgets('HEAD', root), { code: 'EISDIR' })
+})
+
+test('订阅回归文件按实际预算只触发评论作者 SQL，文档及相邻目录不触发', () => {
+  const file = 'backend/api/test/groupher_server_web/mutation/cms/community_subscription_test.exs'
+  const budgets = JSON.parse(
+    readFileSync(new URL('../../scenarios/budgets/sql.json', import.meta.url), 'utf8'),
+  ).budgets
+  const plan = choose([file, 'docs/migrations/subs-s0-1.md', 'docs/migrations/subs.md'], {
+    budgets,
+  })
+  const key = 'comment.page/author-scaling'
+  assert.deepEqual(Object.keys(plan.selected), ['sql'])
+  assert.deepEqual(Object.keys(plan.selected.sql), [key])
+  assert.deepEqual(plan.selected.sql[key].reasons, [file + '（预算触发）'])
+  assert.deepEqual(plan.scenarios, { 'comment.page': { sql: [key] } })
+  assert.deepEqual(
+    choose(['docs/migrations/subs.md', 'backend/api-other/test.exs'], { budgets }).selected,
+    {},
+  )
+  assert.deepEqual(choose([file], { budgets, checks: ['bundle'] }).selected, {})
+})
+
+test('预算按执行器和键隔离，同键多条触发路径只登记一次并保留共享归属', () => {
+  const budgets = [
+    { check: 'bundle', key: 'post-detail', triggers: ['fixtures/one'] },
+    { check: 'bundle', key: 'post-detail', triggers: ['fixtures/two', 'fixtures/one'] },
+    { check: 'sql', key: 'comment.page/author-scaling', triggers: ['fixtures/other'] },
+  ]
+  const plan = choose(['fixtures/one', 'fixtures/two/input'], { budgets })
+  assert.deepEqual(Object.keys(plan.selected), ['bundle'])
+  assert.deepEqual(Object.keys(plan.selected.bundle), ['post-detail'])
+  assert.deepEqual(plan.selected.bundle['post-detail'].owners, ['post.upvote', 'post.detail'])
+  assert.deepEqual(plan.selected.bundle['post-detail'].reasons, [
+    'fixtures/one（预算触发）',
+    'fixtures/two/input（预算触发）',
+  ])
+  assert.deepEqual(Object.keys(choose(['fixtures/other'], { budgets }).selected), ['sql'])
+})
 
 test('无触发字段也选择所属领域的原生用例', () => {
   const plan = choose(['frontend/community/src/routes/$community/post/$id.tsx'])
@@ -177,6 +240,14 @@ test('定期计划启用原生夜间用例，常规全量仍排除', () => {
   const input = { entries: [entry], units, full: true }
   assert.deepEqual(makePlan(input).selected, {})
   assert.deepEqual(Object.keys(makePlan({ ...input, scheduled: true }).selected.sql), [key])
+  const affected = {
+    entries: [entry],
+    units,
+    files: ['backend/api/test/example.exs'],
+    budgets: [{ check: 'sql', key, triggers: ['backend/api'] }],
+  }
+  assert.deepEqual(makePlan(affected).selected, {})
+  assert.deepEqual(Object.keys(makePlan({ ...affected, scheduled: true }).selected.sql), [key])
 })
 
 test('GraphQL 跨规模场景按真实 selection、公共测量器及 nightly 选择', () => {

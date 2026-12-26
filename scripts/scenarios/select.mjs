@@ -87,6 +87,26 @@ const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8'
 const beneath = (file, prefix) => file === prefix || file.startsWith(prefix + '/')
 const under = (file, paths) => paths.some((prefix) => beneath(file, prefix))
 
+/** 合并基线与候选预算，保留已批准的触发范围和候选新增路径。 */
+export function readBudgets(baseline, candidateRoot = root) {
+  const paths = ['scenarios/budgets/sql.json', 'scenarios/budgets/bundle.json']
+  const approved = git('ls-tree', '--name-only', baseline, '--', ...paths)
+    .split('\n')
+    .filter(Boolean)
+    .flatMap((path) => JSON.parse(git('show', `${baseline}:${path}`)).budgets)
+  const proposed = paths.flatMap((path) => {
+    try {
+      const { budgets } = JSON.parse(readFileSync(join(candidateRoot, path), 'utf8'))
+      if (!Array.isArray(budgets)) throw new Error(`预算分区无效 ${path}`)
+      return budgets
+    } catch (error) {
+      if (error.code === 'ENOENT') return []
+      throw error
+    }
+  })
+  return [...approved, ...proposed]
+}
+
 function defaults(entry, file) {
   const known = domains[entry.registry]
   if (!known && !entry.requirements?.length)
@@ -122,6 +142,7 @@ function defaults(entry, file) {
 export function makePlan({
   entries,
   units,
+  budgets = [],
   files = [],
   ids = [],
   checks = [],
@@ -136,6 +157,13 @@ export function makePlan({
   const selected = {}
   const scenarios = {}
   const systemGaps = []
+  const budgetTriggers = new Map()
+  for (const { check, key, triggers } of budgets) {
+    const id = `${check}/${key}`
+    const paths = budgetTriggers.get(id) ?? new Set()
+    for (const path of triggers) paths.add(path)
+    budgetTriggers.set(id, paths)
+  }
   for (const entry of entries) {
     if (ids.length && !ids.includes(entry.id)) continue
     for (const [check, config] of Object.entries(entry.checks)) {
@@ -147,6 +175,7 @@ export function makePlan({
         const unit = units[check].get(key)
         if (!unit) throw new Error(`缺少执行键 ${check}/${key}`)
         if (unit.scheduled && !scheduled) continue
+        const triggers = [...(budgetTriggers.get(`${check}/${key}`) ?? [])]
         const source =
           check === 'e2e' || check === 'ssr'
             ? 'frontend/e2e/scenarios/' + unit.source.replace(/:\d+$/, '')
@@ -162,6 +191,7 @@ export function makePlan({
                 )
                   return [file]
                 if (under(file, globalPaths)) return [file + '（公共输入）']
+                if (under(file, triggers)) return [file + '（预算触发）']
                 if (check === 'bundle') {
                   return under(file, [
                     `frontend/${unit.app}`,
@@ -328,6 +358,7 @@ export function createPlan({ base, head, files, ids, checks, full, scheduled }) 
   return makePlan({
     entries,
     units: checked.units,
+    budgets: readBudgets(baseline),
     files: changed,
     ids,
     checks,
