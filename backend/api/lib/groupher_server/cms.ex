@@ -223,6 +223,17 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Communities.Admins,
     as: :request_scope
 
+  @doc "在收件人锁内验证管理员请求创建通知的持久证明。"
+  defdelegate verify_community_admin_request_creation(
+                id,
+                community_id,
+                revision,
+                recipient,
+                action
+              ),
+              to: GroupherServer.CMS.Communities.Admins.Requests.InboxAccess,
+              as: :verify_creation
+
   @doc "Creates a Community Admin invite or application."
   defdelegate create_community_admin_request(
                 community_ref,

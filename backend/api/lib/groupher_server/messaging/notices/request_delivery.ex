@@ -10,8 +10,14 @@ defmodule GroupherServer.Messaging.Notices.RequestDelivery do
 
   def deliver(event) do
     with {:ok, [fact]} <- NotificationRequest.capture(event),
-         {:ok, [result]} <- NotificationStore.create_batch([Map.put(fact, :proof, :confirmed)]) do
+         {:ok, [result]} <- persist(Map.put(fact, :proof, :confirmed)) do
       {:ok, result}
     end
   end
+
+  defp persist(%{source: {:request, :community_admin, _, _, :created, _}} = fact) do
+    NotificationStore.create_admin_request_notice(fact)
+  end
+
+  defp persist(fact), do: NotificationStore.create_batch([fact])
 end

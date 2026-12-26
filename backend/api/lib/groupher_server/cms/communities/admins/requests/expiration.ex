@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Expiration do
   """
   alias GroupherServer.{CMS, Repo}
   alias CMS.Communities.Admins.Effects
-  alias CMS.Communities.Admins.Requests.Rules
+  alias CMS.Communities.Admins.Requests.{InboxAccess, Rules}
   alias CMS.Model.CommunityAdminRequest
 
   @doc "Writes an expired state and notifies the current authorized participants."
@@ -44,6 +44,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Expiration do
            request
            |> CommunityAdminRequest.changeset(%{status: :expired, revision: request.revision + 1})
            |> Repo.update(),
+         {:ok, _} <- InboxAccess.invalidate(request, now),
          permissions = if(member, do: member.permissions, else: %{}),
          metadata = %{
            subject_user_id: request.subject_user_id,

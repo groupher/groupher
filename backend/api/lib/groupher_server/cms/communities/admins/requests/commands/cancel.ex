@@ -12,12 +12,11 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Communities.Admins.{Effects, Requests}
-  alias Requests.{Expiration, Locks, Rules}
+  alias Requests.{Expiration, InboxAccess, Locks, Rules}
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
-  alias CMS.Outbox.Event
 
   defmodule Confirmation do
     @moduledoc """
@@ -86,12 +85,11 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
                select: a.user_id
              )
            ),
-         recipients = original_recipients(candidate.id),
          users = [actor.id, candidate.subject_user_id, candidate.created_by_id | lords],
-         {:ok, locked} <- Locks.lock(community.id, users ++ recipients, [candidate.id]),
+         {:ok, locked} <-
+           Locks.lock(community.id, users ++ InboxAccess.lock_ids(candidate), [candidate.id]),
          [request] <- locked.requests,
-         {:ok, result} <-
-           cancel_or_expire(locked, request, revision, actor, operation_ref, recipients) do
+         {:ok, result} <- cancel_or_expire(locked, request, revision, actor, operation_ref) do
       {:ok, result}
     else
       nil -> {:error, :request_not_found}
@@ -100,28 +98,17 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
     end
   end
 
-  defp original_recipients(request_id) do
-    Repo.all(
-      from(e in Event,
-        where:
-          e.event == "community.admin_request" and e.resource_type == "community_admin_request" and
-            e.resource_id == ^request_id and e.data["event_type"] == "created",
-        select: type(e.data["recipient_id"], :integer)
-      )
-    )
-  end
-
-  defp cancel_or_expire(locked, request, revision, actor, operation_ref, recipients) do
+  defp cancel_or_expire(locked, request, revision, actor, operation_ref) do
     now = DateTime.utc_now(:second)
 
     case Rules.pending(request, revision, now) do
-      {:ok, :pass} -> commit_cancel(locked, request, actor, operation_ref, now, recipients)
+      {:ok, :pass} -> commit_cancel(locked, request, actor, operation_ref, now)
       {:error, :request_expired} -> Expiration.expire(locked, request, operation_ref, 0, now)
       {:error, _} = error -> error
     end
   end
 
-  defp commit_cancel(locked, request, actor, operation_ref, now, original_recipients) do
+  defp commit_cancel(locked, request, actor, operation_ref, now) do
     with {:ok, cancelled} <-
            request
            |> CommunityAdminRequest.changeset(%{
@@ -131,7 +118,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
              revision: request.revision + 1
            })
            |> Repo.update(),
-         {:ok, _} <- invalidate_original_recipients(original_recipients, now),
+         {:ok, _} <- InboxAccess.invalidate(request, now),
          member = Enum.find(locked.admins, &(&1.user_id == request.subject_user_id)),
          permissions = if(member, do: member.permissions, else: %{}),
          metadata = %{
@@ -164,12 +151,6 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
            ) do
       {:ok, cancelled}
     end
-  end
-
-  defp invalidate_original_recipients([], _now), do: {:ok, :unchanged}
-
-  defp invalidate_original_recipients(recipients, now) do
-    Messaging.invalidate_inbox_access_in_transaction(recipients, now)
   end
 
   defp authorize_cancel_request(community, request_id, actor) do

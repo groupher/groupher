@@ -7,7 +7,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, Messaging, Repo}
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
   alias Messaging.{Attribution, NoticeContract, NotificationScan}
 
@@ -68,6 +68,31 @@ defmodule GroupherServer.Messaging.NotificationStore do
     else
       false -> {:error, :invalid_fact}
       error -> error
+    end
+  end
+
+  @doc "在收件人锁内验证管理员请求创建事实；旧事件重放不再投递。"
+  def create_admin_request_notice(
+        %{
+          source: {:request, :community_admin, id, revision, :created, action},
+          scope: {:community, community_id},
+          recipient_id: recipient
+        } = event
+      ) do
+    with {:ok, facts} <- normalize_batch([event], :confirmed) do
+      persist(facts, fn locked, now ->
+        case CMS.verify_community_admin_request_creation(
+               id,
+               community_id,
+               revision,
+               recipient,
+               action
+             ) do
+          {:ok, :current} -> create_batch_locked(locked, now)
+          {:ok, :superseded} -> [:replayed]
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
     end
   end
 

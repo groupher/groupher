@@ -404,6 +404,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert {:ok, revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
     assert {:ok, actor_revision, _} = NotificationAccess.authorize(ctx.actor.id, [])
     assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+    Repo.delete!(event)
 
     command_id = Ecto.UUID.generate()
     next_revision = revision + 1
@@ -457,6 +458,8 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
     assert {:ok, ^next_revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
     assert {:ok, ^actor_revision, _} = NotificationAccess.authorize(ctx.actor.id, [])
+    assert {:ok, :replayed} = Messaging.notify(:community_admin_request, event)
+    assert {:ok, ^next_revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
     assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
   end
 
@@ -508,6 +511,138 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert Enum.map(unaffected, revision) == unchanged
     assert Enum.count(sql.queries, &(&1.source == "inbox_revisions")) == 1
     assert Enum.count(sql.queries, &(&1.source == "inbox_scans")) == 1
+  end
+
+  test "接受和拒绝管理员请求均失效原收件人，旧投递和命令重放不推进", ctx do
+    for {decision, permissions} <- [reject: nil, accept: %{}] do
+      {:ok, community} = mock_community(ctx.actor)
+      request = create_admin_invite(community, ctx)
+      event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
+      assert {:ok, before, _} = NotificationAccess.authorize(ctx.owner.id, [])
+      command_id = Ecto.UUID.generate()
+
+      decide = fn ->
+        CMS.Communities.Admins.decide(
+          request.id,
+          request.revision,
+          decision,
+          permissions,
+          ctx.owner,
+          command_id
+        )
+      end
+
+      {{:ok, result}, sql} = SqlCapture.capture("admin-request", "#{decision}", decide)
+      assert result.decision == to_string(decision)
+      assert_inbox_access_update(sql)
+      expected = before + 1
+      assert {:ok, ^expected, _} = NotificationAccess.authorize(ctx.owner.id, [])
+      assert {:ok, ^result} = decide.()
+      assert {:ok, :replayed} = Messaging.notify(:community_admin_request, event)
+      assert {:ok, ^expected, _} = NotificationAccess.authorize(ctx.owner.id, [])
+    end
+  end
+
+  test "重建过期邀请会失效旧请求，迟到的旧创建事件不会投递", ctx do
+    {:ok, community} = mock_community(ctx.actor)
+    request = create_admin_invite(community, ctx)
+    event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
+
+    Repo.update!(
+      Ecto.Changeset.change(request, expires_at: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    Repo.delete!(event)
+    assert {:ok, before, _} = NotificationAccess.authorize(ctx.owner.id, [])
+
+    {replacement, sql} =
+      SqlCapture.capture("admin-request", "replace-expired", fn ->
+        create_admin_invite(community, ctx)
+      end)
+
+    refute replacement.id == request.id
+    assert %{status: :expired} = Repo.reload!(request)
+    assert_inbox_access_update(sql)
+    expected = before + 1
+
+    {{:ok, :replayed}, replay_sql} =
+      SqlCapture.capture("admin-request", "late-create-replay", fn ->
+        Messaging.notify(:community_admin_request, event)
+      end)
+
+    refute Enum.any?(replay_sql.queries, &(&1.verb in ["INSERT", "UPDATE", "DELETE"]))
+
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      IO.inspect(SqlCapture.counts(replay_sql.queries), label: replay_sql.operation)
+    end
+
+    assert {:ok, ^expected, _} = NotificationAccess.authorize(ctx.owner.id, [])
+  end
+
+  test "仅有创建 Outbox 的旧请求缺少持久收件人证明", ctx do
+    {:ok, community} = mock_community(ctx.actor)
+    request = create_admin_invite(community, ctx)
+    event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
+
+    wrong_recipient = %{event | data: Map.put(event.data, "recipient_id", ctx.actor.id)}
+
+    assert {:error, :invalid_snapshot} =
+             Messaging.notify(:community_admin_request, wrong_recipient)
+
+    Repo.update!(Ecto.Changeset.change(request, original_recipient_ids: nil))
+
+    assert {:error, :invalid_snapshot} = Messaging.notify(:community_admin_request, event)
+    assert {:ok, before, _} = NotificationAccess.authorize(ctx.owner.id, [])
+
+    assert {:error, _} =
+             CMS.Communities.Admins.cancel(
+               request.id,
+               request.revision,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert %{status: :pending, revision: 1} = Repo.reload!(request)
+    assert {:ok, ^before, _} = NotificationAccess.authorize(ctx.owner.id, [])
+  end
+
+  defp create_admin_invite(community, ctx) do
+    assert {:ok, request} =
+             CMS.Communities.Admins.Requests.Commands.Create.execute(
+               community,
+               ctx.owner,
+               :invite,
+               %{},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    request
+  end
+
+  defp assert_inbox_access_update(sql) do
+    assert Enum.count(sql.queries, &(&1.source == "inbox_revisions")) == 1
+    assert Enum.count(sql.queries, &(&1.source == "inbox_scans")) == 1
+
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      locks =
+        for query <- sql.queries, String.contains?(query.normalizedSql, "FOR UPDATE"), do: query
+
+      assert Enum.map(locks, & &1.source) == [
+               "communities",
+               "communities",
+               "users",
+               "communities_admins",
+               "community_admin_requests"
+             ]
+
+      assert Enum.at(locks, 2).normalizedSql =~ ~r/ORDER BY \w+\."id" FOR UPDATE/
+
+      assert List.last(locks).sequence <
+               Enum.find(sql.queries, &(&1.source == "inbox_revisions")).sequence
+
+      IO.inspect(SqlCapture.counts(sql.queries), label: sql.operation)
+    end
   end
 
   defp enable_candidate do
