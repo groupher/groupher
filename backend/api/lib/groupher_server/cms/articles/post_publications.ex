@@ -30,6 +30,26 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
   """
   def record_in_transaction(%ArticleBinding{thread: :post} = binding, operation_ref, domains)
       when is_map(domains) do
+    case record(binding, operation_ref, domains) do
+      {:ok, {:unavailable, reason}} -> {:error, reason}
+      result -> result
+    end
+  end
+
+  @doc "原命令选版后按最终匿名可见性决定是否入账；阻断不撤销选版。"
+  def record_visible_in_transaction(
+        %ArticleBinding{thread: :post} = binding,
+        operation_ref,
+        domains
+      )
+      when is_map(domains) do
+    case record(binding, operation_ref, domains) do
+      {:ok, {:unavailable, _reason}} -> {:ok, :unavailable}
+      result -> result
+    end
+  end
+
+  defp record(binding, operation_ref, domains) do
     with true <- Repo.in_transaction?(),
          {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
          {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]) do
@@ -113,10 +133,13 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
       nil ->
         {:error, :unverified_publication_selection}
 
+      %{published_at: nil} ->
+        {:ok, {:unavailable, :unverified_publication_selection}}
+
       %{enable: enable} = selection ->
         case Enable.allow_thread(%{dashboard: %{enable: enable}}, :post) do
           {:ok, :post} -> insert(instance, operation_ref, selection, domains)
-          {:error, _} = error -> error
+          {:error, reason} -> {:ok, {:unavailable, reason}}
         end
     end
   end
@@ -131,18 +154,18 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
 
     from(event in ArticleEvent,
       as: :selection,
-      join: public in subquery(public_scopes()),
+      left_join: public in subquery(public_scopes()),
       on:
         public.target_ref == event.article_id and
           public.current_selection_ref == event.after_snapshot_id and
-          public.community_id == event.source_community_id,
+          public.physical_binding_id == ^instance.physical_binding_id and
+          public.community_id == event.source_community_id and
+          public.community_ref == ^instance.community_ref and
+          not is_nil(public.community_lifecycle_version),
       where:
         event.article_id == ^instance.article_id and event.operation_ref == ^operation_ref and
-          event.type == :publish and is_nil(event.before_snapshot_id) and
-          public.physical_binding_id == ^instance.physical_binding_id and
-          public.community_id == ^instance.community_id and
-          public.community_ref == ^instance.community_ref and
-          not is_nil(public.community_lifecycle_version) and not exists(subquery(prior_publish)),
+          event.source_community_id == ^instance.community_id and event.type == :publish and
+          is_nil(event.before_snapshot_id) and not exists(subquery(prior_publish)),
       select: %{
         author_id: public.author_id,
         selection_ref: event.after_snapshot_id,

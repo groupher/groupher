@@ -26,6 +26,57 @@ defmodule GroupherServer.Subs.Persist.Matches do
 
   def claim_in_transaction(_, _), do: {:error, :invalid_match_origin}
 
+  @page_size 4
+
+  @doc "CMS 已锁定原域及公开资源；以同一规则快照写入有界一页。"
+  def claim_post_page(registry, fact, domain, source_id, after_id) do
+    if Repo.in_transaction?() do
+      claim_locked_page(registry, fact, domain, source_id, after_id)
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  defp claim_locked_page(registry, fact, domain, source_id, after_id) do
+    if current_domain?(fact, domain) do
+      with {:ok, candidates} <- Subs.Query.post_candidates(fact, after_id, @page_size + 1),
+           {page, remaining} = Enum.split(candidates, @page_size),
+           {:ok, count} <- claim_candidates(registry, fact, source_id, page) do
+        next = if remaining != [], do: List.last(page).condition_id
+        {:ok, %{count: count, next: next}}
+      end
+    else
+      {:ok, %{count: 0, next: nil}}
+    end
+  end
+
+  defp current_domain?(fact, domain) do
+    is_integer(fact.rule_boundary) and is_integer(fact.post_enabled_from_boundary) and
+      domain.community_ref == fact.community_ref and domain.boundary >= fact.rule_boundary and
+      domain.post_generation == fact.post_generation and
+      domain.post_enabled_from_boundary == fact.post_enabled_from_boundary
+  end
+
+  defp claim_candidates(registry, fact, source_id, candidates) do
+    original =
+      fact
+      |> Map.take(@origin_fields)
+      |> Map.merge(%{
+        source_event_id: source_id,
+        authorization_type: :public_post,
+        post_enabled_from_boundary: fact.post_enabled_from_boundary
+      })
+
+    Enum.reduce_while(candidates, {:ok, 0}, fn candidate, {:ok, count} ->
+      attrs = original |> Map.merge(candidate) |> Map.put(:match_ref, Ecto.UUID.generate())
+
+      case insert(registry, attrs) do
+        {:ok, _} -> {:cont, {:ok, count + 1}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
   defp validate_origin(origin) do
     changeset =
       %Match{}

@@ -4,7 +4,7 @@
 
 [产品与领域设计](roadmap/design.md) · [匹配、通知与可靠性](roadmap/matching.md) · [分阶段实施计划](../../migrations/subs.md) · [EventHub 设计](../../architecture/roadmap/event-hub.md)
 
-用户在一个社区内选择关心的动态、资源或话题。`GroupherServer.Subs` 负责用户主动建立的关系、选项、匹配和渠道选择，Messaging 负责实际提醒安排。首次 Match 通过 EventHub 登记交接，原资格的批量复核及 Messaging 的消费与[恢复暂停项](roadmap/matching.md#新候选与旧资格恢复)仍待接入。
+用户在一个社区内选择关心的动态、资源或话题。`GroupherServer.Subs` 负责用户主动建立的关系、选项、匹配和渠道选择，Messaging 负责实际提醒安排。首次 Match 通过 EventHub 登记交接；公开 Post 的原资格复核和候选扫描目前仅在隔离环境装配。Messaging 消费与[恢复暂停项](roadmap/matching.md#新候选与旧资格恢复)仍待接入。
 
 ## 当前可用路径
 
@@ -32,7 +32,7 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 
 [Match 入口](../../../backend/api/lib/groupher_server/subs/persist/matches.ex)在调用方已有的事务中接收可信公开 Post 原发生。调用方须先由 CMS 核验原 P1、连续绑定实例、原选版以及匿名和收件人的当前读权限，并传播错误使事务回滚。Subs 共享锁定原规则域，复核本人条件、独立代次和生效边界后，按 `(condition_id, scope_ref, occurrence_ref)` 插入。重试返回首次 Match；原目标、选版、操作等身份冲突时拒绝。事件只带 Match 与最小事实引用，继承原操作及业务时间，与 Match 同事务提交。
 
-[11500 排演和验收](../../migrations/evidence/subs-matches.md)使用真实公开 Post 与本人选择，P1 及其 EventHub 来源由夹具代替。事件声明和监听器只加载到测试显式装配的 registry；生产 registry 保持为空。未接入真实来源、候选扫描、消费或通知展示。直接提及仍使用独立依据。
+[11500 排演和验收](../../migrations/evidence/subs-matches.md)使用夹具表示 P1；[CMS 联合验收](../../migrations/evidence/cms-post-publication-joint.md)从真实发布命令取得 P1 和原来源，每页重新核验原范围，原子提交 Match、续页和 WorkItem 完成。事件声明和监听器只装配到显式测试 registry，生产 registry 保持为空。Messaging 消费和通知展示尚未接入。直接提及仍使用独立依据。
 
 ## 接入顺序
 

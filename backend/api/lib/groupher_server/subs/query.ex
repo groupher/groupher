@@ -56,6 +56,41 @@ defmodule GroupherServer.Subs.Query do
     {:ok, Repo.one(query)}
   end
 
+  @doc "在共享域锁内，按条件 ID 读取仍覆盖原发生的有界站内候选。"
+  def post_candidates(fact, after_id, limit) do
+    boundary = fact.rule_boundary
+
+    query =
+      from(c in Condition,
+        join: s in Subscription,
+        on: s.id == c.subscription_id and s.community_ref == c.community_ref,
+        join: ch in ConditionChannel,
+        on: ch.condition_id == c.id and ch.channel_type == :inbox,
+        join: recipient in User,
+        on: recipient.id == s.user_id,
+        where: c.community_ref == ^fact.community_ref and c.option_type == :post_publication,
+        where: c.id > ^after_id and is_nil(c.ended_at_boundary),
+        where: is_nil(s.cancelled_at_boundary) and s.started_at_boundary <= ^boundary,
+        where:
+          not is_nil(c.active_from_boundary) and c.active_from_boundary <= ^boundary and
+            ch.enabled_from_boundary <= ^boundary,
+        order_by: c.id,
+        limit: ^limit,
+        select: %{
+          recipient_id: recipient.id,
+          subscription_id: s.id,
+          subscription_revision: s.revision,
+          condition_id: c.id,
+          active_period: c.active_period,
+          channel_generation: ch.generation,
+          condition_start: c.active_from_boundary,
+          channel_start: ch.enabled_from_boundary
+        }
+      )
+
+    {:ok, Repo.all(query)}
+  end
+
   @doc "按稳定社区引用排序取得完整共享边界，调用者已经持有社区准入。"
   def boundaries(refs) when is_list(refs) do
     if Repo.in_transaction?() do

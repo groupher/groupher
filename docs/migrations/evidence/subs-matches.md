@@ -27,10 +27,9 @@
 
 从 `backend/api` 显式加载 [`test/support/subs_match_registry.exs`](../../../backend/api/test/support/subs_match_registry.exs)，取得 `GroupherServer.Test.Subs.MatchRegistry.registry!()`。在持有 CMS 原 P1、绑定和当前 Gate 核验的事务内，将此 registry 和由原证据填充的 `%Subs.Model.Match{authorization_type: :public_post}` 传给 `Subs.Persist.Matches.claim_in_transaction/2`。使用原来源事件 ID、原 P1 UUID、原操作和原发生时间；错误须交给事务所有者回滚。事务提交后，可将同一 registry 和新 `subs_match_created` 事件 ID 传给 `EventHub.handoff/3`，核对原 WorkItem。生产 `EventHub.registry!()` 保持空装配，不能代替联验 registry。
 
-## 仍缺的接口
+## 08 联验与后续接口
 
-- CMS：按原 P1 批量读不可变首次公开事实，核对原选版、绑定实例、资格边界及匿名和收件人的当前 Gate，区分缺证、临时隐藏和终止。
+- CMS：公开 Post 接入[原 P1 复核和有界候选扫描](cms-post-publication-joint.md)。每页由 WorkItem 驱动，并与续页事件原子提交。
 - Messaging：消费已持久化的 Match，按原依据复核与撤销。直接提及的授权及渠道代次由其来源独立提供。
-- EventHub：交接尚无消费路由。后续接入分页时优先使用原生 Progress 和 WorkItem，核对来源身份、逐项身份及游标与本页登记原子提交，再决定是否需要领域凭据。
 
 恢复来源与原发生分别标识；新扫描事件不得替换既有 Match 的原 P1 或原来源事件。

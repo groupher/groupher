@@ -9,9 +9,15 @@ defmodule GroupherServer.EventHub.Registry do
   @execution []
   @unused []
   @derived []
+  @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @doc "启动时仅检查静态装配。"
   def current! do
+    check!(
+      Enum.all?(@modules, &(not &1.__event_hub__().test_only)),
+      "test-only default declaration"
+    )
+
     version = Application.spec(:groupher_server, :vsn)
 
     fingerprint =
@@ -34,7 +40,7 @@ defmodule GroupherServer.EventHub.Registry do
     declarations =
       Enum.filter(available, fn module ->
         Code.ensure_loaded!(module)
-        function_exported?(module, :__event_hub__, 0)
+        function_exported?(module, :__event_hub__, 0) and not module.__event_hub__().test_only
       end)
 
     check!(
@@ -45,6 +51,12 @@ defmodule GroupherServer.EventHub.Registry do
     {:ok, :checked}
   end
 
+  @doc "显式装配隔离声明；不会加入应用默认路由。"
+  def assemble_isolated!(modules, execution, unused, identity) do
+    check!(Enum.all?(modules, & &1.__event_hub__().test_only), "non-test declaration")
+    assemble!(modules, execution, unused, [], identity)
+  end
+
   @doc "核对装配、执行责任及已知派生关系。"
   def assemble!(registered, execution, unused, derived, identity) do
     check!(
@@ -53,6 +65,11 @@ defmodule GroupherServer.EventHub.Registry do
     )
 
     contracts = Enum.map(registered, & &1.__event_hub__())
+
+    check!(
+      @test_build or Enum.all?(contracts, &(not &1.test_only)),
+      "test-only assembly requires a test build"
+    )
 
     for %{module: module, listener: listener} <- contracts, listener != nil do
       callback = if listener.mode == :each, do: {:handle, 2}, else: {:handle_batch, 1}
