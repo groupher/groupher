@@ -3,10 +3,39 @@ defmodule GroupherServer.CMS.Mentions do
   正文命令在持有来源锁并完成选版后提交引用输入。
   投影保留原绑定和版本证据，目标确认与公开资格由所属事务核验。
 
-      选版命令 -> CMS.Mentions -> Projection
+      选版命令 -> CMS.Mentions -> Projection / Workflow / Query
   """
 
-  alias __MODULE__.Projection
+  alias __MODULE__.{Projection, Query, Workflow}
+
+  @doc "读取请求社区中可披露的当前出边。"
+  def mentions(community, source, opts \\ []) do
+    Query.page(community, :outgoing, source, opts)
+  end
+
+  @doc "读取请求社区中可披露的当前入边。"
+  def mentioned_by(community, target, opts \\ []) do
+    Query.page(community, :incoming, target, opts)
+  end
+
+  @doc "在选版命令内核验原绑定、一次提取并登记文章关系。"
+  defdelegate capture_article_in_transaction(public, snapshot, binding, operation_ref),
+    to: Workflow
+
+  @doc "在创建、回复或编辑事务内登记已选评论的关系。"
+  defdelegate capture_comment_in_transaction(comment, binding, operation_ref), to: Workflow
+
+  @doc "在正文事务中复核选版并写入当前关系差量。"
+  defdelegate capture_in_transaction(selection), to: Workflow
+
+  @doc "将来源已认领的发生关联到仍连续的直接提及。"
+  defdelegate attach_occurrence_in_transaction(selection_key, fact), to: Workflow
+
+  @doc "终止原逻辑绑定实例的专属关系和提及资格，保留终局证据。"
+  defdelegate retire_binding_in_transaction(instance_id), to: Workflow
+
+  @doc "在永久删除事务内清理双向边与附属评论，保留终局凭据。"
+  defdelegate remove_in_transaction(resource), to: Workflow
 
   @doc "从已选 ArticlePublic 对应的 Snapshot 提取引用。"
   defdelegate project_article(public, snapshot, binding, operation_ref),
