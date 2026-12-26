@@ -66,8 +66,9 @@ defmodule GroupherServer.CMS.Press.Query do
          {:ok, config} <- config(community),
          {:ok, _} <- validate_enabled(config, :markdown_enabled),
          {:ok, _} <- validate_thread_enabled(community, thread),
-         {:ok, article} <- current_article(community, thread, inner_id) do
-      {:ok, Projection.article(community, thread, article)}
+         {:ok, article} <- current_article(community, thread, inner_id),
+         %{} = projection <- Projection.article(community, thread, article) do
+      {:ok, projection}
     end
   end
 
@@ -119,7 +120,7 @@ defmodule GroupherServer.CMS.Press.Query do
       threads = selected_threads(community, @threads)
       hydrate = hydrate_loader(opts)
 
-      with {:ok, items} <- site_items(community, threads, @manifest_limit, hydrate) do
+      with {:ok, items} <- feed_items(community, threads, @manifest_limit, hydrate) do
         {:ok,
          %{
            community: Projection.community(community),
@@ -149,20 +150,6 @@ defmodule GroupherServer.CMS.Press.Query do
     end
   end
 
-  defp site_items(community, threads, limit, hydrate) do
-    with {:ok, items} <-
-           collect_thread_items(community, threads, limit, fn community, thread, limit ->
-             with {:ok, articles} <- current_articles(community, thread, limit, hydrate) do
-               {:ok, Enum.map(articles, &Projection.feed_item(community, thread, &1))}
-             end
-           end) do
-      {:ok,
-       items
-       |> Enum.sort_by(&(&1.updated_at || &1.published_at), {:desc, DateTime})
-       |> Enum.take(limit)}
-    end
-  end
-
   defp collect_thread_items(community, threads, limit, loader) do
     Enum.reduce_while(threads, {:ok, []}, fn thread, {:ok, acc} ->
       case loader.(community, thread, limit) do
@@ -178,7 +165,16 @@ defmodule GroupherServer.CMS.Press.Query do
 
   defp current_feed_items(community, thread, limit, hydrate) do
     with {:ok, articles} <- current_articles(community, thread, limit, hydrate) do
-      {:ok, Enum.map(articles, &Projection.feed_item(community, thread, &1))}
+      Enum.reduce_while(articles, {:ok, []}, fn article, {:ok, items} ->
+        case Projection.feed_item(community, thread, article) do
+          %{} = item -> {:cont, {:ok, [item | items]}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+      |> case do
+        {:ok, items} -> {:ok, Enum.reverse(items)}
+        {:error, _} = error -> error
+      end
     end
   end
 
