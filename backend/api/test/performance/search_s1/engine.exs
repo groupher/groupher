@@ -27,7 +27,8 @@ defmodule SearchS1.Engine do
   """
 
   import Ecto.Query
-  alias GroupherServer.Repo
+  alias GroupherServer.{Repo, Search}
+  alias Search.Model.Document
 
   @table "search_s1_documents"
 
@@ -81,6 +82,45 @@ defmodule SearchS1.Engine do
           resource_id: d.resource_id,
           binding_id: d.binding_id,
           revision: d.revision,
+          title: d.title,
+          body: d.body
+        }
+      )
+
+    fetch_ranked(base, text, after_key, size)
+  end
+
+  @doc "对隔离文档直接运行同一个 S1 排名查询，不做领域回读。"
+  def fetch_index(text, communities, size) do
+    base =
+      from(d in Document,
+        where: d.state == :active and d.community_ref in ^communities,
+        select: %{
+          type: d.type,
+          thread: d.thread,
+          resource_id: d.resource_ref,
+          binding_id: d.scope_ref,
+          revision: d.resource_revision,
+          title: coalesce(d.title, ""),
+          body: d.plain_text
+        }
+      )
+
+    fetch_ranked(base, normalize(text), nil, size)
+  end
+
+  defp fetch_ranked(base, text, after_key, size) do
+    base = from(d in subquery(base))
+    matched = Enum.reduce(String.split(text), base, &match_word/2)
+
+    ranked =
+      from(d in matched,
+        select: %{
+          type: d.type,
+          thread: d.thread,
+          resource_id: d.resource_id,
+          binding_id: d.binding_id,
+          revision: d.revision,
           score:
             fragment(
               "CASE WHEN ? = ? THEN 2 WHEN strpos(?, ?) > 0 THEN 1 ELSE 0 END",
@@ -91,8 +131,6 @@ defmodule SearchS1.Engine do
             )
         }
       )
-
-    ranked = Enum.reduce(String.split(text), base, &match_word/2)
 
     query =
       from(d in subquery(ranked),

@@ -16,10 +16,7 @@ defmodule GroupherServer.Search.Documents do
     with {:ok, rows} <- prepare(inputs) do
       Repo.transact_result(fn ->
         with {:ok, _} <- ready(),
-             {:ok, inserted} <- insert_missing(rows),
-             {:ok, current} <- locked(rows),
-             {:ok, changes, outcomes} <- classify(rows, current, inserted),
-             {:ok, _} <- replace(changes) do
+             {:ok, outcomes} <- write(rows) do
           {:ok, outcomes}
         end
       end)
@@ -27,6 +24,25 @@ defmodule GroupherServer.Search.Documents do
   end
 
   def persist(_), do: {:error, :invalid_batch}
+
+  @doc false
+  def restore_in_transaction(inputs) when length(inputs) in 1..@max_batch do
+    with true <- Repo.in_transaction?(),
+         %IndexState{state: :rebuilding} <- Repo.get(IndexState, "artiments"),
+         {:ok, rows} <- prepare(inputs),
+         {:ok, _} <- write(rows),
+         {:ok, current} <- locked(rows),
+         true <-
+           Enum.all?(
+             rows,
+             &(Document.compare(Map.fetch!(current, key(&1)), &1) == {:ok, :unchanged})
+           ) do
+      {:ok, Enum.count(rows, &(&1.state == :active))}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :rebuild_verification_failed}
+    end
+  end
 
   @doc "内部核对同一社区的有效键，按规范 UUID 和评论数值排序。"
   def active_keys(community, size) when is_binary(community) and size in 1..@max_batch do
@@ -76,9 +92,23 @@ defmodule GroupherServer.Search.Documents do
   defp key(row), do: {row.type, row.thread, row.resource_ref, row.scope_ref}
 
   defp ready do
-    case Repo.one(from(s in IndexState, where: s.index_name == "artiments", lock: "FOR SHARE")) do
+    case Repo.one(
+           from(s in IndexState,
+             where: s.index_name == "artiments",
+             lock: "FOR SHARE SKIP LOCKED"
+           )
+         ) do
       %IndexState{state: :ready} = state -> {:ok, state}
       _ -> {:error, :index_unavailable}
+    end
+  end
+
+  defp write(rows) do
+    with {:ok, inserted} <- insert_missing(rows),
+         {:ok, current} <- locked(rows),
+         {:ok, changes, outcomes} <- classify(rows, current, inserted),
+         {:ok, _} <- replace(changes) do
+      {:ok, outcomes}
     end
   end
 

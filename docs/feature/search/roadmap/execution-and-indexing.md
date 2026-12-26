@@ -110,9 +110,9 @@ S2.3 隔离验证新增 [CMS 修订存储](../../../../backend/api/priv/repo/mig
 
 评论从 `deleted` 进入 `destroy` 时，仅在当前修订为删除步骤的前提下推进一次 `deleted` 墓碑。同一操作可重放；销毁后不能用新操作重复推进或恢复可见。
 
-每次绑定开闭推进父文 scope_epoch。关闭时固化原父修订及关闭边界。[RevisionHistory](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_history.ex) 以原实例及关闭步骤校验终局，批量读取关闭前的评论修订。迁回分配新实例，晚到评论不能进入旧范围。无键、缺证、错绑、跨父和重复键整批拒绝。历史身份不授权当前读取。
+每次绑定开闭推进父文 scope_epoch。关闭时固化原父修订及关闭边界。[RevisionHistory](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_history.ex) 以原实例及关闭步骤校验终局，批量读取关闭前的评论修订。历史枚举要求内部索引用途及原实例授权，从原文章键续到关闭前的评论 ID，且不依赖现存的物理绑定。迁回分配新实例，晚到评论不能进入旧范围。无键、缺证、错绑、跨父和重复键整批拒绝。历史身份不授权当前读取。
 
-[RevisionProjection](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_projection.ex) 仅供已准入来源事务使用。先锁定当前绑定及请求范围涉及的社区生命周期，再按文章 ID、社区 ID 顺序锁定批次中的实际绑定配对，最后锁定父文章并重验绑定集与活动实例。调用 CMS.documents 后对照修订步骤及选版。确认时重取整批，旧内容或旧版本拒绝写入。已关闭范围只按历史凭据写终局。[隔离用例](../../../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)显式组合来源接口，验证重建拒写、原事务回滚及旧实例保护。现役刷新保留，正式接线、规则域和社区模块变化、历史枚举、领取重验及后台批次仍待 E5、E6 联验。
+[RevisionProjection](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_projection.ex) 仅供已准入来源事务使用。先锁定当前绑定及请求范围涉及的社区生命周期，再按文章 ID、社区 ID 顺序锁定批次中的实际绑定配对，最后锁定父文章并重验绑定集与活动实例。调用 CMS.documents 后对照修订步骤及选版。确认时重取整批，旧内容或旧版本拒绝写入。已关闭范围只按历史凭据写终局。[隔离用例](../../../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)显式组合来源接口，验证重建拒写、原事务回滚及旧实例保护。现役刷新保留，正式接线、规则域和社区模块变化、领取重验及后台批次仍待 E5、E6 联验。
 
 单键增量任务携带键与修订，按权威来源生成当前内容或明确删除。失败不能推断为删除。写入原子比较修订，重复幂等，旧写不得覆盖新内容或复活删除项。只重试未确认项。
 
@@ -132,7 +132,7 @@ S4.1 暂停消费，在 T1 后、T2 前以已失去访问权的读者执行 run 
 
 ## 停机重建
 
-拟议命令 `mix search.rebuild`。应用和后台写入停止，来源固定。保留权威删除修订和拒旧凭据，仅清空派生检索内容，按稳定键调用 CMS.scan_keys 分批枚举，CMS.documents 批量投影，写入后核对有效键、绑定、版本和缺失或多余项。失败返回错误，修正后从头执行。旧任务重新读取权威状态，不能直接写入历史正文。只有核验成功才更新持久化的 rebuild_id，失败不更新。该值仅用于[索引游标校验](query-contract.md#分页与排序)。
+[停机命令](../README.md#postgresql-索引停机重建)为 `mix search.rebuild --offline`。应用和后台写入停止，来源固定。重建独占 `search.index_state` 中的 Artiments 状态，普通索引访问和重建互斥；锁冲突返回 `index_unavailable`，避免持有 CMS 来源锁等待索引锁。一个事务内只清除活动文档，保留撤回、终局和 CMS 权威修订。按逻辑实例 ID 续取范围；活动实例经 `CMS.scan_keys` 和 `CMS.documents` 的实现枚举和重取公开选版，关闭实例按原实例的关闭 epoch 枚举历史键。每批回读核对键、绑定、版本及内容，最后核对活动总数。失败回滚全部文档改动，修正后从头执行。旧任务重新读取权威状态。只有核验成功才更新持久化的 `rebuild_id`，该值为[索引游标校验](query-contract.md#分页与排序)准备。
 
 ```text
 publish -> edit -> unbind -> block -> unpublish -> republish -> unblock

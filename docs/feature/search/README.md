@@ -37,3 +37,11 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 ## 源数据容量
 
 运行 `mix search_artiments.capacity` 查看 Article 和 Comment 的记录数与正文大小。Comment 的总数覆盖全部评论。可搜索评论统计只纳入拥有正文且生命周期为 `visible` 的行，并排除未解除的全局审核限制和 Doc 任一当前绑定社区的审核限制。Article 正文大小按公开纯文本的字节计算，Comment 正文大小按原始 JSON 的字节计算。[查询实现](../../../backend/api/lib/groupher_server/cms/search_artiments/capacity.ex) · [回归用例](../../../backend/api/test/groupher_server/cms/comments/review_blocks_test.exs)
+
+## PostgreSQL 索引停机重建
+
+`mix search.rebuild --offline` 重建隔离的 PostgreSQL `search.documents`。执行前停止目标库上的 CMS 应用写入和后台任务，并确认绑定实例和权威修订已完整写入。命令从 `backend/api` 运行，只启动数据库连接；`--offline` 是执行者对停写的确认。现役 Algolia 入口仍按上节运行。
+
+[重建事务](../../../backend/api/lib/groupher_server/search/rebuild.ex) 独占索引状态，清除活动文档，沿 [CMS 来源](../../../backend/api/lib/groupher_server/cms/search_artiments/rebuild_source.ex) 分批枚举、重投并验证。保留撤回和终局行以及 CMS 权威修订。只有核验成功才提交新的 `rebuild_id`。失败后修正来源或等待持锁的增量事务结束，再从头执行同一命令；失败不会提交部分内容或更换标识。
+
+按[停机重建对照](roadmap/execution-and-indexing.md#停机重建)复验独立夹具、增量与重建结果。当前仍需 S2.3 在正式来源事务完成接线与验收后，才能对正式索引执行全量重建。

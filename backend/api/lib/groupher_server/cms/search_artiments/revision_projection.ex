@@ -24,9 +24,15 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
 
   @doc "只接受已关闭实例的完整历史键。"
   def persist_closed_in_transaction(keys) do
-    with {:ok, evidence} <- RevisionHistory.history_in_transaction(keys) do
-      rows = Enum.map(evidence, &document(&1, %{state: :deleted}))
+    with {:ok, rows} <- closed_in_transaction(keys) do
       Search.persist_documents(rows)
+    end
+  end
+
+  @doc "从已关闭实例的历史凭据重建无正文的终局行。"
+  def closed_in_transaction(keys) do
+    with {:ok, evidence} <- RevisionHistory.history_in_transaction(keys) do
+      {:ok, Enum.map(evidence, &document(&1, %{state: :deleted}))}
     end
   end
 
