@@ -16,6 +16,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   alias CMS.Model.{
     Article,
     ArticleBinding,
+    ArticleEvent,
     ArticleLifecycle,
     ArticlePublic,
     ArticleStats,
@@ -56,6 +57,9 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   @common [:type, :thread, :state]
   @article @common ++ [:title, :tag, :upvotes]
   @comment @common ++ [:inserted_at]
+
+  @doc "只开放已可同键复核的权威 Post 条件。"
+  def direct_match_fields, do: Map.take(@fields, @common ++ [:title, :tag])
 
   @doc "结构检索独立于索引接管。"
   def specification, do: @specification
@@ -115,6 +119,72 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   end
 
   def confirm_search_articles(_, _, _), do: {:error, :capability_unavailable}
+
+  @doc "在一个 SQL 快照内确认 Post 的原绑定、权限和实际匹配输入。"
+  def match_post_conditions(
+        %{article_id: id, scope_ref: scope, community_ref: community, snapshot_id: wanted},
+        conditions,
+        %Search.Ctx{
+          entry: :match,
+          purpose: :subscription_match,
+          actor: actor,
+          communities: [community]
+        } = ctx
+      )
+      when is_integer(actor) and actor > 0 do
+    tags =
+      from(link in ArticleBindingTag,
+        join: tag in CommunityTag,
+        on: tag.id == link.tag_id,
+        where: link.article_binding_id == parent_as(:article_binding).id,
+        select: fragment("jsonb_agg(jsonb_build_array(?, ?))", tag.id, tag.slug)
+      )
+
+    previous =
+      from(e in ArticleEvent,
+        where:
+          e.article_id == ^id and e.after_snapshot_id == ^wanted and e.type in [:create, :publish],
+        select: 1
+      )
+
+    with {:ok, base, spec} <- article_source(:post, [community], nil, nil, reader(actor)),
+         query =
+           from([article: a, instance: i, lifecycle: l, dashboard: d] in instance_source(base),
+             where: a.id == ^id and i.id == ^scope,
+             select_merge: %{
+               enable: d.enable,
+               state: l.state,
+               lifecycle_version: l.version,
+               tags: subquery(tags),
+               previously_public: exists(subquery(previous))
+             }
+           ),
+         {:ok, query} <-
+           Search.project_conditions(
+             query,
+             conditions,
+             Map.take(spec.fields, Map.keys(direct_match_fields())),
+             ctx
+           ) do
+      case Repo.one(query) do
+        nil -> {:ok, :inaccessible}
+        row -> match_visible_post(row, conditions)
+      end
+    end
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :source_unavailable}
+  end
+
+  def match_post_conditions(_, _, _), do: {:error, :capability_unavailable}
+
+  defp match_visible_post(row, conditions) do
+    if match?({:ok, _}, Enable.thread?(%{dashboard: %{enable: row.enable}}, :post)) do
+      facts = Map.take(row, [:snapshot_id, :state, :lifecycle_version, :tags, :previously_public])
+      {:ok, {facts, Map.take(row, Enum.map(conditions, &elem(&1, 0)))}}
+    else
+      {:ok, :inaccessible}
+    end
+  end
 
   defp confirm_articles(thread, refs, filter, ctx, candidates) do
     revisions =
@@ -190,16 +260,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
 
     base =
       if matches do
-        from([article_binding: b, article: a, community: c] in base,
-          join: i in BindingInstance,
-          as: :instance,
-          on:
-            i.physical_binding_id == b.id and i.article_id == a.id and
-              i.community_id == b.community_id and is_nil(i.closed_at),
-          left_join: d in assoc(c, :dashboard),
-          as: :dashboard,
-          where: ^matches
-        )
+        where(instance_source(base), ^matches)
       else
         base
       end
@@ -213,6 +274,18 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
       {:ok, base,
        Map.merge(@specification, %{schema: Article, binding: :article_binding, fields: fields})}
     end
+  end
+
+  defp instance_source(base) do
+    from([article_binding: b, article: a, community: c] in base,
+      join: i in BindingInstance,
+      as: :instance,
+      on:
+        i.physical_binding_id == b.id and i.article_id == a.id and
+          i.community_id == b.community_id and i.community_ref == c.ref and is_nil(i.closed_at),
+      left_join: d in assoc(c, :dashboard),
+      as: :dashboard
+    )
   end
 
   defp source(:article, thread, refs, filter), do: article_source(thread, refs, filter, nil, nil)

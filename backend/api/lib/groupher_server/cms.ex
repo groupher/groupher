@@ -29,6 +29,13 @@ defmodule GroupherServer.CMS do
   defdelegate confirm_search_articles(query, ctx, candidates),
     to: __MODULE__.SearchArtiments.Structured
 
+  @doc "声明当前已验证的 Post 直接匹配字段。"
+  defdelegate direct_match_fields(), to: __MODULE__.SearchArtiments.Structured
+
+  @doc "在同一公开 Post 绑定上核对条件和实际输入。"
+  defdelegate match_post_conditions(resource, conditions, ctx),
+    to: __MODULE__.SearchArtiments.Structured
+
   @doc false
   defdelegate search_rebuild_scopes(after_id, size), to: __MODULE__.SearchArtiments.RebuildSource
 
