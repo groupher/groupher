@@ -1,0 +1,101 @@
+defmodule GroupherServer.EventHub.Progress do
+  @moduledoc """
+  合并目标的请求、领取快照和覆盖确认。
+
+      原子递增 requested -> 领取 captured_requested -> 确认 applied
+  """
+
+  import Ecto.Query
+
+  alias GroupherServer.{EventHub, Repo}
+  alias EventHub.{Lease, Model}
+
+  @doc "来源锁内为同一目标新增一代，不重置既有失败、租约和退避。"
+  def request(listener_key, target_key, now) do
+    row = %{
+      id: Ecto.UUID.generate(),
+      listener_key: listener_key,
+      target_key: target_key,
+      requested: 1,
+      oldest_pending_at: now,
+      available_at: now,
+      inserted_at: now,
+      updated_at: now
+    }
+
+    update =
+      from(p in Model.Progress,
+        update: [
+          inc: [requested: 1],
+          set: [
+            oldest_pending_at:
+              fragment("coalesce(?, EXCLUDED.oldest_pending_at)", p.oldest_pending_at),
+            updated_at: ^now
+          ]
+        ]
+      )
+
+    case Repo.insert_all(Model.Progress, [row],
+           conflict_target: [:listener_key, :target_key],
+           on_conflict: update,
+           returning: [:requested]
+         ) do
+      {1, [%{requested: requested}]} ->
+        {:ok, %{"target" => target_key, "requested" => requested}}
+
+      _ ->
+        {:error, :incomplete_registration}
+    end
+  end
+
+  @doc "领取时以数据库当前请求代次为确认上限。"
+  def claim(id) do
+    query =
+      from(p in Model.Progress,
+        where: p.requested > p.applied,
+        update: [set: [captured_requested: p.requested]]
+      )
+
+    Lease.claim(query, id)
+  end
+
+  @doc "只确认领取快照内的进度。未追平时保留最早等待。"
+  def confirm(id, generation, covered)
+      when is_integer(covered) and covered in 1..9_223_372_036_854_775_807 do
+    query =
+      from(p in Model.Progress,
+        where:
+          p.applied < ^covered and p.captured_requested >= ^covered and p.requested >= ^covered,
+        update: [
+          set: [
+            oldest_pending_at:
+              fragment(
+                "CASE WHEN ? = ? THEN NULL ELSE ? END",
+                p.requested,
+                ^covered,
+                p.oldest_pending_at
+              ),
+            last_applied_at: fragment("date_trunc('second', clock_timestamp())")
+          ]
+        ]
+      )
+
+    Lease.finish(query, id, generation,
+      set: [
+        status: :pending,
+        applied: covered,
+        captured_requested: nil,
+        attempts: 0,
+        last_error_code: nil
+      ]
+    )
+  end
+
+  def confirm(_, _, _), do: {:error, :invalid_coverage}
+
+  @doc "保留目标欠账和首次等待，让过期领取无法覆盖新结果。"
+  def fail(id, generation, reason, delay) do
+    query = from(p in Model.Progress, update: [set: [captured_requested: nil]])
+    Lease.fail(query, id, generation, reason, delay)
+  end
+end

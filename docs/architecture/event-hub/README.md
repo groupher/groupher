@@ -41,7 +41,15 @@ mix test test/groupher_server/event_hub_test.exs
 
 领域在 Repo.transact_result 的事实事务中调用 `EventHub.persist(registry, type, version, payload, meta)`，传递原操作 UUID 和 UTC 秒精度的原发生时间。调用方必须传播错误。重复登记返回首次事实，关键字段、版本或原发生时间冲突时回滚。待派发意图随事件同一行保存。
 
-[合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源接入、WorkItem 与 Progress 另行实施。
+[合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源另行接入。
+
+## 工作和目标进度
+
+[交接入口](../../../backend/api/lib/groupher_server/event_hub/handoff.ex)在单事件事务内校验发布时的预期路由，写入独立工作和目标请求，再保存实际去向。已确认来源重放只读取首次交接凭据。缺失监听器和未知合同隔离，明确登记无监听用途时可记录零去向。
+
+[WorkItems](../../../backend/api/lib/groupher_server/event_hub/work_items.ex)按监听键、事件及子项区分固定工作、已知目标和动态范围。[Progress](../../../backend/api/lib/groupher_server/event_hub/progress.ex)按监听键与规范目标合并请求，领取时捕获确认上限。确认和失败先取得行锁，再校验数据库时钟和领取代次。部分推进保留最早等待，追平才清空。
+
+[E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。当前只提供夹具交接及单项领取，批量调度和领域执行在 E3 验证。
 
 ## 盘点与放行
 
