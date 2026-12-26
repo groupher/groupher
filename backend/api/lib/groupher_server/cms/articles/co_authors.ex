@@ -51,9 +51,16 @@ defmodule GroupherServer.CMS.Articles.CoAuthors do
 
   @doc "核对共同作者请求事件与原文章的归属。"
   def request_scope(request_id, article_id) when is_binary(article_id) do
-    case Query.load_request(request_id) do
-      {:ok, %{article_id: ^article_id}} -> {:ok, :shared}
-      _ -> {:error, :invalid_article_co_author_request}
+    case {Ecto.UUID.cast(request_id), Ecto.UUID.cast(article_id)} do
+      {{:ok, ^request_id}, {:ok, ^article_id}} ->
+        if Query.request_source?(request_id, article_id) do
+          {:ok, :shared}
+        else
+          {:error, :invalid_article_co_author_request}
+        end
+
+      _ ->
+        {:error, :invalid_article_co_author_request}
     end
   end
 

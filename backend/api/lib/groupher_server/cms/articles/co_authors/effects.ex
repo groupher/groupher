@@ -121,6 +121,31 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
     end
   end
 
+  @doc "批量撤销 Docs 请求引用；先由调用方取得站点和文章准入。"
+  def docs_visibility_changed([], _community_id), do: {:ok, :unchanged}
+
+  def docs_visibility_changed(article_ids, community_id) do
+    recipients =
+      Repo.all(
+        from(request in ArticleCoAuthorRequest,
+          join: article in Article,
+          on: article.id == request.article_id,
+          join: owner in Author,
+          on: owner.id == article.author_id,
+          where: request.article_id in ^article_ids,
+          distinct: true,
+          select: {request.subject_user_id, owner.user_id, request.type, request.status}
+        )
+      )
+      |> Enum.flat_map(fn
+        {subject, _, :invite, :pending} -> [subject]
+        {_, owner, :apply, :pending} -> [owner]
+        {subject, owner, _, _} -> [subject, owner]
+      end)
+
+    lock_and_invalidate(recipients, [community_id])
+  end
+
   @doc "移除社区审核权限时，仅使持锁成员在该社区有审核限制的共同作者请求失效。"
   def community_reviewer_removed(%CommunityAdmin{} = member) do
     review_read = GateAction.review_read()

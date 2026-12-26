@@ -118,6 +118,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
            BindingInstances.verify_community_bindings_in_transaction(community.id, restored_ids),
          {:ok, :pass} <- authorize_survivors(community, affected, actor),
          {:ok, :pass} <- restore_lifecycles(community, docs),
+         {:ok, _} <-
+           CMS.Articles.CoAuthors.Effects.docs_visibility_changed(restored_ids, community.id),
          {:ok, :pass} <- save_workspace(community, rows, draft, target_draft),
          {:ok, queue} <-
            Queue.advance(

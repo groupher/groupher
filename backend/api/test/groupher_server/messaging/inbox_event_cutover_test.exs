@@ -11,13 +11,16 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
   alias Accounts.Model.UserFollower
   alias CMS.Articles.CoAuthors.Commands.CreateRequest
   alias CMS.Articles.CoAuthors.Query, as: CoAuthorQuery
+  alias CMS.DocTree.Commands.{DeleteWorkspaceNode, PurgeWorkspaceTrash, ReleaseQueue}
+  alias CMS.DocTree.Publish.Queue
 
   alias CMS.Model.{
     Article,
     ArticleCoAuthorRequest,
     ArticlePublic,
     ArticleSnapshot,
-    CommunityAdmin
+    CommunityAdmin,
+    DocsTreeNode
   }
 
   alias CMS.Outbox.Event
@@ -916,6 +919,158 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:error, :unavailable} = confirm.()
     Sandbox.unboxed_run(Repo, fn -> restore_community(community) end)
     assert {:error, :unavailable} = confirm.()
+  end
+
+  test "Doc 工作区回收及永久清除撤销请求；回滚保留原授权" do
+    {community, doc, _, owner} = mock_article(:doc)
+    article = Repo.get!(Article, doc.id)
+    {:ok, subject} = db_insert(:user)
+    deliver_request(invite(article, owner, subject))
+    node = Repo.get_by!(DocsTreeNode, community_id: community.id, stage: :draft, doc_id: doc.id)
+    authorize = NotificationAccess.scoped_authorizer(subject.id)
+    assert {:ok, %{entries: [%{read_ref: reference}]}} = scoped_scan(subject, nil, 10, 500)
+    assert is_binary(reference)
+
+    delete = fn ->
+      {:ok, queue} = Queue.read(community)
+
+      DeleteWorkspaceNode.execute(
+        community,
+        queue.tree_lock_version,
+        queue.queue_revision,
+        node.node_id,
+        nil,
+        owner,
+        Ecto.UUID.generate()
+      )
+    end
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = delete.()
+
+               assert {:error, :unavailable} =
+                        NotificationRead.confirm(subject.id, reference, authorize)
+
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert {:ok, 1} = NotificationRead.confirm(subject.id, reference, authorize)
+    {:ok, other} = db_insert(:user)
+    late = invite(article, owner, other)
+    {result, sql} = SqlCapture.capture("doc-trash", "coauthor-visibility", delete)
+    assert {:ok, deleted} = result
+    assert_trash_access_sql(sql, 2)
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
+
+    {:ok, queue} = Queue.read(community)
+
+    assert {:ok, _} =
+             ReleaseQueue.execute(community, queue.queue_revision, owner, Ecto.UUID.generate())
+
+    purge = fn ->
+      {:ok, queue} = Queue.read(community)
+
+      PurgeWorkspaceTrash.execute(
+        community,
+        queue.queue_revision,
+        deleted.trash_action_id,
+        owner,
+        Ecto.UUID.generate()
+      )
+    end
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = purge.()
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert {:ok, :shared} = CMS.article_co_author_request_scope(late.id, article.id)
+    {result, sql} = SqlCapture.capture("doc-purge", "coauthor-visibility", purge)
+    assert {:ok, _} = result
+    assert_trash_access_sql(sql, 2)
+    assert Repo.get(Article, article.id)
+    assert_late_request_rejected(late)
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
+    assert {:ok, %{entries: []}} = scoped_scan(subject, nil, 10, 500)
+  end
+
+  test "普通文章永久删除后，混合扫描保留关注，迟到请求不能入箱" do
+    {community, post, _, owner} = mock_article(:post)
+    article = Repo.get!(Article, post.id)
+    {:ok, subject} = db_insert(:user)
+    request = invite(article, owner, subject)
+    deliver_request(request)
+    {:ok, other} = db_insert(:user)
+    late = invite(article, owner, other)
+    assert {:ok, _} = Accounts.follow_user(owner, subject)
+    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: owner.id)
+    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn ->
+               Delivery.handle(follow, %{item_key: Delivery.target_key(subject.id)})
+             end)
+
+    assert {:ok, %{entries: before}} = scoped_scan(subject, nil, 10, 500)
+    assert length(before) == 2
+    assert {:ok, records} = NotificationStore.page(subject.id, 10)
+    request_id = request_notice_id(subject, community, post)
+    %{id: request_message} = Enum.find(records, &(&1.notice_id == request_id))
+    old = Enum.find(before, &(&1.id == request_message)).read_ref
+    authorize = NotificationAccess.scoped_authorizer(subject.id)
+    operation = Ecto.UUID.generate()
+    assert {:ok, 2} = NotificationRead.all(subject.id, "notification", operation, authorize)
+    assert {:ok, item} = CMS.Articles.trash(post, owner, community: community)
+
+    purge = fn ->
+      CMS.Articles.permanently_delete_trashed(item.hash_id, owner, community: community)
+    end
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = purge.()
+               refute Repo.get(Article, article.id)
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert Repo.get(ArticleCoAuthorRequest, late.id)
+    {result, sql} = SqlCapture.capture("article-purge", "coauthor-visibility", purge)
+    assert {:ok, %{done: true}} = result
+    assert_trash_access_sql(sql, 2)
+    refute Repo.get(Article, article.id)
+    assert_late_request_rejected(late)
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, old, authorize)
+    assert {:ok, 2} = NotificationRead.all(subject.id, "notification", operation, authorize)
+
+    assert {:ok, %{entries: [%{id: id, read_ref: reference}]}} =
+             scoped_scan(subject, nil, 10, 500)
+
+    refute id == request_message
+    assert {:ok, 0} = NotificationRead.confirm(subject.id, reference, authorize)
+
+    assert {:ok, [:created]} =
+             NotificationStore.create_batch([
+               %{
+                 recipient_id: subject.id,
+                 actor_id: owner.id,
+                 occurred_at: DateTime.utc_now(),
+                 scope: {:shared, 0},
+                 proof: :confirmed,
+                 source: {:upvote, "1", :article, Ecto.UUID.generate()}
+               }
+             ])
+
+    assert {:error, :unavailable} = scoped_scan(subject, nil, 10, 500)
+
+    assert {:error, :unavailable} =
+             NotificationRead.all(subject.id, "notification", Ecto.UUID.generate(), authorize)
+  end
+
+  defp assert_late_request_rejected(request) do
+    event = Repo.get_by!(Event, resource_id: request.id, event: "article.co_author_request")
+    assert {:error, :invalid_snapshot} = Messaging.notify(:article_co_author_request, event)
   end
 
   defp scoped_scan(subject, cursor, size, batch) do

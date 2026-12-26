@@ -243,6 +243,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
            ),
          {:ok, lifecycle} <- Lifecycle.lock(canonical),
          {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, :destroy),
+         {:ok, _} <- CoAuthorEffects.article_visibility_changed(canonical, [item.community_id]),
          {:ok, :terminated} <- CMS.Interactions.terminate("article", [canonical.id]),
          {:ok, :terminated} <- CMS.Interactions.terminate("comment", comment_ids),
          {:ok, :pass} <-

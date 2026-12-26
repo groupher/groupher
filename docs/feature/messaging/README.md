@@ -49,7 +49,9 @@ GraphQL mailbox
 
 [扫描证明](../../../backend/api/lib/groupher_server/messaging/notification_authority.ex)随批次累积已核验的依赖，最多 128 个社区。续查与批量标读对照原扫描的证明；单条引用只携带该事实自己的证明。缺失证据、未知来源、超预算均拒绝推进。版本不一致会终止旧扫描；已提交部分标读以 `PARTIAL` 和原计数重放。尚未被扫描核验的成员由后续批次按当前授权评估。社区锁依 ID 排序，以 `FOR SHARE SKIP LOCKED` 核对；争用不等待，返回可重试的不可用，不生成撤权终态。社区写入不逐账号扇出。[迁移演练](../../migrations/evidence/messaging-inbox-community-versions.md)覆盖隔离 schema；公开入口仍未接入这套证明。
 
-普通全局权限 `community.application.review` 和社区凭据授权的撤销不影响这条用户请求准入；受审核限制的公开分支仍可能依赖 `review.platform.read` 和 `review.read`。独立 Passport 授权编辑、审核限制变化、Doc 回收和永久删除尚待联验。Root 能通过管理 Gate，但现有 Seed 临时 Root 在持有账号锁的事务内恢复原值。归档保留当前公开和共同作者管理资格。
+共同作者请求仍只支持现有 Gate 配置中的 Post、Blog、Changelog 和 Doc。Doc 工作区回收由 Docs 命令处理：按受影响文章批量推进请求收件人的修订，扫描排除 Trash 中的 Doc；恢复时再次推进修订。已发布 Doc 的公开页面仍由 Queue Release 撤下。Docs 永久清除移除所在站点的绑定并保留文章历史身份；普通文章永久删除在原 Gate 事务内先撤销引用，再按外键顺序清除该文章的共同作者事件、请求和成员。永久删除后，迟到事件不能再以已失效的请求来源投影；原收件箱事实在隔离扫描中被排除，混合批次里的关注仍按原关系核验。
+
+普通全局权限 `community.application.review` 和社区凭据授权的撤销不影响这条用户请求准入；受审核限制的公开分支仍可能依赖 `review.platform.read` 和 `review.read`。独立 Passport 授权编辑、审核限制的施加及解除还没有统一推进收件箱修订，撤权后恢复可能重新接受旧引用。候选授权未接入 `ViewerInbox`。Root 能通过管理 Gate，但现有 Seed 临时 Root 在持有账号锁的事务内恢复原值。归档保留当前公开和共同作者管理资格。
 
 在统一收件箱候选中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间或合法文章分类时拒绝认领。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
 

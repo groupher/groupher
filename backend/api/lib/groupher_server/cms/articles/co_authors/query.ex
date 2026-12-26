@@ -17,7 +17,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
     ArticleCoAuthor,
     ArticleCoAuthorRequest,
     Author,
-    CommunityLifecycle
+    CommunityLifecycle,
+    DocsTrashedArticle
   }
 
   alias Helper.ORM
@@ -259,9 +260,10 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
     with true <- Repo.in_transaction?() and length(ids) == length(candidates),
          rows <- request_rows(ids),
          true <-
-           Enum.all?(rows, fn {_, article, _} -> article.thread in [:post, :blog, :changelog] end),
+           Enum.all?(rows, fn {_, article, _} ->
+             article.thread in [:post, :blog, :changelog, :doc]
+           end),
          articles = Map.new(rows, fn {request, article, _} -> {request.id, article.id} end),
-         true <- map_size(articles) == length(Enum.uniq(ids)),
          {:ok, dependencies} <- request_community_versions(Enum.uniq(Map.values(articles))),
          versions = Map.new(dependencies, fn {_, community, version} -> {community, version} end),
          {:ok, :current} <- verify_community_versions(versions) do
@@ -273,7 +275,14 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
       expected =
         MapSet.new(candidates, fn {id, revision, event} -> {id, articles[id], revision, event} end)
 
-      visible = visible_occurrences(rows, expected, actor)
+      trashed = trashed_docs(rows)
+
+      active_rows =
+        Enum.reject(rows, fn {_, article, _} ->
+          not Map.has_key?(per_article, article.id) or MapSet.member?(trashed, article.id)
+        end)
+
+      visible = visible_occurrences(active_rows, expected, actor)
 
       {:ok,
        Map.new(expected, fn {id, article, revision, event} = occurrence ->
@@ -282,6 +291,33 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
        end)}
     else
       _ -> {:error, :unavailable}
+    end
+  end
+
+  @doc "区分有效请求身份和已永久清除绑定的 Doc。"
+  def request_source?(request_id, article_id) do
+    Repo.exists?(
+      from(request in ArticleCoAuthorRequest,
+        join: article in Article,
+        on: article.id == request.article_id,
+        join: binding in ArticleBinding,
+        on: binding.article_id == article.id,
+        where:
+          request.id == ^request_id and article.id == ^article_id and
+            article.thread in [:post, :blog, :changelog, :doc]
+      )
+    )
+  end
+
+  defp trashed_docs(rows) do
+    case for({_, %{thread: :doc, id: id}, _} <- rows, do: id) |> Enum.uniq() do
+      [] ->
+        MapSet.new()
+
+      ids ->
+        from(doc in DocsTrashedArticle, where: doc.article_id in ^ids, select: doc.article_id)
+        |> Repo.all()
+        |> MapSet.new()
     end
   end
 

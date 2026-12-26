@@ -61,6 +61,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
          {:ok, removed_queue, advanced?} <-
            remove_copies(community, queue, queue_revision, plan, proof, operation_ref),
          {:ok, action} <- trash(community, plan, actor),
+         {:ok, _} <-
+           CMS.Articles.CoAuthors.Effects.docs_visibility_changed(plan.doc_ids, community.id),
          {:ok, :pass} <- delete_workspace(community, plan),
          {:ok, queue} <-
            Queue.advance(
