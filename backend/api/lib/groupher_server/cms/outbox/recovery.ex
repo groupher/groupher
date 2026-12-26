@@ -131,6 +131,11 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     CMS.Review.Requests.validate_recovery_event(event)
   end
 
+  defp validate_effect(%Event{event: "press.config_invalidation", last_error_code: code}, _, _)
+       when code in ["press_outcome_unknown", "press_target_changed"] do
+    {:error, :press_recovery_frozen}
+  end
+
   defp validate_effect(_event, _operation_ref, _initiator), do: {:ok, :pass}
 
   defp validate_recovery_owner(target, _event, operation_ref, %{
