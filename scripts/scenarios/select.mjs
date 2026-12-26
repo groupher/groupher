@@ -11,6 +11,8 @@ const compare = (a, b) => a.localeCompare(b, 'en')
 const globalPaths = [
   'scripts',
   'scenarios/schema',
+  'scenarios/support',
+  'scenarios/system',
   'scenarios/sql-samples.json',
   'scenarios/browser-steps.json',
   'scenarios/.bun-version',
@@ -87,8 +89,9 @@ const under = (file, paths) => paths.some((prefix) => beneath(file, prefix))
 
 function defaults(entry, file) {
   const known = domains[entry.registry]
-  if (!known) throw new Error(`无默认触发范围 ${entry.registry}，请维护领域映射`)
-  const domain = known.some(
+  if (!known && !entry.requirements?.length)
+    throw new Error(`无默认触发范围 ${entry.registry}，请维护领域映射`)
+  const domain = known?.some(
     (path) => beneath(file, path) || file.startsWith(path + '.') || file.startsWith(path + 'Page.'),
   )
   if (domain) return '领域默认范围'
@@ -132,6 +135,7 @@ export function makePlan({
 
   const selected = {}
   const scenarios = {}
+  const systemGaps = []
   for (const entry of entries) {
     if (ids.length && !ids.includes(entry.id)) continue
     for (const [check, config] of Object.entries(entry.checks)) {
@@ -216,6 +220,25 @@ export function makePlan({
     }
   }
 
+  // 缺口只属于直接选中的目标，后续共享引用只扩展已有执行键的证据归属。
+  if (!checks.length || checks.includes('system')) {
+    for (const entry of entries) {
+      if (!entry.requirements?.length) continue
+      const selectedOwner = scenarios[entry.id]?.system
+      if (!selectedOwner && ids.length && !ids.includes(entry.id)) continue
+      const affected = files.some(
+        (file) =>
+          file === `scenarios/registry/${entry.registry}` ||
+          under(file, globalPaths) ||
+          under(file, entry.triggers ?? []) ||
+          defaults(entry, file),
+      )
+      if (!selectedOwner && !full && !ids.includes(entry.id) && !affected) continue
+      for (const item of entry.requirements) {
+        if (!item.steps.length) systemGaps.push({ id: entry.id, name: item.name })
+      }
+    }
+  }
   // Run a shared unit once, and credit every registry owner of the selected unit.
   for (const entry of entries) {
     for (const [check, config] of Object.entries(entry.checks)) {
@@ -230,7 +253,14 @@ export function makePlan({
     }
   }
 
-  const payload = { version: 1, ...identity, files: files.toSorted(compare), scenarios, selected }
+  const payload = {
+    version: 1,
+    ...identity,
+    files: files.toSorted(compare),
+    scenarios,
+    selected,
+    ...(systemGaps.length ? { systemGaps } : {}),
+  }
   return { ...payload, id: digest(payload) }
 }
 
@@ -309,7 +339,7 @@ export function createPlan({ base, head, files, ids, checks, full, scheduled }) 
       revision,
       registry: digest(entries),
       selector: digest(
-        ['select.mjs', 'validate.mjs', 'registry.mjs'].map((file) =>
+        ['select.mjs', 'validate.mjs', 'registry.mjs', 'system.mjs'].map((file) =>
           digest(readFileSync(new URL(file, import.meta.url))),
         ),
       ),

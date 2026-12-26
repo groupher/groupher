@@ -79,7 +79,9 @@ export function inventory(tests, entries) {
     if (
       !valid(id) ||
       !Array.isArray(refs) ||
-      (!refs.length && !Object.keys(entry?.checks ?? {}).some((check) => check !== 'e2e'))
+      (!refs.length &&
+        !entry?.requirements?.length &&
+        !Object.keys(entry?.checks ?? {}).some((check) => check !== 'e2e'))
     ) {
       errors.push(`无效场景或缺少 E2E 引用 ${JSON.stringify(entry)}`)
       continue

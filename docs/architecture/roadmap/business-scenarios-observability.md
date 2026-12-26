@@ -30,7 +30,7 @@
 
 步骤通过计划关联到检查及执行键，引用不唯一时拒绝计划。没有步骤报告的原生用例只证明其明确登记的整体结果。优先级、参与领域和路径沿用已有信息，按选择需要补充。BS1 先验证这一条链路，不先建立通用规则引擎。
 
-示例只展示目标形状，不替换现有 post.edit 登记。当前 Registry 要求 checks 至少一项。Report 的 check 枚举含 e2e、sql、bundle、load，Registry 另含 ssr。BS0 记录 SSR 原生产物与汇总缺口，BS1 只补 system 必需的发现、校验、选择和展示。SSR 单独接入，不阻塞第一条系统链路。不得从 E2E 通过推断 SSR 或 System 通过。
+[BS1 合同](../../../scenarios/README.md#system-登记和核销)允许零用例要求，按执行键单独核销分片。现有 post.edit 保留 SQL 引用，三项 System 要求均为空步骤。SSR 共用 Playwright 原生产物，独立报告类型待接入。不得从 E2E 通过推断 SSR 或 System 通过。
 
 ## 按交付范围读取结果
 

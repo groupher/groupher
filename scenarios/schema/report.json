@@ -21,12 +21,60 @@
     "samples",
     "artifact"
   ],
+  "if": { "properties": { "check": { "const": "system" } } },
+  "then": {
+    "required": ["shard", "revision"],
+    "properties": {
+      "samples": {
+        "maxItems": 1,
+        "items": {
+          "required": ["steps"],
+          "properties": {
+            "status": { "enum": ["passed", "failed"] },
+            "failure": {
+              "type": "object",
+              "required": ["type"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "assertion",
+                    "error",
+                    "invalid_step",
+                    "incomplete",
+                    "interrupted",
+                    "timeout"
+                  ]
+                },
+                "step": { "type": "string" }
+              }
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["step", "status"],
+                "additionalProperties": false,
+                "properties": {
+                  "step": { "type": "string" },
+                  "status": { "enum": ["passed", "failed"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "properties": {
+    "shard": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
+    "revision": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
     "version": { "const": 1 },
     "plan": { "$ref": "#/$defs/hash" },
     "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
     "side": { "enum": ["baseline", "candidate"] },
-    "check": { "enum": ["e2e", "sql", "bundle", "load"] },
+    "check": { "enum": ["system", "e2e", "sql", "bundle", "load"] },
     "workflow": { "type": "string" },
     "job": { "type": "string" },
     "run": { "type": "string" },

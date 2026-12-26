@@ -9,6 +9,12 @@
   },
   {
     "id": "post.edit",
+    "triggers": ["backend/api/lib/groupher_server/messaging"],
+    "requirements": [
+      { "name": "新增提及", "required": ["system"], "steps": [] },
+      { "name": "移除后回落", "required": ["system"], "steps": [] },
+      { "name": "撤权", "required": ["system"], "steps": [] }
+    ],
     "checks": {
       "sql": {
         "cases": ["unpublished-revision"]
