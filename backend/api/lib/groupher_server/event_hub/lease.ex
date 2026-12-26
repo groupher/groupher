@@ -23,25 +23,60 @@ defmodule GroupherServer.EventHub.Lease do
       {:error, :transaction_owner_required}
     else
       Repo.transact_result(fn ->
-        candidates =
-          from(w in exclude(query, :update),
-            where:
-              (w.status == :pending and w.available_at <= fragment("statement_timestamp()")) or
-                (w.status == :claimed and w.lease_until <= fragment("statement_timestamp()")),
-            limit: ^limit,
-            lock: "FOR UPDATE SKIP LOCKED",
-            select: w.id
-          )
-
-        case Repo.all(candidates) do
+        case locked_candidates(query, limit) do
           [] -> {:ok, []}
-          ids -> claim_ids(query, ids)
+          rows -> claim_ids(query, Enum.map(rows, & &1.id))
         end
       end)
     end
   end
 
   def claim_batch(_, _), do: {:error, :invalid_limit}
+
+  @doc false
+  def lock_group(query, limit) when is_integer(limit) and limit in 1..100 do
+    if Repo.in_transaction?() do
+      {:ok, locked_candidates(query, limit)}
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  def lock_group(_, _), do: {:error, :invalid_limit}
+
+  defp locked_candidates(query, limit) do
+    Repo.all(
+      from(w in exclude(query, :update),
+        where:
+          (w.status == :pending and w.available_at <= fragment("statement_timestamp()")) or
+            (w.status == :claimed and w.lease_until <= fragment("statement_timestamp()")),
+        limit: ^limit,
+        lock: "FOR UPDATE SKIP LOCKED"
+      )
+    )
+  end
+
+  @doc false
+  def recheck_group([first | _] = rows) do
+    ids = Enum.map(rows, & &1.id)
+
+    query =
+      from(w in first.__struct__,
+        where: w.id in ^ids and w.listener_key == ^first.listener_key,
+        order_by: w.id,
+        lock: "FOR UPDATE"
+      )
+
+    current = Repo.all(query)
+    before = Map.new(rows, &{&1.id, &1.claim_generation})
+
+    if length(current) == length(rows) and
+         Enum.all?(current, &(before[&1.id] == &1.claim_generation)) do
+      {:ok, current}
+    else
+      {:error, :stale_claim}
+    end
+  end
 
   defp claim_ids(query, ids) do
     query = from(w in exclude(query, :order_by), where: w.id in ^ids)

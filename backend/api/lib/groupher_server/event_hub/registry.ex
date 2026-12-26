@@ -200,6 +200,7 @@ defmodule GroupherServer.EventHub.Registry do
             }
 
             route = if listener.expanded, do: Map.put(route, "expanded", true), else: route
+            route = if listener.isolated, do: Map.put(route, "isolated", true), else: route
             {:cont, {:ok, Map.put(routes, Atom.to_string(key), route)}}
           else
             {:halt, {:error, :unknown_listener}}
@@ -211,10 +212,10 @@ defmodule GroupherServer.EventHub.Registry do
     end)
     |> case do
       {:ok, routes} when map_size(routes) > 0 ->
-        bounded_routes(%{"listeners" => routes})
+        bounded_routes(with_retention(event, %{"listeners" => routes}))
 
       {:ok, _} when is_binary(event.unused_reason) ->
-        bounded_routes(%{"unused_reason" => event.unused_reason})
+        bounded_routes(with_retention(event, %{"unused_reason" => event.unused_reason}))
 
       {:ok, _} ->
         {:error, :unknown_listener}
@@ -223,6 +224,12 @@ defmodule GroupherServer.EventHub.Registry do
         {:error, reason}
     end
   end
+
+  defp with_retention(%{persistence: %{retention: :managed}}, routes) do
+    Map.put(routes, "retention", "managed")
+  end
+
+  defp with_retention(_, routes), do: routes
 
   defp bounded_routes(routes) do
     if byte_size(Map.get(routes, "unused_reason", "")) <= 16_384 and

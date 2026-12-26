@@ -46,19 +46,27 @@ defmodule GroupherServer.EventHub.WorkItems do
   end
 
   @doc "按监听器、分区及可用时间领取，跨事务重领过期工作。"
-  def claim_batch(listener, partition, limit)
-      when is_binary(listener) and byte_size(listener) in 1..128 and
-             is_integer(partition) and partition in 0..2_147_483_647 do
+  def claim_batch(listener, partition, limit), do: take_batch(listener, partition, limit, :lease)
+
+  @doc false
+  def lock_group(listener, partition, limit), do: take_batch(listener, partition, limit, :short)
+
+  defp take_batch(listener, partition, limit, strategy)
+       when is_binary(listener) and byte_size(listener) in 1..128 and
+              is_integer(partition) and partition in 0..2_147_483_647 do
     query =
       from(w in Model.WorkItem,
         where: w.listener_key == ^listener and w.partition == ^partition,
         order_by: [w.available_at, w.id]
       )
 
-    Lease.claim_batch(query, limit)
+    case strategy do
+      :lease -> Lease.claim_batch(query, limit)
+      :short -> Lease.lock_group(query, limit)
+    end
   end
 
-  def claim_batch(_, _, _), do: {:error, :invalid_queue}
+  defp take_batch(_, _, _, _), do: {:error, :invalid_queue}
 
   @doc "只领取指定工作。"
   def claim(id) do

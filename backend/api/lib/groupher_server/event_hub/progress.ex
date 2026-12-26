@@ -69,19 +69,33 @@ defmodule GroupherServer.EventHub.Progress do
     end
   end
 
-  @doc "同一目标只领取一个进度行，按最早等待时间调度。"
-  def claim_batch(listener, limit) when is_binary(listener) and byte_size(listener) in 1..128 do
+  @doc "同一目标只领取一个进度行，部分推进后按最近进展让出调度位置。"
+  def claim_batch(listener, limit), do: take_batch(listener, limit, :lease)
+
+  @doc false
+  def lock_group(listener, limit), do: take_batch(listener, limit, :short)
+
+  defp take_batch(listener, limit, strategy)
+       when is_binary(listener) and byte_size(listener) in 1..128 do
     query =
       from(p in Model.Progress,
         where: p.listener_key == ^listener and p.requested > p.applied,
-        order_by: [p.oldest_pending_at, p.id],
+        order_by: [
+          fragment("greatest(?, ?)", p.oldest_pending_at, p.last_applied_at),
+          asc_nulls_first: p.last_applied_at,
+          asc: p.oldest_pending_at,
+          asc: p.id
+        ],
         update: [set: [captured_requested: p.requested]]
       )
 
-    Lease.claim_batch(query, limit)
+    case strategy do
+      :lease -> Lease.claim_batch(query, limit)
+      :short -> Lease.lock_group(query, limit)
+    end
   end
 
-  def claim_batch(_, _), do: {:error, :invalid_queue}
+  defp take_batch(_, _, _), do: {:error, :invalid_queue}
 
   @doc "领取时以数据库当前请求代次为确认上限。"
   def claim(id) do
