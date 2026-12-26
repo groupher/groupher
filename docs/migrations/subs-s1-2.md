@@ -30,7 +30,11 @@ CMS 范围存储方案为 cms.binding_instances，id 是 scope_ref，使用只�
 
 ## 复验与待签收条件
 
-[原生测试](../../backend/api/test/groupher_server/cms/communities/subscribe/subs_s1_2_test.exs) 在独立测试库通过 10 项。1 项调用真实 BindingPersist 事务，确认 X→Y→X 复用同一物理行，源社区不再持有该绑定。9 项为独立模型，以符号标识代替实际 UUID，覆盖同秒反序提交、回滚、暂停再订、渠道、授权实例、缺证、移动合并及多目标去重。模型使用给定提交顺序，未执行真实并发、授权或生产 Match。
+[原生测试](../../backend/api/test/groupher_server/cms/communities/subscribe/subs_s1_2_test.exs) 在独立测试库通过 11 项。1 项调用真实 BindingPersist 事务，确认 X→Y→X 复用同一物理行，源社区不再持有该绑定。10 项为独立模型，以符号标识代替实际 UUID，覆盖同秒反序提交、回滚、暂停再订、渠道、授权实例、缺证、移动合并及多目标去重。模型使用给定提交顺序，未执行真实并发、授权或生产 Match。
+
+资格核验显式比较当前社区、目标及逻辑实例。原 P1 在 X1 可用，迁出和回迁后均失效。回迁时即使社区、目标、条件和渠道相同，原实例 101 也不能借 103 恢复。独立编辑按 103 重新判断。话题模型跨暂停保留首次命中记录。恢复换区间后，同目标的新编辑具备资格但不能再次认领。未命中目标可首次认领。移除条件再建立新条件后，以新的合格变化重新认领。
+
+用临时副本移除当前实例比对、把生效区间加入首次命中键，迁出资格和恢复后重复命中两项断言分别失败。
 
 ```bash
 MIX_ENV=test mix test --seed 8 test/groupher_server/cms/communities/subscribe/subs_s1_2_test.exs
