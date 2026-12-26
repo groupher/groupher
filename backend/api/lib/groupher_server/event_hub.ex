@@ -25,4 +25,7 @@ defmodule GroupherServer.EventHub do
 
   @doc "为已保存事实登记全部去向，返回首次交接凭据。"
   defdelegate handoff(registry, event_id, items), to: GroupherServer.EventHub.Handoff
+
+  @doc "领取并处理指定普通监听器的一批工作。"
+  defdelegate consume(registry, listener, partition, limit), to: GroupherServer.EventHub.Runner
 end

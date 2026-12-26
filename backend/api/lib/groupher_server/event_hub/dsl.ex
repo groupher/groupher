@@ -24,7 +24,7 @@ defmodule GroupherServer.EventHub.DSL do
   defmacro listen(types) do
     quote do
       if Enum.any?(Module.definitions_in(__MODULE__), fn {name, _} ->
-           name in [:handle, :handle_batch, :merge_key]
+           name in [:handle, :handle_batch, :merge_key, :work_keys]
          end) do
         raise ArgumentError, "listen must precede callbacks"
       end
@@ -135,10 +135,10 @@ defmodule GroupherServer.EventHub.DSL do
   defp listener!(module, listens, options) do
     callbacks =
       for {name, _} = signature <- Module.definitions_in(module),
-          name in [:handle, :handle_batch, :merge_key],
+          name in [:handle, :handle_batch, :merge_key, :work_keys],
           do: signature
 
-    allowed = [handle: 2, handle_batch: 1, merge_key: 1]
+    allowed = [handle: 2, handle_batch: 1, merge_key: 1, work_keys: 1]
 
     validate!(
       callbacks -- allowed == [] and Enum.all?(callbacks, &Module.defines?(module, &1, :def)),
@@ -164,7 +164,9 @@ defmodule GroupherServer.EventHub.DSL do
           end
 
         work = if :merge_key in Keyword.keys(callbacks), do: :progress, else: :work_item
-        %{key: key, module: module, types: types, mode: mode, work: work}
+        expanded = :work_keys in Keyword.keys(callbacks)
+        validate!(not expanded or work == :work_item, "work_keys conflicts with merge_key")
+        %{key: key, module: module, types: types, mode: mode, work: work, expanded: expanded}
 
       _ ->
         raise ArgumentError, "duplicate listen"
@@ -177,7 +179,7 @@ defmodule GroupherServer.EventHub.DSL do
 
   defp name?(name) do
     is_atom(name) and name not in [nil, true, false] and byte_size(Atom.to_string(name)) <= 128 and
-      Regex.match?(~r/^[a-z][a-z0-9_]*$/, Atom.to_string(name))
+      Regex.match?(~r/\A[a-z][a-z0-9_]*\z/, Atom.to_string(name))
   end
 
   defp validate!(true, _), do: {:ok, :valid}

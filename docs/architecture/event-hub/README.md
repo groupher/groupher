@@ -49,7 +49,27 @@ mix test test/groupher_server/event_hub_test.exs
 
 [WorkItems](../../../backend/api/lib/groupher_server/event_hub/work_items.ex)按监听键、事件及子项区分固定工作、已知目标和动态范围。[Progress](../../../backend/api/lib/groupher_server/event_hub/progress.ex)按监听键与规范目标合并请求，领取时捕获确认上限。确认和失败先取得行锁，再校验数据库时钟和领取代次。部分推进保留最早等待，追平才清空。
 
-[E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。当前只提供夹具交接及单项领取，批量调度和领域执行在 E3 验证。
+[E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。
+
+## 普通批量交接
+
+[Batch](../../../backend/api/lib/groupher_server/event_hub/batch.ex)的 `dispatch(registry, limit)` 自管事务，按到期时间和 ID 锁定最多 100 条待派发来源，跳过已锁行。固定工作使用 main，已知目标或范围由监听器的纯函数 `work_keys(event)` 返回 1 至 64 个键。范围表示后续待展开的工作。声明快照保存 expanded 标记，和 merge_key 互斥。批量与单条复核均从已锁事实推导，调用方不能覆盖已声明的目标。每批最多登记 1024 个去向，预估凭据不超过 256 KiB。超限时只交接此前完整来源，余项留待下一轮。上限为夹具候选值。
+
+逐项键和合并目标分别排序后批量写入。同一目标按来源扫描顺序分配连续请求代次。登记与实际去向确认同事务，短写回滚。发现无效来源时先回滚，再单独加锁复核。成功结果含 dispatched 和 isolated，调用方须继续扫描直到无到期来源。重复唤醒跳过已确认来源。
+
+[批量回归](../../../backend/api/test/groupher_server/event_hub_batch_test.exs)在独立库检验 1、10、100 条同目标来源。三组均为一次锁源查询、一次逐项插入、一次进度写入和一次来源确认。双连接反向来源顺序下，先等待目标 1，目标 2 仍可加锁。数据库锁超时返回 dispatch_unavailable，整个批次回滚，来源继续待派发。100 条中有一条非法来源时，首轮仅隔离该条，下一轮交接其余 99 条，生成 198 个子项和 99 次合并请求。
+
+启用应用配置 event_hub_signals 后，批量事务提交才发出 `[:groupher_server, :event_hub, :dispatch]`。每次有效调用记录批次耗时、派发和隔离来源数、子项及合并请求数。空扫、回滚和重放不计。关闭采集仍可交接。仅普通事件夹具已验证，独占计时、批量领取及领域执行继续在 E3 验证。Interaction 保留专用结构化源及批量 SQL。
+
+## 集合领取与执行
+
+普通监听器按监听键和分区调用 `WorkItems.claim_batch/3`，合并目标调用 `Progress.claim_batch/2`。领取事务以数据库时间筛选到期或租约过期项，跳过已锁工作。逐项按可用时间、目标按最早等待排序，同一时间按 ID 排序。锁定后批量写入领取代次、租约及目标快照。单批最多 100 项。合并目标每个键占一个席位，逐项工作的目标配额待后续验证。
+
+[Runner](../../../backend/api/lib/groupher_server/event_hub/runner.ex)在独立事务内按 ID 顺序加锁，核对角色、状态、代次及锁后租约。逐项处理把 item_key 放入 Meta，合并处理传递规范目标及领取快照。批处理逐一核对回报身份及代次，漏报、重复、外来或超出快照的结果整组回滚。成功和可靠延期、隔离在同一组内批量确认。整组错误先回滚，再另开事务复核并记录失败。临时失败采用有界退避和抖动，明确永久错误及第八次失败进入隔离。
+
+[有限唤醒](../../../backend/api/lib/groupher_server/jobs/event_hub_consume.ex)使用 listener、partition 标识普通消费角色。当前候选为 cms_outbox 队列，最多四批，批间检查 1500 ms 预算。仅在所有处置成功提交后返回成功。执行异常由 Oban 处理，过期领取仍由补扫发现。当前测试直接调用消费入口，调度接线、真实 Oban 重试和角色隔离待验。
+
+[集合回归](../../../backend/api/test/groupher_server/event_hub_queue_test.exs)核对双 Worker 无重复领取、过期接管、回滚后迟到失败、热点和冷目标、领取至 10 后追加至 12。100 项处理含 97 成功、2 延期、1 隔离，后续仅两项可重领。该 Job 夹具执行 7 条业务 SQL，含锁定候选、批量领取、锁定工作、核对有效租约、读取来源、批量确认及最后空扫。测试模拟执行中租约失效，业务写入随确认回滚。独占计时和任务恢复另验。
 
 ## 盘点与放行
 

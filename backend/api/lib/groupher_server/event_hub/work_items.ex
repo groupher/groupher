@@ -12,13 +12,24 @@ defmodule GroupherServer.EventHub.WorkItems do
 
   @doc "在来源交接事务内批量登记已校验的子项。"
   def register(event_id, listener_key, item_keys, now) do
+    identities = Enum.map(item_keys, &{listener_key, event_id, &1})
+
+    with {:ok, _} <- register_many(identities, now) do
+      {:ok, %{"items" => item_keys}}
+    end
+  end
+
+  @doc false
+  def register_many([], _), do: {:ok, 0}
+
+  def register_many(identities, now) do
     rows =
-      for item_key <- item_keys do
+      for {listener, event, key} <- Enum.sort(identities) do
         %{
           id: Ecto.UUID.generate(),
-          event_id: event_id,
-          listener_key: listener_key,
-          item_key: item_key,
+          event_id: event,
+          listener_key: listener,
+          item_key: key,
           available_at: now,
           inserted_at: now,
           updated_at: now
@@ -29,12 +40,27 @@ defmodule GroupherServer.EventHub.WorkItems do
            conflict_target: [:listener_key, :event_id, :item_key],
            on_conflict: :nothing
          ) do
-      {count, _} when count == length(rows) -> {:ok, %{"items" => item_keys}}
+      {count, _} when count == length(rows) -> {:ok, count}
       _ -> {:error, :incomplete_registration}
     end
   end
 
-  @doc "只领取指定工作，批量调度留给执行层。"
+  @doc "按监听器、分区及可用时间领取，跨事务重领过期工作。"
+  def claim_batch(listener, partition, limit)
+      when is_binary(listener) and byte_size(listener) in 1..128 and
+             is_integer(partition) and partition in 0..2_147_483_647 do
+    query =
+      from(w in Model.WorkItem,
+        where: w.listener_key == ^listener and w.partition == ^partition,
+        order_by: [w.available_at, w.id]
+      )
+
+    Lease.claim_batch(query, limit)
+  end
+
+  def claim_batch(_, _, _), do: {:error, :invalid_queue}
+
+  @doc "只领取指定工作。"
   def claim(id) do
     Lease.claim(Model.WorkItem, id)
   end

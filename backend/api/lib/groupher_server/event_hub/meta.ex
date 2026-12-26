@@ -6,7 +6,7 @@ defmodule GroupherServer.EventHub.Meta do
   """
   @enforce_keys [:operation_ref, :occurred_at]
   defstruct @enforce_keys ++
-              [:causation_id, :suboperation_ref, :event_id, :type, :payload_version]
+              [:causation_id, :suboperation_ref, :event_id, :type, :payload_version, :item_key]
 
   @type t :: %__MODULE__{
           operation_ref: String.t(),
@@ -14,6 +14,7 @@ defmodule GroupherServer.EventHub.Meta do
           event_id: String.t() | nil,
           type: atom(),
           payload_version: pos_integer() | nil,
+          item_key: String.t() | nil,
           suboperation_ref: String.t() | nil,
           causation_id: String.t() | nil
         }

@@ -255,7 +255,7 @@ defmodule GroupherServer.EventHubWorkTest do
     item = Repo.get_by!(Model.WorkItem, event_id: id)
     assert {:ok, claimed} = WorkItems.claim(item.id)
 
-    for reason <- [nil, true, false, "bad", :"", :" ", {:error, :bad}] do
+    for reason <- [nil, true, false, "bad", :"", :" ", :"bad\n", :"bad\r\n", {:error, :bad}] do
       assert {:error, :invalid_failure} =
                WorkItems.fail(item.id, claimed.claim_generation, reason, :terminal)
     end

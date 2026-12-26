@@ -63,6 +63,11 @@ defmodule GroupherServer.EventHub.Registry do
         function_exported?(module, :merge_key, 1) == (listener.work == :progress),
         "invalid merge contract"
       )
+
+      check!(
+        function_exported?(module, :work_keys, 1) == listener.expanded,
+        "invalid work contract"
+      )
     end
 
     events =
@@ -194,6 +199,7 @@ defmodule GroupherServer.EventHub.Registry do
               "execution" => Atom.to_string(listener.execution)
             }
 
+            route = if listener.expanded, do: Map.put(route, "expanded", true), else: route
             {:cont, {:ok, Map.put(routes, Atom.to_string(key), route)}}
           else
             {:halt, {:error, :unknown_listener}}

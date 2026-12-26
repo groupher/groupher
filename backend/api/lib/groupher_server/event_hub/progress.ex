@@ -12,22 +12,37 @@ defmodule GroupherServer.EventHub.Progress do
 
   @doc "来源锁内为同一目标新增一代，不重置既有失败、租约和退避。"
   def request(listener_key, target_key, now) do
-    row = %{
-      id: Ecto.UUID.generate(),
-      listener_key: listener_key,
-      target_key: target_key,
-      requested: 1,
-      oldest_pending_at: now,
-      available_at: now,
-      inserted_at: now,
-      updated_at: now
-    }
+    key = {listener_key, target_key}
+
+    with {:ok, requested} <- request_many(%{key => 1}, now) do
+      {:ok, %{"target" => target_key, "requested" => Map.fetch!(requested, key)}}
+    end
+  end
+
+  @doc false
+  def request_many(counts, _) when map_size(counts) == 0, do: {:ok, %{}}
+
+  def request_many(counts, now) do
+    rows =
+      for {{listener, target}, count} <- Enum.sort(counts) do
+        %{
+          id: Ecto.UUID.generate(),
+          listener_key: listener,
+          target_key: target,
+          requested: count,
+          oldest_pending_at: now,
+          available_at: now,
+          inserted_at: now,
+          updated_at: now
+        }
+      end
 
     update =
       from(p in Model.Progress,
+        where: p.requested <= fragment("9223372036854775807 - EXCLUDED.requested"),
         update: [
-          inc: [requested: 1],
           set: [
+            requested: fragment("? + EXCLUDED.requested", p.requested),
             oldest_pending_at:
               fragment("coalesce(?, EXCLUDED.oldest_pending_at)", p.oldest_pending_at),
             updated_at: ^now
@@ -35,18 +50,38 @@ defmodule GroupherServer.EventHub.Progress do
         ]
       )
 
-    case Repo.insert_all(Model.Progress, [row],
+    case Repo.insert_all(Model.Progress, rows,
            conflict_target: [:listener_key, :target_key],
            on_conflict: update,
-           returning: [:requested]
+           returning: [:listener_key, :target_key, :requested]
          ) do
-      {1, [%{requested: requested}]} ->
-        {:ok, %{"target" => target_key, "requested" => requested}}
+      {count, returned} when count == map_size(counts) ->
+        requests = Map.new(returned, &{{&1.listener_key, &1.target_key}, &1.requested})
+
+        if Enum.sort(Map.keys(requests)) == Enum.sort(Map.keys(counts)) do
+          {:ok, requests}
+        else
+          {:error, :incomplete_registration}
+        end
 
       _ ->
         {:error, :incomplete_registration}
     end
   end
+
+  @doc "同一目标只领取一个进度行，按最早等待时间调度。"
+  def claim_batch(listener, limit) when is_binary(listener) and byte_size(listener) in 1..128 do
+    query =
+      from(p in Model.Progress,
+        where: p.listener_key == ^listener and p.requested > p.applied,
+        order_by: [p.oldest_pending_at, p.id],
+        update: [set: [captured_requested: p.requested]]
+      )
+
+    Lease.claim_batch(query, limit)
+  end
+
+  def claim_batch(_, _), do: {:error, :invalid_queue}
 
   @doc "领取时以数据库当前请求代次为确认上限。"
   def claim(id) do

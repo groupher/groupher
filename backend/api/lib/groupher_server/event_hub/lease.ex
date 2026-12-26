@@ -17,27 +17,102 @@ defmodule GroupherServer.EventHub.Lease do
     end
   end
 
-  defp claim_locked(query) do
-    query =
-      from(w in query,
-        where:
-          (w.status == :pending and w.available_at <= fragment("clock_timestamp()")) or
-            (w.status == :claimed and w.lease_until <= fragment("clock_timestamp()")),
-        update: [
-          set: [
-            status: :claimed,
-            lease_until:
-              fragment("date_trunc('second', clock_timestamp()) + interval '30 seconds'"),
-            updated_at: fragment("date_trunc('second', clock_timestamp())")
-          ],
-          inc: [claim_generation: 1, attempts: 1]
-        ],
-        select: w
-      )
+  @doc "在独立事务内按稳定顺序锁定候选，随后一次更新全部领取。"
+  def claim_batch(query, limit) when is_integer(limit) and limit in 1..100 do
+    if Repo.in_transaction?() do
+      {:error, :transaction_owner_required}
+    else
+      Repo.transact_result(fn ->
+        candidates =
+          from(w in exclude(query, :update),
+            where:
+              (w.status == :pending and w.available_at <= fragment("statement_timestamp()")) or
+                (w.status == :claimed and w.lease_until <= fragment("statement_timestamp()")),
+            limit: ^limit,
+            lock: "FOR UPDATE SKIP LOCKED",
+            select: w.id
+          )
 
-    case Repo.update_all(query, []) do
+        case Repo.all(candidates) do
+          [] -> {:ok, []}
+          ids -> claim_ids(query, ids)
+        end
+      end)
+    end
+  end
+
+  def claim_batch(_, _), do: {:error, :invalid_limit}
+
+  defp claim_ids(query, ids) do
+    query = from(w in exclude(query, :order_by), where: w.id in ^ids)
+    {count, rows} = Repo.update_all(claim_query(query), [])
+    claimed = Map.new(rows, &{&1.id, &1})
+
+    if count == length(ids) and Enum.sort(Map.keys(claimed)) == Enum.sort(ids) do
+      {:ok, Enum.map(ids, &Map.fetch!(claimed, &1))}
+    else
+      {:error, :incomplete_claim}
+    end
+  end
+
+  defp claim_query(query) do
+    from(w in query,
+      where:
+        (w.status == :pending and w.available_at <= fragment("clock_timestamp()")) or
+          (w.status == :claimed and w.lease_until <= fragment("clock_timestamp()")),
+      update: [
+        set: [
+          status: :claimed,
+          lease_until:
+            fragment("date_trunc('second', clock_timestamp()) + interval '30 seconds'"),
+          updated_at: fragment("date_trunc('second', clock_timestamp())")
+        ],
+        inc: [claim_generation: 1, attempts: 1]
+      ],
+      select: w
+    )
+  end
+
+  defp claim_locked(query) do
+    case Repo.update_all(claim_query(query), []) do
       {1, [claim]} -> {:ok, claim}
       {0, []} -> {:error, :not_claimable}
+    end
+  end
+
+  @doc false
+  def lock_batch(model, listener, claims) do
+    ids = Enum.map(claims, & &1.id)
+
+    query =
+      from(w in model,
+        where: w.id in ^ids and w.listener_key == ^listener and w.status == :claimed,
+        order_by: w.id,
+        lock: "FOR UPDATE"
+      )
+
+    rows = Repo.all(query)
+    by_id = Map.new(rows, &{&1.id, &1})
+
+    valid =
+      Enum.all?(claims, fn claim ->
+        case Map.get(by_id, claim.id) do
+          %{claim_generation: generation} -> generation == claim.claim_generation
+          nil -> false
+        end
+      end)
+
+    if valid and length(rows) == length(ids) do
+      active =
+        from(w in model, where: w.id in ^ids and w.lease_until > fragment("clock_timestamp()"))
+
+      if Repo.aggregate(active, :count) == length(ids) do
+        {:ok, Enum.map(ids, &Map.fetch!(by_id, &1))}
+      else
+        {:error, :stale_claim}
+      end
+    else
+      {:error, :stale_claim}
     end
   end
 
@@ -97,15 +172,28 @@ defmodule GroupherServer.EventHub.Lease do
     end
   end
 
-  @doc "失败只记录受控分类。退避保留尝试数和等待起点。"
-  def fail(query, id, generation, reason, delay)
-      when is_atom(reason) and reason not in [nil, true, false] do
+  @doc false
+  def failure_code(reason) when is_atom(reason) and reason not in [nil, true, false] do
     code = Atom.to_string(reason)
 
-    cond do
-      byte_size(code) > 128 or not Regex.match?(~r/^[a-z][a-z0-9_]*$/, code) ->
-        {:error, :invalid_failure}
+    if byte_size(code) <= 128 and Regex.match?(~r/\A[a-z][a-z0-9_]*\z/, code) do
+      {:ok, code}
+    else
+      {:error, :invalid_failure}
+    end
+  end
 
+  def failure_code(_), do: {:error, :invalid_failure}
+
+  @doc "失败只记录受控分类。退避保留尝试数和等待起点。"
+  def fail(query, id, generation, reason, delay) do
+    with {:ok, code} <- failure_code(reason) do
+      fail_with_code(query, id, generation, code, delay)
+    end
+  end
+
+  defp fail_with_code(query, id, generation, code, delay) do
+    cond do
       delay == :terminal ->
         finish(query, id, generation,
           set: [status: :failed, last_error_code: code],
@@ -132,6 +220,4 @@ defmodule GroupherServer.EventHub.Lease do
         {:error, :invalid_failure}
     end
   end
-
-  def fail(_, _, _, _, _), do: {:error, :invalid_failure}
 end
