@@ -330,27 +330,38 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
         lock: "FOR UPDATE SKIP LOCKED"
       )
 
-    for {name, query, module} <- [
-          {"items", pending_items, WorkItems},
-          {"targets", pending_targets, Progress}
-        ] do
-      candidate_plan("candidate/" <> name, query)
-      ids = Repo.all(query)
-      assert length(ids) == 25
+    expired_ids =
+      for {name, query, module} <- [
+            {"items", pending_items, WorkItems},
+            {"targets", pending_targets, Progress}
+          ] do
+        candidate_plan("candidate/" <> name, query)
+        ids = Repo.all(query)
+        assert length(ids) == 25
 
-      for id <- Enum.take(ids, 5) do
-        {:ok, claim} = module.claim(id)
+        selected = Enum.take(ids, 5)
 
-        Repo.update!(
-          Ecto.Changeset.change(claim, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
-        )
+        for id <- selected do
+          {:ok, claim} = module.claim(id)
+
+          Repo.update!(
+            Ecto.Changeset.change(claim, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
+          )
+        end
+
+        {name, selected}
       end
-    end
+
+    expired_ids = Map.new(expired_ids)
 
     for {name, query} <- [{"items", items}, {"targets", targets}] do
+      selected = Map.fetch!(expired_ids, name)
+
       expired =
         from(w in query,
-          where: w.status == :claimed and w.lease_until <= fragment("statement_timestamp()"),
+          where:
+            w.id in ^selected and w.status == :claimed and
+              w.lease_until <= fragment("statement_timestamp()"),
           order_by: [w.lease_until, w.id],
           limit: 25,
           select: w.id,
@@ -358,8 +369,35 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
         )
 
       candidate_plan("candidate/expired-" <> name, expired)
-      assert length(Repo.all(expired)) == 5
+      assert Enum.sort(Repo.all(expired)) == Enum.sort(selected)
     end
+  end
+
+  test "无关进度不影响本轮交接对账" do
+    contract = registry(@exact ++ @targets, :updated)
+    article = Ecto.UUID.generate()
+
+    ids =
+      for revision <- 1..2 do
+        interaction_fixture(contract, %{
+          article_ref: article,
+          binding_ref: 1,
+          community_ref: 2,
+          author_user_ref: 1,
+          identity_ref: revision,
+          emotion: "fixed",
+          fact_ref: "article_upvote/#{revision}",
+          occurred_at: DateTime.utc_now(:second),
+          operation_ref: Ecto.UUID.generate(),
+          suboperation_ref: "upvote/#{revision}"
+        })
+      end
+
+    other = Ecto.UUID.generate()
+    assert {:ok, _} = Progress.request("preview", other, DateTime.utc_now(:second))
+    receipts = dispatch_fixture("progress-scope", contract, ids, 5)
+    assert_progress(receipts, 1)
+    assert Repo.get_by!(Model.Progress, listener_key: "preview", target_key: other).requested == 1
   end
 
   for size <- [10, 100], shape <- [:hot, :cold, :mixed] do
@@ -445,10 +483,8 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
 
       current_targets = from(p in ConsumerProgress, where: p.target_ref in ^post_ids)
       assert Repo.aggregate(current_targets, :count) == length(post_ids) * 3
-      dispatch_fixture(interaction, contract, hub, 5)
-      progress = Repo.all(from(p in Model.Progress, select: p.requested))
-      assert length(progress) == length(post_ids) * 3
-      assert Enum.sum(progress) == size * 3
+      receipts = dispatch_fixture(interaction, contract, hub, 5)
+      assert_progress(receipts, length(post_ids))
     end
   end
 
@@ -535,13 +571,16 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
     due = capture(scenario, "hub", "scan", size, fn -> EventHub.Handoff.due(size) end)
     assert Enum.sort(due) == Enum.sort(ids)
 
-    capture(scenario, "hub", "handoff", size, fn ->
-      for id <- due do
-        assert {:ok, _} = EventHub.handoff(contract, id, %{})
-      end
+    receipts =
+      capture(scenario, "hub", "handoff", size, fn ->
+        receipts =
+          for id <- due do
+            assert {:ok, evidence} = EventHub.handoff(contract, id, %{})
+            evidence
+          end
 
-      {:ok, size}
-    end)
+        {:ok, receipts}
+      end)
 
     assert Repo.aggregate(from(w in Model.WorkItem, where: w.event_id in ^ids), :count) ==
              per_event * size
@@ -550,6 +589,41 @@ defmodule GroupherServer.Performance.EventHubSqlTest do
              from(e in Model.Event, where: e.id in ^ids and e.dispatch_status == :dispatched),
              :count
            ) == size
+
+    receipts
+  end
+
+  defp assert_progress(receipts, target_count) do
+    requests =
+      for receipt <- receipts,
+          {listener, %{"target" => target, "requested" => generation}} <- receipt["listeners"] do
+        {{listener, target}, generation}
+      end
+
+    assert length(requests) == length(receipts) * 3
+    grouped = Enum.group_by(requests, &elem(&1, 0), &elem(&1, 1))
+    assert map_size(grouped) == target_count * 3
+
+    expected =
+      Map.new(grouped, fn {identity, generations} ->
+        count = length(generations)
+        assert Enum.sort(generations) == Enum.to_list(1..count)
+        {identity, count}
+      end)
+
+    identities =
+      for {listener, target} <- Map.keys(expected) do
+        %{listener_key: listener, target_key: target}
+      end
+
+    query =
+      from(p in Model.Progress,
+        join: v in values(identities, %{listener_key: :string, target_key: :string}),
+        on: p.listener_key == v.listener_key and p.target_key == v.target_key,
+        select: {{p.listener_key, p.target_key}, p.requested}
+      )
+
+    assert Map.new(Repo.all(query)) == expected
   end
 
   defp registry(listeners, unused) do
