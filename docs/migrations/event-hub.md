@@ -1,10 +1,19 @@
 # EventHub 重构实施计划
 
-> 状态：planned
+> 状态：in-progress
 
 [总体设计与领域接入](../architecture/roadmap/event-hub.md) · [运行与可靠性合同](../architecture/roadmap/event-hub-execution.md) · [迁移索引](README.md)
 
-E0～E8 均未执行。目标是每种业务变化只有一个可靠入口、每个下游只有一条有效消费路径，最终删除 CMS.Outbox 和重复实现。上线与生产验收分别记录。本文中的命令若标为规划，须在对应阶段实现后才能使用。
+E0 代表合同和 E1 已在本地实施，详见[首批实施记录](#首批实施记录)。目标是每种业务变化只有一个可靠入口、每个下游只有一条有效消费路径，最终删除 CMS.Outbox 和重复实现。上线与生产验收分别记录。本文中的命令若标为规划，须在对应阶段实现后才能使用。
+
+## 首批实施记录
+
+基线 d311019a4，详见[模块指南](../architecture/event-hub/README.md)及[清单](event-hub-inventory.json)。本地报告覆盖 29 条 Outbox 路由、53 条路径。静态检测范围内漏登、未知、重复和未归属均为 0。命令调用链、领域清理期限和外部未知结果仍需逐项补证。
+
+- 根目录执行 pnpm report:event-hub 及 bun test scripts/report-event-hub.test.mjs，报告测试 2 项通过。
+- backend/api 执行 mix test test/groupher_server/event_hub_test.exs test/groupher_server/cms/outbox_event_owners_test.exs test/groupher_server/cms/outbox_dedupe_test.exs，12 项通过，14.2 秒。覆盖漏登、重复、异常验证器、未知类型、间接环路、派生终止及 JSON 往返。夹具与实际装配隔离。
+- MIX_ENV=test mix event_hub.check 和 mix event_hub.list 核对当前构建，真实声明 0 项。MIX_ENV=test mix run --no-start 下启动 telemetry，监听 [:groupher_server, :repo, :query]。用 :timer.tc 分别测 Registry.current!/0 和 Registry.event(registry, "unknown", 1)，单次 92 和 3 微秒，当前进程 SQL 0 次。仅代表空装配和未知类型读取。
+- B0 原始复测待 11 完成。E0.A 及第二份基线由 07 负责。E0.B 按外部目标补证。E2 至 E8 待实施，生产验收待定。
 
 与 [Subs 实施计划](subs.md)共享 E0.A 自动订阅清理证据。主动关系与消息产品按 Subs 计划独立交付。
 

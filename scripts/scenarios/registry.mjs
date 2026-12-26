@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { bindSystem, discoverSystem } from './system.mjs'
 import { inventory, root } from './validate.mjs'
 
 export const refFields = {
+  system: 'tests',
   e2e: 'tests',
   ssr: 'cases',
   sql: 'cases',
@@ -56,6 +58,7 @@ export function definitions() {
   const loadPath = 'scripts/scenarios/load-targets.json'
   const load = Object.keys(JSON.parse(readFileSync(join(root, loadPath), 'utf8')))
   return {
+    system: discoverSystem(),
     sql,
     bundle: new Map(
       targets.map(([key, { app, route, locale, phase, identity }]) => [
@@ -96,6 +99,7 @@ export function registryInventory(
       errors.push(`Playwright scenario-step 注解与必需步骤清单不符 ${key}`)
   }
   const units = {
+    system: new Map(),
     e2e: browser,
     ssr: browser,
     ...Object.fromEntries(
@@ -111,7 +115,7 @@ export function registryInventory(
     ),
   }
 
-  for (const { id, checks, triggers } of entries) {
+  for (const { id, checks, triggers, requirements } of entries) {
     if (
       triggers !== undefined &&
       (!Array.isArray(triggers) ||
@@ -121,6 +125,13 @@ export function registryInventory(
     ) {
       errors.push(`${id} 的 triggers 必须为仓库相对文件或目录`)
     }
+    if (
+      !checks ||
+      typeof checks !== 'object' ||
+      Array.isArray(checks) ||
+      (!Object.keys(checks).length && !requirements?.length)
+    )
+      errors.push(`${id} 缺少 checks 或验收项`)
     for (const [check, config] of Object.entries(checks ?? {})) {
       const refs = config?.[refFields[check]]
       if (
@@ -138,7 +149,17 @@ export function registryInventory(
       }
     }
   }
-  for (const check of ['sql', 'bundle', 'load']) {
+  for (const entry of entries) {
+    if (entry.requirements !== undefined || entry.checks?.system)
+      bindSystem(entry, units.system, errors)
+  }
+  for (const unit of units.system.values()) {
+    for (const step of unit.steps) {
+      if (!unit.requirements?.some((item) => item.steps.includes(step)))
+        errors.push(`未登记 System 步骤 ${unit.key}/${step}`)
+    }
+  }
+  for (const check of ['sql', 'bundle', 'load', 'system']) {
     const matching = entries.flatMap(({ id, checks }) =>
       (checks?.[check]?.[refFields[check]] ?? []).map((key) => keyFor(check, id, key)),
     )

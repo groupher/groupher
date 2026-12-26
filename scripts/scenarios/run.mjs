@@ -11,6 +11,7 @@ import {
   digest,
   workingRevision,
 } from './select.mjs'
+import { runSystem, writeSystemReports } from './system.mjs'
 import { cli, root } from './validate.mjs'
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
@@ -186,7 +187,7 @@ function load(plan, out, side) {
   return { status, samples: existsSync(path) ? json(path) : [] }
 }
 
-const runners = { e2e: browser, sql, bundle, load }
+const runners = { e2e: browser, sql, bundle, load, system: runSystem }
 
 if (import.meta.main) {
   const { values, positionals } = parseArgs({
@@ -209,6 +210,22 @@ if (import.meta.main) {
         files: values.file,
         full: values.full || (positionals.length === 0 && values.file.length === 0),
       })
+  runPlan(plan, values)
+}
+
+/** 默认保留已有执行器，只有选中 System 键时才追加系统检查。 */
+export function enabledChecks(plan, values) {
+  return Object.keys(runners).filter((check) => {
+    if (values.list && check !== 'e2e') return false
+    if (values.check.length)
+      return values.check.includes(check) || (check === 'e2e' && values.check.includes('ssr'))
+    if (check === 'system') return values.side === 'candidate' && !!plan.selected.system
+    return true
+  })
+}
+
+/** 核验工作区并执行固定计划，返回本次产物目录。 */
+export function runPlan(plan, values, systemUnits) {
   verifyPlan(plan)
   if (!['baseline', 'candidate'].includes(values.side)) throw new Error('未知测量端')
   const commit = plan[values.side]
@@ -225,6 +242,8 @@ if (import.meta.main) {
     }
   }
   verifyWorkspace()
+  if (values.check.includes('system') && values.side !== 'candidate')
+    throw new Error('System 仅支持候选版本')
   const output = resolve(
     values.output ??
       join(root, '.playwright/scenarios/runs', plan.id.slice(0, 12) + '-' + Date.now()),
@@ -233,24 +252,28 @@ if (import.meta.main) {
   mkdirSync(output, { recursive: false })
   writeJson(join(output, 'plan.json'), plan)
 
-  for (const [check, run] of Object.entries(runners)) {
-    const enabled =
-      !values.check.length ||
-      values.check.includes(check) ||
-      (check === 'e2e' && values.check.includes('ssr'))
-    if (!enabled || (values.list && check !== 'e2e')) continue
+  for (const check of enabledChecks(plan, values)) {
+    const run = runners[check]
     const directory = join(output, check)
     mkdirSync(directory)
     const start = performance.now()
     let result
     try {
-      result = ['bundle', 'load'].includes(check)
-        ? run(plan, directory, values.side)
-        : run(plan, directory, values['full-e2e'], values.list)
+      if (check === 'system') result = run(plan, directory, systemUnits)
+      else if (['bundle', 'load'].includes(check)) result = run(plan, directory, values.side)
+      else result = run(plan, directory, values['full-e2e'], values.list)
       verifyWorkspace()
     } catch (error) {
       console.error(error)
       result = { status: 1, samples: [], reason: error.message }
+      if (check === 'system') {
+        result.reason = 'System 执行或校验失败'
+        result.shards = Object.keys(plan.selected.system ?? {}).map((shard) => ({
+          shard,
+          status: 1,
+          samples: [],
+        }))
+      }
       process.exitCode = 1
     }
 
@@ -314,7 +337,13 @@ if (import.meta.main) {
       samples: result.samples,
       artifact: digest(result.samples),
     }
+    if (check === 'system') {
+      if (result.status || plan.systemGaps?.length || !result.shards?.length) process.exitCode = 1
+      writeSystemReports(directory, report, result.shards ?? [])
+      continue
+    }
     writeJson(join(directory, 'report.json'), report)
   }
   console.log(output)
+  return output
 }
