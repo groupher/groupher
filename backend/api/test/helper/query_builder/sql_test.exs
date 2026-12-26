@@ -168,6 +168,25 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.SQLTest do
              SQL.filter(root, {:and, [leaf, leaf]}, fields, %{@limits | max_leaves: 1})
   end
 
+  test "不可绑定的第二个叶子使整树在 SQL 构造前失败" do
+    fields = put_in(@fields, [:id, :source], {:predicate, fn _, _ -> flunk("非法树不能编译") end})
+    root = from(u in User, as: :user)
+    nul = "a" <> <<0>> <> "b"
+
+    for invalid <- [
+          {:contains, :name, nul},
+          {:prefix, :name, nul},
+          {:in, :id, [1, 9_223_372_036_854_775_808]}
+        ] do
+      tree = {:or, [{:eq, :id, 1}, invalid]}
+      assert {:error, :invalid_value} = SQL.filter(root, tree, fields, @limits)
+    end
+
+    text_fields = put_in(fields, [:id, :value_type], :string)
+    tree = {:and, [{:eq, :id, "ok"}, {:in, :id, ["ok", nul]}]}
+    assert {:error, :invalid_value} = SQL.filter(root, tree, text_fields, @limits)
+  end
+
   test "Gate 绑定内 EXISTS 区分无标签与另一社区标签，枚举和布尔使用 schema 类型" do
     {community, shared, _, owner} = mock_article(:post)
     {_, local, _, _} = mock_article(:post, community, owner)

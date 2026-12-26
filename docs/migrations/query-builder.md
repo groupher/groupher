@@ -90,7 +90,7 @@ tree = {:and, [{:gte, :upvotes, 10}, {:lt, :upvotes, 20}]}
 {:ok, ^tree} = Helper.QueryBuilder.Expression.validate(tree, fields, limits)
 ```
 
-- 字段表按资源分支提供，枚举增加 values，引用增加 value_type，支持正整数与非空 UTF-8 字符串。数字区分 integer 和 float，时间使用 UTC DateTime。叶子必须同时符合类型允许的操作和字段 ops。is_null 另要求 nullable，禁止带值。within 接受正整数及 m/h/d，拒绝超出日历范围的时长。validate 保留原始时长，编译阶段按调用方传入的 UTC 锚点展开。
+- 字段表按资源分支提供，枚举增加 values，引用增加 value_type，支持正整数与非空 UTF-8 字符串。数字区分 integer 和 float，时间使用 UTC DateTime。整数限 PostgreSQL bigint 的有符号 64 位范围，整数引用另要求正值。文本与字符串引用拒绝嵌入 U+0000。超界或含 NUL 的叶子在构造 SQL 前使整树返回 invalid_value。叶子必须同时符合类型允许的操作和字段 ops。is_null 另要求 nullable，禁止带值。within 接受正整数及 m/h/d，拒绝超出日历范围的时长。validate 保留原始时长，编译阶段按调用方传入的 UTC 锚点展开。
 - 四个预算值由调用方提供，示例只用于测试。根深度为 1，组合、not 各增加一层。重复叶子逐个计数。in 按去重前成员数限量，单文本按原始 UTF-8 字节计量。空串和纯空白文本拒绝，普通列表的空词策略由入口决定。非法条件整树失败。
 - 错误原因为 invalid_shape、unknown_field、unsupported_operation、invalid_type、invalid_value、invalid_limits、budget_exceeded。Search 将前五种映射为 invalid_filter，超限映射为 budget_exceeded。invalid_limits 表示调用方配置错误。匿名 me 在 Search 解析时返回 identity_required。
 - Search.Query 先处理外部版本、规范化、能力、资源字段映射和变量，再按分支校验内部树。Search.Ctx 持有授权、身份、用途、预算和 UTC 锚点。省略 filter 时跳过校验，不能把非法树转换为空过滤。原始输入在规范化前也要检查预算。续页和复核沿用首屏锚点。

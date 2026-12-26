@@ -17,6 +17,8 @@ defmodule Helper.QueryBuilder.Expression do
     boolean: [:eq]
   }
   @budget_keys [:max_depth, :max_leaves, :max_in_values, :max_text_bytes]
+  @min_integer -9_223_372_036_854_775_808
+  @max_integer 9_223_372_036_854_775_807
   @max_seconds Date.diff(~D[9999-12-31], ~D[0000-01-01]) * 86_400
 
   @type reason ::
@@ -141,7 +143,7 @@ defmodule Helper.QueryBuilder.Expression do
        when op in [:contains, :prefix] and is_binary(value) do
     cond do
       byte_size(value) > limits.max_text_bytes -> {:error, :budget_exceeded}
-      not String.valid?(value) or String.trim(value) == "" -> {:error, :invalid_value}
+      not valid_string?(value) or String.trim(value) == "" -> {:error, :invalid_value}
       true -> {:ok, value}
     end
   end
@@ -165,14 +167,17 @@ defmodule Helper.QueryBuilder.Expression do
   end
 
   defp scalar(%{type: :reference, value_type: :integer}, value) when is_integer(value) do
-    if value > 0, do: {:ok, value}, else: {:error, :invalid_value}
+    if value in 1..@max_integer, do: {:ok, value}, else: {:error, :invalid_value}
   end
 
   defp scalar(%{type: :reference, value_type: :string}, value) when is_binary(value) do
-    if String.valid?(value) and value != "", do: {:ok, value}, else: {:error, :invalid_value}
+    if valid_string?(value) and value != "", do: {:ok, value}, else: {:error, :invalid_value}
   end
 
-  defp scalar(%{type: :integer}, value) when is_integer(value), do: {:ok, value}
+  defp scalar(%{type: :integer}, value) when is_integer(value) do
+    if value in @min_integer..@max_integer, do: {:ok, value}, else: {:error, :invalid_value}
+  end
+
   defp scalar(%{type: :float}, value) when is_float(value), do: {:ok, value}
   defp scalar(%{type: :boolean}, value) when is_boolean(value), do: {:ok, value}
 
@@ -193,6 +198,10 @@ defmodule Helper.QueryBuilder.Expression do
   end
 
   defp scalar(_, _), do: {:error, :invalid_type}
+
+  defp valid_string?(value) do
+    String.valid?(value) and not String.contains?(value, <<0>>)
+  end
 
   @doc "使用调用方给定的 UTC 锚点计算左闭右开的滚动时间窗口。"
   def window(duration, now) when is_binary(duration) do

@@ -135,6 +135,36 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.ExpressionTest do
     end
   end
 
+  test "拒绝 PostgreSQL 无法绑定的 NUL 与超出 bigint 范围的值" do
+    fields = put_in(@fields, [:author_id, :value_type], :string)
+    nul = "a" <> <<0>> <> "中"
+
+    for tree <- [
+          {:contains, :title, nul},
+          {:prefix, :title, nul},
+          {:eq, :author_id, nul},
+          {:in, :author_id, ["ok", nul]}
+        ] do
+      assert {:error, :invalid_value} = Expression.validate({:or, [@vote, tree]}, fields, @limits)
+    end
+
+    min = -9_223_372_036_854_775_808
+    max = 9_223_372_036_854_775_807
+
+    for tree <- [{:eq, :upvotes, min}, {:eq, :upvotes, max}, {:eq, :author_id, max}] do
+      assert {:ok, ^tree} = Expression.validate(tree, @fields, @limits)
+    end
+
+    for tree <- [
+          {:eq, :upvotes, min - 1},
+          {:gte, :upvotes, max + 1},
+          {:eq, :author_id, max + 1},
+          {:in, :author_id, [1, max + 1]}
+        ] do
+      assert {:error, :invalid_value} = Expression.validate({:not, tree}, @fields, @limits)
+    end
+  end
+
   test "枚举、字段能力、NULL 和标量类型必须逐叶校验" do
     for tree <- [
           {:eq, :status, :unknown},
