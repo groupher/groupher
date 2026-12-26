@@ -555,6 +555,194 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
              })
   end
 
+  test "解绑保留另一公开绑定，迁入隐藏绑定再迁回不会恢复旧引用" do
+    {source, post, _, owner} = mock_article(:post)
+    {:ok, target} = mock_community(owner)
+    {:ok, subject} = db_insert(:user)
+    article = Repo.get!(Article, post.id)
+    request = invite(article, owner, subject)
+    {verify, expected, denied} = request_check(article, subject, request)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(target, article.id, [], owner, source, Ecto.UUID.generate())
+
+    assert {:ok, _} = CMS.Articles.unmirror(target, article.id, owner, Ecto.UUID.generate())
+    assert {:ok, ^expected} = verify.()
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(target, article.id, [], owner, source, Ecto.UUID.generate())
+
+    assert {:ok, hidden} =
+             CMS.Articles.CommunityTrash.hide_with_receipt(
+               target.slug,
+               :post,
+               article.id,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, ^expected} = verify.()
+    {reference, authorize} = request_reference(subject, request, verify, expected)
+    command = Ecto.UUID.generate()
+    move = fn -> CMS.Articles.move(source, target, article.id, [], owner, command) end
+    {result, sql} = SqlCapture.capture("move-coauthor", "coauthor-visibility", move)
+    assert {:ok, _} = result
+    assert_trash_access_sql(sql, 1)
+    assert {:ok, ^denied} = verify.()
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
+
+    assert {:ok, _} =
+             CMS.Articles.CommunityTrash.restore_with_receipt(
+               target.slug,
+               :post,
+               article.id,
+               hidden.id,
+               hidden.record_revision,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.move(target, source, article.id, [], owner, Ecto.UUID.generate())
+
+    assert {:ok, ^expected} = verify.()
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
+    assert {:ok, revision, _} = NotificationAccess.authorize(subject.id, [])
+    assert {:ok, _} = move.()
+    assert {:ok, ^revision, _} = NotificationAccess.authorize(subject.id, [])
+    assert {:ok, ^expected} = verify.()
+  end
+
+  test "社区失去公开资格会改变作用域版本，订阅退出不影响原请求 Gate" do
+    {community, post, _, owner} = mock_article(:post)
+    {:ok, subject} = db_insert(:user)
+    article = Repo.get!(Article, post.id)
+    request = invite(article, owner, subject)
+    {verify, expected, denied} = request_check(article, subject, request)
+    capture = fn -> CoAuthorQuery.request_community_versions([article.id]) end
+    assert {:ok, _} = CMS.Communities.subscribe(community, subject, Ecto.UUID.generate())
+    assert {:ok, ^expected} = verify.()
+
+    {{:ok, old_scope}, sql} =
+      SqlCapture.capture("community-coauthor-scope", "coauthor-visibility", capture)
+
+    assert [%{verb: "SELECT", source: "article_bindings"}] = sql.queries
+    assert MapSet.size(old_scope) == 1
+    assert {:ok, _} = CMS.Communities.unsubscribe(community, subject, Ecto.UUID.generate())
+    assert {:ok, ^expected} = verify.()
+    assert {:ok, ^old_scope} = capture.()
+
+    verify_with_scope = fn ->
+      with {:ok, ^old_scope} <- capture.() do
+        verify.()
+      else
+        _ -> {:ok, denied}
+      end
+    end
+
+    {reference, authorize} = request_reference(subject, request, verify_with_scope, expected)
+    lifecycle = CMS.Communities.Lifecycle
+    assert {:ok, revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    assert {:ok, _} =
+             lifecycle.apply_blocker(
+               community.slug,
+               %{blocker_type: :moderation_suspend, cause_code: "inbox_visibility"},
+               operation_ref: Ecto.UUID.generate()
+             )
+
+    assert {:ok, ^denied} = verify.()
+    assert {:ok, restricted} = capture.()
+    refute restricted == old_scope
+    assert {:ok, ^revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    assert {:ok, _} =
+             lifecycle.release_blocker(
+               community.slug,
+               :moderation_suspend,
+               nil,
+               operation_ref: Ecto.UUID.generate()
+             )
+
+    assert {:ok, ^expected} = verify.()
+    assert {:ok, restored} = capture.()
+    refute restored in [old_scope, restricted]
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
+  end
+
+  test "移除有审核读取权的社区成员撤销受限请求，重授不恢复旧引用" do
+    {community, post, _, owner} = mock_article(:post)
+    {:ok, subject} = db_insert(:user)
+    article = Repo.get!(Article, post.id)
+    request = invite(article, owner, subject)
+    {verify, expected, denied} = request_check(article, subject, request)
+
+    grant = fn ->
+      %CommunityAdmin{}
+      |> CommunityAdmin.changeset(%{
+        user_id: subject.id,
+        community_id: community.id,
+        permissions: %{"review.read" => true}
+      })
+      |> Repo.insert!()
+    end
+
+    member = grant.()
+
+    Repo.insert!(%CMS.Model.ArticleReviewBlock{
+      article_id: article.id,
+      community_id: community.id,
+      type: :ai_suspect_hold,
+      source_ref: "inbox-review-#{article.id}",
+      source: :request,
+      applied_at: DateTime.utc_now(:second)
+    })
+
+    assert {:ok, ^expected} = verify.()
+    {reference, authorize} = request_reference(subject, request, verify, expected)
+    assert {:ok, owner_revision, _} = NotificationAccess.authorize(owner.id, [])
+
+    {result, sql} =
+      SqlCapture.capture("remove-coauthor-reviewer", "coauthor-visibility", fn ->
+        CMS.Communities.Admins.remove(
+          community.ref,
+          member.id,
+          member.revision,
+          owner,
+          Ecto.UUID.generate()
+        )
+      end)
+
+    assert {:ok, _} = result
+    assert_trash_access_sql(sql, 1)
+    assert {:ok, ^denied} = verify.()
+    assert {:ok, ^owner_revision, _} = NotificationAccess.authorize(owner.id, [])
+    _restored = grant.()
+    assert {:ok, ^expected} = verify.()
+    assert {:error, :unavailable} = NotificationRead.confirm(subject.id, reference, authorize)
+  end
+
+  defp request_check(article, subject, request) do
+    occurrence = {request.id, article.id, request.revision, :created}
+    verify = fn -> CoAuthorQuery.visible_request_occurrences(subject, [occurrence]) end
+    {verify, MapSet.new([occurrence]), MapSet.new()}
+  end
+
+  defp request_reference(subject, request, verify, expected) do
+    event = Repo.get_by!(Event, resource_id: request.id, event: "article.co_author_request")
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
+    assert {:ok, [%{id: message, notice_id: notice}]} = NotificationStore.page(subject.id, 10)
+
+    authorize = fn [^notice] ->
+      {:ok, revision, _} = NotificationAccess.authorize(subject.id, [])
+      {:ok, visible} = verify.()
+      {:ok, revision, if(visible == expected, do: MapSet.new([notice]), else: MapSet.new())}
+    end
+
+    assert {:ok, reference} = NotificationRead.reference(subject.id, message, authorize)
+    {reference, authorize}
+  end
+
   defp invite(article, owner, subject) do
     {:ok, request} =
       CreateRequest.execute(
@@ -569,8 +757,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     request
   end
 
-  defp assert_trash_access_sql(sql) do
-    assert [%{verb: "INSERT", rows: 2}] =
+  defp assert_trash_access_sql(sql, recipients \\ 2) do
+    assert [%{verb: "INSERT", rows: ^recipients}] =
              Enum.filter(sql.queries, &(&1.source == "inbox_revisions"))
 
     assert [%{verb: "UPDATE"}] = Enum.filter(sql.queries, &(&1.source == "inbox_scans"))

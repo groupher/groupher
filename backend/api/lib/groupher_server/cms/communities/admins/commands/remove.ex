@@ -9,6 +9,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.Remove do
   alias Accounts.Model.User
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
   alias CMS.Communities.Admins.{Effects, Requests.Locks}
+  alias CMS.Articles.CoAuthors.Effects, as: CoAuthorEffects
 
   defmodule Confirmation do
     @moduledoc """
@@ -71,6 +72,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.Remove do
          true <- member.revision == revision,
          {:ok, :pass} <- authorize_locked(locked.community, member, actor),
          {:ok, _} <- Repo.delete(member),
+         {:ok, _} <- CoAuthorEffects.community_reviewer_removed(member),
          {:ok, _community} <-
            CMS.Communities.Count.update(
              locked.community,

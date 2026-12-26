@@ -10,7 +10,16 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
   alias GroupherServer.{Accounts, CMS, Pagi, Repo}
   alias Accounts.Model.User
   alias CMS.Articles.CoAuthors.Requests
-  alias CMS.Model.{Article, ArticleCoAuthor, ArticleCoAuthorRequest, Author}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    ArticleCoAuthor,
+    ArticleCoAuthorRequest,
+    Author,
+    CommunityLifecycle
+  }
+
   alias Helper.ORM
   alias Helper.ORM.Pagi.Order
 
@@ -279,6 +288,26 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
   end
 
   def visible_request_occurrences(_, _), do: {:error, :permission_denied}
+
+  @doc "隔离采集候选文章的社区可见性依赖。版本快照用于比较连续性，不能代替 Gate。"
+  def request_community_versions(article_ids)
+      when is_list(article_ids) and length(article_ids) <= 500 do
+    versions =
+      Repo.all(
+        from(binding in ArticleBinding,
+          left_join: lifecycle in CommunityLifecycle,
+          on: lifecycle.community_id == binding.community_id,
+          where: binding.article_id in ^article_ids,
+          select: {binding.article_id, binding.community_id, lifecycle.version}
+        )
+      )
+
+    if Enum.all?(versions, fn {_, _, version} -> is_integer(version) end) do
+      {:ok, MapSet.new(versions)}
+    else
+      {:error, :unavailable}
+    end
+  end
 
   defp request_occurrence(request) do
     event = if request.status == :pending, do: :created, else: request.status

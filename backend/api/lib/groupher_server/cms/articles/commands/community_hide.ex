@@ -31,6 +31,7 @@ defmodule GroupherServer.CMS.Articles.Commands.CommunityHide do
 
     change(fn canonical, operation_ref ->
       with {:ok, result} <- BindingTrashPersist.hide(canonical, community, actor),
+           {:ok, _} <- invalidate_request_access(canonical, community.id, result.changed?),
            {:ok, :pass} <-
              CommunityTrashSupport.effects(
                result,
@@ -50,4 +51,10 @@ defmodule GroupherServer.CMS.Articles.Commands.CommunityHide do
 
     present(&CommunityTrashSupport.present/1)
   end
+
+  defp invalidate_request_access(article, community_id, true) do
+    CMS.Articles.CoAuthors.Effects.article_visibility_changed(article, [community_id])
+  end
+
+  defp invalidate_request_access(_, _, false), do: {:ok, :unchanged}
 end

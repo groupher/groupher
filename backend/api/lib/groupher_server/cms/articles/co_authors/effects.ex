@@ -9,7 +9,19 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
 
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
-  alias CMS.Model.{Article, ArticleCoAuthorEvent, ArticleCoAuthorRequest, Author}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    ArticleCoAuthorEvent,
+    ArticleCoAuthorRequest,
+    ArticleReviewBlock,
+    Author,
+    Community,
+    CommunityAdmin
+  }
+
+  alias GroupherServer.Passport.GateAction
   alias CMS.Outbox.DedupeKey
 
   @request_events [:created, :decided, :cancelled, :expired]
@@ -84,8 +96,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
     Messaging.invalidate_inbox_access_in_transaction(recipients, DateTime.utc_now())
   end
 
-  @doc "文章进出回收站时，在文章锁后按账号 ID 升序锁定该文章的请求收件人。"
-  def article_trash_changed(%Article{} = article) do
+  @doc "文章公开范围变化时，在文章锁后依次锁定待更新社区和请求收件人。"
+  def article_visibility_changed(%Article{} = article, community_ids) do
     requests =
       Repo.all(
         from(request in ArticleCoAuthorRequest,
@@ -100,19 +112,54 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
 
     if Enum.any?(requests, fn {_, type, state} -> type == :apply or state != :pending end) do
       with %Author{user_id: owner} <- Repo.get(Author, article.author_id) do
-        lock_and_invalidate([owner | subjects])
+        lock_and_invalidate([owner | subjects], community_ids)
       else
         nil -> {:error, :article_owner_not_found}
       end
     else
-      lock_and_invalidate(subjects)
+      lock_and_invalidate(subjects, community_ids)
     end
   end
 
-  defp lock_and_invalidate([]), do: {:ok, :unchanged}
+  @doc "移除社区审核权限时，仅使持锁成员在该社区有审核限制的共同作者请求失效。"
+  def community_reviewer_removed(%CommunityAdmin{} = member) do
+    review_read = GateAction.review_read()
 
-  defp lock_and_invalidate(recipients) do
+    if member.permissions[review_read] == true and reviewed_request_in_community?(member) do
+      invalidate_recipients([member.user_id])
+    else
+      {:ok, :unchanged}
+    end
+  end
+
+  defp reviewed_request_in_community?(member) do
+    Repo.exists?(
+      from(request in ArticleCoAuthorRequest,
+        join: binding in ArticleBinding,
+        on:
+          binding.article_id == request.article_id and
+            binding.community_id == ^member.community_id,
+        join: block in ArticleReviewBlock,
+        on: block.article_id == request.article_id and block.community_id == binding.community_id,
+        where: request.subject_user_id == ^member.user_id and is_nil(block.resolved_at)
+      )
+    )
+  end
+
+  defp lock_and_invalidate([], _), do: {:ok, :unchanged}
+
+  defp lock_and_invalidate(recipients, community_ids) do
     ids = Enum.sort(Enum.uniq(recipients))
+
+    # 绑定命令之后可能更新社区计数；成员命令先锁社区记录，再锁账号。
+    Repo.all(
+      from(community in Community,
+        where: community.id in ^community_ids,
+        order_by: community.id,
+        lock: "FOR NO KEY UPDATE",
+        select: community.id
+      )
+    )
 
     case Repo.all(
            from(user in User,
