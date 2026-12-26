@@ -1,6 +1,6 @@
 # QueryBuilder 通用查询表达式与 Ecto 构造工具
 
-> 状态：planned
+> Q0 已完成本地基线记录，Q1～Q5 按批次交付。
 
 [总实施顺序](frontdesk-project-search.md) · [Search 资源分支与序列化](../feature/search/roadmap/query-contract.md) · [领域边界](../rules/be-context-module-structure.md) · [Pagi 合同](../architecture/pagination.md)
 
@@ -94,12 +94,90 @@ Q0 调用基线 -> Q1 纯表达式 -> Q2 Ecto 构造
                                   +--> Q4 Accounts ---+--> Q5 对照验收
 ```
 
-- [ ] **Q0，无前置。** 根目录运行下列清单，追踪别名、根 Facade、委托、导入和测试。逐入口记录支持字段、默认值、未知条件、排序、limit、权限来源、SQL、返回 ID 顺序和总数，分类为复用、增强、领域保留或无调用。核实 domain_query/2 是否存在真实调用。先报告，不设硬门槛。
+- [x] **Q0，无前置。** 根目录运行下列清单，追踪别名、根 Facade、委托、导入和测试。逐入口记录支持字段、默认值、未知条件、排序、limit、权限来源、SQL、返回 ID 顺序和总数，分类为复用、增强、领域保留或无调用。核实 domain_query/2 是否存在真实调用。先报告，不设硬门槛。
 - [ ] **Q1，依赖 Q0。** 区分分页排序描述与非分页 SQL 输出，实现 Expression 与类型校验，建立表驱动测试。覆盖嵌套逻辑、同字段多次出现、非法枚举、NULL、未知操作、预算边界和跨字段类型。独立执行不需要数据库，失败请求不能进入编译。
 - [ ] **Q2，依赖 Q1。** 根据 Q0 的重复点实现过滤、时间和文本构造，交付支持的操作矩阵。断言 Pagi 输入无预置 order_by 或 limit，普通列表可独立排序。新增 test/helper/query_builder/ 下的纯函数及 PG 测试。固定 UTC 正午、月末、闰日和相同时间戳；验证绑定参数、授权外同名行、空关联、LIKE 特殊字符与两页无重漏。用参考求值结果对照实际 PG 返回的 ID。
 - [ ] **Q3，依赖 Q2。** 先锁定双社区、多标签、无标签、分类和状态的期望，核对当前 binding、任意或全部命中及分页计数，再合并等价子句。逐个确认 upvotes/views 是否由其他位置排序。缺失支持时明确拒绝，不能静默放行。保留独立的领域查询，删除确认无调用的空钩子。
 - [ ] **Q4，依赖 Q2。** 接入 Accounts 用户选择和 CMS 管理员的共同文本匹配，回归 Dataloader 及贡献窗口。验证中文和英文中段、前缀、空词、特殊字符、同名排序、用户选择上限 15 与管理员权限。若与 Q3 共改 CMS 文件按函数交接。
 - [ ] **Q5，依赖 Q3、Q4。** 检查分页 SQL 的排序只来自 descriptor，覆盖同分、NULL、翻页和反向读取。用 Q0 同夹具对照 ID、顺序、总数、SQL 次数、行数、耗时与执行计划。明确记录批准的行为变化及原因。回归时撤回受影响的调用方迁移并保留失败夹具；不新增旧语法适配或双执行分支。确认无遗漏调用方后删除重复路径并更新操作矩阵。
+
+## Q0 · 调用与 SQL 基线
+
+基线 `4481ae5a5`，独立 secondary 测试库 910 项迁移。按本文清单核对 lib、test、dev、priv 的名称、导入、委托和调用，检查额外 ILIKE 入口。已执行下文四个现有测试文件，共 38 项通过。[新增基线](../../backend/api/test/helper/query_builder/baseline_test.exs) 14 项通过，采样命令为 `MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/helper/query_builder/baseline_test.exs --seed 621213 --max-cases 1`。本批只增加证据，不接管现役查询。
+
+### 调用归属与行为差异
+
+- **通用构造。** Helper.filter_pack 按根 binding 添加 active_at、inserted_at、index 的升降序，today、this_week、this_month、this_year 的 inserted_at 自然日闭区间和 first limit。未知条件忽略，缺省无额外排序或上限。复用 UTC 与字面量语义，Q1 严格树独立校验。两个 load_inner_users 均以第二个位置取关联 user，未见外部调用。CMS.domain_query/2 只有定义和 spec。Q3 再核实删除范围。
+- **CMS 领域保留。** CMS.QueryBuilder.filter_pack 先处理 order，再经 Helper，最后处理 length、四种标签、cat、status、thread、category 与社区关联。单标签 nil/空串跳过，复数标签用 in。旧标签 join 按 article.id 去重，未关联当前 binding。非法枚举可能走 id == -1，非法 thread 为 false。现役页查询先走领域校验，禁止把宽松 pack 当作通用外部编译器。
+- **文章。** CMS.page_articles 经 Articles.Pagination 校验、模块启用和可见 binding 范围。author_id、community、community_tag(s)、when、cat 各自处理，只有 when 进入 Helper。order 与 sort 互斥，拒绝分页键、未知键、非法枚举与单双标签并用。默认 active_at 降序，Doc 使用 doc_active_at。upvotes、views、comments 走 ArticleLite 关联，publish 按 published_at。旧 helper 的 upvotes/views 空分支不影响这条路径。保留领域过滤和 Pagi 唯一排序。
+- **社区与评论。** CMS.page_communities 先去 nil，公共 Gate 后只传 category 给 CMS pack。默认 inserted_at/id 降序，也支持 views 排序。CMS.page_published_comments 只接受 sort，作者与父绑定共同约束可见性。去 sort 后 pack 为空，默认 inserted_at/id 升序，显式 desc_inserted 降序。两者直接返回 Page.Offset，缺配置时显式 revision 0 以 invalid_config_context 拒绝。文章返回 page_info。Q3 评估空调用，分页入口继续使用原合同。
+- **标签组与推荐。** CMS.list_community_tag_groups 把 community 映射为 community_slug，组和预加载标签均按 index/id 升序。函数本身不设上限或 Gate。Accounts.list_default_community_suggestions 经 CMS 根 query_builder_filter_pack 筛公开 pl 分类，排除 home，distinct 后按 inserted_at/id 降序最多 20 条，另查 Home 并追加。保留分段查询和领域授权。
+- **选择器。** GraphQL search_users 经 Accounts.search_users，admin_candidates 经 CMS.search_community_admin_candidates。前者公开，后者要求登录、社区解析和 admin.invite，排除本社区成员与 pending 请求。两者按 login/nickname 中段 ILIKE，id 降序最多 15。空串与通配符仍生效，Q4 字面量转义属于行为变化。另有 CMS.Search.Community 的公开 title/slug/aka 匹配与分类、资产标题/文件名匹配、Activity 主体标题匹配，分别保留原范围。
+- **订阅。** Accounts.dataloader_source 仅对 communities_subscribers 与 filter 组合使用 pack，先过滤订阅行再 join 取社区。直接回调按订阅时间而非社区时间排序。Dataloader 批次为两个社区发出一次 lateral SQL，每个父键单独 limit，实际返回 Community。该回调无独立 Gate，调用方负责范围。
+- **贡献。** Analysis.list_contributions_digest 的用户范围为 user_id 和 date 不晚于今日，再按 inserted_at 取最近 6 个自然月。社区记录按 community_id 和最近 30 天，摘要为 31 个日期槽。缓存命中不访问 Repo。两类 SQL 均无排序和 limit，不能替换为滚动小时窗口。
+- **测试专用。** ORM.find_all/2 在四个评论表情测试里传入 comment_id 和 user_id。实测 SQL 无 WHERE，目标用户之外的另一名用户也返回。现有用例未隔离该差异。需单独校正测试查询，不能把旧 pack 泛化为任意字段过滤。
+
+### 漏过滤与订阅加载的可达性
+
+- **ORM.find_all/2。** 生产 lib、dev 和 priv 未发现调用、导入或委托。除本批反例外，仅 `test/groupher_server/cms/comments/emotion/` 的 `doc_comment_emotions_test.exs:287`、`blog_comment_emotions_test.exs:287`、`changelog_comment_emotions_test.exs:287`、`post_comment_emotions_test.exs:308` 调用，均在同一用户两种表情的测试里。实际执行 `SELECT … FROM "cms"."comments_users_emotions" AS c0`，无 WHERE。夹具为同一评论两名用户各一条 heart，指定其一仍返回两条。随后同一组条件的 ORM.find_by 只命中目标。现有断言可能混入其他用户或评论，当前没有生产披露证据。
+- **目标语义。** 这四处需要 `comment_id == 指定评论 AND user_id == 指定用户`，返回全部匹配表情，空集为 []，无隐式 limit。应在受控测试中以显式 Ecto 条件取代误用。最早可在 Q0 后单独修正四个测试，旧 helper 清理随 Q3 核验。不得以漏过滤作为 Q2 等价条件、授权或分页基线。
+- **Loader 键。** Schema 注册 Accounts 源，调用 `Dataloader.load(loader, :accounts, {:subscribers, %{filter: %{sort: :desc_inserted, first: 1}}}, community)` 时，Community.subscribers 关联声明为 `{"communities_subscribers", CommunitySubscriber}`，期望 CommunitySubscriber。真实批次对两个父社区发出一条 lateral SQL，按订阅时间各取一行，却返回两个 Community，确认该直接调用错型。当前 GraphQL 的 Accounts loader 只用于 social、achievement 等字段，未发现该订阅键的线上调用。
+- **生产入口。** `subscribed_communities` 经 Profiles resolver → Accounts.page_subscribed_communities → Profiles.List，按订阅者 ID 子查询、公开社区 Gate 和社区自身 inserted_at/id 排序。反向时间夹具中，生产降序为社区 2、1，回调按订阅时间先取社区 1。社区 2 暂停后生产仅返回社区 1，裸回调仍能读到 2。`paged_community_subscribers` 经 CMS.page_community_members → Communities.Subscribers.Query，按社区 ID 子查询取 User，实测返回订阅人。该分支依赖上游社区解析，不能将裸回调的结果当作授权证据。未发现现役订阅入口经此 loader 越权或错返。最早 Q4 按实际调用核验后清理未使用的特殊分支，保留现役两条分页路径。
+
+### 采样结果
+
+以下为单次观察，非性能预算。每次从调用入口计时，排除建夹具和核对结果。Repo 事件按调用进程及关联任务记录，行数含计数、预加载、授权和置顶。报告模式输出 SQL 模板、参数类型与业务 ID，不输出绑定值。相同社区连续调用可复用配置，冷暖次数分别保留。文章编号按夹具创建顺序表示，其他 ID 按局部夹具定义。
+
+| 样例                | 结果顺序及总数               | SQL 次数 | 每句返回行数              | 耗时 µs | 最慢 SQL µs |
+| ------------------- | ---------------------------- | -------: | ------------------------- | ------: | ----------: |
+| 标签组              | 1 组、2 标签                 |        4 | 1、2、1、1                |    2811 |         216 |
+| 评论显式 revision 0 | 拒绝                         |        0 | —                         |    7857 |           0 |
+| 评论默认            | 1、2 / 2                     |        7 | 1、2、2、1、1、1、1       |  102249 |       39875 |
+| 评论降序            | 2、1 / 2                     |        7 | 1、2、2、1、1、1、1       |   79322 |       40829 |
+| 父文章限制后        | 空 / 0                       |        3 | 1、0、0                   |   61987 |       32947 |
+| X 查 Y 标签         | 空 / 0                       |        7 | 1、1、1、1、1、0、0       |   35464 |       10332 |
+| Y 查同标签          | 共享文章 / 1                 |        8 | 1、1、1、1、1、1、0、0    |   22707 |        9142 |
+| X 两标签            | 本地文章 / 1                 |        7 | 1、1、1、1、1、0、0       |   21215 |        8778 |
+| X 混合标签          | 本地文章 / 1                 |        7 | 1、1、1、1、1、0、0       |   20277 |        8572 |
+| 通用排序和今日      | 1 条                         |        1 | 1                         |     557 |         211 |
+| 置顶与今日          | 2、1 / 2，另置顶 1 条        |        9 | 1、1、1、1、1、2、0、1、0 |   20745 |        8124 |
+| 游标首屏            | 2，另置顶 1 条               |        7 | 1、1、1、2、0、1、0       |   22663 |        9613 |
+| 游标续屏            | 1，无置顶                    |        5 | 1、1、1、1、0             |   12372 |        7873 |
+| 用户选择            | 同名 18 人取 ID 降序前 15    |        1 | 15                        |    2049 |         223 |
+| 管理员选择          | 排除 2 人，剩余 16 人取前 15 |        6 | 1、1、1、0、1、15         |    4417 |         312 |
+| 无权邀请            | 拒绝，无候选读取             |        5 | 1、1、1、0、0             |    1022 |         222 |
+| Dataloader 两个父键 | 每个社区 1 条                |        1 | 2                         |    8343 |        1056 |
+| 用户匹配 qzero甲%乙 | 3 人，ID 降序                |        1 | 3                         |     723 |         679 |
+| 用户匹配 qzero甲_乙 | 2 人，ID 降序                |        1 | 2                         |     209 |         179 |
+| 用户匹配 甲X        | 2 人，ID 降序                |        1 | 2                         |     262 |         203 |
+| 用户空词            | 3 人，ID 降序                |        1 | 3                         |     245 |         215 |
+| 表情 find_all       | 目标用户及另一用户           |        1 | 2                         |     411 |         220 |
+| 用户贡献            | 1 条，合计 2                 |        1 | 1                         |    2898 |         194 |
+| 社区记录            | 1 条，计数 3                 |        1 | 1                         |     343 |         168 |
+| 社区摘要            | 31 天，末日 3                |        1 | 1                         |     245 |         171 |
+| 缓存命中            | 与上次相同                   |        0 | —                         |       3 |           0 |
+| 点赞排序            | 1、3、2 / 3                  |        8 | 1、1、1、1、1、3、0、0    |   21216 |        8179 |
+| 点赞第 1 页         | 1、3 / 3                     |        7 | 1、1、1、1、2、0、0       |   52297 |       27653 |
+| 点赞第 2 页         | 2 / 3                        |        6 | 1、1、1、1、1、0          |   13611 |        8248 |
+| 浏览排序            | 2、3、1 / 3                  |        7 | 1、1、1、1、3、0、0       |   18417 |        7733 |
+| 浏览第 1 页         | 2、3 / 3                     |        7 | 1、1、1、1、2、0、0       |   18181 |        8275 |
+| 浏览第 2 页         | 1 / 3                        |        6 | 1、1、1、1、1、0          |   13282 |        8023 |
+| 审核限制后          | 3、2 / 2                     |        7 | 1、1、1、1、2、0、0       |   14237 |        7953 |
+| 已订阅社区          | 2、1 / 2                     |        2 | 1、2                      |    6316 |         780 |
+| 社区订阅人          | 1 名 User / 1                |        2 | 1、1                      |    2341 |         211 |
+| 暂停社区后          | 1 / 1                        |        2 | 1、1                      |    1059 |         644 |
+| 订阅降序            | 社区 1                       |        1 | 1                         |     428 |         196 |
+| 订阅升序            | 社区 2                       |        1 | 1                         |     396 |         194 |
+| 社区显式 revision 0 | 拒绝                         |        0 | —                         |     851 |           0 |
+| 社区分类            | 2、1 / 2                     |        2 | 1、2                      |    2967 |         404 |
+| 公开社区选择        | 1                            |        1 | 1                         |    2483 |         522 |
+| 默认推荐            | 2、1，无 Home                |        2 | 2、0                      |    1193 |         413 |
+
+非法 order、sort/order 并用、first、status、非法 cat、when=7d 和单双标签并用均拒绝，零 SQL。标签页及计数查询均使用当前 binding 的 exists，count(DISTINCT binding.id) 排除置顶。点赞排序实际为 coalesce(reaction.count, 0) DESC NULLS LAST 加 binding.id DESC，浏览同理取 stats.views。游标不执行总数查询。用户匹配中 % 命中 3 人、_ 命中 2 人，旧空串返回全部 3 人。管理员查询包含两个本社区排除子查询，另一社区 pending 不影响当前候选。
+
+独立库 pg_indexes 核对 article_binding_tags 的 (article_binding_id, tag_id) 主键、article_bindings 的 (article_id, community_id) 唯一键、article_stats 的 (thread, article_id) 唯一键和 views/comments_count 排序索引。interaction_reaction_stats 具备 article_id/type/emotion 唯一索引及 type/emotion/count/article_id 排序索引，均限 article_id 非空。社区申请具备 pending 的 community_id/subject_user_id 部分唯一索引，订阅具备 user_id/community_id 唯一索引和各自单列索引。索引存在不代表实际命中，Q5 在等价数据规模下核对执行计划。
+
+**Q1 放行。** 当前基线允许独立实现纯表达式和预算校验。现役排序、权限和旧通配符行为留待 Q2～Q5 分批验收。Q0 未改生产调用，未验证生产负载、全量反向翻页或索引切换。
 
 ## 验证命令
 
