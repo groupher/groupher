@@ -33,7 +33,7 @@ defmodule GroupherServer.Messaging.Attribution do
         %{
           source: source,
           target: {type, target},
-          reference_kind: reference_kind,
+          reference_type: reference_type,
           author: author,
           mention_instance: instance,
           scope: scope,
@@ -43,13 +43,13 @@ defmodule GroupherServer.Messaging.Attribution do
       )
       when source in [:post, :blog, :changelog, :doc, :comment, :ticket] and
              type in [:post, :blog, :changelog, :doc, :comment, :user, :url, :ticket] and
-             reference_kind in [:inline_mention, :link] do
+             reference_type in [:inline_mention, :link] do
     cond do
       not identity?(author) or not identity?(instance) -> {:error, :invalid_evidence}
       not identity?(target) or not identity?(scope) -> {:error, :invalid_evidence}
       is_nil(occurrence) -> {:error, :missing_identity}
       not identity?(occurrence) -> {:error, :invalid_identity}
-      source == :ticket or type != :user or reference_kind == :link -> {:ok, :excluded}
+      source == :ticket or type != :user or reference_type == :link -> {:ok, :excluded}
       author == :unknown or instance == :unknown -> {:ok, :pending}
       source == :comment and evidence[:parent_access] == :unknown -> {:ok, :pending}
       source == :comment and evidence[:parent_access] == :denied -> {:ok, :excluded}
@@ -87,10 +87,10 @@ defmodule GroupherServer.Messaging.Attribution do
   def decide(_, _, _, _), do: {:error, :invalid_evidence}
 
   defp valid_reason?(
-         {{kind, instance},
+         {{reason_type, instance},
           %{role: role, authorized: authorized, revoked: revoked, inbox: inbox, email: email}}
        ) do
-    kind in @priority and identity?(instance) and instance != :unknown and
+    reason_type in @priority and identity?(instance) and instance != :unknown and
       role in [:unknown, :proven] and authorized in [true, false, :unknown] and
       is_boolean(revoked) and valid_channel?(inbox) and valid_channel?(email)
   end
@@ -123,20 +123,21 @@ defmodule GroupherServer.Messaging.Attribution do
         MapSet.member?(history.confirmed, key) or enabled?(reason.inbox)
       end)
 
-    kind =
-      Enum.find(@priority, fn kind ->
-        Enum.any?(inbox, fn {{source, _}, _} -> source == kind end)
+    reason_type =
+      Enum.find(@priority, fn reason_type ->
+        Enum.any?(inbox, fn {{source, _}, _} -> source == reason_type end)
       end)
 
-    waiting = pending?(unresolved, kind, history)
+    waiting = pending?(unresolved, reason_type, history)
 
     email_pending =
       not accepted? and Enum.any?(unresolved, fn {_, reason} -> enabled?(reason.email) end)
 
-    shape = target_shape(kind, waiting, access, history.shape)
+    shape = target_shape(reason_type, waiting, access, history.shape)
 
     display =
-      if access == :visible and not waiting and not is_nil(kind), do: {shape, stream(kind), kind}
+      if access == :visible and not waiting and not is_nil(reason_type),
+        do: {shape, stream(reason_type), reason_type}
 
     confirmed =
       if display,
@@ -168,7 +169,7 @@ defmodule GroupherServer.Messaging.Attribution do
   # 未知 Reply 可能排除 Comment，即使 Reply 自身两个渠道均已关闭。
   # 已证 Reply 即使撤销仍保留角色证明，只有确定缺席才允许 Comment。
   defp resolve_roles(reasons, active) do
-    replies = Map.filter(reasons, fn {{kind, _}, _} -> kind == :reply end)
+    replies = Map.filter(reasons, fn {{reason_type, _}, _} -> reason_type == :reply end)
 
     unknown =
       Map.filter(active, fn {_, reason} ->
@@ -178,7 +179,9 @@ defmodule GroupherServer.Messaging.Attribution do
     if map_size(replies) == 0 do
       {active, unknown}
     else
-      {comments, remaining} = Map.split_with(active, fn {{kind, _}, _} -> kind == :comment end)
+      {comments, remaining} =
+        Map.split_with(active, fn {{reason_type, _}, _} -> reason_type == :comment end)
+
       proven = Enum.any?(replies, fn {_, reason} -> reason.role == :proven end)
 
       disputed =
@@ -195,21 +198,23 @@ defmodule GroupherServer.Messaging.Attribution do
   defp enabled?({generation, generation}) when not is_nil(generation), do: true
   defp enabled?(_), do: false
 
-  defp pending?(unresolved, kind, history) do
-    higher = Enum.take_while(@priority, &(&1 != kind))
+  defp pending?(unresolved, reason_type, history) do
+    higher = Enum.take_while(@priority, &(&1 != reason_type))
 
     Enum.any?(unresolved, fn {{source, _} = key, reason} ->
       possible = enabled?(reason.inbox) or MapSet.member?(history.confirmed, key)
 
       possible and source in higher and
-        not (history.shape == :single and kind == :subscription and source in [:reply, :comment])
+        not (history.shape == :single and reason_type == :subscription and
+               source in [:reply, :comment])
     end)
   end
 
   defp target_shape(nil, _, _, previous), do: previous
   defp target_shape(_, true, _, previous), do: previous
 
-  defp target_shape(kind, false, :visible, previous) when kind in [:reply, :comment] do
+  defp target_shape(reason_type, false, :visible, previous)
+       when reason_type in [:reply, :comment] do
     previous || :group
   end
 

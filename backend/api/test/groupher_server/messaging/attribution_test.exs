@@ -66,11 +66,11 @@ defmodule GroupherServer.Messaging.AttributionTest do
     inbox = MapSet.intersection(candidates, authorized)
 
     unknown =
-      for {kind, _} = key <- disputed, key in candidates, do: kind
+      for {reason_type, _} = key <- disputed, key in candidates, do: reason_type
 
     types = MapSet.new(inbox, &elem(&1, 0))
 
-    {kind, waiting} =
+    {reason_type, waiting} =
       cond do
         :mention in types -> {:mention, false}
         :mention in unknown -> {nil, true}
@@ -84,11 +84,11 @@ defmodule GroupherServer.Messaging.AttributionTest do
       end
 
     display =
-      if access == :visible and kind != nil do
-        case kind do
-          :mention -> {:single, :mention, kind}
-          :subscription -> {:single, :notification, kind}
-          _ -> {history.shape || :group, :notification, kind}
+      if access == :visible and reason_type != nil do
+        case reason_type do
+          :mention -> {:single, :mention, reason_type}
+          :subscription -> {:single, :notification, reason_type}
+          _ -> {history.shape || :group, :notification, reason_type}
         end
       end
 
@@ -345,7 +345,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
   test "V1 两处、V2 移位、V3 首次公开，恢复沿用 P1，R2 独立于迟到撤销" do
     draft = %{
       source: :post,
-      reference_kind: :inline_mention,
+      reference_type: :inline_mention,
       target: {:user, :bob},
       author: :alice,
       confirmed: true,
@@ -405,7 +405,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
     for {source, target, id, proof} <- candidates do
       evidence = %{
         source: source,
-        reference_kind: if(proof == :link, do: :link, else: :inline_mention),
+        reference_type: if(proof == :link, do: :link, else: :inline_mention),
         parent_access: :allowed,
         target: {target, id},
         author: :alice,
@@ -451,7 +451,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
     evidence = %{
       source: :post,
       target: {:user, :bob},
-      reference_kind: :inline_mention,
+      reference_type: :inline_mention,
       author: :alice,
       confirmed: true,
       mention_instance: :r1,
@@ -467,7 +467,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
     for invalid <- [
           %{source: :unsupported},
           %{target: {:unsupported, :bob}},
-          %{reference_kind: :text}
+          %{reference_type: :text}
         ] do
       assert {:error, :invalid_evidence} =
                Attribution.mention_identity(Map.merge(evidence, invalid))
@@ -481,7 +481,7 @@ defmodule GroupherServer.Messaging.AttributionTest do
       assert {:ok, :pending} = Attribution.mention_identity(Map.merge(evidence, unknown))
     end
 
-    link = %{evidence | reference_kind: :link}
+    link = %{evidence | reference_type: :link}
     assert {:ok, :excluded} = Attribution.mention_identity(link)
     assert {:ok, :excluded} = Attribution.mention_identity(%{evidence | source: :ticket})
     assert {:ok, :excluded} = Attribution.mention_identity(%{evidence | target: {:ticket, :t1}})

@@ -23,7 +23,7 @@ defmodule GroupherServer.CMS.MentionsMG0Test do
     source: :comment,
     target: {:user, 2},
     author: 1,
-    reference_kind: :inline_mention,
+    reference_type: :inline_mention,
     mention_instance: "r1",
     scope: 17,
     occurrence: "comment/123",
@@ -47,7 +47,7 @@ defmodule GroupherServer.CMS.MentionsMG0Test do
     # 用固定授权夹具模拟 CMS 将两处 bob 确认为同一用户及同一连续实例。
     for candidate <- [first, second] do
       assert candidate.occurrence.mention_case == :inline_mention
-      evidence = %{@comment | reference_kind: candidate.occurrence.mention_case}
+      evidence = %{@comment | reference_type: candidate.occurrence.mention_case}
 
       assert {:ok, {{2, 17, "comment/123"}, {:mention, "r1"}}} =
                Attribution.mention_identity(evidence)
@@ -58,7 +58,7 @@ defmodule GroupherServer.CMS.MentionsMG0Test do
     assert {:ok, :excluded} =
              Attribution.mention_identity(%{
                @comment
-               | reference_kind: url.occurrence.mention_case
+               | reference_type: url.occurrence.mention_case
              })
 
     assert {:ok, %{written_references: []}} = FrontDesk.project([], [:written_references])
@@ -199,7 +199,7 @@ defmodule GroupherServer.CMS.MentionsMG0Test do
 
   test "普通用户链接、Ticket、本人和父级拒绝不会认领直接提及" do
     for evidence <- [
-          %{@comment | reference_kind: :link},
+          %{@comment | reference_type: :link},
           %{@comment | source: :ticket},
           %{@comment | target: {:ticket, 77}},
           %{@comment | author: 2},

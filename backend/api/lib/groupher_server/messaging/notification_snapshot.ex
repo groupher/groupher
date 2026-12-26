@@ -1,0 +1,318 @@
+defmodule GroupherServer.Messaging.NotificationSnapshot do
+  @moduledoc """
+  仅在隔离验证中解析已提交的首发事件。输出不可变来源证据，确认由调用方另行提供。
+
+      committed Outbox record -> captured audience and source -> isolated facts
+  """
+  import Ecto.Query
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
+  alias Accounts.Model.User
+  alias CMS.Model.{Article, Community}
+  alias CMS.Outbox.Event
+  alias Messaging.NotificationStore
+
+  @threads %{"post" => :post, "blog" => :blog, "changelog" => :changelog, "doc" => :doc}
+
+  @doc "只从事件读取原始作者和名单。业务发生及时间须由来源明确提供。"
+  def capture(
+        %Event{
+          event: "article.first_published_notification",
+          resource_type: "article",
+          resource_id: id,
+          contract_version: 1,
+          data: %{
+            "article_id" => id,
+            "community_id" => community,
+            "author" => %{"id" => actor, "user_id" => actor},
+            "notify_user_ids" => recipients,
+            "title" => title,
+            "thread" => thread
+          }
+        } = event,
+        ref,
+        time
+      )
+      when is_list(recipients) and is_integer(actor) and actor > 0 and is_integer(community) and
+             community > 0 and
+             is_binary(title) and is_binary(thread) do
+    with {:ok, ^id} <- Ecto.UUID.cast(id),
+         {:ok, _} <- Ecto.UUID.cast(event.id),
+         {:ok, _} <- Ecto.UUID.cast(event.operation_ref),
+         {:ok, ^ref} <- Ecto.UUID.cast(ref),
+         true <- is_struct(time, DateTime),
+         true <- Enum.all?(recipients, &(is_integer(&1) and &1 > 0)) do
+      {:ok,
+       Enum.map(Enum.uniq(recipients), fn recipient ->
+         %{
+           recipient_id: recipient,
+           actor_id: actor,
+           scope: {:community, community},
+           source: {:publication, ref},
+           occurred_at: time
+         }
+       end)}
+    else
+      _ -> {:error, :invalid_snapshot}
+    end
+  end
+
+  def capture(_, _, _), do: {:error, :invalid_snapshot}
+
+  @doc "按独立业务发生冻结首发名单和原内容。来源必须提供确认后的发生及业务时间。"
+  def persist_publication(event, %{
+        proof: :confirmed,
+        occurrence_ref: ref,
+        occurred_at: %DateTime{} = time
+      }) do
+    with {:ok, facts} <- capture(event, ref, time) do
+      Repo.transact_result(fn ->
+        with {:ok, _} <-
+               NotificationStore.create_batch(Enum.map(facts, &Map.put(&1, :proof, :confirmed))) do
+          freeze(event, ref, time, facts)
+        end
+      end)
+    end
+  end
+
+  def persist_publication(_, _), do: {:error, :invalid_snapshot}
+
+  defp freeze(event, ref, time, facts) do
+    now = DateTime.utc_now()
+    data = event.data
+    author = Map.take(data["author"], ~w(id user_id login avatar nickname))
+
+    snapshot = %{
+      event_id: Ecto.UUID.dump!(event.id),
+      operation_ref: Ecto.UUID.dump!(event.operation_ref),
+      occurrence_ref: ref,
+      community_id: data["community_id"],
+      article_id: Ecto.UUID.dump!(event.resource_id),
+      thread: data["thread"],
+      author_id: author["id"],
+      author_snapshot: author,
+      title: data["title"],
+      occurred_at: time
+    }
+
+    result =
+      Repo.insert_all(
+        "publication_snapshots",
+        [Map.merge(snapshot, %{inserted_at: now, updated_at: now})],
+        prefix: "messaging",
+        on_conflict: :nothing
+      )
+
+    case result do
+      {1, _} ->
+        rows =
+          for fact <- facts do
+            %{
+              event_id: snapshot.event_id,
+              recipient_id: fact.recipient_id,
+              community_id: snapshot.community_id,
+              occurrence_ref: ref,
+              scope_type: "community",
+              occurrence_type: "publication",
+              inserted_at: now,
+              updated_at: now
+            }
+          end
+
+        Repo.insert_all("publication_recipients", rows, prefix: "messaging")
+        {:ok, :captured}
+
+      {0, _} ->
+        verify_snapshot(snapshot, facts)
+    end
+  end
+
+  defp verify_snapshot(snapshot, facts) do
+    query =
+      from(s in "publication_snapshots",
+        where:
+          s.community_id == ^snapshot.community_id and
+            s.occurrence_ref == ^snapshot.occurrence_ref,
+        lock: "FOR UPDATE",
+        select: %{
+          event_id: s.event_id,
+          operation_ref: s.operation_ref,
+          article_id: s.article_id,
+          author_id: s.author_id,
+          author_snapshot: s.author_snapshot,
+          title: s.title,
+          thread: s.thread,
+          occurred_at: s.occurred_at,
+          redacted_at: s.redacted_at
+        }
+      )
+
+    stored = Repo.one(query, prefix: "messaging")
+
+    if stored && stored.redacted_at do
+      {:error, :redacted}
+    else
+      verify_replay(stored, snapshot, facts)
+    end
+  end
+
+  defp verify_replay(nil, _, _), do: {:error, :snapshot_conflict}
+
+  defp verify_replay(stored, snapshot, facts) do
+    recipients =
+      Repo.all(
+        from(r in "publication_recipients",
+          where: r.event_id == ^stored.event_id,
+          select: r.recipient_id
+        ),
+        prefix: "messaging"
+      )
+
+    same =
+      Map.drop(stored, [:redacted_at, :occurred_at, :event_id]) ==
+        Map.drop(snapshot, [:community_id, :occurrence_ref, :occurred_at, :event_id]) and
+        DateTime.compare(stored.occurred_at, snapshot.occurred_at) == :eq
+
+    if same and MapSet.new(recipients) == MapSet.new(facts, & &1.recipient_id) do
+      {:ok, :replayed}
+    else
+      {:error, :snapshot_conflict}
+    end
+  end
+
+  @doc "按原作者去敏。保留最小来源身份，禁止重放恢复。"
+  def redact_author(author_id) do
+    now = DateTime.utc_now()
+
+    query =
+      from(s in "publication_snapshots",
+        where: s.author_id == ^author_id and is_nil(s.redacted_at)
+      )
+
+    {count, _} =
+      Repo.update_all(
+        query,
+        [set: [redacted_at: now, title: nil, author_snapshot: nil, updated_at: now]],
+        prefix: "messaging"
+      )
+
+    {:ok, count}
+  end
+
+  @doc "按原文章和社区批量核对首发事实。其他来源的候选交由各自权威核验。"
+  def authorized(recipient, ids) when is_list(ids) do
+    query =
+      from(n in "notice_facts",
+        join: r in "publication_recipients",
+        on:
+          r.recipient_id == n.recipient_id and
+            r.scope_type == n.scope_type and r.community_id == n.scope_ref and
+            r.occurrence_type == n.occurrence_type and r.occurrence_ref == n.occurrence_ref,
+        join: s in "publication_snapshots",
+        on: s.event_id == r.event_id,
+        where:
+          n.recipient_id == ^recipient and n.id in ^ids and is_nil(n.withdrawn_at) and
+            is_nil(s.redacted_at),
+        select: %{
+          notice_id: n.id,
+          article_id: s.article_id,
+          community_id: s.community_id,
+          thread: s.thread
+        }
+      )
+
+    case Repo.get(User, recipient) do
+      nil ->
+        {:error, :unavailable}
+
+      viewer ->
+        targets = Repo.all(query, prefix: "messaging")
+
+        visible =
+          targets
+          |> Enum.group_by(& &1.thread)
+          |> Enum.flat_map(fn {thread, rows} ->
+            allowed_targets(viewer, Map.fetch!(@threads, thread), rows)
+          end)
+
+        {:ok, MapSet.new(visible)}
+    end
+  end
+
+  defp allowed_targets(viewer, thread, rows) do
+    context =
+      if thread == :doc,
+        do: CMS.gate_context_scope_doc_public(),
+        else: CMS.gate_context_scope_article_public(thread)
+
+    keys = Enum.map(rows, &Map.update!(&1, :article_id, fn id -> Ecto.UUID.load!(id) end))
+    types = %{notice_id: :integer, article_id: Ecto.UUID, community_id: :integer, thread: :string}
+
+    case CMS.gate_scope(Article, viewer, :read, context) do
+      %Ecto.Query{} = query ->
+        Repo.all(
+          from([resource, gate_community: community] in query,
+            join: target in values(keys, types),
+            on: target.article_id == resource.id and target.community_id == community.id,
+            select: target.notice_id
+          )
+        )
+
+      _ ->
+        []
+    end
+  end
+
+  @doc "按原社区复查当前文章访问资格，授权后只返回冻结内容。"
+  def publication(recipient, event_id) do
+    with {:ok, event_id} <- Ecto.UUID.dump(event_id),
+         snapshot when not is_nil(snapshot) <- visible_publication(recipient, event_id),
+         %User{} = viewer <- Repo.get(User, recipient),
+         %Article{} = article <- Repo.get(Article, Ecto.UUID.load!(snapshot.article_id)),
+         %Community{} = community <- Repo.get(Community, snapshot.community_id),
+         {:ok, _} <-
+           CMS.check_resource_access(viewer, :read, %{
+             id: article.id,
+             thread: article.thread,
+             community: community
+           }) do
+      {:ok,
+       %{
+         "article_id" => article.id,
+         "title" => snapshot.title,
+         "thread" => snapshot.thread,
+         "author" => snapshot.author
+       }}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp visible_publication(recipient, event_id) do
+    query =
+      from(s in "publication_snapshots",
+        join: r in "publication_recipients",
+        on: r.event_id == s.event_id,
+        join: n in "notice_facts",
+        on:
+          n.recipient_id == r.recipient_id and n.scope_type == r.scope_type and
+            n.scope_ref == r.community_id and n.occurrence_type == r.occurrence_type and
+            n.occurrence_ref == r.occurrence_ref,
+        join: m in "messages",
+        on: m.single_notice_id == n.id,
+        join: member in "message_members",
+        on: member.message_id == m.id and member.notice_id == n.id,
+        where:
+          r.recipient_id == ^recipient and s.event_id == ^event_id and is_nil(s.redacted_at) and
+            is_nil(n.withdrawn_at) and m.visible and member.active and member.visible,
+        select: %{
+          article_id: s.article_id,
+          community_id: s.community_id,
+          title: s.title,
+          thread: s.thread,
+          author: s.author_snapshot
+        }
+      )
+
+    Repo.one(query, prefix: "messaging")
+  end
+end
