@@ -372,6 +372,29 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert matches(fact) == first
   end
 
+  test "草稿镜像缺域时首次发布保留原域证明并匹配原范围", f do
+    destination = community_without_domain(f.author)
+    {fact, event} = publish_mirrored_draft(f, f.community, destination)
+    assert fact.community_ref == f.community.ref
+    assert fact.rule_boundary == f.rule.boundary
+
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert [%Match{community_ref: ref, condition_id: condition_id}] = matches(fact)
+    assert ref == f.community.ref
+    assert condition_id == f.rule.condition_id
+  end
+
+  test "草稿原域缺失时不借用镜像域证明", f do
+    origin = community_without_domain(f.author)
+    {fact, _event} = publish_mirrored_draft(f, origin, f.community)
+    assert fact.community_ref == origin.ref
+    assert is_nil(fact.rule_boundary)
+    assert is_nil(fact.post_generation)
+    assert is_nil(fact.post_enabled_from_boundary)
+  end
+
   test "镜像到无规则域的社区后仍扫描原公开范围", f do
     for _ <- 1..4, do: choose_reader(f)
     {fact, root} = scan_source(f)
@@ -776,6 +799,73 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     Repo.all(
       from(m in Match, where: m.occurrence_ref == ^fact.occurrence_ref, order_by: m.condition_id)
     )
+  end
+
+  defp publish_mirrored_draft(f, origin, destination) do
+    assert {:ok, %{article: article, working_copy: work}} =
+             CMS.Articles.create_article(
+               origin,
+               :post,
+               Map.take(f.attrs, [:title, :body_bag]),
+               f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               destination,
+               article.id,
+               [],
+               f.author,
+               origin,
+               Ecto.UUID.generate()
+             )
+
+    command = Ecto.UUID.generate()
+
+    publish = fn ->
+      CMS.Articles.publish_article(
+        article,
+        origin,
+        %{working_copy_id: work.id, revision: work.revision},
+        nil,
+        f.author,
+        command
+      )
+    end
+
+    {result, fresh} = SqlCapture.capture("draft_first", "post_publication_joint", publish)
+    assert {:ok, %{snapshot: %{id: snapshot_id}}} = result
+    {fact, event, _, _} = original = evidence(f, article.id, command)
+    assert fact.selection_ref == snapshot_id
+
+    {replayed, replay} = SqlCapture.capture("draft_replay", "post_publication_joint", publish)
+    assert {:ok, %{snapshot: %{id: ^snapshot_id}}} = replayed
+    assert evidence(f, article.id, command) == original
+
+    assert [domain] = Enum.filter(fresh.queries, &(&1.source == "rule_domains"))
+    assert domain.rows == 1
+
+    assert Enum.any?(fresh.queries, fn query ->
+             query.source == "community_lifecycles" and query.rows == 2 and
+               query.sequence < domain.sequence
+           end)
+
+    assert Enum.any?(fresh.queries, &(&1.source == "articles" and &1.sequence > domain.sequence))
+
+    refute Enum.any?(replay.queries, fn query ->
+             query.source == "rule_domains" or (query.verb == "INSERT" and query.rows != 0)
+           end)
+
+    for sample <- [fresh, replay] do
+      IO.inspect(
+        {origin.ref == f.community.ref, SqlCapture.counts(sample.queries)["sql-count"],
+         sample.elapsedUs},
+        label: "P1 draft SQL"
+      )
+    end
+
+    {fact, event}
   end
 
   defp publish(f, command) do

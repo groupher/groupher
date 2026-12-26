@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
         with {:ok, plan} <- MutationLock.lock_community_plan(article_ids, [community_id]),
              ids = Enum.uniq([community_id | Enum.map(plan.binding_ids, &elem(&1, 1))]),
              refs = Repo.all(from(c in Community, where: c.id in ^ids, select: c.ref)),
-             {:ok, domains} <- domains(refs) do
+             {:ok, domains} <- Subs.available_boundaries_in_transaction(refs) do
           {:ok, %{plan: plan, domains: domains}}
         end
       else
@@ -76,13 +76,6 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
           :unavailable -> {:ok, :unavailable}
           fact -> attach_source(fact)
         end
-      end
-    end
-
-    defp domains(refs) do
-      case Subs.boundaries_in_transaction(refs) do
-        {:error, :rule_domain_unverified} -> {:ok, %{}}
-        result -> result
       end
     end
 
