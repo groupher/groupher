@@ -22,4 +22,7 @@ defmodule GroupherServer.EventHub do
 
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
+
+  @doc "为已保存事实登记全部去向，返回首次交接凭据。"
+  defdelegate handoff(registry, event_id, items), to: GroupherServer.EventHub.Handoff
 end

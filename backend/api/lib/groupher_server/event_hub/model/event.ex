@@ -17,6 +17,8 @@ defmodule GroupherServer.EventHub.Model.Event do
     field(:business_key, :string)
     field(:payload_version, :integer)
     field(:payload, :map)
+    field(:expected_routes, :map)
+    field(:handoff, :map)
     field(:operation_ref, Ecto.UUID)
     field(:suboperation_ref, :string)
     field(:causation_id, Ecto.UUID)

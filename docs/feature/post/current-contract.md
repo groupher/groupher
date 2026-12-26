@@ -219,7 +219,6 @@ Jobs.audition
 Jobs.sync_mentions
 Jobs.notify_comment
 Jobs.notify_reply
-Jobs.subscribe_community
 Jobs.reconcile_comments_participants
 ```
 
@@ -231,7 +230,7 @@ Jobs.reconcile_comments_participants
 
 可选 job：
 
-- mentions、notification、subscription 在 commit 后 best-effort enqueue；
+- mentions、notification 在 commit 后 best-effort enqueue；
 - participants count repair 在成功读取后 best-effort enqueue；
 - error、非法返回、raise、throw、exit 只记录安全分类，不泄露原始值，也不改变业务结果。
 

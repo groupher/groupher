@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         -> runner transaction + CMS.Gate.check_*_in_transaction
         -> canonical aggregate transaction + durable Comment effects
         -> commit
-        -> best-effort mention / notification / subscription jobs
+        -> best-effort mention / notification jobs
   """
 
   use GroupherServer.CommandPipeline,
@@ -305,14 +305,10 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
-  defp finish_creation(thread, article, comment, user, community, context) do
-    with {:ok, result} <-
-           Summary.with_creation(article, comment, context.operation_ref, fn ->
-             finish_create_new(thread, article, comment, community, context)
-           end),
-         {:ok, _event} <- Effects.created(comment, user, community, context.operation_ref) do
-      {:ok, result}
-    end
+  defp finish_creation(thread, article, comment, _user, community, context) do
+    Summary.with_creation(article, comment, context.operation_ref, fn ->
+      finish_create_new(thread, article, comment, community, context)
+    end)
   end
 
   defp finish_create_new(thread, article, comment, community, context) do

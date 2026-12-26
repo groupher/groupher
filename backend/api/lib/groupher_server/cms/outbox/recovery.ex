@@ -86,8 +86,7 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     CMS.Comments.PostCreated.validate_event(event)
   end
 
-  defp validate_current_target(%Event{event: type} = event)
-       when type in ["comment.created", "comment.deleted"] do
+  defp validate_current_target(%Event{event: "comment.deleted"} = event) do
     with {:ok, _} <- CMS.Comments.Effects.delivery_context(event), do: {:ok, :pass}
   end
 

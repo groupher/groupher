@@ -42,7 +42,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
 
   for reaction <- [:upvote, :emotion] do
     @reaction reaction
-    test "#{reaction} freezes Y context and delivery never subscribes to X", context do
+    test "#{reaction} freezes Y context and delivery never subscribes to X or Y", context do
       ~m(source mirror actor comment)a = context
       command_id = Ecto.UUID.generate()
       assert {:ok, _} = react(@reaction, comment, actor, command_id)
@@ -56,7 +56,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
       assert %{status: :done} =
                Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
 
-      assert Repo.get_by(CommunitySubscriber, community_id: mirror.id, user_id: actor.id)
+      refute Repo.get_by(CommunitySubscriber, community_id: mirror.id, user_id: actor.id)
       refute Repo.get_by(CommunitySubscriber, community_id: source.id, user_id: actor.id)
     end
   end
@@ -85,7 +85,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
     refute Repo.get_by(CommunitySubscriber, community_id: source.id, user_id: actor.id)
   end
 
-  test "interaction intents carry their subscription Community", context do
+  test "interaction intents carry their request Community", context do
     ~m(mirror actor comment)a = context
     id = Ecto.UUID.generate()
     assert {:ok, _} = react(:upvote, comment, actor, id)

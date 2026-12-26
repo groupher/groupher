@@ -517,7 +517,6 @@ defmodule GroupherServer.CMS.Outbox do
   defp payload_projection(event, data)
        when event in [
               "comment.changed",
-              "comment.created",
               "comment.deleted",
               "comment.post_created",
               "comment.replied",

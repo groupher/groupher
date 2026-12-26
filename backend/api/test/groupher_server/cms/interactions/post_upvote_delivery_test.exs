@@ -36,7 +36,13 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
     assert {:ok, []} = Consumers.run(:notification)
     assert %{status: :done} = todo(event, "notification")
     assert credits(owner) == before + 1
-    assert Repo.get_by(CommunitySubscriber, community_id: community.id, user_id: actor.id)
+    refute Repo.get_by(CommunitySubscriber, community_id: community.id, user_id: actor.id)
+    site = Repo.get!(CMS.Model.Community, community.id)
+    profile = Repo.get!(Accounts.Model.User, actor.id)
+    assert site.subscribers_count == 0
+    assert site.meta.subscribed_user_ids == []
+    assert profile.subscribed_communities_count == 0
+    assert is_nil(profile.meta) or profile.meta.subscribed_communities_ids == []
     notice = Repo.get_by!(Messaging.Model.Notice, article_id: post.id, user_id: owner.id)
     assert notice.title == Repo.get!(ArticlePublic, post.id).title
   end

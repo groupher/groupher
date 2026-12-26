@@ -383,7 +383,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
     end)
   end
 
-  test "a Post upvote commits its metric while automatic subscription locks the same Community" do
+  test "a Post upvote commits its metric while an explicit subscription locks the same Community" do
     Sandbox.unboxed_run(Repo, fn ->
       {community, post, _, _owner} = mock_article(:post)
       cleanup_sites([community])
@@ -392,7 +392,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AdmissionConcurrencyTest do
 
       with_paused_command(
         :subscription_community,
-        fn -> CMS.Communities.subscribe_ifnot(community, subscriber) end,
+        fn -> CMS.Communities.Subscriptions.Setup.subscribe(community, subscriber) end,
         fn holder -> assert_vote_commits(holder, post, voter) end
       )
 

@@ -178,6 +178,55 @@ defmodule GroupherServer.EventHub.Registry do
     end
   end
 
+  @doc "生成可持久化的静态路由快照，用于核对尚未交接的来源。"
+  def routes(_, %{listeners: listeners}) when length(listeners) > 32 do
+    {:error, :too_many_listeners}
+  end
+
+  def routes(registry, event) do
+    Enum.reduce_while(event.listeners, {:ok, %{}}, fn key, {:ok, routes} ->
+      case listener(registry, key) do
+        {:ok, %{types: types} = listener} ->
+          if event.type in types do
+            route = %{
+              "work" => Atom.to_string(listener.work),
+              "mode" => Atom.to_string(listener.mode),
+              "execution" => Atom.to_string(listener.execution)
+            }
+
+            {:cont, {:ok, Map.put(routes, Atom.to_string(key), route)}}
+          else
+            {:halt, {:error, :unknown_listener}}
+          end
+
+        {:error, reason} ->
+          {:halt, {:error, reason}}
+      end
+    end)
+    |> case do
+      {:ok, routes} when map_size(routes) > 0 ->
+        bounded_routes(%{"listeners" => routes})
+
+      {:ok, _} when is_binary(event.unused_reason) ->
+        bounded_routes(%{"unused_reason" => event.unused_reason})
+
+      {:ok, _} ->
+        {:error, :unknown_listener}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp bounded_routes(routes) do
+    if byte_size(Map.get(routes, "unused_reason", "")) <= 16_384 and
+         byte_size(Jason.encode!(routes)) <= 16_384 do
+      {:ok, routes}
+    else
+      {:error, :routes_too_large}
+    end
+  end
+
   defp lookup(index, _, key) when is_atom(key), do: Map.get(index, key)
   defp lookup(_, names, key), do: Map.get(names, key)
 
