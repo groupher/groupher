@@ -24,7 +24,13 @@ defmodule GroupherServer.Messaging.DeliveryWindowTest do
       }
       """
 
-      {output, 0} = System.cmd("bun", ["-e", script])
+      bun = System.find_executable("bun") || raise "时区夹具需要 scenarios/.bun-version 锁定的 Bun"
+
+      output =
+        case System.cmd(bun, ["-e", script], stderr_to_stdout: true) do
+          {periods, 0} -> periods
+          {error, status} -> raise "Bun/ICU 时区夹具失败（#{status}）：#{error}"
+        end
 
       output
       |> String.split("\n", trim: true)
