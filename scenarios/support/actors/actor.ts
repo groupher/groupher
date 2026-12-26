@@ -15,6 +15,13 @@ type Environment = Pick<LocalEnvironment, 'origin' | 'instanceId' | 'assertCurre
 type Transport = (url: URL, init: RequestInit) => Promise<Response>
 type SessionState = { sessionState: { isValid: boolean; user?: { login: string } | null } }
 
+/** 仅保留单个业务拒绝码，避免把服务端消息和请求内容带入证据。 */
+export class GraphQLRejection extends Error {
+  constructor(readonly code: number) {
+    super('System GraphQL 操作被拒绝')
+  }
+}
+
 /** 只接收当前入口签发的匿名访问标识，身份凭据始终来自本轮 Seed 会话。 */
 function viewerCookie(response: Response, origin: URL, current: string) {
   for (const header of response.headers.getSetCookie()) {
@@ -100,6 +107,9 @@ export async function openActor(
       throw new Error('System GraphQL 响应无效')
     })
     if (closed) throw new Error('System 会话已关闭')
+    const code = payload?.errors?.[0]?.extensions?.code
+    if (Array.isArray(payload?.errors) && payload.errors.length === 1 && Number.isSafeInteger(code))
+      throw new GraphQLRejection(code)
     if (
       payload?.errors !== undefined ||
       !payload?.data ||
