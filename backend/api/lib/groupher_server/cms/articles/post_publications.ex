@@ -1,0 +1,229 @@
+defmodule GroupherServer.CMS.Articles.PostPublications do
+  @moduledoc """
+  在原 Post 首发事务的最终阶段固定发生身份；以匿名 Gate 批量复核原范围。
+
+      首发选版 + 连续绑定 -> P1 -> 原范围当前公开读取
+
+  当前仅供隔离调用。没有历史回填、事件登记或提及挂接。
+  """
+
+  import Ecto.Query
+
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.BindingInstances
+  alias CMS.Communities.Enable
+  alias CMS.Gate.Context.Scope.Article, as: ArticleContext
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    ArticleEvent,
+    Author,
+    BindingInstance,
+    PostPublication
+  }
+
+  @doc """
+  首发调用方须持有社区、文章和选版锁，在 History 与标签完成后调用并传播错误。
+  `domains` 是取得文章锁前通过 Subs 域共享锁读取的证据；缺证不阻止 P1 入账。
+  不得在来源事务提交后补认领，也不得用审核、恢复或迁入操作调用本入口。
+  """
+  def record_in_transaction(%ArticleBinding{thread: :post} = binding, operation_ref, domains)
+      when is_map(domains) do
+    with true <- Repo.in_transaction?(),
+         {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
+         {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]) do
+      case Repo.get_by(PostPublication, scope_ref: instance.id) do
+        nil -> record_first(instance, operation_ref, domains)
+        %PostPublication{operation_ref: ^operation_ref} = fact -> {:ok, fact}
+        %PostPublication{} -> {:error, :publication_already_recorded}
+      end
+    else
+      false -> {:error, :transaction_required}
+      :error -> {:error, :invalid_publication_operation}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc """
+  按发生 UUID 批量返回 CMS 原证据与当前状态。缺失 UUID 不在结果中。
+  `:public` 只证明匿名当前可读；Match 还须验证输入元组及原规则资格。
+  当前选版单独返回，编辑不会覆盖原 `selection_ref`。
+  结果是单条 SQL 的读时快照，不为之后的交付提供锁或权限租约。
+  """
+  def verify([]), do: {:ok, %{}}
+
+  def verify(occurrence_refs) when is_list(occurrence_refs) do
+    refs = Enum.map(occurrence_refs, &Ecto.UUID.cast/1)
+
+    if :error in refs do
+      {:error, :invalid_publication_occurrence}
+    else
+      ids = Enum.map(refs, &elem(&1, 1))
+
+      rows =
+        from(fact in PostPublication,
+          join: instance in BindingInstance,
+          on: instance.id == fact.scope_ref,
+          left_join: public in subquery(public_scopes()),
+          on:
+            public.physical_binding_id == fact.physical_binding_id and
+              public.target_ref == fact.target_ref and public.community_id == fact.community_id and
+              public.community_ref == fact.community_ref,
+          where: fact.occurrence_ref in ^ids,
+          select: {fact, instance, public.current_selection_ref, public.enable}
+        )
+        |> Repo.all()
+
+      {:ok, Map.new(rows, &verification/1)}
+    end
+  end
+
+  defp verification({fact, instance, selection, enable}) do
+    status =
+      cond do
+        not same_scope?(fact, instance) ->
+          :unverified
+
+        not is_nil(instance.closed_at) ->
+          :terminated
+
+        is_nil(selection) ->
+          :unavailable
+
+        match?({:ok, :post}, Enable.allow_thread(%{dashboard: %{enable: enable}}, :post)) ->
+          :public
+
+        true ->
+          :unavailable
+      end
+
+    {fact.occurrence_ref,
+     %{fact: fact, status: status, current_selection_ref: if(status == :public, do: selection)}}
+  end
+
+  defp same_scope?(fact, instance) do
+    fact.target_ref == instance.article_id and fact.community_id == instance.community_id and
+      fact.community_ref == instance.community_ref and
+      fact.physical_binding_id == instance.physical_binding_id
+  end
+
+  defp record_first(instance, operation_ref, domains) do
+    case Repo.one(first_selection(instance, operation_ref)) do
+      nil ->
+        {:error, :unverified_publication_selection}
+
+      %{enable: enable} = selection ->
+        case Enable.allow_thread(%{dashboard: %{enable: enable}}, :post) do
+          {:ok, :post} -> insert(instance, operation_ref, selection, domains)
+          {:error, _} = error -> error
+        end
+    end
+  end
+
+  defp first_selection(instance, operation_ref) do
+    prior_publish =
+      from(prior in ArticleEvent,
+        where:
+          prior.article_id == parent_as(:selection).article_id and prior.type == :publish and
+            prior.sequence < parent_as(:selection).sequence
+      )
+
+    from(event in ArticleEvent,
+      as: :selection,
+      join: public in subquery(public_scopes()),
+      on:
+        public.target_ref == event.article_id and
+          public.current_selection_ref == event.after_snapshot_id and
+          public.community_id == event.source_community_id,
+      where:
+        event.article_id == ^instance.article_id and event.operation_ref == ^operation_ref and
+          event.type == :publish and is_nil(event.before_snapshot_id) and
+          public.physical_binding_id == ^instance.physical_binding_id and
+          public.community_id == ^instance.community_id and
+          public.community_ref == ^instance.community_ref and
+          not is_nil(public.community_lifecycle_version) and not exists(subquery(prior_publish)),
+      select: %{
+        author_id: public.author_id,
+        selection_ref: event.after_snapshot_id,
+        selection_operation_ref: event.operation_ref,
+        published_at: public.published_at,
+        article_lifecycle_version: public.article_lifecycle_version,
+        community_lifecycle_version: public.community_lifecycle_version,
+        enable: public.enable
+      }
+    )
+  end
+
+  defp public_scopes do
+    Article
+    |> CMS.Gate.scope(nil, :read, ArticleContext.public(:post))
+    |> join(:inner, [article], author in Author, on: author.id == article.author_id, as: :author)
+    |> join(:left, [gate_community: community], dashboard in assoc(community, :dashboard),
+      as: :dashboard
+    )
+    |> select(
+      [
+        article,
+        gate_article_binding: binding,
+        gate_community: community,
+        gate_article_public: public,
+        author: author,
+        dashboard: dashboard,
+        gate_article_lifecycle: lifecycle,
+        gate_community_lifecycle: community_lifecycle
+      ],
+      %{
+        target_ref: article.id,
+        physical_binding_id: binding.id,
+        community_id: community.id,
+        community_ref: community.ref,
+        current_selection_ref: public.snapshot_id,
+        published_at: public.published_at,
+        author_id: author.user_id,
+        article_lifecycle_version: lifecycle.version,
+        community_lifecycle_version: community_lifecycle.version,
+        enable: dashboard.enable
+      }
+    )
+  end
+
+  defp insert(instance, operation_ref, selection, domains) do
+    attrs =
+      selection
+      |> Map.delete(:enable)
+      |> Map.merge(%{
+        occurrence_ref: Ecto.UUID.generate(),
+        target_ref: instance.article_id,
+        scope_ref: instance.id,
+        physical_binding_id: instance.physical_binding_id,
+        community_id: instance.community_id,
+        community_ref: instance.community_ref,
+        operation_ref: operation_ref,
+        suboperation_ref: Integer.to_string(instance.id),
+        occurred_at: DateTime.utc_now(:second)
+      })
+      |> Map.merge(rule_proof(instance.community_ref, domains))
+
+    Repo.insert(struct!(PostPublication, attrs))
+  end
+
+  defp rule_proof(ref, domains) do
+    case domains do
+      %{
+        ^ref => %{
+          community_ref: ^ref,
+          boundary: boundary,
+          post_generation: generation,
+          post_enabled_from_boundary: start
+        }
+      }
+      when is_integer(boundary) and is_integer(generation) and generation > 0 and
+             is_integer(start) and start >= 0 and start <= boundary ->
+        %{rule_boundary: boundary, post_generation: generation, post_enabled_from_boundary: start}
+
+      _ ->
+        %{}
+    end
+  end
+end
