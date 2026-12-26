@@ -1,0 +1,22 @@
+defmodule GroupherServer.EventHub do
+  @moduledoc """
+  事件声明和静态登记入口。
+
+      use EventHub -> DSL -> Registry
+  """
+
+  defmacro __using__(options) do
+    quote do
+      use GroupherServer.EventHub.DSL, unquote(options)
+    end
+  end
+
+  @doc "校验当前静态装配。"
+  defdelegate registry!(), to: GroupherServer.EventHub.Registry, as: :current!
+
+  @doc "独立核对应用模块和静态清单。"
+  defdelegate check_declarations!(), to: GroupherServer.EventHub.Registry
+
+  @doc "按实例、构建和路由读取声明。"
+  defdelegate describe(registry, filters), to: GroupherServer.EventHub.Registry
+end

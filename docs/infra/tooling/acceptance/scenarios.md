@@ -2,6 +2,8 @@
 
 [场景清单](../../../../scenarios/README.md)维护一个用户目标对应一个业务 ID。Registry 引用原生用例，选择器按实际执行键去重，报告将同一个结果关联给全部使用场景。[设计提案](../../../ideas/performance-ci.md)记录测量原则、七阶段完成条件和更广的待接入口。
 
+[BS0 首批盘点](../../../../scenarios/bs0.md)关联原生入口、角色和待补断言。[BS1 System 合同](../../../../scenarios/README.md#system-登记和核销)提供选择、步骤及分片校验。工具夹具的结果单列，真实系统旅程待接入。
+
 ## 执行
 
 ```bash
@@ -85,7 +87,7 @@ bun scripts/scenarios/run.mjs comment.page --check sql --scheduled
 - [SQL 预算](../../../../scenarios/budgets/sql.json)和 [Bundle 预算](../../../../scenarios/budgets/bundle.json)现为 Report Only。测量器已有绝对上限、跨规模、同维度差值及限时例外。严格检查按目标分支策略计算，候选改动单独试算，降低模式、删除预算维度或触发路径会被识别。 性能、浏览器及 Load 汇总在独立作业中执行，优先从已批准的目标提交提取场景脚本。首次接入而目标提交没有汇总器时，产物标记为首次接入观测，完整性检查继续生效，严格预算尚不启用。同版本跨规模比较只使用候选窗口。跨版本比较的目标分支执行失败时，单独标记基线失败。例外只放行指定比较键的数值增长，需要负责人、原因、截止日与最大允许值。
 - 启用首个严格策略前，在真实 PR 周期验收工作流触发、全量对照、稳定样本及最终分支保护状态。由仓库负责人保护汇总 Workflow 和策略路径，分别将执行与汇总纳入真实分支保护验收。调整测量口径时重建可比基线。
 
-产物默认写入 `.playwright/scenarios/`。给已有计划汇总时运行 `pnpm scenario:summary --plan <plan.json> --artifacts <执行器报告根目录> --output <summary.json>`。E2E 对照使用 `--browser`，定期执行使用 `--load`。汇总只消费本次计划和运行的报告。
+产物默认写入 `.playwright/scenarios/`。给已有计划汇总时运行 `pnpm scenario:summary --plan <plan.json> --artifacts <执行器报告根目录> --output <summary.json>`。E2E 对照使用 `--browser`，定期执行使用 `--load`，System 分片使用 `--system`。汇总只消费本次计划和运行的报告。
 
 ## 本地观测记录
 
