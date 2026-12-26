@@ -1,10 +1,20 @@
 import { type Page, expect, test } from '@playwright/test'
 
-const authenticateWorkspace = async (page: Page): Promise<void> => {
-  const workspaceOrigin =
-    process.env.E2E_BASE_URL ??
-    `http://ws.groupher.localhost:${process.env.WORKSPACE_E2E_PORT ?? '3103'}`
+const workspaceOrigin =
+  process.env.E2E_BASE_URL ??
+  `http://ws.groupher.localhost:${process.env.WORKSPACE_E2E_PORT ?? '3103'}`
 
+function workspaceApiRequest(path: string) {
+  const url = new URL(path, workspaceOrigin)
+  const headers = { Host: url.host }
+  // Playwright's Node API client does not use Chromium's localhost resolution.
+  if (url.hostname === 'ws.groupher.localhost' && !process.env.E2E_BASE_URL) {
+    url.hostname = '127.0.0.1'
+  }
+  return { url: url.href, headers }
+}
+
+const authenticateWorkspace = async (page: Page): Promise<void> => {
   await page.context().addCookies([
     {
       name: 'groupher-auth.token',
@@ -17,7 +27,9 @@ const authenticateWorkspace = async (page: Page): Promise<void> => {
 test('content publish API is owned by Workspace and rejects unauthenticated JSON', async ({
   request,
 }) => {
-  const response = await request.post('/api/content/publish', {
+  const { url, headers } = workspaceApiRequest('/api/content/publish')
+  const response = await request.post(url, {
+    headers,
     data: {},
   })
 
@@ -30,7 +42,9 @@ test('content publish API is owned by Workspace and rejects unauthenticated JSON
 })
 
 test('slugify API is owned by the Workspace host', async ({ request }) => {
-  const response = await request.post('/api/utils/slugify', {
+  const { url, headers } = workspaceApiRequest('/api/utils/slugify')
+  const response = await request.post(url, {
+    headers,
     data: { value: 'Page 1 中文' },
   })
 
