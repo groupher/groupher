@@ -140,8 +140,14 @@ defmodule GroupherServer.EventHub.Persist do
            on_conflict: :nothing,
            returning: true
          ) do
-      {1, [record]} -> runtime_event(contract, record)
-      {0, []} -> existing(contract, attrs)
+      {1, [record]} ->
+        with {:ok, event} <- runtime_event(contract, record) do
+          EventHub.Publication.inserted()
+          {:ok, event}
+        end
+
+      {0, []} ->
+        existing(contract, attrs)
     end
   end
 

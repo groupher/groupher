@@ -13,16 +13,91 @@ defmodule GroupherServer.EventHub.Runner do
   @doc "校验角色后领取一批，只有确认全部处置才返回成功。"
   def consume(registry, key, partition, limit) do
     with {:ok, listener} <- Registry.listener(registry, key),
-         true <- listener.execution in [:runner, :grouped, :handoff],
-         {:ok, rows} <- claim_batch(listener, partition, limit) do
-      case rows do
-        [] -> {:ok, []}
-        _ -> run(registry, key, rows)
-      end
+         true <- listener.execution in [:runner, :grouped, :handoff] do
+      consume_batch(registry, listener, partition, limit)
     else
       false -> {:error, :unsupported_execution}
       error -> error
     end
+  end
+
+  defp consume_batch(registry, %{execution: :grouped} = listener, partition, limit) do
+    if Repo.in_transaction?() do
+      {:error, :transaction_owner_required}
+    else
+      started = System.monotonic_time()
+
+      result =
+        Repo.transact_result(fn ->
+          with {:ok, rows} <- lock_group(listener, partition, limit) do
+            case rows do
+              [] -> {:ok, []}
+              _ -> execute_group(registry, listener, rows)
+            end
+          end
+        end)
+
+      committed =
+        case result do
+          {:error, {:failed_group, rows, failure}} ->
+            Repo.transact_result(fn ->
+              with {:ok, current} <- Lease.recheck_group(rows) do
+                settle(Enum.map(current, &{prepare(&1), failure}), :short)
+              end
+            end)
+
+          other ->
+            other
+        end
+
+      signal(listener, committed, started)
+      committed
+    end
+  end
+
+  defp consume_batch(registry, listener, partition, limit) do
+    with {:ok, rows} <- claim_batch(listener, partition, limit) do
+      case rows do
+        [] -> {:ok, []}
+        _ -> run(registry, listener.key, rows)
+      end
+    end
+  end
+
+  defp lock_group(%{work: :work_item, key: key}, partition, limit) do
+    WorkItems.lock_group(Atom.to_string(key), partition, limit)
+  end
+
+  defp lock_group(%{work: :progress, key: key}, 0, limit) do
+    Progress.lock_group(Atom.to_string(key), limit)
+  end
+
+  defp lock_group(_, _, _), do: {:error, :invalid_partition}
+
+  defp execute_group(registry, listener, rows) do
+    prepared = Enum.map(rows, &prepare/1)
+
+    with {:ok, inputs} <- inputs(registry, listener, prepared),
+         {:ok, reports} <- invoke(listener, inputs),
+         {:ok, outcomes} <- validate(prepared, inputs, reports) do
+      settle(outcomes, :short)
+    else
+      {:error, {:rollback, failure}} -> {:error, {:failed_group, rows, failure}}
+      error -> error
+    end
+  end
+
+  defp prepare(%Model.WorkItem{} = row) do
+    %{row | claim_generation: row.claim_generation + 1, attempts: row.attempts + 1}
+  end
+
+  defp prepare(%Model.Progress{} = row) do
+    %{
+      row
+      | claim_generation: row.claim_generation + 1,
+        attempts: row.attempts + 1,
+        captured_requested: row.requested
+    }
   end
 
   defp claim_batch(%{work: :work_item, key: key}, partition, limit) do
@@ -39,7 +114,7 @@ defmodule GroupherServer.EventHub.Runner do
   def run(registry, key, claims) when is_list(claims) and length(claims) in 1..100 do
     with false <- Repo.in_transaction?(),
          {:ok, listener} <- Registry.listener(registry, key),
-         true <- listener.execution in [:runner, :grouped, :handoff],
+         true <- listener.execution in [:runner, :handoff],
          {:ok, model} <- model(listener.work, claims) do
       groups = if listener.mode == :each, do: Enum.map(claims, &[&1]), else: [claims]
 
@@ -78,6 +153,7 @@ defmodule GroupherServer.EventHub.Runner do
 
   defp execute(registry, listener, model, claims) do
     key = Atom.to_string(listener.key)
+    started = System.monotonic_time()
 
     result =
       Repo.transact_result(fn ->
@@ -85,22 +161,48 @@ defmodule GroupherServer.EventHub.Runner do
              {:ok, inputs} <- inputs(registry, listener, rows),
              {:ok, reports} <- invoke(listener, inputs),
              {:ok, outcomes} <- validate(rows, inputs, reports) do
-          settle(outcomes)
+          settle(outcomes, :lease)
         end
       end)
 
-    case result do
-      {:error, {:rollback, failure}} ->
-        Repo.transact_result(fn ->
-          with {:ok, rows} <- Lease.lock_batch(model, key, claims) do
-            settle(Enum.map(rows, &{&1, failure}))
-          end
-        end)
+    committed =
+      case result do
+        {:error, {:rollback, failure}} ->
+          Repo.transact_result(fn ->
+            with {:ok, rows} <- Lease.lock_batch(model, key, claims) do
+              settle(Enum.map(rows, &{&1, failure}), :lease)
+            end
+          end)
 
-      result ->
-        result
+        result ->
+          result
+      end
+
+    signal(listener, committed, started)
+    committed
+  end
+
+  defp signal(listener, {:ok, [_ | _] = rows}, started) do
+    if Application.get_env(:groupher_server, :event_hub_signals, false) do
+      :telemetry.execute(
+        [:groupher_server, :event_hub, :execute],
+        %{
+          duration: System.monotonic_time() - started,
+          completed: Enum.count(rows, &(&1.status == :completed)),
+          advanced: Enum.count(rows, &advanced?/1),
+          caught_up: Enum.count(rows, &(advanced?(&1) and &1.requested == &1.applied)),
+          deferred: Enum.count(rows, &(&1.status == :pending and not is_nil(&1.last_error_code))),
+          isolated: Enum.count(rows, &(&1.status == :failed))
+        },
+        %{listener: listener.key, work: listener.work}
+      )
     end
   end
+
+  defp signal(_, _, _), do: nil
+
+  defp advanced?(%Model.Progress{status: :pending, last_error_code: nil}), do: true
+  defp advanced?(_), do: false
 
   defp inputs(registry, %{work: :work_item} = listener, rows) do
     ids = Enum.map(rows, & &1.event_id)
@@ -200,7 +302,7 @@ defmodule GroupherServer.EventHub.Runner do
 
   defp validate(_, _, _), do: {:error, :invalid_report}
 
-  defp settle([{first, _} | _] = outcomes) do
+  defp settle([{first, _} | _] = outcomes, strategy) do
     with {:ok, changes} <- collect(outcomes, &change/1) do
       types = %{
         id: Ecto.UUID,
@@ -214,8 +316,7 @@ defmodule GroupherServer.EventHub.Runner do
       query =
         from(w in first.__struct__,
           join: v in values(changes, types),
-          on: w.id == v.id and w.claim_generation == v.generation,
-          where: w.status == :claimed and w.lease_until > fragment("clock_timestamp()"),
+          on: w.id == v.id,
           update: [
             set: [
               lease_until: nil,
@@ -241,7 +342,8 @@ defmodule GroupherServer.EventHub.Runner do
           select: w
         )
 
-      {count, updated} = Repo.update_all(confirmation(query, first), [])
+      query = query |> generation(strategy) |> confirmation(first, strategy)
+      {count, updated} = Repo.update_all(query, [])
 
       if count == length(outcomes) do
         by_id = Map.new(updated, &{&1.id, &1})
@@ -252,10 +354,31 @@ defmodule GroupherServer.EventHub.Runner do
     end
   end
 
-  defp confirmation(query, %Model.WorkItem{}) do
+  defp generation(query, :lease) do
+    from([w, v] in query,
+      where:
+        w.claim_generation == v.generation and w.status == :claimed and
+          w.lease_until > fragment("clock_timestamp()")
+    )
+  end
+
+  defp generation(query, :short) do
+    from([w, v] in query,
+      where:
+        w.claim_generation + 1 == v.generation and
+          (w.status == :pending or
+             (w.status == :claimed and w.lease_until <= fragment("clock_timestamp()"))),
+      update: [set: [claim_generation: v.generation]]
+    )
+  end
+
+  defp confirmation(query, %Model.WorkItem{}, strategy) do
+    increment = if strategy == :short, do: 1, else: 0
+
     from([w, v] in query,
       update: [
         set: [
+          attempts: fragment("? + ?", w.attempts, ^increment),
           completed_at:
             fragment(
               "CASE WHEN ? = 'completed' THEN date_trunc('second', clock_timestamp()) END",
@@ -266,9 +389,14 @@ defmodule GroupherServer.EventHub.Runner do
     )
   end
 
-  defp confirmation(query, %Model.Progress{}) do
+  defp confirmation(query, %Model.Progress{}, strategy) do
+    increment = if strategy == :short, do: 1, else: 0
+
     from([p, v] in query,
-      where: is_nil(v.covered) or (p.applied < v.covered and v.covered <= p.captured_requested),
+      where:
+        is_nil(v.covered) or
+          (p.applied < v.covered and v.covered <= p.requested and
+             (^increment == 1 or v.covered <= p.captured_requested)),
       update: [
         set: [
           captured_requested: nil,
@@ -280,7 +408,13 @@ defmodule GroupherServer.EventHub.Runner do
               p.requested,
               p.oldest_pending_at
             ),
-          attempts: fragment("CASE WHEN ? IS NULL THEN ? ELSE 0 END", v.covered, p.attempts),
+          attempts:
+            fragment(
+              "CASE WHEN ? IS NULL THEN ? + ? ELSE 0 END",
+              v.covered,
+              p.attempts,
+              ^increment
+            ),
           last_applied_at:
             fragment(
               "CASE WHEN ? IS NULL THEN ? ELSE date_trunc('second', clock_timestamp()) END",

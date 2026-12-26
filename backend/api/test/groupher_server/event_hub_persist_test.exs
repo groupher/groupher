@@ -92,6 +92,74 @@ defmodule GroupherServer.EventHubPersistTest do
     %{registry: registry, meta: meta, payload: payload}
   end
 
+  test "只有提交的新事实计入发布信号", context do
+    key = :event_hub_signals
+    previous = Application.fetch_env(:groupher_server, key)
+    ref = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        ref,
+        [:groupher_server, :event_hub, :publish],
+        &__MODULE__.published/4,
+        self()
+      )
+
+    on_exit(fn ->
+      :telemetry.detach(ref)
+
+      case previous do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+    end)
+
+    Application.put_env(:groupher_server, key, true)
+
+    write = fn ->
+      EventHub.persist(context.registry, :published, 1, context.payload, context.meta)
+    end
+
+    assert {:error, :rollback} =
+             EventHub.transact(fn ->
+               assert {:ok, _} = write.()
+               {:error, :rollback}
+             end)
+
+    refute_received {:published, _}
+
+    assert {:ok, event} =
+             EventHub.transact(fn ->
+               assert {:ok, _} = write.()
+               refute_received {:published, _}
+               write.()
+             end)
+
+    assert_receive {:published, 1}
+    assert {:ok, ^event} = EventHub.transact(write)
+
+    assert {:error, :transaction_owner_required} =
+             Repo.transact_result(fn -> EventHub.transact(write) end)
+
+    refute_received {:published, _}
+    Application.put_env(:groupher_server, key, false)
+
+    assert {:ok, _} =
+             EventHub.transact(fn ->
+               EventHub.persist(
+                 context.registry,
+                 :published,
+                 1,
+                 %{context.payload | revision: 2},
+                 context.meta
+               )
+             end)
+
+    refute_received {:published, _}
+  end
+
+  def published(_, %{inserted: count}, _, owner), do: send(owner, {:published, count})
+
   test "拒绝事务外登记、缺失策略和非法事实", %{registry: registry, meta: meta, payload: payload} do
     assert {:error, :transaction_required} =
              EventHub.persist(registry, :published, 1, payload, meta)

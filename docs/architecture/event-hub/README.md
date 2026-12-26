@@ -43,6 +43,8 @@ mix test test/groupher_server/event_hub_test.exs
 
 [合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源另行接入。
 
+事实事务所有者使用 `EventHub.transact/1` 时，开启 event_hub_signals 可在提交后发送 `[:groupher_server, :event_hub, :publish]`。仅统计本次实际插入的事件，重放和回滚不计。已有事务内部调用 persist 仍由该外层所有者负责提交，不能嵌套调用 transact。
+
 ## 工作和目标进度
 
 [交接入口](../../../backend/api/lib/groupher_server/event_hub/handoff.ex)在单事件事务内校验发布时的预期路由，写入独立工作和目标请求，再保存实际去向。已确认来源重放只读取首次交接凭据。缺失监听器和未知合同隔离，明确登记无监听用途时可记录零去向。
@@ -63,13 +65,17 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 集合领取与执行
 
-普通监听器按监听键和分区调用 `WorkItems.claim_batch/3`，合并目标调用 `Progress.claim_batch/2`。领取事务以数据库时间筛选到期或租约过期项，跳过已锁工作。逐项按可用时间、目标按最早等待排序，同一时间按 ID 排序。锁定后批量写入领取代次、租约及目标快照。单批最多 100 项。合并目标每个键占一个席位，逐项工作的目标配额待后续验证。
+普通监听器按监听键和分区调用 `WorkItems.claim_batch/3`，合并目标调用 `Progress.claim_batch/2`。领取事务以数据库时间筛选到期或租约过期项，跳过已锁工作。逐项按可用时间排序。合并目标以首次等待与最近推进中较晚的时间排序，部分推进保留首次等待，给其他已等待目标留出机会。单批最多 100 项。合并目标每个键占一个席位，逐项工作的目标配额待后续验证。
 
 [Runner](../../../backend/api/lib/groupher_server/event_hub/runner.ex)在独立事务内按 ID 顺序加锁，核对角色、状态、代次及锁后租约。逐项处理把 item_key 放入 Meta，合并处理传递规范目标及领取快照。批处理逐一核对回报身份及代次，漏报、重复、外来或超出快照的结果整组回滚。成功和可靠延期、隔离在同一组内批量确认。整组错误先回滚，再另开事务复核并记录失败。临时失败采用有界退避和抖动，明确永久错误及第八次失败进入隔离。
 
-[有限唤醒](../../../backend/api/lib/groupher_server/jobs/event_hub_consume.ex)使用 listener、partition 标识普通消费角色。当前候选为 cms_outbox 队列，最多四批，批间检查 1500 ms 预算。仅在所有处置成功提交后返回成功。执行异常由 Oban 处理，过期领取仍由补扫发现。当前测试直接调用消费入口，调度接线、真实 Oban 重试和角色隔离待验。
+[有限唤醒](../../../backend/api/lib/groupher_server/jobs/event_hub_consume.ex)使用 listener、partition 标识普通消费角色。普通角色使用 cms_outbox，最多四批，批间检查 1500 ms 预算。声明 isolated 的角色使用 event_hub_isolated，单并发且每次最多一批 10 项。仅在所有处置成功提交后返回成功。执行异常由 Oban 处理，过期领取仍由补扫发现。
 
-[集合回归](../../../backend/api/test/groupher_server/event_hub_queue_test.exs)核对双 Worker 无重复领取、过期接管、回滚后迟到失败、热点和冷目标、领取至 10 后追加至 12。100 项处理含 97 成功、2 延期、1 隔离，后续仅两项可重领。该 Job 夹具执行 7 条业务 SQL，含锁定候选、批量领取、锁定工作、核对有效租约、读取来源、批量确认及最后空扫。测试模拟执行中租约失效，业务写入随确认回滚。独占计时和任务恢复另验。
+[补扫入口](../../../backend/api/lib/groupher_server/jobs/event_hub_wake.ex)交接到期来源后扫描工作和目标，按角色与分区登记去重任务。未登记角色和 Interaction 专用执行不进入普通消费。应用按静态装配生成 Oban 配置，普通事件启用每分钟补扫，隔离角色启用独立队列。空装配沿用原配置，真实来源仍由各领域控制。
+
+声明 grouped 的批量监听器采用单组短事务，锁定、执行和确认同事务。整组失败回滚后另开事务校验原代次再补记。其他普通角色沿用跨事务租约。启用 event_hub_signals 时，已提交执行组通过 `[:groupher_server, :event_hub, :execute]` 报告完成、推进、追平、延期及隔离，不携带来源或用户身份。
+
+[集合回归](../../../backend/api/test/groupher_server/event_hub_queue_test.exs)核对双 Worker 无重复领取、过期接管、回滚后迟到失败、热点和冷目标、领取至 10 后追加至 12。100 项处理含 97 成功、2 延期、1 隔离，后续仅两项可重领。该 Job 夹具执行 7 条业务 SQL，含锁定候选、批量领取、锁定工作、核对有效租约、读取来源、批量确认及最后空扫。测试模拟执行中租约失效，业务写入随确认回滚。见[独占成本对照](../../migrations/evidence/event-hub-e3-cost.md)，实际任务恢复另验。
 
 ## 盘点与放行
 

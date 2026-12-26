@@ -200,6 +200,7 @@ defmodule GroupherServer.EventHub.Registry do
             }
 
             route = if listener.expanded, do: Map.put(route, "expanded", true), else: route
+            route = if listener.isolated, do: Map.put(route, "isolated", true), else: route
             {:cont, {:ok, Map.put(routes, Atom.to_string(key), route)}}
           else
             {:halt, {:error, :unknown_listener}}

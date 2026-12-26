@@ -32,16 +32,20 @@ defmodule GroupherServer.Jobs.EventHubConsume do
   def perform(job), do: consume(EventHub.registry!(), job)
 
   @doc false
-  def consume(registry, %Oban.Job{args: %{"listener" => key, "partition" => partition}})
+  def consume(registry, %Oban.Job{
+        args: %{"listener" => key, "partition" => partition},
+        queue: queue
+      })
       when is_binary(key) and is_integer(partition) and partition in 0..2_147_483_647 do
     deadline = System.monotonic_time(:millisecond) + @max_work_ms
-    drain(registry, key, partition, @max_batches, deadline, 0)
+    {batches, limit} = if queue == "event_hub_isolated", do: {1, 10}, else: {@max_batches, @limit}
+    drain(registry, key, partition, batches, limit, deadline, 0)
   end
 
   def consume(_, _), do: {:error, :invalid_job}
 
-  defp drain(registry, listener, partition, remaining, deadline, processed) do
-    case EventHub.consume(registry, listener, partition, @limit) do
+  defp drain(registry, listener, partition, remaining, limit, deadline, processed) do
+    case EventHub.consume(registry, listener, partition, limit) do
       {:ok, []} ->
         {:ok, processed}
 
@@ -49,7 +53,7 @@ defmodule GroupherServer.Jobs.EventHubConsume do
         count = processed + length(results)
 
         if remaining > 1 and System.monotonic_time(:millisecond) < deadline do
-          drain(registry, listener, partition, remaining - 1, deadline, count)
+          drain(registry, listener, partition, remaining - 1, limit, deadline, count)
         else
           {:ok, count}
         end

@@ -23,9 +23,15 @@ defmodule GroupherServer.EventHub do
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
 
+  @doc "由事务所有者提交事实与事件，按实际新增记录发送发布信号。"
+  defdelegate transact(callback), to: GroupherServer.EventHub.Publication
+
   @doc "为已保存事实登记全部去向，返回首次交接凭据。"
   defdelegate handoff(registry, event_id, items), to: GroupherServer.EventHub.Handoff
 
   @doc "领取并处理指定普通监听器的一批工作。"
   defdelegate consume(registry, listener, partition, limit), to: GroupherServer.EventHub.Runner
+
+  @doc "补扫到期来源并返回普通监听角色的唤醒集合。"
+  defdelegate sweep(registry), to: GroupherServer.EventHub.Schedule
 end

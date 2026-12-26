@@ -111,7 +111,7 @@ defmodule GroupherServer.EventHub.DSL do
     options = Module.get_attribute(module, :hub_options)
 
     validate!(
-      Keyword.keyword?(options) and Keyword.keys(options) in [[], [:key]],
+      Keyword.keyword?(options) and Keyword.keys(options) -- [:key, :isolated] == [],
       "invalid options"
     )
 
@@ -166,7 +166,18 @@ defmodule GroupherServer.EventHub.DSL do
         work = if :merge_key in Keyword.keys(callbacks), do: :progress, else: :work_item
         expanded = :work_keys in Keyword.keys(callbacks)
         validate!(not expanded or work == :work_item, "work_keys conflicts with merge_key")
-        %{key: key, module: module, types: types, mode: mode, work: work, expanded: expanded}
+        isolated = Keyword.get(options, :isolated, false)
+        validate!(is_boolean(isolated), "invalid execution isolation")
+
+        %{
+          key: key,
+          module: module,
+          types: types,
+          mode: mode,
+          work: work,
+          expanded: expanded,
+          isolated: isolated
+        }
 
       _ ->
         raise ArgumentError, "duplicate listen"

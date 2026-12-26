@@ -9,6 +9,26 @@ defmodule GroupherServer.Jobs do
   """
 
   @doc """
+  仅在普通事件有实际装配时注册补扫和隔离队列。
+
+  ## Examples
+
+      Jobs.event_hub_options(EventHub.registry!(), Application.fetch_env!(:groupher_server, Oban))
+  """
+  defdelegate event_hub_options(registry, options),
+    to: GroupherServer.Jobs.EventHubWake,
+    as: :options
+
+  @doc """
+  在恢复事务内登记普通 EventHub 唤醒。
+
+  ## Examples
+
+      Jobs.event_hub_wake(operation_ref)
+  """
+  defdelegate event_hub_wake(operation_ref), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   唤醒独立互动消费角色。
 
   ## Examples
