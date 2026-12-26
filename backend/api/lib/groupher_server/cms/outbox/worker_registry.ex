@@ -59,7 +59,6 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {type, "GroupherServer.Jobs.CMSOutboxComment"}
         when type in [
                "comment.changed",
-               "comment.created",
                "comment.post_created",
                "comment.replied",
                "comment.updated",

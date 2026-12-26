@@ -218,19 +218,6 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
-  Enqueues community subscription after a successful comment mutation.
-
-  ## Examples
-
-      Jobs.subscribe_community(community, actor)
-  """
-  @spec subscribe_community(struct(), struct()) ::
-          {:ok, Oban.Job.t() | :pass} | {:error, term()}
-  def subscribe_community(target, actor) do
-    comments_job(:subscribe_community, %{community_id: target.id, actor_id: actor.id})
-  end
-
-  @doc """
   Enqueues an artiment search-index update unless job insertion is disabled.
 
   ## Examples
@@ -338,16 +325,6 @@ defmodule GroupherServer.Jobs.Workflow do
       |> Jobs.TicketFeedback.new(
         scheduled_at: DateTime.add(DateTime.utc_now(), 250, :millisecond)
       )
-      |> Oban.insert()
-    end
-  end
-
-  defp comments_job(type, payload) do
-    if Config.skip_enqueue?() do
-      {:ok, :pass}
-    else
-      %{type: Atom.to_string(type), version: 1, payload: payload}
-      |> Jobs.Comments.new()
       |> Oban.insert()
     end
   end
