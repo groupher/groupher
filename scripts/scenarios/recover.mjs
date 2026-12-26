@@ -10,7 +10,12 @@ export async function recoverScenario(plan, key, run) {
   const { id, ...payload } = plan
   if (plan.version !== 1 || digest(payload) !== id) throw new Error('System 恢复计划摘要不符')
   const unit = plan.selected?.system?.[key]
-  if (!unit || unit.environment !== 'local' || unit.key !== key || !Array.isArray(unit.seedUsers))
+  if (
+    !unit ||
+    !['local', 'github'].includes(unit.environment) ||
+    unit.key !== key ||
+    !Array.isArray(unit.seedUsers)
+  )
     throw new Error('System 恢复目标不符')
   if (plan.revision === plan.candidate) assertCleanWorkspace()
   else if (workingRevision() !== plan.revision) throw new Error('System 恢复工作区不符')
