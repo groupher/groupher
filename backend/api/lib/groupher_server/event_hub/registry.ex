@@ -1,0 +1,232 @@
+defmodule GroupherServer.EventHub.Registry do
+  @moduledoc """
+  应用装配、双向查询与版本校验。仅使用当前构建内的模块。
+
+      静态装配 -> 类型与监听键索引 -> 查询
+  """
+
+  @modules []
+  @execution []
+  @unused []
+  @derived []
+
+  @doc "启动时仅检查静态装配。"
+  def current! do
+    version = Application.spec(:groupher_server, :vsn)
+
+    fingerprint =
+      [__MODULE__ | @modules]
+      |> Enum.map(& &1.module_info(:md5))
+      |> then(&:crypto.hash(:sha256, &1))
+      |> Base.encode16(case: :lower)
+
+    build = "#{version}-#{fingerprint}"
+    identity = %{instance: to_string(node()), build: build}
+    assemble!(@modules, @execution, @unused, @derived, identity)
+  end
+
+  @doc "检查命令和 CI 独立核对应用模块清单。"
+  def check_declarations! do
+    check_declarations!(Application.spec(:groupher_server, :modules), @modules)
+  end
+
+  def check_declarations!(available, registered) do
+    declarations =
+      Enum.filter(available, fn module ->
+        Code.ensure_loaded!(module)
+        function_exported?(module, :__event_hub__, 0)
+      end)
+
+    check!(
+      Enum.sort(declarations) == Enum.sort(registered),
+      "declaration mismatch: #{inspect(declarations -- registered)} / #{inspect(registered -- declarations)}"
+    )
+
+    {:ok, :checked}
+  end
+
+  @doc "核对装配、执行责任及已知派生关系。"
+  def assemble!(registered, execution, unused, derived, identity) do
+    check!(
+      Enum.all?([identity.instance, identity.build], &(is_binary(&1) and String.trim(&1) != "")),
+      "missing identity"
+    )
+
+    contracts = Enum.map(registered, & &1.__event_hub__())
+
+    for %{module: module, listener: listener} <- contracts, listener != nil do
+      callback = if listener.mode == :each, do: {:handle, 2}, else: {:handle_batch, 1}
+      {name, arity} = callback
+      check!(function_exported?(module, name, arity), "missing handler")
+
+      check!(
+        function_exported?(module, :merge_key, 1) == (listener.work == :progress),
+        "invalid merge contract"
+      )
+    end
+
+    events =
+      for contract <- contracts,
+          event <- contract.events,
+          do: {event.type, Map.put(event, :module, contract.module)}
+
+    listeners =
+      for %{listener: listener} <- contracts, listener != nil, do: {listener.key, listener}
+
+    events = unique!(events)
+    listeners = unique!(listeners)
+    execution = unique!(execution)
+    unused = unique!(unused)
+
+    check!(
+      MapSet.new(Map.keys(execution)) == MapSet.new(Map.keys(listeners)),
+      "execution mismatch"
+    )
+
+    listeners =
+      Map.new(listeners, fn {key, listener} ->
+        check!(
+          Enum.all?(listener.types, &Map.has_key?(events, &1)),
+          "unknown listener type for #{key}"
+        )
+
+        {key, Map.put(listener, :execution, execution!(execution[key], listener))}
+      end)
+
+    events =
+      Map.new(events, fn {type, event} ->
+        keys = for {key, listener} <- listeners, type in listener.types, do: key
+        reason = unused[type]
+
+        check!(
+          if(keys == [],
+            do: is_binary(reason) and String.trim(reason) != "",
+            else: is_nil(reason)
+          ),
+          "invalid listener coverage for #{type}"
+        )
+
+        {type, Map.merge(event, %{listeners: Enum.sort(keys), unused_reason: reason})}
+      end)
+
+    check!(Map.keys(unused) -- Map.keys(events) == [], "unknown unused event")
+
+    for {key, type} <- derived do
+      check!(Map.has_key?(listeners, key) and Map.has_key?(events, type), "invalid derivation")
+    end
+
+    edges = for {key, type} <- derived, input <- listeners[key].types, do: {input, type}
+    routes = Enum.group_by(edges, &elem(&1, 0), &elem(&1, 1))
+
+    cycles =
+      for {input, output} <- edges,
+          reaches?(routes, [output], input, MapSet.new()),
+          do: {input, output}
+
+    %{
+      events: events,
+      listeners: listeners,
+      event_names: names(events),
+      listener_names: names(listeners),
+      identity: identity,
+      derived: derived,
+      cycles: Enum.sort(Enum.uniq(cycles))
+    }
+  end
+
+  defp reaches?(_, [], _, _), do: false
+  defp reaches?(_, [goal | _], goal, _), do: true
+
+  defp reaches?(routes, [type | rest], goal, seen) do
+    if MapSet.member?(seen, type) do
+      reaches?(routes, rest, goal, seen)
+    else
+      reaches?(routes, Map.get(routes, type, []) ++ rest, goal, MapSet.put(seen, type))
+    end
+  end
+
+  defp execution!(:runner, _), do: :runner
+  defp execution!(:handoff, _), do: :handoff
+  defp execution!(:grouped, %{mode: :batch}), do: :grouped
+  defp execution!(:interaction, _), do: :interaction
+  defp execution!(_, _), do: raise(ArgumentError, "invalid execution")
+
+  defp unique!(pairs) do
+    index = Map.new(pairs)
+    check!(map_size(index) == length(pairs), "duplicate registration")
+    index
+  end
+
+  defp names(index), do: Map.new(index, fn {key, contract} -> {Atom.to_string(key), contract} end)
+
+  defp check!(true, _), do: {:ok, :valid}
+  defp check!(false, reason), do: raise(ArgumentError, reason)
+
+  @doc "查找事件及其去向，持久化类型使用字符串时只匹配已登记的名称。"
+  def event(registry, type, version) do
+    case lookup(registry.events, registry.event_names, type) do
+      %{version: ^version} = contract -> {:ok, contract}
+      nil -> {:error, :unknown_event}
+      _ -> {:error, :unknown_version}
+    end
+  end
+
+  def listener(registry, key) do
+    case lookup(registry.listeners, registry.listener_names, key) do
+      nil -> {:error, :unknown_listener}
+      contract -> {:ok, contract}
+    end
+  end
+
+  defp lookup(index, _, key) when is_atom(key), do: Map.get(index, key)
+  defp lookup(_, names, key), do: Map.get(names, key)
+
+  @doc "按当前实例、构建和路由过滤声明，返回字段名和执行责任。"
+  def describe(registry, filters) do
+    with true <-
+           Enum.all?(
+             [:instance, :build],
+             &(Keyword.get(filters, &1, registry.identity[&1]) == registry.identity[&1])
+           ),
+         {:ok, event} <-
+           selected(registry.events, registry.event_names, filters[:event], :unknown_event),
+         {:ok, listener} <-
+           selected(
+             registry.listeners,
+             registry.listener_names,
+             filters[:listener],
+             :unknown_listener
+           ) do
+      events =
+        Enum.filter(Map.values(registry.events), fn entry ->
+          (is_nil(event) or entry == event) and
+            (is_nil(listener) or listener.key in entry.listeners)
+        end)
+
+      listeners =
+        Enum.filter(Map.values(registry.listeners), fn entry ->
+          (is_nil(listener) or entry == listener) and (is_nil(event) or event.type in entry.types)
+        end)
+
+      {:ok,
+       %{
+         identity: registry.identity,
+         events: Enum.sort_by(events, & &1.type),
+         listeners: Enum.sort_by(listeners, & &1.key),
+         cycles: registry.cycles
+       }}
+    else
+      false -> {:error, :identity_mismatch}
+      error -> error
+    end
+  end
+
+  defp selected(_, _, nil, _), do: {:ok, nil}
+
+  defp selected(index, names, key, error) do
+    case lookup(index, names, key) do
+      nil -> {:error, error}
+      value -> {:ok, value}
+    end
+  end
+end

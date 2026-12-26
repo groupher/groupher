@@ -1,0 +1,129 @@
+defmodule GroupherServer.EventHub.DSL do
+  @moduledoc """
+  事件和监听器的静态声明。应用装配负责登记执行责任。
+
+      event / listen -> 编译检查 -> __event_hub__
+  """
+
+  defmacro __using__(options) do
+    quote do
+      import GroupherServer.EventHub.DSL, only: [event: 2, listen: 1]
+      Module.register_attribute(__MODULE__, :hub_events, accumulate: true)
+      Module.register_attribute(__MODULE__, :hub_listens, accumulate: true)
+      @hub_options unquote(options)
+      @before_compile GroupherServer.EventHub.DSL
+    end
+  end
+
+  defmacro event(type, options) do
+    quote do
+      @hub_events GroupherServer.EventHub.DSL.declaration!(unquote(type), unquote(options))
+    end
+  end
+
+  defmacro listen(types) do
+    quote do
+      if Enum.any?(Module.definitions_in(__MODULE__), fn {name, _} ->
+           name in [:handle, :handle_batch, :merge_key]
+         end) do
+        raise ArgumentError, "listen must precede callbacks"
+      end
+
+      @hub_listens unquote(types)
+    end
+  end
+
+  @doc false
+  def declaration!(type, options) do
+    validate!(name?(type), "invalid event type")
+
+    validate!(
+      Keyword.keyword?(options) and
+        Keyword.keys(options) -- [:required, :optional, :version] == [],
+      "invalid event options"
+    )
+
+    validate!(Keyword.has_key?(options, :required), "missing required fields")
+    required = Keyword.fetch!(options, :required)
+    optional = Keyword.get(options, :optional, [])
+    version = Keyword.get(options, :version, 1)
+    validate!(is_integer(version) and version > 0, "invalid version")
+    validate!(is_list(required) and is_list(optional), "invalid fields")
+    names!(required ++ optional, "invalid or duplicate fields")
+    %{type: type, required: required, optional: optional, version: version}
+  end
+
+  defmacro __before_compile__(env) do
+    module = env.module
+    events = Module.get_attribute(module, :hub_events) |> Enum.reverse()
+    listens = Module.get_attribute(module, :hub_listens)
+    options = Module.get_attribute(module, :hub_options)
+
+    validate!(
+      Keyword.keyword?(options) and Keyword.keys(options) in [[], [:key]],
+      "invalid options"
+    )
+
+    validate!(events != [] or listens != [], "empty declaration")
+    names!(Enum.map(events, & &1.type), "duplicate event")
+    listener = listener!(module, listens, options)
+    contract = %{module: module, events: events, listener: listener}
+
+    quote do
+      unquote(if listener, do: quote(do: @behaviour(GroupherServer.EventHub.Listener)))
+      @doc "返回当前构建的声明。"
+      def __event_hub__, do: unquote(Macro.escape(contract))
+    end
+  end
+
+  defp listener!(module, listens, options) do
+    callbacks =
+      for {name, _} = signature <- Module.definitions_in(module),
+          name in [:handle, :handle_batch, :merge_key],
+          do: signature
+
+    allowed = [handle: 2, handle_batch: 1, merge_key: 1]
+
+    validate!(
+      callbacks -- allowed == [] and Enum.all?(callbacks, &Module.defines?(module, &1, :def)),
+      "invalid callback"
+    )
+
+    case listens do
+      [] ->
+        validate!(options == [] and callbacks == [], "publisher with key or callback")
+        nil
+
+      [types] ->
+        key = options[:key]
+        validate!(name?(key), "missing or invalid key")
+        validate!(is_list(types) and types != [], "invalid listen")
+        names!(types, "invalid or duplicate listen")
+
+        mode =
+          case Keyword.take(callbacks, [:handle, :handle_batch]) do
+            [handle: 2] -> :each
+            [handle_batch: 1] -> :batch
+            _ -> raise ArgumentError, "expected one handler"
+          end
+
+        work = if :merge_key in Keyword.keys(callbacks), do: :progress, else: :work_item
+        %{key: key, module: module, types: types, mode: mode, work: work}
+
+      _ ->
+        raise ArgumentError, "duplicate listen"
+    end
+  end
+
+  defp names!(names, reason) do
+    validate!(Enum.all?(names, &name?/1) and Enum.uniq(names) == names, reason)
+  end
+
+  defp name?(name),
+    do:
+      is_atom(name) and name not in [nil, true, false] and
+        Regex.match?(~r/^[a-z][a-z0-9_]*$/, Atom.to_string(name))
+
+  defp validate!(true, _), do: {:ok, :valid}
+  defp validate!(false, message), do: raise(ArgumentError, message)
+end
