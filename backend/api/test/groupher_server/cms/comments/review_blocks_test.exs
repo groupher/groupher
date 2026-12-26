@@ -67,7 +67,7 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
     assert Map.delete(restricted, :total) == Map.delete(before, :total)
   end
 
-  test "a plain Post Comment needs no mention relation or notification" do
+  test "a plain Post Comment needs no mention edge or notification" do
     {community, article, _attrs, author} = mock_article(:post)
 
     assert {:ok, comment} =

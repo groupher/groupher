@@ -149,7 +149,7 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
                {:ok, scope} = CMS.Mentions.Query.active_scope(binding)
 
-               CMS.Mentions.Notifications.enqueue(
+               CMS.Mentions.Effects.enqueue(
                  %{
                    "source_type" => "post",
                    "source_ref" => ref,

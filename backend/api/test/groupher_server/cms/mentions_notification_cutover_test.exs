@@ -45,13 +45,13 @@ defmodule GroupherServer.Test.CMS.MentionsNotificationCutoverTest do
   end
 
   test "未投影时编辑保留同一实例，迟到旧版本不发送，已消费后继续编辑不重复", ctx do
-    relation = Repo.get_by!(Relation, source_comment_id: ctx.comment.id)
+    edge = Repo.get_by!(Relation, source_comment_id: ctx.comment.id)
 
     assert {:ok, edited} =
              CMS.Comments.update_comment(ctx.comment, ctx.bag, 1, ctx.actor, Ecto.UUID.generate())
 
     assert [current] = notifications(ctx.comment)
-    assert current.data["instance_ids"] == [relation.id]
+    assert current.data["instance_ids"] == [edge.id]
     assert {:ok, :applied} = CMS.Comments.PostCreated.project(ctx.event)
     assert [old] = Enum.reject(notifications(ctx.comment), &(&1.id == current.id))
     assert {:ok, :pass} = deliver(old)

@@ -186,7 +186,13 @@ defmodule GroupherServer.CMS.Mentions.Query.Visibility do
             url = FrontDesk.comment_url(parent, comment.inner_id),
             is_binary(url),
             into: %{} do
-          public = %{type: :comment, inner_id: comment.inner_id, url: url}
+          public = %{
+            type: :comment,
+            inner_id: comment.inner_id,
+            article_inner_id: source.public.inner_id,
+            url: url
+          }
+
           {{:comment, comment.id}, %{scope_ref: source.scope_ref, public: public}}
         end
 

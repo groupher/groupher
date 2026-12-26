@@ -9,11 +9,11 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryPlanTest do
     {_community, article, _attrs, _user} = mock_article(:post)
 
     query =
-      from(relation in Relation,
-        where: relation.source_article_id == ^article.id,
-        order_by: [desc: relation.first_seen_at, desc: relation.id],
+      from(edge in Relation,
+        where: edge.source_article_id == ^article.id,
+        order_by: [desc: edge.first_seen_at, desc: edge.id],
         limit: 20,
-        select: relation.id
+        select: edge.id
       )
 
     assert {:ok, plan} =

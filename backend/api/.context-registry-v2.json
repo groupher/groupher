@@ -20,6 +20,7 @@
     "request_actor": { "mode": "strict" },
     "review_bot": { "mode": "strict" },
     "search": { "mode": "strict" },
-    "service_auth": { "mode": "strict" }
+    "service_auth": { "mode": "strict" },
+    "subs": { "mode": "strict" }
   }
 }

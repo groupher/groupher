@@ -72,6 +72,8 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
         comment
       end)
 
+    assert {_, 1, _} = create_count
+    assert {_, 1, _} = reply_count
     IO.inspect({create_count, reply_count}, label: "F5 create and reply")
 
     assert {:ok, %{entries: rows}} =
@@ -115,6 +117,7 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
         CMS.Comments.update_comment(reply, ctx.bag, 2, ctx.actor, Ecto.UUID.generate())
       end)
 
+    assert {_, 1, _} = edit_count
     IO.inspect(edit_count, label: "F5 edit")
 
     new = Repo.get_by!(Relation, source_comment_id: reply.id)

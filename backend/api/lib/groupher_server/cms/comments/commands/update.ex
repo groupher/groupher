@@ -142,18 +142,30 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
        ) do
     with {:ok, lifecycle} <- Comments.Lifecycle.lock(canonical.id),
          {:ok, updated} <- Persist.update_content(canonical, body_bag, expected_version),
+         {:ok, prepared} <- Mentions.update(updated, operation_ref, community_id),
          {:ok, _review} <-
-           register_comment_review(updated, lifecycle, community_id, operation_ref),
-         {:ok, _} <- Mentions.update(updated, operation_ref, community_id),
+           register_comment_review(
+             updated,
+             lifecycle,
+             community_id,
+             operation_ref,
+             prepared.review
+           ),
+         {:ok, _} <- CMS.Mentions.capture_in_transaction(prepared.selection),
          {:ok, _} <-
            enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref) do
       {:ok, %{comment: updated, article: article, command_id: command_id}}
     end
   end
 
-  defp register_comment_review(%Comment{} = comment, lifecycle, community_id, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs_for_target(community_id, :comment),
-         {:ok, evidence} <- CMS.Review.Media.comment_evidence(comment.body, community_id) do
+  defp register_comment_review(
+         %Comment{} = comment,
+         lifecycle,
+         community_id,
+         operation_ref,
+         evidence
+       ) do
+    with {:ok, configs} <- ReviewBot.configs_for_target(community_id, :comment) do
       content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
       target = %{

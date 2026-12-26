@@ -16,6 +16,12 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
     end
   end
 
+  def prepare_comment_in_transaction(comment, binding, operation_ref, fields) do
+    with {:ok, scope} <- Query.active_scope(binding) do
+      Projection.comment(comment, scope, operation_ref, fields)
+    end
+  end
+
   def capture_comment_in_transaction(comment, binding, operation_ref, mode \\ :direct) do
     with {:ok, scope} <- Query.active_scope(binding),
          {:ok, selection} <- Projection.comment(comment, scope, operation_ref) do

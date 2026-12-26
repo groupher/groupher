@@ -31,6 +31,10 @@ defmodule GroupherServer.CMS.Mentions do
   defdelegate capture_comment_in_transaction(comment, binding, operation_ref, mode \\ :direct),
     to: Workflow
 
+  @doc "在原绑定下构造当前评论选版，复用本次写入持有的投影。"
+  defdelegate prepare_comment_in_transaction(comment, binding, operation_ref, fields),
+    to: Workflow
+
   @doc "在正文事务中复核选版并写入当前关系差量。"
   defdelegate capture_in_transaction(selection, mode \\ :direct), to: Workflow
 

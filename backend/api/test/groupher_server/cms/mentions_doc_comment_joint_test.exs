@@ -45,10 +45,10 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
     parent = Repo.get_by!(Event, event: "comment.post_created", resource_id: post.id)
     resource = "comment:#{comment.id}"
 
-    relation =
+    edge =
       Repo.get_by!(Relation, source_comment_id: comment.id, target_user_id: ctx.recipient.id)
 
-    assert parent.data["mention_notification"]["instance_ids"] == [relation.id]
+    assert parent.data["mention_notification"]["instance_ids"] == [edge.id]
     refute Repo.get_by(Event, event: "mention.notify", resource_id: resource)
 
     body = Repo.get_by!(CommentBody, comment_id: comment.id)
@@ -63,7 +63,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
              )
 
     notification = Repo.get_by!(Event, event: "mention.notify", resource_id: resource)
-    assert notification.data["instance_ids"] == [relation.id]
+    assert notification.data["instance_ids"] == [edge.id]
     assert {:ok, :pass} = project(resource)
     assert {:ok, :pass} = project(resource)
 

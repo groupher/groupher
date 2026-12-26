@@ -1,6 +1,6 @@
 # CMS.Mentions 事务与查询
 
-> MG1 独立接口。现役发布、评论和清理命令仍走旧图。替换时只保留一条写入路径。见[路线图](roadmap/mentions.md)和[验收记录](../../migrations/evidence/mentions-mg1-workflow.md)。
+> MG1 写端与 MG2 公开读端在同一切换中启用。见[路线图](roadmap/mentions.md)和[验收记录](../../migrations/evidence/mentions-mg2-query.md)。
 
 ## 正文事务
 
@@ -14,7 +14,7 @@ with {:ok, %{selection_key: key}} <-
 end
 ```
 
-上例适用于来源已在同一事务内确认并持久化发生的情况。待审只捕获引用，首次合法公开后由来源按原选版和逻辑实例关联事实。编辑与首次公开独立认领。来源登记及最终授权由 CMS 所属命令负责。提及层不分配 P1，不派发消息。任何失败交给外层回滚。
+上例适用于来源已在同一事务内确认并持久化发生的情况。待审正文可以捕获引用；交付前重新核验原绑定、当前选版和公开权限。一级 Post 评论复用命令持有的审核证据，捕获结果随 `comment.post_created` 冻结，由投影入队 `mention.notify`。其余可通知来源直接登记 Outbox 意图，Ticket 不产生直接提及通知。实例通知暂沿用原邮箱，MG3 的统一消息事实另行联验。任何捕获失败交给外层回滚。
 
 [Workflow](../../../backend/api/lib/groupher_server/cms/mentions/workflow.ex)在事务内重新核对原绑定、选版和评论正文哈希。[Persist](../../../backend/api/lib/groupher_server/cms/mentions/persist.ex)按来源、目标、引用类型和必要范围同步差量。重复位置保留次数，移位延续实例，删除后重加生成新实例。解绑调用 retire_binding_in_transaction，永久删除调用 remove_in_transaction。撤销保留原发生凭据，期限未定时禁止自动清除。
 
@@ -31,3 +31,11 @@ Mentions.mentions(community_slug, {:article, article_id}) 查询出边。Mention
 Mentions.mentions_graph(community_slug, {:article, article_id}) 与评论焦点共用查询入口。一次读取合并入边和出边，每条边保留方向和次数。自引用、用户和外链不进入单跳结果。分页与双向读取共用排序，游标另按单跳查询隔离。
 
 评论链接使用父资源公开路径和评论 inner_id。普通评论读取独立复核父级和评论权限。审核限制或社区隐藏生效后，受限焦点拒绝，另一端不披露对应关系。见[单跳与深链测试](../../../backend/api/test/groupher_server/cms/mentions_mg2_test.exs)和[验收记录](../../migrations/evidence/mentions-mg2-query.md)。
+
+## 公开查询接线
+
+`mentions`、`mentionedBy`、`mentionsGraph` 和 `mentionsGraphArticleComments` 统一使用 `CMS.mention_page/5`。请求使用社区与公开编号，评论另带父资源编号。只返回可披露的节点、关系和后续游标。评论选择器按评论编号分页，每条评论只列一次。GraphQL 不接受内部文章 ID 作为图定位。
+
+[Core 查询](../../../frontend/core/query/mentionsGraph.ts)按账号、社区、焦点和用途缓存。挂载、重新聚焦和写入后重新核验。请求中或失败时隐藏未经复验的结果。缺页的评论深链通过[普通评论读取](../../../frontend/core/unit/Comments/List/useCommentDeepLink.ts)获取，父级不可访问时不再尝试专用图入口。正式切换需要同步替换写端与旧任务。
+
+切换前暂停旧生产者和消费者，排空或逐项核定旧 `mention.notify`、含旧通知载荷的 `comment.post_created` 及其失败和重试项。不能向新消费者重投旧载荷。上线时同时启用当前关系写入和公开查询；回退须从同一检查点恢复应用和数据库。

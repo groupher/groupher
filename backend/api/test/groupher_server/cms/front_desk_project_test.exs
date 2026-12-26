@@ -87,7 +87,7 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert FrontDesk.project(moved, [:written_references]) == result
   end
 
-  test "F0 发布同一份 Plate 后读回边、通知意图、审核、Press 与索引" do
+  test "F5 同源发布校验 MG1、审核、Press 与索引" do
     {community, target, attrs, user} = mock_article(:post)
     {:ok, bob} = db_insert(:user, %{login: "bob"})
 
@@ -181,17 +181,32 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
 
     refute Repo.get_by(CMS.Model.Mentions.Endpoint, article_id: post.id)
 
-    edges =
-      Repo.all(from(e in CMS.Model.Mentions.Relation, where: e.source_article_id == ^post.id))
+    relations =
+      Repo.all(from(r in CMS.Model.Mentions.Relation, where: r.source_article_id == ^post.id))
 
-    assert [direct] = Enum.filter(edges, &(&1.target_user_id == bob.id))
-    assert direct.occurrences_count == 2
+    assert length(relations) == 7
+    assert Enum.all?(relations, &(&1.snapshot_id == snapshot.id))
 
-    intent =
-      Repo.get_by!(CMS.Outbox.Event, resource_id: "post:#{post.id}", event: "mention.notify")
+    assert Enum.sort(
+             Enum.flat_map(
+               relations,
+               &Enum.map(&1.positions["items"], fn item -> item["path"] end)
+             )
+           ) ==
+             Enum.map(0..7, &[0, &1])
 
-    assert intent.data["instance_ids"] == [direct.id]
-    assert intent.data["selection_ref"] == snapshot.id
+    assert [mention] = Enum.filter(relations, &(&1.target_user_id == bob.id))
+    assert mention.occurrences_count == 2
+    assert Enum.map(mention.positions["items"], & &1["path"]) == [[0, 0], [0, 2]]
+
+    notification =
+      Repo.get_by!(CMS.Outbox.Event, event: "mention.notify", resource_id: "post:#{post.id}")
+
+    assert notification.data["instance_ids"] == [mention.id]
+    assert notification.data["selection_ref"] == snapshot.id
+
+    assert [%{immutable_version: "sha256:asset_demo"}, %{immutable_version: "sha256:asset_demo"}] =
+             CMS.Review.Media.article_snapshot_images(snapshot.id, :all)
 
     images =
       sample(:review, json, fn ->
@@ -209,6 +224,58 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
                CMS.SearchArtiments.Projection.Article.project(:post, article)
              end)
 
+    requests = Repo.all(from(r in CMS.Model.ArtimentReview, where: r.article_id == ^post.id))
+    assert requests != []
+
+    for request <- requests do
+      assert request.payload["text"]["body"] == attrs.body_bag.plainText
+
+      assert Enum.map(request.payload["images"], & &1["immutable_version"]) ==
+               ~w(sha256:asset_demo sha256:asset_demo)
+    end
+
+    assert {:ok, published_comment} =
+             sample(:comment, json, fn ->
+               CMS.Comments.create_comment(
+                 community,
+                 :post,
+                 path.inner_id,
+                 attrs.body_bag,
+                 user,
+                 Ecto.UUID.generate()
+               )
+             end)
+
+    stored = Repo.get_by!(CommentBody, comment_id: published_comment.id)
+    assert stored.json == json
+    event = Repo.get_by!(CMS.Outbox.Event, resource_id: post.id, event: "comment.post_created")
+    assert event.data["review"]["body_version"] == stored.version
+    assert event.data["review"]["body_hash"] == stored.body_hash
+
+    assert Enum.map(event.data["review"]["images"], & &1["immutable_version"]) ==
+             ~w(sha256:asset_text sha256:asset_demo sha256:asset_code)
+
+    assert [comment_mention] =
+             Repo.all(
+               from(r in CMS.Model.Mentions.Relation,
+                 where:
+                   r.source_comment_id == ^published_comment.id and r.target_user_id == ^bob.id
+               )
+             )
+
+    assert comment_mention.comment_version == stored.version
+    assert comment_mention.comment_body_hash == stored.body_hash
+    assert comment_mention.positions == mention.positions
+    assert event.data["mention_notification"]["instance_ids"] == [comment_mention.id]
+    assert event.data["mention_notification"]["selection_ref"] == stored.version
+
+    assert %{body_digest: digest} =
+             CMS.Snapshot.Query.load_summaries(:comment, :post, [published_comment.id])[
+               published_comment.id
+             ]
+
+    assert digest == String.slice(stored.digest, 0, 120)
+
     assert press.content_version == snapshot.id
     assert press.markdown == attrs.body_bag.markdown
     assert press.html == attrs.body_bag.html
@@ -216,7 +283,7 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert indexed.plain_text == attrs.body_bag.plainText
     assert indexed.title == press.title
     assert indexed.digest == press.digest
-    IO.inspect({byte_size(json), article.version, snapshot.id}, label: "F0 input")
+    IO.inspect({byte_size(json), article.version, snapshot.id}, label: "F5 input")
   end
 
   defp published_ticket(community, post, user) do
@@ -270,13 +337,16 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
   defp sample(stage, _json, fun) do
     id = make_ref()
     event = Repo.config()[:telemetry_prefix] ++ [:query]
-    :telemetry.attach(id, event, &__MODULE__.record/4, {self(), id})
+    decode = [:groupher_server, :front_desk, :project, :decode]
+    :telemetry.attach_many(id, [event, decode], &__MODULE__.record/4, {self(), id})
 
     try do
       {:memory, before_bytes} = Process.info(self(), :memory)
       {elapsed, result} = :timer.tc(fun)
       {:memory, after_bytes} = Process.info(self(), :memory)
-      queries = query_count(id, 0)
+      {queries, decodes} = query_count(id, 0, 0)
+      assert decodes == Map.get(%{publish: 2, rejected: 2, comment: 1}, stage, 0)
+      IO.inspect({stage, queries, decodes}, label: "F5")
       IO.inspect({stage, queries, elapsed, before_bytes, after_bytes}, label: "F0")
       result
     after
@@ -284,11 +354,15 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     end
   end
 
-  defp query_count(id, count) do
+  defp query_count(id, count, decodes) do
     receive do
-      {^id, _} -> query_count(id, count + 1)
+      {^id, [:groupher_server, :front_desk, :project, :decode]} ->
+        query_count(id, count, decodes + 1)
+
+      {^id, _} ->
+        query_count(id, count + 1, decodes)
     after
-      0 -> count
+      0 -> {count, decodes}
     end
   end
 

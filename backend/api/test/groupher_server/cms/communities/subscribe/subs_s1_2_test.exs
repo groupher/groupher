@@ -346,12 +346,12 @@ end
 
 defmodule GroupherServer.Test.CMS.Communities.SubsPostSourceTest do
   @moduledoc """
-  仅核对现役 CMS 的物理行证据。逻辑范围实例由后续来源事务提供。
+  核对现役 CMS 迁移时的物理行与连续绑定实例。
   """
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.CMS
-  alias CMS.Articles.BindingPersist
+  alias CMS.Articles.{BindingInstances, BindingPersist}
   alias CMS.Model.ArticleBinding
 
   test "跨社区迁出再迁回可能复用同一物理绑定行" do
@@ -359,12 +359,37 @@ defmodule GroupherServer.Test.CMS.Communities.SubsPostSourceTest do
     {:ok, destination} = mock_community(owner)
     original = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: source.id)
 
-    for {from, to} <- [{source, destination}, {destination, source}] do
-      assert {:ok, _} =
-               Repo.transact(fn -> BindingPersist.move(post, from, to, Ecto.UUID.generate()) end)
+    assert {:ok, first} = active_instance(original)
 
-      assert Repo.get!(ArticleBinding, original.id).community_id == to.id
-      refute Repo.get_by(ArticleBinding, article_id: post.id, community_id: from.id)
-    end
+    moves = [{source, destination}, {destination, source}]
+
+    final =
+      Enum.reduce(moves, first, fn {from, to}, previous ->
+        assert {:ok, _} =
+                 Repo.transact_result(fn ->
+                   BindingPersist.move(post, from, to, Ecto.UUID.generate())
+                 end)
+
+        current = Repo.get!(ArticleBinding, original.id)
+        assert current.community_id == to.id
+        refute Repo.get_by(ArticleBinding, article_id: post.id, community_id: from.id)
+        assert {:ok, instance} = active_instance(current)
+        assert instance.id != previous.id
+        assert instance.community_ref == to.ref
+        assert {:ok, closed} = BindingInstances.history(previous.id)
+        assert closed.close_reason == :move
+        instance
+      end)
+
+    assert final.id != first.id
+    assert final.physical_binding_id == first.physical_binding_id
+  end
+
+  defp active_instance(binding) do
+    Repo.transact_result(fn ->
+      with {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]) do
+        {:ok, instance}
+      end
+    end)
   end
 end

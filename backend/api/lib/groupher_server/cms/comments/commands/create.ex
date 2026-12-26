@@ -269,11 +269,13 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          record_contribution?
        ) do
     with {:ok, policy} <- ReviewBot.configs_for_target(community.id, :comment),
-         {:ok, comment} <- insert_head_record(context, thread, body, user) do
+         {:ok, comment} <- insert_head_record(context, thread, body, user),
+         {:ok, prepared} <- Mentions.created(comment, article, operation_ref, community.id) do
       finish_creation(thread, article, comment, user, community, %{
         command_id: command_id,
         operation_ref: operation_ref,
         policy: policy,
+        prepared: prepared,
         record_contribution?: record_contribution?,
         binding: Map.get(context, :binding)
       })
@@ -285,7 +287,11 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
     with {:ok, lifecycle} <- Lifecycle.ensure_created(comment.id),
          {:ok, review} <-
-           CMS.Review.RequestSubmission.freeze_post_comment(comment, community.id, context.policy),
+           CMS.Review.RequestSubmission.freeze_post_comment(
+             comment,
+             context.prepared.review,
+             context.policy
+           ),
          {:ok, {result, summary}} <-
            Summary.with_post_creation(article, comment, user, op, fn ->
              complete_create_new(:post, article, comment, community, context, lifecycle)
@@ -316,7 +322,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
            register_comment_review(
              comment,
              lifecycle,
-             community,
+             context.prepared.review,
              context.operation_ref,
              context.policy
            ) do
@@ -326,11 +332,13 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
   defp complete_create_new(thread, article, comment, community, context, lifecycle) do
     %{command_id: command_id, operation_ref: operation_ref} = context
+    capture_mode = if thread == :post, do: :deferred, else: :direct
 
     with {:ok, _active_article} <- update_active_timestamp(thread, article, comment),
          {:ok, _} <-
            record_created_metric(thread, article, community, comment, operation_ref),
-         {:ok, captured} <- Mentions.created(comment, article, operation_ref, community.id) do
+         {:ok, captured} <-
+           CMS.Mentions.capture_in_transaction(context.prepared.selection, capture_mode) do
       {:ok,
        %{
          comment: comment,
@@ -558,8 +566,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
     with {:ok, lifecycle} <- Lifecycle.ensure_created(replied_comment.id),
          {:ok, policy} <- ReviewBot.configs_for_target(community.id, :comment),
+         {:ok, prepared} <-
+           Mentions.created(replied_comment, article, operation_ref, community.id),
          {:ok, _review} <-
-           register_comment_review(replied_comment, lifecycle, community, operation_ref, policy),
+           register_comment_review(
+             replied_comment,
+             lifecycle,
+             prepared.review,
+             operation_ref,
+             policy
+           ),
          {:ok, _reply_binding} <- Persist.insert_reply_binding(replied_comment, replying_comment),
          {:ok, reply_with_meta} <-
            Persist.update_reply_to_others_state(parent_comment, replying_comment, replied_comment),
@@ -568,7 +584,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          {:ok, _activity_time} <- update_active_timestamp(thread, article, associated_reply),
          {:ok, _} <-
            record_comment_metric(article, community, replied_comment, operation_ref),
-         {:ok, _} <- Mentions.created(replied_comment, article, operation_ref, community.id),
+         {:ok, _} <- CMS.Mentions.capture_in_transaction(prepared.selection),
          {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref) do
       {:ok,
        %{
@@ -609,26 +625,18 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
-  defp register_comment_review(
-         %Comment{} = comment,
-         lifecycle,
-         %Community{id: community_id},
-         operation_ref,
-         configs
-       ) do
-    with {:ok, evidence} <- CMS.Review.Media.comment_evidence(comment.body, community_id) do
-      content = %{title: "", body: evidence.plain_text, images: evidence.images}
+  defp register_comment_review(%Comment{} = comment, lifecycle, evidence, operation_ref, configs) do
+    content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
-      target = %{
-        type: :comment,
-        new_comment: true,
-        comment_id: comment.id,
-        lifecycle: lifecycle,
-        operation_ref: operation_ref
-      }
+    target = %{
+      type: :comment,
+      new_comment: true,
+      comment_id: comment.id,
+      lifecycle: lifecycle,
+      operation_ref: operation_ref
+    }
 
-      CMS.Review.RequestSubmission.register_in_transaction(target, content, configs, :publish)
-    end
+    CMS.Review.RequestSubmission.register_in_transaction(target, content, configs, :publish)
   end
 
   defp update_active_timestamp(_thread, _article, %Comment{is_article_author: true}) do

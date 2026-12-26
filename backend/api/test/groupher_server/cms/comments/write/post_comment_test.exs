@@ -164,7 +164,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert exist_in?(post_comment_2, comments.entries)
     end
 
-    test "a plain create persists no Mention relation or notification",
+    test "a plain create persists no Mention edge or notification",
          ~m(user community post)a do
       assert {:ok, comment} =
                CMS.Comments.create_comment(
@@ -195,7 +195,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert comment.meta |> Map.from_struct() |> Map.delete(:id) == @default_comment_meta
     end
 
-    test "deletion does not create a missing Comment relation",
+    test "deletion does not create a missing Comment edge",
          ~m(user community post)a do
       assert {:ok, comment} =
                CMS.Comments.create_comment(
