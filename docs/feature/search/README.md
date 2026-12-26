@@ -44,4 +44,6 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 [重建事务](../../../backend/api/lib/groupher_server/search/rebuild.ex) 独占索引状态，清除活动文档，沿 [CMS 来源](../../../backend/api/lib/groupher_server/cms/search_artiments/rebuild_source.ex) 分批枚举、重投并验证。保留撤回和终局行以及 CMS 权威修订。只有核验成功才提交新的 `rebuild_id`。失败后修正来源或等待持锁的增量事务结束，再从头执行同一命令；失败不会提交部分内容或更换标识。
 
+重建以停写为前提，每批仍核对原绑定、来源修订和内容，但不获取增量路径的逐资源事务锁，避免锁数随重建文档数累积。
+
 按[停机重建对照](roadmap/execution-and-indexing.md#停机重建)复验独立夹具、增量与重建结果。当前仍需 S2.3 在正式来源事务完成接线与验收后，才能对正式索引执行全量重建。
