@@ -42,7 +42,9 @@
 
 受管用例的 `run(step, context)` 使用 [本地执行入口](support/environment/runner.ts)提供的 `context.community`、`await context.actor(alias)` 和 `await context.publishPost(key, title, markdown)`。后者只准备已发布 Post，返回文章与快照引用。业务动作和断言由领域用例经 `actor.graphql(query, variables)` 发往当前 Community 的同源 `/graphql`。每个身份独立保存 Cookie，先用正式 CurrentUser 探针核对账号。错误只报告安全类别，禁止输出令牌、正文或原始响应。
 
-开始前通过 `pnpm devhub doctor --service community --json` 核对当前 checkout、full 实例、专属 dev 库、迁移与服务。使用受管 Phoenix、Auth 和 Community，产品入口只接受当前环境的规范 HTTPS。Runner 不启动服务。未就绪、错环境或存在未结记录时阻塞。CI 的隔离 job 另行接入，本地模式拒绝 CI。输出目录使用当前 checkout 的 `.playwright/scenarios/` 下的新目录。
+开始前通过 `pnpm devhub doctor --service community --json` 核对当前 checkout、full 实例、专属 dev 库、迁移与服务。使用受管 Phoenix、Auth 和 Community，本地产品入口只接受当前环境的规范 HTTPS。Runner 不启动服务。未就绪、错环境或存在未结记录时阻塞。本地模式拒绝 CI。输出目录使用当前 checkout 的 `.playwright/scenarios/` 下的新目录。
+
+[GitHub 隔离自验](../scripts/scenarios/bs2-ci.mjs)使用 `environment = 'github'`，只在全栈工作流的 GitHub 托管 scenarios job 运行。沿用独占数据库标记、Seed Guard 和 Playwright 管理的服务。核对 checkout、版本、运行身份、固定 Community 地址和服务健康。串行执行身份与并发准入、强杀和独立进程回收。强杀分片保留失败及已完成步骤，另存回收结果。工作流单独上传 `bs2-isolated-evidence`，这组夹具只验证设施。真实业务 Smoke 与本机 secondary 验收另行签收。
 
 每次执行在 [监督进程](support/environment/supervise.ts)中分配独立 Seed run，启动 Bun 前先在 `.tmp/scenario-recovery/` 登记归属。该目录只供本机回收，排除在上传目录外。父进程核对进程组退出后，按原身份清单重新列出账号，预览并核对本轮社区、阻塞项与未确认文章，再执行清理。报告须具备 `environment`、`seedRun`、`instanceId` 及 `cleanup: "cleaned"` 才能通过。
 

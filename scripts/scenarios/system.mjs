@@ -29,8 +29,8 @@ export function discoverSystem(dir = join(root, 'scenarios/system')) {
     )
       throw new Error(`无效 System 声明 ${source}`)
     if (
-      (environment !== undefined && environment !== 'local') ||
-      (seedUsers !== undefined && environment !== 'local') ||
+      (environment !== undefined && !['local', 'github'].includes(environment)) ||
+      (seedUsers !== undefined && environment === undefined) ||
       (seedUsers !== undefined &&
         (!unique(seedUsers) ||
           !seedUsers.every(
@@ -46,7 +46,7 @@ export function discoverSystem(dir = join(root, 'scenarios/system')) {
       key,
       source,
       steps,
-      ...(environment === 'local' ? { environment, seedUsers: seedUsers ?? [] } : {}),
+      ...(environment ? { environment, seedUsers: seedUsers ?? [] } : {}),
     })
   }
   return units
@@ -125,7 +125,7 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
     const file = join(directory, 'sample.json')
     const start = performance.now()
     let result
-    if (unit.environment === 'local') {
+    if (unit.environment) {
       try {
         result = await managed(plan, unit, file)
       } catch {
@@ -175,7 +175,7 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
       reason = '无效原生步骤结果'
     }
     const clean =
-      unit.environment !== 'local' ||
+      !unit.environment ||
       (result.cleanup === 'cleaned' && /^sys-[a-f0-9]{32}$/.test(result.run) && !!result.instanceId)
     const status =
       result.status === 0 && (samples[0]?.status !== 'passed' || !clean) ? 1 : (result.status ?? 1)
@@ -184,9 +184,9 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
       source: unit.source,
       samples,
       status,
-      ...(unit.environment === 'local'
+      ...(unit.environment
         ? {
-            environment: 'local',
+            environment: unit.environment,
             ...(result.run ? { seedRun: result.run } : {}),
             ...(result.instanceId ? { instanceId: result.instanceId } : {}),
             ...(result.cleanup ? { cleanup: result.cleanup } : {}),

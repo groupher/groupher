@@ -3,12 +3,13 @@ import { createLocalSeed } from '../seed/local.ts'
 import { openLocalEnvironment, type LocalEnvironment } from './local.ts'
 import { assertNoResidualRuns, recoverRun } from './recovery.ts'
 import { superviseSystem } from './supervise.ts'
+import { openGithubEnvironment } from './github.ts'
 
 type Unit = {
   key: string
   source: string
   steps: string[]
-  environment: 'local'
+  environment: 'local' | 'github'
   seedUsers: string[]
 }
 type Plan = { id: string; candidate: string }
@@ -36,7 +37,9 @@ function cleanup(environment: LocalEnvironment, unit: Unit, interrupted = false)
 export async function executeLocal(root: string, plan: Plan, unit: Unit, file: string) {
   let environment: LocalEnvironment
   try {
-    environment = await openLocalEnvironment(root, plan.candidate)
+    environment = await (
+      unit.environment === 'github' ? openGithubEnvironment : openLocalEnvironment
+    )(root, plan.candidate)
     await assertNoResidualRuns(environment)
   } catch {
     return { status: 1, blocked: true, reason: 'System 环境未就绪或存在未结记录' }
@@ -54,7 +57,9 @@ export async function executeLocal(root: string, plan: Plan, unit: Unit, file: s
 
 /** 外层按原计划中的执行键和明确的 run 回收，禁止从目录名推断业务归属。 */
 export async function recoverLocalCase(root: string, plan: Plan, unit: Unit, run: string) {
-  const environment = await openLocalEnvironment(root, plan.candidate)
+  const environment = await (
+    unit.environment === 'github' ? openGithubEnvironment : openLocalEnvironment
+  )(root, plan.candidate)
   await recoverRun(
     environment,
     { plan: plan.id, key: unit.key, run },
@@ -73,7 +78,9 @@ export async function runLocalCase(
   const head = process.env.SCENARIO_HEAD
   if (!seedRun || !/^sys-[a-f0-9]{32}$/.test(seedRun) || !head)
     throw new Error('System 未取得受管执行身份')
-  const environment = await hooks.openLocalEnvironment(process.cwd(), head)
+  const environment = await (
+    unit.environment === 'github' ? openGithubEnvironment : hooks.openLocalEnvironment
+  )(process.cwd(), head)
   if (environment.instanceId !== process.env.SCENARIO_INSTANCE_ID)
     throw new Error('System 受管实例已变化')
   const seed = hooks.createLocalSeed(environment, seedRun)

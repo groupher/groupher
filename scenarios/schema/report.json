@@ -67,7 +67,7 @@
     }
   },
   "properties": {
-    "environment": { "const": "local" },
+    "environment": { "enum": ["local", "github"] },
     "seedRun": { "type": "string", "pattern": "^sys-[a-f0-9]{32}$" },
     "instanceId": { "type": "string", "minLength": 1 },
     "cleanup": { "enum": ["cleaned", "pending"] },

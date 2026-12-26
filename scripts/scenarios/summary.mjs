@@ -531,8 +531,8 @@ export function summarizeSystem(plan, reports, identity) {
     const sample = report?.samples[0]
     const steps = new Map()
     if (
-      task.environment === 'local' &&
-      (report?.environment !== 'local' ||
+      task.environment &&
+      (report?.environment !== task.environment ||
         !/^sys-[a-f0-9]{32}$/.test(report.seedRun) ||
         !report.instanceId ||
         report.cleanup !== 'cleaned' ||

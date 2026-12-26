@@ -8,6 +8,7 @@ import {
   GROUPHER_VIEWER_COOKIE,
 } from '../../../packages/contracts/src/auth.ts'
 import type { LocalEnvironment } from '../environment/local.ts'
+import { githubTarget } from '../environment/github.ts'
 import type { SeedSession } from '../seed/local.ts'
 
 type Environment = Pick<LocalEnvironment, 'origin' | 'instanceId' | 'assertCurrent'>
@@ -40,8 +41,11 @@ export async function openActor(
   transport: Transport = fetch,
 ) {
   const origin = new URL(environment.origin)
+  const github = origin.protocol === 'http:' ? githubTarget() : undefined
   if (
-    origin.protocol !== 'https:' ||
+    (github
+      ? github.origin !== environment.origin || github.instanceId !== environment.instanceId
+      : origin.protocol !== 'https:') ||
     origin.origin !== environment.origin ||
     !/^community\.groupher(?:-[a-z0-9-]+)?\.localhost$/.test(origin.hostname) ||
     (session && session.instanceId !== environment.instanceId)

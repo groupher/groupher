@@ -54,7 +54,7 @@ test(key, async () => {
   try {
     if (process.env.SCENARIO_SEED_RUN && (await Bun.stdin.text()) !== 'start')
       throw new Error('System 监督方未确认启动')
-    if (unit.environment === 'local') {
+    if (unit.environment === 'local' || unit.environment === 'github') {
       const { runLocalCase } = await import('../../scenarios/support/environment/runner.ts')
       await runLocalCase(unit, step, run)
     } else {
