@@ -1,6 +1,6 @@
 # QueryBuilder 通用查询表达式与 Ecto 构造工具
 
-> Q0 已完成本地基线记录，Q1～Q5 按批次交付。
+> Q0 基线与 Q1 纯表达式已在本地验证，Q2～Q5 按批次交付。
 
 [总实施顺序](frontdesk-project-search.md) · [Search 资源分支与序列化](../feature/search/roadmap/query-contract.md) · [领域边界](../rules/be-context-module-structure.md) · [Pagi 合同](../architecture/pagination.md)
 
@@ -40,7 +40,7 @@ Expression 不能依赖 Ecto、Search 或领域 Schema。其余构造工具可�
 
 ## 表达式与编译
 
-以下为目标内部形状。外部 JSON 只由 Search 定义，资源名、字段名和操作符经过白名单映射。普通列表调用方可以直接构造同一棵树，不需要 Search.Ctx。
+以下为内部树形状。外部 JSON 只由 Search 定义，资源名、字段名和操作符经过白名单映射。普通列表调用方可以直接构造同一棵树，不需要 Search.Ctx。
 
 ```elixir
 {:and, [
@@ -76,6 +76,27 @@ QueryBuilder 定义纯表达式的语义。Q1 的测试直接构造内部树，�
 2. 表达式不能包含任意 SQL、Ecto 字段、匿名函数或未解析外部标识。编译时才将叶子映射到领域字段或领域提供的关联谓词，值使用参数绑定。按树组合 dynamic，最后与授权范围做 AND。禁止把 OR 直接追加为作用于整条授权查询的 or_where。含关联的 OR/NOT 还要覆盖无关联行，避免提前 inner join 丢行。
 3. is_null 单独处理，其他比较遇 NULL 计算为 false 后再做 NOT。时间使用一次捕获的 UTC now。自然日窗口取当日零点到次日零点前；滚动窗口取 now 减时长到 now 前。现有闭区间改写前验证边界精度。文本先转义转义符本身，再处理 % 和 _，由构造工具添加模式通配符。普通列表按用途处理空词。[Search](../feature/search/roadmap/query-contract.md) 在编译前拒绝空或纯空白的 contains、prefix，禁止删除叶子后放宽条件。
 
+### Q1 纯合同
+
+[Expression](../../backend/api/lib/helper/query_builder/expression.ex) 只校验内部数据。调用示例见[独立测试](../../backend/api/test/helper/query_builder/expression_test.exs)。
+
+```elixir
+fields = %{
+  upvotes: %{type: :integer, ops: [:eq, :gt, :gte, :lt, :lte], nullable: false}
+}
+
+limits = %{max_depth: 4, max_leaves: 4, max_in_values: 3, max_text_bytes: 16}
+tree = {:and, [{:gte, :upvotes, 10}, {:lt, :upvotes, 20}]}
+{:ok, ^tree} = Helper.QueryBuilder.Expression.validate(tree, fields, limits)
+```
+
+- 字段表按资源分支提供，枚举增加 values，引用增加 value_type，支持正整数与非空 UTF-8 字符串。数字区分 integer 和 float，时间使用 UTC DateTime。叶子必须同时符合类型允许的操作和字段 ops。is_null 另要求 nullable，禁止带值。within 接受正整数及 m/h/d，拒绝超出日历范围的时长。纯模块不展开时间窗口。
+- 四个预算值由调用方提供，示例只用于测试。根深度为 1，组合、not 各增加一层。重复叶子逐个计数。in 按去重前成员数限量，单文本按原始 UTF-8 字节计量。空串和纯空白文本拒绝，普通列表的空词策略由入口决定。非法条件整树失败。
+- 错误原因为 invalid_shape、unknown_field、unsupported_operation、invalid_type、invalid_value、invalid_limits、budget_exceeded。Search 将前五种映射为 invalid_filter，超限映射为 budget_exceeded。invalid_limits 表示调用方配置错误。匿名 me 在 Search 解析时返回 identity_required。
+- Search.Query 先处理外部版本、规范化、能力、资源字段映射和变量，再按分支校验内部树。Search.Ctx 持有授权、身份、用途、预算和 UTC 锚点。省略 filter 时跳过校验，不能把非法树转换为空过滤。原始输入在规范化前也要检查预算。续页和复核沿用首屏锚点。
+- v1 的 upvotes 只在声明支持的 Article 分支提供。Q2 负责比较构造。领域按授权绑定批量读取 ArticleStats、article/upvote/fixed ReactionStats 和相同维度的 StatsPublicationFence，沿用 search_counts/2 的零票语义。统计修复中、缺 ArticleStats 或正 revision 缺 ReactionStats 不能用零或 NULL 替代。先排除无权目标，再确认统计可用性，最后求值。缺证时 run 返回 source_unavailable，suggest 仅该组报错，M1 保留 not_ready 和复核依据。
+- 票数过滤按原候选顺序，9、10、11 票使用 gte 10 时只保留后两项。双绑定独立鉴权，9/10/11、零票、缺证、跨绑定及补取仍待 Q2 与 Search 联验。全文按相关性与稳定键排序，热门列表走 SQL。现役排序和刷新路径保留至联合切换。
+
 ## 排序所有权
 
 ```text
@@ -95,7 +116,7 @@ Q0 调用基线 -> Q1 纯表达式 -> Q2 Ecto 构造
 ```
 
 - [x] **Q0，无前置。** 根目录运行下列清单，追踪别名、根 Facade、委托、导入和测试。逐入口记录支持字段、默认值、未知条件、排序、limit、权限来源、SQL、返回 ID 顺序和总数，分类为复用、增强、领域保留或无调用。核实 domain_query/2 是否存在真实调用。先报告，不设硬门槛。
-- [ ] **Q1，依赖 Q0。** 区分分页排序描述与非分页 SQL 输出，实现 Expression 与类型校验，建立表驱动测试。覆盖嵌套逻辑、同字段多次出现、非法枚举、NULL、未知操作、预算边界和跨字段类型。独立执行不需要数据库，失败请求不能进入编译。
+- [x] **Q1，依赖 Q0。** 区分分页排序描述与非分页 SQL 输出，实现 Expression 与类型校验，建立表驱动测试。覆盖嵌套逻辑、同字段多次出现、非法枚举、NULL、未知操作、预算边界和跨字段类型。独立执行不需要数据库，失败请求不能进入编译。
 - [ ] **Q2，依赖 Q1。** 根据 Q0 的重复点实现过滤、时间和文本构造，交付支持的操作矩阵。断言 Pagi 输入无预置 order_by 或 limit，普通列表可独立排序。新增 test/helper/query_builder/ 下的纯函数及 PG 测试。固定 UTC 正午、月末、闰日和相同时间戳；验证绑定参数、授权外同名行、空关联、LIKE 特殊字符与两页无重漏。用参考求值结果对照实际 PG 返回的 ID。
 - [ ] **Q3，依赖 Q2。** 先锁定双社区、多标签、无标签、分类和状态的期望，核对当前 binding、任意或全部命中及分页计数，再合并等价子句。逐个确认 upvotes/views 是否由其他位置排序。缺失支持时明确拒绝，不能静默放行。保留独立的领域查询，删除确认无调用的空钩子。
 - [ ] **Q4，依赖 Q2。** 接入 Accounts 用户选择和 CMS 管理员的共同文本匹配，回归 Dataloader 及贡献窗口。验证中文和英文中段、前缀、空词、特殊字符、同名排序、用户选择上限 15 与管理员权限。若与 Q3 共改 CMS 文件按函数交接。
@@ -178,6 +199,16 @@ Q0 调用基线 -> Q1 纯表达式 -> Q2 Ecto 构造
 独立库 pg_indexes 核对 article_binding_tags 的 (article_binding_id, tag_id) 主键、article_bindings 的 (article_id, community_id) 唯一键、article_stats 的 (thread, article_id) 唯一键和 views/comments_count 排序索引。interaction_reaction_stats 具备 article_id/type/emotion 唯一索引及 type/emotion/count/article_id 排序索引，均限 article_id 非空。社区申请具备 pending 的 community_id/subject_user_id 部分唯一索引，订阅具备 user_id/community_id 唯一索引和各自单列索引。索引存在不代表实际命中，Q5 在等价数据规模下核对执行计划。
 
 **Q1 放行。** 当前基线允许独立实现纯表达式和预算校验。现役排序、权限和旧通配符行为留待 Q2～Q5 分批验收。Q0 未改生产调用，未验证生产负载、全量反向翻页或索引切换。
+
+## Q1 · 验证与交接
+
+Q0 基线提交为 `d82f91634`。Q1 仅交付纯校验和独立真值反例，未修改领域入口、排序、Pagi 或 Search。纯测试可用以下命令独立执行，未启动应用或测试数据库。
+
+```bash
+elixir -r lib/helper/query_builder/expression.ex -e 'ExUnit.start(); Code.require_file("test/helper/query_builder/expression_test.exs")'
+```
+
+Q0 中 ORM.find_all 和订阅 loader 的异常只作历史反例。修复时将对应断言改为目标过滤和正确类型，保留旧结果记录。不得把误过滤或错类型作为后续等价条件。
 
 ## 验证命令
 
