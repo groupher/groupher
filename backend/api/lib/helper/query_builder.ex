@@ -16,35 +16,17 @@ defmodule Helper.QueryBuilder do
 
   alias Helper.Datetime
 
-  @doc """
-  Inner-joins the `:user` association, selects the joined users, and applies `filter_pack/2`.
-  """
-  def load_inner_users(queryable, filter) do
-    queryable
-    |> join(:inner, [f], u in assoc(f, :user))
-    |> select([f, u], u)
-    |> filter_pack(filter)
-  end
+  @doc "从指定 UTC 日期向前取自然日或月，终点为次日零点。"
+  def recent_inserted(queryable, window, today \\ Datetime.today())
 
-  @doc """
-  Restricts `inserted_at` to the inclusive UTC window from midnight the given number of days or months ago through the end of today.
-  """
-  def recent_inserted(queryable, months: count) do
-    end_of_today = Datetime.now() |> Datetime.end_of_day()
-    x_months_ago = Datetime.today() |> Datetime.shift(months: -count) |> Datetime.to_datetime()
+  def recent_inserted(queryable, [{unit, count}], %Date{} = today)
+      when unit in [:days, :months] and is_integer(count) and count >= 0 do
+    start = today |> Datetime.shift([{unit, -count}]) |> Datetime.to_datetime()
+    stop = today |> Date.add(1) |> Datetime.to_datetime()
 
     queryable
-    |> where([q], q.inserted_at >= ^x_months_ago)
-    |> where([q], q.inserted_at <= ^end_of_today)
-  end
-
-  def recent_inserted(queryable, days: count) do
-    end_of_today = Datetime.now() |> Datetime.end_of_day()
-    x_days_ago = Datetime.today() |> Datetime.shift(days: -count) |> Datetime.to_datetime()
-
-    queryable
-    |> where([q], q.inserted_at >= ^x_days_ago)
-    |> where([q], q.inserted_at <= ^end_of_today)
+    |> where([q], q.inserted_at >= ^start)
+    |> where([q], q.inserted_at < ^stop)
   end
 
   @doc "Applies supported `:sort` orders, `:when` insertion windows, and the `:first` limit; ignores unrecognized filters."
@@ -82,40 +64,37 @@ defmodule Helper.QueryBuilder do
     end)
   end
 
-  defp handle_timestamp_logic(queryable, filter) do
-    Enum.reduce(filter, queryable, fn
-      {:when, :today}, queryable ->
-        date = Datetime.now()
-
-        queryable
-        |> where([p], p.inserted_at >= ^Datetime.beginning_of_day(date))
-        |> where([p], p.inserted_at <= ^Datetime.end_of_day(date))
-
-      {:when, :this_week}, queryable ->
-        date = Datetime.now()
-
-        queryable
-        |> where([p], p.inserted_at >= ^Datetime.beginning_of_week(date))
-        |> where([p], p.inserted_at <= ^Datetime.end_of_week(date))
-
-      {:when, :this_month}, queryable ->
-        date = Datetime.now()
-
-        queryable
-        |> where([p], p.inserted_at >= ^Datetime.beginning_of_month(date))
-        |> where([p], p.inserted_at <= ^Datetime.end_of_month(date))
-
-      {:when, :this_year}, queryable ->
-        date = Datetime.now()
-
-        queryable
-        |> where([p], p.inserted_at >= ^Datetime.beginning_of_year(date))
-        |> where([p], p.inserted_at <= ^Datetime.end_of_year(date))
-
-      {_, _}, queryable ->
-        queryable
-    end)
+  @doc "用同一 UTC 日期构造自然日、周、月或年的左闭右开区间。"
+  def calendar_window(period, date) do
+    case period do
+      :today -> {:ok, {Datetime.beginning_of_day(date), Datetime.end_of_day(date)}}
+      :this_week -> {:ok, {Datetime.beginning_of_week(date), Datetime.end_of_week(date)}}
+      :this_month -> {:ok, {Datetime.beginning_of_month(date), Datetime.end_of_month(date)}}
+      :this_year -> {:ok, {Datetime.beginning_of_year(date), Datetime.end_of_year(date)}}
+      _ -> {:error, :invalid_window}
+    end
+    |> exclusive_end()
   end
+
+  defp exclusive_end({:ok, {start, last}}) do
+    {:ok, {start, DateTime.add(last, 1, :microsecond)}}
+  end
+
+  defp exclusive_end({:error, _} = error), do: error
+
+  defp handle_timestamp_logic(queryable, %{when: period}) do
+    case calendar_window(period, Datetime.today()) do
+      {:ok, {start, stop}} ->
+        queryable
+        |> where([p], p.inserted_at >= ^start)
+        |> where([p], p.inserted_at < ^stop)
+
+      {:error, :invalid_window} ->
+        queryable
+    end
+  end
+
+  defp handle_timestamp_logic(queryable, _), do: queryable
 
   defp handle_general_logic(queryable, filter) do
     Enum.reduce(filter, queryable, fn

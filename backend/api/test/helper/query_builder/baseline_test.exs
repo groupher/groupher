@@ -309,24 +309,74 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
     refute Enum.any?(denied, &String.contains?(&1.sql, "ILIKE"))
   end
 
-  test "记录旧 ILIKE 的通配符、空词和中段行为，供 Q4 对照" do
+  test "中英文前缀和中段、空词及特殊字符按字面量匹配" do
     literal = user("qzero甲%乙")
     ordinary = user("qzero甲X乙")
     longer = user("qzero甲XY乙")
+    underscore = user("qzero甲_乙")
+    backslash = user("qzero甲\\乙")
+    english = user("qzeroAlphaBeta")
+    whitespace = user("qzero  空格")
 
     for {term, expected} <- [
-          {"qzero甲%乙", [longer, ordinary, literal]},
-          {"qzero甲_乙", [ordinary, literal]},
-          {"甲X", [longer, ordinary]}
+          {"qzero甲%乙", [literal]},
+          {"qzero甲_乙", [underscore]},
+          {"qzero甲\\乙", [backslash]},
+          {"甲X", [longer, ordinary]},
+          {"qzero甲", [backslash, underscore, longer, ordinary, literal]},
+          {"QZEROALPHA", [english]},
+          {"pHAb", [english]},
+          {"  空格", [whitespace]}
         ] do
-      assert {{:ok, matches}, [_]} =
+      assert {{:ok, matches}, [query]} =
                sample({:pattern, term}, fn -> Accounts.search_users(term) end)
 
       assert ids(matches) == ids(expected)
+      assert query.sql =~ "ILIKE"
+      refute query.sql =~ term
     end
 
     assert {{:ok, empty_term}, [_]} = sample(:empty_term, fn -> Accounts.search_users("") end)
-    assert Enum.take(ids(empty_term), 3) == ids([longer, ordinary, literal])
+
+    assert Enum.take(ids(empty_term), 7) ==
+             ids([whitespace, english, backslash, underscore, longer, ordinary, literal])
+
+    assert {{:error, :invalid_value}, []} =
+             sample(:invalid_term, fn -> Accounts.search_users("a" <> <<0>> <> "b") end)
+  end
+
+  test "管理员按字面量匹配，不能用 OR 绕过成员或待处理申请排除" do
+    owner = user("qzero邀%请")
+    pending = user("qzero邀%请")
+    eligible = user("qzero邀%请")
+    ordinary = user("qzero邀X请")
+    {:ok, community} = mock_community(owner)
+    member = Repo.get_by!(CommunityAdmin, community_id: community.id, user_id: owner.id)
+    member |> Ecto.Changeset.change(is_lord: true) |> Repo.update!()
+
+    assert {:ok, %{status: :pending}} =
+             CMS.Communities.Admins.Requests.Commands.Create.execute(
+               community,
+               pending,
+               :apply,
+               %{},
+               pending,
+               Ecto.UUID.generate()
+             )
+
+    for {term, expected} <- [
+          {"邀%请", [eligible]},
+          {"邀X请", [ordinary]},
+          {"qzero邀", [ordinary, eligible]}
+        ] do
+      assert {:ok, matches} = CMS.search_community_admin_candidates(community.ref, term, owner)
+      assert ids(matches) == ids(expected)
+    end
+
+    assert {:ok, matches} = CMS.search_community_admin_candidates(community.ref, "", owner)
+    assert Enum.take(ids(matches), 2) == ids([ordinary, eligible])
+    refute owner.id in ids(matches)
+    refute pending.id in ids(matches)
   end
 
   test "订阅关系先过滤和限量，社区时间与订阅时间相反时仍按订阅行排序" do
@@ -384,7 +434,7 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
           %{filter: %{sort: sort, first: 1}}
         )
 
-      assert {[%{id: ^expected}], [sql]} =
+      assert {[%CommunitySubscriber{community_id: ^expected}], [sql]} =
                sample({:subscriber, sort}, fn ->
                  query |> where([row], row.user_id == ^subscriber.id) |> Repo.all()
                end)
@@ -399,8 +449,15 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
     {:ok, second} = mock_community(user("qzero批次乙"))
     subscriber = user("qzero订阅人")
 
-    for community <- [first, second] do
-      Repo.insert!(%CommunitySubscriber{community_id: community.id, user_id: subscriber.id})
+    today = DateTime.utc_now(:second)
+
+    for {community, inserted} <- [{first, today}, {second, DateTime.add(today, -86_400)}] do
+      Repo.insert!(%CommunitySubscriber{
+        community_id: community.id,
+        user_id: subscriber.id,
+        inserted_at: inserted,
+        updated_at: inserted
+      })
     end
 
     batch = {:subscribers, %{filter: %{sort: :desc_inserted, first: 1}}}
@@ -413,11 +470,24 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
         Enum.map([first, second], &Dataloader.get(loaded, :accounts, batch, &1))
       end)
 
-    assert [[%Community{id: first_id}], [%Community{id: second_id}]] = result
-    assert [first_id, second_id] == [first.id, second.id]
+    assert [[%CommunitySubscriber{} = first_row], [%CommunitySubscriber{} = second_row]] = result
+    assert [first_row.community_id, second_row.community_id] == [first.id, second.id]
+    assert first_row.user_id == subscriber.id
+    assert second_row.user_id == subscriber.id
     assert length(queries) == 1
     assert String.contains?(hd(queries).sql, "LATERAL")
     assert Community.__schema__(:association, :subscribers).related == CommunitySubscriber
+    assert User.__schema__(:association, :subscribed_communities).related == CommunitySubscriber
+
+    batch = {:subscribed_communities, %{filter: %{sort: :desc_inserted, first: 1}}}
+    loader = Dataloader.add_source(Dataloader.new(), :accounts, Accounts.dataloader_source())
+    loaded = loader |> Dataloader.load(:accounts, batch, subscriber) |> Dataloader.run()
+
+    assert [%CommunitySubscriber{user_id: user_id, community_id: community_id}] =
+             Dataloader.get(loaded, :accounts, batch, subscriber)
+
+    assert user_id == subscriber.id
+    assert community_id == first.id
   end
 
   test "ORM.find_all 现有测试调用的非通用键被忽略，基线记录实际过滤范围" do
