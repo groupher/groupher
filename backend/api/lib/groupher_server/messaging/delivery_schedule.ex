@@ -1,0 +1,208 @@
+defmodule GroupherServer.Messaging.DeliverySchedule do
+  @moduledoc """
+  MSG5.a 隔离排期。调用方提供稳定 Delivery ID、当前依据修订和已计算的 UTC 到期点。
+  调用方须在同一串行化边界读回并提交转换结果；本模块没有存储或发送入口。
+
+      eligible Delivery -> due claim -> frozen attempt -> first-call gate or reconciliation
+  """
+
+  alias GroupherServer.Messaging
+  alias Messaging.DeliveryAttempt
+
+  defstruct items: %{}, attempts: %{}
+
+  @frequencies [:immediate, :daily, :weekly]
+
+  @doc """
+  按当前有效依据重排同一个项目。空依据取消排期；已冻结项目只能对账。
+  目标由收件人 ID、单调递增的地址修订及披露类型标识。
+  """
+  def plan(%__MODULE__{} = schedule, id, revision, {recipient, address, disclosure} = route, due)
+      when is_integer(id) and id > 0 and is_integer(revision) and revision > 0 and
+             is_integer(recipient) and recipient > 0 and is_integer(address) and address > 0 and
+             disclosure in [:public, :private] and is_map(due) do
+    case Map.get(schedule.items, id) do
+      %{attempt: identity} when not is_nil(identity) ->
+        {:error, :frozen}
+
+      %{revision: current} when current >= revision ->
+        {:error, :stale_plan}
+
+      %{route: {previous_recipient, previous_address, _}}
+      when previous_recipient != recipient or previous_address > address ->
+        {:error, :invalid_route}
+
+      _previous ->
+        if valid_due?(due) do
+          slot = Enum.find_value(@frequencies, &slot(due, &1))
+          item = %{revision: revision, route: route, slot: slot, owner: nil, attempt: nil}
+          {:ok, %{schedule | items: Map.put(schedule.items, id, item)}}
+        else
+          {:error, :invalid_plan}
+        end
+    end
+  end
+
+  def plan(%__MODULE__{}, _id, _revision, _route, _due), do: {:error, :invalid_plan}
+
+  @doc """
+  领取一组到期项目。仅同目标、披露和窗口可组包；即时只允许单项。
+  领取凭据含每项排期修订，任何重排都会作废旧领取。
+  """
+  def claim(%__MODULE__{} = schedule, ids, owner, now, true)
+      when length(ids) > 0 and is_binary(owner) and byte_size(owner) > 0 and is_integer(now) do
+    rows = Map.take(schedule.items, ids)
+
+    if map_size(rows) == length(ids) and claimable?(rows, now) do
+      revisions = Map.new(rows, fn {id, item} -> {id, item.revision} end)
+
+      items =
+        Map.merge(
+          schedule.items,
+          Map.new(rows, fn {id, item} -> {id, %{item | owner: owner}} end)
+        )
+
+      {:ok, {%{schedule | items: items}, %{owner: owner, revisions: revisions}}}
+    else
+      {:error, :not_claimable}
+    end
+  end
+
+  def claim(%__MODULE__{}, _ids, _owner, _now, _enabled), do: {:error, :not_claimable}
+
+  @doc """
+  原子冻结整组和不可变尝试，不保留可变预组包。
+  `current` 是冻结提交边界核验的逐项有效修订，缺证或过期时不冻结。
+  领取归逐项目所有；冻结时只组合仍属于该执行者的兼容项目。
+  """
+  def freeze(
+        %__MODULE__{} = schedule,
+        %{owner: owner, revisions: revisions},
+        {:email, account, key, _generation} = identity,
+        request_ref,
+        %{channel_enabled: true, revisions: current, now: now}
+      )
+      when is_map(revisions) and revisions == current and is_integer(now) do
+    request_key = {account, key}
+    ids = Enum.sort(Map.keys(revisions))
+    rows = Map.take(schedule.items, ids)
+
+    with {:ok, attempt} <- DeliveryAttempt.freeze(identity, ids, owner, request_ref),
+         {:ok, :claimed} <- validate_claim(schedule, request_key, rows, owner, revisions, now) do
+      frozen = Map.new(rows, fn {id, item} -> {id, %{item | attempt: identity}} end)
+      attempts = Map.put(schedule.attempts, request_key, attempt)
+      {:ok, {%{schedule | items: Map.merge(schedule.items, frozen), attempts: attempts}, attempt}}
+    end
+  end
+
+  def freeze(%__MODULE__{}, _claim, _identity, _request_ref, _current), do: {:error, :stale_claim}
+
+  @doc """
+  只领取冻结请求的首次调用。关闭渠道或任一地址修订变化时整包只对账。
+  调用方另须证明逐项授权及披露连续、调用窗口仍有效。
+  """
+  def start(
+        %__MODULE__{} = schedule,
+        {:email, account, key, _generation} = identity,
+        %{owner: _, routes: routes} = current
+      ) do
+    request_key = {account, key}
+
+    case Map.get(schedule.attempts, request_key) do
+      %DeliveryAttempt{identity: ^identity} = attempt ->
+        rows = Map.take(schedule.items, attempt.items)
+        owned = for {id, %{attempt: ^identity, route: route}} <- rows, into: %{}, do: {id, route}
+
+        if map_size(owned) == length(attempt.items) and owned == routes do
+          case DeliveryAttempt.start(
+                 attempt,
+                 Map.merge(current, %{
+                   identity: identity,
+                   items: attempt.items,
+                   request_ref: attempt.request_ref
+                 })
+               ) do
+            {:ok, started} ->
+              {:ok,
+               {%{schedule | attempts: Map.put(schedule.attempts, request_key, started)}, started}}
+
+            {:error, _} = error ->
+              error
+          end
+        else
+          {:error, :reconcile_only}
+        end
+
+      _attempt ->
+        {:error, :reconcile_only}
+    end
+  end
+
+  def start(%__MODULE__{}, _identity, _current), do: {:error, :reconcile_only}
+
+  defp slot(due, frequency) do
+    case Map.fetch(due, frequency) do
+      {:ok, time} -> {frequency, time}
+      :error -> nil
+    end
+  end
+
+  defp valid_due?(due) do
+    Enum.all?(due, fn {frequency, time} -> frequency in @frequencies and is_integer(time) end)
+  end
+
+  @doc """
+  仅按原尝试对账。此切片不调度已释放项目。
+  """
+  def observe(%__MODULE__{} = schedule, {{:email, account, key, _generation}, _result} = event) do
+    request_key = {account, key}
+
+    case Map.fetch(schedule.attempts, request_key) do
+      {:ok, attempt} ->
+        case DeliveryAttempt.observe(attempt, event) do
+          {:ok, updated} ->
+            {:ok, %{schedule | attempts: Map.put(schedule.attempts, request_key, updated)}}
+
+          {:error, _} = error ->
+            error
+        end
+
+      :error ->
+        {:error, :attempt_mismatch}
+    end
+  end
+
+  def observe(%__MODULE__{}, _event), do: {:error, :attempt_mismatch}
+
+  defp claimable?(rows, now) do
+    compatible?(rows, now) and
+      Enum.all?(rows, fn {_id, item} ->
+        is_nil(item.owner) and is_nil(item.attempt)
+      end)
+  end
+
+  defp compatible?(rows, now) do
+    case Enum.map(rows, fn {_id, item} -> {item.route, item.slot} end) do
+      [{_, {:immediate, due}}] ->
+        due <= now
+
+      [{_, {frequency, due}} = first | rest] when frequency in [:daily, :weekly] ->
+        due <= now and Enum.all?(rest, &(&1 == first))
+
+      _rows ->
+        false
+    end
+  end
+
+  defp validate_claim(schedule, request_key, rows, owner, revisions, now) do
+    if not Map.has_key?(schedule.attempts, request_key) and
+         map_size(rows) == map_size(revisions) and compatible?(rows, now) and
+         Enum.all?(rows, fn {id, item} ->
+           is_nil(item.attempt) and item.owner == owner and item.revision == revisions[id]
+         end) do
+      {:ok, :claimed}
+    else
+      {:error, :stale_claim}
+    end
+  end
+end

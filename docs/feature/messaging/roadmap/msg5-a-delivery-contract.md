@@ -1,6 +1,6 @@
 # MSG5.a：供应商故障与未知受理合同
 
-> MEH-10 首批隔离实现。覆盖 MSG5.2 的故障分类与冻结主路径；MSG5.a 整体验收仍未完成。
+> MEH-10 隔离实现。覆盖 MSG5.2 故障分类与冻结主路径，以及 MSG5.1 / MSG5.3 的重排、领取和组包反例；MSG5.a 整体验收仍未完成。
 
 见 [DeliveryMan 目标合同](inbox-and-delivery.md)、[MSG5](../../../migrations/messaging.md#msg5-deliveryman-与渠道) 和 [REL-04/05](../../../migrations/business-scenarios.md#联合故障与恢复反例)。
 
@@ -22,9 +22,24 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
   -r backend/api/test/groupher_server/messaging/delivery_attempt_test.exs
 ```
 
+## 排期与组包
+
+[DeliverySchedule](../../../../backend/api/lib/groupher_server/messaging/delivery_schedule.ex) 以已分配的稳定 Delivery ID 为键。调用方传入已核验的有效依据、单调递增的修订、当前地址版本和 UTC 到期秒数。即时优先于每日，每日优先于每周；同一项目重排只更新原记录并作废旧领取。空依据取消排期。全局关闭不改动已有排期，但阻止领取、冻结及首次调用。
+
+领取归逐项目所有。冻结提交时重新核对整组当前修订、领取者、目标、披露类型和到期窗口；即时只能单项。提交结果一次性写入原归属与不可变 `DeliveryAttempt`。任一项目失权、缺证或地址版本变化时，冻结请求不能首次调用，也不能修改、拆包或换键。未知结果始终留在原尝试，独立项目可继续。此切片允许对账，但尚不实现释放后的重排。
+
+[排期测试](../../../../backend/api/test/groupher_server/messaging/delivery_schedule_test.exs) 在隔离状态中交错执行旧领取、迟到依据、关闭渠道、冻结、换址和未知结果。从仓库根目录运行：
+
+```sh
+elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
+  -e 'ExUnit.start()' \
+  -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs
+```
+
 ## 正式接入缺口
 
 - 基准已具备站内持久化、防重、隔离事实和阅读路径，以及 Oban 依赖；现有 `notice_dedup` 只核对站内写入，不能作为外部受理证据。API 仅发现 Bamboo 测试配置，未发现可复用的正式邮件供应商接入。
 - 仍须逐来源联验稳定身份、站内切换和 MSG4.4b，再接入邮件目标、偏好、地址版本及权威连续资格。须实现 Delivery/Attempt/AttemptItem 的事务归属、可靠意图和补扫，核实提交后至实际调用以及暂停恢复的执行边界。
 - 须选定服务并核实账户范围、查询一致性、幂等窗口、最大在途时间、最终拒绝/封键能力和回调认证、事件去重与关联；然后验 Retry-After、预算、回调先到/重复/退信，以及自动与人工核对的生产串行化。证据不足的范围保持冻结。值守人员及升级路径尚未确定。
-- MSG5.1、MSG5.3～5.7 的排期、合并、恢复、隐私及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。
+- MSG5.1 / MSG5.3 仍缺真实事务、持久化归属和恢复联验。时间窗口、静默与有效期、合并文案、释放后重排、隐私及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。

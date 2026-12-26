@@ -13,6 +13,17 @@ defmodule GroupherServer.Messaging.DeliveryAttempt do
   defstruct @enforce_keys ++ [state: :unknown, started: false, outcome: nil]
 
   @doc """
+  从已选定的整包构造不可变尝试。归属需由调用方同时提交。
+  """
+  def freeze(identity, items, owner, request_ref) do
+    if valid_request?(identity, items, owner, request_ref) do
+      {:ok, %__MODULE__{identity: identity, items: items, owner: owner, request_ref: request_ref}}
+    else
+      {:error, :invalid_attempt}
+    end
+  end
+
+  @doc """
   领取唯一首次调用。调用方须证明整包仍归属该尝试、当前渠道允许、
   逐项授权与披露连续，并核对不可变请求（包括目标）。
   """
@@ -36,8 +47,7 @@ defmodule GroupherServer.Messaging.DeliveryAttempt do
         }
       )
       when items == attempt.items do
-    if valid_identity?(identity) and valid_token?(owner) and valid_token?(request_ref) and
-         valid_items?(items) do
+    if valid_request?(identity, items, owner, request_ref) do
       {:ok, %{attempt | started: true}}
     else
       {:error, :reconcile_only}
@@ -92,6 +102,11 @@ defmodule GroupherServer.Messaging.DeliveryAttempt do
 
   defp apply_observation(attempt, :not_found), do: attempt
   defp apply_observation(attempt, _unrecognized), do: %{attempt | outcome: :unclassified}
+
+  defp valid_request?(identity, items, owner, request_ref) do
+    valid_identity?(identity) and valid_items?(items) and valid_token?(owner) and
+      valid_token?(request_ref)
+  end
 
   defp valid_identity?({:email, account, key, generation})
        when is_integer(generation) and generation > 0 do
