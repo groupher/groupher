@@ -5,7 +5,7 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
 
       物理绑定 -> 连续实例 -> 原范围与终止凭据
 
-  当前仅提供隔离联验入口。读取不会补建实例，历史读取不授予访问权限。
+  CMS 创建、发布、迁移和删除命令在业务事务中维护或核验实例。读取不会补建实例，历史读取不授予访问权限。
   """
 
   import Ecto.Query

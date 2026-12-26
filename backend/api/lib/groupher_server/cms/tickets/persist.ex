@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias CMS.Artiment.BodyBag
   alias Accounts.Model.User
-  alias CMS.Articles.{Numbering, Persist}
+  alias CMS.Articles.{BindingInstances, Numbering, Persist}
 
   alias CMS.Model.{
     Article,
@@ -741,6 +741,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, state, article, binding} <- lock_state(community, ticket_id),
          true <- state.type == :user,
          {:ok, :pass} <- Lifecycle.ensure_version(state, expected_workflow_version),
+         {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
          true <- lifecycle.version == expected_lifecycle_version,
          {:ok, draft} <- CMS.Tickets.Content.workspace(article),

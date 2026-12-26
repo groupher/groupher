@@ -34,6 +34,35 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     {:ok, %{community: community, post: post, actor: actor, ticket: ticket}}
   end
 
+  test "publishing without an active binding instance leaves a Ticket in draft", %{
+    community: community,
+    actor: actor
+  } do
+    reset_publish_throttle(actor)
+    {^community, post, _attrs, ^actor} = mock_article(:post, community, actor)
+    ticket = create_ticket(community, post, actor)
+    {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
+    preview = CMS.Tickets.Publication.preview_anchor(community, ticket.id)
+    Repo.delete!(Repo.get_by!(CMS.Model.BindingInstance, article_id: ticket.id))
+
+    assert {:error, :binding_instance_unverified} =
+             CMS.Tickets.publish(
+               community,
+               ticket.id,
+               "Reviewed initial publication",
+               internal.working_copy_revision,
+               internal.lifecycle_version,
+               internal.workflow_version,
+               actor,
+               Ecto.UUID.generate(),
+               preview
+             )
+
+    assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id).state == :draft
+    assert is_nil(Repo.get_by!(CMS.Model.ArticleBinding, article_id: ticket.id).inner_id)
+    refute Repo.get_by(ArticlePublic, article_id: ticket.id)
+  end
+
   test "a Ticket can publish with a single independently linked Doc comment; hiding it withdraws the card",
        ctx do
     reset_publish_throttle(ctx.actor)
