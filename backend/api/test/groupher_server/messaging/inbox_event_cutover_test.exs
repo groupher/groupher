@@ -4,6 +4,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
 
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Messaging}
+  alias GroupherServer.Passport
+  alias Passport.Scope.GlobalGrant
   alias Accounts.Fans.{Delivery, Fact}
   alias Accounts.Model.UserFollower
   alias CMS.Articles.CoAuthors.Commands.CreateRequest
@@ -216,6 +218,16 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert counts["sql-count"] == SqlCapture.counts(single_sql.queries)["sql-count"]
     assert Enum.count(batch_sql.queries, &(&1.source == "article_co_author_requests")) == 1
 
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      refute Enum.any?(batch_sql.queries, fn query ->
+               String.contains?(query.normalizedSql, [
+                 "FOR UPDATE",
+                 "FOR NO KEY UPDATE",
+                 "FOR SHARE"
+               ])
+             end)
+    end
+
     if System.get_env("MEH04_SOURCE_SQL") == "1" do
       IO.inspect({counts, batch_sql.elapsedUs, SqlCapture.fingerprints(batch_sql.queries)},
         label: "共同作者请求批量复核 SQL"
@@ -391,5 +403,188 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     expected = MapSet.new([fresh])
     assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(owner, [stale, fresh])
     assert {:error, %{reason: :inbox_unavailable}} = Accounts.Inbox.summary(owner)
+  end
+
+  test "普通 Passport 和凭据授权不影响请求资格，Seed 临时 Root 只在原事务内生效" do
+    {community, post, _, owner} = mock_article(:post)
+    {:ok, subject} = db_insert(:user)
+    article = Repo.get!(Article, post.id)
+    request = invite(article, owner, subject)
+    occurrence = {request.id, article.id, request.revision, :created}
+    expected = MapSet.new([occurrence])
+    verify = fn -> CoAuthorQuery.visible_request_occurrences(subject, [occurrence]) end
+    assert {:ok, ^expected} = verify.()
+    assert {:ok, revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    scope = %GlobalGrant{subject_id: subject.id, current: nil}
+
+    assert {:ok, {:ok, row}} =
+             Repo.transaction(fn ->
+               Passport.grant_in_transaction(subject, scope, %{
+                 "community.application.review" => true
+               })
+             end)
+
+    assert {:ok, ^expected} = verify.()
+
+    assert {:ok, {:ok, revoked}} =
+             Repo.transaction(fn ->
+               Passport.revoke_in_transaction(subject, %{scope | current: row}, [
+                 "community.application.review"
+               ])
+             end)
+
+    assert revoked.permissions == %{}
+    assert {:ok, ^expected} = verify.()
+
+    assert {:ok, owner_revision, _} = NotificationAccess.authorize(owner.id, [])
+
+    assert {:ok, %{credential: credential}} =
+             Accounts.create_credential(
+               :api,
+               owner,
+               "request permission regression",
+               [%{community_id: community.id, permissions: %{"analysis.web.read" => true}}],
+               DateTime.add(DateTime.utc_now(), 3600),
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, ^expected} = verify.()
+    assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(owner, [occurrence])
+
+    assert {:ok, %{grants: []}} =
+             CMS.revoke_credential_grant(owner, %{id: credential.id, community: community.slug})
+
+    assert {:ok, ^expected} = verify.()
+    assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(owner, [occurrence])
+    assert {:ok, ^owner_revision, _} = NotificationAccess.authorize(owner.id, [])
+    assert {:ok, ^revision, _} = NotificationAccess.authorize(subject.id, [])
+
+    {:ok, outsider} = db_insert(:user)
+    denied = MapSet.new()
+    assert {:ok, ^denied} = CoAuthorQuery.visible_request_occurrences(outsider, [occurrence])
+
+    assert {:ok, {:ok, ^denied}} =
+             Repo.transaction(fn ->
+               assert {:ok, ^expected} =
+                        Passport.with_seed_root!(outsider.id, fn ->
+                          CoAuthorQuery.visible_request_occurrences(outsider, [occurrence])
+                        end)
+
+               CoAuthorQuery.visible_request_occurrences(outsider, [occurrence])
+             end)
+
+    assert {:ok, ^denied} = CoAuthorQuery.visible_request_occurrences(outsider, [occurrence])
+  end
+
+  test "普通文章回收和恢复批量失效真实请求，回滚保留引用，恢复不复活旧引用" do
+    {community, post, _, owner} = mock_article(:post)
+    article = Repo.get!(Article, post.id)
+    {:ok, first} = db_insert(:user)
+    {:ok, second} = db_insert(:user)
+    request = invite(article, owner, first)
+    _other = invite(article, owner, second)
+    event = Repo.get_by!(Event, resource_id: request.id, event: "article.co_author_request")
+    assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
+    assert {:ok, [%{id: message, notice_id: notice}]} = NotificationStore.page(first.id, 10)
+
+    occurrence = {request.id, article.id, request.revision, :created}
+    expected = MapSet.new([occurrence])
+    verify = fn -> CoAuthorQuery.visible_request_occurrences(first, [occurrence]) end
+
+    authorize = fn [^notice] ->
+      {:ok, revision, _} = NotificationAccess.authorize(first.id, [])
+      {:ok, allowed} = verify.()
+
+      visible =
+        if MapSet.member?(allowed, occurrence), do: MapSet.new([notice]), else: MapSet.new()
+
+      {:ok, revision, visible}
+    end
+
+    assert {:ok, old_ref} = NotificationRead.reference(first.id, message, authorize)
+
+    revisions = fn ->
+      Enum.map([owner, first, second], fn user ->
+        {:ok, revision, _} = NotificationAccess.authorize(user.id, [])
+        revision
+      end)
+    end
+
+    [owner_revision, first_revision, second_revision] = revisions.()
+    trash = fn -> CMS.Articles.trash(post, owner, community: community) end
+
+    assert {:error, :probe_rollback} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = trash.()
+               assert {:ok, denied} = verify.()
+               assert MapSet.size(denied) == 0
+
+               assert {:error, :unavailable} =
+                        NotificationRead.confirm(first.id, old_ref, authorize)
+
+               Repo.rollback(:probe_rollback)
+             end)
+
+    assert revisions.() == [owner_revision, first_revision, second_revision]
+    assert {:ok, 1} = NotificationRead.confirm(first.id, old_ref, authorize)
+
+    {result, trash_sql} = SqlCapture.capture("trash-coauthor", "coauthor-visibility", trash)
+    assert {:ok, item} = result
+    assert_trash_access_sql(trash_sql)
+    assert revisions.() == [owner_revision, first_revision + 1, second_revision + 1]
+    assert {:ok, denied} = verify.()
+    assert MapSet.size(denied) == 0
+
+    {result, restore_sql} =
+      SqlCapture.capture("restore-coauthor", "coauthor-visibility", fn ->
+        CMS.Articles.restore_trashed(item.hash_id, owner, community: community)
+      end)
+
+    assert {:ok, _} = result
+    assert_trash_access_sql(restore_sql)
+    assert revisions.() == [owner_revision, first_revision + 2, second_revision + 2]
+    assert {:ok, ^expected} = verify.()
+    assert {:error, :unavailable} = NotificationRead.confirm(first.id, old_ref, authorize)
+    assert {:ok, fresh_ref} = NotificationRead.reference(first.id, message, authorize)
+    assert {:ok, 0} = NotificationRead.confirm(first.id, fresh_ref, authorize)
+
+    assert {:error, %{reason: :inbox_unavailable}} =
+             Accounts.Inbox.page(first, :notification, %GroupherServer.Pagi.Params.Cursor{
+               first: 10
+             })
+  end
+
+  defp invite(article, owner, subject) do
+    {:ok, request} =
+      CreateRequest.execute(
+        article,
+        subject,
+        :invite,
+        %{"article.read_draft" => true},
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    request
+  end
+
+  defp assert_trash_access_sql(sql) do
+    assert [%{verb: "INSERT", rows: 2}] =
+             Enum.filter(sql.queries, &(&1.source == "inbox_revisions"))
+
+    assert [%{verb: "UPDATE"}] = Enum.filter(sql.queries, &(&1.source == "inbox_scans"))
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({sql.requestId, SqlCapture.counts(sql.queries), sql.elapsedUs})
+
+      sql.queries
+      |> Enum.filter(fn query ->
+        query.source in ["inbox_revisions", "inbox_scans"] or
+          String.contains?(Map.get(query, :normalizedSql, ""), ["FOR UPDATE", "FOR NO KEY UPDATE"])
+      end)
+      |> Enum.map(&Map.take(&1, [:source, :normalizedSql]))
+      |> IO.inspect(label: "文章回收或恢复锁与修订 SQL")
+    end
   end
 end

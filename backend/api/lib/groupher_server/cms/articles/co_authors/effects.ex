@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
 
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
-  alias CMS.Model.{ArticleCoAuthorEvent, ArticleCoAuthorRequest}
+  alias CMS.Model.{Article, ArticleCoAuthorEvent, ArticleCoAuthorRequest, Author}
   alias CMS.Outbox.DedupeKey
 
   @request_events [:created, :decided, :cancelled, :expired]
@@ -82,6 +82,49 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
 
   defp invalidate_recipients(recipients) do
     Messaging.invalidate_inbox_access_in_transaction(recipients, DateTime.utc_now())
+  end
+
+  @doc "文章进出回收站时，在文章锁后按账号 ID 升序锁定该文章的请求收件人。"
+  def article_trash_changed(%Article{} = article) do
+    requests =
+      Repo.all(
+        from(request in ArticleCoAuthorRequest,
+          where: request.article_id == ^article.id,
+          distinct: true,
+          select: {request.subject_user_id, request.type, request.status}
+        )
+      )
+
+    subjects =
+      for {subject, type, state} <- requests, type == :invite or state != :pending, do: subject
+
+    if Enum.any?(requests, fn {_, type, state} -> type == :apply or state != :pending end) do
+      with %Author{user_id: owner} <- Repo.get(Author, article.author_id) do
+        lock_and_invalidate([owner | subjects])
+      else
+        nil -> {:error, :article_owner_not_found}
+      end
+    else
+      lock_and_invalidate(subjects)
+    end
+  end
+
+  defp lock_and_invalidate([]), do: {:ok, :unchanged}
+
+  defp lock_and_invalidate(recipients) do
+    ids = Enum.sort(Enum.uniq(recipients))
+
+    case Repo.all(
+           from(user in User,
+             where: user.id in ^ids,
+             order_by: user.id,
+             lock: "FOR NO KEY UPDATE",
+             select: user.id
+           )
+         ) do
+      ^ids -> invalidate_recipients(ids)
+      _ -> {:error, :invalid_or_missing_lock_target}
+    end
   end
 
   @doc "在原事务中登记待处理请求的创建通知。"

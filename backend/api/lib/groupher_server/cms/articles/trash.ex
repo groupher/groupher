@@ -14,6 +14,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
   alias GroupherServer.{Activity, AlertWall, CMS, Repo, Pagi}
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.Articles.{BindingInstances, Effects, Lifecycle, Bindings}
+  alias CMS.Articles.CoAuthors.Effects, as: CoAuthorEffects
   alias CMS.Communities.Tags.Stats
 
   alias CMS.Model.{
@@ -163,6 +164,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
                BindingInstances.verify_community_bindings_in_transaction(community.id, [
                  canonical.id
                ]),
+             {:ok, _} <- CoAuthorEffects.article_trash_changed(canonical),
              {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, item.restore_state),
              {:ok, _deleted} <- Repo.delete(item),
              {:ok, _ticket_effect} <-
@@ -197,6 +199,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
          {:ok, lifecycle} <- Lifecycle.lock(canonical),
          {:ok, :verified} <-
            BindingInstances.verify_community_bindings_in_transaction(community.id, [canonical.id]),
+         {:ok, _} <- CoAuthorEffects.article_trash_changed(canonical),
          {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, item.restore_state),
          {:ok, _deleted} <- Repo.delete(item),
          {:ok, _ticket_effect} <-
@@ -486,6 +489,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
     with {:ok, opts} <- validate_operation_ref_opts(opts),
          {:ok, %{community: %Community{}}} <- Bindings.get(article, community),
          {:ok, lifecycle} <- Lifecycle.lock(article),
+         {:ok, _} <- CoAuthorEffects.article_trash_changed(article),
          {:ok, action} <-
            create_action(community, actor, %{
              root_type: :article,

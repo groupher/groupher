@@ -181,14 +181,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
       #=> {:ok, canonical_post} | {:error, %Gate.Decision{}}
   """
   def article(actor, :manage_coauthors, %Article{} = resource) do
-    with {:ok, context} <- Load.article_author_management(actor, resource),
-         %Decision{allowed: true} = decision <-
-           Decision.from_result(Policy.article(actor, :manage_coauthors, context), context) do
-      {:ok, decision.context.article}
-    else
-      %Decision{} = decision -> {:error, decision}
-      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
-    end
+    article_author_management(actor, resource, :locked)
   end
 
   def article(actor, action, %model{} = resource) when model in @article_models do
@@ -197,6 +190,18 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   end
 
   def article(_actor, _action, _resource), do: unsupported_resource()
+
+  @doc "以相同的共同作者管理策略检查写入锁或只读快照中的事实。"
+  def article_author_management(actor, %Article{} = resource, mode) do
+    with {:ok, context} <- Load.article_author_management(actor, resource, mode),
+         %Decision{allowed: true} = decision <-
+           Decision.from_result(Policy.article(actor, :manage_coauthors, context), context) do
+      {:ok, decision.context.article}
+    else
+      %Decision{} = decision -> {:error, decision}
+      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
+    end
+  end
 
   @doc "Checks access to an Article under an explicit Community binding context."
   def article(actor, action, %Article{} = resource, %Community{} = community) do
