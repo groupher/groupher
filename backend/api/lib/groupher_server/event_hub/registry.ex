@@ -5,9 +5,9 @@ defmodule GroupherServer.EventHub.Registry do
       静态装配 -> 类型与监听键索引 -> 查询
   """
 
-  @modules []
+  @modules [GroupherServer.Subs.MatchEvents]
   @execution []
-  @unused []
+  @unused [subs_match_created: "Subs 隔离持久化；消息消费未装配"]
   @derived []
 
   @doc "启动时仅检查静态装配。"
