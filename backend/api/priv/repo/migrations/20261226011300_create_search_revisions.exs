@@ -1,6 +1,5 @@
 defmodule GroupherServer.Repo.Migrations.CreateSearchRevisions do
   use Ecto.Migration
-  import Ecto.Query, only: [from: 2]
 
   @prefix "cms"
 
@@ -131,11 +130,22 @@ defmodule GroupherServer.Repo.Migrations.CreateSearchRevisions do
   end
 
   def down do
-    for table <- ["search_revision_heads", "search_revision_steps"] do
-      if repo().exists?(from(row in table, prefix: ^@prefix)) do
-        raise "CMS 中仍有搜索修订证据，禁止回滚"
-      end
-    end
+    # 与修订写入同序。锁持有至迁移事务结束，避免检查空表后并发提交。
+    execute("""
+    LOCK TABLE cms.search_revision_heads, cms.search_revision_steps
+    IN ACCESS EXCLUSIVE MODE
+    """)
+
+    execute("""
+    DO $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM cms.search_revision_heads)
+        OR EXISTS (SELECT 1 FROM cms.search_revision_steps)
+      THEN RAISE EXCEPTION 'CMS search revision rollback requires empty tables';
+      END IF;
+    END
+    $$
+    """)
 
     drop(table(:search_revision_steps, prefix: @prefix))
     drop(table(:search_revision_heads, prefix: @prefix))
