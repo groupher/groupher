@@ -132,7 +132,7 @@ defmodule Helper.QueryBuilder.Expression do
   defp validate_value(:in, _, _, _), do: {:error, :invalid_type}
 
   defp validate_value(:within, _, value, _) when is_binary(value) do
-    duration(value)
+    duration_seconds(value)
   end
 
   defp validate_value(:within, _, _, _), do: {:error, :invalid_type}
@@ -194,18 +194,31 @@ defmodule Helper.QueryBuilder.Expression do
 
   defp scalar(_, _), do: {:error, :invalid_type}
 
-  defp duration(value) when byte_size(value) <= 13 do
+  @doc "使用调用方给定的 UTC 锚点计算左闭右开的滚动时间窗口。"
+  def window(duration, now) when is_binary(duration) do
+    with {:ok, _} <- scalar(%{type: :utc_datetime}, now),
+         {:ok, seconds} <- duration_seconds(duration),
+         true <- DateTime.to_unix(now) - seconds >= DateTime.to_unix(~U[0000-01-01 00:00:00Z]) do
+      {:ok, {DateTime.add(now, -seconds, :second), now}}
+    else
+      _ -> {:error, :invalid_value}
+    end
+  end
+
+  def window(_, _), do: {:error, :invalid_value}
+
+  defp duration_seconds(value) when byte_size(value) <= 13 do
     case Regex.run(~r/\A([1-9][0-9]*)([mhd])\z/, value) do
       [_, count, unit] ->
         seconds =
           String.to_integer(count) * Map.fetch!(%{"m" => 60, "h" => 3600, "d" => 86_400}, unit)
 
-        if seconds <= @max_seconds, do: {:ok, value}, else: {:error, :invalid_value}
+        if seconds <= @max_seconds, do: {:ok, seconds}, else: {:error, :invalid_value}
 
       nil ->
         {:error, :invalid_value}
     end
   end
 
-  defp duration(_), do: {:error, :invalid_value}
+  defp duration_seconds(_), do: {:error, :invalid_value}
 end

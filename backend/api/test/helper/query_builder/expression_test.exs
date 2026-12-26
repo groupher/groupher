@@ -27,6 +27,16 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.ExpressionTest do
   @anchor ~U[2024-03-01 12:00:00Z]
   @vote {:gte, :upvotes, 10}
 
+  test "滚动窗口共享 UTC 锚点，不截断微秒或越过日历下界" do
+    now = ~U[2024-05-01 00:00:00.125Z]
+    assert {:ok, {~U[2024-04-30 23:59:00.125Z], ^now}} = Expression.window("1m", now)
+    assert {:ok, {~U[2024-04-30 00:00:00.125Z], ^now}} = Expression.window("24h", now)
+    assert {:ok, {~U[2024-02-29 12:00:00Z], @anchor}} = Expression.window("1d", @anchor)
+    assert {:error, :invalid_value} = Expression.window("1d", ~U[0000-01-01 00:00:00Z])
+    assert {:error, :invalid_value} = Expression.window("1d", %{now | utc_offset: 3600})
+    assert {:error, :invalid_value} = Expression.window(1, now)
+  end
+
   test "嵌套逻辑和同字段区间保留顺序，不折叠重复条件" do
     tree =
       {:and,
