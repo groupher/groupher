@@ -231,10 +231,25 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
   end
 
   test "文章同秒按绑定 ID 双向排序，游标只接受向前续页" do
-    {community, first, _, actor} = mock_article(:post)
-    {_, second, _, _} = mock_article(:post, community, actor)
-    {_, third, _, _} = mock_article(:post, community, actor)
+    {source, first, _, actor} = mock_article(:post)
+    {_, second, _, _} = mock_article(:post, source, actor)
+    {_, third, _, _} = mock_article(:post, source, actor)
+    {:ok, community} = mock_community(actor)
     articles = [first, second, third]
+
+    bindings =
+      for article <- Enum.sort_by(articles, & &1.id, :desc) do
+        assert {:ok, {:ok, binding}} =
+                 Repo.transaction(fn ->
+                   CMS.Articles.BindingPersist.mirror(article, community)
+                 end)
+
+        binding
+      end
+
+    binding_order = bindings |> Enum.sort_by(& &1.id) |> Enum.map(& &1.article_id)
+    assert binding_order == Enum.sort(ids(articles), :desc)
+
     timestamp = ~U[2024-02-29 12:00:00Z]
 
     Repo.update_all(from(a in Article, where: a.id in ^ids(articles)),
@@ -250,8 +265,8 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
     }
 
     for {sort, ordered, direction} <- [
-          {:asc_inserted, articles, ""},
-          {:desc_inserted, Enum.reverse(articles), " DESC"}
+          {:asc_inserted, binding_order, ""},
+          {:desc_inserted, Enum.reverse(binding_order), " DESC"}
         ] do
       filter = %{community: community.slug, sort: sort}
       cursor = %Pagi.Params.Cursor{first: 2, config_revision: 0}
@@ -267,14 +282,17 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
                  CMS.page_articles(:post, filter, %{cursor | after: next}, nil, config: config)
                end)
 
-      assert ids(head ++ tail) == ids(ordered)
+      assert ids(head) == Enum.take(ordered, 2)
+      assert ids(tail) == Enum.drop(ordered, 2)
 
       for batch <- [queries, more] do
         refute Enum.any?(batch, &String.contains?(&1.sql, "count(DISTINCT"))
         assert [statement] = Enum.filter(batch, &String.contains?(&1.sql, " LIMIT "))
 
+        assert statement.sql =~ ~s("article_bindings" AS a1 ON)
+
         assert statement.sql =~
-                 ~r/ORDER BY \w+\."inserted_at"#{direction}, \w+\."id"#{direction} LIMIT/
+                 ~r/ORDER BY a0\."inserted_at"#{direction}, a1\."id"#{direction} LIMIT/
       end
     end
 
