@@ -40,9 +40,10 @@ defmodule GroupherServer.Search.Direct do
     {:or, Enum.map(fields, &{:contains, &1, text})}
   end
 
-  defp filter(query, nil, _, _), do: {:ok, query}
+  @doc "对已经过领域授权的查询应用一个显式结构化条件。"
+  def filter(query, nil, _, _), do: {:ok, query}
 
-  defp filter(query, tree, fields, ctx) do
+  def filter(query, tree, fields, ctx) do
     SQL.filter(query, tree, fields, Search.Query.limits(), now: ctx.anchor)
   end
 

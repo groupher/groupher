@@ -10,6 +10,9 @@ defmodule GroupherServer.Search do
   @doc "在领域已授权、已选列的查询上执行直接检索。"
   defdelegate direct(base, branch, ctx, paging, spec), to: Direct, as: :run
 
+  @doc "在领域授权查询上应用显式结构条件，沿用检索限制和时间锚点。"
+  defdelegate filter_authorized(query, tree, fields, ctx), to: Direct, as: :filter
+
   @doc "写入已核对来源的索引文档，供内部投影使用。"
   defdelegate persist_documents(inputs), to: Documents, as: :persist
 

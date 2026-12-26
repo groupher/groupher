@@ -112,6 +112,34 @@ defmodule SearchS1.Engine do
     fetch_ranked(base, normalize(text), after_key, size, :canonical)
   end
 
+  @doc "隔离候选读取：精确匹配社区与线程组合，返回选版凭据，不返回内容。"
+  def fetch_articles(text, scopes, position, size) do
+    pairs =
+      Enum.reduce(scopes, dynamic(false), fn scope, acc ->
+        dynamic(
+          [d],
+          ^acc or (d.community_ref == ^scope.community and d.thread == ^scope.selectors.thread)
+        )
+      end)
+
+    base =
+      from(d in Document,
+        where: d.state == :active and d.type == :article,
+        where: ^pairs,
+        select: %{
+          type: d.type,
+          thread: d.thread,
+          resource_id: d.resource_ref,
+          binding_id: d.scope_ref,
+          revision: d.snapshot_id,
+          title: d.title,
+          body: d.plain_text
+        }
+      )
+
+    fetch_ranked(base, normalize(text), position, size, :canonical)
+  end
+
   defp fetch_ranked(base, text, after_key, size, key_order \\ :legacy) do
     base = from(d in subquery(base))
     matched = Enum.reduce(String.split(text), base, &match_word/2)
