@@ -485,6 +485,15 @@ defmodule GroupherServer.EventHubQueueTest do
   end
 
   test "补扫登记实际 Oban 任务，不因重复提示重新登记", context do
+    assert {:ok, :checked} = EventHub.Registry.check_declarations!([Slow], [Slow])
+
+    assert_raise ArgumentError, ~r/non-test declaration/, fn ->
+      EventHub.assemble_isolated!([Slow], [slow: :grouped], [], %{
+        instance: "test",
+        build: "queue"
+      })
+    end
+
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
     context = %{context | registry: grouped([Slow, Search])}
     ids = for revision <- 1..11, do: publish(context, %{revision: revision})

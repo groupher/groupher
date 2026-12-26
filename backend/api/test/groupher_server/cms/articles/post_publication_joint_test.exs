@@ -1,0 +1,888 @@
+Code.require_file("../../../support/subs_match_registry.exs", __DIR__)
+
+defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
+  use GroupherServer.TestMate, async: false
+
+  alias Ecto.Adapters.SQL.Sandbox
+  alias GroupherServer.{EventHub, Performance, ReviewBot, Subs}
+  alias CMS.Articles.PostPublicationJoint
+  alias CMS.Model.{ArticleEvent, CommandReceipt, PostPublication}
+  alias CMS.Model.Mentions.{Receipt, Relation}
+  alias EventHub.Model.{Event, WorkItem}
+  alias EventHub.{Runner, WorkItems}
+  alias Performance.SqlCapture
+  alias ReviewBot.Model.ReviewBotConfig
+  alias Subs.Model.{Match, RuleDomain}
+  alias Subs.Persist.Matches
+  alias Test.Subs.MatchRegistry
+
+  setup tags do
+    for {key, value} <- [
+          post_publication_joint: true,
+          subs_community_commands: true,
+          event_hub_signals: false
+        ] do
+      old = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, value)
+
+      on_exit(fn ->
+        case old do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+    end
+
+    if tags[:committed], do: %{}, else: fixture()
+  end
+
+  defp fixture do
+    {:ok, author} = scan_user()
+    {:ok, reader} = scan_user()
+    {:ok, community} = scan_community(author)
+
+    assert {:ok, %{current: rule}} =
+             Subs.update_community(community, reader, Ecto.UUID.generate(), %{
+               action: :select,
+               subscription_id: 0,
+               revision: 0
+             })
+
+    mention = %{
+      "type" => "mention",
+      "key" => "user:#{reader.login}",
+      "children" => [%{"text" => reader.login}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [mention, mention]}]))
+    attrs = mock_attrs(:post, %{community_id: community.id, author: %{user: author}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    %{author: author, reader: reader, community: community, attrs: attrs, rule: rule}
+  end
+
+  test "真实快速首发只捕获一次，P1、R、定向来源及 Match 共用原身份", f do
+    command = Ecto.UUID.generate()
+
+    {result, fresh} =
+      SqlCapture.capture("first", "post_publication_joint", fn -> publish(f, command) end)
+
+    assert {:ok, post} = result
+    {fact, event, mention_edge, receipt} = evidence(f, post.id, command)
+    assert fact.rule_boundary == f.rule.boundary
+    assert mention_edge.occurrences_count == 2
+    assert receipt.occurrence_ref == fact.occurrence_ref
+    assert receipt.selection_ref == fact.selection_ref
+    assert event.causation_id == nil
+    assert event.suboperation_ref == Integer.to_string(fact.scope_ref)
+    assert event.occurred_at == fact.occurred_at
+
+    {replayed, replay} =
+      SqlCapture.capture("replay", "post_publication_joint", fn -> publish(f, command) end)
+
+    assert {:ok, %{id: id}} = replayed
+    assert id == post.id
+    assert {^fact, ^event, ^mention_edge, ^receipt} = evidence(f, id, command)
+
+    writes = Enum.filter(fresh.queries, &(&1.verb == "INSERT"))
+    domain = Enum.find_index(fresh.queries, &(&1.source == "rule_domains"))
+    article = Enum.find_index(fresh.queries, &(&1.source == "articles" and &1.verb == "INSERT"))
+    assert is_integer(domain) and is_integer(article) and domain < article
+    assert Enum.count(writes, &String.ends_with?(&1.source || "", "mention_relations")) == 1
+
+    refute Enum.any?(
+             replay.queries,
+             &(&1.verb == "INSERT" and String.ends_with?(&1.source || "", "mention_relations"))
+           )
+
+    {result, source_sql} =
+      SqlCapture.capture("source", "post_publication_joint", fn ->
+        PostPublicationJoint.source(event.id)
+      end)
+
+    assert {:ok, %{fact: ^fact, source_event_id: source_event_id}} = result
+    assert source_event_id == event.id
+    default = EventHub.registry!()
+    assert {:ok, :checked} = EventHub.check_declarations!()
+    assert %{events: %{}, listeners: %{}} = default
+    assert {:ok, []} = EventHub.sweep(default)
+    assert %Event{dispatch_status: :pending} = Repo.get!(Event, event.id)
+
+    assert %{"listeners" => %{"subs_post_publication" => %{"isolated" => true}}} =
+             event.expected_routes
+
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+
+    assert %WorkItem{status: :pending} =
+             Repo.get_by!(WorkItem, event_id: event.id, listener_key: "subs_post_publication")
+
+    origin =
+      struct!(
+        Match,
+        Map.merge(
+          Map.take(fact, [
+            :community_ref,
+            :scope_ref,
+            :target_ref,
+            :occurrence_ref,
+            :selection_ref,
+            :operation_ref,
+            :occurred_at,
+            :rule_boundary,
+            :post_generation
+          ]),
+          %{
+            condition_id: f.rule.condition_id,
+            recipient_id: f.reader.id,
+            source_event_id: source_event_id,
+            authorization_type: :public_post
+          }
+        )
+      )
+
+    match_registry = MatchRegistry.registry!()
+
+    assert {:ok, matched} =
+             Repo.transact_result(fn -> Matches.claim_in_transaction(match_registry, origin) end)
+
+    match_event =
+      Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: matched.match_ref)
+
+    assert match_event.causation_id == event.id
+    assert match_event.operation_ref == fact.operation_ref
+    assert match_event.occurred_at == fact.occurred_at
+    assert {:ok, _} = EventHub.handoff(match_registry, match_event.id, %{})
+
+    assert %WorkItem{status: :pending} =
+             Repo.get_by!(WorkItem, event_id: match_event.id, listener_key: "isolated_subs_inbox")
+
+    for {name, sample} <- [fresh: fresh, replay: replay, source: source_sql] do
+      IO.inspect({name, SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+        label: "P1 joint SQL"
+      )
+    end
+
+    {:ok, destination} = scan_community(f.author)
+
+    assert {:ok, _} =
+             CMS.Articles.move(f.community, destination, id, [], f.author, Ecto.UUID.generate())
+
+    assert %Receipt{withdrawn_at: %DateTime{}} =
+             Repo.get_by!(Receipt,
+               instance_id: receipt.instance_id,
+               scope_type: receipt.scope_type,
+               scope_ref: receipt.scope_ref
+             )
+
+    assert {:error, :post_publication_source_unverified} = PostPublicationJoint.source(event.id)
+  end
+
+  test "外层失败撤销 P1、提及和来源事件，原命令可重试", f do
+    command = Ecto.UUID.generate()
+
+    assert {:error, {:abort, id, occurrence, event_id, edge_id}} =
+             Repo.transact_result(fn ->
+               assert {:ok, post} = publish(f, command)
+               {fact, event, mention_edge, _} = evidence(f, post.id, command)
+               {:error, {:abort, post.id, fact.occurrence_ref, event.id, mention_edge.id}}
+             end)
+
+    refute Repo.get(PostPublication, occurrence)
+    refute Repo.get(Event, event_id)
+    refute Repo.get(Relation, edge_id)
+    refute Repo.get_by(Receipt, instance_id: edge_id)
+    refute Repo.get_by(CommandReceipt, command_id: command)
+    assert {:ok, post} = publish(f, command)
+    refute post.id == id
+    assert evidence(f, post.id, command)
+  end
+
+  test "普通草稿第一次选版产生同一来源合同", f do
+    assert {:ok, %{article: article, working_copy: work}} =
+             CMS.Articles.create_article(f.community, :post, f.attrs, f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    assert is_nil(Repo.get_by(PostPublication, target_ref: article.id))
+    command = Ecto.UUID.generate()
+
+    assert {:ok, result} =
+             CMS.Articles.publish_article(
+               Repo.get!(CMS.Model.Article, article.id),
+               f.community,
+               %{working_copy_id: work.id, revision: work.revision},
+               nil,
+               f.author,
+               command
+             )
+
+    {fact, event, _, receipt} = evidence(f, article.id, command)
+    assert result.public.snapshot_id == fact.selection_ref
+    assert receipt.occurrence_ref == fact.occurrence_ref
+    assert {:ok, %{fact: ^fact}} = PostPublicationJoint.source(event.id)
+  end
+
+  test "审核阻断保留选版与当前提及，但不登记 P1 和来源事件", f do
+    assert {:ok, %{community: config}} = ReviewBot.configs_for_target(f.community.id, :article)
+
+    config
+    |> ReviewBotConfig.changeset(%{review_mode: :ai_first, version: config.version + 1})
+    |> Repo.update!()
+
+    command = Ecto.UUID.generate()
+
+    assert {:ok, %{article: article, public: public}} =
+             CMS.Articles.create_and_publish_article(f.community, :post, f.attrs, f.author,
+               command_id: command
+             )
+
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    assert public.snapshot_id
+
+    assert Repo.get_by!(CMS.Model.ArticleReviewBlock,
+             article_id: article.id,
+             community_id: f.community.id,
+             type: :ai_review_hold
+           )
+
+    mention_edge =
+      Repo.get_by!(Relation, source_article_id: article.id, target_user_id: f.reader.id)
+
+    refute Repo.get_by(Receipt, instance_id: mention_edge.id)
+    refute Repo.get_by(PostPublication, target_ref: article.id)
+    refute Repo.get_by(Event, type: "post_first_visible", operation_ref: operation)
+  end
+
+  test "三页首发扫描可接管失联领取，原条件去重，暂停恢复和重订不会追认", f do
+    readers = for _ <- 1..12, do: choose_reader(f)
+    {paused_reader, paused_rule} = Enum.at(readers, 4)
+    {cancelled_reader, cancelled_rule} = Enum.at(readers, 8)
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+
+    # 07 的独立逐条交接若已写过同一条件，扫描读回首份原身份。
+    origin =
+      struct!(
+        Match,
+        Map.merge(
+          Map.take(fact, Match.__schema__(:fields)),
+          %{
+            condition_id: f.rule.condition_id,
+            recipient_id: f.reader.id,
+            source_event_id: root.id,
+            authorization_type: :public_post
+          }
+        )
+      )
+
+    assert {:ok, prior} =
+             Repo.transact_result(fn -> Matches.claim_in_transaction(registry, origin) end)
+
+    assert {:ok, handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, ^handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [lost]} = WorkItems.claim_batch("subs_post_publication", 0, 1)
+
+    Repo.update!(
+      Ecto.Changeset.change(lost, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    {result, sql} =
+      SqlCapture.capture("recover", "subs_post_scan", fn -> scan_next(registry) end)
+
+    assert {:ok, [%WorkItem{status: :completed, claim_generation: generation}]} = result
+    assert generation == lost.claim_generation + 1
+    assert {:error, :stale_claim} = Runner.run(registry, :subs_post_publication, [lost])
+    assert length(matches(fact)) == 4
+    assert Repo.get!(Match, prior.match_ref) == prior
+    assert Enum.count(sql.queries, &(&1.source == "conditions" and &1.verb == "SELECT")) == 1
+    refute Enum.any?(sql.queries, &(&1.source == "users"))
+
+    if System.get_env("SUBS_MATCH_SQL") == "1" do
+      IO.inspect(
+        {SqlCapture.counts(sql.queries), sql.elapsedUs,
+         Enum.map(sql.queries, &{&1.verb, &1.source})},
+        label: "Subs recovered first page SQL"
+      )
+    end
+
+    assert {:ok, %{current: paused}} =
+             change_choice(f.community, paused_reader, paused_rule, :pause)
+
+    assert {:ok, _} = change_choice(f.community, paused_reader, paused, :resume)
+    assert {:ok, _} = change_choice(f.community, cancelled_reader, cancelled_rule, :cancel)
+    choose_reader(f, cancelled_reader)
+    {late_reader, _} = choose_reader(f)
+
+    # 页事务提交后没有手动唤醒或交接；补扫从持久游标恢复。
+    assert {:ok, _} = EventHub.sweep(registry)
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert length(matches(fact)) == 8
+    assert {:ok, _} = EventHub.sweep(registry)
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert {:ok, _} = EventHub.sweep(registry)
+    assert {:ok, []} = scan_next(registry)
+
+    found = matches(fact)
+    excluded = [paused_reader.id, cancelled_reader.id, late_reader.id]
+    assert length(found) == 11
+    refute Enum.any?(found, &(&1.recipient_id in excluded))
+
+    assert Enum.all?(
+             found,
+             &(&1.source_event_id == root.id and &1.selection_ref == fact.selection_ref)
+           )
+
+    assert length(Enum.uniq_by(found, & &1.condition_id)) == 11
+
+    assert Repo.aggregate(
+             from(e in Event,
+               where: e.type == "subs_match_created" and e.causation_id == ^root.id
+             ),
+             :count
+           ) == 11
+
+    assert %{events: %{}, listeners: %{}} = EventHub.registry!()
+  end
+
+  test "后续页不会在原连续绑定被撤销后使用新社区的公开权限", f do
+    for _ <- 1..5, do: choose_reader(f)
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    first = matches(fact)
+    assert length(first) == 4
+
+    {:ok, another} = scan_community(f.author)
+
+    assert {:ok, _} =
+             CMS.Articles.move(
+               f.community,
+               another,
+               fact.target_ref,
+               [],
+               f.author,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} = EventHub.sweep(registry)
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert matches(fact) == first
+  end
+
+  test "草稿镜像缺域时首次发布保留原域证明并匹配原范围", f do
+    destination = community_without_domain(f.author)
+    {fact, event} = publish_mirrored_draft(f, f.community, destination)
+    assert fact.community_ref == f.community.ref
+    assert fact.rule_boundary == f.rule.boundary
+
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert [%Match{community_ref: ref, condition_id: condition_id}] = matches(fact)
+    assert ref == f.community.ref
+    assert condition_id == f.rule.condition_id
+  end
+
+  test "草稿原域缺失时不借用镜像域证明", f do
+    origin = community_without_domain(f.author)
+    {fact, _event} = publish_mirrored_draft(f, origin, f.community)
+    assert fact.community_ref == origin.ref
+    assert is_nil(fact.rule_boundary)
+    assert is_nil(fact.post_generation)
+    assert is_nil(fact.post_enabled_from_boundary)
+  end
+
+  test "镜像到无规则域的社区后仍扫描原公开范围", f do
+    for _ <- 1..4, do: choose_reader(f)
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+    destination = community_without_domain(f.author)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               destination,
+               fact.target_ref,
+               [],
+               f.author,
+               f.community,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert length(matches(fact)) == 4
+    assert {:ok, _} = EventHub.sweep(registry)
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert {:ok, ^handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, []} = scan_next(registry)
+
+    found = matches(fact)
+    assert length(found) == 5
+    assert length(Enum.uniq_by(found, & &1.condition_id)) == 5
+
+    assert Enum.all?(found, fn match ->
+             match.community_ref == f.community.ref and match.scope_ref == fact.scope_ref and
+               match.source_event_id == root.id
+           end)
+
+    assert Repo.all(from(p in PostPublication, where: p.target_ref == ^fact.target_ref)) == [fact]
+  end
+
+  test "原规则域不可用时不匹配，原绑定终止后停止重试", f do
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+    destination = community_without_domain(f.author)
+
+    RuleDomain
+    |> Repo.get!(f.community.ref)
+    |> Ecto.Changeset.change(
+      retired_at: DateTime.utc_now(:second),
+      post_enabled_from_boundary: nil
+    )
+    |> Repo.update!()
+
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+
+    assert {:ok,
+            [%WorkItem{status: :pending, last_error_code: "post_scan_source_unavailable"} = work]} =
+             scan_next(registry)
+
+    assert matches(fact) == []
+    assert {:ok, _} = move(f, destination, fact)
+
+    Repo.update!(
+      Ecto.Changeset.change(work, available_at: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert matches(fact) == []
+    refute Repo.get_by(Event, type: "subs_post_scan_page", causation_id: root.id)
+  end
+
+  test "来源选版身份冲突时不建立 Match 或扫描游标", f do
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+    forged = Map.put(root.payload, "selection_ref", Ecto.UUID.generate())
+    Repo.update!(Ecto.Changeset.change(root, payload: forged))
+
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+
+    assert {:ok, [%WorkItem{status: :failed, last_error_code: "post_scan_conflict"}]} =
+             scan_next(registry)
+
+    assert matches(fact) == []
+    refute Repo.get_by(Event, type: "subs_post_scan_page", causation_id: root.id)
+  end
+
+  @tag committed: true
+  @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  test "撤销原绑定先提交：等待中的扫描不领取任何 Match" do
+    with_committed_source(fn f, destination, fact, root, registry, lost ->
+      parent = self()
+
+      revoke =
+        connection_task(:revoke, fn ->
+          Repo.transact_result(fn ->
+            {:ok, _} = move(f, destination, fact)
+            hold(parent, :revoked)
+            {:ok, :revoked}
+          end)
+        end)
+
+      assert_receive {:revoke, revoker_db}, 5_000
+      assert_receive {:revoked, revoker}, 5_000
+      claim = reclaim(lost)
+
+      scan =
+        connection_task(:scan, fn ->
+          SqlCapture.capture("revoke-first", "subs_post_scan", fn ->
+            Runner.run(registry, :subs_post_publication, [claim])
+          end)
+        end)
+
+      assert_receive {:scan, scanner_db}, 5_000
+      assert blocked_by?(scanner_db, revoker_db)
+      send(revoker, :commit)
+      assert {:ok, :revoked} = Task.await(revoke, 10_000)
+      assert {{:ok, [%WorkItem{status: :pending} = deferred]}, sql} = Task.await(scan, 10_000)
+      assert deferred.last_error_code == "post_scan_source_unavailable"
+      refute Enum.any?(sql.queries, &(&1.source in ["conditions", "matches"]))
+      report_scan_sql("revoke-first", sql)
+      assert matches(fact) == []
+
+      # The binding set changed while the scan was taking locks. Its fresh
+      # attempt must see the closed original scope, not the destination.
+      Repo.update!(
+        Ecto.Changeset.change(deferred, available_at: DateTime.add(DateTime.utc_now(:second), -1))
+      )
+
+      retry = reclaim(deferred)
+
+      {result, retry_sql} =
+        SqlCapture.capture("revoke-first-retry", "subs_post_scan", fn ->
+          Runner.run(registry, :subs_post_publication, [retry])
+        end)
+
+      assert {:ok, [%WorkItem{status: :completed}]} = result
+      refute Enum.any?(retry_sql.queries, &(&1.source in ["conditions", "matches"]))
+      report_scan_sql("revoke-first-retry", retry_sql)
+      assert matches(fact) == []
+      refute Repo.get_by(Event, type: "subs_post_scan_page", causation_id: root.id)
+      assert_original(fact, root, registry, lost)
+    end)
+  end
+
+  @tag committed: true
+  @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  test "扫描先提交：撤销等待本页，续页重新核验原绑定" do
+    with_committed_source(fn f, destination, fact, root, registry, lost ->
+      parent = self()
+      claim = reclaim(lost)
+      handler = {__MODULE__, make_ref()}
+
+      assert :ok =
+               :telemetry.attach(
+                 handler,
+                 Repo.config()[:telemetry_prefix] ++ [:query],
+                 &__MODULE__.hold_after_match/4,
+                 parent
+               )
+
+      try do
+        scan =
+          connection_task(:scan, fn ->
+            Process.put(handler_key(), true)
+
+            SqlCapture.capture("scan-first", "subs_post_scan", fn ->
+              Runner.run(registry, :subs_post_publication, [claim])
+            end)
+          end)
+
+        assert_receive {:scan, scanner_db}, 5_000
+        assert_receive {:match_inserted, scanner}, 5_000
+
+        revoke = connection_task(:revoke, fn -> move(f, destination, fact) end)
+        assert_receive {:revoke, revoker_db}, 5_000
+        assert blocked_by?(revoker_db, scanner_db)
+        assert matches(fact) == []
+        send(scanner, :commit)
+        assert {{:ok, [%WorkItem{status: :completed}]}, sql} = Task.await(scan, 10_000)
+        assert Enum.count(sql.queries, &(&1.source == "conditions")) == 1
+        report_scan_sql("scan-first", sql)
+        assert {:ok, _} = Task.await(revoke, 10_000)
+      after
+        :telemetry.detach(handler)
+      end
+
+      first = matches(fact)
+      assert length(first) == 4
+      assert Enum.all?(first, &(&1.source_event_id == root.id))
+      page = Repo.get_by!(Event, type: "subs_post_scan_page", causation_id: root.id)
+      next = claim_event(registry, page)
+
+      {result, sql} =
+        SqlCapture.capture("next-after-revoke", "subs_post_scan", fn ->
+          Runner.run(registry, :subs_post_publication, [next])
+        end)
+
+      assert {:ok, [%WorkItem{status: :completed}]} = result
+      refute Enum.any?(sql.queries, &(&1.source in ["conditions", "matches"]))
+      report_scan_sql("next-after-revoke", sql)
+      assert matches(fact) == first
+      refute Repo.get_by(Event, type: "subs_post_scan_page", causation_id: page.id)
+      assert_original(fact, root, registry, lost)
+    end)
+  end
+
+  defp with_committed_source(run) do
+    Sandbox.unboxed_run(Repo, fn ->
+      f = fixture()
+      for _ <- 1..4, do: choose_reader(f)
+      destination = community_without_domain(f.author)
+      command = Ecto.UUID.generate()
+      assert {:ok, post} = publish(f, command)
+      {fact, root, _, _} = evidence(f, post.id, command)
+      assert {:ok, %{id: id}} = publish(f, command)
+      assert id == fact.target_ref
+      registry = PostPublicationJoint.registry!()
+
+      try do
+        lost = claim_event(registry, root)
+
+        Repo.update!(
+          Ecto.Changeset.change(lost, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
+        )
+
+        assert {:error, :stale_claim} = Runner.run(registry, :subs_post_publication, [lost])
+        run.(f, destination, fact, root, registry, lost)
+      after
+        clear_scan_events(fact, root)
+      end
+    end)
+  end
+
+  defp clear_scan_events(fact, root) do
+    Repo.delete_all(from(m in Match, where: m.occurrence_ref == ^fact.occurrence_ref))
+
+    events =
+      from(e in Event,
+        where: e.operation_ref == ^root.operation_ref,
+        where: e.type in ["post_first_visible", "subs_match_created", "subs_post_scan_page"]
+      )
+
+    Repo.delete_all(
+      from(w in WorkItem, where: w.event_id in subquery(from(e in events, select: e.id)))
+    )
+
+    Repo.delete_all(events)
+  end
+
+  defp claim_event(registry, event) do
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    work = Repo.get_by!(WorkItem, event_id: event.id, listener_key: "subs_post_publication")
+    assert {:ok, claim} = WorkItems.claim(work.id)
+    claim
+  end
+
+  defp reclaim(lost) do
+    assert {:ok, claim} = WorkItems.claim(lost.id)
+    assert claim.claim_generation == lost.claim_generation + 1
+    claim
+  end
+
+  defp assert_original(fact, root, registry, lost) do
+    assert {:error, :stale_claim} = Runner.run(registry, :subs_post_publication, [lost])
+    assert Repo.all(from(p in PostPublication, where: p.target_ref == ^fact.target_ref)) == [fact]
+
+    assert Repo.all(
+             from(e in Event,
+               where: e.type == "post_first_visible" and e.operation_ref == ^root.operation_ref,
+               select: e.id
+             )
+           ) == [root.id]
+  end
+
+  defp move(f, destination, fact) do
+    CMS.Articles.move(
+      f.community,
+      destination,
+      fact.target_ref,
+      [],
+      f.author,
+      Ecto.UUID.generate()
+    )
+  end
+
+  defp connection_task(role, run) do
+    parent = self()
+
+    Task.async(fn ->
+      Sandbox.unboxed_run(Repo, fn ->
+        Repo.checkout(fn ->
+          pid =
+            Repo.one!(
+              from(a in "pg_stat_activity",
+                where: a.pid == fragment("pg_backend_pid()"),
+                select: a.pid
+              )
+            )
+
+          send(parent, {role, pid})
+          run.()
+        end)
+      end)
+    end)
+  end
+
+  defp blocked_by?(waiter, holder) do
+    refute waiter == holder
+
+    Enum.any?(1..250, fn _ ->
+      blocked =
+        Repo.exists?(
+          from(a in "pg_stat_activity",
+            where: a.pid == ^waiter and fragment("? = ANY(pg_blocking_pids(?))", ^holder, a.pid)
+          )
+        )
+
+      unless blocked, do: Process.sleep(20)
+      blocked
+    end)
+  end
+
+  def hold_after_match(_, _, %{source: "matches", query: "INSERT" <> _}, parent) do
+    if Process.delete(handler_key()), do: hold(parent, :match_inserted)
+  end
+
+  def hold_after_match(_, _, _, _), do: :ok
+
+  defp handler_key, do: {__MODULE__, :hold_after_match}
+
+  defp hold(parent, stage) do
+    send(parent, {stage, self()})
+
+    receive do
+      :commit -> :ok
+    after
+      10_000 -> raise "timed out at #{stage}"
+    end
+  end
+
+  defp report_scan_sql(label, sql) do
+    if System.get_env("SUBS_MATCH_SQL") == "1" do
+      IO.inspect({label, SqlCapture.counts(sql.queries), sql.elapsedUs},
+        label: "Concurrent Post scan SQL"
+      )
+    end
+  end
+
+  defp choose_reader(f) do
+    {:ok, reader} = scan_user()
+    choose_reader(f, reader)
+  end
+
+  # Committed fixtures must remain distinct across repeat runs with the same seed.
+  defp scan_user do
+    login = scan_slug()
+    db_insert(:user, %{login: login, email: "#{login}@example.com"})
+  end
+
+  defp scan_community(author) do
+    slug = scan_slug()
+    mock_community(author, %{slug: slug, aka: slug, title: slug})
+  end
+
+  defp community_without_domain(author) do
+    Application.put_env(:groupher_server, :subs_community_commands, false)
+
+    try do
+      assert {:ok, community} = scan_community(author)
+      refute Repo.get(RuleDomain, community.ref)
+      community
+    after
+      Application.put_env(:groupher_server, :subs_community_commands, true)
+    end
+  end
+
+  defp scan_slug do
+    unique = Ecto.UUID.generate() |> String.replace("-", "") |> binary_part(0, 16)
+    "p1" <> unique
+  end
+
+  defp choose_reader(f, reader) do
+    rule = %{subscription_id: 0, revision: 0}
+    assert {:ok, %{current: current}} = change_choice(f.community, reader, rule, :select)
+    {reader, current}
+  end
+
+  defp change_choice(community, reader, rule, action) do
+    Subs.update_community(community, reader, Ecto.UUID.generate(), %{
+      action: action,
+      subscription_id: rule.subscription_id,
+      revision: rule.revision
+    })
+  end
+
+  defp scan_source(f) do
+    command = Ecto.UUID.generate()
+    assert {:ok, post} = publish(f, command)
+    {fact, root, _, _} = evidence(f, post.id, command)
+    {fact, root}
+  end
+
+  defp scan_next(registry), do: EventHub.consume(registry, :subs_post_publication, 0, 1)
+
+  defp matches(fact) do
+    Repo.all(
+      from(m in Match, where: m.occurrence_ref == ^fact.occurrence_ref, order_by: m.condition_id)
+    )
+  end
+
+  defp publish_mirrored_draft(f, origin, destination) do
+    assert {:ok, %{article: article, working_copy: work}} =
+             CMS.Articles.create_article(
+               origin,
+               :post,
+               Map.take(f.attrs, [:title, :body_bag]),
+               f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               destination,
+               article.id,
+               [],
+               f.author,
+               origin,
+               Ecto.UUID.generate()
+             )
+
+    command = Ecto.UUID.generate()
+
+    publish = fn ->
+      CMS.Articles.publish_article(
+        article,
+        origin,
+        %{working_copy_id: work.id, revision: work.revision},
+        nil,
+        f.author,
+        command
+      )
+    end
+
+    {result, fresh} = SqlCapture.capture("draft_first", "post_publication_joint", publish)
+    assert {:ok, %{snapshot: %{id: snapshot_id}}} = result
+    {fact, event, _, _} = original = evidence(f, article.id, command)
+    assert fact.selection_ref == snapshot_id
+
+    {replayed, replay} = SqlCapture.capture("draft_replay", "post_publication_joint", publish)
+    assert {:ok, %{snapshot: %{id: ^snapshot_id}}} = replayed
+    assert evidence(f, article.id, command) == original
+
+    assert [domain] = Enum.filter(fresh.queries, &(&1.source == "rule_domains"))
+    assert domain.rows == 1
+
+    assert Enum.any?(fresh.queries, fn query ->
+             query.source == "community_lifecycles" and query.rows == 2 and
+               query.sequence < domain.sequence
+           end)
+
+    assert Enum.any?(fresh.queries, &(&1.source == "articles" and &1.sequence > domain.sequence))
+
+    refute Enum.any?(replay.queries, fn query ->
+             query.source == "rule_domains" or (query.verb == "INSERT" and query.rows != 0)
+           end)
+
+    for sample <- [fresh, replay] do
+      IO.inspect(
+        {origin.ref == f.community.ref, SqlCapture.counts(sample.queries)["sql-count"],
+         sample.elapsedUs},
+        label: "P1 draft SQL"
+      )
+    end
+
+    {fact, event}
+  end
+
+  defp publish(f, command) do
+    create_published_article(f.community, :post, f.attrs, f.author, command_id: command)
+  end
+
+  defp evidence(f, id, command) do
+    command_receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    operation = command_receipt.operation_ref
+    selection = Repo.get_by!(ArticleEvent, operation_ref: operation, type: :publish)
+    fact = Repo.get_by!(PostPublication, target_ref: id)
+    assert fact.operation_ref == operation
+    assert fact.selection_ref == selection.after_snapshot_id
+    event = Repo.get_by!(Event, type: "post_first_visible", operation_ref: operation)
+    mention_edge = Repo.get_by!(Relation, source_article_id: id, target_user_id: f.reader.id)
+    receipt = Repo.get_by!(Receipt, instance_id: mention_edge.id, scope_ref: fact.scope_ref)
+    assert receipt.recipient_id == f.reader.id
+    {fact, event, mention_edge, receipt}
+  end
+end

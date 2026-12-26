@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
   alias GroupherServer.{CMS, Repo, Accounts}
   alias Accounts.Model.User
   alias CMS.Articles.Commands.CreateAndPublishArticleConfirmation, as: Confirmation
-  alias CMS.Articles.{Publication, Tags.Assignment}
+  alias CMS.Articles.{PostPublicationJoint, Publication, Tags.Assignment}
   alias CMS.Articles.WorkingCopy.{History, Store}
   alias CMS.Model.{ArticleSnapshot, ArticleWorkingCopy, Community}
 
@@ -115,7 +115,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
   end
 
   defp create_and_publish(community, thread, attrs, actor, operation_ref, history_context) do
-    with {:ok, author} <- CMS.Articles.Persist.ensure_author_exists(actor),
+    with {:ok, preparation} <- PostPublicationJoint.prepare(thread, [], community.id),
+         {:ok, author} <- CMS.Articles.Persist.ensure_author_exists(actor),
          {:ok, article} <-
            CMS.Articles.Identity.create_loaded(
              community,
@@ -154,7 +155,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
              operation_ref,
              %{event_attrs | operation_index: 1}
            ),
-         {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref) do
+         {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref),
+         {:ok, _source} <- PostPublicationJoint.finish(preparation, published, operation_ref) do
       {:ok, Map.put(published, :working_copy, work)}
     end
   end
