@@ -5,6 +5,7 @@ defmodule PostUpvoteAudit do
   alias GroupherServer.Seed.Target
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Model.{Community, CommunitySubscriber}
+  alias Messaging.Notices.Dedup
 
   def run([article, slug, phase]) when phase in ["vote", "undo"] do
     mark(:validate_target)
@@ -63,11 +64,11 @@ defmodule PostUpvoteAudit do
     if Enum.any?(events, & &1.wakeup_pending) do
       :pending
     else
-      inspect_consumers(article, author, events)
+      inspect_consumers(article, community.id, author, events)
     end
   end
 
-  defp inspect_consumers(article, author, events) do
+  defp inspect_consumers(article, community_id, author, events) do
     ids = Enum.map(events, & &1.id)
     todos = Repo.all(from(t in ConsumerTodo, where: t.event_id in ^ids))
 
@@ -108,30 +109,51 @@ defmodule PostUpvoteAudit do
 
     if Enum.all?(todos, &(&1.status in [:done, :terminated])) and
          Enum.all?(local_projections, &(&1.applied == &1.requested and is_nil(&1.lease_until))) do
-      notices =
-        Repo.all(
-          from(n in Messaging.Model.Notice,
-            where: n.article_id == ^article,
-            select: {n.type, n.user_id}
-          )
-        )
-
-      case notices do
-        [{:upvote, ^author}] ->
-          :drained
-
-        [] ->
-          if Enum.any?(todos, &(&1.consumer == "notification" and &1.status == :terminated)),
-            do: fail(:author_notification_terminated),
-            else: fail(:author_notification_missing)
-
-        _ ->
-          if {:upvote, author} in notices,
-            do: fail(:extra_article_notices),
-            else: fail(:unexpected_recipients)
-      end
+      added = Enum.find(events, &(&1.action == :add))
+      assert_notices(article, community_id, author, added.id)
+      :drained
     else
       :pending
+    end
+  end
+
+  defp assert_notices(article, community_id, author, event_id) do
+    publish =
+      Repo.one!(
+        from(e in CMS.Outbox.Event,
+          where:
+            e.event == "article.first_published_notification" and e.resource_type == "article" and
+              e.resource_id == ^article
+        )
+      )
+
+    true = publish.data["community_id"] == community_id
+
+    # Seed 首次发布会给管理员发送独立提醒，按正式 Outbox 冻结的去向归因。
+    publish_notices =
+      for recipient <- publish.data["notify_user_ids"] do
+        {:article_published, recipient, "article-first-publication:#{publish.id}:#{recipient}"}
+      end
+
+    notices =
+      Repo.all(
+        from(n in Messaging.Model.Notice,
+          left_join: d in Dedup,
+          on: d.notice_id == n.id,
+          where: n.article_id == ^article,
+          select: {n.type, n.user_id, d.delivery_key}
+        )
+      )
+
+    case notices -- publish_notices do
+      [{:upvote, ^author, key}] ->
+        if key != "interaction:#{event_id}:notification", do: fail(:unexpected_delivery_key)
+
+      [] ->
+        fail(:author_notification_missing)
+
+      _ ->
+        fail(:unexpected_recipients)
     end
   end
 
