@@ -87,7 +87,7 @@ const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8'
 const beneath = (file, prefix) => file === prefix || file.startsWith(prefix + '/')
 const under = (file, paths) => paths.some((prefix) => beneath(file, prefix))
 
-// 汇总器按基线预算要求样本，候选新增的触发范围也需要执行。
+/** 合并基线与候选预算，保留已批准的触发范围和候选新增路径。 */
 export function readBudgets(baseline, candidateRoot = root) {
   const paths = ['scenarios/budgets/sql.json', 'scenarios/budgets/bundle.json']
   const approved = git('ls-tree', '--name-only', baseline, '--', ...paths)
