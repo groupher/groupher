@@ -24,7 +24,7 @@ defmodule GroupherServer.EventHub.DSL do
   defmacro listen(types) do
     quote do
       if Enum.any?(Module.definitions_in(__MODULE__), fn {name, _} ->
-           name in [:handle, :handle_batch, :merge_key, :work_keys]
+           name in [:handle, :handle_batch, :merge_key, :work_keys, :verify_handoff]
          end) do
         raise ArgumentError, "listen must precede callbacks"
       end
@@ -156,7 +156,7 @@ defmodule GroupherServer.EventHub.DSL do
           name in [:handle, :handle_batch, :merge_key, :work_keys],
           do: signature
 
-    allowed = [handle: 2, handle_batch: 1, merge_key: 1, work_keys: 1]
+    allowed = [handle: 2, handle_batch: 1, merge_key: 1, work_keys: 1, verify_handoff: 2]
 
     validate!(
       callbacks -- allowed == [] and Enum.all?(callbacks, &Module.defines?(module, &1, :def)),

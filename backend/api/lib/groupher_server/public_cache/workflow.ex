@@ -12,6 +12,7 @@ defmodule GroupherServer.PublicCache.Workflow do
   """
 
   require Logger
+  import Ecto.Query
 
   alias GroupherServer.{PublicCache, Repo}
   alias PublicCache.{DeliveryConfig, Effects, Model.Invalidation, Persist}
@@ -120,6 +121,46 @@ defmodule GroupherServer.PublicCache.Workflow do
     exponential = round(base * :math.pow(2, max(attempt - 1, 0)))
     jitter = :rand.uniform(max(div(exponential, 4), 1)) - 1
     min(exponential + jitter, DeliveryConfig.max_retry_delay_seconds())
+  end
+
+  defp deliver_claimed(%{payload: %{"zone" => _}} = row, lock_ref, _, max_attempts) do
+    case Effects.deliver(row) do
+      {:ok, :pass} ->
+        finalize_delivery(row, lock_ref)
+
+      {:error, {:cloudflare_rate_limited, seconds} = reason} = error ->
+        finalize_rate_limited_error(
+          row,
+          lock_ref,
+          error,
+          reason,
+          seconds,
+          row.attempts,
+          max_attempts
+        )
+
+      {:error, reason}
+      when reason in [:zone_changed, :invalid_cache_scope, :cloudflare_not_configured] ->
+        finalize_failure(row, lock_ref, reason, true)
+
+      {:error, _} ->
+        Repo.transact_result(fn ->
+          case Repo.one(
+                 from(i in Invalidation,
+                   where:
+                     i.id == ^row.id and i.locked_by == ^lock_ref and i.status == :delivering,
+                   lock: "FOR UPDATE"
+                 )
+               ) do
+            nil -> {:error, :stale_lock}
+            current -> Persist.freeze(current)
+          end
+        end)
+        |> case do
+          {:ok, :dead} -> {:ok, :pass}
+          error -> error
+        end
+    end
   end
 
   defp deliver_claimed(invalidation, lock_ref, attempt, max_attempts) do

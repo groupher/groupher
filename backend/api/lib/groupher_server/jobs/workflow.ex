@@ -190,6 +190,39 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
+  可靠交接必须登记真实任务，不能使用可跳过入队的路径。
+
+  ## Examples
+
+      Jobs.Workflow.require_public_cache_purge(id)
+  """
+  def require_public_cache_purge(id) do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(public_cache_purge_job(id))
+    end
+  end
+
+  @doc """
+  仅承认原 Worker、队列和失效身份的在途任务。
+
+  ## Examples
+
+      Jobs.Workflow.public_cache_purge_registered?(id)
+  """
+  def public_cache_purge_registered?(id) do
+    query =
+      Oban.Job.query(
+        args: %{invalidation_id: id},
+        worker: Jobs.PublicCachePurge,
+        queue: :cloudflare_purge,
+        state: [:available, :scheduled, :retryable, :executing]
+      )
+
+    Repo.exists?(query)
+  end
+
+  @doc """
   Enqueues an optional job without allowing enqueue failure to fail the
   completed business operation.
 

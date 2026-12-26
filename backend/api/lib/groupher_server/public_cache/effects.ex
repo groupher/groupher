@@ -19,6 +19,13 @@ defmodule GroupherServer.PublicCache.Effects do
       iex> GroupherServer.PublicCache.Effects.deliver(...)
   """
   @spec deliver(Invalidation.t()) :: {:ok, :pass} | {:error, term()}
+  def deliver(%Invalidation{payload: %{"zone" => zone, "tags" => tags}} = invalidation) do
+    case Scope.tags(invalidation.type, invalidation.payload) do
+      {:ok, ^tags} -> Cloudflare.purge_frozen(tags, zone)
+      _ -> {:error, :invalid_cache_scope}
+    end
+  end
+
   def deliver(%Invalidation{} = invalidation) do
     with {:ok, tags} <- Scope.tags(invalidation.type, invalidation.payload) do
       Cloudflare.purge(tags)

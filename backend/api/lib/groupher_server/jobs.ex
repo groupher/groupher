@@ -119,6 +119,24 @@ defmodule GroupherServer.Jobs do
   defdelegate public_cache_purge_job(arg1), to: GroupherServer.Jobs.Workflow
 
   @doc """
+  在调用方事务中登记必须可发现的缓存失效任务。
+
+  ## Examples
+
+      Jobs.require_public_cache_purge(id)
+  """
+  defdelegate require_public_cache_purge(id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  核对原失效身份的在途任务。
+
+  ## Examples
+
+      Jobs.public_cache_purge_registered?(id)
+  """
+  defdelegate public_cache_purge_registered?(id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   Delegates public_cache_purge_new/1 to the Jobs workflow owner.
 
   ## Examples

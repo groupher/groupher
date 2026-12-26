@@ -160,7 +160,8 @@ defmodule GroupherServer.EventHub.Runner do
         with {:ok, rows} <- Lease.lock_batch(model, key, claims),
              {:ok, inputs} <- inputs(registry, listener, rows),
              {:ok, reports} <- invoke(listener, inputs),
-             {:ok, outcomes} <- validate(rows, inputs, reports) do
+             {:ok, outcomes} <- validate(rows, inputs, reports),
+             {:ok, :verified} <- verify_handoff(listener, inputs, outcomes) do
           settle(outcomes, :lease)
         end
       end)
@@ -301,6 +302,22 @@ defmodule GroupherServer.EventHub.Runner do
   end
 
   defp validate(_, _, _), do: {:error, :invalid_report}
+
+  defp verify_handoff(%{execution: :handoff, module: module}, inputs, outcomes) do
+    verified =
+      Enum.zip(inputs, outcomes)
+      |> Enum.all?(fn
+        {%{event: event, meta: meta}, {_, {:ok, :completed}}} ->
+          module.verify_handoff(event, meta) == {:ok, :registered}
+
+        {_, {_, {:error, _}}} ->
+          true
+      end)
+
+    if verified, do: {:ok, :verified}, else: {:error, :handoff_unverified}
+  end
+
+  defp verify_handoff(_, _, _), do: {:ok, :verified}
 
   defp settle([{first, _} | _] = outcomes, strategy) do
     with {:ok, changes} <- collect(outcomes, &change/1) do
