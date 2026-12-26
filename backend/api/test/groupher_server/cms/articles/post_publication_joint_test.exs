@@ -12,7 +12,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   alias EventHub.{Runner, WorkItems}
   alias Performance.SqlCapture
   alias ReviewBot.Model.ReviewBotConfig
-  alias Subs.Model.Match
+  alias Subs.Model.{Match, RuleDomain}
   alias Subs.Persist.Matches
   alias Test.Subs.MatchRegistry
 
@@ -372,6 +372,73 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert matches(fact) == first
   end
 
+  test "镜像到无规则域的社区后仍扫描原公开范围", f do
+    for _ <- 1..4, do: choose_reader(f)
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+    destination = community_without_domain(f.author)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(
+               destination,
+               fact.target_ref,
+               [],
+               f.author,
+               f.community,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert length(matches(fact)) == 4
+    assert {:ok, _} = EventHub.sweep(registry)
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert {:ok, ^handoff} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, []} = scan_next(registry)
+
+    found = matches(fact)
+    assert length(found) == 5
+    assert length(Enum.uniq_by(found, & &1.condition_id)) == 5
+
+    assert Enum.all?(found, fn match ->
+             match.community_ref == f.community.ref and match.scope_ref == fact.scope_ref and
+               match.source_event_id == root.id
+           end)
+
+    assert Repo.all(from(p in PostPublication, where: p.target_ref == ^fact.target_ref)) == [fact]
+  end
+
+  test "原规则域不可用时不匹配，原绑定终止后停止重试", f do
+    {fact, root} = scan_source(f)
+    registry = PostPublicationJoint.registry!()
+    destination = community_without_domain(f.author)
+
+    RuleDomain
+    |> Repo.get!(f.community.ref)
+    |> Ecto.Changeset.change(
+      retired_at: DateTime.utc_now(:second),
+      post_enabled_from_boundary: nil
+    )
+    |> Repo.update!()
+
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+
+    assert {:ok,
+            [%WorkItem{status: :pending, last_error_code: "post_scan_source_unavailable"} = work]} =
+             scan_next(registry)
+
+    assert matches(fact) == []
+    assert {:ok, _} = move(f, destination, fact)
+
+    Repo.update!(
+      Ecto.Changeset.change(work, available_at: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert matches(fact) == []
+    refute Repo.get_by(Event, type: "subs_post_scan_page", causation_id: root.id)
+  end
+
   test "来源选版身份冲突时不建立 Match 或扫描游标", f do
     {fact, root} = scan_source(f)
     registry = PostPublicationJoint.registry!()
@@ -511,7 +578,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     Sandbox.unboxed_run(Repo, fn ->
       f = fixture()
       for _ <- 1..4, do: choose_reader(f)
-      {:ok, destination} = scan_community(f.author)
+      destination = community_without_domain(f.author)
       command = Ecto.UUID.generate()
       assert {:ok, post} = publish(f, command)
       {fact, root, _, _} = evidence(f, post.id, command)
@@ -663,6 +730,18 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   defp scan_community(author) do
     slug = scan_slug()
     mock_community(author, %{slug: slug, aka: slug, title: slug})
+  end
+
+  defp community_without_domain(author) do
+    Application.put_env(:groupher_server, :subs_community_commands, false)
+
+    try do
+      assert {:ok, community} = scan_community(author)
+      refute Repo.get(RuleDomain, community.ref)
+      community
+    after
+      Application.put_env(:groupher_server, :subs_community_commands, true)
+    end
   end
 
   defp scan_slug do

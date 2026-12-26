@@ -5,27 +5,32 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
       社区准入 -> 域锁 -> 真实首发、选版与提及 -> P1、R 与来源事件
   """
 
-  import Ecto.Query
-
-  alias GroupherServer.{CMS, EventHub, Repo, Subs}
-  alias CMS.Articles.{MutationLock, PostPublicationEvents, PostPublications}
-  alias CMS.Model.Community
+  alias GroupherServer.{CMS, EventHub, Subs}
+  alias CMS.Articles.{PostPublicationEvents, PostPublications}
   alias EventHub.Meta
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
   @payload [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
 
   @doc "在 Gate 取得文章锁前冻结全部已知社区的规则边界。"
-  def prepare(:post, article_ids, community_id) do
-    if @test_build and Application.get_env(:groupher_server, :post_publication_joint, false) do
-      with {:ok, plan} <- MutationLock.lock_community_plan(article_ids, [community_id]),
-           ids = Enum.uniq([community_id | Enum.map(plan.binding_ids, &elem(&1, 1))]),
-           refs = Repo.all(from(c in Community, where: c.id in ^ids, select: c.ref)),
-           {:ok, domains} <- domains(refs) do
-        {:ok, %{plan: plan, domains: domains}}
+  if @test_build do
+    import Ecto.Query
+
+    alias GroupherServer.Repo
+    alias CMS.Articles.MutationLock
+    alias CMS.Model.Community
+
+    def prepare(:post, article_ids, community_id) do
+      if Application.get_env(:groupher_server, :post_publication_joint, false) do
+        with {:ok, plan} <- MutationLock.lock_community_plan(article_ids, [community_id]),
+             ids = Enum.uniq([community_id | Enum.map(plan.binding_ids, &elem(&1, 1))]),
+             refs = Repo.all(from(c in Community, where: c.id in ^ids, select: c.ref)),
+             {:ok, domains} <- domains(refs) do
+          {:ok, %{plan: plan, domains: domains}}
+        end
+      else
+        {:ok, :disabled}
       end
-    else
-      {:ok, :disabled}
     end
   end
 
@@ -39,21 +44,6 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
       [],
       %{instance: "meh-07", build: "joint-v1"}
     )
-  end
-
-  @doc "在真实发布历史和标签成功后，原事务内固定证据及定向来源。"
-  def finish(:disabled, _, _), do: {:ok, :disabled}
-  def finish(_, %{first_publish?: false}, _), do: {:ok, :republish}
-
-  def finish(%{plan: plan, domains: domains}, %{binding: binding}, operation_ref) do
-    with {:ok, :pass} <- MutationLock.verify_community_plan(plan),
-         {:ok, fact} <-
-           PostPublications.record_visible_in_transaction(binding, operation_ref, domains) do
-      case fact do
-        :unavailable -> {:ok, :unavailable}
-        fact -> attach_source(fact)
-      end
-    end
   end
 
   @doc "按来源事件校验原事实和匿名当前状态，返回 08 所需的因果身份。"
@@ -70,39 +60,59 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     end
   end
 
-  defp domains(refs) do
-    case Subs.boundaries_in_transaction(refs) do
-      {:error, :rule_domain_unverified} -> {:ok, %{}}
-      result -> result
+  @doc "在真实发布历史和标签成功后，原事务内固定证据及定向来源。"
+  def finish(:disabled, _, _), do: {:ok, :disabled}
+
+  # Keep test-only EventHub assembly and callbacks out of the production
+  # command graph rather than exempting their dynamic calls from validation.
+  if @test_build do
+    def finish(_, %{first_publish?: false}, _), do: {:ok, :republish}
+
+    def finish(%{plan: plan, domains: domains}, %{binding: binding}, operation_ref) do
+      with {:ok, :pass} <- CMS.Articles.MutationLock.verify_community_plan(plan),
+           {:ok, fact} <-
+             PostPublications.record_visible_in_transaction(binding, operation_ref, domains) do
+        case fact do
+          :unavailable -> {:ok, :unavailable}
+          fact -> attach_source(fact)
+        end
+      end
     end
-  end
 
-  defp attach_source(fact) do
-    scope = %{
-      binding_id: fact.physical_binding_id,
-      instance_id: fact.scope_ref,
-      community_id: fact.community_id
-    }
+    defp domains(refs) do
+      case Subs.boundaries_in_transaction(refs) do
+        {:error, :rule_domain_unverified} -> {:ok, %{}}
+        result -> result
+      end
+    end
 
-    key = {:post, fact.target_ref, scope, fact.selection_ref}
+    defp attach_source(fact) do
+      scope = %{
+        binding_id: fact.physical_binding_id,
+        instance_id: fact.scope_ref,
+        community_id: fact.community_id
+      }
 
-    mention_fact =
-      Map.merge(Map.from_struct(fact), %{
-        target_type: :post,
-        scope_type: :binding,
-        occurrence_type: :publication
-      })
+      key = {:post, fact.target_ref, scope, fact.selection_ref}
 
-    with {:ok, _} <- CMS.Mentions.attach_occurrence_in_transaction(key, mention_fact),
-         {:ok, event} <-
-           EventHub.persist(
-             registry!(),
-             :post_first_visible,
-             1,
-             Map.take(fact, @payload),
-             meta(fact)
-           ) do
-      {:ok, %{fact: fact, source_event_id: event.id}}
+      mention_fact =
+        Map.merge(Map.from_struct(fact), %{
+          target_type: :post,
+          scope_type: :binding,
+          occurrence_type: :publication
+        })
+
+      with {:ok, _} <- CMS.Mentions.attach_occurrence_in_transaction(key, mention_fact),
+           {:ok, event} <-
+             EventHub.persist(
+               registry!(),
+               :post_first_visible,
+               1,
+               Map.take(fact, @payload),
+               meta(fact)
+             ) do
+        {:ok, %{fact: fact, source_event_id: event.id}}
+      end
     end
   end
 

@@ -5,8 +5,6 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
       原事件 -> 社区、域和文章锁 -> P1 与公开 Gate -> Match + 下一页
   """
 
-  import Ecto.Query
-
   alias GroupherServer.{CMS, EventHub, Repo, Subs}
   alias CMS.Articles.{MutationLock, PostPublicationJoint, PostPublications}
   alias CMS.Model.Community
@@ -27,8 +25,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
 
   defp scan(registry, event) do
     with {:ok, root, cursor} <- original(registry, event),
-         {:ok, fact, domains} <- locked_source(root),
-         {:ok, next} <- claim_page(registry, fact, domains, root.id, cursor),
+         {:ok, fact, domain} <- locked_source(root),
+         {:ok, next} <- claim_page(registry, fact, domain, root.id, cursor),
          {:ok, _} <- continue(registry, root, event.id, next) do
       {:ok, :completed}
     else
@@ -59,31 +57,28 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
     end
   end
 
-  defp locked_source(%Event{payload: payload, meta: meta}) do
+  defp locked_source(%Event{payload: %{community_ref: community_ref} = payload, meta: meta}) do
     ids = [payload.target_ref]
 
-    with %Community{id: community_id} <- Repo.get_by(Community, ref: payload.community_ref),
+    # Lock the original rule domain before the article. A closed binding can
+    # still terminate the scan if its rule domain is no longer readable.
+    with %Community{id: community_id} <- Repo.get_by(Community, ref: community_ref),
          {:ok, plan} <- MutationLock.lock_community_plan(ids, [community_id]),
-         {:ok, domains} <- lock_domains(plan, community_id),
+         domain_result = Subs.boundaries_in_transaction([community_ref]),
          {:ok, :pass} <- MutationLock.lock_article_rows(ids),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
          {:ok, proofs} <- PostPublications.verify([payload.occurrence_ref]),
          %{fact: fact, status: status} <- proofs[payload.occurrence_ref],
          true <- payload == Map.take(fact, @identity),
          true <- meta == original_meta(fact),
-         {:ok, :public} <- public_status(status) do
-      {:ok, fact, domains}
+         {:ok, :public} <- public_status(status),
+         {:ok, %{^community_ref => domain}} <- domain_result do
+      {:ok, fact, domain}
     else
       false -> {:error, :post_scan_conflict}
       nil -> {:error, :post_scan_source_unavailable}
       {:error, _} = error -> error
     end
-  end
-
-  defp lock_domains(plan, community_id) do
-    ids = [community_id | Enum.map(plan.binding_ids, &elem(&1, 1))]
-    refs = Repo.all(from(c in Community, where: c.id in ^ids, select: c.ref))
-    Subs.boundaries_in_transaction(refs)
   end
 
   defp public_status(:public), do: {:ok, :public}
@@ -92,12 +87,12 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
 
   # 当前 Post 的收件人 Gate 只放宽匿名所受的审核限制。候选查询还核验现存用户，
   # 因此在同一个原范围通过匿名 Gate 后无需逐人执行相同的公开读取。
-  defp claim_page(registry, fact, domains, source_id, cursor) do
+  defp claim_page(registry, fact, domain, source_id, cursor) do
     with {:ok, page} <-
            Subs.claim_post_page_in_transaction(
              registry,
              fact,
-             Map.fetch!(domains, fact.community_ref),
+             domain,
              source_id,
              cursor
            ) do
