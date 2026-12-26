@@ -451,7 +451,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     a = receipt(DateTime.add(old, -1), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
     b = receipt(DateTime.add(now, -601), DateTime.add(now, 3600), DateTime.add(now, 86400), nil)
 
-    assert {:ok, _} =
+    assert {:ok, event_a} =
              write_command(community.id, old,
                command_id: a.command_id,
                initiator_key: a.initiator_key
@@ -459,7 +459,7 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
     common = %{
       receipt_outcomes: &CMS.command_receipt_outcomes/2,
-      ingested_before: DateTime.add(now, 1)
+      ingested_before: DateTime.add(event_a.inserted_at, 1)
     }
 
     assert {:ok, _} =
@@ -477,13 +477,19 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
 
     assert finding.active
 
-    assert {:ok, _} =
+    assert {:ok, event_b} =
              write_command(community.id, DateTime.add(now, -600),
                command_id: b.command_id,
                initiator_key: b.initiator_key
              )
 
-    opts = Map.merge(common, %{from: DateTime.add(now, -900), until: now})
+    opts =
+      Map.merge(common, %{
+        from: DateTime.add(now, -900),
+        until: now,
+        ingested_before: DateTime.add(event_b.inserted_at, 1)
+      })
+
     assert {:ok, _} = scan(scope, :command_pending, opts)
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
     assert current.last_seen_at == DateTime.add(now, -600)
@@ -497,7 +503,10 @@ defmodule GroupherServer.Test.Monitor.FindingsTest do
     b |> Ecto.Changeset.change(confirmation: %{"version" => 1}) |> Repo.update!()
 
     assert {:ok, _} =
-             scan(scope, :command_pending, %{opts | ingested_before: DateTime.add(now, 2)})
+             scan(scope, :command_pending, %{
+               opts
+               | ingested_before: DateTime.add(opts.ingested_before, 1)
+             })
 
     assert {:ok, current} = Findings.detail(scope, finding.finding_id)
     assert current.active
