@@ -109,7 +109,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateArticle do
              community,
              thread,
              attrs,
-             author
+             author,
+             operation_ref
            ),
          work_attrs =
            attrs

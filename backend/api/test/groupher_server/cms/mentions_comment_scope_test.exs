@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.MentionsCommentScopeTest do
   @moduledoc "稳定评论引用的原社区与显式路径隔离。"
   use GroupherServer.TestMate, async: false
 
-  alias CMS.Articles.{BindingInstances, BindingTrashPersist}
+  alias CMS.Articles.BindingTrashPersist
   alias CMS.ArtimentMentions.Capture
   alias CMS.Mentions
   alias CMS.Model.{ArticlePublic, ArticleSnapshot}
@@ -121,21 +121,8 @@ defmodule GroupherServer.Test.CMS.MentionsCommentScopeTest do
   defp fixture_binding(article, community) do
     binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)
 
-    assert {:ok, current} =
-             Repo.transact_result(fn ->
-               case BindingInstances.resolve_active_scopes_in_transaction([binding]) do
-                 {:ok, [current]} ->
-                   {:ok, current}
-
-                 {:error, :binding_instance_unverified} ->
-                   BindingInstances.open_in_transaction(binding, Ecto.UUID.generate())
-
-                 {:error, _} = error ->
-                   error
-               end
-             end)
-
-    %{binding: binding, instance_id: current.id}
+    assert {:ok, scope} = Repo.transact_result(fn -> CMS.Mentions.Query.active_scope(binding) end)
+    scope
   end
 
   defp create_comment(community, binding, author) do

@@ -121,7 +121,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
              community,
              thread,
              attrs,
-             author
+             author,
+             operation_ref
            ),
          work_attrs <- Map.merge(attrs, %{scope_type: :default, scope_id: article.id}),
          {:ok, work} <- Store.create_loaded(article, work_attrs, actor, community.id),

@@ -32,7 +32,9 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.StatsFilterTest do
     {:ok, other} = mock_community(owner)
 
     assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(a, other) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(a, other, Ecto.UUID.generate())
+             end)
 
     candidates = [a, b, c, d, zero]
     root = scope(candidates, community)

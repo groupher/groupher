@@ -190,6 +190,38 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
+  登记同一 Press 失效意图的不可跳过唤醒。
+
+  ## Examples
+
+      Jobs.Workflow.require_press_invalidation(event_id)
+  """
+  def require_press_invalidation(event_id) do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(Jobs.CMSOutboxPress.new(%{event_id: event_id}))
+    end
+  end
+
+  @doc """
+  检查当前 Press 意图的在途任务。
+
+  ## Examples
+
+      Jobs.Workflow.press_invalidation_registered?(event_id)
+  """
+  def press_invalidation_registered?(event_id) do
+    Repo.exists?(
+      Oban.Job.query(
+        args: %{event_id: event_id},
+        worker: Jobs.CMSOutboxPress,
+        queue: :press,
+        state: [:available, :scheduled, :retryable, :executing]
+      )
+    )
+  end
+
+  @doc """
   可靠交接必须登记真实任务，不能使用可跳过入队的路径。
 
   ## Examples

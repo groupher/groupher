@@ -96,7 +96,7 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
 
     assert {:ok, _binding} =
              Repo.transact_result(fn ->
-               CMS.Articles.BindingPersist.mirror(article, destination)
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
              end)
 
     command_id = Ecto.UUID.generate()

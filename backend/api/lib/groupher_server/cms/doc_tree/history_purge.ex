@@ -13,7 +13,8 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
 
   alias GroupherServer.{Accounts, AlertWall, CMS, Repo}
   alias Accounts.Model.CollectFolderEntry
-  alias CMS.Model.{Community, CommunityLifecycle}
+  alias CMS.Articles.{BindingInstances, MutationLock}
+  alias CMS.Model.{ArticleBinding, Community, CommunityLifecycle}
   alias CMS.DocTree.Publish.SiteLock
 
   @doc "Purges community-owned Docs history after the locked destroy transition."
@@ -63,6 +64,25 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
 
     deletable_ids = Enum.reject(ids, &MapSet.member?(retained_ids, &1))
     article_ids = Enum.map(deletable_ids, &Ecto.UUID.load!/1)
+
+    case MutationLock.lock_article_rows(article_ids) do
+      {:ok, :pass} -> nil
+      {:error, reason} -> Repo.rollback(reason)
+    end
+
+    bindings =
+      Repo.all(
+        from(b in ArticleBinding,
+          where: b.article_id in ^article_ids,
+          order_by: b.id,
+          lock: "FOR UPDATE"
+        )
+      )
+
+    case BindingInstances.close_for_purge_in_transaction(bindings, operation_ref) do
+      {:ok, _} -> nil
+      {:error, reason} -> Repo.rollback(reason)
+    end
 
     case AlertWall.mark_articles_deleted_in_transaction(article_ids, operation_ref) do
       {:ok, :pass} -> {:ok, :pass}

@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias CMS.Artiment.BodyBag
   alias Accounts.Model.User
-  alias CMS.Articles.{Numbering, Persist}
+  alias CMS.Articles.{BindingInstances, Numbering, Persist}
 
   alias CMS.Model.{
     Article,
@@ -401,7 +401,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                digest: attr_or_source(attrs, :digest, snapshot.digest),
                body_bag: body_bag
              },
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, :pass} <-
            CMS.Tickets.Content.clone_snapshot_refs(post, snapshot, article, working_copy),
@@ -441,7 +442,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              parent_content
              |> Map.take([:title, :digest, :body_bag])
              |> Map.merge(Map.take(attrs, [:title, :digest])),
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, :pass} <-
            clone_parent_ticket_refs(parent, parent_content, article, working_copy),
@@ -479,7 +481,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                digest: Map.get(attrs, :digest) || Map.get(attrs, "digest") || "",
                body_bag: body_bag
              },
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, binding} <- CMS.Articles.Bindings.fetch_binding(article.id, community.id),
          {:ok, _state} <- insert_state(article, binding, :case, :open),
@@ -738,6 +741,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, state, article, binding} <- lock_state(community, ticket_id),
          true <- state.type == :user,
          {:ok, :pass} <- Lifecycle.ensure_version(state, expected_workflow_version),
+         {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
          true <- lifecycle.version == expected_lifecycle_version,
          {:ok, draft} <- CMS.Tickets.Content.workspace(article),

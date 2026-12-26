@@ -78,7 +78,11 @@ defmodule GroupherServer.Test.Analysis.UpvoteEventsTest do
 
     {:ok, mirror} =
       Repo.transact(fn ->
-        CMS.Articles.BindingPersist.mirror(Repo.get!(Article, article.id), destination)
+        CMS.Articles.BindingPersist.mirror(
+          Repo.get!(Article, article.id),
+          destination,
+          Ecto.UUID.generate()
+        )
       end)
 
     assert {:ok, _} = CMS.Interactions.upvote(article, user, Ecto.UUID.generate())

@@ -91,7 +91,8 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {"cms.artiment_review", "GroupherServer.Jobs.CMSArtimentReview"} ->
           true
 
-        {"press.cache_invalidation", "GroupherServer.Jobs.CMSOutboxPress"} ->
+        {type, "GroupherServer.Jobs.CMSOutboxPress"}
+        when type in ["press.cache_invalidation", "press.config_invalidation"] ->
           true
 
         {type, "GroupherServer.Jobs.CMSOutboxTicket"}

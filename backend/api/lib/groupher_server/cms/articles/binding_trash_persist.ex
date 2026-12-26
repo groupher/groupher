@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Articles.BindingTrashPersist do
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.Articles.ErrorCat
+  alias CMS.Articles.{BindingInstances, ErrorCat}
   alias CMS.Model.{Article, ArticleBinding, ArticleBindingTrash, Community}
 
   @threads [:post, :blog, :changelog]
@@ -95,8 +95,13 @@ defmodule GroupherServer.CMS.Articles.BindingTrashPersist do
                lock: "FOR UPDATE"
              )
            ) do
-        %ArticleBinding{} = binding -> {:ok, binding}
-        nil -> {:error, ErrorCat.binding_not_found()}
+        %ArticleBinding{} = binding ->
+          with {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]) do
+            {:ok, binding}
+          end
+
+        nil ->
+          {:error, ErrorCat.binding_not_found()}
       end
     end
   end

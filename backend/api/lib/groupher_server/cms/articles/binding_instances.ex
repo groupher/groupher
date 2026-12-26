@@ -5,7 +5,7 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
 
       物理绑定 -> 连续实例 -> 原范围与终止凭据
 
-  当前仅提供隔离联验入口。读取不会补建实例，历史读取不授予访问权限。
+  CMS 创建、发布、迁移和删除命令在业务事务中维护或核验实例。读取不会补建实例，历史读取不授予访问权限。
   """
 
   import Ecto.Query
@@ -54,6 +54,46 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
         |> Map.new(&{&1.physical_binding_id, &1})
 
       resolve(locked, active)
+    end
+  end
+
+  @doc "校验同一社区内全部目标的现行绑定，缺少任一物理行或逻辑实例时拒绝。"
+  def verify_community_bindings_in_transaction(community_id, article_ids) do
+    with {:ok, :pass} <- transaction() do
+      bindings =
+        Repo.all(
+          from(b in ArticleBinding,
+            where: b.community_id == ^community_id and b.article_id in ^article_ids,
+            order_by: b.id
+          )
+        )
+
+      if MapSet.new(bindings, & &1.article_id) == MapSet.new(article_ids) do
+        case resolve_active_scopes_in_transaction(bindings) do
+          {:ok, _} -> {:ok, :verified}
+          error -> error
+        end
+      else
+        {:error, :binding_scope_mismatch}
+      end
+    end
+  end
+
+  @doc "清理前按已锁定的完整物理集合结束实例。没有绑定的范围无需关闭。"
+  def close_for_purge_in_transaction(bindings, operation_ref) do
+    with {:ok, operation_ref} <- operation(operation_ref),
+         {:ok, instances} <- resolve_active_scopes_in_transaction(bindings) do
+      case instances do
+        [] ->
+          {:ok, :empty}
+
+        _ ->
+          case close_in_transaction(instances, operation_ref, :purge) do
+            {:ok, {:closed, _}} -> {:ok, :closed}
+            {:ok, {:replayed, _}} -> {:error, :binding_instance_closed}
+            error -> error
+          end
+      end
     end
   end
 

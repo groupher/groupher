@@ -6,7 +6,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Articles.{BindingPersist, BindingTrashPersist, MutationLock}
+  alias CMS.Articles.{BindingInstances, BindingPersist, BindingTrashPersist, MutationLock}
   alias CMS.Model.{Article, ArticleBinding, CommunityAdmin, CommunityLifecycle}
 
   @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
@@ -24,9 +24,15 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
               Article.changeset(%Article{}, %{thread: :doc, author_id: post.author_id})
             )
 
-          Repo.insert!(
-            ArticleBinding.changeset(%ArticleBinding{}, %{article_id: doc.id, community_id: x.id})
-          )
+          binding =
+            Repo.insert!(
+              ArticleBinding.changeset(%ArticleBinding{}, %{
+                article_id: doc.id,
+                community_id: x.id
+              })
+            )
+
+          assert {:ok, _} = BindingInstances.open_in_transaction(binding, Ecto.UUID.generate())
 
           doc
         end)
@@ -43,12 +49,16 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
 
                 receive do
                   :insert ->
-                    Repo.insert!(
-                      ArticleBinding.changeset(%ArticleBinding{}, %{
-                        article_id: doc.id,
-                        community_id: y.id
-                      })
-                    )
+                    binding =
+                      Repo.insert!(
+                        ArticleBinding.changeset(%ArticleBinding{}, %{
+                          article_id: doc.id,
+                          community_id: y.id
+                        })
+                      )
+
+                    assert {:ok, _} =
+                             BindingInstances.open_in_transaction(binding, Ecto.UUID.generate())
 
                     :inserted
                 after
@@ -86,6 +96,11 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
             set: [state: :destroy]
           )
 
+          bindings = Repo.all(from(b in ArticleBinding, where: b.article_id == ^doc.id))
+
+          assert {:ok, :closed} =
+                   BindingInstances.close_for_purge_in_transaction(bindings, Ecto.UUID.generate())
+
           Repo.delete_all(from(b in ArticleBinding, where: b.article_id == ^doc.id))
 
           Repo.delete_all(
@@ -112,7 +127,8 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
       parent = self()
 
       try do
-        assert {:ok, _} = Repo.transact(fn -> BindingPersist.mirror(post, y) end)
+        assert {:ok, _} =
+                 Repo.transact(fn -> BindingPersist.mirror(post, y, Ecto.UUID.generate()) end)
 
         reader =
           Task.async(fn ->
@@ -131,7 +147,9 @@ defmodule GroupherServer.Test.CMS.Articles.DocBindingLockConcurrencyTest do
           end)
 
         assert_receive {:reader, pid, reader_db}, 10_000
-        assert {:ok, :done} = Repo.transact(fn -> BindingPersist.unmirror(post, y) end)
+
+        assert {:ok, :done} =
+                 Repo.transact(fn -> BindingPersist.unmirror(post, y, Ecto.UUID.generate()) end)
 
         hide =
           Task.async(fn ->

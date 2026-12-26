@@ -87,13 +87,15 @@ defmodule GroupherServer.Test.Analysis.HourlySnapshotsTest do
     article = Repo.get!(CMS.Model.Article, ctx.article.id)
 
     assert {:ok, _} =
-             Repo.transact_result(fn -> CMS.Articles.BindingPersist.mirror(article, peer) end)
+             Repo.transact_result(fn ->
+               CMS.Articles.BindingPersist.mirror(article, peer, Ecto.UUID.generate())
+             end)
 
     emit!(ctx, ctx.actor, :add, 0)
 
     assert {:ok, _} =
              Repo.transact_result(fn ->
-               CMS.Articles.BindingPersist.unmirror(article, ctx.community)
+               CMS.Articles.BindingPersist.unmirror(article, ctx.community, Ecto.UUID.generate())
              end)
 
     consume!()

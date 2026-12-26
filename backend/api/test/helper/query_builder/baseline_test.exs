@@ -19,7 +19,9 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
     {:ok, destination} = mock_community(user)
 
     assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(shared, destination) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(shared, destination, Ecto.UUID.generate())
+             end)
 
     first = tag(source, user)
     second = tag(source, user)
@@ -241,7 +243,7 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
       for article <- Enum.sort_by(articles, & &1.id, :desc) do
         assert {:ok, {:ok, binding}} =
                  Repo.transaction(fn ->
-                   CMS.Articles.BindingPersist.mirror(article, community)
+                   CMS.Articles.BindingPersist.mirror(article, community, Ecto.UUID.generate())
                  end)
 
         binding

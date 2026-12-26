@@ -10,6 +10,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
   import Ecto.Query
   alias GroupherServer.{Accounts, AlertWall, CMS, Repo}
   alias Accounts.Model.User
+  alias CMS.Articles.{BindingInstances, MutationLock}
   alias CMS.Articles.WorkingCopy.Deleter
   alias CMS.DocTree.Publish.Queue
 
@@ -40,7 +41,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
         queue_revision,
         action_id,
         actor,
-        command_id
+        command_id,
+        operation_ref
       )
       when (is_struct(actor, User) or actor == :operations) and
              is_integer(queue_revision) and queue_revision >= 0 and is_binary(action_id) and
@@ -81,6 +83,18 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
            ),
          {:ok, articles} <- authorize(community, docs, actor),
          {:ok, :pass} <- unreferenced(community, queue, action, nodes, docs),
+         article_ids <- Enum.map(docs, & &1.article_id),
+         {:ok, :pass} <- MutationLock.lock_article_rows(article_ids),
+         bindings <-
+           Repo.all(
+             from(b in CMS.Model.ArticleBinding,
+               where: b.article_id in ^article_ids and b.community_id == ^community.id,
+               order_by: b.id,
+               lock: "FOR UPDATE"
+             )
+           ),
+         true <- length(bindings) == length(article_ids),
+         {:ok, _} <- BindingInstances.close_for_purge_in_transaction(bindings, operation_ref),
          {:ok, :pass} <- purge_documents(community, docs, articles, actor, command_id),
          {:ok, :pass} <- remove_trash(action, nodes, docs),
          {:ok, _event} <- log_purge_activity(community, action, docs, actor, command_id),
@@ -94,7 +108,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
     end
   end
 
-  def run(_, _, _, _, _, _), do: {:error, :invalid_tree_input}
+  def run(_, _, _, _, _, _, _), do: {:error, :invalid_tree_input}
 
   defp authorize(community, docs, actor) do
     ids = Enum.map(docs, & &1.article_id)

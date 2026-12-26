@@ -52,9 +52,54 @@ defmodule GroupherServer.CMS.Press.Invalidation do
     end
   end
 
+  @doc false
+  def target do
+    case System.get_env("PRESS_INTERNAL_URL") do
+      endpoint when is_binary(endpoint) and byte_size(endpoint) in 1..1024 ->
+        {:ok, digest(endpoint)}
+
+      _ ->
+        {:error, :press_target_unavailable}
+    end
+  end
+
+  @doc false
+  def deliver_frozen(_, "disabled"), do: {:ok, :pass}
+
+  def deliver_frozen(slug, target) do
+    endpoint = System.get_env("PRESS_INTERNAL_URL")
+
+    with true <- is_binary(endpoint) and endpoint != "" and digest(endpoint) == target,
+         {:ok, token} <- press_token(),
+         {:ok, response} <- post_invalidation(endpoint, slug, token),
+         {:ok, :pass} <- accept_response(response) do
+      {:ok, :pass}
+    else
+      false ->
+        {:error, :press_target_changed}
+
+      {:error, %ErrorCat.Error{}} ->
+        {:error, :press_invalidation_auth_failed}
+
+      {:error, {:press_invalidation_http_status, status}} when status in [401, 403] ->
+        {:error, :press_invalidation_auth_failed}
+
+      {:error, _} ->
+        {:error, :press_outcome_unknown}
+    end
+  end
+
+  defp digest(endpoint) do
+    :crypto.hash(:sha256, Jason.encode!([endpoint, resource()])) |> Base.encode16(case: :lower)
+  end
+
+  defp resource do
+    System.get_env("PRESS_INTERNAL_RESOURCE") || "https://press.groupher.com/internal"
+  end
+
   defp press_token do
     GroupherServer.ServiceAuth.client_token(
-      System.get_env("PRESS_INTERNAL_RESOURCE") || "https://press.groupher.com/internal",
+      resource(),
       ["press:cache:invalidate"]
     )
   end
@@ -63,7 +108,8 @@ defmodule GroupherServer.CMS.Press.Invalidation do
     Req.post("#{String.trim_trailing(endpoint, "/")}/internal/invalidate",
       json: %{community: slug},
       headers: [{"authorization", "Bearer #{token}"}],
-      receive_timeout: 5_000
+      receive_timeout: 5_000,
+      retry: false
     )
   end
 
