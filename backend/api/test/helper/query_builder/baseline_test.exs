@@ -185,6 +185,103 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
     end
   end
 
+  test "社区分数同值和 NULL 按 Pagi 决胜键分页，第二页可回读第一页" do
+    {:ok, category} = db_insert(:category)
+    timestamp = ~U[2024-02-29 12:00:00Z]
+
+    communities =
+      for views <- [10, nil, 10, nil] do
+        {:ok, community} = mock_community(user("Q5 同分"))
+
+        community =
+          Repo.update!(Ecto.Changeset.change(community, views: views, inserted_at: timestamp))
+
+        Repo.insert!(%CMS.Model.CommunityCategory{
+          community_id: community.id,
+          category_id: category.id
+        })
+
+        community
+      end
+
+    [first, second, third, fourth] = communities
+
+    for {sort, expected, direction} <- [
+          {:most_views, [third, first, fourth, second], "DESC NULLS LAST"},
+          {:least_views, [fourth, second, third, first], "ASC NULLS FIRST"}
+        ] do
+      for page <- [1, 2, 1] do
+        params = %Offset{page: page, size: 2}
+
+        {result, queries} =
+          sample({:community_order, sort, page}, fn ->
+            CMS.page_communities(%{category: category.slug, sort: sort}, params, nil)
+          end)
+
+        expected_ids = expected |> Enum.slice((page - 1) * 2, 2) |> ids()
+        assert_page(result, expected_ids, 4)
+        assert [count, entries] = queries
+        refute count.sql =~ "ORDER BY"
+        assert entries.sql =~ "ORDER BY"
+        assert entries.sql =~ direction
+        assert entries.sql =~ ~r/ORDER BY [^,]+, [^,]+\."inserted_at" DESC, [^,]+\."id" DESC/
+        assert length(Regex.scan(~r/ORDER BY/, entries.sql)) == 1
+      end
+    end
+  end
+
+  test "文章同秒按绑定 ID 双向排序，游标只接受向前续页" do
+    {community, first, _, actor} = mock_article(:post)
+    {_, second, _, _} = mock_article(:post, community, actor)
+    {_, third, _, _} = mock_article(:post, community, actor)
+    articles = [first, second, third]
+    timestamp = ~U[2024-02-29 12:00:00Z]
+
+    Repo.update_all(from(a in Article, where: a.id in ^ids(articles)),
+      set: [inserted_at: timestamp]
+    )
+
+    config = %Helper.ORM.Pagi.Config{
+      api: :cursor,
+      default_size: 2,
+      max_size: 10,
+      revision: 0,
+      platform_hard_max: 100
+    }
+
+    for {sort, ordered, direction} <- [
+          {:asc_inserted, articles, ""},
+          {:desc_inserted, Enum.reverse(articles), " DESC"}
+        ] do
+      filter = %{community: community.slug, sort: sort}
+      cursor = %Pagi.Params.Cursor{first: 2, config_revision: 0}
+
+      assert {{:ok, %{entries: head, page_info: %{end_cursor: next, has_next_page: true}}},
+              queries} =
+               sample({:article_order, sort, 1}, fn ->
+                 CMS.page_articles(:post, filter, cursor, nil, config: config)
+               end)
+
+      assert {{:ok, %{entries: tail, page_info: %{has_next_page: false}}}, more} =
+               sample({:article_order, sort, 2}, fn ->
+                 CMS.page_articles(:post, filter, %{cursor | after: next}, nil, config: config)
+               end)
+
+      assert ids(head ++ tail) == ids(ordered)
+
+      for batch <- [queries, more] do
+        refute Enum.any?(batch, &String.contains?(&1.sql, "count(DISTINCT"))
+        assert [statement] = Enum.filter(batch, &String.contains?(&1.sql, " LIMIT "))
+
+        assert statement.sql =~
+                 ~r/ORDER BY \w+\."inserted_at"#{direction}, \w+\."id"#{direction} LIMIT/
+      end
+    end
+
+    assert {:error, %{reason: :invalid_config_context}} =
+             Pagi.from_input(%{cursor: %{last: 2, before: "opaque", config_revision: 0}})
+  end
+
   test "标签组的社区 slug 改写与预加载顺序" do
     {community, article, _, actor} = mock_article(:post)
     first = tag(community, actor)
@@ -490,7 +587,7 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
     assert community_id == first.id
   end
 
-  test "ORM.find_all 现有测试调用的非通用键被忽略，基线记录实际过滤范围" do
+  test "评论表情查询同时限制评论和用户，空集不返回其他人的记录" do
     {community, post, _, author} = mock_article(:post)
 
     {:ok, comment} =
@@ -510,15 +607,21 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
       assert {:ok, _} = CMS.Interactions.emotion(comment, :heart, actor, Ecto.UUID.generate())
     end
 
-    assert {{:ok, rows}, [query]} =
-             sample(:orm_find_all, fn ->
-               ORM.find_all(CMS.Model.CommentUserEmotion, %{
-                 comment_id: comment.id,
-                 user_id: first.id
-               })
-             end)
+    scope =
+      from(e in CMS.Model.CommentUserEmotion,
+        where: e.comment_id == ^comment.id and e.user_id == ^first.id
+      )
 
-    refute String.contains?(query.sql, "WHERE")
+    assert {[%{user_id: user_id, comment_id: comment_id, emotion: "heart"}], [query]} =
+             sample(:owned_emotions, fn -> Repo.all(scope) end)
+
+    assert user_id == first.id
+    assert comment_id == comment.id
+    assert query.sql =~ "WHERE"
+    assert query.sql =~ "comment_id"
+    assert query.sql =~ "user_id"
+    assert is_nil(scope.limit)
+    assert [] == Repo.all(where(scope, [e], e.user_id == ^other.id))
 
     assert {:ok, match} =
              ORM.find_by(CMS.Model.CommentUserEmotion, %{
@@ -527,8 +630,6 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
              })
 
     assert match.user_id == first.id
-    owned = Enum.filter(rows, &(&1.comment_id == comment.id))
-    assert Enum.sort(Enum.map(owned, & &1.user_id)) == Enum.sort([first.id, other.id])
   end
 
   test "通用 pack 在根 binding 追加时间、排序和 first，忽略未知键" do

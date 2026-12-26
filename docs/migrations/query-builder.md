@@ -1,6 +1,6 @@
 # QueryBuilder 通用查询表达式与 Ecto 构造工具
 
-> Q0 基线和 Q1 纯表达式已合入。Q2 已合入 #686，Q3 和 Q4 基于 7febdf042 在独立工作区验证。Q5 待联验。
+> Q0 基线和 Q1 纯表达式已合入。Q2 已合入 #686，Q3 和 Q4 已合入 #692。Q5 对照和合并基线复验见本页末尾。
 
 [总实施顺序](frontdesk-project-search.md) · [Search 资源分支与序列化](../feature/search/roadmap/query-contract.md) · [领域边界](../rules/be-context-module-structure.md) · [Pagi 合同](../architecture/pagination.md)
 
@@ -117,10 +117,10 @@ Q0 调用基线 -> Q1 纯表达式 -> Q2 Ecto 构造
 
 - [x] **Q0，无前置。** 根目录运行下列清单，追踪别名、根 Facade、委托、导入和测试。逐入口记录支持字段、默认值、未知条件、排序、limit、权限来源、SQL、返回 ID 顺序和总数，分类为复用、增强、领域保留或无调用。核实 domain_query/2 是否存在真实调用。先报告，不设硬门槛。
 - [x] **Q1，依赖 Q0。** 区分分页排序描述与非分页 SQL 输出，实现 Expression 与类型校验，建立表驱动测试。覆盖嵌套逻辑、同字段多次出现、非法枚举、NULL、未知操作、预算边界和跨字段类型。独立执行不需要数据库，失败请求不能进入编译。
-- [ ] **Q2，依赖 Q1。** 根据 Q0 的重复点实现过滤、时间和文本构造，交付支持的操作矩阵。断言 Pagi 输入无预置 order_by 或 limit，普通列表可独立排序。新增 test/helper/query_builder/ 下的纯函数及 PG 测试。固定 UTC 正午、月末、闰日和相同时间戳；验证绑定参数、授权外同名行、空关联、LIKE 特殊字符与两页无重漏。用参考求值结果对照实际 PG 返回的 ID。
-- [ ] **Q3，依赖 Q2。** 先锁定双社区、多标签、无标签、分类和状态的期望，核对当前 binding、任意或全部命中及分页计数，再合并等价子句。逐个确认 upvotes/views 是否由其他位置排序。缺失支持时明确拒绝，不能静默放行。保留独立的领域查询，删除确认无调用的空钩子。
-- [ ] **Q4，依赖 Q2。** 接入 Accounts 用户选择和 CMS 管理员的共同文本匹配，回归 Dataloader 及贡献窗口。验证中文和英文中段、前缀、空词、特殊字符、同名排序、用户选择上限 15 与管理员权限。若与 Q3 共改 CMS 文件按函数交接。
-- [ ] **Q5，依赖 Q3、Q4。** 检查分页 SQL 的排序只来自 descriptor，覆盖同分、NULL、翻页和反向读取。用 Q0 同夹具对照 ID、顺序、总数、SQL 次数、行数、耗时与执行计划。明确记录批准的行为变化及原因。回归时撤回受影响的调用方迁移并保留失败夹具；不新增旧语法适配或双执行分支。确认无遗漏调用方后删除重复路径并更新操作矩阵。
+- [x] **Q2，依赖 Q1。** 根据 Q0 的重复点实现过滤、时间和文本构造，交付支持的操作矩阵。断言 Pagi 输入无预置 order_by 或 limit，普通列表可独立排序。新增 test/helper/query_builder/ 下的纯函数及 PG 测试。固定 UTC 正午、月末、闰日和相同时间戳；验证绑定参数、授权外同名行、空关联、LIKE 特殊字符与两页无重漏。用参考求值结果对照实际 PG 返回的 ID。
+- [x] **Q3，依赖 Q2。** 先锁定双社区、多标签、无标签、分类和状态的期望，核对当前 binding、任意或全部命中及分页计数，再合并等价子句。逐个确认 upvotes/views 是否由其他位置排序。缺失支持时明确拒绝，不能静默放行。保留独立的领域查询，删除确认无调用的空钩子。
+- [x] **Q4，依赖 Q2。** 接入 Accounts 用户选择和 CMS 管理员的共同文本匹配，回归 Dataloader 及贡献窗口。验证中文和英文中段、前缀、空词、特殊字符、同名排序、用户选择上限 15 与管理员权限。若与 Q3 共改 CMS 文件按函数交接。
+- [x] **Q5，依赖 Q3、Q4。** 检查分页 SQL 的排序只来自 descriptor，覆盖同分、NULL、翻页和反向读取。用 Q0 同夹具对照 ID、顺序、总数、SQL 次数、行数、耗时与执行计划。明确记录批准的行为变化及原因。回归时撤回受影响的调用方迁移并保留失败夹具；不新增旧语法适配或双执行分支。确认无遗漏调用方后删除重复路径并更新操作矩阵。
 
 ## Q0 · 调用与 SQL 基线
 
@@ -271,7 +271,7 @@ MEH03_Q2_REPORT=1 MIX_ENV=test mix test test/helper/query_builder/{expression,sq
 自然日样本的计数、列表和置顶 SQL 均绑定起止参数，分别比较 `>=` 与 `<`。上述耗时是单次本地样本，Q5 再核对执行计划与完整分页对照。
 
 ```bash
-MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_test.exs test/groupher_server/seeds/tags_test.exs test/helper/query_builder/baseline_test.exs:16 test/helper/query_builder/baseline_test.exs:45 test/helper/query_builder/baseline_test.exs:80 test/helper/query_builder/baseline_test.exs:121 test/helper/query_builder/baseline_test.exs:137 test/helper/query_builder/baseline_test.exs:188 test/helper/query_builder/baseline_test.exs:208 test/helper/query_builder/baseline_test.exs:534 --seed 621213 --max-cases 1
+MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_test.exs test/groupher_server/seeds/tags_test.exs test/helper/query_builder/baseline_test.exs:16 test/helper/query_builder/baseline_test.exs:45 test/helper/query_builder/baseline_test.exs:80 test/helper/query_builder/baseline_test.exs:121 test/helper/query_builder/baseline_test.exs:137 test/helper/query_builder/baseline_test.exs:285 test/helper/query_builder/baseline_test.exs:305 test/helper/query_builder/baseline_test.exs:635 --seed 621213 --max-cases 1
 ```
 
 ### Q3 · 计划采样和完整种子
@@ -315,6 +315,40 @@ MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/groupher_server/cms/query_builder_t
 
 ```bash
 MEH03_Q0_REPORT=1 MIX_ENV=test mix test test/helper/query_builder/baseline_test.exs test/helper/query_builder/{sql,expression,stats_filter}_test.exs test/groupher_server/analysis/contribution/contribution_test.exs test/groupher_server_web/query/accounts/search_test.exs test/groupher_server/cms/query_builder_test.exs test/groupher_server/seeds/tags_test.exs --seed 621213 --max-cases 1
+```
+
+## Q5 · 顺序、边界与历史对照
+
+在独立测试库以同一 seed 621213 和单并发执行。历史对照使用 b716e5ff3 的 Q0 测试和本批 15 个受影响模块，在一次性 VM 中加载源码，14 项通过。候选使用正常 Mix 测试，包含当前 17 个基线用例。两个进程分别生成夹具，逐组按身份核对顺序与总数，不能直接比较各自生成的 UUID。历史进程的编译器对已移除的 ORM.find_all/2 发出警告，运行时历史定义已加载并实际执行。
+
+- 48 个共有采样键的 SQL 次数均一致。按 SQL 文本与返回行数的多重集核对，32 个完全一致。45 个行数一致。两处特殊字符和空词的行数不同，空词样本从 3 人扩展到 7 人。空词仍按 ID 降序限量。旧单标签与新单标签的社区和 EXISTS 条件先后顺序可变，绑定结果和计数一致。
+- 用户选择、管理员候选继续保留授权和限量。字面量匹配使百分号样本从 3 人变为 1 人，下划线从 2 人变为 1 人。订阅批次从 Community 改为 CommunitySubscriber，保留按父键独立取首行。自然日上界从闭区间末微秒改为次日零点开区间。历史误过滤仅作为反例保留在文档中。
+- 复核 lib、dev、priv、test 的调用，ORM.find_all/2 仅用于四个评论表情测试与旧反例。已移除该函数。四个用例按 comment_id 和 user_id 显式查询，无 limit。新增同评论双用户反例，双方各有一条 heart，指定用户只返回一条，矛盾条件返回空集。Helper.filter_pack 仍供订阅关系使用，保留其原有排序、时间和 first 语义。
+
+| 样例           | 历史 / 当前 SQL 次数 | 历史 / 当前耗时，微秒 |
+| -------------- | -------------------: | --------------------: |
+| 文章 upvotes   |                8 / 8 |         25984 / 29493 |
+| 文章 views     |                7 / 7 |         21197 / 23116 |
+| 当前绑定双标签 |                7 / 7 |         26030 / 73856 |
+| 当日与置顶     |                9 / 9 |         23371 / 22458 |
+| 评论默认升序   |                7 / 7 |         94646 / 93353 |
+| 分类社区       |                2 / 2 |           2841 / 2331 |
+| 管理员候选     |                6 / 6 |           3417 / 2321 |
+| 订阅批次       |                1 / 1 |           10543 / 787 |
+
+以上是单次样本。历史进程只跑 Q0 夹具，现行进程同时运行其他领域测试，缓存和执行顺序不同，不能据此给出性能增减结论。
+
+**分页。** 社区同秒同分及两条 NULL 的样本，按 most_views 和 least_views 执行 1→2→1，单页两行，总数 4。计数 SQL 无排序，条目 SQL 只有一组 ORDER BY，按 views 的显式 NULL 位置、inserted_at 和 ID 决胜。文章同秒样本使用 asc_inserted 与 desc_inserted 分别遍历两页，按 binding_id 决胜。游标仅支持 first/after，before/last 按现役合同返回 invalid_config_context。这里的双向读取覆盖排序方向和 offset 回读。标签聚合内部按标签 index/id 排序，与外层分页排序独立。
+
+**计划。** Repo.explain 在同一夹具对照旧订阅 join 与当前关系行、旧闭区间与新开区间。均返回一行，磁盘读取块为 0。订阅两者均为 Limit，命中块 4→1，执行 0.052→0.016 毫秒。单文章时间边界均为 Seq Scan，命中 1 块，执行 0.014→0.020 毫秒。公开社区分类 Hash Join 使用 categories_raw_index 与 communities_pkey，命中 6 块。字面量用户选择 Limit 命中 4 块。此处只比较小夹具的过滤范围，未包含完整分页投影和预加载。
+
+**回归。** 合并前 148 项通过，20.2 秒。范围包含 QueryBuilder、四种评论表情、文章分页、Pagi、贡献、GraphQL 用户选择、CMS 条件与标签种子。完整社区种子的独立复测见 Q3。
+
+在 #692 合并基线 3adcbd1e0 上补齐两项 EventHub 迁移后复验。第一组 149 项通过，19.8 秒。第二组 9 项通过，2.1 秒。两组共 158 项，均使用 seed 621213 和单并发。
+
+```bash
+MIX_ENV=test mix test test/helper/query_builder test/groupher_server/cms/comments/emotion test/groupher_server/cms/articles/pagination_test.exs test/helper/orm/pagi*test.exs test/groupher_server/analysis/contribution/contribution_test.exs test/groupher_server/seeds/tags_test.exs --seed 621213 --max-cases 1
+MIX_ENV=test mix test test/groupher_server_web/query/accounts/search_test.exs test/groupher_server/cms/query_builder_test.exs --seed 621213 --max-cases 1
 ```
 
 ## 验证命令
