@@ -192,20 +192,41 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
     end
   end
 
+  @doc "Locks the Community plan, explicit binding pairs, and shared Article identities in order."
+  def admit_pairs(pairs) when is_list(pairs) do
+    pairs = pairs |> Enum.uniq() |> Enum.sort()
+    {article_ids, community_ids} = Enum.unzip(pairs)
+    ids = Enum.uniq(article_ids)
+
+    if Repo.in_transaction?() do
+      with {:ok, plan} <- do_lock_community_plan(ids, community_ids) do
+        acquire_shared_articles(ids, pairs, :shared)
+        verify_bindings(ids, plan.binding_ids)
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   defp acquire_admission(ids, _entries, :exclusive) do
     Enum.each(ids, &AdvisoryLock.acquire!(article_key(&1), :exclusive))
   end
 
   defp acquire_admission(ids, entries, mode) do
     binding_mode = if mode == :binding_write, do: :exclusive, else: :shared
+    pairs = for id <- ids, community_id <- entries, do: {id, community_id}
 
-    for id <- ids, community_id <- entries do
+    acquire_shared_articles(ids, pairs, binding_mode)
+  end
+
+  defp acquire_shared_articles(ids, pairs, binding_mode) do
+    Enum.each(pairs, fn {id, community_id} ->
       AdvisoryLock.acquire_scoped!(
         "article_binding:#{id}:#{community_id}",
         binding_mode,
         article_key(id)
       )
-    end
+    end)
 
     Enum.each(ids, &AdvisoryLock.acquire!(article_key(&1), :shared))
   end

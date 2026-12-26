@@ -49,12 +49,11 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
 
   defp context(refs, keys) do
     instances = Repo.all(from(i in BindingInstance, where: i.id in ^refs and is_nil(i.closed_at)))
-    articles = Enum.map(instances, & &1.article_id)
-    communities = Enum.map(instances, & &1.community_id)
+    pairs = Enum.map(instances, &{&1.article_id, &1.community_id})
     physical = Enum.map(instances, & &1.physical_binding_id)
 
     with true <- length(instances) == length(refs),
-         {:ok, :pass} <- MutationLock.admit(articles, communities, :shared),
+         {:ok, :pass} <- MutationLock.admit_pairs(pairs),
          bindings = Repo.all(from(b in ArticleBinding, where: b.id in ^physical)),
          {:ok, active} <- BindingInstances.resolve_active_scopes_in_transaction(bindings),
          true <- MapSet.new(active) == MapSet.new(instances),

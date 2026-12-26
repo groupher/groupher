@@ -6,6 +6,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Performance, Repo, Search}
   alias Performance.SqlCapture
+  alias CMS.Articles.MutationLock
   alias CMS.SearchArtiments.{Revisions, RevisionHistory, RevisionProjection}
 
   alias CMS.Model.{
@@ -22,6 +23,182 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   setup do
     :ok = Sandbox.checkout(Repo)
     :ok
+  end
+
+  test "批量确认只锁定实际文章与社区配对，重复范围只锁一次" do
+    previous = System.get_env("SCENARIO_SQL_ATTRIBUTION")
+    System.put_env("SCENARIO_SQL_ATTRIBUTION", "1")
+
+    on_exit(fn ->
+      case previous do
+        nil -> System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+        value -> System.put_env("SCENARIO_SQL_ATTRIBUTION", value)
+      end
+    end)
+
+    assert {:ok, :done} =
+             Repo.transact_result(fn ->
+               fixtures = for _ <- 1..3, do: start()
+               keys = Enum.map(fixtures, &article_key/1)
+               first = hd(fixtures)
+               keys = [key(create_comment(first), first.binding) | Enum.reverse(keys)]
+
+               {{:ok, rows}, initial} =
+                 SqlCapture.capture(first.article.id, "batch project", fn ->
+                   RevisionProjection.current_in_transaction(keys)
+                 end)
+
+               {{:ok, _}, confirmation} =
+                 SqlCapture.capture(first.article.id, "batch confirm", fn ->
+                   RevisionProjection.persist_current_in_transaction(keys, rows)
+                 end)
+
+               counts =
+                 for capture <- [initial, confirmation] do
+                   scoped =
+                     Enum.count(
+                       capture.queries,
+                       &String.contains?(&1.normalizedSql, "pg_try_advisory_xact_lock_shared")
+                     )
+
+                   {scoped, SqlCapture.counts(capture.queries)["sql-count"]}
+                 end
+
+               IO.inspect(counts, label: "跨社区配对及 SQL")
+               assert [{3, _}, {3, _}] = counts
+
+               {:ok, :done}
+             end)
+  end
+
+  test "真实删除后允许生命周期销毁继续推进墓碑，拒绝复活和重复销毁" do
+    assert {:ok, :done} =
+             Repo.transact_result(fn ->
+               fixture = start()
+               %{article: article, community: community, actor: actor, binding: binding} = fixture
+               comment = create_comment(fixture)
+               command = Ecto.UUID.generate()
+
+               assert {:ok, _} =
+                        CMS.Comments.delete_comment_result(
+                          comment,
+                          actor,
+                          command,
+                          community.slug
+                        )
+
+               delete_operation = operation(command)
+               delete = resource(article, comment, :delete)
+               destroy = resource(article, comment, :destroy)
+               document_keys = [key(comment, binding)]
+               target = {:comment, to_string(comment.id)}
+
+               assert {:ok, %{^target => 2}} =
+                        Revisions.record_in_transaction(delete_operation, [delete])
+
+               assert {:error, :invalid_source} =
+                        Revisions.record_in_transaction(Ecto.UUID.generate(), [destroy])
+
+               assert {:ok, [%{state: :deleted, resource_revision: 2}] = tombstones} =
+                        RevisionProjection.current_in_transaction(document_keys)
+
+               assert {:ok, _} =
+                        RevisionProjection.persist_current_in_transaction(
+                          document_keys,
+                          tombstones
+                        )
+
+               operation = Ecto.UUID.generate()
+
+               assert {:ok, %{state: :destroy}} =
+                        CMS.Comments.Lifecycle.transition(comment.id, :destroy, operation)
+
+               assert {{:ok, %{^target => 3}}, capture} =
+                        SqlCapture.capture(article.id, "comment destroy revision", fn ->
+                          Revisions.record_in_transaction(operation, [destroy])
+                        end)
+
+               counts = SqlCapture.counts(capture.queries)
+               IO.inspect({counts["sql-count"], counts["query-us"]}, label: "评论销毁修订 SQL")
+
+               assert {:ok, %{^target => 3}} =
+                        Revisions.record_in_transaction(operation, [destroy])
+
+               assert {:error, :terminal_deleted} =
+                        Revisions.record_in_transaction(Ecto.UUID.generate(), [destroy])
+
+               assert {:error, :invalid_source} =
+                        Revisions.record_in_transaction(Ecto.UUID.generate(), [
+                          resource(article, comment, :edit)
+                        ])
+
+               assert {:ok, [%{state: :deleted, resource_revision: 3}] = tombstones} =
+                        RevisionProjection.current_in_transaction(document_keys)
+
+               assert {:ok, _} =
+                        RevisionProjection.persist_current_in_transaction(
+                          document_keys,
+                          tombstones
+                        )
+
+               {:ok, :done}
+             end)
+  end
+
+  test "跨社区批次不等待无关范围写锁，仍与实际范围的写锁互斥" do
+    [first, second] =
+      Sandbox.unboxed_run(Repo, fn ->
+        {:ok, fixtures} = Repo.transact_result(fn -> {:ok, [start(), start()]} end)
+        fixtures
+      end)
+
+    on_exit(fn ->
+      Sandbox.unboxed_run(Repo, fn ->
+        Enum.each([first, second], &cleanup_fixture/1)
+      end)
+    end)
+
+    keys = Enum.map([first, second], &article_key/1)
+
+    assert {:ok, :done} =
+             Sandbox.unboxed_run(Repo, fn ->
+               Repo.transact_result(fn ->
+                 assert {:ok, :pass} =
+                          MutationLock.admit(
+                            [first.article.id],
+                            [second.community.id],
+                            :binding_write
+                          )
+
+                 readers = for order <- [keys, Enum.reverse(keys)], do: project_async(order)
+
+                 for reader <- readers do
+                   assert {:ok, [_, _]} = Task.await(reader, 3_000)
+                 end
+
+                 {:ok, :done}
+               end)
+             end)
+
+    assert {:ok, reader} =
+             Sandbox.unboxed_run(Repo, fn ->
+               Repo.transact_result(fn ->
+                 assert {:ok, :pass} =
+                          MutationLock.admit(
+                            [first.article.id],
+                            [first.community.id],
+                            :binding_write
+                          )
+
+                 reader = project_async(keys)
+                 pid = reader.pid
+                 assert_receive {:projecting, ^pid}
+                 assert Task.yield(reader, 150) == nil
+                 {:ok, reader}
+               end)
+             end)
+
+    assert {:ok, [_, _]} = Task.await(reader, 3_000)
   end
 
   test "确认时重取当前选版，重建状态阻止提交，缺证整批拒绝" do
@@ -471,11 +648,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
 
     on_exit(fn ->
       Sandbox.unboxed_run(Repo, fn ->
-        id = fixture.article.id
-        Repo.delete_all(from(s in SearchRevisionStep, where: s.article_id == ^id))
-        Repo.delete_all(from(h in SearchRevisionHead, where: h.article_id == ^id))
-        assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(fixture.community.slug)
-        Repo.delete_all(from(i in BindingInstance, where: i.article_id == ^id))
+        cleanup_fixture(fixture)
       end)
     end)
 
@@ -492,13 +665,13 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
           Sandbox.unboxed_run(Repo, fn ->
             Repo.transact_result(fn ->
               assert {:ok, :pass} =
-                       CMS.Articles.MutationLock.admit(
+                       MutationLock.admit(
                          [fixture.article.id],
                          [fixture.community.id],
                          :shared
                        )
 
-              assert {:ok, :pass} = CMS.Articles.MutationLock.lock_comment(comment.id, :exclusive)
+              assert {:ok, :pass} = MutationLock.lock_comment(comment.id, :exclusive)
 
               assert {:ok, _} =
                        Revisions.record_in_transaction(
@@ -594,6 +767,27 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
       end
 
     Enum.map(tasks, &Task.await(&1, 10_000))
+  end
+
+  defp project_async(keys) do
+    parent = self()
+
+    Task.async(fn ->
+      Sandbox.unboxed_run(Repo, fn ->
+        Repo.transact_result(fn ->
+          send(parent, {:projecting, self()})
+          RevisionProjection.current_in_transaction(keys)
+        end)
+      end)
+    end)
+  end
+
+  defp cleanup_fixture(fixture) do
+    id = fixture.article.id
+    Repo.delete_all(from(s in SearchRevisionStep, where: s.article_id == ^id))
+    Repo.delete_all(from(h in SearchRevisionHead, where: h.article_id == ^id))
+    assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(fixture.community.slug)
+    Repo.delete_all(from(i in BindingInstance, where: i.article_id == ^id))
   end
 
   defp start, do: register(mock_article(:post))
@@ -692,6 +886,8 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   end
 
   defp key(comment, binding), do: {:comment, :post, Integer.to_string(comment.id), binding.id}
+
+  defp article_key(fixture), do: {:article, :post, fixture.article.id, fixture.binding.id}
 
   defp keys(article, comment, binding) do
     [{:article, :post, article.id, binding.id}, key(comment, binding)]

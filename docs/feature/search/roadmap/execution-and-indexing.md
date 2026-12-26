@@ -108,9 +108,11 @@ S2.3 隔离验证新增 [CMS 修订存储](../../../../backend/api/priv/repo/mig
 
 回收恢复按 Article 的最终生命周期登记修订。恢复到 `draft`（包括曾发布的 Doc）推进无公开快照的 `withdrawn` 修订；恢复到 `published` 或 `archived` 且存在当前公开快照时登记 `live`。仍处于 `deleted` 的 Article 拒绝登记 `restore`。
 
+评论从 `deleted` 进入 `destroy` 时，仅在当前修订为删除步骤的前提下推进一次 `deleted` 墓碑。同一操作可重放；销毁后不能用新操作重复推进或恢复可见。
+
 每次绑定开闭推进父文 scope_epoch。关闭时固化原父修订及关闭边界。[RevisionHistory](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_history.ex) 以原实例及关闭步骤校验终局，批量读取关闭前的评论修订。迁回分配新实例，晚到评论不能进入旧范围。无键、缺证、错绑、跨父和重复键整批拒绝。历史身份不授权当前读取。
 
-[RevisionProjection](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_projection.ex) 仅供已准入来源事务使用。批量重验活动实例，调用 CMS.documents，再对照修订步骤及选版。确认时重取整批，旧内容或旧版本拒绝写入。已关闭范围只按历史凭据写终局。[隔离用例](../../../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)显式组合来源接口，验证重建拒写、原事务回滚及旧实例保护。现役刷新保留，正式接线、规则域和社区模块变化、历史枚举、领取重验及后台批次仍待 E5、E6 联验。
+[RevisionProjection](../../../../backend/api/lib/groupher_server/cms/search_artiments/revision_projection.ex) 仅供已准入来源事务使用。先锁定当前绑定及请求范围涉及的社区生命周期，再按文章 ID、社区 ID 顺序锁定批次中的实际绑定配对，最后锁定父文章并重验绑定集与活动实例。调用 CMS.documents 后对照修订步骤及选版。确认时重取整批，旧内容或旧版本拒绝写入。已关闭范围只按历史凭据写终局。[隔离用例](../../../../backend/api/test/groupher_server/cms/search_artiments/revisions_test.exs)显式组合来源接口，验证重建拒写、原事务回滚及旧实例保护。现役刷新保留，正式接线、规则域和社区模块变化、历史枚举、领取重验及后台批次仍待 E5、E6 联验。
 
 单键增量任务携带键与修订，按权威来源生成当前内容或明确删除。失败不能推断为删除。写入原子比较修订，重复幂等，旧写不得覆盖新内容或复活删除项。只重试未确认项。
 

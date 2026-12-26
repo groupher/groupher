@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   import Ecto.Query
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, Activity, CMS, Repo}
+  alias GroupherServer.{Accounts, Activity, CMS, Performance, Repo}
 
   alias CMS.DocTree.Commands.{
     CreateWorkspaceNode,
@@ -25,7 +25,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
   alias CMS.Outbox.Event
   alias CMS.SearchArtiments.RevisionSource
-  alias GroupherServer.Performance.SqlCapture
+  alias Performance.SqlCapture
 
   @rollback_schemas [
     CMS.Model.Article,

@@ -229,7 +229,10 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
          _
        ) do
     cond do
-      state in [:deleted, :destroy] and action in [:delete, :destroy] ->
+      state == :destroy and action == :destroy ->
+        {:ok, %{state: :deleted}}
+
+      state in [:deleted, :destroy] and action == :delete ->
         {:ok, %{state: :deleted}}
 
       state == :visible and version in 1..@max and is_binary(hash) and

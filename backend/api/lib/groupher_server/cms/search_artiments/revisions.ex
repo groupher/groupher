@@ -57,9 +57,11 @@ defmodule GroupherServer.CMS.SearchArtiments.Revisions do
       )
 
     parents =
-      if exclusive?,
-        do: from(h in parents, lock: "FOR UPDATE"),
-        else: from(h in parents, lock: "FOR SHARE")
+      if exclusive? do
+        from(h in parents, lock: "FOR UPDATE")
+      else
+        from(h in parents, lock: "FOR SHARE")
+      end
 
     rows = Repo.all(parents)
 
@@ -156,18 +158,32 @@ defmodule GroupherServer.CMS.SearchArtiments.Revisions do
     {:error, :already_registered}
   end
 
-  defp next_revision(_, %{state: :deleted}), do: {:error, :terminal_deleted}
-  defp next_revision(_, %{revision: @max}), do: {:error, :revision_exhausted}
-
   defp next_revision(fact, current) do
     fields = if fact.target_type == :binding, do: @identity ++ @binding, else: @identity
 
-    if Map.take(fact, fields) == Map.take(current, fields) do
-      {:ok, current.revision + 1}
-    else
-      {:error, :identity_conflict}
+    cond do
+      terminal_deleted?(fact, current) -> {:error, :terminal_deleted}
+      current.revision == @max -> {:error, :revision_exhausted}
+      Map.take(fact, fields) != Map.take(current, fields) -> {:error, :identity_conflict}
+      true -> {:ok, current.revision + 1}
     end
   end
+
+  # 删除与销毁均保留墓碑，只有先前的删除步骤可以再推进到销毁。
+  defp terminal_deleted?(
+         %{target_type: :comment, action: :destroy, state: :deleted},
+         %{state: :deleted, target_ref: ref, revision: revision}
+       ) do
+    not Repo.exists?(
+      from(s in SearchRevisionStep,
+        where:
+          s.target_type == :comment and s.target_ref == ^ref and s.revision == ^revision and
+            s.action == :delete
+      )
+    )
+  end
+
+  defp terminal_deleted?(_, current), do: current.state == :deleted
 
   defp epoch(%{target_type: :article}, nil, acc, _), do: {:ok, 0, acc}
   defp epoch(_, nil, _, _), do: {:error, :missing_article_revision}
