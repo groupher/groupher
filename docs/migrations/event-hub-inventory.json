@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "baseline": "d311019a4cc26537ec348b51d229ea8effe0367d",
   "root": "backend/api/lib/groupher_server",
   "common": {
@@ -576,6 +576,51 @@
       "tests": "accounts/fans/fans_test.exs"
     },
     {
+      "type": "session.home.bootstrap",
+      "source": "accounts/profiles/session_state",
+      "entry": "CMS.communities_subscribe_default_ifnot",
+      "via": [
+        {
+          "source": "cms",
+          "anchors": [
+            "defdelegate communities_subscribe_default_ifnot(arg1), to: GroupherServer.CMS.Communities, as: :subscribe_default_ifnot"
+          ]
+        },
+        {
+          "source": "cms/communities",
+          "anchors": ["SubscriptionsSetup.subscribe_default_ifnot(user)"]
+        },
+        {
+          "source": "cms/communities/subscriptions/setup",
+          "anchors": [
+            "ORM.find_by(Community, slug: \"home\")",
+            "Persist.subscribed?(community, user)",
+            "subscribe(community, user)",
+            "Persist.subscribe(locked_community, user)",
+            "Communities.Count.update(canonical, user, :subscribers_count, :inc)",
+            "Accounts.profiles_update_subscribe_state(user)"
+          ]
+        },
+        {
+          "source": "cms/communities/subscriptions/persist",
+          "anchors": ["ORM.insert_or_ignore(", "conflict_target: [:user_id, :community_id]"]
+        }
+      ],
+      "transaction": "会话 bootstrap 尽力调用，缺省社区或已有关系跳过。新增时 Setup 锁社区，关系、计数和资料同事务，成功后刷新用户缓存",
+      "operation_ref": "无",
+      "key": "user_id,community_id",
+      "payload": "user，按 slug home 查社区",
+      "worker": "无",
+      "queue": "无",
+      "receiver": "CMS.Communities.Subscriptions.Setup",
+      "phase": "S0.1 / S2 切换前核对",
+      "decision": "删除",
+      "kind": "会话初始化",
+      "tables": "cms.communities_subscribers，社区计数及用户资料",
+      "recovery": "当前会话忽略结果，后续 bootstrap 再核对。Home 禁止退订。目标移除隐式订阅写入，保留会话有效性与独立导航、访问语义",
+      "tests": "待验冷会话、重复会话、缺省社区、并发计数和资料。B2 单列 Home 增量"
+    },
+    {
       "type": "comment.created.subscribe",
       "source": "cms/outbox/workflow/comment",
       "entry": "Jobs.subscribe_community",
@@ -865,6 +910,7 @@
     }
   ],
   "gaps": [
+    "Home 无主动选项时零订阅。07/08 核对冷会话、重复、并发、缺省部署、读者与退订限制，B2 固定预热并单列增量。",
     "B0 原始 S2 修正计时复测及 E0.A 第二份对照由 11/07 负责。",
     "E0.B Asset、Press、CDN、Review、Email 外部未知结果、最长重试和长期防重待领域核定。",
     "E6/E7 逐入口复核命令调用链、维护入口、实际保留期及生产在途记录。",
@@ -938,36 +984,52 @@
     "oban_jobs": ["按 worker/args/队列由 Oban 负责，见 Jobs.Config"]
   },
   "writes": {
-    "accounts/fans/effects": 1,
-    "cms/articles/commands/move": 1,
-    "cms/articles/trash": 4,
-    "cms/comments/post_created": 2,
-    "cms/events/subscribe_community": 2,
-    "cms/interactions/consumers/effects": 1,
-    "cms/interactions/consumers/publications": 2,
-    "cms/interactions/reactions/collect_change": 1,
-    "cms/interactions/reactions/emotion": 1,
-    "cms/interactions/reactions/upvote": 1,
-    "cms/outbox/dispatcher": 1,
-    "cms/outbox/interaction_dispatcher": 3,
-    "cms/outbox/recovery": 1,
-    "cms/outbox/workflow/comment": 3,
-    "cms/search_artiments/indexer": 6,
-    "cms/search_artiments/oban_queue": 1,
-    "cms/comments/effects": 4,
-    "cms/articles/effects/outbox": 3,
-    "cms/assets/effects": 2,
-    "cms/communities/effects": 2,
-    "cms/communities/tags/effects": 1,
-    "cms/dashboard/effects": 1,
-    "cms/doc_tree/effects": 1,
-    "cms/communities/admins/effects": 1,
-    "cms/articles/co_authors/effects": 1,
-    "cms/doc_tree/publication/effects": 1,
-    "cms/artiment_mentions/effects": 1,
-    "cms/review/effects": 1,
-    "cms/press/effects": 1,
-    "cms/tickets/effects/notifications": 1,
-    "cms/tickets/effects/cache": 1
+    "accounts/fans/effects": { "Jobs.account_event": 1 },
+    "accounts/profiles/session_state": { "CMS.communities_subscribe_default_ifnot": 1 },
+    "cms/articles/commands/move": { "Indexer.enqueue_upsert": 1 },
+    "cms/articles/trash": {
+      "Indexer.enqueue_upsert": 2,
+      "Indexer.register_permanent_deletion": 1,
+      "Indexer.enqueue_delete": 1
+    },
+    "cms/comments/post_created": { "Jobs.search_index": 1, "Jobs.subscribe_community": 1 },
+    "cms/events/subscribe_community": { "Communities.subscribe_ifnot": 2 },
+    "cms/interactions/consumers/effects": { "Communities.subscribe_many_ifnot": 1 },
+    "cms/interactions/consumers/publications": {
+      "SearchArtiments.delete_confirmed": 1,
+      "SearchArtiments.update_metrics_confirmed": 1
+    },
+    "cms/interactions/reactions/collect_change": { "Events.record_change": 1 },
+    "cms/interactions/reactions/emotion": { "Events.record_change": 1 },
+    "cms/interactions/reactions/upvote": { "Events.record_change": 1 },
+    "cms/outbox/dispatcher": { "Jobs.outbox_new": 1 },
+    "cms/outbox/interaction_dispatcher": {
+      "Publications.enqueue_due_reconciliations": 1,
+      "Jobs.interaction_dispatch": 1,
+      "Jobs.interaction_consume": 1
+    },
+    "cms/outbox/recovery": { "Jobs.outbox_new": 1 },
+    "cms/outbox/workflow/comment": { "Indexer.enqueue_metrics": 2, "Jobs.subscribe_community": 1 },
+    "cms/search_artiments/indexer": {
+      "SearchArtiments.upsert": 3,
+      "SearchArtiments.delete": 2,
+      "SearchArtiments.update_metrics": 1
+    },
+    "cms/search_artiments/oban_queue": { "Jobs.search_index": 1 },
+    "cms/comments/effects": { "Outbox.send": 3, "CMS.Events.emit": 1 },
+    "cms/articles/effects/outbox": { "Outbox.send": 3 },
+    "cms/assets/effects": { "Outbox.send": 2 },
+    "cms/communities/effects": { "Outbox.send": 2 },
+    "cms/communities/tags/effects": { "Outbox.send": 1 },
+    "cms/dashboard/effects": { "Outbox.send": 1 },
+    "cms/doc_tree/effects": { "Outbox.send": 1 },
+    "cms/communities/admins/effects": { "Outbox.send": 1 },
+    "cms/articles/co_authors/effects": { "Outbox.send": 1 },
+    "cms/doc_tree/publication/effects": { "Outbox.send": 1 },
+    "cms/artiment_mentions/effects": { "Outbox.send": 1 },
+    "cms/review/effects": { "Outbox.send": 1 },
+    "cms/press/effects": { "Outbox.send": 1 },
+    "cms/tickets/effects/notifications": { "Outbox.send": 1 },
+    "cms/tickets/effects/cache": { "Outbox.send": 1 }
   }
 }

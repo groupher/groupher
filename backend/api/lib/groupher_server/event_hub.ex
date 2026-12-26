@@ -19,4 +19,7 @@ defmodule GroupherServer.EventHub do
 
   @doc "按实例、构建和路由读取声明。"
   defdelegate describe(registry, filters), to: GroupherServer.EventHub.Registry
+
+  @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
+  defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
 end

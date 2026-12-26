@@ -39,7 +39,9 @@ defmodule GroupherServer.EventHub.DSL do
 
     validate!(
       Keyword.keyword?(options) and
-        Keyword.keys(options) -- [:required, :optional, :version] == [],
+        Keyword.keys(options) --
+          [:required, :optional, :version, :identity, :compare, :validator, :require_suboperation] ==
+          [],
       "invalid event options"
     )
 
@@ -47,10 +49,59 @@ defmodule GroupherServer.EventHub.DSL do
     required = Keyword.fetch!(options, :required)
     optional = Keyword.get(options, :optional, [])
     version = Keyword.get(options, :version, 1)
-    validate!(is_integer(version) and version > 0, "invalid version")
+    validate!(is_integer(version) and version in 1..2_147_483_647, "invalid version")
     validate!(is_list(required) and is_list(optional), "invalid fields")
     names!(required ++ optional, "invalid or duplicate fields")
-    %{type: type, required: required, optional: optional, version: version}
+
+    fields = required ++ optional
+    validate!(length(fields) <= 64, "too many fields")
+    persistence = persistence!(options, required, fields)
+
+    %{
+      type: type,
+      required: required,
+      optional: optional,
+      version: version,
+      persistence: persistence
+    }
+  end
+
+  defp persistence!(options, required, fields) do
+    case Keyword.take(options, [:identity, :compare, :validator, :require_suboperation]) do
+      [] ->
+        nil
+
+      policy ->
+        identity = policy[:identity]
+        compare = policy[:compare]
+        validator = policy[:validator]
+        require_suboperation = Keyword.get(policy, :require_suboperation, false)
+
+        validate!(
+          is_list(identity) and identity != [] and is_list(compare),
+          "invalid persistence fields"
+        )
+
+        names!(identity ++ compare, "duplicate persistence fields")
+
+        validate!(
+          identity -- required == [] and compare -- fields == [],
+          "unknown persistence fields"
+        )
+
+        validate!(
+          is_atom(validator) and validator not in [nil, true, false] and
+            is_boolean(require_suboperation),
+          "invalid persistence policy"
+        )
+
+        %{
+          identity: identity,
+          compare: compare,
+          validator: validator,
+          require_suboperation: require_suboperation
+        }
+    end
   end
 
   defmacro __before_compile__(env) do
@@ -66,6 +117,11 @@ defmodule GroupherServer.EventHub.DSL do
 
     validate!(events != [] or listens != [], "empty declaration")
     names!(Enum.map(events, & &1.type), "duplicate event")
+
+    for %{persistence: %{validator: validator}} <- events do
+      validate!(Module.defines?(module, {validator, 1}, :def), "missing payload validator")
+    end
+
     listener = listener!(module, listens, options)
     contract = %{module: module, events: events, listener: listener}
 
@@ -120,7 +176,7 @@ defmodule GroupherServer.EventHub.DSL do
   end
 
   defp name?(name) do
-    is_atom(name) and name not in [nil, true, false] and
+    is_atom(name) and name not in [nil, true, false] and byte_size(Atom.to_string(name)) <= 128 and
       Regex.match?(~r/^[a-z][a-z0-9_]*$/, Atom.to_string(name))
   end
 

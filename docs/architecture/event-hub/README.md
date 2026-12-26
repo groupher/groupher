@@ -6,7 +6,7 @@
 
 ## 读取声明
 
-[声明入口](../../../backend/api/lib/groupher_server/event_hub.ex)通过单次 use 导入 event/2 和 listen/1。事件名称与监听键使用小写原子。声明 required 和 optional 字段，版本默认 1。监听模块设置 key，在处理函数前列出监听类型。纯发布模块只声明事件。编译后通过 **event_hub**/0 读取合同。
+[声明入口](../../../backend/api/lib/groupher_server/event_hub.ex)通过单次 use 导入 event/2 和 listen/1。事件名称与监听键使用小写原子。声明 required 和 optional 字段，版本默认 1。监听模块设置 key，在处理函数前列出监听类型。纯发布模块只声明事件。编译后通过 `__event_hub__/0` 读取合同。
 
 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex)的静态装配含模块、执行责任、无监听用途及已知派生边。应用启动校验静态装配。检查命令和原生测试另按应用模块清单核对漏登。调用方可复用一次装配结果，通过 event/3 和 listener/2 查询原子或字符串名称。未知名称、未知版本和缺失执行责任均失败。派生报告列出参与环路的边，领域负责无变化时停止。
 
@@ -35,9 +35,19 @@ mix test test/groupher_server/event_hub_test.exs
 
 [Listener](../../../backend/api/lib/groupher_server/event_hub/listener.ex)以 handle/2 或 handle_batch/1 推导单条或批量。只有 merge_key/1 才使用 Progress。目标键由类型及 1 至 8 个有序维度组成，维度为正整数或最长 128 字节的非空字符串。这是首批选定的规范，接入前须核对真实键。单项成功返回 completed 或 covered 代次，失败分 retry 与 failed。批次逐项回报身份、领取代次和结果，整批错误须回滚。E3 负责覆盖检查和确认，E4 负责恢复。interaction 预留给专用事务。
 
+## 事务内登记
+
+[持久化入口](../../../backend/api/lib/groupher_server/event_hub/persist.ex)使用已装配的 Registry。领域声明 identity 指定必填业务键，compare 指定额外不可变字段，validator 指向本模块的单参数校验函数。需要子变化身份时声明 require_suboperation。省略持久化策略的声明只支持登记查询。事件名及字段名最长 128 字节，字段最多 64 个，JSON 编码上限 16 KiB。
+
+领域在 Repo.transact_result 的事实事务中调用 `EventHub.persist(registry, type, version, payload, meta)`，传递原操作 UUID 和 UTC 秒精度的原发生时间。调用方必须传播错误。重复登记返回首次事实，关键字段、版本或原发生时间冲突时回滚。待派发意图随事件同一行保存。
+
+[合成测试](../../../backend/api/test/groupher_server/event_hub_persist_test.exs)展示发布、关系、互动和资源实例。见 [E2.1 演练记录](../../migrations/evidence/event-hub-e2-1.md)。真实来源接入、WorkItem 与 Progress 另行实施。
+
 ## 盘点与放行
 
-[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告检查静态路由、入口标记和指定写调用计数，动态分派及同文件同数量替换需要人工核对。
+[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由及指定门面委派。同文件替换不同调用时分别报告缺失和新增。动态分派、同名调用移位及未登记的别名需人工核对。
+
+当前 Home 会话初始化经 CMS 门面调用订阅 Setup，缺省社区或已有关系时跳过。新增关系时同步更新计数与用户资料。目标合同要求无主动选项时零订阅，保留会话有效性及独立的默认社区导航和访问语义。B2 单列冷会话与预热会话的增量，S2 切换前核对读者和退订限制。
 
 首批主线为 d311019a4。独立 secondary 的 PostgreSQL 14.23 测试库已迁移 909 条，最新版本 20261221000200。只读索引查询使用 pg_indexes，筛选 cms 下的 outbox、interaction、search 和 member_preview_batch 前缀。应用声明检查及查询只访问内存和构建模块，无业务 SQL。测试命令和实测结果见[实施记录](../../migrations/event-hub.md#首批实施记录)。
 
