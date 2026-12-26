@@ -13,15 +13,15 @@ defmodule GroupherServer.Messaging.NotificationScan do
   @prefix "messaging"
   @salt "messaging.visible-scan"
 
-  @doc "每次最多检查 budget 条活动。未完成时用 continuation 继续，权限修订变化须重新开始。"
-  def page(recipient, stream, revision, limit, budget, continuation, authorize)
+  @doc "每次最多检查 scan_limit 条活动。未完成时用 continuation 继续，权限修订变化须重新开始。"
+  def page(recipient, stream, revision, limit, scan_limit, continuation, authorize)
       when stream in ["notification", "mention"] and is_integer(revision) and revision > 0 and
-             limit in 1..100 and budget in 1..500 and is_function(authorize, 1) do
+             limit in 1..100 and scan_limit in 1..500 and is_function(authorize, 1) do
     with {:ok, state} <- resume(continuation, recipient, stream, revision),
-         rows <- candidates(recipient, stream, state.after, budget),
+         rows <- candidates(recipient, stream, state.after, scan_limit),
          {:ok, %MapSet{} = visible} <- authorize.(Enum.map(rows, & &1.notice_id)) do
       result = select(rows, state, visible, limit)
-      complete = length(rows) < budget and result.consumed == length(rows)
+      complete = length(rows) < scan_limit and result.consumed == length(rows)
       next = if complete, do: nil, else: cursor(recipient, stream, revision, result)
       {:ok, %{entries: Enum.reverse(result.entries), complete: complete, continuation: next}}
     else
@@ -46,7 +46,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
     )
   end
 
-  defp candidates(recipient, stream, anchor, budget) do
+  defp candidates(recipient, stream, anchor, scan_limit) do
     query =
       from(member in "message_members",
         join: message in "messages",
@@ -62,7 +62,7 @@ defmodule GroupherServer.Messaging.NotificationScan do
           notice_id: member.notice_id,
           activity_at: member.occurred_at
         },
-        limit: ^budget
+        limit: ^scan_limit
       )
 
     Repo.all(after_anchor(query, anchor), prefix: @prefix)

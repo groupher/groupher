@@ -49,8 +49,8 @@ defmodule GroupherServer.Messaging.NotificationRead do
   end
 
   @doc "投影滞后时在预算内核实实际未读事实。预算不足时拒绝返回部分计数。"
-  def checked_summary(recipient, budget, authorize)
-      when budget in 1..500 and is_function(authorize, 1) do
+  def checked_summary(recipient, scan_limit, authorize)
+      when scan_limit in 1..500 and is_function(authorize, 1) do
     query =
       from(member in "message_members",
         join: message in "messages",
@@ -61,14 +61,14 @@ defmodule GroupherServer.Messaging.NotificationRead do
         where:
           (message.shape == "single" and is_nil(message.read_at)) or
             (message.shape == "group" and member.generation > message.read_through),
-        limit: ^(budget + 1),
+        limit: ^(scan_limit + 1),
         select: %{id: member.message_id, notice_id: member.notice_id, stream: message.stream}
       )
 
     locked(recipient, fn _ ->
       rows = Repo.all(query, prefix: @prefix)
 
-      with true <- length(rows) <= budget,
+      with true <- length(rows) <= scan_limit,
            {:ok, %MapSet{} = visible} <- authorize.(Enum.map(rows, & &1.notice_id)) do
         counts =
           rows
