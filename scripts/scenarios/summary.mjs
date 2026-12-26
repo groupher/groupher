@@ -258,7 +258,10 @@ function findReport(reportList, plan, check, side, identity, errors) {
     ) ||
     report.artifact !== digest(report.samples) ||
     Object.entries(identity).some(([key, value]) => report[key] !== value) ||
+    (check === 'system' &&
+      (report.revision !== plan.revision || report.job !== (identity.job ?? 'system'))) ||
     (identity.run !== 'local' &&
+      check !== 'system' &&
       report.job !== (['load', 'e2e'].includes(check) ? 'scenarios' : check))
   ) {
     errors.push(`${check}/${side} 产物身份或摘要不匹配`)
@@ -503,6 +506,77 @@ export function summarize({
     changes,
     errors,
     blocking: errors.length > 0 || changes.some((change) => change.blocking),
+  }
+}
+
+/** 计划中的每个 System 键对应一份独立分片，按所属目标逐项核销。 */
+export function summarizeSystem(plan, reports, identity) {
+  const { id, ...payload } = plan
+  if (plan.version !== 1 || id !== digest(payload)) throw new Error('计划摘要不匹配')
+  const tasks = plan.selected.system ?? {}
+  const errors = []
+  const results = (plan.systemGaps ?? []).map((gap) => ({ ...gap, status: 'missing' }))
+  const parts = reports.filter((report) => report.check === 'system')
+  for (const part of parts) {
+    if (part.side !== 'candidate') errors.push(`System 对照侧错误 ${part.shard}`)
+    if (!Object.hasOwn(tasks, part.shard)) errors.push(`未知 System 分片 ${part.shard}`)
+  }
+  for (const [key, task] of Object.entries(tasks)) {
+    const matches = parts.filter((part) => part.shard === key)
+    if (matches.length > 1) errors.push(`System 重复分片 ${key}`)
+    const report =
+      matches.length === 1
+        ? findReport(matches, plan, 'system', 'candidate', identity, errors)
+        : undefined
+    const sample = report?.samples[0]
+    const steps = new Map()
+    let valid =
+      report?.samples.length === 1 &&
+      sample.key === key &&
+      ['passed', 'failed'].includes(sample.status) &&
+      Array.isArray(sample.steps)
+    if (valid) {
+      for (const item of sample.steps) {
+        if (
+          !task.steps.includes(item?.step) ||
+          steps.has(item.step) ||
+          !['passed', 'failed'].includes(item.status)
+        ) {
+          valid = false
+          break
+        }
+        steps.set(item.step, item.status)
+      }
+    }
+    if (!valid) errors.push(`System 分片缺失或无效 ${key}`)
+    else {
+      if (report.status !== 0 || sample.status !== 'passed') errors.push(`System 执行失败 ${key}`)
+      for (const step of task.steps) {
+        if (steps.get(step) !== 'passed') errors.push(`System 步骤未通过 ${key}/${step}`)
+      }
+    }
+    if (!task.requirements?.length) errors.push(`System 分片缺少验收项 ${key}`)
+    for (const item of task.requirements ?? []) {
+      const evidence = item.steps.map((step) => ({
+        step,
+        status: valid ? (steps.get(step) ?? 'not_run') : 'not_run',
+      }))
+      const status = evidence.some((step) => step.status === 'failed')
+        ? 'failed'
+        : evidence.length && evidence.every((step) => step.status === 'passed')
+          ? 'passed'
+          : 'not_run'
+      results.push({ id: item.id, name: item.name, key, status, steps: evidence })
+    }
+  }
+  const count = Object.keys(tasks).length
+  if (!results.length) errors.push('System 计划没有验收项')
+  return {
+    plan: id,
+    count,
+    results,
+    errors,
+    passed: !errors.length && results.every((item) => item.status === 'passed'),
   }
 }
 
@@ -776,6 +850,7 @@ if (import.meta.main) {
       artifacts: { type: 'string' },
       output: { type: 'string' },
       browser: { type: 'boolean' },
+      system: { type: 'boolean' },
       load: { type: 'boolean' },
       provenance: { type: 'string', default: 'local' },
     },
@@ -822,7 +897,15 @@ if (import.meta.main) {
       throw error
     }
   }
-  if (values.browser) {
+  if (values.system) {
+    const summary = summarizeSystem(plan, reports, {
+      ...identity,
+      job: process.env.GITHUB_JOB ?? 'system',
+    })
+    writeFileSync(values.output, JSON.stringify(summary, null, 2))
+    console.log(JSON.stringify(summary))
+    if (!summary.passed) process.exitCode = 1
+  } else if (values.browser) {
     const errors = []
     const report = findReport(reports, plan, 'e2e', 'candidate', identity, errors)
     const stepsFile = 'scenarios/browser-steps.json'

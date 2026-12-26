@@ -4,6 +4,8 @@
 
 [架构](../architecture/roadmap/business-scenarios.md) · [环境与数据](../architecture/roadmap/business-scenarios-environment.md) · [报告与界面](../architecture/roadmap/business-scenarios-observability.md) · [联合切换与性能节点](interaction-search-eventhub.md)
 
+首批本地实现见 [BS0 盘点](../../scenarios/bs0.md)和 [BS1 登记与核销](../../scenarios/README.md#system-登记和核销)。当前只有工具夹具，业务阶段仍按下表逐项验收。
+
 ## 实施顺序
 
 SQL S3 优先。BS0～BS2 与各领域盘点、开发并行，BS3 先用可用入口。BS4、BS5 按来源持续接入。下表是能力建设顺序，业务批次以[总计划依赖表](interaction-search-eventhub.md#跨计划依赖表)和各领域内部前置为准。

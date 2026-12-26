@@ -1,6 +1,6 @@
 # Groupher 业务场景验收架构
 
-> 状态：规划中。沿用根目录 [scenarios/](../../../scenarios/README.md)。本文提出的 system 检查、覆盖声明与 Dev Hub 页面尚未交付。当前可执行命令见[统一验收指南](../../infra/tooling/acceptance/scenarios.md)。
+> 状态：规划中。沿用根目录 [scenarios/](../../../scenarios/README.md)。[BS1 最小合同](../../../scenarios/README.md#system-登记和核销)已接入工具夹具。真实 System 旅程、覆盖统计与 Dev Hub 页面仍待实施。当前可执行命令见[统一验收指南](../../infra/tooling/acceptance/scenarios.md)。
 
 [环境与数据](business-scenarios-environment.md) · [报告、覆盖率与 Dev Hub](business-scenarios-observability.md) · [实施计划与场景清单](../../migrations/business-scenarios.md)
 

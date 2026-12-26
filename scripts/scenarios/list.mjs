@@ -12,7 +12,7 @@ if (import.meta.main) {
   console.log(
     `${rows.length} 条用例，${entries.length} 个场景，${rows.filter((row) => row.scenarios.length > 1).length} 条共享用例`,
   )
-  for (const check of ['ssr', 'sql', 'bundle', 'load']) {
+  for (const check of ['ssr', 'sql', 'bundle', 'load', 'system']) {
     const owners = new Map()
     for (const entry of entries) {
       for (const ref of entry.checks?.[check]?.[refFields[check]] ?? []) {
@@ -25,6 +25,11 @@ if (import.meta.main) {
       console.log(
         `${check} / ${key} → ${ids.join(', ')}\n  ${units[check].get(key)?.source ?? '缺少定义'}`,
       )
+    }
+  }
+  for (const entry of entries) {
+    for (const item of entry.requirements ?? []) {
+      if (!item.steps.length) console.log(`system / 缺口 → ${entry.id} · ${item.name}`)
     }
   }
   if (errors.length) {
