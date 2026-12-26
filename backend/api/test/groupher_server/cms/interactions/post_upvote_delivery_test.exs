@@ -115,7 +115,10 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
     added = vote(public, actor)
     target = Map.put(public, :community, b)
     assert {:error, _} = CMS.Interactions.undo_upvote(target, actor, Ecto.UUID.generate())
-    assert {:ok, _} = Repo.transact(fn -> BindingPersist.mirror(post, b) end)
+
+    assert {:ok, _} =
+             Repo.transact(fn -> BindingPersist.mirror(post, b, Ecto.UUID.generate()) end)
+
     assert {:ok, _} = Repo.transact(fn -> BindingTrashPersist.hide(post, b, author) end)
 
     assert {:error, %{reason: :permission_denied}} =
@@ -138,7 +141,10 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
       {:ok, mirror} = mock_community(owner)
       {:ok, actor} = db_insert(:user)
       post = Repo.get!(Article, public.id)
-      assert {:ok, _} = Repo.transact(fn -> BindingPersist.mirror(post, mirror) end)
+
+      assert {:ok, _} =
+               Repo.transact(fn -> BindingPersist.mirror(post, mirror, Ecto.UUID.generate()) end)
+
       target = Map.put(public, :community, mirror)
       before = credits(owner)
       event = vote(target, actor)
@@ -148,7 +154,7 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
                Repo.transact(fn ->
                  case unquote(change) do
                    :hide -> BindingTrashPersist.hide(post, mirror, owner)
-                   :unmirror -> BindingPersist.unmirror(post, mirror)
+                   :unmirror -> BindingPersist.unmirror(post, mirror, Ecto.UUID.generate())
                  end
                end)
 

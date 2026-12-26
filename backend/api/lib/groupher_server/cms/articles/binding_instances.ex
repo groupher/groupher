@@ -57,6 +57,46 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
     end
   end
 
+  @doc "校验同一社区内全部目标的现行绑定，缺少任一物理行或逻辑实例时拒绝。"
+  def verify_community_bindings_in_transaction(community_id, article_ids) do
+    with {:ok, :pass} <- transaction() do
+      bindings =
+        Repo.all(
+          from(b in ArticleBinding,
+            where: b.community_id == ^community_id and b.article_id in ^article_ids,
+            order_by: b.id
+          )
+        )
+
+      if MapSet.new(bindings, & &1.article_id) == MapSet.new(article_ids) do
+        case resolve_active_scopes_in_transaction(bindings) do
+          {:ok, _} -> {:ok, :verified}
+          error -> error
+        end
+      else
+        {:error, :binding_scope_mismatch}
+      end
+    end
+  end
+
+  @doc "清理前按已锁定的完整物理集合结束实例。没有绑定的范围无需关闭。"
+  def close_for_purge_in_transaction(bindings, operation_ref) do
+    with {:ok, operation_ref} <- operation(operation_ref),
+         {:ok, instances} <- resolve_active_scopes_in_transaction(bindings) do
+      case instances do
+        [] ->
+          {:ok, :empty}
+
+        _ ->
+          case close_in_transaction(instances, operation_ref, :purge) do
+            {:ok, {:closed, _}} -> {:ok, :closed}
+            {:ok, {:replayed, _}} -> {:error, :binding_instance_closed}
+            error -> error
+          end
+      end
+    end
+  end
+
   @doc "将已核验的实例投影为提及、订阅及消息共用的范围身份。"
   @spec scope(BindingInstance.t()) :: {:ok, map()} | {:error, term()}
   def scope(%BindingInstance{id: id})

@@ -9,13 +9,19 @@ defmodule GroupherServer.CMS.Docs.Content do
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.Articles.WorkingCopy.Store
+  alias CMS.Articles.{BindingInstances, WorkingCopy.Store}
   alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, Community}
 
   @doc "Creates the Article, binding, default WorkingCopy and Lifecycle in the caller transaction."
-  def create_workspace(community, attrs, actor, source \\ nil)
+  def create_workspace(community, attrs, actor, operation_ref, source \\ nil)
 
-  def create_workspace(%Community{id: community_id}, attrs, %User{} = actor, source)
+  def create_workspace(
+        %Community{id: community_id},
+        attrs,
+        %User{} = actor,
+        operation_ref,
+        source
+      )
       when is_integer(community_id) and is_map(attrs) do
     with true <- Repo.in_transaction?(),
          {:ok, article_id} <- Ecto.UUID.cast(Map.get(attrs, :article_id, Ecto.UUID.generate())),
@@ -24,10 +30,11 @@ defmodule GroupherServer.CMS.Docs.Content do
            %Article{id: article_id}
            |> Article.changeset(%{thread: :doc, author_id: author.id})
            |> Repo.insert(),
-         {:ok, _binding} <-
+         {:ok, binding} <-
            %ArticleBinding{}
            |> ArticleBinding.changeset(%{article_id: article.id, community_id: community_id})
            |> Repo.insert(),
+         {:ok, _instance} <- BindingInstances.open_in_transaction(binding, operation_ref),
          work_attrs = Map.merge(attrs, %{scope_type: :default, scope_id: article.id}),
          {:ok, work} <- create_copy(article, work_attrs, actor, community_id, source),
          {:ok, lifecycle} <-
@@ -48,7 +55,7 @@ defmodule GroupherServer.CMS.Docs.Content do
     end
   end
 
-  def create_workspace(_, _, _, _), do: {:error, :invalid_doc_workspace}
+  def create_workspace(_, _, _, _, _), do: {:error, :invalid_doc_workspace}
 
   defp create_copy(article, attrs, actor, community_id, nil) do
     Store.create_loaded(article, attrs, actor, community_id)

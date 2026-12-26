@@ -18,7 +18,9 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
     article = Repo.get!(Article, post.id)
 
     assert {:ok, _} =
-             Repo.transact(fn -> BindingPersist.move(article, community, destination) end)
+             Repo.transact(fn ->
+               BindingPersist.move(article, community, destination, Ecto.UUID.generate())
+             end)
 
     assert Repo.get_by!(ArticleHistoryOwner,
              article_id: article.id,
@@ -56,7 +58,12 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
 
     assert {:ok, _} =
              Repo.transact(fn ->
-               BindingPersist.move(Repo.get!(Article, post.id), community, destination)
+               BindingPersist.move(
+                 Repo.get!(Article, post.id),
+                 community,
+                 destination,
+                 Ecto.UUID.generate()
+               )
              end)
 
     assert %ArticleHourlyMetric{community_id: destination_id, value: 1} =
@@ -128,6 +135,13 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
     assert {:ok, replayed} =
              CMS.Articles.mirror(destination, post.id, [], user, community, command_id)
 
+    instance =
+      Repo.get_by!(CMS.Model.BindingInstance, article_id: post.id, community_id: destination.id)
+
+    assert instance.open_operation_ref ==
+             Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id).operation_ref
+
+    assert is_nil(instance.closed_at)
     assert replayed.id == mirrored.id
 
     assert {:ok, bindings} = Bindings.all(post)
@@ -295,7 +309,9 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
     article = Repo.get!(Article, post.id)
 
     assert {:ok, _binding} =
-             Repo.transact(fn -> BindingPersist.mirror(article, destination) end)
+             Repo.transact(fn ->
+               BindingPersist.mirror(article, destination, Ecto.UUID.generate())
+             end)
 
     assert {:ok, folder} =
              Accounts.CollectFolders.Persist.create(
@@ -319,7 +335,9 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
              |> Repo.insert()
 
     assert {:error, :article_binding_collected} =
-             Repo.transact(fn -> BindingPersist.unmirror(article, community) end)
+             Repo.transact(fn ->
+               BindingPersist.unmirror(article, community, Ecto.UUID.generate())
+             end)
 
     assert Repo.get(ArticleBinding, source_binding.id)
   end
@@ -379,17 +397,23 @@ defmodule GroupherServer.Test.CMS.Articles.BindingsTest do
       Repo.get_by!(ArticleBinding, article_id: post.id, community_id: community.id)
 
     assert {:error, %ErrorCat.Error{reason: :post_linked_to_ticket}} =
-             Repo.transact(fn -> BindingPersist.unmirror(article, community) end)
-
-    assert {:error, %ErrorCat.Error{reason: :post_linked_to_ticket}} =
-             Repo.transact(fn -> BindingPersist.move(article, community, destination) end)
-
-    assert {:error, %ErrorCat.Error{reason: :post_linked_to_ticket}} =
-             Repo.transact(fn -> BindingPersist.unmirror(article, destination) end)
+             Repo.transact(fn ->
+               BindingPersist.unmirror(article, community, Ecto.UUID.generate())
+             end)
 
     assert {:error, %ErrorCat.Error{reason: :post_linked_to_ticket}} =
              Repo.transact(fn ->
-               BindingPersist.move(article, destination, other_destination)
+               BindingPersist.move(article, community, destination, Ecto.UUID.generate())
+             end)
+
+    assert {:error, %ErrorCat.Error{reason: :post_linked_to_ticket}} =
+             Repo.transact(fn ->
+               BindingPersist.unmirror(article, destination, Ecto.UUID.generate())
+             end)
+
+    assert {:error, %ErrorCat.Error{reason: :post_linked_to_ticket}} =
+             Repo.transact(fn ->
+               BindingPersist.move(article, destination, other_destination, Ecto.UUID.generate())
              end)
 
     assert Repo.get(ArticleBinding, source_binding.id)

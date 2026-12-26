@@ -815,6 +815,11 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert {:ok, replayed} =
              CMS.Tickets.create_from_post(community, post.id, attrs, actor, command_id)
 
+    instance = Repo.get_by!(CMS.Model.BindingInstance, article_id: first.id)
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
+    assert instance.open_operation_ref == receipt.operation_ref
+    assert instance.community_ref == community.ref
+    assert is_nil(instance.closed_at)
     assert replayed.id == first.id
 
     assert Repo.aggregate(
@@ -1752,7 +1757,9 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
     assert {:ok, _} =
              Repo.transaction(fn ->
-               {:ok, binding} = CMS.Articles.BindingPersist.mirror(article, other)
+               {:ok, binding} =
+                 CMS.Articles.BindingPersist.mirror(article, other, Ecto.UUID.generate())
+
                binding
              end)
 

@@ -16,7 +16,7 @@ Article 读取以资源身份、请求社区和版本为边界。编辑改动进
 - [ReviewBot / AlertWall V2](../alert-wall/review-contract.md)：Article/Comment 提交审核、scope 限制、人工处理和 AI 结果应用的当前合同。
 - [`article-community.md`](./article-community.md)：Article 与 Community 的平级关系、Community-local 数据和当前实现偏差。
 - [`mentions-graph-sync-contract.md`](./mentions-graph-sync-contract.md)：简化后当前关系的工作区实现合同；尚未发布生产。
-- [连续绑定实例隔离验收](../../migrations/evidence/cms-binding-instances.md)记录 MG1 与 S1.2 所需的逻辑范围、写入接口和回迁验证。现役命令尚未接入。
+- [连续绑定实例验收](../../migrations/evidence/cms-binding-instances.md)记录 MG1 与 S1.2 所需的逻辑范围、创建到清理的事务接线、回迁和重放验证。
 - [`../../migrations/article-binding-naming-and-storage.md`](../../migrations/article-binding-naming-and-storage.md)：Article Binding 运行时命名、FrontDesk 路径边界和物理表重命名计划。
 
 编辑权限与署名见[合作者合同](co-authors.md)，修改如何进入历史和 Diff 见[编辑历史](edit-history-diff.md)。

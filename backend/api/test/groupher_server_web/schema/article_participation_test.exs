@@ -56,7 +56,10 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
     {:ok, chen} = db_insert(:user)
     {:ok, zhou} = db_insert(:user)
     article = Repo.get!(Article, post.id) |> Repo.preload(:author)
-    {:ok, mirror} = Repo.transact(fn -> BindingPersist.mirror(article, b) end)
+
+    {:ok, mirror} =
+      Repo.transact(fn -> BindingPersist.mirror(article, b, Ecto.UUID.generate()) end)
+
     binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: a.id)
     b_post = Map.put(post, :community, b)
     assert {:ok, _} = CMS.Interactions.upvote(post, lin, uuid())

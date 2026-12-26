@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias Accounts.Model.CollectFolderEntry
-  alias CMS.Articles.{MutationLock, Numbering}
+  alias CMS.Articles.{BindingInstances, MutationLock, Numbering}
 
   alias CMS.Model.{
     Article,
@@ -41,16 +41,20 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
 
   ## Examples
 
-      BindingPersist.move(article, source, destination)
+      BindingPersist.move(article, source, destination, operation_ref)
       #=> {:ok, canonical_article} | {:error, reason}
   """
-  @spec move(Article.t(), Community.t(), Community.t()) :: {:ok, Article.t()} | {:error, term()}
-  def move(article, source, destination), do: move_in_transaction(article, source, destination)
+  @spec move(Article.t(), Community.t(), Community.t(), Ecto.UUID.t()) ::
+          {:ok, Article.t()} | {:error, term()}
+  def move(article, source, destination, operation_ref) do
+    move_in_transaction(article, source, destination, operation_ref)
+  end
 
   defp move_in_transaction(
          %Article{thread: thread} = article,
          %Community{id: source_community_id} = source,
-         %Community{} = destination
+         %Community{} = destination,
+         operation_ref
        )
        when thread in @ordinary_threads do
     with {:ok, :pass} <-
@@ -61,7 +65,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          {:ok, :pass} <- ensure_no_ticket_link(thread, article.id, source_community_id),
          {:ok, :different_community} <- ensure_different_community(source, destination),
          {:ok, destination_binding} <- prepare_destination(article, destination),
-         {:ok, binding} <- move_binding(binding, destination_binding, destination),
+         {:ok, binding} <- move_binding(binding, destination_binding, destination, operation_ref),
          {:ok, _binding} <- Numbering.assign_binding_inner_id(binding),
          {:ok, :pass} <- Revision.bump() do
       {:ok, article}
@@ -71,11 +75,11 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
     end
   end
 
-  defp move_in_transaction(%Article{thread: :doc}, %Community{}, %Community{}) do
+  defp move_in_transaction(%Article{thread: :doc}, %Community{}, %Community{}, _operation_ref) do
     {:error, :unsupported_for_doc}
   end
 
-  defp move_in_transaction(%Article{thread: :ticket}, %Community{}, %Community{}) do
+  defp move_in_transaction(%Article{thread: :ticket}, %Community{}, %Community{}, _operation_ref) do
     {:error, ArticleErrorCat.ticket_binding_unsupported()}
   end
 
@@ -95,7 +99,8 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
       when thread in @ordinary_threads do
     with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :binding_write),
          %Article{} = canonical <- lock_article(article),
-         {:ok, binding} <- upsert_binding(canonical, community) do
+         {:ok, binding} <- source_binding(canonical.id, community.id),
+         {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]) do
       {:ok, binding}
     else
       nil -> {:error, :article_not_found}
@@ -110,19 +115,26 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
 
   ## Examples
 
-      BindingPersist.mirror(article, community)
+      BindingPersist.mirror(article, community, operation_ref)
       #=> {:ok, %ArticleBinding{}} | {:error, reason}
   """
-  @spec mirror(Article.t(), Community.t()) :: {:ok, ArticleBinding.t()} | {:error, term()}
-  def mirror(article, community), do: mirror_in_transaction(article, community)
+  @spec mirror(Article.t(), Community.t(), Ecto.UUID.t()) ::
+          {:ok, ArticleBinding.t()} | {:error, term()}
+  def mirror(article, community, operation_ref) do
+    mirror_in_transaction(article, community, operation_ref)
+  end
 
-  defp mirror_in_transaction(%Article{thread: thread} = article, %Community{} = community)
+  defp mirror_in_transaction(
+         %Article{thread: thread} = article,
+         %Community{} = community,
+         operation_ref
+       )
        when thread in @ordinary_threads do
     with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :binding_write),
          %Article{} = article <- lock_article(article),
          existing <-
            Repo.get_by(ArticleBinding, article_id: article.id, community_id: community.id),
-         {:ok, binding} <- upsert_binding(article, community),
+         {:ok, binding} <- mirror_binding(existing, article, community, operation_ref),
          {:ok, binding} <- Numbering.assign_binding_inner_id(binding),
          {:ok, :pass} <- maybe_bump_mirror(existing, binding) do
       {:ok, binding}
@@ -132,11 +144,11 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
     end
   end
 
-  defp mirror_in_transaction(%Article{thread: :doc}, %Community{}) do
+  defp mirror_in_transaction(%Article{thread: :doc}, %Community{}, _operation_ref) do
     {:error, :unsupported_for_doc}
   end
 
-  defp mirror_in_transaction(_, _), do: {:error, :invalid_article_binding}
+  defp mirror_in_transaction(_, _, _), do: {:error, :invalid_article_binding}
 
   defp maybe_bump_mirror(
          %ArticleBinding{inner_id: inner_id},
@@ -153,13 +165,19 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
 
   ## Examples
 
-      BindingPersist.unmirror(article, community)
+      BindingPersist.unmirror(article, community, operation_ref)
       #=> {:ok, :done} | {:error, reason}
   """
-  @spec unmirror(Article.t(), Community.t()) :: {:ok, :done} | {:error, term()}
-  def unmirror(article, community), do: unmirror_in_transaction(article, community)
+  @spec unmirror(Article.t(), Community.t(), Ecto.UUID.t()) :: {:ok, :done} | {:error, term()}
+  def unmirror(article, community, operation_ref) do
+    unmirror_in_transaction(article, community, operation_ref)
+  end
 
-  defp unmirror_in_transaction(%Article{thread: thread} = article, %Community{} = community)
+  defp unmirror_in_transaction(
+         %Article{thread: thread} = article,
+         %Community{} = community,
+         operation_ref
+       )
        when thread in @ordinary_threads do
     with {:ok, :pass} <- MutationLock.admit([article.id], [community.id], :binding_write),
          {:ok, :pass} <- Analysis.lock_metric_binding_changes(),
@@ -168,6 +186,9 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          {:ok, :pass} <- ensure_no_ticket_link(thread, locked_article.id, community.id),
          {:ok, :pass} <- ensure_can_remove_published_article(locked_article.id, binding),
          {:ok, :pass} <- ensure_binding_not_collected(binding),
+         {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
+         {:ok, {:closed, [_]}} <-
+           BindingInstances.close_in_transaction([instance], operation_ref, :unbind),
          {:ok, _deleted} <- Repo.delete(binding),
          {:ok, :pass} <- Revision.bump() do
       {:ok, :done}
@@ -177,15 +198,15 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
     end
   end
 
-  defp unmirror_in_transaction(%Article{thread: :doc}, %Community{}) do
+  defp unmirror_in_transaction(%Article{thread: :doc}, %Community{}, _operation_ref) do
     {:error, :unsupported_for_doc}
   end
 
-  defp unmirror_in_transaction(%Article{thread: :ticket}, %Community{}) do
+  defp unmirror_in_transaction(%Article{thread: :ticket}, %Community{}, _operation_ref) do
     {:error, ArticleErrorCat.ticket_binding_unsupported()}
   end
 
-  defp unmirror_in_transaction(_, _), do: {:error, :invalid_article_binding}
+  defp unmirror_in_transaction(_, _, _), do: {:error, :invalid_article_binding}
 
   defp ensure_no_ticket_link(_thread, article_id, _community_id) do
     if Repo.exists?(Source.for_parent(article_id)) do
@@ -276,21 +297,38 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
     end
   end
 
-  defp move_binding(source_binding, nil, destination) do
-    with {:ok, _} <-
+  defp move_binding(source_binding, nil, destination, operation_ref) do
+    with {:ok, [source]} <-
+           BindingInstances.resolve_active_scopes_in_transaction([source_binding]),
+         {:ok, {:closed, [_]}} <-
+           BindingInstances.close_in_transaction([source], operation_ref, :move),
+         {:ok, _} <-
            delete_source_local_data(source_binding.article_id, source_binding.community_id),
          {:ok, moved_binding} <-
            source_binding
            |> ArticleBinding.changeset(%{community_id: destination.id, inner_id: nil})
            |> Repo.update(),
+         {:ok, _instance} <- BindingInstances.open_in_transaction(moved_binding, operation_ref),
          {:ok, :pass} <-
            Analysis.metric_event_reassign_binding(moved_binding.id, destination.id) do
       {:ok, moved_binding}
     end
   end
 
-  defp move_binding(source_binding, %ArticleBinding{} = destination_binding, destination) do
+  defp move_binding(
+         source_binding,
+         %ArticleBinding{} = destination_binding,
+         destination,
+         operation_ref
+       ) do
     with {:ok, :pass} <- ensure_binding_not_collected(source_binding),
+         {:ok, [source, _target]} <-
+           BindingInstances.resolve_active_scopes_in_transaction([
+             source_binding,
+             destination_binding
+           ]),
+         {:ok, {:closed, [_]}} <-
+           BindingInstances.close_in_transaction([source], operation_ref, :merge),
          {:ok, _} <-
            delete_source_local_data(source_binding.article_id, source_binding.community_id),
          {:ok, :pass} <-
@@ -328,19 +366,18 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
     {:ok, :pass}
   end
 
-  defp upsert_binding(article, community) do
-    attrs = %{
-      article_id: article.id,
-      community_id: community.id,
-      inner_id: nil
-    }
+  defp mirror_binding(nil, article, community, operation_ref) do
+    attrs = %{article_id: article.id, community_id: community.id}
 
-    %ArticleBinding{}
-    |> ArticleBinding.changeset(attrs)
-    |> Repo.insert(
-      on_conflict: [set: [updated_at: DateTime.utc_now(:second)]],
-      conflict_target: [:article_id, :community_id],
-      returning: true
-    )
+    with {:ok, binding} <- %ArticleBinding{} |> ArticleBinding.changeset(attrs) |> Repo.insert(),
+         {:ok, _instance} <- BindingInstances.open_in_transaction(binding, operation_ref) do
+      {:ok, binding}
+    end
+  end
+
+  defp mirror_binding(%ArticleBinding{} = existing, _article, _community, _operation_ref) do
+    with {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([existing]) do
+      {:ok, existing}
+    end
   end
 end

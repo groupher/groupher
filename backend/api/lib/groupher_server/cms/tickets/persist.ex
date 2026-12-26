@@ -401,7 +401,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                digest: attr_or_source(attrs, :digest, snapshot.digest),
                body_bag: body_bag
              },
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, :pass} <-
            CMS.Tickets.Content.clone_snapshot_refs(post, snapshot, article, working_copy),
@@ -441,7 +442,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              parent_content
              |> Map.take([:title, :digest, :body_bag])
              |> Map.merge(Map.take(attrs, [:title, :digest])),
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, :pass} <-
            clone_parent_ticket_refs(parent, parent_content, article, working_copy),
@@ -479,7 +481,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                digest: Map.get(attrs, :digest) || Map.get(attrs, "digest") || "",
                body_bag: body_bag
              },
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, binding} <- CMS.Articles.Bindings.fetch_binding(article.id, community.id),
          {:ok, _state} <- insert_state(article, binding, :case, :open),

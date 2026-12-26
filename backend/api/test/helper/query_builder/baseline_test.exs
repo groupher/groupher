@@ -19,7 +19,9 @@ defmodule GroupherServer.Test.Helper.QueryBuilder.BaselineTest do
     {:ok, destination} = mock_community(user)
 
     assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(shared, destination) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(shared, destination, Ecto.UUID.generate())
+             end)
 
     first = tag(source, user)
     second = tag(source, user)

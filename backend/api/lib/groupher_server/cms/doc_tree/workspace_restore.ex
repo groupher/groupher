@@ -14,6 +14,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
+  alias CMS.Articles.BindingInstances
   alias CMS.DocTree.Publish.{Queue, TargetTree, TreeCodec, TreeOrder}
   alias CMS.DocTree.{Publish.Queue.Dependencies, WorkspacePersist}
   alias CMS.Model.{Article, ArticleLifecycle, ArticlePublic, Community, DocsPublishQueue}
@@ -113,6 +114,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
          {:ok, :pass} <-
            CMS.Articles.MutationLock.admit(restored_ids ++ affected, [community.id], :exclusive),
          {:ok, :pass} <- authorize(community, docs, actor),
+         {:ok, :verified} <-
+           BindingInstances.verify_community_bindings_in_transaction(community.id, restored_ids),
          {:ok, :pass} <- authorize_survivors(community, affected, actor),
          {:ok, :pass} <- restore_lifecycles(community, docs),
          {:ok, :pass} <- save_workspace(community, rows, draft, target_draft),

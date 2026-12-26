@@ -57,7 +57,7 @@ defmodule GroupherServer.CMS.Articles.Commands.Mirror do
     end)
 
     change(fn canonical, operation_ref ->
-      with {:ok, binding} <- BindingPersist.mirror(canonical, destination),
+      with {:ok, binding} <- BindingPersist.mirror(canonical, destination, operation_ref),
            {:ok, binding} <- Tags.replace(binding, tag_ids),
            {:ok, :pass} <-
              BindingReview.register_binding_review(canonical, destination, operation_ref),
