@@ -173,15 +173,6 @@ defmodule GroupherServer.Jobs do
   defdelegate snapshot_refresh_new(arg1, arg2), to: GroupherServer.Jobs.Workflow
 
   @doc """
-  Delegates subscribe_community/2 to the Jobs workflow owner.
-
-  ## Examples
-
-      Jobs.subscribe_community(%{id: 10}, %{id: 20})
-  """
-  defdelegate subscribe_community(arg1, arg2), to: GroupherServer.Jobs.Workflow
-
-  @doc """
   Delegates Jobs.CommunitySetup.new/1 through the Jobs Context boundary.
 
   ## Examples

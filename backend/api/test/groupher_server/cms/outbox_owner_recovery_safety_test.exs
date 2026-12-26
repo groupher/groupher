@@ -3,8 +3,7 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Jobs, Passport}
-  alias Accounts.Model.User
+  alias GroupherServer.{CMS, Jobs, Passport}
   alias CMS.Model.{Article, ArticlePublic, ArticleWorkingCopy, Comment, Community}
   alias Passport.Model.GlobalPassport
   alias CMS.Outbox.{Event, Retry}
@@ -160,35 +159,6 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
     assert Repo.all(GroupherServer.Messaging.Model.Mention) == before_mentions
   end
 
-  test "Comment creation rejects a missing Comment or actor without a reset", f do
-    missing = %Comment{id: 999_999_991, article_id: f.article.id}
-
-    assert {:ok, event} =
-             Repo.transact_result(fn ->
-               CMS.Comments.Effects.created(missing, f.actor, f.community, Ecto.UUID.generate())
-             end)
-
-    assert_refused(fail(event), f.actor, :effect_target_not_found)
-
-    comment = actual_comment(f)
-
-    assert {:ok, event} =
-             Repo.transact_result(fn ->
-               CMS.Comments.Effects.created(comment, f.actor, f.community, Ecto.UUID.generate())
-             end)
-
-    event = fail(event)
-
-    missing_id = Repo.aggregate(User, :max, :id) + 100_000
-
-    event =
-      Repo.update!(
-        Ecto.Changeset.change(event, data: Map.put(event.data, "actor_id", missing_id))
-      )
-
-    assert_refused(event, f.actor, :effect_target_not_found)
-  end
-
   test "Comment deletion requires its parent Article but does not require the deleted Comment",
        f do
     article = %Article{id: Ecto.UUID.generate()}
@@ -315,20 +285,6 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
     assert {:ok, %{registered: %{search: id}}} = CMS.Articles.Effects.dispatch(parent)
     Repo.get!(Event, id)
-  end
-
-  defp actual_comment(f) do
-    assert {:ok, comment} =
-             CMS.Comments.create_comment(
-               f.community,
-               :post,
-               article_inner_id(f.article, f.community),
-               mock_comment(),
-               f.actor,
-               Ecto.UUID.generate()
-             )
-
-    Repo.get!(Comment, comment.id)
   end
 
   defp destroy(community) do

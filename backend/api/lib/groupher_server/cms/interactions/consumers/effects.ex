@@ -135,15 +135,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   defp sync_mailboxes(:notification, outcomes) do
     recipients = Enum.flat_map(outcomes, fn {_claims, delivery} -> delivery.user_ids end)
 
-    subscriptions =
-      outcomes
-      |> Enum.flat_map(fn {_claims, delivery} -> Map.get(delivery, :subscriptions, []) end)
-      |> Enum.uniq_by(fn %{target: community, user: user} -> {community.id, user.id} end)
-      |> Enum.sort_by(fn %{target: community, user: user} -> {community.id, user.id} end)
-
-    with {:ok, _} <-
-           CMS.Communities.subscribe_many_ifnot(Enum.map(subscriptions, &{&1.target, &1.user})),
-         {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(recipients) do
+    with {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(recipients) do
       normalized = Enum.map(outcomes, fn {claims, delivery} -> {claims, delivery.result} end)
       {:ok, {normalized, users}}
     end
@@ -390,9 +382,8 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
                on: l.comment_id == c.id,
                where: c.id == ^String.to_integer(event.stable_target_ref) and l.state == :visible
              )
-           ),
-         {:ok, delivery} <- comment_notice(event, article, comment, actor) do
-      request_subscription(delivery, article.community, actor)
+           ) do
+      comment_notice(event, article, comment, actor)
     else
       {:ok, :unavailable} -> notice_result(:terminated)
       nil -> notice_result(:terminated)
@@ -584,7 +575,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   defp apply_collect_credit(_credit, :add), do: {:ok, :terminated}
 
   defp comment_notice(%InteractionEvent{type: :emotion}, _article, _comment, _actor) do
-    notice_result(:subscribed)
+    notice_result(:pass)
   end
 
   defp comment_notice(event, article, comment, actor) do
@@ -658,10 +649,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
          {:ok, actors} <- group_actors(events, first_actor),
          {:ok, {attrs, deliveries}} <- group_upvote_notice(event, article, actors),
          {:ok, delivery} <- Messaging.record_notice_group_in_transaction(attrs, deliveries) do
-      subscriptions =
-        Enum.map(actors, fn {_event, actor} -> %{target: article.community, user: actor} end)
-
-      {:ok, %{result: :delivered, user_ids: delivery.user_ids, subscriptions: subscriptions}}
+      {:ok, %{result: :delivered, user_ids: delivery.user_ids}}
     else
       {:ok, :unavailable} -> {:error, :interaction_notification_group_unavailable}
       {:error, _} = error -> error
@@ -731,16 +719,12 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     end)
   end
 
-  defp request_subscription(delivery, community, actor) do
-    {:ok, Map.put(delivery, :subscriptions, [%{target: community, user: actor}])}
-  end
-
   defp notice_result(result), do: {:ok, %{result: result, user_ids: []}}
 
   defp notify(:unavailable, _event), do: notice_result(:terminated)
 
-  defp notify({%Article{author: %{user_id: id}} = post, %{id: id} = actor}, _event) do
-    request_subscription(%{result: :subscribed, user_ids: []}, post.community, actor)
+  defp notify({%Article{author: %{user_id: id}}, %{id: id}}, _event) do
+    notice_result(:pass)
   end
 
   defp notify({post, actor}, event) do
@@ -759,7 +743,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
              },
              actor
            ) do
-      request_subscription(%{delivery | result: :delivered}, post.community, actor)
+      {:ok, %{delivery | result: :delivered}}
     else
       {:error, %ErrorCat.Error{reason: :thread_not_visible}} ->
         notice_result(:terminated)

@@ -831,11 +831,6 @@ defmodule GroupherServer.CMS do
   @spec articles_effect(map()) :: {:ok, term()} | {:error, term()}
   defdelegate articles_effect(effect), to: GroupherServer.CMS.Articles.Effects, as: :run
 
-  @doc "Delivers one typed Comment effect for the Jobs boundary."
-  defdelegate comments_deliver_effect(type, payload),
-    to: GroupherServer.CMS.Comments.Effects,
-    as: :deliver
-
   @doc "Resolves the canonical ArticleBinding for an Article and Community reference."
   @spec resolve_article_binding(term(), term()) ::
           {:ok, GroupherServer.CMS.Model.ArticleBinding.t()} | {:error, term()}
@@ -1890,11 +1885,6 @@ defmodule GroupherServer.CMS do
   defdelegate tag_article(article, tag_id, actor, command_id),
     to: GroupherServer.CMS.Communities,
     as: :set_tag
-
-  @doc "Delegates GroupherServer.CMS.Communities.subscribe_default_ifnot/1 through the CMS Context boundary."
-  defdelegate communities_subscribe_default_ifnot(arg1),
-    to: GroupherServer.CMS.Communities,
-    as: :subscribe_default_ifnot
 
   @doc "Delegates GroupherServer.CMS.Communities.subscribe/3 through the CMS Context boundary."
   defdelegate subscribe_to_community(arg1, arg2, command_id),

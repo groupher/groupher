@@ -148,6 +148,61 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       assert exist_in?(changelog_comment_2, comments.entries)
     end
 
+    test "Changelog creation and replay leave subscriptions and projections intact",
+         ~m(user2 changelog community)a do
+      assert {:ok, _} = CMS.Communities.Subscriptions.Setup.subscribe(community, user2)
+
+      member =
+        Repo.get_by!(CMS.Model.CommunitySubscriber, community_id: community.id, user_id: user2.id)
+
+      {:ok, outsider} = db_insert(:user)
+
+      for actor <- [user2, outsider] do
+        command_id = Ecto.UUID.generate()
+        body = mock_comment()
+
+        for _ <- 1..2 do
+          assert {:ok, _} =
+                   CMS.Comments.create_comment(
+                     community,
+                     :changelog,
+                     article_inner_id(changelog, community),
+                     body,
+                     actor,
+                     command_id
+                   )
+        end
+
+        receipt =
+          Repo.get_by!(CMS.Model.CommandReceipt,
+            initiator_key: to_string(actor.id),
+            command_id: command_id
+          )
+
+        refute Repo.get_by(CMS.Outbox.Event,
+                 operation_ref: receipt.operation_ref,
+                 event: "comment.created"
+               )
+      end
+
+      assert Repo.get!(CMS.Model.CommunitySubscriber, member.id) == member
+
+      refute Repo.get_by(CMS.Model.CommunitySubscriber,
+               community_id: community.id,
+               user_id: outsider.id
+             )
+
+      site = Repo.get!(CMS.Model.Community, community.id)
+      assert site.subscribers_count == 1
+      assert site.meta.subscribed_user_ids == [user2.id]
+
+      assert Repo.get!(GroupherServer.Accounts.Model.User, user2.id).subscribed_communities_count ==
+               1
+
+      assert Repo.get!(GroupherServer.Accounts.Model.User, outsider.id).subscribed_communities_count ==
+               0
+    end
+
     test "comment should have default meta after create", ~m(user changelog community)a do
       {:ok, comment} =
         CMS.Comments.create_comment(
