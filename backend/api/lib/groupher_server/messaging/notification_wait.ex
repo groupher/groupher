@@ -18,7 +18,7 @@ defmodule GroupherServer.Messaging.NotificationWait do
         %{
           recipient_id: recipient,
           scope: {scope, ref},
-          occurrence: {:comment, id},
+          occurrence: occurrence,
           occurred_at: %DateTime{} = time,
           generation: generation,
           state: state,
@@ -26,21 +26,22 @@ defmodule GroupherServer.Messaging.NotificationWait do
           expires_at: %DateTime{} = expiry
         } = input
       )
-      when recipient in 1..@max_id and id in 1..@max_id and generation in 1..@max_id and
+      when recipient in 1..@max_id and generation in 1..@max_id and
              state in [:pending, :suspended] and
              ((scope == :shared and ref == 0) or (scope == :binding and ref in 1..@max_id)) do
     valid_due =
       (state == :suspended and is_nil(due)) or
         (state == :pending and is_struct(due, DateTime) and DateTime.compare(due, expiry) == :lt)
 
-    if valid_due and DateTime.compare(time, expiry) == :lt do
+    with true <- valid_due and DateTime.compare(time, expiry) == :lt,
+         {:ok, type, instance, target_type, target_ref} <- identity(occurrence, scope, input) do
       locked(recipient, fn now ->
         key = %{
           recipient_id: recipient,
           scope_type: to_string(scope),
           scope_ref: ref,
-          occurrence_type: "comment",
-          occurrence_ref: to_string(id)
+          occurrence_type: type,
+          occurrence_ref: instance
         }
 
         row = Map.merge(key, %{occurred_at: time, inserted_at: now, updated_at: now})
@@ -58,20 +59,36 @@ defmodule GroupherServer.Messaging.NotificationWait do
         cond do
           not is_nil(notice.withdrawn_at) -> {:ok, :withdrawn}
           DateTime.compare(notice.time, time) != :eq -> {:error, :identity_conflict}
-          true -> store_wait(notice.id, key, input, now)
+          true -> store_wait(notice.id, key, input, target_type, target_ref, now)
         end
       end)
     else
-      {:error, :invalid_wait}
+      _ -> {:error, :invalid_wait}
     end
   end
 
   def defer(_), do: {:error, :invalid_wait}
 
-  defp store_wait(id, key, input, now) do
+  defp identity({:comment, id}, _, _) when id in 1..@max_id do
+    {:ok, "comment", to_string(id), "comment", to_string(id)}
+  end
+
+  defp identity({type, id}, :binding, %{target_ref: target})
+       when type in [:publication, :edit] and is_binary(id) and is_binary(target) do
+    if Ecto.UUID.cast(id) == {:ok, id} and Ecto.UUID.cast(target) == {:ok, target} do
+      {:ok, to_string(type), id, "article", target}
+    end
+  end
+
+  defp identity(_, _, _), do: nil
+
+  defp store_wait(id, key, input, target_type, target_ref, now) do
     case lookup(id) do
       nil ->
-        if Repo.exists?(from(m in "message_members", where: m.notice_id == ^id), prefix: @prefix) do
+        if Repo.exists?(
+             from(m in "message_members", where: m.notice_id == ^id and m.active and m.visible),
+             prefix: @prefix
+           ) do
           {:ok, :already_presented}
         else
           attrs =
@@ -79,8 +96,8 @@ defmodule GroupherServer.Messaging.NotificationWait do
               notice_id: id,
               channel: "inbox",
               state: to_string(input.state),
-              target_type: "comment",
-              target_ref: key.occurrence_ref,
+              target_type: target_type,
+              target_ref: target_ref,
               generation: input.generation,
               due_at: input.due_at,
               expires_at: input.expires_at,
@@ -98,7 +115,7 @@ defmodule GroupherServer.Messaging.NotificationWait do
         {:ok, :isolated}
 
       existing ->
-        if existing.generation == input.generation and
+        if existing.generation == input.generation and existing.target_ref == target_ref and
              DateTime.compare(existing.expires_at, input.expires_at) == :eq do
           {:ok, existing.id}
         else
@@ -111,7 +128,13 @@ defmodule GroupherServer.Messaging.NotificationWait do
     Repo.one(
       from(w in "notice_waits",
         where: w.notice_id == ^id and w.channel == "inbox" and is_nil(w.reason_id),
-        select: %{id: w.id, generation: w.generation, state: w.state, expires_at: w.expires_at}
+        select: %{
+          id: w.id,
+          generation: w.generation,
+          target_ref: w.target_ref,
+          state: w.state,
+          expires_at: w.expires_at
+        }
       ),
       prefix: @prefix
     )
@@ -132,7 +155,9 @@ defmodule GroupherServer.Messaging.NotificationWait do
             recipient_id: w.recipient_id,
             scope_type: w.scope_type,
             scope_ref: w.scope_ref,
+            occurrence_type: n.occurrence_type,
             occurrence_ref: n.occurrence_ref,
+            target_ref: w.target_ref,
             occurred_at: n.occurred_at,
             withdrawn_at: n.withdrawn_at,
             generation: w.generation,
@@ -190,7 +215,7 @@ defmodule GroupherServer.Messaging.NotificationWait do
   defp resolve(work, {:ok, :suspended}, now), do: update_work(work, :suspended, nil, now)
   defp resolve(_, _, _), do: {:error, :unavailable}
 
-  defp matches?(work, %{
+  defp matches?(%{occurrence_type: "comment"} = work, %{
          recipient_id: recipient,
          scope: {scope, ref},
          source: {:comment, id, _, _, _},
@@ -200,6 +225,20 @@ defmodule GroupherServer.Messaging.NotificationWait do
     work.recipient_id == recipient and work.scope_type == to_string(scope) and
       work.scope_ref == ref and
       work.occurrence_ref == to_string(id) and DateTime.compare(time, work.occurred_at) == :eq
+  end
+
+  defp matches?(%{occurrence_type: occurrence} = work, %{
+         recipient_id: recipient,
+         scope: {:binding, ref},
+         source: {type, id, _},
+         target_ref: target,
+         occurred_at: %DateTime{} = time
+       })
+       when type in [:publication, :edit] do
+    occurrence == to_string(type) and work.recipient_id == recipient and
+      work.scope_type == "binding" and work.scope_ref == ref and
+      work.occurrence_ref == id and work.target_ref == target and
+      DateTime.compare(time, work.occurred_at) == :eq
   end
 
   defp matches?(_, _), do: false
