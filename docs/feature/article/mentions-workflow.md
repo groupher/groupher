@@ -16,6 +16,8 @@ end
 
 上例适用于来源已在同一事务内确认并持久化发生的情况。待审正文可以捕获引用；交付前重新核验原绑定、当前选版和公开权限。一级 Post 评论复用命令持有的审核证据，捕获结果随 `comment.post_created` 冻结，由投影入队 `mention.notify`。其余可通知来源直接登记 Outbox 意图，Ticket 不产生直接提及通知。实例通知暂沿用原邮箱，MG3 的统一消息事实另行联验。任何捕获失败交给外层回滚。
 
+[Effects](../../../backend/api/lib/groupher_server/cms/mentions/effects.ex)是 `mention.notify` 的唯一 owner；直接登记和评论投影共用其入队函数，worker 也通过它复核并交付。用[通知切换测试](../../../backend/api/test/groupher_server/cms/mentions_notification_cutover_test.exs)验证真实评论入口和 worker。
+
 [Workflow](../../../backend/api/lib/groupher_server/cms/mentions/workflow.ex)在事务内重新核对原绑定、选版和评论正文哈希。[Persist](../../../backend/api/lib/groupher_server/cms/mentions/persist.ex)按来源、目标、引用类型和必要范围同步差量。重复位置保留次数，移位延续实例，删除后重加生成新实例。解绑调用 retire_binding_in_transaction，永久删除调用 remove_in_transaction。撤销保留原发生凭据，期限未定时禁止自动清除。
 
 ## 双向读取
