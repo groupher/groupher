@@ -144,6 +144,52 @@ defmodule GroupherServer.Test.Messaging.NotificationTerminalTest do
     assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
   end
 
+  test "Mention 与回复共同展示时，订阅独立撤销不改变分类", %{event: event, owner: owner} do
+    mention = {:mention, Ecto.UUID.generate()}
+    full = evidence(event, %{@reply => @proof, mention => @proof, @sub => @proof})
+    assert {:ok, :mention} = NotificationStore.reconcile(full)
+    assert {:ok, [%{id: id}]} = NotificationStore.page(owner, 10, "mention")
+
+    assert {:ok, :withdrawn} =
+             NotificationStore.withdraw_subscription(
+               %{full | proof: :subscription_withdrawn},
+               "s1"
+             )
+
+    assert {:ok, [%{id: ^id, unread: true}]} = NotificationStore.page(owner, 10, "mention")
+    assert {:ok, []} = NotificationStore.page(owner, 10)
+    assert {"subscription", 3, true} in reasons(owner)
+    assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(owner)
+  end
+
+  test "回复转 Single 后原批次可重放，仍核对目标、操作者、代次和终局", %{event: event, owner: owner} do
+    assert {:ok, [:created, :replayed]} = NotificationStore.create_batch([event, event])
+    mention = {:mention, Ecto.UUID.generate()}
+    full = evidence(event, %{@reply => @proof, mention => @proof})
+    assert {:ok, :mention} = NotificationStore.reconcile(full)
+    assert {:ok, [%{id: id}]} = NotificationStore.page(owner, 10, "mention")
+    assert {:ok, [:replayed, :replayed]} = NotificationStore.create_batch([event, event])
+    assert {:ok, [%{id: ^id}]} = NotificationStore.page(owner, 10, "mention")
+    assert {:ok, []} = NotificationStore.page(owner, 10)
+
+    assert {:error, :identity_conflict} =
+             NotificationStore.create_batch([
+               %{event | source: {:comment, 1, :reply, 10, %{@reply => @proof}}}
+             ])
+
+    assert {:error, :identity_conflict} =
+             NotificationStore.create_batch([%{event | actor_id: event.actor_id + 1}])
+
+    assert {:error, :identity_conflict} =
+             NotificationStore.create_batch([
+               evidence(event, %{@reply => %{@proof | inbox: {4, 4}}})
+             ])
+
+    assert {:ok, :withdrawn} = NotificationStore.withdraw(%{event | proof: :withdrawn})
+    assert {:ok, [:withdrawn]} = NotificationStore.create_batch([event])
+    assert {:ok, []} = NotificationStore.page(owner, 10, "mention")
+  end
+
   defp evidence(event, reasons), do: %{event | source: {:comment, 1, :reply, 9, reasons}}
 
   defp reasons(owner) do

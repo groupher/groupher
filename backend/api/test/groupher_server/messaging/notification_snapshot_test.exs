@@ -12,6 +12,33 @@ defmodule GroupherServer.Test.Messaging.NotificationSnapshotTest do
   @prefix "messaging"
   @time ~U[2026-12-26 12:00:00.000000Z]
 
+  test "同一首发发生的业务时间跨批、同批及跨入口不可改写" do
+    {_, article, _, owner} = mock_article(:post)
+
+    intent =
+      Repo.get_by!(Event, resource_id: article.id, event: "article.first_published_notification")
+
+    source = %{proof: :confirmed, occurrence_ref: Ecto.UUID.generate(), occurred_at: @time}
+    assert {:ok, [fact]} = NotificationSnapshot.capture(intent, source.occurrence_ref, @time)
+    fact = Map.put(fact, :proof, :confirmed)
+    later = %{fact | occurred_at: DateTime.add(@time, 1)}
+    assert {:error, :identity_conflict} = NotificationStore.create_batch([fact, later])
+    assert {:ok, []} = NotificationStore.page(owner.id, 10)
+    assert {:ok, [:created]} = NotificationStore.create_batch([fact])
+    assert {:error, :identity_conflict} = NotificationStore.create_batch([later])
+
+    assert {:error, :identity_conflict} =
+             NotificationSnapshot.persist_publication(intent, %{
+               source
+               | occurred_at: later.occurred_at
+             })
+
+    assert {:ok, :captured} = NotificationSnapshot.persist_publication(intent, source)
+    assert {:ok, :replayed} = NotificationSnapshot.persist_publication(intent, source)
+    assert {:error, :identity_conflict} = NotificationStore.create_batch([later])
+    assert {:ok, [%{activity_at: @time}]} = NotificationStore.page(owner.id, 10)
+  end
+
   test "名单与原事实跨人、跨范围及错发生均被数据库拒绝" do
     {community, article, _, owner} = mock_article(:post)
     {:ok, other} = db_insert(:user)

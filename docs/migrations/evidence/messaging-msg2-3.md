@@ -11,6 +11,12 @@
 
 ## 复验
 
+### 重放与撤销补验
+
+原始回复从 Group 转为 Single 后，批次重放按原成员及其目标核对身份。原展示关联用于追溯，重放不能退回旧组。相同事实核对原操作者、范围、发生、目标和已确认代次。相同键但来源证据冲突时整批回滚。首发按原业务时间核对同批、跨批及快照入口。已撤销的订阅依据保留原代次和终局凭据，独立撤销不改变仍有其他依据的 Mention。先撤后到与同一事实的迟到确认不得重建已撤依据。
+
+反例见[互动终局](../../../backend/api/test/groupher_server/messaging/notification_terminal_test.exs)与[首发快照](../../../backend/api/test/groupher_server/messaging/notification_snapshot_test.exs)。本轮基线 9b750caaf，单独执行两文件共 14 项通过。预先复现时，完整提及与订阅独立撤销已通过，回复转 Single 后重放和首发时间改写两项失败。
+
 在 backend/api 运行以下命令。CMS 门面及相邻权限测试 7 项通过，1.5 秒。MSG2/3 及 MG0、MSG1 联合回归 64 项通过，3.6 秒。首次并发测试仅覆盖追加先于确认，补上确认先关闭旧组、追加另建新组的合法断言后复验通过。
 
 ```bash

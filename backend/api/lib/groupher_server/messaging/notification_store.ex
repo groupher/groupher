@@ -811,7 +811,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
           )
 
         existing = Repo.one!(query, prefix: @prefix)
-        verify_follow_time(existing, fact)
+        verify_occurred_at(existing, fact)
 
         if is_nil(existing.withdrawn_at) do
           verify_occurrence(Map.fetch!(load_existing([fact]), key(fact)), fact)
@@ -831,6 +831,8 @@ defmodule GroupherServer.Messaging.NotificationStore do
         if Enum.any?(same, &(signature(&1) != signature(first))) do
           Repo.rollback(:identity_conflict)
         end
+
+        Enum.each(same, &verify_occurred_at(first, &1))
 
         generations =
           Enum.reduce(same, %{}, fn fact, acc ->
@@ -936,6 +938,10 @@ defmodule GroupherServer.Messaging.NotificationStore do
         on: member.notice_id == n.id and member.active,
         left_join: message in "messages",
         on: message.id == member.message_id,
+        left_join: prior in "message_members",
+        on: prior.notice_id == n.id and prior.shape == "group" and message.shape == "single",
+        left_join: original in "messages",
+        on: original.id == prior.message_id,
         left_join: reason in "notice_reasons",
         on: reason.notice_id == n.id,
         select:
@@ -946,9 +952,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
              withdrawn_at: n.withdrawn_at,
              occurred_at: n.occurred_at,
              actor_id: member.actor_id,
-             group_type: message.group_type,
-             target_ref: message.target_ref,
-             target_type: message.target_type,
+             group_type: coalesce(message.group_type, original.group_type),
+             target_ref: coalesce(message.target_ref, original.target_ref),
+             target_type: coalesce(message.target_type, original.target_type),
              reason: {reason.type, reason.instance_ref},
              reason_id: reason.id,
              revoked_at: reason.revoked_at,
@@ -959,16 +965,17 @@ defmodule GroupherServer.Messaging.NotificationStore do
     Repo.all(query, prefix: @prefix) |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
-  defp verify_follow_time(row, %{occurrence_type: "follow"} = fact) do
+  defp verify_occurred_at(row, %{occurrence_type: type} = fact)
+       when type in ["follow", "publication", "comment"] do
     if DateTime.compare(row.occurred_at, fact.occurred_at) != :eq do
       Repo.rollback(:identity_conflict)
     end
   end
 
-  defp verify_follow_time(_, _), do: nil
+  defp verify_occurred_at(_, _), do: nil
 
   defp replay_status([%{withdrawn_at: time} = row | _], fact) when not is_nil(time) do
-    verify_follow_time(row, fact)
+    verify_occurred_at(row, fact)
     :withdrawn
   end
 
@@ -983,12 +990,15 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp replay_status([row | _] = rows, fact) do
-    verify_follow_time(row, fact)
+    verify_occurred_at(row, fact)
     actual = if row.group_type, do: Map.take(row, [:group_type, :target_type, :target_ref])
 
     if actual != fact.group or row.actor_id != fact.actor_id or
          Enum.map(
-           Enum.filter(rows, &(is_nil(&1.revoked_at) and elem(&1.reason, 0) != "subscription")),
+           Enum.filter(
+             rows,
+             &(is_nil(&1.revoked_at) and elem(&1.reason, 0) not in ["subscription", "mention"])
+           ),
            & &1.reason
          ) !=
            elem(signature(fact), 2) do
@@ -1019,7 +1029,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
     if ids != [] do
       Repo.update_all(
         from(r in "notice_reasons", where: r.id in ^ids and is_nil(r.revoked_at)),
-        [set: [revoked_at: now, updated_at: now]], prefix: @prefix)
+        [set: [revoked_at: now, updated_at: now]],
+        prefix: @prefix
+      )
     end
   end
 
