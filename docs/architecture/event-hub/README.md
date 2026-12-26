@@ -79,11 +79,13 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 恢复、保留与只读状态
 
-[恢复入口](../../../backend/api/lib/groupher_server/event_hub/recovery.ex)锁定目标，重验发起权限和失败代次，审计、重置与唤醒在同一事务中提交。操作 UUID 和工作类型、工作 ID、失败代次分别唯一。外部未知结果、永久拒绝和未到期等待维持原状态。
+[浏览器恢复入口](../../../backend/api/lib/groupher_server_web/event_hub_recovery.ex)只接受独立浏览器 Cookie、POST、JSON、合法 Origin 和 CSRF 证明。请求仅含 work_type、work_id、failure_generation、operation_ref、reason_code。会话与账号绑定由服务端核验，审计身份由当前用户派生。拒绝混合身份、委托、测试身份和自填操作人。入口未挂载生产路由。
+
+[恢复事务](../../../backend/api/lib/groupher_server/event_hub/recovery.ex)按来源、逐项工作、浏览器会话、全局权限、领域事实顺序锁定。先核对活跃会话、root 和独立授权，再在锁内核对登录未满十分钟、当前 root、授权清单、领域归属及失败代次。已有凭据也须复核。审计、重置与唤醒在同一事务中提交。操作 UUID 和工作类型、工作 ID、失败代次分别唯一。外部未知结果、永久拒绝和未到期等待维持原状态。
 
 [保留入口](../../../backend/api/lib/groupher_server/event_hub/retention.ex)只处理显式候选，每批最多 20 项。重查实际交接、工作状态、覆盖、历史依赖、审计和期限。独立重建须由领域证明目标与恢复依据完整，历史依赖保留至覆盖确认。默认 retention: :retain，只有发布时声明 :managed 的来源才可清理。清理事务同时写入退役凭据，保留事件 ID、类型、业务键 SHA-256 摘要和登记时间。首次插入后在同一事务检查退役凭据，命中立即回滚。即使装配改为 :retain 也执行检查。摘要仅用于稳定身份，低熵键仍可枚举，须按受限资料管理。
 
-[只读查询](../../../backend/api/lib/groupher_server/event_hub/query.ex)按工作单位提供有界状态，单来源检查使用实际交接证据核对覆盖。已退役返回 retired，缺证据返回 unknown。生产通过 :groupher_server 的 :event_hub_authority 装配受信模块，提供 authorize/3、recoverable/2、admit/3、retention/1、dependency/3。须核实角色及资源范围，拒绝无法证明的请求。当前只有测试 owner，缺失或装配不完整时拒绝管理操作与 :managed 新写入。CLI 支持 `mix event_hub.status --listener notices --failed`，无授权返回 unauthorized。详见[恢复与回档记录](../../migrations/evidence/event-hub-e4-recovery.md)。
+[只读查询](../../../backend/api/lib/groupher_server/event_hub/query.ex)按工作单位提供有界状态，单来源检查使用实际交接证据核对覆盖。已退役返回 retired，缺证据返回 unknown。[授权配置](../../../backend/api/lib/groupher_server/event_hub/authority.ex)以 :groupher_server 的 :event_hub_authority 指定受信模块，提供 recovery_scope/0、authorize/4、recoverable/2、admit/3、retention/1、dependency/3。:event_hub_recovery_grants 按恢复范围登记允许的用户 ID，:event_hub_management_grants 独立按 status、inspect、clean 登记。各节点按已签认范围部署，撤销须同步更新。缺失或不完整时拒绝管理操作，缺失 owner 时拒绝 :managed 新写入。CLI 无浏览器主体，返回 unauthorized。详见[恢复与回档记录](../../migrations/evidence/event-hub-e4-recovery.md)。
 
 ## 盘点与放行
 
