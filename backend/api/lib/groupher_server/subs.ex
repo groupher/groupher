@@ -1,0 +1,45 @@
+defmodule GroupherServer.Subs do
+  @moduledoc """
+  社区订阅的本人选项、规则生效边界和命令。现役关系仍由 CMS 持有。
+  新命令仅在隔离验收时启用。
+
+      调用方 -> Subs -> Commands / Query / Policy
+  """
+
+  alias GroupherServer.Subs
+
+  @doc "只在显式隔离测试中开启新命令。"
+  defdelegate enabled?(), to: Subs.Config
+
+  @doc "通过本人命令创建、暂停、恢复或取消社区选择。"
+  defdelegate update_community(community, actor, command_id, request),
+    to: Subs.Commands.UpdateCommunity,
+    as: :execute
+
+  @doc "在当前 Gate 下读取本人选择。"
+  defdelegate current_community(community, actor), to: Subs.Query, as: :current_for_actor
+
+  @doc "社区创建命令在同一事务内建立域。"
+  def initialize_community_in_transaction(ref, post_enabled) do
+    if enabled?() do
+      Subs.Persist.initialize(ref, post_enabled)
+    else
+      {:ok, :inactive}
+    end
+  end
+
+  @doc "仪表盘变更命令在持有域锁时设置模块状态。"
+  def update_post_module_in_transaction(ref, update) do
+    if enabled?() do
+      Subs.Persist.change_module(ref, update)
+    else
+      {:error, :subs_disabled}
+    end
+  end
+
+  @doc "只比较原范围中的生效边界，来源权限由权威方另行校验。"
+  defdelegate eligible?(current, fact), to: Subs.Policy
+
+  @doc "在来源事务中按稳定 ref 核验完整域集合。"
+  defdelegate boundaries_in_transaction(refs), to: Subs.Query, as: :boundaries
+end

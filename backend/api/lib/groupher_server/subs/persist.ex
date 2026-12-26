@@ -1,0 +1,201 @@
+defmodule GroupherServer.Subs.Persist do
+  @moduledoc """
+  规则域与本人选项的唯一写入方。写入只在已准入命令的 change 阶段执行。
+
+      命令变更 -> 域锁 -> 本人区间 -> 原子提交
+  """
+
+  import Ecto.Query
+
+  alias GroupherServer.{CommandPipeline, Repo, Subs}
+  alias CommandPipeline.StageContext
+  alias Subs.Query
+  alias Subs.Model.{Condition, ConditionChannel, RuleDomain, Subscription}
+
+  @doc "在首次社区创建时登记域，禁止补建历史范围。"
+  def initialize(ref, enabled) do
+    with {:ok, :pass} <- command_stage() do
+      Repo.insert(%RuleDomain{
+        community_ref: ref,
+        post_enabled_from_boundary: if(enabled, do: 0)
+      })
+    end
+  end
+
+  @doc "锁定域并执行模块变更。开关变化不逐人改写。"
+  def change_module(ref, update) do
+    with {:ok, domain} <- lock_domain(ref),
+         {:ok, result, enabled} <- update.(),
+         {:ok, _} <- update_module(domain, enabled) do
+      {:ok, result}
+    end
+  end
+
+  @doc "锁后重读本人修订，原子保存关系、条件、渠道与域边界。"
+  def change(ref, user_id, params) do
+    with {:ok, domain} <- lock_domain(ref),
+         {:ok, current} <- Query.current(ref, user_id),
+         {:ok, :pass} <- check_revision(current, params),
+         boundary = domain.boundary + 1,
+         {:ok, identity} <- change_selection(domain, user_id, current, params.action, boundary),
+         {:ok, _} <- Repo.update(Ecto.Changeset.change(domain, boundary: boundary)) do
+      {:ok, Map.put(identity, :boundary, boundary)}
+    end
+  end
+
+  defp command_stage do
+    if Repo.in_transaction?() and StageContext.current() == :change do
+      {:ok, :pass}
+    else
+      {:error, :subscription_command_required}
+    end
+  end
+
+  defp lock_domain(ref) do
+    with {:ok, :pass} <- command_stage() do
+      query =
+        from(d in RuleDomain,
+          where: d.community_ref == ^ref and is_nil(d.retired_at),
+          lock: "FOR UPDATE"
+        )
+
+      case Repo.one(query) do
+        nil -> {:error, :rule_domain_unverified}
+        domain -> {:ok, domain}
+      end
+    end
+  end
+
+  defp update_module(domain, enabled) do
+    case {domain.post_enabled_from_boundary, enabled} do
+      {nil, true} ->
+        next = domain.boundary + 1
+
+        Repo.update(
+          Ecto.Changeset.change(domain,
+            boundary: next,
+            post_generation: domain.post_generation + 1,
+            post_enabled_from_boundary: next
+          )
+        )
+
+      {start, false} when is_integer(start) ->
+        Repo.update(
+          Ecto.Changeset.change(domain,
+            boundary: domain.boundary + 1,
+            post_enabled_from_boundary: nil
+          )
+        )
+
+      _ ->
+        {:ok, domain}
+    end
+  end
+
+  defp check_revision(nil, %{action: :select, subscription_id: 0, revision: 0}), do: {:ok, :pass}
+
+  defp check_revision(%{subscription_id: id, revision: revision}, %{
+         subscription_id: id,
+         revision: revision,
+         action: action
+       })
+       when action != :select do
+    {:ok, :pass}
+  end
+
+  defp check_revision(_, _), do: {:error, :stale_subscription}
+
+  defp change_selection(%{post_enabled_from_boundary: nil}, _, _, action, _)
+       when action in [:select, :resume] do
+    {:error, :post_disabled}
+  end
+
+  defp change_selection(domain, user_id, nil, :select, boundary) do
+    with {:ok, subscription} <-
+           Repo.insert(%Subscription{
+             community_ref: domain.community_ref,
+             user_id: user_id,
+             revision: 1,
+             started_at_boundary: boundary
+           }),
+         {:ok, condition} <-
+           Repo.insert(%Condition{
+             subscription_id: subscription.id,
+             community_ref: domain.community_ref,
+             option_type: :post_publication,
+             started_at_boundary: boundary,
+             active_period: 1,
+             active_from_boundary: boundary
+           }),
+         {:ok, _} <-
+           Repo.insert(%ConditionChannel{
+             condition_id: condition.id,
+             channel_type: :inbox,
+             generation: 1,
+             enabled_from_boundary: boundary
+           }) do
+      {:ok, %{subscription_id: subscription.id, revision: subscription.revision}}
+    end
+  end
+
+  defp change_selection(_domain, _user_id, current, action, boundary) do
+    with {:ok, attrs} <- interval(current, action, boundary),
+         {:ok, _} <- update_condition(current, attrs),
+         {:ok, _} <- update_channel(current, action),
+         {:ok, _} <- advance_subscription(current, action, boundary) do
+      {:ok, %{subscription_id: current.subscription_id, revision: current.revision + 1}}
+    end
+  end
+
+  defp interval(%{condition_start: start}, :pause, _) when is_integer(start) do
+    {:ok, [paused: true, active_from_boundary: nil]}
+  end
+
+  defp interval(%{condition_start: nil, active_period: period}, :resume, boundary) do
+    {:ok, [paused: false, active_period: period + 1, active_from_boundary: boundary]}
+  end
+
+  defp interval(_, :cancel, boundary) do
+    {:ok, [ended_at_boundary: boundary, active_from_boundary: nil]}
+  end
+
+  defp interval(_, _, _), do: {:error, :invalid_interval_change}
+
+  defp update_condition(current, attrs) do
+    query =
+      from(c in Condition, where: c.id == ^current.condition_id and is_nil(c.ended_at_boundary))
+
+    update_one(query, attrs)
+  end
+
+  defp update_channel(current, :cancel) do
+    query =
+      from(c in ConditionChannel,
+        where: c.condition_id == ^current.condition_id and c.channel_type == :inbox
+      )
+
+    update_one(query, enabled_from_boundary: nil)
+  end
+
+  defp update_channel(_, _), do: {:ok, :unchanged}
+
+  defp advance_subscription(current, action, boundary) do
+    query =
+      from(s in Subscription,
+        where:
+          s.id == ^current.subscription_id and s.revision == ^current.revision and
+            is_nil(s.cancelled_at_boundary)
+      )
+
+    attrs = [revision: current.revision + 1]
+    attrs = if action == :cancel, do: [cancelled_at_boundary: boundary] ++ attrs, else: attrs
+    update_one(query, attrs)
+  end
+
+  defp update_one(query, attrs) do
+    case Repo.update_all(query, set: attrs) do
+      {1, _} -> {:ok, :updated}
+      _ -> {:error, :stale_subscription}
+    end
+  end
+end

@@ -411,6 +411,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "在本人订阅命令内锁定社区并核验当前读权限。"
+  defdelegate authorize_community_subscription_in_transaction(actor, community),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :authorize
+
+  @doc "在本人订阅命令中同步社区人数。"
+  defdelegate project_community_subscribers_in_transaction(community, count),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :project_count
+
   @doc "检查由调用方事务持有的社区工作流准入。"
   defdelegate authorize_community_workflow_in_transaction(actor, action, community),
     to: GroupherServer.CMS.Gate,
