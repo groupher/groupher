@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Communities.Query do
   import Ecto.Query
   import Helper.Utils, only: [done: 1]
 
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo, Subs}
 
   alias CMS.Gate.Context.Scope.Community, as: CommunityContext
   alias CMS.QueryBuilder
@@ -98,26 +98,27 @@ defmodule GroupherServer.CMS.Communities.Query do
              query_fingerprint:
                :erlang.term_to_binary(Map.put(filter, :sort, sort)) |> Base.encode64()
            ) do
-      entries =
-        Enum.map(page.entries, fn community ->
-          case viewer do
-            %User{meta: meta} when not is_nil(meta) ->
-              %{
-                community
-                | viewer_has_subscribed: community.id in meta.subscribed_communities_ids
-              }
-
-            _ ->
-              community
-          end
-        end)
-
-      {:ok, %{page | entries: entries}}
+      with {:ok, entries} <- viewer_entries(page.entries, viewer) do
+        {:ok, %{page | entries: entries}}
+      end
     else
       {:error, _reason} = error -> error
       false -> {:error, Pagi.unsupported_sort()}
     end
   end
+
+  defp viewer_entries(entries, %User{id: id, meta: meta}) do
+    if Subs.enabled?() do
+      with {:ok, refs} <- Subs.community_memberships(Enum.map(entries, & &1.ref), id) do
+        {:ok, Enum.map(entries, &%{&1 | viewer_has_subscribed: MapSet.member?(refs, &1.ref)})}
+      end
+    else
+      ids = Map.get(meta || %{}, :subscribed_communities_ids, [])
+      {:ok, Enum.map(entries, &%{&1 | viewer_has_subscribed: &1.id in ids})}
+    end
+  end
+
+  defp viewer_entries(entries, _), do: {:ok, entries}
 
   defp order_by_views(:most_views) do
     %Order{

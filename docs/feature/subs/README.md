@@ -37,3 +37,15 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 ## 接入顺序
 
 先完成主动关系与社区选项，再接具体资源、话题匹配和渠道。资源订阅不依赖全文检索。话题以重构后的 Search 为设计前提，调用前需落实匹配和版本就绪合同。EventHub 的执行框架、数据库恢复与切换规则见[执行合同](../../architecture/roadmap/event-hub-execution.md)，不在 Subs 内另建队列。
+
+## S2.3 隔离社区选择与本人管理
+
+[社区选择框](../../../frontend/core/unit/CommunitySubscription/index.tsx)接入社区默认、侧栏和封面布局。公开社区详情只提供环境能力位 `subscriptionChoicesEnabled`。默认关闭，未登录或能力关闭时不请求个人选择。仅在显式隔离测试中使用 [GraphQL 操作](../../../frontend/core/schemas/pages/community.ts) 和 [私有查询键](../../../frontend/core/query/communitySubscription.ts)。按账号与社区隔离选择、重试身份和列表。切换账号时卸载原对话框，退出登录清除个人缓存。确认操作后重新读取当前选择和人数。
+
+`communitySubscriptionChoice` 核验本人及可读社区，缺少可用域时返回空。只开放公开 Post 首发站内通知。模块关闭后保留已有选项，可暂停或取消，禁止首次选择和恢复。`updateCommunitySubscription` 只接受社区、命令 ID、动作、关系 ID 和预期修订。重放读回原回执和当前选择。`pagedOwnCommunitySubscriptions` 仅返回本人仍有权访问的关系，`pagedCommunitySubscribers` 仅返回社区成员。暂停保留关系和人数，取消解除关系。隔离环境的社区详情与列表按当前关系计算本人状态，批量查询每页一次。
+
+现役 CMS 入口和账户资料仍由原关系提供。隔离验收禁止旧写入口，已有旧关系的社区不能转成新授权。资料统计、历史关系处置、正式生产启用和跨渠道消息联验仍须单独验收。
+
+[原生命令及 GraphQL 回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/subs_community_commands_test.exs)覆盖本人命令重放、跨账号拒绝、模块关闭与双向分页。隔离库种子 24，首发联合、订阅、绑定实例、消息归因及直接偏好共 94 项通过，21.2 秒。本人关系按一或两个社区查询均执行一次 SELECT。两条记录、页长 20 时，本人和订阅者 GraphQL 分页分别执行 3 和 12 条 SQL，耗时 5.233 和 11.587 ms。仅记录小样本调用，未执行压力测试。
+
+[前端组件用例](../../../frontend/core/unit/CommunitySubscription/index.test.tsx)用受控 GraphQL 响应覆盖环境关闭、账号切换和退出、重试身份、暂停恢复、取消和分页。真实浏览器登录与退出仍待联验。
