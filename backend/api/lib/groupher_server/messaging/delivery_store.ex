@@ -29,6 +29,16 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   @doc "以原 Notice 和范围分配或重排。重复修订拒绝，不能覆盖冻结归属。"
   def plan(notice_id, scope, revision, route, due) do
     transaction(fn ->
+      recipient =
+        Repo.one!(
+          from(n in "notice_facts",
+            prefix: "messaging",
+            where: n.id == ^notice_id,
+            select: n.recipient_id,
+            lock: "FOR NO KEY UPDATE"
+          )
+        )
+
       row =
         timestamps(%{
           notice_id: notice_id,
@@ -44,15 +54,6 @@ defmodule GroupherServer.Messaging.DeliveryStore do
              conflict_target: [:notice_id, :channel, :delivery_scope]
            ) do
         {1, [%{id: id}]} ->
-          recipient =
-            Repo.one!(
-              from(n in "notice_facts",
-                prefix: "messaging",
-                where: n.id == ^notice_id,
-                select: n.recipient_id
-              )
-            )
-
           save_plan(%DeliverySchedule{}, id, recipient, revision, route, due)
 
         {0, []} ->
@@ -67,7 +68,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
               )
             )
 
-          schedule = lock_items([id])
+          schedule = lock_items([id], [notice_id])
           item = Map.get(schedule.items, id) || Repo.rollback(:missing_schedule)
 
           schedule =
@@ -463,7 +464,31 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     end)
   end
 
+  # 尝试（如有）先锁，事实按自身 ID 去重排序，最后才是投递与排期。
+  # 同一事实可以跨多个投递范围，不能依赖 Delivery ID 的次序锁事实。
   defp lock_items(ids) do
+    notices =
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        where: d.id in ^ids,
+        select: d.notice_id
+      )
+
+    locked =
+      Repo.all(
+        from(n in "notice_facts",
+          prefix: "messaging",
+          where: n.id in subquery(notices),
+          order_by: n.id,
+          select: n.id,
+          lock: "FOR NO KEY UPDATE"
+        )
+      )
+
+    lock_items(ids, locked)
+  end
+
+  defp lock_items(ids, locked) do
     query =
       from(d in "notice_deliveries",
         prefix: "messaging",
@@ -473,9 +498,9 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         on: e.delivery_id == d.id,
         left_join: a in "email_attempts",
         on: a.id == e.attempt_id,
-        where: d.id in ^ids,
+        where: d.id in ^ids and d.notice_id in ^locked,
         order_by: d.id,
-        lock: fragment("FOR UPDATE OF ?, ?, ?", d, e, n),
+        lock: fragment("FOR UPDATE OF ?, ?", d, e),
         select:
           {d.id, d.generation, n.recipient_id, e.address_revision, e.disclosure, e.slot, e.owner,
            e.eligibility, a.account, a.request_key, a.generation, d.state, e.updated_at,

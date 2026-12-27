@@ -408,6 +408,81 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert message == attempt.message
   end
 
+  test "同一事实的多个范围只锁一次，反序双连接都能冻结并独立对账", ctx do
+    a = fact(ctx)
+    b = fact(ctx)
+
+    [a1, b1, b2, a2] =
+      for {notice, scope} <- [{a, "one"}, {b, "one"}, {b, "two"}, {a, "two"}] do
+        {:ok, id} = run(fn -> Store.plan(notice, scope, 1, ctx.route, %{daily: 10}) end)
+        id
+      end
+
+    assert a1 < b1 and b1 < b2 and b2 < a2
+    {:ok, first} = run(fn -> Store.claim([a1, b1], "worker", 10, true) end)
+    {:ok, second} = run(fn -> Store.claim([b2, a2], "worker", 10, true) end)
+    parent = self()
+
+    locked = fn ->
+      send(parent, {:locked, backend_pid()})
+
+      receive do
+        :resume -> :released
+      after
+        5_000 -> flunk("fixture barrier expired")
+      end
+    end
+
+    holder = Task.async(fn -> run(fn -> freeze(ctx, first, 10, locked) end) end)
+    assert_receive {:locked, holding}, 5_000
+
+    waiter =
+      Task.async(fn ->
+        run(fn ->
+          send(parent, {:waiting, backend_pid()})
+          freeze(ctx, second)
+        end)
+      end)
+
+    assert_receive {:waiting, waiting}, 5_000
+    assert waiting != holding
+
+    try do
+      run(fn -> await_blocked(waiting, holding, System.monotonic_time(:millisecond) + 2_000) end)
+    after
+      send(holder.pid, :resume)
+    end
+
+    [{:ok, %{attempt: left}}, {:ok, %{attempt: right}}] =
+      Task.await_many([holder, waiter], 10_000)
+
+    assert left.items == [a1, b1]
+    assert right.items == [b2, a2]
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Store.observe({left.identity, {:accepted, "ok"}}) end)
+
+    assert {:ok, %{state: :unknown}} = run(fn -> Store.observe({right.identity, :not_found}) end)
+    assert [{"unknown", 1, _}, {"unknown", 1, _}] = delivery_state(right.items)
+  end
+
+  test "一条事实对应两个范围时，按事实与投递分别加锁", ctx do
+    notice = fact(ctx)
+
+    ids =
+      for scope <- ["one", "two"] do
+        {:ok, id} = run(fn -> Store.plan(notice, scope, 1, ctx.route, %{daily: 10}) end)
+        id
+      end
+
+    {:ok, claim} = run(fn -> Store.claim(ids, "worker", 10, true) end)
+    {:ok, %{attempt: attempt}} = run(fn -> freeze(ctx, claim) end)
+    assert attempt.items == ids
+
+    assert {:ok, %{state: :confirmed, items: ^ids}} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "ok"}}) end)
+  end
+
   test "持久化字段未知时拒绝领取和对账，保留原冻结归属", ctx do
     attempt = package(ctx, 1)
     [id] = attempt.items
@@ -434,6 +509,28 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
     assert [{"unknown", 1, _}] = delivery_state([id])
     assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  defp backend_pid do
+    Repo.one!(
+      from(a in "pg_stat_activity", where: a.pid == fragment("pg_backend_pid()"), select: a.pid)
+    )
+  end
+
+  defp await_blocked(waiting, holding, deadline) do
+    blockers =
+      Repo.one!(
+        from(a in "pg_stat_activity",
+          where: a.pid == ^waiting,
+          select: fragment("pg_blocking_pids(?)", a.pid)
+        )
+      )
+
+    unless holding in blockers do
+      assert System.monotonic_time(:millisecond) < deadline
+      Process.sleep(10)
+      await_blocked(waiting, holding, deadline)
+    end
   end
 
   defp fact_id(id) do
@@ -470,7 +567,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     attempt
   end
 
-  defp freeze(ctx, claim, now \\ 10) do
+  defp freeze(ctx, claim, now \\ 10, on_lock \\ fn -> :ready end) do
     identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
 
     proofs =
@@ -479,6 +576,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
       end)
 
     Store.freeze(claim, identity, "request", fn ->
+      on_lock.()
+
       %{
         channel_enabled: true,
         now: now,

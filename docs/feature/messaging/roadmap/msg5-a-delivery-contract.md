@@ -108,7 +108,7 @@ mix run --no-start -e '
 mix test test/groupher_server/messaging/delivery_store_test.exs
 ```
 
-[DeliveryStore](../../../../backend/api/lib/groupher_server/messaging/delivery_store.ex) 使用 [12400 迁移](../../../../backend/api/priv/repo/migrations/20261226012400_create_email_attempts.exs) 扩展现有 `notice_deliveries`。按 Notice、Email 和投递范围分配 ID，收件人取自 `notice_facts`。重排推进原代次，清除旧领取。排期扩展存 UTC 到期点，冻结事务按 ID 顺序锁定整包，写入尝试、逐项归属及原权威的 unknown 状态。确认同步 accepted，封键释放同步 cancelled，旧尝试保留，重新排期必须提高修订。
+[DeliveryStore](../../../../backend/api/lib/groupher_server/messaging/delivery_store.ex) 使用 [12400 迁移](../../../../backend/api/priv/repo/migrations/20261226012400_create_email_attempts.exs) 扩展现有 `notice_deliveries`。按 Notice、Email 和投递范围分配 ID，收件人取自 `notice_facts`。重排推进原代次，清除旧领取。排期扩展存 UTC 到期点，冻结事务按事实和投递各自的 ID 顺序锁定整包，写入尝试、逐项归属及原权威的 unknown 状态。确认同步 accepted，封键释放同步 cancelled，旧尝试保留，重新排期必须提高修订。
 
 `invoke/3` 单独提交首次领取，再锁定整包重新读取当前证据并比较候选请求。只允许同步内存替身，禁止网络调用。退出或失联后只能按原身份对账。实际资格、请求引用及时间由测试夹具提供。回退先锁表，存在任何投递身份或尝试时拒绝。
 
@@ -124,9 +124,9 @@ mix test test/groupher_server/messaging/delivery_store_test.exs
 
 ### 地址与资格复核
 
-冻结前及首次调用两次复核均核对实际路由版本、披露类型与原事实撤销状态。按投递 ID 顺序锁定投递、排期和 Notice 事实。冻结前换址要求重排原项目，冻结后任一项的地址、披露或资格中断时整包只对账。全局关闭仅限制当前调用，重开仍要通过原键、原请求及连续资格复核。地址版本和连续资格由夹具提供，撤销状态读自 `notice_facts`。测试只使用同步内存替身。
+冻结前及首次调用两次复核均核对实际路由版本、披露类型与原事实撤销状态。同一 Notice 可以对应多个投递范围。事务先按 Notice ID 去重、升序锁定事实，再按 Delivery ID 升序锁定投递与排期。已有尝试的调用和对账先锁原尝试。首次登记和重排先锁原事实。冻结前换址要求重排原项目，冻结后任一项的地址、披露或资格中断时整包只对账。全局关闭仅限制当前调用，重开仍要通过原键、原请求及连续资格复核。地址版本和连续资格由夹具提供，撤销状态读自 `notice_facts`。测试只使用同步内存替身。
 
-在 10、50、100 项包各复测一次，补扫、领取、冻结、调用、确认、终局重放分别为 1、2、5、7、5、3 条 SQL。实际执行先按原键锁尝试，再按投递 ID 升序锁三张关联表。
+在 10、50、100 项包各复测一次，补扫、领取、冻结、调用、确认、终局重放分别为 1、3、6、9、6、4 条 SQL。双连接以相反的投递顺序冻结同一组事实的不同范围，核对 PostgreSQL 阻塞关系后放行，分别确认归属和对账结果。
 
 ## 正式接入缺口
 
