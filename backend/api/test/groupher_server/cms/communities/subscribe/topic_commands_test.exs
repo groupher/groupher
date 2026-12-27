@@ -751,6 +751,17 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
     assert {:ok, %{^second_ref => %{access: :public, eligibility: :pending}}} =
              read.(f.actor.id, [second])
 
+    second_event =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: second_ref
+      )
+
+    assert {:ok, :pending} =
+             EventHub.transact(fn ->
+               Subs.verify_topic_in_transaction(Subs.TopicEvents.registry!(), second_event.id)
+             end)
+
     stored =
       Repo.get_by!(EventHub.Model.Event,
         type: "subs_post_topic_matched",

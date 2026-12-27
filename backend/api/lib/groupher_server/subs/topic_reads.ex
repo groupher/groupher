@@ -8,7 +8,6 @@ defmodule GroupherServer.Subs.TopicReads do
   import Ecto.Query
 
   alias GroupherServer.{CMS, EventHub, Repo, Subs}
-  alias CMS.Model.{ArticleEvent, PostPublication}
   alias EventHub.Model.Event
   alias Subs.Model.{Condition, ConditionChannel, Match, RuleDomain, Subscription}
 
@@ -53,13 +52,6 @@ defmodule GroupherServer.Subs.TopicReads do
   defp uuid?(ref), do: is_binary(ref) and Ecto.UUID.cast(ref) == {:ok, ref}
 
   defp read_rows(recipient, refs) do
-    later_publishes =
-      from(e in ArticleEvent,
-        where:
-          e.article_id == parent_as(:origin_selection).article_id and e.type == :publish and
-            e.sequence > parent_as(:origin_selection).sequence
-      )
-
     Repo.all(
       from(m in Match,
         join: s in Subscription,
@@ -83,15 +75,8 @@ defmodule GroupherServer.Subs.TopicReads do
             topic.suboperation_ref == type(m.match_ref, :string),
         join: p1 in Event,
         on: p1.id == m.source_event_id and p1.type == "post_first_visible" and p1.payload_version == 1,
-        join: publication in PostPublication,
-        on: publication.occurrence_ref == m.occurrence_ref,
-        join: selection in ArticleEvent,
-        as: :origin_selection,
-        on:
-          selection.article_id == publication.target_ref and selection.type == :publish and
-            selection.operation_ref == publication.selection_operation_ref and
-            selection.after_snapshot_id == publication.selection_ref and
-            selection.source_community_id == publication.community_id,
+        join: history in subquery(Subs.TopicMatches.selection_history_query()),
+        on: history.occurrence_ref == m.occurrence_ref,
         where:
           m.match_ref in ^refs and m.recipient_id == ^recipient and
             m.authorization_type == :public_post_topic and m.condition_option_type == :post_topic,
@@ -108,7 +93,7 @@ defmodule GroupherServer.Subs.TopicReads do
              paused: c.paused,
              condition_start: c.active_from_boundary,
              boundary: d.boundary,
-             republished: exists(subquery(later_publishes)),
+             republished: history.republished,
              semantics: c.topic_semantics
            }}
       )
