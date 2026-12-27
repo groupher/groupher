@@ -80,6 +80,17 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
 
   @doc "按最老未完成目标领取有限份额，捕获消费代次。"
   def claim(consumer, limit \\ 25) when is_integer(limit) and limit > 0 and limit <= 25 do
+    claim_query(consumer, limit, nil)
+  end
+
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc "只领取指定文章的本次搜索发布进度，保留原可用时间与领取代次保护。"
+    def claim_search_target(target_ref) when is_binary(target_ref) do
+      claim_query("search", 1, target_ref)
+    end
+  end
+
+  defp claim_query(consumer, limit, target) do
     now = DateTime.utc_now(:second)
     expires = DateTime.add(now, @lease_seconds, :second)
 
@@ -93,6 +104,15 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
         limit: ^limit,
         lock: "FOR UPDATE SKIP LOCKED"
       )
+
+    selected =
+      if target do
+        from(t in selected,
+          where: t.target_type == "article" and t.target_ref == ^target and t.type == "upvote"
+        )
+      else
+        selected
+      end
 
     query =
       from(t in ConsumerProgress, join: s in "selected_claims", on: t.id == s.id, select: t)

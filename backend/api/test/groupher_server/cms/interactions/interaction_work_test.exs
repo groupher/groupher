@@ -2,16 +2,29 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Performance, Repo}
+  alias GroupherServer.{CMS, EventHub, Performance, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Outbox.{InteractionDispatcher, InteractionQueue, InteractionWork}
   alias Performance.SqlCapture
 
   setup do
+    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:interaction])
+    EventHub.install_registry!()
+    :ok
+  end
+
+  setup do
     {_, article, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
-    assert {:ok, 2} = InteractionDispatcher.dispatch_isolated()
+    assert {:ok, 2} = InteractionDispatcher.dispatch()
     %{article: article, actor: actor}
   end
 

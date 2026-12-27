@@ -4425,3 +4425,33 @@ button.service-status-label:active {
   flex-wrap: wrap;
   font-size: 12px;
 }
+
+.scenario-links,
+.scenario-history nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.scenario-history {
+  overflow-wrap: anywhere;
+}
+
+.scenario-history nav,
+.scenario-history details {
+  margin-block: 20px;
+}
+
+.scenario-history select {
+  max-width: 80%;
+}
+
+.scenario-history summary,
+.scenario-history button {
+  cursor: pointer;
+}
+
+.scenario-history button[aria-pressed='true'] {
+  font-weight: bold;
+  text-decoration: underline;
+}

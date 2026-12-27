@@ -5,12 +5,25 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, EventHub, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Outbox.{InteractionDispatcher, InteractionQueue}
 
   @moduletag skip: System.get_env("TEST_REF_ISOLATED") != "1"
   @moduletag timeout: 60_000
+
+  setup do
+    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:interaction])
+    EventHub.install_registry!()
+    :ok
+  end
 
   test "两席独立连接池运行交接，归还原调用方连接上下文" do
     config = Repo.config()
@@ -37,7 +50,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
 
       try do
         assert Repo.get_dynamic_repo() == GroupherServer.InteractionRepo
-        assert {:ok, 2} = InteractionDispatcher.dispatch_isolated()
+        assert {:ok, 2} = InteractionDispatcher.dispatch()
         verify(article, 2)
       after
         Repo.put_dynamic_repo(previous)
@@ -57,7 +70,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
         for _ <- 1..2 do
           connection(fn ->
             receive do
-              :start -> InteractionDispatcher.dispatch_isolated()
+              :start -> InteractionDispatcher.dispatch()
             end
           end)
         end
@@ -71,7 +84,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
         end)
 
       assert Enum.sum(counts) == 10
-      assert {:ok, 0} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, 0} = InteractionDispatcher.dispatch()
       verify(article, 10)
     end)
   end
@@ -100,12 +113,12 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
 
       assert_receive :written, 5000
       changes(second, other, 1)
-      assert {:ok, 1} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, 1} = InteractionDispatcher.dispatch()
       assert %{wakeup_pending: false} = Repo.get_by!(InteractionEvent, article_ref: second.id)
       refute Repo.get_by(InteractionEvent, article_ref: first.id)
       send(task.pid, :commit)
       assert {:ok, :committed} = Task.await(task)
-      assert {:ok, 1} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, 1} = InteractionDispatcher.dispatch()
 
       for source <- [first, second] do
         assert %{wakeup_pending: false} = Repo.get_by!(InteractionEvent, article_ref: source.id)
@@ -145,7 +158,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
         end)
 
       assert_receive {:locked, id}, 5000
-      assert {:ok, 1} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, 1} = InteractionDispatcher.dispatch()
       assert %{wakeup_pending: true} = Repo.get!(InteractionEvent, id)
 
       assert %{wakeup_pending: false} =
@@ -153,7 +166,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
 
       send(task.pid, :release)
       assert {:ok, :released} = Task.await(task)
-      assert {:ok, 1} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, 1} = InteractionDispatcher.dispatch()
       verify(article, 2)
       assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
       assert %{upvotes_count: 0} = CMS.Interactions.public_state(article)
@@ -168,7 +181,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
       cleanup(cold_site)
       changes(hot, actor, 10)
       changes(cold, other, 1)
-      assert {:ok, 11} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, 11} = InteractionDispatcher.dispatch()
       refs = [hot.id, cold.id]
       role = "e7_" <> Ecto.UUID.generate()
 
