@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Interactions.InboxOrigin do
   @moduledoc """
-  只在隔离装配中保存有效互动的原收件人和原逻辑范围。
+  在受控通知装配中保存有效互动的原收件人和原逻辑范围。
   移除按原发生验证，禁止以撤销请求的当前社区重建原范围。
 
       Fact -> InteractionEvent -> 原范围证明 -> 站内通知
@@ -11,12 +11,47 @@ defmodule GroupherServer.CMS.Interactions.InboxOrigin do
   alias Accounts.Model.User
   alias CMS.Interactions.Model.{InteractionEvent, NoticeOrigin}
   alias CMS.Model.BindingInstance
+  alias CMS.Outbox.InteractionProtocol
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
+  @release_build Application.compile_env(:groupher_server, :env) == :prod
 
-  @doc "是否启用隔离互动通知合同。"
-  def enabled? do
-    @test_build and Application.get_env(:groupher_server, :interaction_inbox_joint, false)
+  @doc "区分正式受控装配、测试夹具和旧通知路径。"
+  if @release_build do
+    def mode, do: {:ok, :legacy}
+  else
+    def mode do
+      if Application.get_env(:groupher_server, :interaction_inbox_live, false) == true do
+        with {:ok, _} <- InteractionProtocol.registry(), do: {:ok, :live}
+      else
+        fixture_mode()
+      end
+    end
+
+    defp fixture_mode do
+      if @test_build and Application.get_env(:groupher_server, :interaction_inbox_joint, false) do
+        {:ok, :isolated}
+      else
+        {:ok, :legacy}
+      end
+    end
+  end
+
+  @doc "是否启用以原事实交接的互动通知合同。"
+  def enabled?, do: mode() in [{:ok, :live}, {:ok, :isolated}]
+
+  @doc "新事件走唯一拥有该通知的路径。错误装配使原事务回滚。"
+  def capture(event_id) do
+    case mode() do
+      {:ok, :legacy} ->
+        {:ok, event_id}
+
+      {:ok, _} ->
+        with {:ok, _} <- record_in_transaction(event_id), do: {:ok, event_id}
+
+      {:error, _} = error ->
+        error
+    end
   end
 
   @doc "仅在原变化事务中登记原发生或不可逆撤销。"

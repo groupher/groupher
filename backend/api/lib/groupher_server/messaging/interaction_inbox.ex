@@ -5,15 +5,12 @@ defmodule GroupherServer.Messaging.InteractionInbox do
       互动原发生 -> 原收件人锁 -> 站内事实和聚合展示
   """
 
-  alias GroupherServer.{Messaging, Repo}
+  alias GroupherServer.{CMS, Messaging, Repo}
   alias Messaging.NotificationStore
-
-  @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @doc "同一批内有撤销时，原事实终局优先于任何迟到的创建。"
   def deliver_in_transaction(rows) when is_list(rows) and length(rows) <= 200 do
-    if @test_build and Repo.in_transaction?() and
-         Application.get_env(:groupher_server, :interaction_inbox_joint, false) do
+    if CMS.interaction_inbox_enabled?() and Repo.in_transaction?() do
       with {:ok, entries} <- events(rows),
            {:ok, result} <- NotificationStore.interaction_batch(entries) do
         {:ok, %{result: result, user_ids: []}}

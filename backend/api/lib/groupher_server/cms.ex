@@ -61,6 +61,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Interactions.InboxAccess,
     as: :visible
 
+  @doc "核对互动收件箱是否处于受控装配。"
+  defdelegate interaction_inbox_enabled?(),
+    to: __MODULE__.Interactions.InboxOrigin,
+    as: :enabled?
+
   @doc "按本人关闭操作复核原评论及回复来源。"
   defdelegate direct_comment_preference_closed_in_transaction(
                 recipient,

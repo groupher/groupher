@@ -209,11 +209,7 @@ defmodule GroupherServer.CMS.Interactions.Events do
 
     case Repo.insert_all(InteractionEvent, query) do
       {1, _} ->
-        if InboxOrigin.enabled?() do
-          with {:ok, _} <- InboxOrigin.record_in_transaction(event_id), do: {:ok, event_id}
-        else
-          {:ok, event_id}
-        end
+        InboxOrigin.capture(event_id)
 
       {0, _} ->
         {:error, :interaction_event_binding_missing}

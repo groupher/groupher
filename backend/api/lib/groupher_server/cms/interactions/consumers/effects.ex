@@ -29,8 +29,17 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp take(:notification, consumer, batch_size) do
-    with {:ok, _} <- InteractionQueue.recover(consumer) do
-      InteractionQueue.claim(consumer, batch_size)
+    case InboxOrigin.mode() do
+      {:ok, :live} ->
+        InteractionWork.take(:todo, consumer, 500, batch_size)
+
+      {:ok, _} ->
+        with {:ok, _} <- InteractionQueue.recover(consumer) do
+          InteractionQueue.claim(consumer, batch_size)
+        end
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -170,10 +179,19 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     )
   end
 
-  defp complete(:notification, _current, delivered, terminated) do
-    with {:ok, count} <- InteractionQueue.confirm_batch(terminated, :terminated),
-         {:ok, delivered_count} <- InteractionQueue.confirm_batch(delivered, :done) do
-      {:ok, count + delivered_count}
+  defp complete(:notification, current, delivered, terminated) do
+    case InboxOrigin.mode() do
+      {:ok, :live} ->
+        InteractionWork.complete_locked(current, delivered, terminated)
+
+      {:ok, _} ->
+        with {:ok, count} <- InteractionQueue.confirm_batch(terminated, :terminated),
+             {:ok, delivered_count} <- InteractionQueue.confirm_batch(delivered, :done) do
+          {:ok, count + delivered_count}
+        end
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -299,10 +317,10 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
 
   defp deliver_event_group(:notification, [%InteractionEvent{type: type} | _] = events)
        when type in [:upvote, :collect] do
-    if InboxOrigin.enabled?() do
-      InboxAccess.deliver(events)
-    else
-      deliver_notification_group(events)
+    case InboxOrigin.mode() do
+      {:ok, :legacy} -> deliver_notification_group(events)
+      {:ok, _} -> InboxAccess.deliver(events)
+      {:error, _} = error -> error
     end
   end
 
