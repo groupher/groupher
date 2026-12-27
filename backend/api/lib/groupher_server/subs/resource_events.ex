@@ -1,6 +1,6 @@
 defmodule GroupherServer.Subs.ResourceEvents do
   @moduledoc """
-  仅在隔离事务中处理原评论首次可见，按原条件逐页登记 Match。
+  仅在隔离事务中处理原评论首次可见和真实解答变化，按原条件逐页登记 Match。
 
       CMS 原发生 -> 原边界 -> 条件页 -> 站内依据
   """
@@ -9,7 +9,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
   import Ecto.Query
 
   alias GroupherServer.{CMS, EventHub, Repo, Subs}
-  alias Subs.Model.Match
+  alias Subs.Model.{Condition, ConditionChannel, Match, RuleDomain, Subscription}
 
   @scope [
     :origin_ref,
@@ -29,6 +29,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
     require_suboperation: true
   )
 
+  event(:subs_post_solution_scan,
+    required: @scope ++ [:cursor, :actor_id],
+    identity: [:origin_ref, :cursor],
+    compare: (@scope -- [:origin_ref]) ++ [:actor_id],
+    validator: :valid_solution?,
+    require_suboperation: true
+  )
+
   event(:subs_post_resource_matched,
     required: [:match_ref, :source_ref],
     identity: [:match_ref],
@@ -37,7 +45,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
     require_suboperation: true
   )
 
-  listen([:subs_post_resource_scan, :subs_post_resource_matched])
+  listen([:subs_post_resource_scan, :subs_post_solution_scan, :subs_post_resource_matched])
 
   @doc "独立装配资源监听器，原发生仍由 CMS 维护。"
   def registry! do
@@ -51,8 +59,19 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   @doc "首次可见事务内只登记一个范围扫描，原评论身份与域边界不可替换。"
   def register(%EventHub.Event{type: :post_comment_opened} = source, instance, domain) do
-    payload = %{
-      origin_ref: source.id,
+    payload = scope(source.id, instance, domain)
+    scan(:subs_post_resource_scan, payload, source.meta, source.id)
+  end
+
+  @doc "原解答 Activity 是业务发生，扫描保留原操作和原作者。"
+  def register_solution(log, instance, domain, actor_id) do
+    payload = Map.put(scope(log.event_ref, instance, domain), :actor_id, actor_id)
+    scan(:subs_post_solution_scan, payload, log, nil)
+  end
+
+  defp scope(origin_ref, instance, domain) do
+    %{
+      origin_ref: origin_ref,
       community_ref: instance.community_ref,
       target_ref: instance.article_id,
       scope_ref: instance.id,
@@ -61,8 +80,11 @@ defmodule GroupherServer.Subs.ResourceEvents do
       enabled_from: domain.post_enabled_from_boundary,
       cursor: "first"
     }
+  end
 
-    scan(payload, source.meta, source.id)
+  @doc false
+  def valid_solution?(payload) do
+    is_integer(payload.actor_id) and payload.actor_id > 0 and valid_scan?(payload)
   end
 
   @doc false
@@ -114,13 +136,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
-  defp apply_event(%{type: :subs_post_resource_scan} = event) do
+  defp apply_event(%{type: type} = event)
+       when type in [:subs_post_resource_scan, :subs_post_solution_scan] do
     with {:ok, source} <- original(event),
-         {:ok, :public, fact, domain} <- CMS.locked_post_comment_subscription(source),
+         {:ok, :public, fact, domain} <- CMS.locked_post_resource_subscription(source),
          {:ok, after_id} <- cursor(event.payload.cursor),
          {:ok, next} <- Subs.Persist.ResourceMatches.claim_page(fact, domain, source.id, after_id) do
       if next do
-        scan(%{event.payload | cursor: Integer.to_string(next)}, event.meta, event.id)
+        scan(type, %{event.payload | cursor: Integer.to_string(next)}, event.meta, event.id)
       else
         {:ok, :finished}
       end
@@ -145,9 +168,9 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp original(%{payload: %{cursor: "first"}} = source), do: {:ok, source}
 
-  defp original(%{payload: payload, meta: meta}) do
-    with {:ok, source} <- root(payload.origin_ref),
-         true <- Map.take(source.payload, @scope) == Map.take(payload, @scope),
+  defp original(%{type: type, payload: payload, meta: meta}) do
+    with {:ok, source} <- root(type, payload.origin_ref),
+         true <- Map.delete(source.payload, :cursor) == Map.delete(payload, :cursor),
          true <-
            meta.operation_ref == source.meta.operation_ref and
              meta.occurred_at == source.meta.occurred_at and
@@ -159,13 +182,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
-  defp root(origin_ref) do
+  defp root(type, origin_ref) do
     case Repo.get_by(EventHub.Model.Event,
-           type: "subs_post_resource_scan",
+           type: Atom.to_string(type),
            business_key: Jason.encode!([origin_ref, "first"])
          ) do
       nil -> {:error, :resource_unverified}
-      event -> EventHub.source_event(registry!(), event.id, :subs_post_resource_scan, 1)
+      event -> EventHub.source_event(registry!(), event.id, type, 1)
     end
   end
 
@@ -213,17 +236,140 @@ defmodule GroupherServer.Subs.ResourceEvents do
   @doc "原命中、原来源和范围权限均在同一事务核验。"
   def deliver(%Match{} = match) do
     with {:ok, state, fact, eligibility} <- verified(match) do
-      CMS.reconcile_post_comment_subscription(fact, match, state, eligibility)
+      CMS.reconcile_post_resource_subscription(fact, match, state, eligibility)
     end
   end
 
   defp verified(match) do
-    with {:ok, source} <-
-           EventHub.source_event(registry!(), match.source_event_id, :subs_post_resource_scan, 1),
-         {:ok, state, fact, domain} <- CMS.locked_post_comment_subscription(source),
+    type =
+      if String.starts_with?(match.resource_occurrence, "solution:"),
+        do: :subs_post_solution_scan,
+        else: :subs_post_resource_scan
+
+    with {:ok, source} <- EventHub.source_event(registry!(), match.source_event_id, type, 1),
+         {:ok, state, fact, domain} <- CMS.locked_post_resource_subscription(source),
          {:ok, eligibility} <- Subs.Persist.ResourceMatches.verify(match, fact, domain) do
       {:ok, state, fact, eligibility}
     end
+  end
+
+  @doc "在取得站内收件人锁前批量复核原解答 Match。缺来源或错收件人则拒绝整批。"
+  def verify_solutions(recipient, refs)
+      when is_integer(recipient) and recipient > 0 and is_list(refs) and length(refs) in 1..100 do
+    if Subs.Config.resource_enabled?() and Repo.in_transaction?() and
+         Enum.all?(refs, &uuid?/1) and Enum.uniq(refs) == refs do
+      rows =
+        Repo.all(
+          from(m in Match,
+            where: m.match_ref in ^refs and m.recipient_id == ^recipient,
+            where: m.authorization_type == :public_post_resource,
+            order_by: [m.community_ref, m.target_ref, m.scope_ref, m.match_ref]
+          )
+        )
+
+      if length(rows) == length(refs) do
+        verify_solution_rows(rows)
+      else
+        {:error, :resource_unverified}
+      end
+    else
+      {:error, :resource_unverified}
+    end
+  end
+
+  def verify_solutions(_, _), do: {:error, :resource_unverified}
+
+  defp verify_solution_rows(rows) do
+    Enum.reduce_while(rows, {:ok, %{}}, fn match, {:ok, acc} ->
+      case verified(match) do
+        {:ok, state, %{option_type: :post_solution} = fact, eligibility} ->
+          proof = %{state: state, eligibility: eligibility, fact: fact, match: match}
+          {:cont, {:ok, Map.put(acc, match.match_ref, proof)}}
+
+        _ ->
+          {:halt, {:error, :resource_unverified}}
+      end
+    end)
+  end
+
+  @doc "读侧分别返回原条件资格与当前资源可见性，不获取 CMS 写锁。"
+  def verify_solution_reads(recipient, anchors)
+      when is_integer(recipient) and recipient > 0 and is_list(anchors) and
+             length(anchors) in 1..100 do
+    with true <- Subs.Config.resource_enabled?() and Repo.in_transaction?(),
+         true <- Enum.all?(anchors, &valid_read_anchor?/1),
+         input = Map.new(anchors, &{&1.match_ref, &1}),
+         true <- map_size(input) == length(anchors),
+         rows = solution_rows(recipient, Map.keys(input)),
+         true <- length(rows) == length(anchors),
+         {:ok, proofs} <- CMS.read_post_solution_proofs(Enum.map(rows, &elem(&1, 0))) do
+      read_results(rows, input, proofs)
+    else
+      _ -> {:error, :resource_unverified}
+    end
+  end
+
+  def verify_solution_reads(_, _), do: {:error, :resource_unverified}
+
+  defp valid_read_anchor?(%{
+         match_ref: match_ref,
+         scope_ref: scope_ref,
+         occurrence_ref: "solution:" <> origin_ref,
+         actor_id: actor_id,
+         occurred_at: %DateTime{},
+         generation: generation
+       }) do
+    uuid?(match_ref) and uuid?(origin_ref) and is_integer(scope_ref) and scope_ref > 0 and
+      is_integer(actor_id) and actor_id > 0 and is_integer(generation) and generation > 0
+  end
+
+  defp valid_read_anchor?(_), do: false
+
+  defp solution_rows(recipient, refs) do
+    Repo.all(
+      from(m in Match,
+        join: s in Subscription,
+        on:
+          s.id == m.subscription_id and s.user_id == m.recipient_id and
+            s.community_ref == m.community_ref,
+        join: c in Condition,
+        on:
+          c.id == m.condition_id and c.subscription_id == s.id and c.option_type == :post_solution and
+            c.community_ref == m.community_ref and c.resource_scope_ref == m.scope_ref and
+            c.target_ref == m.target_ref,
+        join: ch in ConditionChannel,
+        on: ch.condition_id == c.id and ch.channel_type == :inbox,
+        join: d in RuleDomain,
+        on: d.community_ref == c.community_ref,
+        where: m.match_ref in ^refs and m.recipient_id == ^recipient,
+        where: m.authorization_type == :public_post_resource,
+        select:
+          {m,
+           is_nil(s.cancelled_at_boundary) and is_nil(c.ended_at_boundary) and
+             c.active_period == m.active_period and c.active_from_boundary == m.condition_start and
+             ch.generation == m.channel_generation and ch.enabled_from_boundary == m.channel_start and
+             d.boundary >= m.rule_boundary and d.post_generation == m.post_generation and
+             d.post_enabled_from_boundary == m.post_enabled_from_boundary and is_nil(d.retired_at)}
+      )
+    )
+  end
+
+  defp read_results(rows, input, proofs) do
+    Enum.reduce_while(rows, {:ok, %{}}, fn {match, eligible}, {:ok, acc} ->
+      anchor = Map.fetch!(input, match.match_ref)
+      proof = Map.fetch!(proofs, match.match_ref)
+
+      if anchor.scope_ref == match.scope_ref and
+           anchor.occurrence_ref == match.resource_occurrence and
+           anchor.actor_id == proof.actor_id and anchor.occurred_at == match.occurred_at and
+           anchor.generation == match.channel_generation do
+        status = if eligible, do: :eligible, else: :terminated
+        result = Map.put(proof, :eligibility, status)
+        {:cont, {:ok, Map.put(acc, match.match_ref, result)}}
+      else
+        {:halt, {:error, :resource_unverified}}
+      end
+    end)
   end
 
   @doc "仅在本页事务中登记首次命中，重放复用同一条凭据。"
@@ -241,7 +387,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
     }
   end
 
-  defp scan(payload, meta, parent) do
+  defp scan(type, payload, meta, parent) do
     next = %EventHub.Meta{
       operation_ref: meta.operation_ref,
       occurred_at: meta.occurred_at,
@@ -249,6 +395,6 @@ defmodule GroupherServer.Subs.ResourceEvents do
       causation_id: parent
     }
 
-    EventHub.persist(registry!(), :subs_post_resource_scan, 1, payload, next)
+    EventHub.persist(registry!(), type, 1, payload, next)
   end
 end

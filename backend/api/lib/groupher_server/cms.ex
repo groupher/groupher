@@ -491,15 +491,20 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :read_post
 
-  @doc "按原评论发生锁定域和原绑定，核对当前公开状态。"
-  defdelegate locked_post_comment_subscription(source),
+  @doc "按原资源发生锁定域和原绑定，核对当前公开状态。"
+  defdelegate locked_post_resource_subscription(source),
     to: __MODULE__.Comments.ResourceSubscription,
     as: :locked
 
-  @doc "复用原评论的站内发生和授权证据。"
-  defdelegate reconcile_post_comment_subscription(fact, match, state, eligibility),
+  @doc "复用原资源的站内发生和授权证据。"
+  defdelegate reconcile_post_resource_subscription(fact, match, state, eligibility),
     to: __MODULE__.Comments.ResourceSubscription,
     as: :reconcile
+
+  @doc "在收件人读锁内批量核对原解答范围和当前可见性。"
+  defdelegate read_post_solution_proofs(matches),
+    to: __MODULE__.Comments.ResourceSolution,
+    as: :read_proofs
 
   @doc "在本人订阅命令中同步社区人数。"
   defdelegate project_community_subscribers_in_transaction(community, count),

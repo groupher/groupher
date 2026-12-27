@@ -1,7 +1,8 @@
 defmodule GroupherServer.Test.Subs.PostResourceMatch do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, EventHub, Messaging, Passport, Repo, Subs}
+  alias GroupherServer.{Activity, CMS, EventHub, Messaging, Passport, Repo, Subs}
+  alias Activity.Model.PostLog
   alias CMS.Articles.PostPublicationJoint
   alias CMS.Comments.NoticeFact
   alias CMS.Model.{CommandReceipt, PostPublication}
@@ -281,16 +282,128 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert {:ok, %{notification: 0}} = NotificationRead.summary(f.reader.id)
   end
 
+  test "解答采纳、替换和撤销各用实际 Activity 一次，回执及空操作不重复", f do
+    {:ok, _} =
+      CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
+
+    selected = choose(f, f.reader, :post_solution)
+    {first, _} = create(f, mock_comment("first solution"))
+    {second, _} = create(f, mock_comment("second solution"))
+    registry = Subs.ResourceEvents.registry!()
+
+    anchors =
+      for {{action, comment, transition}, total} <-
+            Enum.with_index(
+              [
+                {:accept_solution, first, :solution_accepted},
+                {:accept_solution, second, :solution_replaced},
+                {:revoke_solution, second, :solution_revoked}
+              ],
+              1
+            ) do
+        command = Ecto.UUID.generate()
+        assert {:ok, _} = apply(CMS.Comments, action, [comment, f.author, command])
+        assert {:ok, _} = apply(CMS.Comments, action, [comment, f.author, command])
+        receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+        log =
+          Repo.get_by!(PostLog,
+            article_id: f.post.id,
+            operation_ref: receipt.operation_ref,
+            action: transition
+          )
+
+        source =
+          Repo.get_by!(Event,
+            type: "subs_post_solution_scan",
+            operation_ref: receipt.operation_ref
+          )
+
+        consume(source, registry, :isolated_subs_resource)
+        [match] = matches(source)
+        assert match.occurrence_ref == log.event_ref
+        assert match.resource_occurrence == "solution:" <> log.event_ref
+        assert match.source_event_id == source.id
+        assert match.operation_ref == receipt.operation_ref
+        match_ref = match.match_ref
+
+        assert {:ok, %{^match_ref => proof}} =
+                 Repo.transact_result(fn ->
+                   Subs.verify_post_solutions_in_transaction(f.reader.id, [match.match_ref])
+                 end)
+
+        assert proof.fact.occurrence_ref == log.event_ref
+        assert proof.fact.actor_id == f.author.id
+        assert proof.match.condition_id == selected.condition_id
+
+        assert {:error, :resource_unverified} =
+                 Repo.transact_result(fn ->
+                   Subs.verify_post_solutions_in_transaction(f.actor.id, [match.match_ref])
+                 end)
+
+        event = Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
+        consume(event, registry, :isolated_subs_resource)
+        assert {:ok, %{notification: ^total, mention: 0}} = NotificationRead.summary(f.reader.id)
+        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+        %{
+          match_ref: match.match_ref,
+          scope_ref: match.scope_ref,
+          occurrence_ref: match.resource_occurrence,
+          actor_id: f.author.id,
+          occurred_at: match.occurred_at,
+          generation: match.channel_generation
+        }
+      end
+
+    verify = fn anchors ->
+      Repo.transact_result(fn ->
+        Subs.verify_post_solution_reads_in_transaction(f.reader.id, anchors)
+      end)
+    end
+
+    assert {:ok, proofs} = verify.(anchors)
+    assert map_size(proofs) == 3
+
+    assert Enum.all?(proofs, fn {_, proof} ->
+             proof.access == :public and proof.eligibility == :eligible
+           end)
+
+    [anchor | rest] = anchors
+
+    assert {:error, :resource_unverified} =
+             verify.([%{anchor | scope_ref: anchor.scope_ref + 1} | rest])
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.revoke_solution(second, f.author, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    refute Repo.get_by(Event,
+             type: "subs_post_solution_scan",
+             operation_ref: receipt.operation_ref
+           )
+
+    revoke(f, f.reader, selected, :post_solution)
+    assert {:ok, historical_proofs} = verify.(anchors)
+    assert map_size(historical_proofs) == 3
+
+    assert Enum.all?(historical_proofs, fn {_, proof} ->
+             proof.access == :public and proof.eligibility == :terminated
+           end)
+
+    assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+  end
+
   defp matches(root) do
     Repo.all(from(m in Match, where: m.source_event_id == ^root.id, order_by: m.condition_id))
   end
 
-  defp choose(f, user) do
+  defp choose(f, user, option \\ :post_comment) do
     assert {:ok, %{current: current}} =
              UpdatePost.execute(f.post, user, Ecto.UUID.generate(), %{
                action: :select,
                scope_ref: f.fact.scope_ref,
-               option: :post_comment,
+               option: option,
                subscription_id: 0,
                revision: 0
              })
@@ -324,14 +437,14 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     {comment, source}
   end
 
-  defp revoke(f, user, current) do
+  defp revoke(f, user, current, option \\ :post_comment) do
     command = Ecto.UUID.generate()
 
     assert {:ok, _} =
              UpdatePost.execute(f.post, user, command, %{
                action: :cancel,
                scope_ref: f.fact.scope_ref,
-               option: :post_comment,
+               option: option,
                subscription_id: current.subscription_id,
                revision: current.revision
              })
