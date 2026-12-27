@@ -1,0 +1,198 @@
+defmodule GroupherServer.Messaging.DeliveryProvider do
+  @moduledoc """
+  MSG5.a 隔离供应商替身。独立账本仅用于故障注入，生命周期由测试调用方持有。
+  原请求只在同步内存调用中使用，账本不保留正文、地址或任意错误。
+
+      frozen delivery -> isolated ledger -> callback or lookup -> original attempt
+  """
+
+  alias GroupherServer.Messaging
+  alias Messaging.DeliveryStore
+
+  @doc "建立隔离账本。测试进程可跨应用重启或回档保留同一账本。"
+  def start_link do
+    Agent.start_link(fn ->
+      %{
+        requests: %{},
+        request_keys: MapSet.new(),
+        items: %{},
+        events: %{},
+        calls: 0,
+        accepted: 0,
+        recovery: nil
+      }
+    end)
+  end
+
+  @doc "回档前启用隔离，仅允许独立证据覆盖的健康业务身份。空集合禁止所有提交。"
+  def isolate(ledger, healthy_keys) when is_list(healthy_keys) do
+    Agent.update(ledger, &%{&1 | recovery: MapSet.new(healthy_keys)})
+    {:ok, :isolated}
+  end
+
+  @doc "仅提交一次。调用和本地确认分离，允许先处理回调，或丢失响应。"
+  def submit(ledger, identity, current, reply)
+      when reply in [:accept, :disconnect, :unknown, :permanent_rejection, :credentials_expired] do
+    with {:ok, proof} <- DeliveryStore.proof(identity),
+         {:ok, :ready} <- check_available(ledger, proof) do
+      case DeliveryStore.invoke(identity, current, fn _message -> record(ledger, proof, reply) end) do
+        {:ok, result} -> result
+        error -> error
+      end
+    end
+  end
+
+  def submit(_, _, _, _), do: {:error, :unsupported_result}
+
+  defp check_available(ledger, proof) do
+    Agent.get(ledger, fn state ->
+      if blocked?(state, proof) do
+        {:error, :reconcile_only}
+      else
+        {:ok, :ready}
+      end
+    end)
+  end
+
+  defp blocked?(state, proof) do
+    (state.recovery != nil and not MapSet.subset?(MapSet.new(proof.keys), state.recovery)) or
+      MapSet.member?(state.request_keys, request_key(proof.identity)) or
+      Enum.any?(proof.keys, &Map.has_key?(state.items, &1))
+  end
+
+  defp request_key({:email, account, key, _generation}), do: {account, key}
+
+  defp record(ledger, proof, reply) do
+    Agent.get_and_update(ledger, fn state ->
+      if blocked?(state, proof) do
+        {{:error, :reconcile_only}, state}
+      else
+        {response, result} = outcome(reply, state.calls + 1)
+        entries = Enum.reduce(proof.keys, state.items, &Map.put(&2, &1, proof.identity))
+        request = %{keys: proof.keys, result: result, response: response, bounced: false}
+        count = if match?({:accepted, _}, result), do: 1, else: 0
+
+        next = %{
+          state
+          | requests: Map.put(state.requests, proof.identity, request),
+            request_keys: MapSet.put(state.request_keys, request_key(proof.identity)),
+            items: entries,
+            calls: state.calls + 1,
+            accepted: state.accepted + count
+        }
+
+        {{:ok, response}, next}
+      end
+    end)
+  end
+
+  defp outcome(:accept, number) do
+    accepted = {:accepted, "receipt-#{number}"}
+    {accepted, accepted}
+  end
+
+  defp outcome(:disconnect, number), do: {:response_lost, {:accepted, "receipt-#{number}"}}
+  defp outcome(:unknown, _), do: {:response_lost, :not_found}
+  defp outcome(failure, _), do: {failure, :not_found}
+
+  @doc "同步响应只接受本账本实际返回的值，未知结果不释放归属。"
+  def response(ledger, identity, response) do
+    with {:ok, request} <- request(ledger, identity),
+         true <- response == request.response do
+      DeliveryStore.observe({identity, response})
+    else
+      false -> {:error, :response_mismatch}
+      error -> error
+    end
+  end
+
+  @doc "按原账户、键、代次和稳定业务身份对账。缺少原尝试时保持隔离。"
+  def reconcile(ledger, identity) do
+    with {:ok, request} <- request(ledger, identity) do
+      DeliveryStore.observe({identity, request.result})
+    end
+  end
+
+  defp request(ledger, identity) do
+    with {:ok, proof} <- DeliveryStore.proof(identity) do
+      Agent.get(ledger, fn state ->
+        case state.requests[identity] do
+          %{keys: keys} = request when keys == proof.keys -> {:ok, request}
+          _ -> {:error, :reconcile_only}
+        end
+      end)
+    end
+  end
+
+  @doc "回档后按稳定身份只读核查原归属，缺证或跨包必须人工核对。"
+  def recovery(ledger, identity) do
+    with {:ok, proof} <- DeliveryStore.proof(identity) do
+      Agent.get(ledger, &recover(&1, proof.keys))
+    end
+  end
+
+  defp recover(state, keys) do
+    case Enum.uniq(Enum.map(keys, &state.items[&1])) do
+      [nil] ->
+        {:error, :missing_evidence}
+
+      [original] ->
+        case state.requests[original] do
+          %{keys: ^keys, result: result} -> {:ok, %{original: original, result: result}}
+          _ -> {:error, :reconcile_only}
+        end
+
+      _ ->
+        {:error, :reconcile_only}
+    end
+  end
+
+  @doc "仅替身签发的事件可进入回调处理，令牌为进程内引用。"
+  def issue(ledger, {:email, account, _, _} = identity, event_id, type)
+      when is_binary(event_id) and byte_size(event_id) in 1..128 and
+             type in [:accepted, :failed, :bounced] do
+    Agent.get_and_update(ledger, fn state ->
+      key = {account, event_id}
+
+      case {state.events[key], state.requests[identity]} do
+        {nil, %{result: {:accepted, _}}} ->
+          event = %{identity: identity, event_id: event_id, type: type, source: make_ref()}
+          {{:ok, event}, put_in(state.events[key], event)}
+
+        {%{identity: ^identity, type: ^type} = event, _} ->
+          {{:ok, event}, state}
+
+        _ ->
+          {{:error, :event_mismatch}, state}
+      end
+    end)
+  end
+
+  def issue(_, _, _, _), do: {:error, :event_mismatch}
+
+  @doc "按账户和事件去重。退信独立记录，不重开已受理项目。"
+  def callback(ledger, %{identity: {:email, account, _, _} = identity, event_id: id} = event) do
+    with true <- Agent.get(ledger, &(&1.events[{account, id}] == event)),
+         {:ok, request} <- request(ledger, identity) do
+      apply_event(ledger, identity, event.type, request)
+    else
+      false -> {:error, :event_mismatch}
+      error -> error
+    end
+  end
+
+  def callback(_, _), do: {:error, :event_mismatch}
+
+  defp apply_event(_, identity, :accepted, request) do
+    DeliveryStore.observe({identity, request.result})
+  end
+
+  defp apply_event(_, identity, :failed, _), do: DeliveryStore.observe({identity, :response_lost})
+
+  defp apply_event(ledger, identity, :bounced, request) do
+    with {:ok, attempt} <- DeliveryStore.observe({identity, request.result}) do
+      Agent.update(ledger, &put_in(&1.requests[identity].bounced, true))
+      {:ok, attempt}
+    end
+  end
+end

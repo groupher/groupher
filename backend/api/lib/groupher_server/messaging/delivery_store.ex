@@ -330,6 +330,15 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     )
   end
 
+  @doc "隔离对账读取稳定业务身份，按原尝试和整包锁序校验归属。"
+  def proof(identity) do
+    transaction(fn ->
+      {_, schedule, attempt} = lock_attempt(identity)
+      keys = Enum.map(attempt.items, &schedule.items[&1].business_key) |> Enum.sort()
+      %{identity: identity, keys: keys, state: attempt.state, started: attempt.started}
+    end)
+  end
+
   @doc "首次领取独立提交。第二次复核后只调用同步内存替身，失联只允许原键对账。"
   def invoke(identity, current, provider) do
     with {:ok, :claimed} <-
@@ -504,14 +513,17 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         select:
           {d.id, d.generation, n.recipient_id, e.address_revision, e.disclosure, e.slot, e.owner,
            e.eligibility, a.account, a.request_key, a.generation, d.state, e.updated_at,
-           n.withdrawn_at}
+           n.withdrawn_at, n.scope_type, n.scope_ref, n.occurrence_type, n.occurrence_ref,
+           d.delivery_scope}
       )
 
     items =
       Map.new(Repo.all(query, prefix: "messaging"), fn {id, revision, recipient, address,
                                                         disclosure, slot, owner, status, account,
                                                         key, generation, state, updated_at,
-                                                        withdrawn_at} ->
+                                                        withdrawn_at, scope_type, scope_ref,
+                                                        occurrence_type, occurrence_ref,
+                                                        delivery_scope} ->
         identity =
           case state do
             "pending" when is_nil(key) ->
@@ -530,6 +542,9 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         {id,
          %{
            revision: revision,
+           business_key:
+             {recipient, scope_type, scope_ref, occurrence_type, occurrence_ref, :email,
+              delivery_scope},
            route: {recipient, address, decode(@disclosures, disclosure)},
            slot: decode_slot(slot),
            owner: owner,
