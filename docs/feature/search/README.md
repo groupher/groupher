@@ -39,3 +39,19 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 ## 源数据容量
 
 运行 `mix search_artiments.capacity` 查看 Article 和 Comment 的记录数与正文大小。Comment 的总数覆盖全部评论。可搜索评论统计只纳入拥有正文且生命周期为 `visible` 的行，并排除未解除的全局审核限制和 Doc 任一当前绑定社区的审核限制。Article 正文大小按公开纯文本的字节计算，Comment 正文大小按原始 JSON 的字节计算。[查询实现](../../../backend/api/lib/groupher_server/cms/search_artiments/capacity.ex) · [回归用例](../../../backend/api/test/groupher_server/cms/comments/review_blocks_test.exs)
+
+## PostgreSQL 索引停机重建
+
+`mix search.rebuild --offline` 重建隔离的 PostgreSQL `search.documents`。执行前停止目标库上的 CMS 应用写入和后台任务，并确认绑定实例和权威修订已完整写入。命令从 `backend/api` 运行，只启动数据库连接；`--offline` 是执行者对停写的确认。现役 Algolia 入口仍按上节运行。
+
+[重建事务](../../../backend/api/lib/groupher_server/search/rebuild.ex) 独占索引状态，清除活动文档，沿 [CMS 来源](../../../backend/api/lib/groupher_server/cms/search_artiments/rebuild_source.ex) 分批枚举、重投并验证。保留撤回和终局行以及 CMS 权威修订。只有核验成功才提交新的 `rebuild_id`。失败后修正来源或等待持锁的增量事务结束，再从头执行同一命令；失败不会提交部分内容或更换标识。
+
+重建以停写为前提，每批仍核对原绑定、来源修订和内容，但不获取增量路径的逐资源事务锁，避免锁数随重建文档数累积。
+
+按[停机重建对照](roadmap/execution-and-indexing.md#停机重建)复验独立夹具、增量与重建结果。当前仍需 S2.3 在正式来源事务完成接线与验收后，才能对正式索引执行全量重建。
+
+## S4.1 隔离候选确认
+
+[隔离入口](../../../backend/api/test/groupher_server/search/stale_index_test.exs)在测试注册表中把 S1 PostgreSQL 召回接到 `Search.run/3` 和 `Search.suggest/2`。候选只携带完整键及索引快照 ID；[CMS 确认](../../../backend/api/lib/groupher_server/cms/search_artiments/structured.ex)复用结构检索的公开 Gate、绑定和显式筛选，在同一查询读取当前公开选版及模块开关。选版过期、绑定关闭或当前读者无权时，两个入口都不交付该候选。确认不把顶层关键词重新编译进 CMS SQL。
+
+隔离夹具在真实发布事务中显式登记 S2.3 修订，冻结索引并验证 T1 后的旧候选，再显式消费修订验证 T2。正式来源尚未把修订登记、EventHub 幂等领取和消费恢复接成一条链路，本验收不代表正式队列停消费与追平。当前只覆盖 Article（含 Doc）、轻量返回与公开读取；评论确认、摘要和高亮、正式候选引擎注册与 S4.2 切换还未接入。

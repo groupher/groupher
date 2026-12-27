@@ -25,6 +25,17 @@ defmodule GroupherServer.CMS do
   @doc "批量读取公开选版及明确的撤回、删除状态。"
   defdelegate documents(keys, ctx), to: __MODULE__.SearchArtiments.Documents
 
+  @doc "批量确认隔离索引的文章候选，复用结构查询的公开 Gate 与显式筛选。"
+  defdelegate confirm_search_articles(query, ctx, candidates),
+    to: __MODULE__.SearchArtiments.Structured
+
+  @doc false
+  defdelegate search_rebuild_scopes(after_id, size), to: __MODULE__.SearchArtiments.RebuildSource
+
+  @doc false
+  defdelegate search_rebuild_batch(scope, after_key, size),
+    to: __MODULE__.SearchArtiments.RebuildSource
+
   @doc "声明社区目录检索能力。"
   defdelegate search_resources(), to: __MODULE__.Communities.Search
 
