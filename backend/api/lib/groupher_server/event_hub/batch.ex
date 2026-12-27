@@ -64,12 +64,18 @@ defmodule GroupherServer.EventHub.Batch do
     end
   end
 
-  # 测试构建的多份隔离装配共用同一来源表，补扫只能领取自己声明的类型。
-  # 生产装配仍扫描所有到期项，未登记来源沿用原隔离流程。
+  # 同库显式多装配仅避开其他装配声明的类型，未知事件仍走原失败处理。
   if @test_build do
-    defp dispatch_scope(registry) do
-      names = Map.keys(registry.event_names)
-      from(e in Model.Event, where: e.type in ^names)
+    defp dispatch_scope(%{event_names: own}) do
+      assemblies = Application.get_env(:groupher_server, :event_hub_test_assemblies, [])
+
+      if own in assemblies and length(assemblies) > 1 do
+        declared = assemblies |> Enum.flat_map(&Map.keys/1) |> Enum.uniq()
+        foreign = declared -- Map.keys(own)
+        from(e in Model.Event, where: e.type not in ^foreign)
+      else
+        Model.Event
+      end
     end
   else
     defp dispatch_scope(_), do: Model.Event
