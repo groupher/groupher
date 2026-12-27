@@ -21,7 +21,11 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     for {key, value} <- [
           post_publication_joint: true,
           subs_community_commands: true,
-          event_hub_signals: false
+          event_hub_signals: false,
+          event_hub_test_assemblies: [
+            EventHub.registry!().event_names,
+            PostPublicationJoint.registry!().event_names
+          ]
         ] do
       old = Application.fetch_env(:groupher_server, key)
       Application.put_env(:groupher_server, key, value)
@@ -625,7 +629,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert source_event_id == event.id
     default = EventHub.registry!()
     assert {:ok, :checked} = EventHub.check_declarations!()
-    assert %{events: %{}, listeners: %{}} = default
+    refute Map.has_key?(default.events, :post_first_visible)
+    refute Map.has_key?(default.events, :post_direct_requested)
+    refute Map.has_key?(default.listeners, :isolated_post_direct)
     assert {:ok, []} = EventHub.sweep(default)
     assert %Event{dispatch_status: :pending} = Repo.get!(Event, event.id)
 

@@ -82,3 +82,13 @@ MIX_ENV=test TEST_REF_ISOLATED=1 mix test test/groupher_server/cms/articles/post
 单次独立采样使用 SqlCapture，以下数值分别为 SQL 语句数、事务控制数、查询微秒及入口微秒。补扫唤醒 13、8、7093、18779，回收后消费 34、4、32123、36593，重复消费 1、2、319、488。真实编辑撤销 172、6、81362、130526，撤销消费 37、4、41219、55859，原请求迟到 31、4、28040、31777。未归属均为零。只核对调用与事务归属，未设置性能预算。
 
 基线默认装配为空。独立关注装配反例强制两条隔离来源到期，未限制的补扫将 post_first_visible 标记 failed，错误 unknown_event。单独加载 85e69b7e1 的 Batch 后两次补扫保留两条待处理来源。正式联合装配需要显式区分已声明的其他来源，并保留未知来源的失败处理。
+
+### 共享测试库的补扫范围
+
+联合测试显式设置 event_hub_test_assemblies，列出当前默认装配和 Post 隔离装配的 event_names。Batch 只在 test 构建且当前装配参与此配置时排除其他装配独有的类型。未声明来源仍按 unknown_event 失败处理。生产扫描保持原有全量来源检查。后续关注装配应沿用此限制。
+
+独立探针让两条隔离来源同时到期，非空关注装配连续两次补扫均未领取，P1 和直接提及仍待处理。复用库跑组合时 90/93 通过，三个失败均在补扫组，两个命中同一非夹具事件；第三个新空库单独运行完整 Batch 与 Queue，35 项通过，1.8 秒。含普通未知事件、双隔离源、未知事件与隔离源混合、原补扫及任务回放。
+
+```bash
+MIX_ENV=test TEST_REF_ISOLATED=1 mix test test/groupher_server/event_hub_{batch,queue}_test.exs --seed 9 --max-cases 1
+```
