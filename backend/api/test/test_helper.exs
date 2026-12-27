@@ -5,7 +5,12 @@ formatters =
     _ -> [ExUnit.CLIFormatter]
   end
 
-ExUnit.configure(exclude: [:later, :performance], trace: false, formatters: formatters)
+ExUnit.configure(
+  exclude: [:later, :performance, :search_cutover],
+  trace: false,
+  formatters: formatters
+)
+
 ExUnit.start()
 
 if System.get_env("SCENARIO_SQL_REPORT") do

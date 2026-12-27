@@ -266,3 +266,15 @@ jobs:
 
       - name: Run tests
         run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1
+
+      - name: Verify Search cutover on a disposable database
+        if: matrix.partition == 2
+        env:
+          MIX_ENV: test
+          TEST_DB_NAME: groupher_server_search_cutover_test
+        run: |
+          set -o pipefail
+          mix run --no-start -e 'true = Mix.env() == :test; cfg = GroupherServer.Repo.config(); "localhost" = cfg[:hostname]; 5432 = cfg[:port]; "groupher_server_search_cutover_test" = cfg[:database]'
+          result_log="$(mktemp)"
+          mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
+          grep -Fxq 'Result: 1 passed' "$result_log"
