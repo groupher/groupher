@@ -54,4 +54,6 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 
 [本人命令](../../../backend/api/lib/groupher_server/subs/commands/update_post.ex)只在两个隔离开关 `subs_community_commands` 和 `post_publication_joint` 同时开启时接受新评论与解答变化。每次写入校验原公开绑定、本人 Gate 和规则域。原操作重放只返回原回执与当前有权读取的选择。社区关系的资源范围为零，Post 选择使用原逻辑实例，按选项独立变更。暂停恢复更换生效区间，取消后再选使用新条件。社区人数、本人社区列表和成员查询只计社区关系。
 
-[原生来源回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/post_resource_source_test.exs)核对两条新评论各自的创建意图和删除后的可见性。审核中的创建意图不能证明首次可见。解答状态依据实际 Activity 识别采纳、替换与撤销，重复操作和空变化不生成新发生。[范围夹具](../../../backend/api/test/groupher_server/cms/communities/subscribe/resource_scan_test.exs)以完整游标验证跨页子项，正式来源接入、逐目标站内投递及私有成员授权仍待联验。
+[原生来源回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/post_resource_source_test.exs)核对两条新评论各自的创建意图和删除后的可见性。审核中的创建意图不能证明首次可见。解答状态依据实际 Activity 识别采纳、替换与撤销，重复操作和空变化不生成新发生。[范围夹具](../../../backend/api/test/groupher_server/cms/communities/subscribe/resource_scan_test.exs)以完整游标验证跨页子项，多目标站内投递及私有成员授权仍待联验。
+
+[资源联验](../../migrations/evidence/subs-post-resources.md#首次可见与站内依据)只在显式隔离模式下接顶层评论首次可见。扫描按原绑定和规则域固定范围，单目标按条件 ID 续页。直接角色及提及复用同一次评论发生。站内凭据在撤销、删除及原绑定关闭后重新核验。解答状态变化的站内入口和真实私有发生仍待联验。
