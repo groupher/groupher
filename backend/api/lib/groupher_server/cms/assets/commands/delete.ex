@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Assets.Commands.Delete do
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
   alias CMS.Assets.Commands.DeleteAssetConfirmation, as: Confirmation
-  alias CMS.Assets.{Effects, Persist, Query}
+  alias CMS.Assets.{DeleteSource, Persist, Query}
   alias CMS.ErrorCat
   alias CMS.Model.{Community, CommunityAsset}
 
@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.Assets.Commands.Delete do
 
     change(fn {canonical, candidate}, operation_ref ->
       with {:ok, deleted} <- Persist.delete(canonical, candidate.id),
-           {:ok, _event} <- Effects.enqueue_provider_delete(deleted, operation_ref) do
+           {:ok, _event} <- DeleteSource.register(deleted, operation_ref) do
         {:ok, deleted}
       end
     end)
