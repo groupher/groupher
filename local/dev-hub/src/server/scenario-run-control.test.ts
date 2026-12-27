@@ -33,6 +33,8 @@ test('预览一次性绑定 Hub 身份，取消未退出前拒绝新运行', asy
     plan: first.plan,
     phase: 'cancelled',
     cleanup: 'cleaned',
+    completed: 0,
+    total: 1,
   })
   assert.equal(control.start('hub', second.id).phase, 'running')
 })

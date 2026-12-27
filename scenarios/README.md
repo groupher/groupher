@@ -28,6 +28,8 @@
 
 [BS0 盘点](bs0.md)列出首批入口、保留行为和待补断言。[实施计划](../docs/migrations/business-scenarios.md)规定接入批次。BS1 只验证执行合同，当前 `post.edit` 的三项 System 要求均待接入，原有 SQL 引用继续独立执行。
 
+[BS8 生产入口覆盖与证据时效](bs8.md)记录真实样本、剩余缺口和复验条件。
+
 1. 在 [Registry](schema/registry.json) 复用已有业务 ID。尚无任何用例时使用 `checks: {}`，在 `requirements` 中列出目标内唯一的 `name`、`required: ["system"]` 和 `steps: []`。空步骤明确表示缺口。用 `triggers` 补充关联领域路径。
 2. 接入时在 `scenarios/system/<领域>/*.system.ts` 导出 `key`、`steps` 和异步 `run(step)`。模块顶层仅声明，发现时会加载模块。执行键和步骤用小写字母开头，可含数字、点和连字符。每步调用 `await step('visible', async () => { /* 业务断言 */ })`，仅断言成功后记录通过。
 3. 在 `checks.system.tests` 登记执行键，将对应验收项的 `steps` 改为所需步骤。每项必须唯一匹配同一目标下的一个键，每个键和步骤均须有归属。多个目标可引用同键，按各自步骤核销。空步骤缺口只计入直接选中的目标。重复调用、未声明和漏执行均失败。

@@ -16,6 +16,7 @@ defmodule GroupherServer.CMS.Articles.Tags.Assignment do
   import Ecto.Query, warn: false
 
   alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.Tags.MatchFacts
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias CMS.Communities.ErrorCat
   alias CMS.Communities.Tags.{Effects, Stats}
@@ -68,39 +69,8 @@ defmodule GroupherServer.CMS.Articles.Tags.Assignment do
        when is_integer(community_id) do
     case Repo.get_by(ArticleBinding, article_id: article_id, community_id: community_id) do
       %ArticleBinding{} = binding ->
-        old_tags =
-          CommunityTag
-          |> join(:inner, [tag], assignment in CMS.Model.ArticleBindingTag,
-            on: assignment.tag_id == tag.id
-          )
-          |> where([_tag, assignment], assignment.article_binding_id == ^binding.id)
-          |> order_by([tag, _assignment], asc: tag.id)
-          |> Repo.all()
-
-        removing_ids = MapSet.new(tags, & &1.id)
-
-        community_tags =
-          case opt do
-            :add -> Enum.uniq_by(old_tags ++ tags, & &1.id)
-            :remove -> Enum.reject(old_tags, &MapSet.member?(removing_ids, &1.id))
-            :overwrite -> tags
-          end
-
-        updated_article = Map.put(article, :community_tags, community_tags)
-
-        with {:ok, _binding} <-
-               BindingTags.replace(binding, Enum.map(community_tags, & &1.id)),
-             {:ok, _} <- sync_tag_stats(updated_article, Repo.get!(Article, article_id), old_tags),
-             {:ok, thread} <- FrontDesk.thread_of(article),
-             {:ok, _} <-
-               maybe_invalidate_taxonomy(
-                 old_tags,
-                 community_tags,
-                 Repo.get!(Community, community_id),
-                 thread,
-                 opts
-               ) do
-          {:ok, updated_article}
+        with {:ok, evidence} <- MatchFacts.lock(binding) do
+          replace_tags(article, binding, tags, opt, community_id, opts, evidence)
         end
 
       nil ->
@@ -110,6 +80,46 @@ defmodule GroupherServer.CMS.Articles.Tags.Assignment do
 
   defp update_stable_tags(_article, _article_id, _tags, _opt, _community_id, _opts) do
     {:error, ArticleErrorCat.binding_context_required()}
+  end
+
+  defp replace_tags(article, binding, tags, opt, community_id, opts, evidence) do
+    article_id = binding.article_id
+
+    old_tags =
+      CommunityTag
+      |> join(:inner, [tag], assignment in CMS.Model.ArticleBindingTag,
+        on: assignment.tag_id == tag.id
+      )
+      |> where([_tag, assignment], assignment.article_binding_id == ^binding.id)
+      |> order_by([tag, _assignment], asc: tag.id)
+      |> Repo.all()
+
+    removing_ids = MapSet.new(tags, & &1.id)
+
+    community_tags =
+      case opt do
+        :add -> Enum.uniq_by(old_tags ++ tags, & &1.id)
+        :remove -> Enum.reject(old_tags, &MapSet.member?(removing_ids, &1.id))
+        :overwrite -> tags
+      end
+
+    updated_article = Map.put(article, :community_tags, community_tags)
+
+    with {:ok, _binding} <-
+           BindingTags.replace(binding, Enum.map(community_tags, & &1.id)),
+         {:ok, _} <- sync_tag_stats(updated_article, Repo.get!(Article, article_id), old_tags),
+         {:ok, thread} <- FrontDesk.thread_of(article),
+         {:ok, _} <- MatchFacts.record(evidence, old_tags, community_tags, opts[:operation_ref]),
+         {:ok, _} <-
+           maybe_invalidate_taxonomy(
+             old_tags,
+             community_tags,
+             Repo.get!(Community, community_id),
+             thread,
+             opts
+           ) do
+      {:ok, updated_article}
+    end
   end
 
   defp maybe_invalidate_taxonomy(old_tags, new_tags, community, thread, opts) do

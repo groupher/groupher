@@ -13,15 +13,19 @@ type Receipt = {
   plan: string
   phase: Phase
   cleanup: Cleanup
+  completed: number
+  total: number
 }
 
 export class ScenarioControlError extends Error {}
+export class ScenarioRunMissing extends ScenarioControlError {}
 
 type Options = {
   preview: (ids: readonly string[]) => Promise<ScenarioPreview>
   execute: (
     preview: ScenarioPreview,
     signal: AbortSignal,
+    progress: (completed: number) => void,
   ) => Promise<{
     passed: boolean
     cleanup: Cleanup
@@ -35,6 +39,7 @@ export class ScenarioRunControl {
     instance: string
     ids: readonly string[]
     plan: string
+    total: number
     expires: number
   }
   private active?: {
@@ -62,7 +67,14 @@ export class ScenarioRunControl {
     const preview = await this.options.preview(selected)
     if (this.closed) throw new ScenarioControlError('Hub 正在关闭')
     const id = randomUUID()
-    this.grant = { id, instance, ids: selected, plan: preview.plan, expires: Date.now() + 60_000 }
+    this.grant = {
+      id,
+      instance,
+      ids: selected,
+      plan: preview.plan,
+      total: preview.keys.length,
+      expires: Date.now() + 60_000,
+    }
     return { id, ...preview }
   }
 
@@ -81,7 +93,14 @@ export class ScenarioRunControl {
       throw new ScenarioControlError('已有场景运行')
     this.grant = undefined
     const controller = new AbortController()
-    const receipt: Receipt = { id, plan: grant.plan, phase: 'running', cleanup: 'unconfirmed' }
+    const receipt: Receipt = {
+      id,
+      plan: grant.plan,
+      phase: 'running',
+      cleanup: 'unconfirmed',
+      completed: 0,
+      total: grant.total,
+    }
     const settled = this.execute(grant, receipt, controller.signal)
     this.active = { receipt, instance, controller, settled }
     return { ...receipt }
@@ -97,7 +116,9 @@ export class ScenarioRunControl {
       if (preview.plan !== grant.plan) throw new ScenarioControlError('候选或计划已变化')
       const result = signal.aborted
         ? { cleanup: 'cleaned' as const, passed: false }
-        : await this.options.execute(preview, signal)
+        : await this.options.execute(preview, signal, (completed) => {
+            receipt.completed = completed
+          })
       receipt.cleanup = result.cleanup
       receipt.phase = signal.aborted
         ? 'cancelled'
@@ -112,7 +133,7 @@ export class ScenarioRunControl {
   status(instance: string, id: string) {
     const current = this.active
     if (current?.instance !== instance || current.receipt.id !== id)
-      throw new ScenarioControlError('运行身份不匹配')
+      throw new ScenarioRunMissing('运行身份不匹配')
     return { ...current.receipt }
   }
 

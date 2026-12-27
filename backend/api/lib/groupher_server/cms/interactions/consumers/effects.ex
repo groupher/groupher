@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   alias CMS.{Gate, Model.Article, Model.Comment}
   alias CMS.Interactions.{InboxAccess, InboxOrigin}
   alias CMS.Interactions.Model.{CollectCredit, InteractionEvent}
-  alias CMS.Outbox.InteractionQueue
+  alias CMS.Outbox.{InteractionQueue, InteractionWork}
 
   @doc "运行有界副作用批次，坏目标不阻断其他效果。"
   def run(role) when role in [:ticket, :achievement, :notification] do
@@ -20,13 +20,22 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     batch_size = if role == :ticket, do: 500, else: 200
     group_batch_size = if role == :notification, do: 16, else: 8
 
-    with {:ok, _} <- InteractionQueue.recover(consumer),
-         {:ok, claims} <- InteractionQueue.claim(consumer, batch_size) do
+    with {:ok, claims} <- take(role, consumer, batch_size) do
       work = group(role, claims)
 
       {:ok,
        work |> Enum.chunk_every(group_batch_size) |> Enum.flat_map(&consume_groups(role, &1))}
     end
+  end
+
+  defp take(:notification, consumer, batch_size) do
+    with {:ok, _} <- InteractionQueue.recover(consumer) do
+      InteractionQueue.claim(consumer, batch_size)
+    end
+  end
+
+  defp take(_role, consumer, batch_size) do
+    InteractionWork.take(:todo, consumer, 500, batch_size)
   end
 
   defp group(:ticket, []), do: []
@@ -83,7 +92,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
           with {:ok, current} <- InteractionQueue.lock_batch(claims),
                {:ok, outcomes} <- deliver_groups(role, groups, current),
                {:ok, {outcomes, users}} <- sync_mailboxes(role, outcomes),
-               {:ok, _} <- confirm_groups(outcomes) do
+               {:ok, _} <- confirm_groups(role, current, outcomes) do
             {:ok, {Enum.reverse(outcomes) |> Enum.map(&elem(&1, 1)), users}}
           end
         end)
@@ -149,15 +158,27 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   defp invalidate_mailboxes([]), do: {:ok, :pass}
   defp invalidate_mailboxes(users), do: Accounts.mailbox_invalidate_users(users)
 
-  defp confirm_groups(outcomes) do
+  defp confirm_groups(role, current, outcomes) do
     {terminated, delivered} =
       Enum.split_with(outcomes, fn {_claims, outcome} -> outcome == :terminated end)
 
-    with {:ok, _} <-
-           InteractionQueue.confirm_batch(Enum.flat_map(terminated, &elem(&1, 0)), :terminated),
-         {:ok, _} <- InteractionQueue.confirm_batch(Enum.flat_map(delivered, &elem(&1, 0)), :done) do
-      {:ok, :confirmed}
+    complete(
+      role,
+      current,
+      Enum.flat_map(delivered, &elem(&1, 0)),
+      Enum.flat_map(terminated, &elem(&1, 0))
+    )
+  end
+
+  defp complete(:notification, _current, delivered, terminated) do
+    with {:ok, count} <- InteractionQueue.confirm_batch(terminated, :terminated),
+         {:ok, delivered_count} <- InteractionQueue.confirm_batch(delivered, :done) do
+      {:ok, count + delivered_count}
     end
+  end
+
+  defp complete(_role, current, delivered, terminated) do
+    InteractionWork.complete_locked(current, delivered, terminated)
   end
 
   defp consume(role, claims) do
@@ -169,8 +190,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
           with {:ok, current} <- InteractionQueue.lock_batch(claims),
                {:ok, outcome} <- deliver_claims(role, current),
                {:ok, {[{^current, outcome}], users}} <- sync_mailboxes(role, [{current, outcome}]),
-               status = if(outcome == :terminated, do: :terminated, else: :done),
-               {:ok, _} <- InteractionQueue.confirm_batch(current, status) do
+               {:ok, _} <- confirm_groups(role, current, [{current, outcome}]) do
             {:ok, {outcome, users}}
           end
         end)

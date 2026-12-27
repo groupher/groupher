@@ -30,10 +30,10 @@ export function hubScenarioRunner(instance) {
       frozen.set(preview, plan)
       return preview
     },
-    async execute(preview, signal) {
+    async execute(preview, signal, progress) {
       const plan = frozen.get(preview)
       if (!plan) throw new Error('缺少执行预览')
-      return runScenarioSupervisor({ plan, keys: preview.keys, instance }, signal)
+      return runScenarioSupervisor({ plan, keys: preview.keys, instance }, signal, { progress })
     },
   }
 }

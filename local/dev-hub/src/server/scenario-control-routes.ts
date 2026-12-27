@@ -1,7 +1,11 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 
-import { ScenarioControlError, type ScenarioRunControl } from './scenario-run-control.ts'
+import {
+  ScenarioControlError,
+  ScenarioRunMissing,
+  type ScenarioRunControl,
+} from './scenario-run-control.ts'
 
 /** 场景写入口只接受当前隔离 Hub 的显式实例授权。 */
 export function scenarioControlRoutes(
@@ -25,8 +29,11 @@ export function scenarioControlRoutes(
   routes.use('/preview', bodyLimit({ maxSize: 4096 }))
   routes.onError((error, context) =>
     context.json(
-      { error: error instanceof ScenarioControlError ? error.message : '场景计划或隔离环境不可用' },
-      409,
+      {
+        error: error instanceof ScenarioControlError ? error.message : '场景计划或隔离环境不可用',
+        ...(error instanceof ScenarioRunMissing ? { code: 'scenario_run_missing' } : {}),
+      },
+      error instanceof ScenarioRunMissing ? 404 : 409,
     ),
   )
   routes.post('/preview', async (context) => {

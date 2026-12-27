@@ -5,11 +5,11 @@ import { serveScenarioSupervisor } from './hub-supervisor.mjs'
 import { runPlan } from './run.mjs'
 import { summarizeSystem } from './summary.mjs'
 
-async function execute({ plan, keys, instance }, signal) {
+async function execute({ plan, keys, instance }, signal, progress) {
   const output = await runPlan(plan, {
     side: 'candidate',
     check: ['system'],
-    control: { instance, signal },
+    control: { instance, signal, progress },
   })
   const reports = keys.map((key) =>
     JSON.parse(readFileSync(join(output, 'system', key, 'report.json'), 'utf8')),

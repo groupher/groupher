@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Dashboard.Effects do
   transaction is open.
   """
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, PublicCache}
   alias CMS.Model.Community
   alias CMS.Outbox.DedupeKey
 
@@ -29,7 +29,8 @@ defmodule GroupherServer.CMS.Dashboard.Effects do
       #=> {:ok, %CMS.Outbox.Event{}} | {:error, reason}
   """
   @spec enqueue_presentation_changed(Community.t(), Ecto.UUID.t()) ::
-          {:ok, CMS.Outbox.Event.t()} | {:error, term()}
+          {:ok, CMS.Outbox.Event.t() | PublicCache.Model.Invalidation.t()}
+          | {:error, term()}
   def enqueue_presentation_changed(%Community{} = community, operation_ref) do
     CMS.Communities.Effects.enqueue_presentation_changed(community, operation_ref)
   end

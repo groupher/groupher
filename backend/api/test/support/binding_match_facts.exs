@@ -3,26 +3,17 @@ defmodule GroupherServer.Test.BindingMatchFacts do
   隔离夹具在实例行锁内执行真实变更并记录当前标签。只有完整记录的试验区间可比较。
   """
 
-  use Ecto.Schema
-
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.{ArticleBindingTag, ArticlePublic, BindingInstance, CommunityTag}
 
-  @schema_prefix "cms"
-  @primary_key false
-
-  schema "binding_match_facts" do
-    field(:instance_id, :integer, primary_key: true)
-    field(:revision, :integer, primary_key: true)
-    field(:operation_ref, Ecto.UUID)
-    field(:operation_index, :integer)
-    field(:type, :string)
-    field(:occurred_at, :utc_datetime)
-    field(:snapshot_id, Ecto.UUID)
-    field(:tags, {:array, :map})
-  end
+  alias CMS.Model.{
+    ArticleBindingTag,
+    ArticlePublic,
+    BindingInstance,
+    BindingMatchFact,
+    CommunityTag
+  }
 
   def record(resource, type, operation_ref, operation_index, change) do
     Repo.transact(fn ->
@@ -127,7 +118,7 @@ defmodule GroupherServer.Test.BindingMatchFacts do
       tags: Enum.map(tags, fn {id, slug} -> %{"id" => id, "slug" => slug} end)
     }
 
-    Repo.insert!(struct!(__MODULE__, attrs))
+    Repo.insert!(struct!(BindingMatchFact, attrs))
   end
 
   def interval(_, _, _, :unverified), do: {:pending, :coverage_unverified}
@@ -136,7 +127,7 @@ defmodule GroupherServer.Test.BindingMatchFacts do
     ordered = rows |> Enum.uniq() |> Enum.sort_by(& &1.revision)
 
     case ordered do
-      [%__MODULE__{revision: 1, type: "baseline", instance_id: id} | rest]
+      [%BindingMatchFact{revision: 1, type: "baseline", instance_id: id} | rest]
       when first == 1 and is_integer(id) and id > 0 and length(ordered) == last ->
         if Enum.all?(Enum.with_index(rest, 2), fn {fact, expected} ->
              fact.instance_id == id and fact.revision == expected and fact.type != "baseline"
@@ -152,7 +143,7 @@ defmodule GroupherServer.Test.BindingMatchFacts do
   end
 
   defp next_revision(id, type, operation, index) do
-    current = from(f in __MODULE__, where: f.instance_id == ^id)
+    current = from(f in BindingMatchFact, where: f.instance_id == ^id)
 
     duplicate =
       from(f in current, where: f.operation_ref == ^operation and f.operation_index == ^index)
