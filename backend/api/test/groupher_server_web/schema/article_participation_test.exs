@@ -62,6 +62,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
 
     binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: a.id)
     b_post = Map.put(post, :community, b)
+    activity_start = hour_start(DateTime.utc_now(:second))
     assert {:ok, _} = CMS.Interactions.upvote(post, lin, uuid())
 
     assert {:ok, comment} =
@@ -69,6 +70,7 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
 
     {:ok,
      %{
+       activity_start: activity_start,
        a: a,
        a_path: article_path(a, binding),
        b_path: article_path(b, mirror),
@@ -120,6 +122,10 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
 
   test "grants, revocation and stale cursors apply to the same co-editor", f do
     three_people(f)
+    # 查询和游标共用实际写入区间，避免权限变更期间跨整点切换窗口。
+    finish = DateTime.utc_now(:second) |> hour_start() |> DateTime.add(1, :hour)
+    activity = fn path, scope -> window(path, scope, f.activity_start, finish) end
+
     {:ok, editor} = db_insert(:user)
     {:ok, request} = CreateRequest.execute(f.article, editor, :invite, @editing, f.owner, uuid())
 
@@ -142,15 +148,15 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
                Map.put(@editing, "article.insights.participants.read", true)
              )
 
-    denied(@counts, editor, window(f.a_path, "ARTICLE"))
+    denied(@counts, editor, activity.(f.a_path, "ARTICLE"))
 
     assert %{data: %{"updateArticleCoAuthorPermissions" => first}} =
              grant(f, member.id, member.revision, @stats)
 
-    assert %{"total" => 3} = counts(editor, f.a_path, "ARTICLE")
+    assert %{"total" => 3} = counts(editor, activity.(f.a_path, "ARTICLE"))
 
     heart =
-      Map.merge(window(f.a_path, "ARTICLE"), %{
+      Map.merge(activity.(f.a_path, "ARTICLE"), %{
         "method" => "EMOTION",
         "emotion" => "HEART",
         "pagi" => %{"cursor" => %{"first" => 1}}
@@ -165,10 +171,10 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
              members(editor, heart)
 
     assert is_binary(cursor)
-    assert %{"totalCount" => 2} = members(editor, window(f.b_path, "BINDING"))
+    assert %{"totalCount" => 2} = members(editor, activity.(f.b_path, "BINDING"))
     {another, other, _, _} = mock_article(:post)
     other_binding = Repo.get_by!(ArticleBinding, article_id: other.id, community_id: another.id)
-    denied(@members, editor, window(article_path(another, other_binding), "ARTICLE"))
+    denied(@members, editor, activity.(article_path(another, other_binding), "ARTICLE"))
 
     assert %{errors: [%{extensions: %{code: 4359}}]} =
              grant(
@@ -187,10 +193,10 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
       denied(
         @members,
         editor,
-        Map.put(window(path, scope), "pagi", %{"cursor" => %{"first" => 1, "after" => cursor}})
+        Map.put(activity.(path, scope), "pagi", %{"cursor" => %{"first" => 1, "after" => cursor}})
       )
 
-      assert %{"total" => total} = counts(editor, path, scope)
+      assert %{"total" => total} = counts(editor, activity.(path, scope))
       assert total > 0
     end
 
@@ -395,9 +401,10 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
     assert(%{data: nil, errors: [_ | _]} = run(query, viewer, vars))
   end
 
-  defp counts(viewer, path, scope) do
-    assert %{data: %{"articleParticipation" => counts}} =
-             run(@counts, viewer, window(path, scope))
+  defp counts(viewer, path, scope), do: counts(viewer, window(path, scope))
+
+  defp counts(viewer, vars) do
+    assert %{data: %{"articleParticipation" => counts}} = run(@counts, viewer, vars)
 
     counts |> Jason.encode!() |> Jason.decode!()
   end
@@ -414,12 +421,15 @@ defmodule GroupherServer.TestWeb.Schema.ArticleParticipationTest do
   defp window(path, scope) do
     now = DateTime.utc_now(:second)
     start = hour_start(now)
+    window(path, scope, start, DateTime.add(start, 1, :hour))
+  end
 
+  defp window(path, scope, start, finish) do
     %{
       "article" => path,
       "scope" => scope,
       "from" => DateTime.to_iso8601(start),
-      "to" => DateTime.to_iso8601(DateTime.add(start, 1, :hour))
+      "to" => DateTime.to_iso8601(finish)
     }
   end
 
