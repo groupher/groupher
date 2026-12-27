@@ -37,6 +37,10 @@ defmodule GroupherServer.CMS.Outbox.Workflow.ArtimentReview do
     end
   end
 
+  defp deliver(%{data: %{"directed" => "v1"}} = event, _) do
+    CMS.Review.Requests.process_directed(event)
+  end
+
   defp deliver(event, final_attempt?) do
     case CMS.Review.Requests.process(event.resource_id) do
       {:ok, result} ->

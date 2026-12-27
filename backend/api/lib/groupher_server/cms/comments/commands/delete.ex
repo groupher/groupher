@@ -118,7 +118,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
          {:ok, _} <- CMS.Mentions.remove_in_transaction({:comment, comment.id}),
          {:ok, _} <- CMS.Comments.NoticeFact.recheck_in_transaction(comment, operation_ref, :all),
          {:ok, _} <- record_article_metric(article, operation_ref, :comment_deleted),
-         {:ok, _} <- enqueue_delete_effects(comment, article, actor, operation_ref) do
+         {:ok, _} <- enqueue_delete_effects(comment, article, actor, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, comment, operation_ref, :delete) do
       {:ok, %{comment: deleted, article: article, command_id: command_id}}
     end
   end

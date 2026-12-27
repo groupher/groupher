@@ -201,11 +201,11 @@ defmodule GroupherServer.CMS.Outbox do
             not lease_expired?(event, now) ->
               {:busy, remaining_lease(event, now)}
 
+            event.data["directed"] == "v1" ->
+              freeze_expired(event, :external_unknown)
+
             event.event == "press.config_invalidation" ->
-              case freeze_press(event.id, event.locked_by, :press_outcome_unknown) do
-                {:ok, :pass} -> {:ok, :done}
-                error -> error
-              end
+              freeze_expired(event, :press_outcome_unknown)
 
             true ->
               {:ok, claim_row(event, lock_ref, now)}
@@ -218,6 +218,13 @@ defmodule GroupherServer.CMS.Outbox do
     |> case do
       {:ok, result} -> result
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp freeze_expired(event, reason) do
+    case freeze_delivery(event.id, event.locked_by, reason) do
+      {:ok, :pass} -> {:ok, :done}
+      error -> error
     end
   end
 
@@ -235,8 +242,15 @@ defmodule GroupherServer.CMS.Outbox do
           {:error, reason} -> {:error, reason}
         end
 
+      {:error, {:pre_dispatch, reason}} when :erlang.map_get("directed", event.data) == "v1" ->
+        action_failure(event.id, lock_ref, reason, on_error, {:error, reason})
+
       {:error, reason} = error ->
-        action_failure(event.id, lock_ref, reason, on_error, error)
+        if event.data["directed"] == "v1" do
+          action_failure(event.id, lock_ref, :external_unknown, on_error, error)
+        else
+          action_failure(event.id, lock_ref, reason, on_error, error)
+        end
 
       other ->
         reason = {:invalid_outbox_result, other}
@@ -244,7 +258,7 @@ defmodule GroupherServer.CMS.Outbox do
     end
   rescue
     exception ->
-      if event.event == "press.config_invalidation" do
+      if event.event == "press.config_invalidation" or event.data["directed"] == "v1" do
         {:error, exception}
       else
         action_failure(
@@ -272,8 +286,8 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp action_failure(event_id, lock_ref, reason, _, _)
-       when reason in [:press_outcome_unknown, :press_target_changed] do
-    case freeze_press(event_id, lock_ref, reason) do
+       when reason in [:press_outcome_unknown, :press_target_changed, :external_unknown] do
+    case freeze_delivery(event_id, lock_ref, reason) do
       {:ok, :pass} -> {:error, CMS.ErrorCat.outbox_delivery_exhausted()}
       error -> error
     end
@@ -303,14 +317,17 @@ defmodule GroupherServer.CMS.Outbox do
     action_failure(event_id, lock_ref, reason, mode, original_error)
   end
 
-  defp freeze_press(event_id, lock_ref, reason) do
+  defp freeze_delivery(event_id, lock_ref, reason) do
     now = DateTime.utc_now(:second)
 
     query =
       from(event in Event,
         where:
           event.id == ^event_id and event.status == :running and
-            event.locked_by == ^lock_ref and event.event == "press.config_invalidation"
+            event.locked_by == ^lock_ref and
+            (event.event == "press.config_invalidation" or
+               (event.event in ["asset.provider_delete", "cms.artiment_review"] and
+                  event.data["directed"] == "v1"))
       )
 
     {updated, _} =

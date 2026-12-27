@@ -177,7 +177,13 @@ defmodule GroupherServer.CMS.Articles.Trash do
              {:ok, _} <- update_community_count(canonical, community),
              {:ok, _} <- delete_empty_action(item.trash_action_id),
              {:ok, %{inner_id: inner_id}} <-
-               Bindings.get(%{article_id: canonical.id}, community) do
+               Bindings.get(%{article_id: canonical.id}, community),
+             {:ok, _} <-
+               CMS.SearchArtiments.SourceJoint.article(
+                 canonical,
+                 Keyword.fetch!(opts, :operation_ref),
+                 :restore
+               ) do
           _ = CMS.SearchArtiments.Indexer.enqueue_upsert(canonical)
           {:ok, Map.put(canonical, :inner_id, inner_id)}
         end
@@ -210,7 +216,13 @@ defmodule GroupherServer.CMS.Articles.Trash do
          {:ok, _} <- update_tag_stats(canonical, 1),
          {:ok, _} <- update_community_count(canonical, community),
          {:ok, _} <- delete_empty_action(item.trash_action_id),
-         {:ok, %{inner_id: inner_id}} <- Bindings.get(%{article_id: canonical.id}, community) do
+         {:ok, %{inner_id: inner_id}} <- Bindings.get(%{article_id: canonical.id}, community),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.article(
+             canonical,
+             Keyword.fetch!(opts, :operation_ref),
+             :restore
+           ) do
       _ = CMS.SearchArtiments.Indexer.enqueue_upsert(canonical)
       {:ok, Map.put(canonical, :inner_id, inner_id)}
     else
@@ -270,6 +282,12 @@ defmodule GroupherServer.CMS.Articles.Trash do
              canonical,
              item.community_id,
              Keyword.fetch!(opts, :operation_ref)
+           ),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.binding(
+             canonical,
+             Keyword.fetch!(opts, :operation_ref),
+             :destroy
            ),
          {:ok, _versions} <-
            CMS.Articles.PermanentVersions.purge_in_transaction(canonical, item.community_id),
@@ -502,7 +520,13 @@ defmodule GroupherServer.CMS.Articles.Trash do
              :post_trash
            ),
          {:ok, _} <- update_community_count(article, community),
-         {:ok, _event} <- activity(canonical, :trashed, actor, action, opts) do
+         {:ok, _event} <- activity(canonical, :trashed, actor, action, opts),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.article(
+             article,
+             Keyword.fetch!(opts, :operation_ref),
+             :withdraw
+           ) do
       _ = CMS.SearchArtiments.Indexer.enqueue_delete(article)
       {:ok, item}
     else

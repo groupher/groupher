@@ -345,7 +345,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
              context.prepared.selection,
              operation_ref,
              :comment
-           ) do
+           ),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, comment, operation_ref, :create) do
       {:ok,
        %{
          comment: comment,

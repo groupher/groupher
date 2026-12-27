@@ -38,6 +38,49 @@ defmodule GroupherServer.Search.MatchDirectTest do
     %{site: site, article: article, owner: owner, ctx: ctx, resource: resource, binding: binding}
   end
 
+  test "Post 字段权威声明与实际准入一致，未知字段和其他资源不推断下线" do
+    fields = CMS.direct_match_fields()
+    assert Map.keys(fields) |> Enum.sort() == [:state, :tag, :thread, :title, :type]
+
+    for field <- Map.keys(fields) do
+      assert {:ok, :available} =
+               Search.match_field_status({:article, :post}, Atom.to_string(field))
+    end
+
+    for field <- ["upvotes", "inserted_at"] do
+      assert {:ok, :not_admitted} = Search.match_field_status({:article, :post}, field)
+    end
+
+    assert {:ok, :unknown} = Search.match_field_status({:article, :post}, "missing")
+    assert {:ok, :unknown} = Search.match_field_status({:comment, :post}, "title")
+    assert {:ok, :unknown} = Search.match_field_status({:article, :doc}, "tag")
+  end
+
+  test "仅明确的永久下线终止旧条件，缺失声明和临时缺少实现保持独立" do
+    fields = CMS.direct_match_fields()
+    statuses = CMS.direct_match_statuses()
+
+    assert {:ok, :unknown} =
+             Search.Match.resolve_status("tag", Map.delete(statuses, :tag), fields)
+
+    assert {:ok, :temporarily_unavailable} =
+             Search.Match.resolve_status("tag", statuses, Map.delete(fields, :tag))
+
+    assert {:ok, :temporarily_unavailable} =
+             Search.Match.resolve_status(
+               "tag",
+               %{statuses | tag: :temporarily_unavailable},
+               fields
+             )
+
+    assert {:ok, :retired} =
+             Search.Match.resolve_status(
+               "tag",
+               %{statuses | tag: :retired},
+               Map.delete(fields, :tag)
+             )
+  end
+
   test "同一资源的 1、10、32 条条件共享读取，反序和单项匹配按键等价", fixture do
     %{resource: resource, ctx: ctx, article: article} = fixture
 
@@ -295,6 +338,175 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert pending.requested_snapshot_id == unknown.snapshot_id
   end
 
+  test "MEH-09：旧条件按权威字段状态暂停、恢复或终止", fixture do
+    resource = {:article, :post}
+    rule = query(leaf("state", "published"))
+    statuses = CMS.direct_match_statuses()
+    fields = CMS.direct_match_fields()
+    current = Search.match_field_status(resource, "state")
+
+    assert {:matched, proof} = topic_match(fixture, fixture.resource, rule)
+    assert {:ok, :available} = current
+
+    for status <- [
+          Search.match_field_status(resource, "missing"),
+          Search.match_field_status(resource, "upvotes"),
+          Search.Match.resolve_status("state", Map.delete(statuses, :state), fields),
+          Search.Match.resolve_status("state", statuses, Map.delete(fields, :state)),
+          Search.Match.resolve_status(
+            "state",
+            %{statuses | state: :temporarily_unavailable},
+            fields
+          )
+        ] do
+      assert {:pending, ^proof} = recheck_field(status, proof, fixture, rule)
+    end
+
+    assert {:matched, ^proof} = recheck_field(current, proof, fixture, rule)
+    retired = Search.Match.resolve_status("state", %{statuses | state: :retired}, fields)
+    assert {:terminated, ^proof} = terminated = recheck_field(retired, proof, fixture, rule)
+    assert ^terminated = recheck_field(current, terminated, fixture, rule)
+  end
+
+  defp recheck_field(_, {:terminated, _} = terminal, _, _), do: terminal
+
+  defp recheck_field({:ok, :available}, _proof, fixture, rule) do
+    topic_match(fixture, fixture.resource, rule)
+  end
+
+  defp recheck_field({:ok, :retired}, proof, _fixture, _rule), do: {:terminated, proof}
+  defp recheck_field({:ok, _}, proof, _fixture, _rule), do: {:pending, proof}
+
+  test "MEH-09：撤权重授后旧代次与旧领取权不能写回", fixture do
+    %{site: site, owner: owner, article: article, resource: resource} = fixture
+
+    grant = fn enabled ->
+      assert {:ok, admin} =
+               Test.PassportFixture.grant_community(owner, site.slug, %{"review.read" => enabled})
+
+      admin
+    end
+
+    first = grant.(true)
+    rule = query(leaf("state", "published"))
+    assert {:matched, original} = topic_match(fixture, resource, rule)
+    revoked = grant.(false)
+    restored = grant.(true)
+    assert first.id == restored.id
+    assert first.revision < revoked.revision and revoked.revision < restored.revision
+    assert {:matched, ^original} = topic_match(fixture, resource, rule)
+
+    next = publish_title(fixture, resource, "授权恢复后的发布")
+    assert {:matched, latest} = topic_match(fixture, next, rule)
+    assert {:superseded, _} = topic_match(fixture, resource, rule)
+
+    now = DateTime.utc_now(:second)
+
+    target = fn proof ->
+      {proof.resource_key, proof.snapshot_id, proof.condition_digest, proof.recipient_id}
+      |> :erlang.term_to_binary()
+      |> Base.url_encode64()
+    end
+
+    progress =
+      Repo.insert!(%GroupherServer.EventHub.Model.Progress{
+        id: Ecto.UUID.generate(),
+        listener_key: "meh09.topic",
+        target_key: target.(latest),
+        requested: restored.revision,
+        captured_requested: restored.revision,
+        status: :claimed,
+        claim_generation: 2,
+        available_at: now,
+        oldest_pending_at: now,
+        lease_until: DateTime.add(now, 60, :second)
+      })
+
+    write = fn proof, generation, claim ->
+      key = target.(proof)
+
+      {{count, _}, capture} =
+        SqlCapture.capture(article.id, "MEH-09 隔离写回", fn ->
+          Repo.update_all(
+            from(p in GroupherServer.EventHub.Model.Progress,
+              where:
+                p.id == ^progress.id and p.target_key == ^key and p.status == :claimed and
+                  p.requested == ^generation and p.captured_requested == ^generation and
+                  p.claim_generation == ^claim and p.applied < ^generation
+            ),
+            set: [
+              applied: generation,
+              status: :pending,
+              captured_requested: nil,
+              lease_until: nil,
+              oldest_pending_at: nil,
+              last_applied_at: now
+            ]
+          )
+        end)
+
+      assert [%{verb: "UPDATE", source: "event_hub_progress"}] = capture.queries
+      IO.inspect(SqlCapture.counts(capture.queries)["query-us"], label: "MEH-09 写回 SQL 微秒")
+      count
+    end
+
+    assert write.(latest, first.revision, 2) == 0
+    assert write.(original, restored.revision, 2) == 0
+    assert write.(latest, restored.revision, 1) == 0
+    assert write.(latest, restored.revision, 2) == 1
+    assert write.(latest, restored.revision, 2) == 0
+
+    assert Repo.get!(GroupherServer.EventHub.Model.Progress, progress.id).applied ==
+             restored.revision
+  end
+
+  test "MEH-09：跨发布同一条件的观测与标签中断各自保留", fixture do
+    %{site: site, article: article, owner: owner, resource: resource} = fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    rule = query(leaf("tag", tag.slug))
+    assert {:ok, :available} = Search.match_field_status({:article, :post}, "tag")
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, start} = topic_match(fixture, resource, rule)
+    middle = publish_title(fixture, resource, "标签仍在")
+    assert {:matched, ongoing} = topic_match(fixture, middle, rule)
+    assert ongoing.tag_digest == start.tag_digest
+    assert ongoing.condition_digest == start.condition_digest
+
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:not_matched, gap} = topic_match(fixture, middle, rule)
+    assert gap.snapshot_id == ongoing.snapshot_id
+    refute gap.tag_digest == ongoing.tag_digest
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, ^ongoing} = topic_match(fixture, middle, rule)
+    latest = publish_title(fixture, middle, "恢复后发布")
+    assert {:matched, current} = topic_match(fixture, latest, rule)
+    assert {:superseded, _} = topic_match(fixture, middle, rule)
+
+    {events, _} = continuity_sources(fixture)
+
+    base =
+      Enum.find(events, &(&1.type == :publish and &1.after_snapshot_id == resource.snapshot_id))
+
+    head = Enum.max_by(events, & &1.sequence)
+    segment = Enum.filter(events, &(&1.sequence > base.sequence))
+    assert {:ok, [first, second]} = publication_chain(base, head, segment)
+    assert first.after_snapshot_id == gap.snapshot_id
+    assert second.after_snapshot_id == current.snapshot_id
+
+    assert {:pending, :tag_interval_unverified} =
+             topic_continuity(base, head, segment, start, current)
+  end
+
   test "MEH-09：同键端点凭据相等，无法区分持续命中与 H1→H2→H1", fixture do
     %{site: site, article: article, owner: owner, resource: resource} = fixture
 
@@ -383,6 +595,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     [page] = publication_page(base, head)
     assert {:pending, :article_history_gap} = publication_chain(base, head, [page])
+
     {rest, last} =
       Enum.map_reduce(tl(segment), page, fn _, cursor ->
         [event] = publication_page(cursor, head)
