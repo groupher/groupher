@@ -2,18 +2,76 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
+  alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo}
   alias Accounts.Model.Achievement
   alias Messaging.Model.{Notice, NoticeActor}
   alias CMS.Interactions.Consumers.{Effects, Publications}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo}
   alias CMS.Interactions.Projection.AsyncStats
-  alias CMS.Outbox.InteractionDispatcher
+  alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
   alias CMS.SearchArtiments.Model.DocumentKey
 
   setup do
     :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
     :ok
+  end
+
+  for scopes <- [[], [:interaction]] do
+    test "原领取过期后 Stats Preview Cache Ticket 与 Achievement 收敛 #{inspect(scopes)}" do
+      previous = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+      Application.put_env(:groupher_server, :event_hub_live_scopes, unquote(scopes))
+      EventHub.install_registry!()
+
+      on_exit(fn ->
+        Application.put_env(:groupher_server, :event_hub_live_scopes, previous)
+        EventHub.install_registry!()
+      end)
+
+      {_, post, _, author} = mock_article(:post)
+      {:ok, actor} = db_insert(:user)
+      assert {:ok, _} = CMS.Interactions.upvote(post, actor, Ecto.UUID.generate())
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      assert {:ok, [_]} = AsyncStats.publish([post.id])
+      assert {:ok, _} = AsyncStats.repair(post.id)
+      assert {:ok, _} = AsyncStats.run()
+
+      assert {:ok, previews} = InteractionProgress.claim("preview")
+      preview = Enum.find(previews, &(&1.target_ref == post.id))
+      assert preview
+      Repo.update!(Ecto.Changeset.change(preview, lease_until: ~U[2000-01-01 00:00:00Z]))
+
+      assert {:ok, achievements} = InteractionQueue.claim("achievement")
+      achievement = Enum.find(achievements, &(&1.target_ref == post.id))
+      assert achievement
+      Repo.update!(Ecto.Changeset.change(achievement, lease_until: ~U[2000-01-01 00:00:00Z]))
+
+      assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
+      assert {:ok, _} = Effects.run(:achievement)
+      assert {:ok, _} = Effects.run(:ticket)
+      flush_publications(:ticket_repair, post.id)
+      flush_publications(:cache, post.id)
+
+      assert %{members: [member]} =
+               Repo.get_by!(CMS.Interactions.Model.MemberPreview,
+                 article_id: post.id,
+                 type: "upvote"
+               )
+
+      assert member == actor.id
+      assert %{status: :done, generation: generation} = Repo.get!(ConsumerTodo, achievement.id)
+      assert generation > achievement.generation
+
+      assert %{applied: applied, requested: applied, claim_generation: generation} =
+               Repo.get!(ConsumerProgress, preview.id)
+
+      assert generation > preview.claim_generation
+
+      assert {:error, :stale_interaction_progress} =
+               InteractionProgress.confirm(preview, preview.requested)
+
+      assert {:ok, _} = Effects.run(:achievement)
+      assert Repo.get_by!(Achievement, user_id: author.id).articles_upvotes_count == 1
+    end
   end
 
   test "真实点赞的成就和通知各自确认，发布后的外部键及缓存意图独立收敛" do

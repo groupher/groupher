@@ -28,6 +28,10 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 逐事件 Todo 与合并 Progress 的领取和到期恢复使用单条集合更新，先以有界、跳锁的物化集合锁定实际记录，再更新租约及领取代次。合并进度确认按当前代次、租约及覆盖边界执行条件更新，迟到或越界保持原错误语义。通知消费者每次最多领取 200 条 Todo，最多 16 个逻辑效果组合并账户锁与邮箱处理事务，失败拆组隔离。点赞和评论互动不建立订阅。Stats 与 Preview 每组提交后归还连接，Analysis 与 Effects 读取源事件用共享行锁，仍阻止身份擦除和留存删除；Dispatcher 对可调度角色集合执行独立存在探针。
 
+E7.3 隔离候选启用 `:interaction` 后，Analysis、Ticket、Achievement、Preview、Cache 和 Ticket 修复经公共工作身份与代次合同处理同一批专用待办。Stats 在原发布事务中核对已锁待办与实际确认的身份及代次，保持集合更新。Preview 与 Ticket 修复以锁内重新读取并覆盖的请求代次完成，Cache 仅确认实际领取的代次。Search 和 Notification 仍由各自的联合切换验收负责，生产配置保持关闭。
+
+[专用工作协议](../../../backend/api/lib/groupher_server/cms/outbox/interaction_work.ex)
+
 管理员可通过 CMS 入口按失败代次精确重投并记录原因。可靠源清理默认关闭，配置 `INTERACTION_RETENTION_SECONDS` 后每分钟唤醒一次有界后台清理，并且仅清理已确认且下游覆盖、Receipt 身份窗口及关联效果均已闭合的来源。
 
 [重投审计](../../../backend/api/lib/groupher_server/cms/outbox/interaction_recovery.ex) · [留存清理](../../../backend/api/lib/groupher_server/cms/outbox/interaction_retention.ex)
