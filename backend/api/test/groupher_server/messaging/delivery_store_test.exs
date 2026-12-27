@@ -7,6 +7,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
+  alias Messaging.DeliveryProvider, as: Provider
   alias Messaging.DeliveryStore, as: Store
 
   # 独立连接必须看见已提交的收件人。账号有物理删除保护，整套夹具复用一个只读身份。
@@ -78,6 +79,259 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     refute Repo.exists?(deliveries)
     refute Repo.exists?(facts)
     refute Repo.exists?(attempts)
+  end
+
+  test "独立账本保留受理，确认丢失后跨 25 小时只允许对账", ctx do
+    {:ok, provider} = Provider.start_link()
+    attempt = package(ctx, 2)
+
+    task =
+      Task.async(fn ->
+        run(fn ->
+          Provider.submit(
+            provider,
+            attempt.identity,
+            fn -> evidence(ctx, attempt) end,
+            :disconnect
+          )
+        end)
+      end)
+
+    assert {:ok, :response_lost} = Task.await(task)
+
+    assert {:ok, %{state: :unknown, started: true}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    later = %{evidence(ctx, attempt) | first_call_valid: false}
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, attempt.identity, fn -> later end, :accept)
+             end)
+
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 10 + 25 * 3600, 100) end)
+
+    assert {:ok, %{state: :confirmed, items: items}} =
+             run(fn -> Provider.reconcile(provider, attempt.identity) end)
+
+    assert items == attempt.items
+    assert %{calls: 1, accepted: 1} = Agent.get(provider, & &1)
+  end
+
+  test "回调先到，重复、错账户、迟到失败和退信不重开受理", ctx do
+    {:ok, provider} = Provider.start_link()
+    attempt = package(ctx, 2)
+    identity = attempt.identity
+
+    assert {:ok, response} =
+             run(fn ->
+               Provider.submit(provider, identity, fn -> evidence(ctx, attempt) end, :accept)
+             end)
+
+    assert {:ok, event} = Provider.issue(provider, identity, "event-1", :accepted)
+    assert {:ok, ^event} = Provider.issue(provider, identity, "event-1", :accepted)
+    assert {:error, :event_mismatch} = Provider.issue(provider, identity, "event-1", :failed)
+
+    assert {:error, :event_mismatch} =
+             run(fn -> Provider.callback(provider, %{event | source: make_ref()}) end)
+
+    {channel, _, key, generation} = identity
+    forged = %{event | identity: {channel, "other", key, generation}}
+    assert {:error, :event_mismatch} = run(fn -> Provider.callback(provider, forged) end)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, event) end)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, event) end)
+    assert {:ok, failed} = Provider.issue(provider, identity, "event-2", :failed)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, failed) end)
+    assert {:ok, bounced} = Provider.issue(provider, identity, "event-3", :bounced)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, bounced) end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.response(provider, identity, response) end)
+
+    assert {:error, :response_mismatch} =
+             run(fn -> Provider.response(provider, identity, :response_lost) end)
+
+    assert %{calls: 1, accepted: 1, requests: %{^identity => %{bounced: true}}} =
+             Agent.get(provider, & &1)
+  end
+
+  test "永久未知拒绝新调用，独立新项目仍可确认", ctx do
+    {:ok, provider} = Provider.start_link()
+    attempt = package(ctx, 2)
+
+    assert {:ok, :response_lost} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :unknown
+               )
+             end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Provider.reconcile(provider, attempt.identity) end)
+
+    assert {:error, :event_mismatch} =
+             Provider.issue(provider, attempt.identity, "event-1", :accepted)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :accept
+               )
+             end)
+
+    other = package(ctx, 1)
+
+    assert {:ok, {:accepted, _}} =
+             run(fn ->
+               Provider.submit(provider, other.identity, fn -> evidence(ctx, other) end, :accept)
+             end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(provider, other.identity) end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Provider.reconcile(provider, attempt.identity) end)
+
+    assert %{calls: 2, accepted: 1} = Agent.get(provider, & &1)
+  end
+
+  test "隔离回档丢失本地尝试后按业务身份阻止换键及拆包", ctx do
+    {:ok, provider} = Provider.start_link()
+    occurrences = [Ecto.UUID.generate(), Ecto.UUID.generate()]
+    notices = Enum.map(occurrences, &fact(ctx, &1))
+    original = package_for(ctx, notices)
+
+    assert {:ok, :response_lost} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 original.identity,
+                 fn -> evidence(ctx, original) end,
+                 :disconnect
+               )
+             end)
+
+    assert {:ok, event} = Provider.issue(provider, original.identity, "early-event", :accepted)
+    assert {:ok, :isolated} = Provider.isolate(provider, [])
+    # 仅恢复本例创建的投递记录，账本和原发生身份保留在回档域外。
+    run(fn -> cleanup(ctx.recipient, notices, ctx.account) end)
+    assert {:error, :attempt_mismatch} = run(fn -> Provider.callback(provider, event) end)
+    restored = Enum.map(occurrences, &fact(ctx, &1))
+    assert restored != notices
+    candidate = package_for(ctx, restored)
+    assert candidate.items != original.items
+    assert candidate.identity != original.identity
+
+    assert {:ok, %{original: identity, result: {:accepted, _}}} =
+             run(fn -> Provider.recovery(provider, candidate.identity) end)
+
+    assert identity == original.identity
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 candidate.identity,
+                 fn -> evidence(ctx, candidate) end,
+                 :accept
+               )
+             end)
+
+    assert {:ok, %{state: :unknown, started: false}} =
+             run(fn -> Store.proof(candidate.identity) end)
+
+    run(fn -> cleanup(ctx.recipient, restored, ctx.account) end)
+    split = package_for(ctx, [fact(ctx, hd(occurrences))])
+    assert {:error, :reconcile_only} = run(fn -> Provider.recovery(provider, split.identity) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, split.identity, fn -> evidence(ctx, split) end, :accept)
+             end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(provider, & &1)
+  end
+
+  test "回档恢复永久未知与已撤权事实，缺证范围保持隔离", ctx do
+    {:ok, provider} = Provider.start_link()
+    occurrence = Ecto.UUID.generate()
+    notice = fact(ctx, occurrence)
+    attempt = package_for(ctx, [notice])
+
+    assert {:ok, :response_lost} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :unknown
+               )
+             end)
+
+    healthy_ref = Ecto.UUID.generate()
+    healthy_keys = [{ctx.recipient, "shared", 0, "publication", healthy_ref, :email, "shared"}]
+    assert {:ok, :isolated} = Provider.isolate(provider, healthy_keys)
+    run(fn -> cleanup(ctx.recipient, [notice], ctx.account) end)
+    restored = fact(ctx, occurrence)
+    candidate = package_for(ctx, [restored])
+
+    assert {:ok, %{original: identity, result: :not_found}} =
+             run(fn -> Provider.recovery(provider, candidate.identity) end)
+
+    assert identity == attempt.identity
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 candidate.identity,
+                 fn -> evidence(ctx, candidate) end,
+                 :accept
+               )
+             end)
+
+    assert {1, nil} =
+             run(fn ->
+               Repo.update_all(
+                 from(n in "notice_facts", prefix: "messaging", where: n.id == ^restored),
+                 set: [withdrawn_at: DateTime.utc_now(:second), revision: 2]
+               )
+             end)
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, candidate) end)
+    assert [] == Agent.get(ctx.ledger, & &1)
+    other = package(ctx, 1)
+
+    assert {:error, :missing_evidence} =
+             run(fn -> Provider.recovery(provider, other.identity) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, other.identity, fn -> evidence(ctx, other) end, :accept)
+             end)
+
+    healthy = package_for(ctx, [fact(ctx, healthy_ref)])
+
+    assert {:ok, {:accepted, _}} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 healthy.identity,
+                 fn -> evidence(ctx, healthy) end,
+                 :accept
+               )
+             end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(provider, healthy.identity) end)
+
+    assert %{calls: 2, accepted: 1} = Agent.get(provider, & &1)
   end
 
   test "并发分配、重排、领取和冻结只保留一个身份", ctx do
@@ -555,9 +809,12 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   defp package(ctx, size) do
+    package_for(ctx, for(_ <- 1..size, do: fact(ctx)))
+  end
+
+  defp package_for(ctx, notices) do
     ids =
-      for _ <- 1..size do
-        notice = fact(ctx)
+      for notice <- notices do
         {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: 10}) end)
         id
       end
@@ -607,7 +864,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     }
   end
 
-  defp fact(ctx) do
+  defp fact(ctx, occurrence \\ Ecto.UUID.generate()) do
     run(fn ->
       timestamp = DateTime.utc_now(:second)
 
@@ -616,7 +873,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
         scope_type: "shared",
         scope_ref: 0,
         occurrence_type: "publication",
-        occurrence_ref: Ecto.UUID.generate(),
+        occurrence_ref: occurrence,
         occurred_at: timestamp,
         inserted_at: timestamp,
         updated_at: timestamp
