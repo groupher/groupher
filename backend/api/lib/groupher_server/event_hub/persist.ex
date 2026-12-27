@@ -107,7 +107,7 @@ defmodule GroupherServer.EventHub.Persist do
 
   defp decode(contract, data) do
     validator = fn payload ->
-      apply(contract.module, contract.persistence.validator, [payload])
+      Registry.validate(contract, payload)
     end
 
     Payload.decode_fields(contract, data, validator)

@@ -51,7 +51,8 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
              option in [:post_comment, :post_solution] and is_integer(scope) and scope > 0 and
              is_integer(id) and id >= 0 and is_integer(revision) and revision >= 0 and
              is_integer(user_id) and user_id > 0 and is_binary(target) do
-    if Subs.Config.enabled?() and Application.get_env(:groupher_server, :post_publication_joint, false) do
+    if Subs.Config.enabled?() and
+         Application.get_env(:groupher_server, :post_publication_joint, false) do
       update(post, params, actor, command_id)
     else
       {:error, :subs_disabled}
@@ -70,11 +71,12 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
       CMS.authorize_post_subscription_in_transaction(candidate, actor, params.scope_ref)
     end)
 
-    change(fn fact, _operation_ref ->
+    change(fn fact, operation_ref ->
       resource = %{scope: fact.scope_ref, target: fact.target_ref, option: params.option}
 
       with {:ok, result} <-
-             Subs.Persist.change_post(fact.community_ref, actor.id, resource, params) do
+             Subs.Persist.change_post(fact.community_ref, actor.id, resource, params),
+           {:ok, _} <- Subs.MatchRechecks.choice_changed(params, operation_ref) do
         {:ok,
          %{
            "scope_ref" => fact.scope_ref,

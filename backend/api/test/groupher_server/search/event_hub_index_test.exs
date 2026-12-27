@@ -31,10 +31,10 @@ defmodule GroupherServer.Search.EventHubIndexTest do
       required: @identity ++ @revisions ++ [:phase],
       identity: @identity ++ @revisions,
       compare: [:phase],
-      validator: :valid?
+      validator: :valid_revision_payload?
     )
 
-    def valid?(payload) do
+    def valid_revision_payload?(payload) do
       match?({:ok, _}, Ecto.UUID.cast(payload.article_id)) and
         payload.phase in ["current", "closed"] and
         Enum.all?([:scope_ref | @revisions], fn field ->

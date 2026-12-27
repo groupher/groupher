@@ -13,8 +13,22 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
   @threads [:post, :blog, :doc, :changelog]
   @emotions [:downvote, :beer, :heart, :biceps, :orz, :confused, :pill, :popcorn]
 
-  test "专用监听只在隔离装配可见，拒绝普通持久化与 Runner" do
+  setup do
+    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:interaction])
+    EventHub.install_registry!()
+    :ok
+  end
+
+  test "正式装配区分关闭与错误范围，拒绝普通持久化与 Runner" do
     assert {:ok, registry} = InteractionProtocol.registry()
+    assert {:ok, :checked} = EventHub.check_declarations!()
     assert {:ok, %{events: [event], listeners: [listener]}} = EventHub.describe(registry, [])
 
     assert %{type: :interaction_change, persistence: nil, listeners: [:interaction_dispatch]} =
@@ -26,17 +40,28 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
     assert {:error, :missing_persistence_policy} =
              Repo.transact_result(fn -> EventHub.persist(registry, event.type, 1, %{}, nil) end)
 
-    assert {:ok, %{events: [], listeners: []}} =
-             EventHub.describe(EventHub.registry!(), event: nil, listener: nil)
+    assert EventHub.registry!() == registry
+    assert {:error, :unknown_event_hub_scope} = EventHub.live_registry(:absent)
 
-    assert_raise ArgumentError, "invalid source execution", fn ->
+    assert_raise ArgumentError, "non-test declaration", fn ->
       EventHub.assemble_isolated!(
         [InteractionProtocol],
-        [interaction_dispatch: :runner],
+        [interaction_dispatch: :interaction],
         [],
         registry.identity
       )
     end
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [])
+    assert {:ok, ^registry} = EventHub.live_registry(:interaction)
+    EventHub.install_registry!()
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:interaction)
+    registry = EventHub.registry!()
+    assert registry.events == %{}
+    assert registry.listeners == %{}
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:absent])
+    assert_raise ArgumentError, "unknown live scope", fn -> EventHub.install_registry!() end
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:interaction)
   end
 
   for thread <- @threads do
@@ -63,7 +88,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
       comments = changes(comment, actor, [:upvote, :emotion])
       assert_routes(registry, after_registration, true)
       assert_routes(registry, comments, true)
-      assert {:ok, count} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, count} = InteractionDispatcher.dispatch()
       assert count == 16
 
       for event <- before_registration ++ after_registration ++ comments do
@@ -81,7 +106,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
         assert %{wakeup_pending: false} = Repo.get!(InteractionEvent, event.id)
       end
 
-      assert {:ok, 0} = InteractionDispatcher.dispatch_isolated()
+      assert {:ok, 0} = InteractionDispatcher.dispatch()
       assert 0 == Repo.aggregate(EventHub.Model.Event, :count)
     end
   end
@@ -139,12 +164,15 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
                :count
              )
 
-    assert {:ok, 1} = InteractionDispatcher.dispatch_isolated()
+    assert {:ok, 1} = InteractionDispatcher.dispatch()
     assert {:ok, 0} = InteractionDispatcher.dispatch()
   end
 
   test "真实点赞批次维持原派发 SQL 和合并代次" do
-    for run <- [&InteractionDispatcher.dispatch/0, &InteractionDispatcher.dispatch_isolated/0] do
+    for scopes <- [[], [:interaction]] do
+      Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
+      EventHub.install_registry!()
+      run = &InteractionDispatcher.dispatch/0
       {_, article, _, actor} = mock_article(:post)
       _ = changes(article, actor, [:upvote])
       {{:ok, 2}, sample} = SqlCapture.capture(Ecto.UUID.generate(), "interaction_dispatch", run)
