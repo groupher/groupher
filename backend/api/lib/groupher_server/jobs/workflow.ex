@@ -199,8 +199,13 @@ defmodule GroupherServer.Jobs.Workflow do
   def require_directed_delivery(worker, event_id)
       when worker in [Jobs.CMSOutboxAsset, Jobs.CMSArtimentReview] do
     case Oban.whereis(Oban) do
-      nil -> {:error, :wakeup_unavailable}
-      _ -> Oban.insert(worker.new(%{event_id: event_id}))
+      nil ->
+        {:error, :wakeup_unavailable}
+
+      _ ->
+        with {:ok, changeset} <- outbox_new(worker, %{event_id: event_id}) do
+          Oban.insert(changeset)
+        end
     end
   end
 

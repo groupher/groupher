@@ -242,6 +242,9 @@ defmodule GroupherServer.CMS.Outbox do
           {:error, reason} -> {:error, reason}
         end
 
+      {:error, {:pre_dispatch, reason}} when :erlang.map_get("directed", event.data) == "v1" ->
+        action_failure(event.id, lock_ref, reason, on_error, {:error, reason})
+
       {:error, reason} = error ->
         if event.data["directed"] == "v1" do
           action_failure(event.id, lock_ref, :external_unknown, on_error, error)

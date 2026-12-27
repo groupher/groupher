@@ -35,9 +35,9 @@ defmodule GroupherServer.CMS.Review.Effects do
          {:ok, :pass} <- CMS.Review.Requests.validate_recovery_event(event),
          {:ok, %ArtimentReview{state: :queued} = current} <-
            CMS.Review.Requests.current(request.id),
-         true <-
-           current.payload == request.payload and
-             current.policy_snapshot == request.policy_snapshot,
+         {:ok, payload} <- persisted_json(request.payload),
+         {:ok, policy} <- persisted_json(request.policy_snapshot),
+         true <- current.payload === payload and current.policy_snapshot === policy,
          true <-
            current.article_id == request.article_id and current.comment_id == request.comment_id and
              current.community_id == request.community_id and
@@ -45,6 +45,13 @@ defmodule GroupherServer.CMS.Review.Effects do
       {:ok, :registered}
     else
       _ -> {:error, :handoff_unverified}
+    end
+  end
+
+  # JSONB 将嵌套的图片身份键转为字符串。拒绝同名 atom 与字符串键的歧义。
+  defp persisted_json(value) do
+    with {:ok, json} <- Jason.encode(value, maps: :strict) do
+      Jason.decode(json)
     end
   end
 

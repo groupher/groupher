@@ -17,8 +17,11 @@ defmodule GroupherServer.Test.CMS.Review.RecoveryTest do
       article_id: ctx.article.id,
       community_id: ctx.community.id,
       operation_ref: Ecto.UUID.generate(),
-      policy_snapshot: %{"review_mode" => "immediate"},
-      payload: %{"text" => %{"title" => "Review", "body" => "Current public content"}}
+      policy_snapshot: %{review_mode: "immediate"},
+      payload: %{
+        "text" => %{"title" => "Review", "body" => "Current public content"},
+        "images" => [%{asset_id: 41, immutable_version: "sha256:original"}]
+      }
     }
 
     create = fn -> CMS.Review.Requests.create_in_transaction(attrs, %{directed: true}) end
@@ -43,6 +46,18 @@ defmodule GroupherServer.Test.CMS.Review.RecoveryTest do
     assert {:ok, request} = Repo.transact_result(create)
     event = Repo.get_by!(Event, event: "cms.artiment_review", resource_id: request.id)
     assert {:ok, ^event} = Repo.transact_result(fn -> CMS.Review.handoff_review(request) end)
+
+    assert [%{"asset_id" => 41, "immutable_version" => "sha256:original"}] =
+             Repo.get!(ArtimentReview, request.id).payload["images"]
+
+    changed = put_in(request.payload["images"], [%{asset_id: 41, immutable_version: "other"}])
+    ambiguous = put_in(request.payload["images"], [%{:asset_id => 41, "asset_id" => 41}])
+
+    for invalid <- [changed, ambiguous, %{request | policy_snapshot: %{review_mode: "other"}}] do
+      assert {:error, :handoff_unverified} =
+               Repo.transact_result(fn -> CMS.Review.verify_review(invalid) end)
+    end
+
     jobs = from(j in Oban.Job, where: j.args["event_id"] == ^event.id)
     assert Repo.aggregate(jobs, :count) == 1
 
@@ -92,6 +107,44 @@ defmodule GroupherServer.Test.CMS.Review.RecoveryTest do
     after
       Application.put_env(:groupher_server, :env, previous)
     end
+  end
+
+  test "图片签名失败回滚领取，保留原审核请求及恢复资格", ctx do
+    attrs = %{
+      target_type: :article,
+      article_id: ctx.article.id,
+      community_id: ctx.community.id,
+      operation_ref: Ecto.UUID.generate(),
+      policy_snapshot: %{"review_mode" => "immediate"},
+      payload: %{
+        "text" => %{"title" => "Review", "body" => "Current public content"},
+        "images" => [%{asset_id: -1, immutable_version: "sha256:missing"}]
+      }
+    }
+
+    {:ok, request} =
+      Repo.transact_result(fn ->
+        CMS.Review.Requests.create_in_transaction(attrs, %{directed: true})
+      end)
+
+    event = Repo.get_by!(Event, event: "cms.artiment_review", resource_id: request.id)
+
+    assert {:ok, :pass} =
+             GroupherServer.Jobs.CMSArtimentReview.perform(%Oban.Job{
+               args: %{"event_id" => event.id},
+               attempt: 1,
+               max_attempts: 3
+             })
+
+    assert %{status: :failed, last_error_code: "7503", locked_by: nil, failure_generation: 1} =
+             Repo.get!(Event, event.id)
+
+    assert %{state: :queued, payload: payload} = Repo.get!(ArtimentReview, request.id)
+    assert payload["images"] == [%{"asset_id" => -1, "immutable_version" => "sha256:missing"}]
+    Repo.delete_all(from(j in Oban.Job, where: j.args["event_id"] == ^event.id))
+    assert {:ok, %{outcome: :requeued}} = recover(ctx, event)
+    assert %{status: :waiting, operation_ref: ref} = Repo.get!(Event, event.id)
+    assert ref == request.operation_ref
   end
 
   test "a current request with retained payload can recover its original effect", ctx do

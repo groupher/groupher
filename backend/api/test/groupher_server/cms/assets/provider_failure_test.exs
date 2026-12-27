@@ -169,6 +169,51 @@ defmodule GroupherServer.Test.CMS.Assets.ProviderFailureTest do
     end)
   end
 
+  test "定向删除发送前发现地址漂移，恢复原地址后方可重投", ctx do
+    with_endpoint(fn ->
+      Application.put_env(:groupher_server, :provider_failure_test_status, 200)
+      endpoint = System.fetch_env!("ASSETS_HUB_DELETE_ENDPOINT")
+      {asset, old} = intent(ctx.community)
+      Repo.delete!(old)
+
+      {:ok, event} =
+        Repo.transact_result(fn -> CMS.Assets.handoff_delete(asset, old.operation_ref) end)
+
+      System.put_env("ASSETS_HUB_DELETE_ENDPOINT", "http://127.0.0.1:1")
+      assert {:ok, :pass} = perform(event)
+      refute_received {:provider_request, _}
+
+      assert %{status: :failed, last_error_code: "5605", locked_by: nil, failure_generation: 1} =
+               Repo.get!(Event, event.id)
+
+      Repo.delete_all(from(j in Oban.Job, where: j.args["event_id"] == ^event.id))
+      previous = Application.get_env(:groupher_server, :env)
+      Application.put_env(:groupher_server, :env, :dev)
+
+      try do
+        recover = fn ->
+          CMS.Outbox.Recovery.requeue(
+            event.id,
+            1,
+            Ecto.UUID.generate(),
+            GroupherServer.Jobs.CMSOutboxAsset,
+            %{initiator_type: "user", actor_id: 1, reason: "corrected endpoint"}
+          )
+        end
+
+        assert {:error, %{code: 5605}} = recover.()
+        System.put_env("ASSETS_HUB_DELETE_ENDPOINT", endpoint)
+        assert {:ok, %{outcome: :requeued}} = recover.()
+        assert {:ok, :pass} = perform(event)
+        assert_receive {:provider_request, _}
+        assert {:ok, :pass} = perform(event)
+        refute_received {:provider_request, _}
+      after
+        Application.put_env(:groupher_server, :env, previous)
+      end
+    end)
+  end
+
   test "permanent HTTP rejection becomes dead on the first delivery and never means object absence",
        ctx do
     with_endpoint(fn ->

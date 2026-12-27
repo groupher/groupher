@@ -293,6 +293,38 @@ defmodule GroupherServer.CMS.Review.Requests do
 
   def process(_request_id), do: {:error, CMS.ErrorCat.invalid_review_block()}
 
+  @doc "定向审核在同一事务中校验、领取并准备图片。签名失败回滚领取，外部调用在提交后执行。"
+  def process_directed(event) do
+    case Repo.transact_result(fn -> prepare_directed(event) end) do
+      {:ok, :completed} -> {:ok, :completed}
+      {:ok, {request, payload}} -> submit_review(request, payload)
+      {:error, :external_unknown} = error -> error
+      {:error, reason} -> {:error, {:pre_dispatch, reason}}
+    end
+  end
+
+  defp prepare_directed(event) do
+    case lock_current(event.resource_id) do
+      %ArtimentReview{state: :running} ->
+        {:error, :external_unknown}
+
+      %ArtimentReview{state: :completed} ->
+        with {:ok, :pass} <- validate_recovery_event(event) do
+          {:ok, :completed}
+        end
+
+      %ArtimentReview{state: :queued} = request ->
+        with {:ok, :pass} <- validate_recovery_event(event),
+             {:ok, claimed} <- claim(request),
+             {:ok, payload} <- CMS.Review.Media.attach_signed_urls(claimed.payload) do
+          {:ok, {claimed, payload}}
+        end
+
+      _ ->
+        {:error, :review_request_not_recoverable}
+    end
+  end
+
   @doc "Ends all current requests for one target scope inside the owning resource transaction."
   @spec supersede_scope_in_transaction(map(), Ecto.UUID.t()) :: {:ok, :pass} | {:error, term()}
   def supersede_scope_in_transaction(attrs, operation_ref)
@@ -475,14 +507,19 @@ defmodule GroupherServer.CMS.Review.Requests do
 
   defp run_current(%ArtimentReview{id: request_id} = request) do
     with {:ok, {:ok, _claimed}} <- Repo.transaction(fn -> claim_in_transaction(request_id) end),
-         {:ok, payload} <- CMS.Review.Media.attach_signed_urls(request.payload),
-         {:ok, opinion} <- ReviewBot.check(payload, request.policy_snapshot),
-         {:ok, applied} <-
-           CMS.Review.apply_result_internal(request_id, normalize_opinion(opinion)) do
-      {:ok, applied}
+         {:ok, payload} <- CMS.Review.Media.attach_signed_urls(request.payload) do
+      submit_review(request, payload)
     else
       {:error, _reason} = error -> error
       other -> {:error, {:artiment_review_failed, other}}
+    end
+  end
+
+  defp submit_review(request, payload) do
+    with {:ok, opinion} <- ReviewBot.check(payload, request.policy_snapshot),
+         {:ok, applied} <-
+           CMS.Review.apply_result_internal(request.id, normalize_opinion(opinion)) do
+      {:ok, applied}
     end
   end
 

@@ -38,15 +38,7 @@ defmodule GroupherServer.CMS.Outbox.Workflow.ArtimentReview do
   end
 
   defp deliver(%{data: %{"directed" => "v1"}} = event, _) do
-    with {:ok, :pass} <-
-           Repo.transact_result(fn -> CMS.Review.Requests.validate_recovery_event(event) end),
-         {:ok, request} <- CMS.Review.Requests.current(event.resource_id) do
-      case request.state do
-        :queued -> CMS.Review.Requests.process(event.resource_id)
-        :completed -> {:ok, :completed}
-        _ -> {:error, :external_unknown}
-      end
-    end
+    CMS.Review.Requests.process_directed(event)
   end
 
   defp deliver(event, final_attempt?) do
