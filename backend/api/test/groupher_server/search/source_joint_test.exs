@@ -1,0 +1,234 @@
+defmodule GroupherServer.Search.SourceJointTest do
+  @moduledoc "隔离注册表下的真实 Post 操作与领取事务。"
+  use GroupherServer.TestMate, async: false
+
+  import Ecto.Query
+  alias GroupherServer.{CMS, EventHub, Performance, Repo, Search}
+  alias CMS.Model.{ArticlePublic, ArticleWorkingCopy, BindingInstance, SearchRevisionHead}
+  alias CMS.SearchArtiments.SourceEvents
+  alias EventHub.Model.Event
+  alias Search.Model.Document
+  alias Performance.SqlCapture
+
+  setup do
+    previous = Application.get_env(:groupher_server, :search_source_joint)
+    Application.put_env(:groupher_server, :search_source_joint, true)
+
+    on_exit(fn ->
+      if is_nil(previous) do
+        Application.delete_env(:groupher_server, :search_source_joint)
+      else
+        Application.put_env(:groupher_server, :search_source_joint, previous)
+      end
+    end)
+
+    %{registry: SourceEvents.registry!()}
+  end
+
+  test "发布、评论编辑和删除由原命令登记，停流后只交付最新投影", %{registry: registry} do
+    {site, article, _, actor} = mock_article(:post)
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article.inner_id,
+               mock_comment("原正文"),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Comments.update_comment_result(
+               comment,
+               mock_comment("最新正文"),
+               1,
+               actor,
+               Ecto.UUID.generate(),
+               site.slug
+             )
+
+    assert [created, added, updated] = events(article.id)
+    refute Repo.exists?(from(d in Document, where: d.article_id == ^article.id))
+    assert Enum.all?([created, added, updated], &(&1.dispatch_status == :pending))
+    for event <- [created, added, updated], do: handoff(registry, event)
+
+    {result, capture} =
+      SqlCapture.capture(article.id, "恢复三条积压", fn ->
+        EventHub.consume(registry, :isolated_post_search, 0, 3)
+      end)
+
+    assert {:ok, completed} = result
+    assert length(completed) == 3
+    assert Enum.all?(completed, &(&1.status == :completed))
+    counts = SqlCapture.counts(capture.queries)
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "Post 恢复")
+
+    assert %{state: :active, resource_revision: 2, plain_text: "最新正文"} =
+             document(article, :comment)
+
+    assert {:ok, _} =
+             CMS.Comments.delete_comment_result(comment, actor, Ecto.UUID.generate(), site.slug)
+
+    assert [_, _, _, deleted] = events(article.id)
+    handoff(registry, deleted)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 1)
+
+    assert %{state: :deleted, plain_text: nil, resource_revision: 3} = document(article, :comment)
+    assert %{state: :active, article_revision: 1} = document(article, :article)
+    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
+  end
+
+  test "父文再次发布由后台展开原实例，评论修订不随父文递增", %{registry: registry} do
+    {site, article, _, actor} = mock_article(:post)
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article.inner_id,
+               mock_comment("稳定评论"),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    for event <- events(article.id), do: handoff(registry, event)
+    assert {:ok, [_, _]} = EventHub.consume(registry, :isolated_post_search, 0, 2)
+    public = Repo.get!(ArticlePublic, article.id)
+    copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               site,
+               copy.id,
+               %{title: "新标题"},
+               copy.revision,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
+               :last_publish_time,
+               actor,
+               minutes: -60
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               article,
+               site,
+               %{working_copy_id: saved.id, revision: saved.revision},
+               public.snapshot_id,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert [_, _, published] = events(article.id)
+    assert published.payload["target_type"] == "article"
+    assert %{article_revision: 1} = document(article, :comment)
+    handoff(registry, published)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 1)
+
+    assert %{title: "新标题", article_revision: 2} = document(article, :article)
+
+    assert %{article_revision: 2, resource_revision: 1, plain_text: "稳定评论"} =
+             document(article, :comment)
+  end
+
+  test "同社区镜像解绑重绑，迟到旧范围不覆盖新实例", %{registry: registry} do
+    {site, article, _, actor} = mock_article(:post)
+    {:ok, other} = mock_community(actor)
+
+    for community <- [site, other] do
+      assert {:ok, _} =
+               GroupherServer.Test.PassportFixture.grant_community(
+                 actor,
+                 community.slug,
+                 %{"article.mirror" => true}
+               )
+    end
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article.inner_id,
+               mock_comment("共享评论"),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} = CMS.mirror_article(other, article.id, [], actor, site, Ecto.UUID.generate())
+    old = Repo.get_by!(BindingInstance, article_id: article.id, community_id: other.id)
+    assert {:ok, _} = CMS.unmirror_article(other, article.id, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.mirror_article(other, article.id, [], actor, site, Ecto.UUID.generate())
+
+    fresh =
+      Repo.one!(
+        from(i in BindingInstance,
+          where:
+            i.article_id == ^article.id and
+              i.community_id == ^other.id and is_nil(i.closed_at)
+        )
+      )
+
+    refute fresh.id == old.id
+    all = events(article.id)
+    assert length(all) == 5
+    for event <- Enum.reverse(all), do: handoff(registry, event)
+    assert {:ok, completed} = EventHub.consume(registry, :isolated_post_search, 0, 5)
+    assert length(completed) == 5
+    assert Enum.all?(completed, &(&1.status == :completed))
+
+    assert [_, _] =
+             Repo.all(
+               from(d in Document,
+                 where: d.scope_ref == ^old.id and d.state == :deleted and is_nil(d.plain_text)
+               )
+             )
+
+    assert [_, _] =
+             Repo.all(from(d in Document, where: d.scope_ref == ^fresh.id and d.state == :active))
+  end
+
+  test "来源事务回滚时绑定、修订和事件均不可见" do
+    assert {:error, :forced} =
+             Repo.transact_result(fn ->
+               {_, article, _, _} = mock_article(:post)
+               assert [_] = events(article.id)
+               send(self(), {:rolled_back, article.id})
+               {:error, :forced}
+             end)
+
+    assert_receive {:rolled_back, id}
+    refute Repo.exists?(from(h in SearchRevisionHead, where: h.article_id == ^id))
+    refute Repo.exists?(from(i in BindingInstance, where: i.article_id == ^id))
+    assert events(id) == []
+  end
+
+  defp events(id) do
+    Repo.all(
+      from(e in Event,
+        where: e.type == "post_search_source" and e.payload["article_id"] == ^id,
+        order_by: [
+          asc: fragment("(? ->> 'article_revision')::bigint", e.payload),
+          asc: e.payload["target_type"],
+          asc: fragment("(? ->> 'resource_revision')::bigint", e.payload),
+          asc: e.id
+        ]
+      )
+    )
+  end
+
+  defp handoff(registry, event) do
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+  end
+
+  defp document(article, type), do: Repo.get_by!(Document, article_id: article.id, type: type)
+end

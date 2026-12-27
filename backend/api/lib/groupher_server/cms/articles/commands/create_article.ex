@@ -127,7 +127,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateArticle do
              operation_ref,
              event_attrs
            ),
-         {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref) do
+         {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref),
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.article(article, operation_ref, :create) do
       {:ok, %{article: article, working_copy: working_copy}}
     end
   end
