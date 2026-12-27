@@ -409,6 +409,42 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
 
     assert id == latest.id
     assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(f.reader.id)
+
+    {:ok, reviewer} = db_insert(:user)
+
+    %CMS.Model.CommunityAdmin{}
+    |> CMS.Model.CommunityAdmin.changeset(%{
+      user_id: reviewer.id,
+      community_id: f.site.id,
+      permissions: %{"review.decide" => true}
+    })
+    |> Repo.insert!()
+
+    for {action, access, entries} <- [
+          {:reject, :unavailable, []},
+          {:approve, :public, [%{id: latest.id, read: true}]}
+        ] do
+      assert {:ok, _} =
+               CMS.decide_review_target(
+                 "article:#{f.post.id}",
+                 "community:#{f.site.id}",
+                 action,
+                 reviewer,
+                 Ecto.UUID.generate()
+               )
+
+      assert {:ok, proofs} = verify.(anchors)
+
+      for anchor <- anchors do
+        assert %{eligibility: :terminated, access: ^access, match: match} =
+                 proofs[anchor.match_ref]
+
+        assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+      end
+
+      assert {:ok, %{entries: actual}} = Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+      assert Enum.map(actual, &Map.take(&1, [:id, :read])) == entries
+    end
   end
 
   defp matches(root) do

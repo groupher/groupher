@@ -168,6 +168,18 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
       proof: proof
     }
 
+    project(notice, proof, state)
+  end
+
+  defp project(notice, :subscription_withdrawn, state) do
+    history_visible = state == :public
+
+    Messaging.record_solution_notice_in_transaction(
+      Map.put(notice, :history_visible, history_visible)
+    )
+  end
+
+  defp project(notice, proof, _) do
     case Messaging.record_solution_notice_in_transaction(notice) do
       {:ok, :unavailable} when proof == :hidden -> {:error, :temporarily_hidden}
       result -> result
