@@ -49,3 +49,9 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 [原生命令及 GraphQL 回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/subs_community_commands_test.exs)覆盖本人命令重放、跨账号拒绝、模块关闭与双向分页。隔离库种子 24，首发联合、订阅、绑定实例、消息归因及直接偏好共 94 项通过，21.2 秒。本人关系按一或两个社区查询均执行一次 SELECT。两条记录、页长 20 时，本人和订阅者 GraphQL 分页分别执行 3 和 12 条 SQL，耗时 5.233 和 11.587 ms。仅记录小样本调用，未执行压力测试。
 
 [前端组件用例](../../../frontend/core/unit/CommunitySubscription/index.test.tsx)用受控 GraphQL 响应覆盖环境关闭、账号切换和退出、重试身份、暂停恢复、取消和分页。真实浏览器登录与退出仍待联验。
+
+## S3.1 公开 Post 隔离选项
+
+[本人命令](../../../backend/api/lib/groupher_server/subs/commands/update_post.ex)只在两个隔离开关 `subs_community_commands` 和 `post_publication_joint` 同时开启时接受新评论与解答变化。每次写入校验原公开绑定、本人 Gate 和规则域。原操作重放只返回原回执与当前有权读取的选择。社区关系的资源范围为零，Post 选择使用原逻辑实例，按选项独立变更。暂停恢复更换生效区间，取消后再选使用新条件。社区人数、本人社区列表和成员查询只计社区关系。
+
+[原生来源回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/post_resource_source_test.exs)核对两条新评论各自的创建意图和删除后的可见性。审核中的创建意图不能证明首次可见。解答状态依据实际 Activity 识别采纳、替换与撤销，重复操作和空变化不生成新发生。[范围夹具](../../../backend/api/test/groupher_server/cms/communities/subscribe/resource_scan_test.exs)以完整游标验证跨页子项，正式来源接入、逐目标站内投递及私有成员授权仍待联验。

@@ -14,8 +14,10 @@ defmodule GroupherServer.Subs.Model.Condition do
 
   schema "conditions" do
     field(:subscription_id, :integer)
+    field(:target_ref, :binary_id)
     field(:community_ref, :string)
-    field(:option_type, Ecto.Enum, values: [:post_publication])
+    field(:resource_scope_ref, :integer, default: 0)
+    field(:option_type, Ecto.Enum, values: [:post_publication, :post_comment, :post_solution])
     field(:started_at_boundary, :integer)
     field(:ended_at_boundary, :integer)
     field(:paused, :boolean, default: false)

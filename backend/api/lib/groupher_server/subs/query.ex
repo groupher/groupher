@@ -70,7 +70,9 @@ defmodule GroupherServer.Subs.Query do
          {:ok, _} <- domain(ref) do
       {:ok,
        from(s in Subscription,
-         where: s.community_ref == ^ref and is_nil(s.cancelled_at_boundary),
+         where:
+           s.community_ref == ^ref and s.resource_scope_ref == 0 and
+             is_nil(s.cancelled_at_boundary),
          select: s.user_id
        )}
     else
@@ -93,7 +95,9 @@ defmodule GroupherServer.Subs.Query do
     from(s in Subscription,
       join: d in RuleDomain,
       on: d.community_ref == s.community_ref,
-      where: s.user_id == ^id and is_nil(s.cancelled_at_boundary) and is_nil(d.retired_at),
+      where:
+        s.user_id == ^id and s.resource_scope_ref == 0 and is_nil(s.cancelled_at_boundary) and
+          is_nil(d.retired_at),
       select: %{community_ref: s.community_ref}
     )
   end
@@ -107,6 +111,11 @@ defmodule GroupherServer.Subs.Query do
 
   @doc "返回本人当前条件，未选择时返回 nil。"
   def current(community_ref, user_id) do
+    current(community_ref, user_id, 0, :post_publication)
+  end
+
+  @doc "按原逻辑绑定与选项读取本人关系，社区关系仅使用零范围。"
+  def current(community_ref, user_id, scope, option) do
     query =
       from(d in RuleDomain,
         join: s in Subscription,
@@ -117,7 +126,9 @@ defmodule GroupherServer.Subs.Query do
         on: ch.condition_id == c.id,
         where: d.community_ref == ^community_ref and is_nil(d.retired_at),
         where: s.user_id == ^user_id and is_nil(s.cancelled_at_boundary),
-        where: c.option_type == :post_publication and is_nil(c.ended_at_boundary),
+        where:
+          c.resource_scope_ref == ^scope and c.option_type == ^option and
+            is_nil(c.ended_at_boundary),
         where: ch.channel_type == :inbox,
         select: %{
           community_ref: d.community_ref,
@@ -139,6 +150,15 @@ defmodule GroupherServer.Subs.Query do
 
   @doc "在共享域锁内，按条件 ID 读取仍覆盖原发生的有界站内候选。"
   def post_candidates(fact, after_id, limit) do
+    candidates(fact, after_id, limit, :post_publication, 0)
+  end
+
+  @doc "单个真实来源已限定原目标和逻辑范围，续页只需条件 ID。"
+  def resource_candidates(fact, after_id, limit) do
+    candidates(fact, after_id, limit, fact.option_type, fact.scope_ref)
+  end
+
+  defp candidates(fact, after_id, limit, option, scope) do
     boundary = fact.rule_boundary
 
     query =
@@ -149,7 +169,10 @@ defmodule GroupherServer.Subs.Query do
         on: ch.condition_id == c.id and ch.channel_type == :inbox,
         join: recipient in User,
         on: recipient.id == s.user_id,
-        where: c.community_ref == ^fact.community_ref and c.option_type == :post_publication,
+        where: c.community_ref == ^fact.community_ref and c.option_type == ^option,
+        where:
+          c.resource_scope_ref == ^scope and
+            (c.resource_scope_ref == 0 or c.target_ref == ^fact.target_ref),
         where: c.id > ^after_id and is_nil(c.ended_at_boundary),
         where: is_nil(s.cancelled_at_boundary) and s.started_at_boundary <= ^boundary,
         where:
@@ -209,7 +232,9 @@ defmodule GroupherServer.Subs.Query do
   def count(community_ref) do
     query =
       from(s in Subscription,
-        where: s.community_ref == ^community_ref and is_nil(s.cancelled_at_boundary)
+        where:
+          s.community_ref == ^community_ref and s.resource_scope_ref == 0 and
+            is_nil(s.cancelled_at_boundary)
       )
 
     {:ok, Repo.aggregate(query, :count)}

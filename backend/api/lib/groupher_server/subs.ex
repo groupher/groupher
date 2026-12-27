@@ -31,6 +31,9 @@ defmodule GroupherServer.Subs do
   @doc "批量读取本人仍保留的社区关系。"
   defdelegate community_memberships(refs, user_id), to: Subs.Query, as: :memberships
 
+  @doc "按本人 Post 选择命令的 Gate 阶段取得排他域锁。"
+  defdelegate lock_post_domain_in_transaction(ref), to: Subs.Persist, as: :lock_post_domain
+
   @doc "社区创建命令在同一事务内建立域。"
   def initialize_community_in_transaction(ref, post_enabled) do
     if enabled?() do

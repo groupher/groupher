@@ -455,6 +455,16 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :authorize
 
+  @doc "锁定原 Post 绑定并核验本人订阅的读权限。"
+  defdelegate authorize_post_subscription_in_transaction(article, actor, scope),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :authorize_post
+
+  @doc "回执读回时复核原 Post 公开范围及本人权限。"
+  defdelegate read_post_subscription_scope(article, actor, scope),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :read_post
+
   @doc "在本人订阅命令中同步社区人数。"
   defdelegate project_community_subscribers_in_transaction(community, count),
     to: __MODULE__.Communities.Subscriptions.Policy,
