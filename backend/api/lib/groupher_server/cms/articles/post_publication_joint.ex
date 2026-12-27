@@ -132,7 +132,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
           occurrence_type: :publication
         })
 
-      with {:ok, _} <- CMS.Mentions.attach_occurrence_in_transaction(key, mention_fact),
+      with {:ok, receipts} <- CMS.Mentions.attach_occurrence_in_transaction(key, mention_fact),
+           {:ok, _} <-
+             GroupherServer.Messaging.capture_direct_mention_proofs_in_transaction(fact, receipts),
            {:ok, event} <-
              EventHub.persist(
                registry!(),
