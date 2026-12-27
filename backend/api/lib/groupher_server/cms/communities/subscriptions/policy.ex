@@ -9,7 +9,8 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
 
   alias GroupherServer.{CMS, CommandPipeline, Repo, Subs}
   alias CommandPipeline.StageContext
-  alias CMS.Model.{Community, CommunitySubscriber}
+  alias CMS.Articles.{MutationLock, PostPublications}
+  alias CMS.Model.{Community, CommunitySubscriber, PostPublication}
 
   @doc "先锁社区生命周期，再由 Gate 复核当前社区。旧关系尚未处置时拒绝接入。"
   def authorize(actor, %Community{} = community) do
@@ -33,6 +34,49 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
       Repo.update(Ecto.Changeset.change(community, subscribers_count: count))
     else
       {:error, :subscription_command_required}
+    end
+  end
+
+  @doc "在原范围的社区和域锁下复核本人读权限。"
+  def authorize_post(article, actor, scope) do
+    with {:ok, fact} <- public_fact(article, scope),
+         {:ok, _} <- MutationLock.lock_community_plan([article.id], [fact.community_id]),
+         {:ok, _} <- Subs.lock_post_domain_in_transaction(fact.community_ref),
+         %Community{} = site <- Repo.get(Community, fact.community_id),
+         {:ok, _} <- CMS.Gate.check_in_transaction(actor, :read, article, site) do
+      public_fact(article, scope)
+    else
+      nil -> {:error, :resource_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "本人回执读回时重新验证原绑定和当前公开资格。"
+  def read_post(article, actor, scope) do
+    with {:ok, fact} <- public_fact(article, scope),
+         {:ok, _} <- read_allowed(actor, article, fact) do
+      {:ok, fact}
+    end
+  end
+
+  defp read_allowed(actor, article, fact) do
+    case Repo.get(Community, fact.community_id) do
+      %Community{} = site ->
+        CMS.Gate.access_check(actor, :read, %{id: article.id, thread: :post, community: site})
+
+      nil ->
+        {:error, :resource_unverified}
+    end
+  end
+
+  defp public_fact(article, scope) do
+    with %PostPublication{} = fact <-
+           Repo.get_by(PostPublication, target_ref: article.id, scope_ref: scope),
+         {:ok, proofs} <- PostPublications.verify([fact.occurrence_ref]),
+         %{status: :public, fact: ^fact} <- proofs[fact.occurrence_ref] do
+      {:ok, fact}
+    else
+      _ -> {:error, :resource_unverified}
     end
   end
 end

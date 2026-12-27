@@ -187,6 +187,7 @@ defmodule GroupherServer.Subs.MatchRechecks do
     |> scoped()
     |> after_ref(cursor)
     |> order_by([m], m.match_ref)
+    |> where([m], m.authorization_type == :public_post)
     |> limit(^(@page_size + 1))
     |> select([m], {m.match_ref, m.source_event_id})
     |> Repo.all()

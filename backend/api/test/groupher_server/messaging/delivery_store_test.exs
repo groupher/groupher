@@ -81,6 +81,191 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     refute Repo.exists?(attempts)
   end
 
+  @tag :tmp_dir
+  test "独立文件账本重启后恢复受理和未知，拒绝缺失文件", ctx do
+    path = Path.join(ctx.tmp_dir, "provider.dets")
+    on_exit(fn -> File.rm(path) end)
+    assert {:error, _} = Provider.start_link(:restore, path)
+    {:ok, provider} = Provider.start_link(:new, path)
+    accepted = package(ctx, 1)
+    unknown = package(ctx, 1)
+
+    for {attempt, response} <- [{accepted, :disconnect}, {unknown, :unknown}] do
+      assert {:ok, :response_lost} =
+               run(fn ->
+                 Provider.submit(
+                   provider,
+                   attempt.identity,
+                   fn -> evidence(ctx, attempt) end,
+                   response
+                 )
+               end)
+    end
+
+    assert {:ok, :isolated} = Provider.isolate(provider, [])
+    assert {:ok, :closed} = Provider.close(provider)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, accepted.identity) end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Provider.reconcile(restored, unknown.identity) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 restored,
+                 unknown.identity,
+                 fn -> evidence(ctx, unknown) end,
+                 :accept
+               )
+             end)
+
+    fresh = package(ctx, 1)
+    {:email, account, key, _} = fresh.identity
+    assert {:ok, %{keys: [business_key]}} = run(fn -> Store.proof(fresh.identity) end)
+    ledger = Agent.get(restored, & &1)
+    refute MapSet.member?(ledger.request_keys, {account, key})
+    refute Map.has_key?(ledger.items, business_key)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(restored, fresh.identity, fn -> evidence(ctx, fresh) end, :accept)
+             end)
+
+    assert {:ok, %{state: :unknown, started: false}} = run(fn -> Store.proof(fresh.identity) end)
+    assert %{calls: 2, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "同一文件只允许一个账本，双连接重放只受理一次，关闭后可重开", ctx do
+    path = Path.join(ctx.tmp_dir, "single-writer.dets")
+    on_exit(fn -> File.rm(path) end)
+    {:ok, provider} = Provider.start_link(:new, path)
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+    assert {:error, :ledger_busy} = Provider.start_link(:new, path)
+    attempt = package(ctx, 1)
+
+    [{:accepted, _}] =
+      race(fn ->
+        Provider.submit(provider, attempt.identity, fn -> evidence(ctx, attempt) end, :accept)
+      end)
+
+    assert {:ok, :closed} = Provider.close(provider)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 restored,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :accept
+               )
+             end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, attempt.identity) end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "损坏或缺证账本不能重开，异常退出保留占用标记", ctx do
+    path = Path.join(ctx.tmp_dir, "damaged.dets")
+
+    on_exit(fn ->
+      File.rm(path)
+      File.rmdir(path <> ".lock")
+    end)
+
+    File.write!(path, "invalid")
+    assert {:error, :ledger_unavailable} = Provider.start_link(:restore, path)
+    assert {:error, :ledger_unavailable} = Provider.start_link(:new, path)
+    File.rm!(path)
+    {:ok, writer} = Provider.start_link(:new, path)
+    assert {:ok, :closed} = Provider.close(writer)
+    {:ok, table} = :dets.open_file(:fixture_damaged, file: String.to_charlist(path))
+    [{:ledger, snapshot, digest}] = :dets.lookup(table, :ledger)
+    :ok = :dets.insert(table, {:ledger, %{snapshot | accepted: 1}, digest})
+    :ok = :dets.close(table)
+    assert {:error, :ledger_unavailable} = Provider.start_link(:restore, path)
+    File.rm!(path)
+    {:ok, owner} = Provider.start_link(:new, path)
+    Agent.stop(owner)
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+  end
+
+  @tag :tmp_dir
+  test "关闭等待已进入的调用，拒绝新操作，重开仍保留原受理", ctx do
+    path = Path.join(ctx.tmp_dir, "drain.dets")
+    on_exit(fn -> File.rm(path) end)
+    {:ok, ledger} = Provider.start_link(:new, path)
+    attempt = package(ctx, 1)
+    parent = self()
+
+    current = fn ->
+      send(parent, :inflight)
+
+      receive do
+        :resume -> evidence(ctx, attempt)
+      after
+        5_000 -> flunk("fixture barrier expired")
+      end
+    end
+
+    submitting =
+      Task.async(fn ->
+        run(fn -> Provider.submit(ledger, attempt.identity, current, :accept) end)
+      end)
+
+    assert_receive :inflight, 5_000
+    closing = Task.async(fn -> Provider.close(ledger) end)
+
+    try do
+      wait_closing(ledger, System.monotonic_time(:millisecond) + 2_000)
+      assert {:error, :ledger_closed} = Provider.isolate(ledger, [])
+
+      assert {:error, :ledger_closed} =
+               Provider.submit(ledger, attempt.identity, current, :accept)
+
+      assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+    after
+      send(submitting.pid, :resume)
+    end
+
+    assert_receive :inflight, 5_000
+    send(submitting.pid, :resume)
+    assert {:ok, {:accepted, _}} = Task.await(submitting)
+    assert {:ok, :closed} = Task.await(closing)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, attempt.identity) end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "两个不同文件在同一 BEAM 独立打开和关闭", ctx do
+    paths = for name <- ["alpha", "beta"], do: Path.join(ctx.tmp_dir, name <> ".dets")
+    on_exit(fn -> Enum.each(paths, &File.rm/1) end)
+    [left, right] = paths
+    {:ok, first} = Provider.start_link(:new, left)
+    {:ok, second} = Provider.start_link(:new, right)
+    assert {:ok, :isolated} = Provider.isolate(first, [])
+    assert {:ok, :closed} = Provider.close(first)
+    assert %{recovery: nil} = Agent.get(second, & &1)
+    {:ok, restored} = Provider.start_link(:restore, left)
+    assert %{recovery: %MapSet{}} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+    assert {:ok, :closed} = Provider.close(second)
+  end
+
   test "独立账本保留受理，确认丢失后跨 25 小时只允许对账", ctx do
     {:ok, provider} = Provider.start_link()
     attempt = package(ctx, 2)
@@ -798,6 +983,14 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
     assert [{"unknown", 1, _}] = delivery_state([id])
     assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  defp wait_closing(ledger, deadline) do
+    unless Agent.get(ledger, & &1.closing) do
+      assert System.monotonic_time(:millisecond) < deadline
+      Process.sleep(10)
+      wait_closing(ledger, deadline)
+    end
   end
 
   defp backend_pid do
