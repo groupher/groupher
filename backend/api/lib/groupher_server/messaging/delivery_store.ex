@@ -11,6 +11,20 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   alias GroupherServer.{Messaging, Repo}
   alias Messaging.{DeliveryAttempt, DeliverySchedule, DeliveryWindow}
 
+  @attempt_states %{"unknown" => :unknown, "confirmed" => :confirmed, "released" => :released}
+  @outcomes %{
+    nil => nil,
+    "accepted" => :accepted,
+    "key_permanently_closed" => :key_permanently_closed,
+    "permanent_rejection" => :permanent_rejection,
+    "credentials_expired" => :credentials_expired,
+    "response_lost" => :response_lost,
+    "unclassified" => :unclassified
+  }
+  @disclosures %{"private" => :private, "public" => :public}
+  @eligibilities %{"planned" => :planned, "invalid" => :invalid, "deferred" => :deferred}
+  @frequencies %{"immediate" => :immediate, "daily" => :daily, "weekly" => :weekly}
+
   @doc "以原 Notice 和范围分配或重排。重复修订拒绝，不能覆盖冻结归属。"
   def plan(notice_id, scope, revision, route, due) do
     transaction(fn ->
@@ -328,11 +342,11 @@ defmodule GroupherServer.Messaging.DeliveryStore do
           items: ids,
           owner: owner,
           request_ref: ref,
-          message: Map.new(message, fn {k, v} -> {atom(k), v} end),
+          message: decode_message(message, key),
           continuity: continuity,
-          state: atom(state),
+          state: decode(@attempt_states, state),
           started: started,
-          outcome: if(delay, do: {:rate_limited, delay}, else: atom(outcome))
+          outcome: decode_outcome(outcome, delay)
         }
 
         {id, %{schedule | attempts: %{{account, key} => attempt}}, attempt}
@@ -370,16 +384,27 @@ defmodule GroupherServer.Messaging.DeliveryStore do
                                                         disclosure, slot, owner, status, account,
                                                         key, generation, state} ->
         identity =
-          if state in ["unknown", "accepted"] or (state == "cancelled" and not is_nil(key)),
-            do: {:email, account, key, generation}
+          case state do
+            "pending" ->
+              nil
+
+            "cancelled" when is_nil(key) ->
+              nil
+
+            state when state in ["unknown", "accepted", "cancelled"] and not is_nil(key) ->
+              {:email, account, key, generation}
+
+            _ ->
+              Repo.rollback(:invalid_persisted_delivery)
+          end
 
         {id,
          %{
            revision: revision,
-           route: {recipient, address, atom(disclosure)},
+           route: {recipient, address, decode(@disclosures, disclosure)},
            slot: decode_slot(slot),
            owner: owner,
-           eligibility: atom(status),
+           eligibility: decode(@eligibilities, status),
            attempt: identity
          }}
       end)
@@ -397,21 +422,58 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     {%{frequency: frequency, due_at: second}, DateTime.from_unix!(second)}
   end
 
-  defp decode_slot(nil), do: nil
-
-  defp decode_slot(%{
-         "frequency" => frequency,
-         "opens_at" => first,
-         "closes_at" => last,
-         "due_at" => due
-       }) do
-    {atom(frequency), %DeliveryWindow{opens_at: first, closes_at: last, due_at: due}}
+  defp decode_message(
+         %{
+           "request_key" => key,
+           "subject" => subject,
+           "body" => body,
+           "reauthorize_path" => path
+         } = message,
+         key
+       )
+       when map_size(message) == 4 and is_binary(subject) and is_binary(body) and is_binary(path) do
+    %{request_key: key, subject: subject, body: body, reauthorize_path: path}
   end
 
-  defp decode_slot(%{"frequency" => frequency, "due_at" => due}), do: {atom(frequency), due}
+  defp decode_message(_, _), do: Repo.rollback(:invalid_persisted_delivery)
 
-  defp atom(nil), do: nil
-  defp atom(value), do: String.to_existing_atom(value)
+  defp decode_outcome("rate_limited", delay) when is_integer(delay) and delay >= 0 do
+    {:rate_limited, delay}
+  end
+
+  defp decode_outcome(outcome, nil), do: decode(@outcomes, outcome)
+  defp decode_outcome(_, _), do: Repo.rollback(:invalid_persisted_delivery)
+
+  defp decode_slot(nil), do: nil
+
+  defp decode_slot(
+         %{
+           "frequency" => frequency,
+           "opens_at" => first,
+           "closes_at" => last,
+           "due_at" => due
+         } = slot
+       )
+       when map_size(slot) == 4 and frequency in ["daily", "weekly"] and
+              is_integer(first) and is_integer(last) and is_integer(due) and first < last and
+              last <= due do
+    {decode(@frequencies, frequency),
+     %DeliveryWindow{opens_at: first, closes_at: last, due_at: due}}
+  end
+
+  defp decode_slot(%{"frequency" => frequency, "due_at" => due} = slot)
+       when map_size(slot) == 2 and is_integer(due) do
+    {decode(@frequencies, frequency), due}
+  end
+
+  defp decode_slot(_), do: Repo.rollback(:invalid_persisted_delivery)
+
+  defp decode(allowed, value) do
+    case Map.fetch(allowed, value) do
+      {:ok, decoded} -> decoded
+      :error -> Repo.rollback(:invalid_persisted_delivery)
+    end
+  end
 
   defp transaction(fun) do
     if Repo.in_transaction?(), do: {:error, :nested_transaction}, else: Repo.transaction(fun)

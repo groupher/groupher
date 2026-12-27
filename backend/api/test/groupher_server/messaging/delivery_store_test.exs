@@ -5,51 +5,79 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Messaging, Repo}
+  alias GroupherServer.{Accounts, Messaging, Repo}
+  alias Accounts.Model.User
   alias Messaging.DeliveryStore, as: Store
 
-  setup do
-    {:ok, user} =
+  # 独立连接必须看见已提交的收件人。账号有物理删除保护，整套夹具复用一个只读身份。
+  setup_all do
+    user =
       run(fn ->
-        db_insert(:user, %{login: "msg_" <> String.slice(Ecto.UUID.generate(), 0, 8)})
+        login = "msg_delivery_store_fixture"
+
+        case Repo.get_by(User, login: login) do
+          nil ->
+            {:ok, user} = db_insert(:user, %{login: login})
+            user
+
+          user ->
+            user
+        end
       end)
 
+    %{recipient: user.id, route: {user.id, 1, :private}}
+  end
+
+  setup ctx do
     {:ok, ledger} = Agent.start_link(fn -> [] end)
+    {:ok, notices} = Agent.start(fn -> [] end)
+    account = "fixture_" <> Ecto.UUID.generate()
 
     on_exit(fn ->
-      run(fn ->
-        Repo.transaction(fn ->
-          facts =
-            from(n in "notice_facts", prefix: "messaging", where: n.recipient_id == ^user.id)
-
-          deliveries =
-            from(d in "notice_deliveries",
-              prefix: "messaging",
-              where: d.notice_id in subquery(from(n in facts, select: n.id))
-            )
-
-          ids = from(d in deliveries, select: d.id)
-
-          for table <- ~w(email_attempt_items email_deliveries) do
-            Repo.delete_all(
-              from(d in table, prefix: "messaging", where: d.delivery_id in subquery(ids))
-            )
-          end
-
-          Repo.delete_all(deliveries)
-          Repo.delete_all(facts)
-
-          Repo.delete_all(
-            from(a in "email_attempts",
-              prefix: "messaging",
-              where: a.account == ^account(user.id)
-            )
-          )
-        end)
-      end)
+      ids = Agent.get(notices, & &1)
+      Agent.stop(notices)
+      run(fn -> cleanup(ctx.recipient, ids, account) end)
     end)
 
-    %{recipient: user.id, ledger: ledger, route: {user.id, 1, :private}}
+    %{ledger: ledger, notices: notices, account: account}
+  end
+
+  defp cleanup(recipient, ids, account) do
+    facts =
+      from(n in "notice_facts",
+        prefix: "messaging",
+        where: n.recipient_id == ^recipient and n.id in ^ids
+      )
+
+    deliveries =
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        where: d.notice_id in subquery(from(n in facts, select: n.id))
+      )
+
+    attempts = from(a in "email_attempts", prefix: "messaging", where: a.account == ^account)
+
+    assert {:ok, :clean} =
+             Repo.transaction(fn ->
+               delivery_ids = Repo.all(from(d in deliveries, select: d.id))
+
+               for table <- ~w(email_attempt_items email_deliveries) do
+                 query =
+                   from(d in table, prefix: "messaging", where: d.delivery_id in ^delivery_ids)
+
+                 Repo.delete_all(query)
+                 refute Repo.exists?(query)
+               end
+
+               Repo.delete_all(deliveries)
+               Repo.delete_all(facts)
+               Repo.delete_all(attempts)
+               :clean
+             end)
+
+    refute Repo.exists?(deliveries)
+    refute Repo.exists?(facts)
+    refute Repo.exists?(attempts)
   end
 
   test "并发分配、重排、领取和冻结只保留一个身份", ctx do
@@ -230,7 +258,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert {:error, :stale_claim} =
              run(fn -> Store.freeze(claim, original.identity, "request", current) end)
 
-    identity = {:email, account(ctx.recipient), String.replace(Ecto.UUID.generate(), "-", ""), 1}
+    identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
 
     assert {:ok, %{attempt: %{items: [^valid]}, outcomes: outcomes}} =
              run(fn -> Store.freeze(claim, identity, "request", current) end)
@@ -238,6 +266,34 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert outcomes[invalid] == {:error, :invalid}
     assert outcomes[waiting] == {:error, :deferred}
     assert {:error, :not_claimable} = run(fn -> Store.claim([waiting], "worker", 10, true) end)
+  end
+
+  test "持久化字段未知时拒绝领取和对账，保留原冻结归属", ctx do
+    attempt = package(ctx, 1)
+    [id] = attempt.items
+    query = from(e in "email_deliveries", prefix: "messaging", where: e.delivery_id == ^id)
+
+    assert {1, nil} =
+             run(fn ->
+               Repo.update_all(query, set: [slot: %{"frequency" => "ok", "due_at" => 10}])
+             end)
+
+    assert {:error, :invalid_persisted_delivery} = run(fn -> invoke(ctx, attempt) end)
+
+    assert {1, nil} =
+             run(fn ->
+               Repo.update_all(query, set: [slot: %{"frequency" => "daily", "due_at" => 10}])
+             end)
+
+    attempts = from(a in "email_attempts", prefix: "messaging", where: a.account == ^ctx.account)
+    message = Map.put(attempt.message, "ok", "unexpected")
+    assert {1, nil} = run(fn -> Repo.update_all(attempts, set: [message: message]) end)
+
+    assert {:error, :invalid_persisted_delivery} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "receipt"}}) end)
+
+    assert [{"unknown", 1, _}] = delivery_state([id])
+    assert [] == Agent.get(ctx.ledger, & &1)
   end
 
   defp fact_id(id) do
@@ -275,7 +331,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   defp freeze(ctx, claim) do
-    identity = {:email, account(ctx.recipient), String.replace(Ecto.UUID.generate(), "-", ""), 1}
+    identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
 
     proofs =
       Map.new(claim.revisions, fn {id, revision} ->
@@ -325,6 +381,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
       {1, [%{id: id}]} =
         Repo.insert_all("notice_facts", [row], prefix: "messaging", returning: [:id])
 
+      Agent.update(ctx.notices, &[id | &1])
       id
     end)
   end
@@ -339,6 +396,5 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     for {:ok, value} <- results, do: value
   end
 
-  defp account(id), do: "fixture_#{id}"
   defp run(fun), do: Sandbox.unboxed_run(Repo, fun)
 end
