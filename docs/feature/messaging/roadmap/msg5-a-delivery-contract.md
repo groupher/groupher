@@ -73,7 +73,7 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
 | Y          |            2 |          1 |      2 |
 | 明确共享   |            3 |          1 |      3 |
 
-从仓库根目录跑完整隔离切片：
+从仓库根目录运行六个纯模型测试文件，无需 Mix 或数据库：
 
 ```sh
 elixir -r backend/api/lib/groupher_server/messaging/attribution.ex \
@@ -82,12 +82,31 @@ elixir -r backend/api/lib/groupher_server/messaging/attribution.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_window.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
   -e 'ExUnit.start()' \
-  -r 'backend/api/test/groupher_server/messaging/delivery_*_test.exs'
+  -r backend/api/test/groupher_server/messaging/delivery_attempt_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_freeze_race_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_window_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_impact_test.exs
 ```
 
 后端 CI 测试分片在 `mix test` 前安装 `scenarios/.bun-version` 锁定的 Bun，时区夹具缺少 Bun 或转换失败会直接失败。
 
 ## 隔离持久化
+
+持久化测试需要 Ecto 和已登记的独立测试库。在 `backend/api` 执行以下命令。先将库名替换为从独立工作树登记记录核实的精确名称。断言失败时立即停止。
+
+```sh
+set -euo pipefail
+export MIX_ENV=test
+mix run --no-start -e '
+  true = Mix.env() == :test
+  config = GroupherServer.Repo.config()
+  {"127.0.0.1", 5432, "替换为已核实的独立测试库名"} =
+    {config[:hostname], config[:port], config[:database]}
+'
+mix test test/groupher_server/messaging/delivery_store_test.exs
+```
 
 [DeliveryStore](../../../../backend/api/lib/groupher_server/messaging/delivery_store.ex) 使用 [12400 迁移](../../../../backend/api/priv/repo/migrations/20261226012400_create_email_attempts.exs) 扩展现有 `notice_deliveries`。按 Notice、Email 和投递范围分配 ID，收件人取自 `notice_facts`。重排推进原代次，清除旧领取。排期扩展存 UTC 到期点，冻结事务按 ID 顺序锁定整包，写入尝试、逐项归属及原权威的 unknown 状态。确认同步 accepted，封键释放同步 cancelled，旧尝试保留，重新排期必须提高修订。
 
