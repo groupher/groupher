@@ -40,6 +40,12 @@ defmodule GroupherServer.CMS.Assets do
   alias CMS.Model.{Community, CommunityAsset}
   alias Helper.T
 
+  @doc "在事务内可靠登记原对象的删除意图。"
+  defdelegate handoff_delete(asset, operation_ref), to: CMS.Assets.Effects, as: :handoff
+
+  @doc "确认前复核删除意图和任务。"
+  defdelegate verify_delete(asset, operation_ref), to: CMS.Assets.Effects, as: :verify_handoff
+
   @doc """
   Lists active assets owned by a community.
 

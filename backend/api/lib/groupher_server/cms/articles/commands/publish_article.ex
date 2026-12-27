@@ -68,7 +68,13 @@ defmodule GroupherServer.CMS.Articles.Commands.PublishArticle do
                      operation_ref,
                      event_attrs
                    ),
-                 {:ok, _source} <- PostPublicationJoint.finish(preparation, result, operation_ref) do
+                 {:ok, _source} <- PostPublicationJoint.finish(preparation, result, operation_ref),
+                 {:ok, _} <-
+                   CMS.SearchArtiments.SourceJoint.article(
+                     canonical_article,
+                     operation_ref,
+                     :publish
+                   ) do
               {:ok, result}
             end
 

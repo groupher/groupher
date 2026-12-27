@@ -9,8 +9,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   import Absinthe.Resolution.Helpers, only: [batch: 3]
 
   alias GroupherServer.Pagi
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Subs}
   alias CMS.Model.Community
+
+  @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @doc "Fetches a community by slug for the optional viewer, honoring the requested view-count flag."
   def community(_root, %{slug: slug, inc_views: inc_views}, %{context: %{cur_user: user}}) do
@@ -227,6 +229,52 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
            CMS.reindex_community_tag_groups(community, thread, groups, user, command_id) do
       {:ok, %{done: true}}
     end
+  end
+
+  @doc "仅返回本人当前社区选择，缺少有效规则域时不提供入口。"
+  def community_subscription_choice(_root, %{community: community}, %{context: %{cur_user: actor}}) do
+    case Subs.community_choice(community, actor) do
+      {:ok, %{current: current} = choice} -> {:ok, %{choice | current: present_choice(current)}}
+      result -> result
+    end
+  end
+
+  @doc "按本人和可读社区分页，忽略外部用户身份。"
+  def paged_own_community_subscriptions(_root, args, %{context: %{cur_user: actor}}) do
+    with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
+      Subs.page_own_communities(actor, pagi)
+    end
+  end
+
+  @doc "请求只接受动作、原关系及修订。重放保留回执并重新核验当前选择。"
+  if @test_build do
+    def update_community_subscription(_root, args, %{context: %{cur_user: actor}}) do
+      with {id, ""} when id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.subscription_id),
+           request = %{action: args.action, subscription_id: id, revision: args.revision},
+           {:ok, result} <- Subs.update_community(args.community, actor, args.command_id, request) do
+        receipt = %{
+          subscription_id: result.receipt["subscription_id"],
+          revision: result.receipt["revision"]
+        }
+
+        {:ok, %{receipt: receipt, current: present_choice(result.current)}}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :invalid_subscription_request}
+      end
+    end
+  else
+    def update_community_subscription(_, _, _), do: {:error, :subs_disabled}
+  end
+
+  defp present_choice(nil), do: nil
+
+  defp present_choice(current) do
+    %{
+      subscription_id: current.subscription_id,
+      revision: current.revision,
+      paused: is_nil(current.condition_start)
+    }
   end
 
   @doc "Subscribes the signed-in user to the resolved community."

@@ -338,7 +338,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          {:ok, _} <-
            record_created_metric(thread, article, community, comment, operation_ref),
          {:ok, captured} <-
-           CMS.Mentions.capture_in_transaction(context.prepared.selection, capture_mode) do
+           CMS.Mentions.capture_in_transaction(context.prepared.selection, capture_mode),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, comment, operation_ref, :create) do
       {:ok,
        %{
          comment: comment,

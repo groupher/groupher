@@ -73,7 +73,7 @@ elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
 | Y          |            2 |          1 |      2 |
 | 明确共享   |            3 |          1 |      3 |
 
-从仓库根目录跑完整隔离切片：
+从仓库根目录运行六个纯模型测试文件，无需 Mix 或数据库：
 
 ```sh
 elixir -r backend/api/lib/groupher_server/messaging/attribution.ex \
@@ -82,14 +82,55 @@ elixir -r backend/api/lib/groupher_server/messaging/attribution.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_window.ex \
   -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
   -e 'ExUnit.start()' \
-  -r 'backend/api/test/groupher_server/messaging/delivery_*_test.exs'
+  -r backend/api/test/groupher_server/messaging/delivery_attempt_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_freeze_race_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_window_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_impact_test.exs
 ```
 
 后端 CI 测试分片在 `mix test` 前安装 `scenarios/.bun-version` 锁定的 Bun，时区夹具缺少 Bun 或转换失败会直接失败。
 
+## 隔离持久化
+
+持久化测试需要 Ecto 和已登记的独立测试库。在 `backend/api` 执行以下命令。先将库名替换为从独立工作树登记记录核实的精确名称。断言失败时立即停止。
+
+```sh
+set -euo pipefail
+export MIX_ENV=test
+mix run --no-start -e '
+  true = Mix.env() == :test
+  config = GroupherServer.Repo.config()
+  {"127.0.0.1", 5432, "替换为已核实的独立测试库名"} =
+    {config[:hostname], config[:port], config[:database]}
+'
+mix test test/groupher_server/messaging/delivery_store_test.exs
+```
+
+[DeliveryStore](../../../../backend/api/lib/groupher_server/messaging/delivery_store.ex) 使用 [12400 迁移](../../../../backend/api/priv/repo/migrations/20261226012400_create_email_attempts.exs) 扩展现有 `notice_deliveries`。按 Notice、Email 和投递范围分配 ID，收件人取自 `notice_facts`。重排推进原代次，清除旧领取。排期扩展存 UTC 到期点，冻结事务按事实和投递各自的 ID 顺序锁定整包，写入尝试、逐项归属及原权威的 unknown 状态。确认同步 accepted，封键释放同步 cancelled，旧尝试保留，重新排期必须提高修订。
+
+`invoke/3` 单独提交首次领取，再锁定整包重新读取当前证据并比较候选请求。只允许同步内存替身，禁止网络调用。退出或失联后只能按原身份对账。实际资格、请求引用及时间由测试夹具提供。回退先锁表，存在任何投递身份或尝试时拒绝。
+
+[持久化测试](../../../../backend/api/test/groupher_server/messaging/delivery_store_test.exs) 使用独立连接和进程外账本覆盖重排、竞争、混合资格、首次调用失联、原键核对及封键后重排。按[业务场景](../../../migrations/business-scenarios.md#联合故障与恢复反例)的 REL-04/05 采样，在独立 PostgreSQL 14.23 测试库，以同一收件人的 10、50、100 项私有日汇总各执行一次。排除夹具准备、清理与事务控制语句，领取、冻结、调用、确认、终局重放分别为 2、5、7、5、3 条 SQL。Ecto 复测中，100 项对应数据库耗时为 1.84、7.04、10.06、8.78、6.56 毫秒。实际锁语句按 Delivery ID 升序锁定原投递及排期扩展，对账先锁尝试。单次样本仅记录观察值。
+
+冻结记录用有限枚举和固定消息键解码，未知值回滚并保留归属。独立 BEAM 进程在文案和尝试模块尚未加载时读回原键及限流结果，随后完成确认。并发夹具复用受物理删除保护的固定收件人，每例只清理自身的 Notice、投递和供应商账户下的尝试，并检查零残留。
+
+### 到期补扫与领取恢复
+
+`scan_due/3` 按收件人、UTC 到期点和投递 ID 查询最多 100 个候选。领取时重新锁定整批并复核窗口。未冻结领取以排期扩展的 `updated_at` 记录领取时刻，30 秒后可接管。冻结须匹配原修订、执行者和领取时刻，过期或同名执行者重新领取后旧凭据失效。已冻结项目即使超过 30 秒也只走原键对账。
+
+`scan_deferred/3` 按收件人及投递 ID 游标查找未决项。调用方重读证据后以更高修订重排原项目。失效、已确认及未知项不会进入未决补扫。当前夹具显式传入 UTC 秒，生产时钟和权威证据仍待联验。
+
+### 地址与资格复核
+
+冻结前及首次调用两次复核均核对实际路由版本、披露类型与原事实撤销状态。同一 Notice 可以对应多个投递范围。事务先按 Notice ID 去重、升序锁定事实，再按 Delivery ID 升序锁定投递与排期。已有尝试的调用和对账先锁原尝试。首次登记和重排先锁原事实。冻结前换址要求重排原项目，冻结后任一项的地址、披露或资格中断时整包只对账。全局关闭仅限制当前调用，重开仍要通过原键、原请求及连续资格复核。地址版本和连续资格由夹具提供，撤销状态读自 `notice_facts`。测试只使用同步内存替身。
+
+在 10、50、100 项包各复测一次，补扫、领取、冻结、调用、确认、终局重放分别为 1、3、6、9、6、4 条 SQL。双连接以相反的投递顺序冻结同一组事实的不同范围，核对 PostgreSQL 阻塞关系后放行，分别确认归属和对账结果。
+
 ## 正式接入缺口
 
 - 基准已具备站内持久化、防重、隔离事实和阅读路径，以及 Oban 依赖；现有 `notice_dedup` 只核对站内写入，不能作为外部受理证据。API 仅发现 Bamboo 测试配置，未发现可复用的正式邮件供应商接入。
-- 仍须逐来源联验稳定身份、站内切换和 MSG4.4b，再接入邮件目标、偏好、地址版本及权威连续资格。须实现 Delivery/Attempt/AttemptItem 的事务归属、可靠意图和补扫，核实提交后至实际调用以及暂停恢复的执行边界。
+- 仍须逐来源联验稳定身份、站内切换和 MSG4.4b，再接入邮件目标、偏好、地址版本及权威连续资格。须接入可靠意图和补扫，核实提交后至实际调用以及暂停恢复的执行边界。
 - 须选定服务并核实账户范围、查询一致性、幂等窗口、最大在途时间、最终拒绝/封键能力和回调认证、事件去重与关联；然后验 Retry-After、预算、回调先到/重复/退信，以及自动与人工核对的生产串行化。证据不足的范围保持冻结。值守人员及升级路径尚未确定。
-- 真实事务、持久化归属、可靠重排和补扫仍待联验。API 尚未配置正式 IANA 时区数据库；须接入权威偏好、窗口封账及有效期证据。共享 Doc 仍须按真实来源联验。真实模板和地址路由、释放后重排、隐私清理及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。
+- 真实来源的持久化归属、可靠重排和补扫仍待联验。API 尚未配置正式 IANA 时区数据库；须接入权威偏好、窗口封账及有效期证据。共享 Doc 仍须按真实来源联验。真实模板和地址路由、释放后重排、隐私清理及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由或供应商凭据。

@@ -1,0 +1,644 @@
+defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
+  use ExUnit.Case, async: false
+
+  import Ecto.Query
+  import GroupherServer.Support.Factory
+
+  alias Ecto.Adapters.SQL.Sandbox
+  alias GroupherServer.{Accounts, Messaging, Repo}
+  alias Accounts.Model.User
+  alias Messaging.DeliveryStore, as: Store
+
+  # 独立连接必须看见已提交的收件人。账号有物理删除保护，整套夹具复用一个只读身份。
+  setup_all do
+    user =
+      run(fn ->
+        login = "msg_delivery_store_fixture"
+
+        case Repo.get_by(User, login: login) do
+          nil ->
+            {:ok, user} = db_insert(:user, %{login: login})
+            user
+
+          user ->
+            user
+        end
+      end)
+
+    %{recipient: user.id, route: {user.id, 1, :private}}
+  end
+
+  setup ctx do
+    {:ok, ledger} = Agent.start_link(fn -> [] end)
+    {:ok, notices} = Agent.start(fn -> [] end)
+    account = "fixture_" <> Ecto.UUID.generate()
+
+    on_exit(fn ->
+      ids = Agent.get(notices, & &1)
+      Agent.stop(notices)
+      run(fn -> cleanup(ctx.recipient, ids, account) end)
+    end)
+
+    %{ledger: ledger, notices: notices, account: account}
+  end
+
+  defp cleanup(recipient, ids, account) do
+    facts =
+      from(n in "notice_facts",
+        prefix: "messaging",
+        where: n.recipient_id == ^recipient and n.id in ^ids
+      )
+
+    deliveries =
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        where: d.notice_id in subquery(from(n in facts, select: n.id))
+      )
+
+    attempts = from(a in "email_attempts", prefix: "messaging", where: a.account == ^account)
+
+    assert {:ok, :clean} =
+             Repo.transaction(fn ->
+               delivery_ids = Repo.all(from(d in deliveries, select: d.id))
+
+               for table <- ~w(email_attempt_items email_deliveries) do
+                 query =
+                   from(d in table, prefix: "messaging", where: d.delivery_id in ^delivery_ids)
+
+                 Repo.delete_all(query)
+                 refute Repo.exists?(query)
+               end
+
+               Repo.delete_all(deliveries)
+               Repo.delete_all(facts)
+               Repo.delete_all(attempts)
+               :clean
+             end)
+
+    refute Repo.exists?(deliveries)
+    refute Repo.exists?(facts)
+    refute Repo.exists?(attempts)
+  end
+
+  test "并发分配、重排、领取和冻结只保留一个身份", ctx do
+    notice = fact(ctx)
+    [id] = race(fn -> Store.plan(notice, "shared", 1, ctx.route, %{weekly: 10}) end)
+    assert {:ok, old} = run(fn -> Store.claim([id], "old", 10, true) end)
+
+    assert {:ok, ^id} =
+             run(fn -> Store.plan(notice, "shared", 2, ctx.route, %{immediate: 10}) end)
+
+    assert {:error, :stale_claim} = run(fn -> freeze(ctx, old) end)
+    [claim] = race(fn -> Store.claim([id], "worker", 10, true) end)
+    [%{attempt: attempt}] = race(fn -> freeze(ctx, claim) end)
+    assert attempt.items == [id]
+    assert [{"unknown", 2, due_at}] = delivery_state([id])
+    assert DateTime.to_unix(due_at) == 10
+
+    assert {:error, :frozen} =
+             run(fn -> Store.plan(notice, "shared", 3, ctx.route, %{daily: 20}) end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert {:ok, %{state: :released}} =
+             run(fn ->
+               Store.observe({attempt.identity, {:never_accepted, :key_permanently_closed}})
+             end)
+
+    assert [{"cancelled", 2, _}] = delivery_state([id])
+    assert {:ok, ^id} = run(fn -> Store.plan(notice, "shared", 3, ctx.route, %{daily: 20}) end)
+
+    assert {:error, :stale_plan} =
+             run(fn -> Store.plan(notice, "shared", 3, ctx.route, %{daily: 30}) end)
+
+    assert {:ok, %{state: :released}} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "late"}}) end)
+  end
+
+  test "受理后丢失确认，独立连接只调用一次，原键对账结清整包", ctx do
+    attempt = package(ctx, 2)
+    [true] = race(fn -> invoke(ctx, attempt) end)
+    assert [message] = Agent.get(ctx.ledger, & &1)
+    assert message == attempt.message
+
+    assert {:ok, %{state: :unknown, started: true}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "receipt"}}) end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Store.observe({attempt.identity, :response_lost}) end)
+
+    assert {:error, :frozen} =
+             run(fn ->
+               Store.plan(fact_id(hd(attempt.items)), "shared", 2, ctx.route, %{daily: 20})
+             end)
+
+    assert [{"accepted", 2}] =
+             run(fn ->
+               Repo.all(
+                 from(d in "notice_deliveries",
+                   prefix: "messaging",
+                   where: d.id in ^attempt.items and not is_nil(d.accepted_at),
+                   group_by: d.state,
+                   select: {d.state, count()}
+                 )
+               )
+             end)
+  end
+
+  test "领取提交后资格中断，整包零调用且无法接管", ctx do
+    attempt = package(ctx, 50)
+    {:ok, checks} = Agent.start_link(fn -> 0 end)
+
+    current = fn ->
+      count = Agent.get_and_update(checks, &{&1, &1 + 1})
+      proof = evidence(ctx, attempt)
+
+      if count == 0 do
+        proof
+      else
+        %{proof | continuity: Map.put(proof.continuity, hd(attempt.items), 2)}
+      end
+    end
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Store.invoke(attempt.identity, current, fn _ -> flunk("unexpected") end)
+             end)
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+    assert [] == Agent.get(ctx.ledger, & &1)
+
+    assert {:ok, %{started: true, state: :unknown}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+  end
+
+  test "原请求变化、领取后退出、查无记录和迟到封键", ctx do
+    attempt = package(ctx, 1)
+    changed = %{evidence(ctx, attempt) | message: %{attempt.message | body: "changed"}}
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Store.invoke(attempt.identity, fn -> changed end, fn _ -> flunk("unexpected") end)
+             end)
+
+    assert catch_exit(
+             run(fn ->
+               Store.invoke(attempt.identity, fn -> evidence(ctx, attempt) end, fn _ ->
+                 exit(:lost)
+               end)
+             end)
+           ) == :lost
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+
+    assert {:ok, %{state: :unknown, started: true}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert {:ok, %{state: :released}} =
+             run(fn ->
+               Store.observe({attempt.identity, {:never_accepted, :key_permanently_closed}})
+             end)
+  end
+
+  test "未知整包不影响独立项目，错误代次拒绝对账", ctx do
+    attempt = package(ctx, 2)
+    other = package(ctx, 1)
+    assert {:ok, true} = run(fn -> invoke(ctx, other) end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Store.observe({other.identity, {:accepted, "ok"}}) end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert {:error, :attempt_mismatch} =
+             run(fn ->
+               {channel, account, key, _} = attempt.identity
+               Store.observe({{channel, account, key, 2}, {:accepted, "ok"}})
+             end)
+
+    assert {:ok, %{state: :unknown, outcome: {:rate_limited, 60}}} =
+             run(fn -> Store.observe({attempt.identity, {:rate_limited, 60}}) end)
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+  end
+
+  test "同窗失效和未决独立分流，冲突请求不占用原项目", ctx do
+    original = package(ctx, 1)
+
+    ids =
+      for _ <- 1..3 do
+        notice = fact(ctx)
+        {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: 10}) end)
+        id
+      end
+
+    [valid, invalid, waiting] = ids
+    {:ok, claim} = run(fn -> Store.claim(ids, "worker", 10, true) end)
+    proof = fn reasons -> %{revision: 1, continuity: 1, reasons: reasons} end
+
+    current = fn ->
+      %{
+        channel_enabled: true,
+        now: 10,
+        routes: Map.new(ids, &{&1, ctx.route}),
+        proofs: %{
+          valid => proof.(%{mention: :eligible}),
+          invalid => proof.(%{mention: :invalid, interaction: :invalid, subscription: :invalid}),
+          waiting => proof.(%{})
+        }
+      }
+    end
+
+    assert {:error, :stale_claim} =
+             run(fn -> Store.freeze(claim, original.identity, "request", current) end)
+
+    identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
+
+    assert {:ok, %{attempt: %{items: [^valid]}, outcomes: outcomes}} =
+             run(fn -> Store.freeze(claim, identity, "request", current) end)
+
+    assert outcomes[invalid] == {:error, :invalid}
+    assert outcomes[waiting] == {:error, :deferred}
+    assert {:error, :not_claimable} = run(fn -> Store.claim([waiting], "worker", 10, true) end)
+
+    assert {:ok, [%{id: ^waiting, notice_id: notice, scope: scope, revision: 1}]} =
+             run(fn -> Store.scan_deferred(ctx.recipient, 0, 1) end)
+
+    assert {:ok, []} = run(fn -> Store.scan_deferred(ctx.recipient, waiting, 1) end)
+    assert {:ok, ^waiting} = run(fn -> Store.plan(notice, scope, 2, ctx.route, %{daily: 20}) end)
+    assert {:ok, []} = run(fn -> Store.scan_deferred(ctx.recipient, 0, 100) end)
+    assert {:ok, [^waiting]} = run(fn -> Store.scan_due(ctx.recipient, 20, 100) end)
+  end
+
+  test "领取进程退出后补扫，原执行者同名接管仍拒绝旧凭据", ctx do
+    notice = fact(ctx)
+    {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{weekly: 10}) end)
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 9, 1) end)
+    assert {:ok, [^id]} = run(fn -> Store.scan_due(ctx.recipient, 10, 1) end)
+    task = Task.async(fn -> run(fn -> Store.claim([id], "worker", 10, true) end) end)
+    assert {:ok, old} = Task.await(task)
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 39, 1) end)
+    assert {:error, :not_claimable} = run(fn -> Store.claim([id], "worker", 39, true) end)
+    assert {:ok, [^id]} = run(fn -> Store.scan_due(ctx.recipient, 40, 1) end)
+    assert {:error, :stale_claim} = run(fn -> freeze(ctx, old, 40) end)
+    [next] = race(fn -> Store.claim([id], "worker", 40, true) end)
+    assert {:error, :stale_claim} = run(fn -> freeze(ctx, old, 10) end)
+    assert {:ok, %{attempt: attempt}} = run(fn -> freeze(ctx, next, 40) end)
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 100, 1) end)
+    assert {:error, :not_claimable} = run(fn -> Store.claim([id], "worker", 100, true) end)
+
+    assert {:ok, %{state: :unknown, started: false}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+  end
+
+  test "补扫按到期点和 ID 限量，不跨收件人或提前领取", ctx do
+    ids =
+      for due <- [30, 10, 10] do
+        notice = fact(ctx)
+        {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: due}) end)
+        id
+      end
+
+    [future, first, second] = ids
+    assert {:ok, [^first]} = run(fn -> Store.scan_due(ctx.recipient, 10, 1) end)
+    assert {:ok, [^first, ^second]} = run(fn -> Store.scan_due(ctx.recipient, 10, 100) end)
+
+    assert {:ok, [^first, ^second, ^future]} =
+             run(fn -> Store.scan_due(ctx.recipient, 30, 100) end)
+
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient + 1, 30, 100) end)
+    assert {:error, :invalid_scan} = run(fn -> Store.scan_due(ctx.recipient, 30, 101) end)
+    assert {:error, :not_claimable} = run(fn -> Store.claim([first], "worker", 10, false) end)
+  end
+
+  test "冻结前地址变化拒绝旧领取，原项目重排后保留新地址版本", ctx do
+    notice = fact(ctx)
+    {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: 10}) end)
+    {:ok, claim} = run(fn -> Store.claim([id], "worker", 10, true) end)
+    changed = %{ctx | route: {ctx.recipient, 2, :private}}
+    assert {:error, :stale_claim} = run(fn -> freeze(changed, claim) end)
+
+    assert {:ok, ^id} =
+             run(fn -> Store.plan(notice, "shared", 2, changed.route, %{daily: 10}) end)
+
+    assert {:error, :stale_claim} = run(fn -> freeze(ctx, claim) end)
+    {:ok, new_claim} = run(fn -> Store.claim([id], "worker", 10, true) end)
+    assert {:ok, %{attempt: attempt}} = run(fn -> freeze(changed, new_claim) end)
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+    assert {:ok, true} = run(fn -> invoke(changed, attempt) end)
+    assert [message] = Agent.get(ctx.ledger, & &1)
+    assert message == attempt.message
+  end
+
+  test "冻结后地址或披露改变，整包只对账，原请求不能转发", ctx do
+    attempt = package(ctx, 2)
+    [first, second] = attempt.items
+
+    for route <- [{ctx.recipient, 2, :private}, {ctx.recipient, 1, :public}] do
+      proof = evidence(ctx, attempt)
+      changed = %{proof | routes: Map.put(proof.routes, first, route)}
+
+      assert {:error, :reconcile_only} =
+               run(fn ->
+                 Store.invoke(attempt.identity, fn -> changed end, fn _ -> flunk("unexpected") end)
+               end)
+    end
+
+    assert {:error, :frozen} =
+             run(fn ->
+               Store.plan(fact_id(second), "shared", 2, ctx.route, %{weekly: 20})
+             end)
+
+    assert {:ok, %{state: :unknown, started: false, items: [^first, ^second]}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  test "冻结后事实撤销，当前证据滞后也不能发，原键仍可确认", ctx do
+    attempt = package(ctx, 2)
+    [first | _] = attempt.items
+
+    assert {1, nil} =
+             run(fn ->
+               notice = fact_id(first)
+
+               Repo.update_all(
+                 from(n in "notice_facts", prefix: "messaging", where: n.id == ^notice),
+                 set: [withdrawn_at: DateTime.utc_now(:second), revision: 2]
+               )
+             end)
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+
+    assert {:ok, %{state: :unknown, started: false}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "receipt"}}) end)
+
+    assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  test "冻结后全局关闭只限制当前调用，重开仍须匹配连续授权", ctx do
+    attempt = package(ctx, 2)
+    proof = evidence(ctx, attempt)
+
+    for changed <- [
+          %{proof | channel_enabled: false},
+          %{proof | continuous_eligibility: false},
+          %{proof | first_call_valid: false}
+        ] do
+      assert {:error, :reconcile_only} =
+               run(fn ->
+                 Store.invoke(attempt.identity, fn -> changed end, fn _ -> flunk("unexpected") end)
+               end)
+    end
+
+    assert [] == Agent.get(ctx.ledger, & &1)
+    assert {:ok, true} = run(fn -> invoke(ctx, attempt) end)
+    assert [message] = Agent.get(ctx.ledger, & &1)
+    assert message == attempt.message
+  end
+
+  test "同一事实的多个范围只锁一次，反序双连接都能冻结并独立对账", ctx do
+    a = fact(ctx)
+    b = fact(ctx)
+
+    [a1, b1, b2, a2] =
+      for {notice, scope} <- [{a, "one"}, {b, "one"}, {b, "two"}, {a, "two"}] do
+        {:ok, id} = run(fn -> Store.plan(notice, scope, 1, ctx.route, %{daily: 10}) end)
+        id
+      end
+
+    assert a1 < b1 and b1 < b2 and b2 < a2
+    {:ok, first} = run(fn -> Store.claim([a1, b1], "worker", 10, true) end)
+    {:ok, second} = run(fn -> Store.claim([b2, a2], "worker", 10, true) end)
+    parent = self()
+
+    locked = fn ->
+      send(parent, {:locked, backend_pid()})
+
+      receive do
+        :resume -> :released
+      after
+        5_000 -> flunk("fixture barrier expired")
+      end
+    end
+
+    holder = Task.async(fn -> run(fn -> freeze(ctx, first, 10, locked) end) end)
+    assert_receive {:locked, holding}, 5_000
+
+    waiter =
+      Task.async(fn ->
+        run(fn ->
+          send(parent, {:waiting, backend_pid()})
+          freeze(ctx, second)
+        end)
+      end)
+
+    assert_receive {:waiting, waiting}, 5_000
+    assert waiting != holding
+
+    try do
+      run(fn -> await_blocked(waiting, holding, System.monotonic_time(:millisecond) + 2_000) end)
+    after
+      send(holder.pid, :resume)
+    end
+
+    [{:ok, %{attempt: left}}, {:ok, %{attempt: right}}] =
+      Task.await_many([holder, waiter], 10_000)
+
+    assert left.items == [a1, b1]
+    assert right.items == [b2, a2]
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Store.observe({left.identity, {:accepted, "ok"}}) end)
+
+    assert {:ok, %{state: :unknown}} = run(fn -> Store.observe({right.identity, :not_found}) end)
+    assert [{"unknown", 1, _}, {"unknown", 1, _}] = delivery_state(right.items)
+  end
+
+  test "一条事实对应两个范围时，按事实与投递分别加锁", ctx do
+    notice = fact(ctx)
+
+    ids =
+      for scope <- ["one", "two"] do
+        {:ok, id} = run(fn -> Store.plan(notice, scope, 1, ctx.route, %{daily: 10}) end)
+        id
+      end
+
+    {:ok, claim} = run(fn -> Store.claim(ids, "worker", 10, true) end)
+    {:ok, %{attempt: attempt}} = run(fn -> freeze(ctx, claim) end)
+    assert attempt.items == ids
+
+    assert {:ok, %{state: :confirmed, items: ^ids}} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "ok"}}) end)
+  end
+
+  test "持久化字段未知时拒绝领取和对账，保留原冻结归属", ctx do
+    attempt = package(ctx, 1)
+    [id] = attempt.items
+    query = from(e in "email_deliveries", prefix: "messaging", where: e.delivery_id == ^id)
+
+    assert {1, nil} =
+             run(fn ->
+               Repo.update_all(query, set: [slot: %{"frequency" => "ok", "due_at" => 10}])
+             end)
+
+    assert {:error, :invalid_persisted_delivery} = run(fn -> invoke(ctx, attempt) end)
+
+    assert {1, nil} =
+             run(fn ->
+               Repo.update_all(query, set: [slot: %{"frequency" => "daily", "due_at" => 10}])
+             end)
+
+    attempts = from(a in "email_attempts", prefix: "messaging", where: a.account == ^ctx.account)
+    message = Map.put(attempt.message, "ok", "unexpected")
+    assert {1, nil} = run(fn -> Repo.update_all(attempts, set: [message: message]) end)
+
+    assert {:error, :invalid_persisted_delivery} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "receipt"}}) end)
+
+    assert [{"unknown", 1, _}] = delivery_state([id])
+    assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  defp backend_pid do
+    Repo.one!(
+      from(a in "pg_stat_activity", where: a.pid == fragment("pg_backend_pid()"), select: a.pid)
+    )
+  end
+
+  defp await_blocked(waiting, holding, deadline) do
+    blockers =
+      Repo.one!(
+        from(a in "pg_stat_activity",
+          where: a.pid == ^waiting,
+          select: fragment("pg_blocking_pids(?)", a.pid)
+        )
+      )
+
+    unless holding in blockers do
+      assert System.monotonic_time(:millisecond) < deadline
+      Process.sleep(10)
+      await_blocked(waiting, holding, deadline)
+    end
+  end
+
+  defp fact_id(id) do
+    Repo.one!(
+      from(d in "notice_deliveries", prefix: "messaging", where: d.id == ^id, select: d.notice_id)
+    )
+  end
+
+  defp delivery_state(ids) do
+    run(fn ->
+      Repo.all(
+        from(d in "notice_deliveries",
+          prefix: "messaging",
+          join: e in "email_deliveries",
+          prefix: "messaging",
+          on: e.delivery_id == d.id,
+          where: d.id in ^ids,
+          select: {d.state, d.generation, e.due_at}
+        )
+      )
+    end)
+  end
+
+  defp package(ctx, size) do
+    ids =
+      for _ <- 1..size do
+        notice = fact(ctx)
+        {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: 10}) end)
+        id
+      end
+
+    {:ok, claim} = run(fn -> Store.claim(ids, "worker", 10, true) end)
+    {:ok, %{attempt: attempt}} = run(fn -> freeze(ctx, claim) end)
+    attempt
+  end
+
+  defp freeze(ctx, claim, now \\ 10, on_lock \\ fn -> :ready end) do
+    identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
+
+    proofs =
+      Map.new(claim.revisions, fn {id, revision} ->
+        {id, %{revision: revision, continuity: 1, reasons: %{mention: :eligible}}}
+      end)
+
+    Store.freeze(claim, identity, "request", fn ->
+      on_lock.()
+
+      %{
+        channel_enabled: true,
+        now: now,
+        proofs: proofs,
+        routes: Map.new(proofs, fn {id, _} -> {id, ctx.route} end)
+      }
+    end)
+  end
+
+  defp invoke(ctx, attempt) do
+    Store.invoke(attempt.identity, fn -> evidence(ctx, attempt) end, fn message ->
+      Agent.update(ctx.ledger, &[message | &1])
+      true
+    end)
+  end
+
+  defp evidence(ctx, attempt) do
+    %{
+      owner: "worker",
+      request_ref: "request",
+      channel_enabled: true,
+      continuous_eligibility: true,
+      first_call_valid: true,
+      message: attempt.message,
+      continuity: attempt.continuity,
+      routes: Map.new(attempt.items, &{&1, ctx.route})
+    }
+  end
+
+  defp fact(ctx) do
+    run(fn ->
+      timestamp = DateTime.utc_now(:second)
+
+      row = %{
+        recipient_id: ctx.recipient,
+        scope_type: "shared",
+        scope_ref: 0,
+        occurrence_type: "publication",
+        occurrence_ref: Ecto.UUID.generate(),
+        occurred_at: timestamp,
+        inserted_at: timestamp,
+        updated_at: timestamp
+      }
+
+      {1, [%{id: id}]} =
+        Repo.insert_all("notice_facts", [row], prefix: "messaging", returning: [:id])
+
+      Agent.update(ctx.notices, &[id | &1])
+      id
+    end)
+  end
+
+  defp race(fun) do
+    results =
+      1..2
+      |> Task.async_stream(fn _ -> run(fun) end, timeout: 10_000)
+      |> Enum.map(fn {:ok, result} -> result end)
+
+    assert Enum.count(results, &match?({:error, _}, &1)) == 1
+    for {:ok, value} <- results, do: value
+  end
+
+  defp run(fun), do: Sandbox.unboxed_run(Repo, fun)
+end

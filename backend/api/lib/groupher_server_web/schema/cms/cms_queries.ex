@@ -778,6 +778,21 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Communities.paged_communities/3)
     end
 
+    @desc "本人在当前社区可选择的公开 Post 站内提醒。"
+    field :community_subscription_choice, :community_subscription_choice do
+      arg(:community, non_null(:string))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.community_subscription_choice/3)
+    end
+
+    @desc "仅分页读取本人当前有权访问的社区订阅。"
+    field :paged_own_community_subscriptions, :community_page do
+      pagi()
+      middleware(M.Authorize, :login)
+      resolve(&R.CMS.Communities.paged_own_community_subscriptions/3)
+    end
+
     @desc "paged subscribers of a community"
     field :paged_community_subscribers, :user_page do
       arg(:community, non_null(:string))

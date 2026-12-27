@@ -386,6 +386,12 @@ type RootQueryType {
   "communities with pagination info"
   pagedCommunities(filter: CommunitiesFilter, pagi: PagiInput): CommunityPage
 
+  "本人在当前社区可选择的公开 Post 站内提醒。"
+  communitySubscriptionChoice(community: String!): CommunitySubscriptionChoice
+
+  "仅分页读取本人当前有权访问的社区订阅。"
+  pagedOwnCommunitySubscriptions(pagi: PagiInput): CommunityPage
+
   "paged subscribers of a community"
   pagedCommunitySubscribers(community: String!, filter: UserListFilter, pagi: PagiInput): UserPage
 
@@ -1175,6 +1181,11 @@ type RootMutationType {
 
   "unset category to a community"
   unsetCategory(commandId: ID!, community: String!, categoryId: ID!): Community
+
+  "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"
+  updateCommunitySubscription(
+    community: String!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!
+  ): CommunitySubscriptionUpdate
 
   "subscribe a community so it can appear in sidebar"
   subscribeCommunity(commandId: ID!, community: String!): Community
@@ -9561,6 +9572,34 @@ type Dsb {
   enabledThirdPartyAnalytics: [DsbThirdPartyAnalytics]
 }
 
+enum CommunitySubscriptionAction {
+  SELECT
+  PAUSE
+  RESUME
+  CANCEL
+}
+
+type CommunitySubscription {
+  subscriptionId: ID!
+  revision: Int!
+  paused: Boolean!
+}
+
+type CommunitySubscriptionChoice {
+  postAvailable: Boolean!
+  current: CommunitySubscription
+}
+
+type CommunitySubscriptionReceipt {
+  subscriptionId: ID!
+  revision: Int!
+}
+
+type CommunitySubscriptionUpdate {
+  receipt: CommunitySubscriptionReceipt!
+  current: CommunitySubscription
+}
+
 type Community {
   "Stable, immutable Community identity."
   ref: String!
@@ -9612,6 +9651,9 @@ type Community {
 
   "Number of community subscribers."
   subscribersCount: Int
+
+  "当前环境是否提供隔离社区选择。"
+  subscriptionChoicesEnabled: Boolean!
 
   adminsCount: Int
 
