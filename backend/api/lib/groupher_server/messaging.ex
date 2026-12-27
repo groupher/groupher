@@ -53,6 +53,28 @@ defmodule GroupherServer.Messaging do
   defdelegate comment_channel_in_transaction(data), to: Messaging.DirectPreferences
 
   @doc """
+  隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
+
+  ## Examples
+
+      Messaging.reconcile_isolated_post_in_transaction(fact, recipient, direct, subscriptions)
+  """
+  defdelegate reconcile_isolated_post_in_transaction(fact, recipient, direct, subscriptions),
+    to: Messaging.PostInbox,
+    as: :reconcile_in_transaction
+
+  @doc """
+  隔离任务确认原逻辑范围终止后，撤销整个 Post 发生。
+
+  ## Examples
+
+      Messaging.withdraw_isolated_post_in_transaction(fact, recipient)
+  """
+  defdelegate withdraw_isolated_post_in_transaction(fact, recipient),
+    to: Messaging.PostInbox,
+    as: :withdraw_in_transaction
+
+  @doc """
   受信本人设置直接提及站内偏好。
 
   ## Examples

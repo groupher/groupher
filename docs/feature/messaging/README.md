@@ -47,6 +47,10 @@ GraphQL mailbox
 
 [首发快照](../../../backend/api/lib/groupher_server/messaging/notification_snapshot.ex)使用 CMS 明确提供的原始业务发生与时间，冻结捕获名单和原作者。管理员首发与绑定首次公开 P1 分立。回读复核本人有效成员及原社区 Gate。[请求详情](../../../backend/api/lib/groupher_server/messaging/notification_request.ex)经 CMS 领域门面核验原资源、当前权限与请求身份。
 
+[Post 联合归因](../../../backend/api/lib/groupher_server/messaging/post_inbox.ex)只在测试构建、隔离发布开关及来源事务中使用。调用方先核验当前权限、原 P1、完整提及实例和 Match，传入同一收件人的全部依据。未知返回 `:direct_evidence_pending`，由原工作保留并有界退避。已证直接提及和订阅共用一行，终止提及后按有效订阅回落。[夹具回归](../../../backend/api/test/groupher_server/messaging/post_inbox_test.exs)使用实际消息写入和阅读确认，渠道、来源与授权由夹具提供。正式读取权限仍待验收。
+
+[Post 直接提及任务](../../../backend/api/lib/groupher_server/cms/articles/post_direct_events.ex)在隔离发布与直接偏好开关同时启用时登记原提及、编辑撤销和绑定关闭。任务消费复核原发布与收件人，撤销单条提及时保留有效订阅，原范围终止时撤回整个发生。[联合测试](../../../backend/api/test/groupher_server/cms/articles/post_publication_joint_test.exs)覆盖真实工作认领、停流恢复和迟到重放。偏好变更主动重查与正式调度仍待接入。
+
 [滞后续查](../../../backend/api/lib/groupher_server/messaging/notification_scan.ex)由服务端分批验证当前权限。调用 NotificationScan.page 传入本人、分类、授权修订、页大小和单批预算，首次游标为 nil。扫描未完成时仅给续查游标。完成后按最后可见活动与展示 ID 排序，游标只含固定数量的定位字段。扫描冻结首次成员上界，新增留待刷新。授权回调在锁内返回当前修订及可见事实集合，缺证拒绝推进。
 
 [阅读确认](../../../backend/api/lib/groupher_server/messaging/notification_read.ex)先核对本人和原成员，再按所见上界推进。大组复用完整覆盖证明，受限小样本按实际事实核对。checked_summary 要求两类使用同一授权修订，返回前再次核对。等价重放保留进行中的标读，实际依据或展示变化使旧工作失效。全分类确认以操作编号防重，每批最多 500 个展示。收到 `pending` 时以相同操作编号续作，完整完成时返回累计确认数。已提交的操作遇到过期、确认撤权或原扫描失效时，返回 `%{state: :partial, affected_count: count}`，只报告原操作已经提交的展示数。相同收件人、分类与操作号的重放返回原终态，不查询消息，也不启动新工作。暂时无法确定授权时返回不可用，仍可在原扫描有效期内重试。正式接管仍需联验真实授权修订、缓存、GraphQL、生成客户端和在途任务。
