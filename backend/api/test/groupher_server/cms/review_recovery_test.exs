@@ -142,6 +142,11 @@ defmodule GroupherServer.Test.CMS.Review.RecoveryTest do
     assert %{state: :queued, payload: payload} = Repo.get!(ArtimentReview, request.id)
     assert payload["images"] == [%{"asset_id" => -1, "immutable_version" => "sha256:missing"}]
     Repo.delete_all(from(j in Oban.Job, where: j.args["event_id"] == ^event.id))
+    persisted = Repo.get!(ArtimentReview, request.id)
+    running = Repo.update!(Ecto.Changeset.change(persisted, state: :running))
+    assert {:error, :review_request_not_recoverable} = recover(ctx, event)
+    refute Repo.exists?(from(r in Retry, where: r.event_id == ^event.id))
+    Repo.update!(Ecto.Changeset.change(running, state: :queued))
     assert {:ok, %{outcome: :requeued}} = recover(ctx, event)
     assert %{status: :waiting, operation_ref: ref} = Repo.get!(Event, event.id)
     assert ref == request.operation_ref
