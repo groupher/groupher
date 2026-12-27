@@ -5,13 +5,13 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, EventHub, Messaging}
+  alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Performance}
   alias Accounts.Fans.{Delivery, Fact}
   alias Accounts.Model.UserFollower
   alias CMS.Model.{Article, CommunityAdmin}
   alias CMS.Outbox.Event
   alias Messaging.{NotificationAccess, NotificationRead, NotificationScan, NotificationStore}
-  alias GroupherServer.Performance.SqlCapture
+  alias Performance.SqlCapture
 
   @list """
   query PagedNotifications($pagi: PagiInput!) {

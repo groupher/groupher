@@ -227,8 +227,9 @@ defmodule GroupherServer.Messaging.NotificationAccess do
 
   defp source(%{scope: {"none", 0}, occurrence: {"follow", _}}), do: :follow
 
-  defp source(%{scope: {"community", id}, occurrence: {"publication", _}}) when id > 0,
-    do: :publication
+  defp source(%{scope: {"community", id}, occurrence: {"publication", _}}) when id > 0 do
+    :publication
+  end
 
   # CMS 事实须等待对应范围的权威修订，账户关系修订不能代替。
   defp source(_), do: :unknown

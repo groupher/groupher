@@ -7,10 +7,10 @@ defmodule GroupherServer.Messaging.NotificationScan do
   """
 
   import Ecto.Query
+  import GroupherServer.Messaging.NotificationAuthority, only: [supported?: 1]
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
   alias Messaging.{NotificationAuthority, NotificationRead}
-  import NotificationAuthority, only: [supported?: 1]
   alias GroupherServerWeb.Endpoint
 
   @prefix "messaging"

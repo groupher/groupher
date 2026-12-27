@@ -81,8 +81,9 @@ defmodule GroupherServer.Messaging.ViewerInbox do
   end
 
   defp confirm_result({:ok, %{state: state, affected_count: _}} = result)
-       when state in [:pending, :partial],
-       do: result
+       when state in [:pending, :partial] do
+    result
+  end
 
   defp confirm_result({:error, _}), do: {:error, ErrorCat.inbox_unavailable()}
 end

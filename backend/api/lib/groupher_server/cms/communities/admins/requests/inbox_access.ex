@@ -85,8 +85,9 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
     Messaging.invalidate_inbox_access_in_transaction(ids, now)
   end
 
-  def invalidate(%CommunityAdminRequest{}, _now),
-    do: {:error, :admin_request_recipient_proof_missing}
+  def invalidate(%CommunityAdminRequest{}, _now) do
+    {:error, :admin_request_recipient_proof_missing}
+  end
 
   @doc "Checks the original creation proof when delivering an invitation or application."
   def verify_creation(id, community_id, 1, recipient, action) do

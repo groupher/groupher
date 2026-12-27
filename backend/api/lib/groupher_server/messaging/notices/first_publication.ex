@@ -25,8 +25,9 @@ defmodule GroupherServer.Messaging.Notices.FirstPublication do
 
   def deliver(_), do: {:error, :invalid_first_publication_notice}
 
-  defp delivery_result({:error, :invalid_snapshot}),
-    do: {:error, :invalid_first_publication_notice}
+  defp delivery_result({:error, :invalid_snapshot}) do
+    {:error, :invalid_first_publication_notice}
+  end
 
   defp delivery_result(result), do: result
 end

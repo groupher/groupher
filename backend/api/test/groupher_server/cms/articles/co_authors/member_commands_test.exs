@@ -2,8 +2,8 @@ defmodule GroupherServer.Test.CMS.Articles.CoAuthors.MemberCommandsTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Messaging, Repo}
-  alias GroupherServer.Performance.SqlCapture
+  alias GroupherServer.{CMS, Messaging, Performance, Repo}
+  alias Performance.SqlCapture
 
   alias CMS.Articles.CoAuthors.Commands.{
     CancelRequest,

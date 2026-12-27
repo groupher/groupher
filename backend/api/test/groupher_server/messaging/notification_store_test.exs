@@ -381,8 +381,13 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     successor = Repo.get!(GroupherServer.Accounts.Model.User, other)
     assert {:ok, false} = CMS.Communities.Admins.management_allowed(community.ref, owner)
     assert {:ok, true} = CMS.Communities.Admins.management_allowed(community.ref, successor)
-    assert {:ok, %{id: ^id}} = NotificationRequest.detail(owner.id, creator.id)
-    assert {:ok, %{id: ^id}} = NotificationRequest.detail(other, outside.id)
+    assert {:ok, %{id: ^id}} = CMS.community_admin_request_detail(request.id, community.id, owner)
+
+    assert {:ok, %{id: ^id}} =
+             CMS.community_admin_request_detail(request.id, community.id, successor)
+
+    assert {:error, :unavailable} = NotificationRequest.detail(owner.id, creator.id)
+    assert {:error, :unavailable} = NotificationRequest.detail(other, outside.id)
     assert {:error, :unavailable} = NotificationRequest.detail(other, creator.id)
   end
 

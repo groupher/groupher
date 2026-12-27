@@ -2,7 +2,7 @@
 
 > 状态：current
 
-本页记录当前代码入口。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。现役入口仍使用原存储，隔离实现按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)验收。
+本页记录当前代码入口。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。候选分支按来源逐步接入统一收件箱，切换前按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)验收。
 
 ## 当前路径
 
@@ -15,19 +15,15 @@
 查阅[MSG0 入口和在途清单、MSG1.1 候选及反例](roadmap/msg0-msg1-1.md)。身份仍待 MG0 联审，纯裁决尚未接入生产路径。
 
 ```text
-Accounts.Fans / CMS / Interaction
-   +-- request / first publication --> Messaging.Notify --> Notices
-   +-- activity ---------------------> SendNotice --------> Notices
-   '-- direct mention ---------------> SendMention -------> Mentions
-                                                              |
-                  Accounts.Mailbox <----- unread projection --+
+Accounts.Fans / CMS
+   +-- follow / request / first publication -> NotificationStore
+   '-- interaction / direct mention --------> 旧写入口待退场
 GraphQL mailbox
-   +-- status ------> Accounts.mailbox_status --> User.mailbox
-   '-- list / read -> Messaging.Inbox ---------> Notice / Mention
+   '-- Accounts.Inbox -> ViewerInbox -> 授权扫描、摘要、标读
 ```
 
-- [Mailbox resolver](../../../backend/api/lib/groupher_server_web/resolvers/accounts/mailbox.ex)从当前登录用户取身份。列表经 Messaging.page_messages 和 [Inbox](../../../backend/api/lib/groupher_server/messaging/inbox.ex) 进入 Mentions.Query 或 Notices.Query。按类型标已读时，[Inbox.Persist](../../../backend/api/lib/groupher_server/messaging/inbox/persist.ex)只改本人尚未读的行。
-- [Accounts.Mailbox](../../../backend/api/lib/groupher_server/accounts/mailbox.ex)维护账户摘要与缓存。[MarkRead](../../../backend/api/lib/groupher_server/messaging/commands/mark_read.ex)和 [MarkReadAll](../../../backend/api/lib/groupher_server/messaging/commands/mark_read_all.ex)的 change 直接调用 Persist。现有代码能改行，不据此认定所有入口都已在同事务刷新摘要。用[查询](../../../backend/api/test/groupher_server_web/query/accounts/mailbox_test.exs)、[已读操作](../../../backend/api/test/groupher_server_web/mutation/accounts/mailbox_test.exs)及[账户摘要](../../../backend/api/test/groupher_server/accounts/mailbox/mailbox_test.exs)交叉验证。
+- [Mailbox resolver](../../../backend/api/lib/groupher_server_web/resolvers/accounts/mailbox.ex)以登录用户作为收件人。分页、摘要和标读经 [Accounts.Inbox](../../../backend/api/lib/groupher_server/accounts/inbox.ex)进入 [ViewerInbox](../../../backend/api/lib/groupher_server/messaging/viewer_inbox.ex)。[混合入口回归](../../../backend/api/test/groupher_server_web/query/accounts/inbox_cutover_test.exs)覆盖旧引用失效与部分标读续作。
+- [Accounts.Mailbox](../../../backend/api/lib/groupher_server/accounts/mailbox.ex)仍被旧写入口用于维护账户摘要与缓存。统一收件箱按原事实核验可见未读，旧缓存及旧写入口待同窗退场。
 - [SendNotice](../../../backend/api/lib/groupher_server/messaging/commands/send_notice.ex)区分独立命令和调用方持有事务的批量操作。前者在事务中更新摘要，提交后失效缓存。后者返回受影响收件人，外层负责同事务同步摘要和提交后失效。[Notify](../../../backend/api/lib/groupher_server/messaging/notify.ex)包含请求和首发的专门路径，逐类核对实际落库，不能把返回成功直接当作送达。
 - [Mentions.Persist](../../../backend/api/lib/groupher_server/messaging/mentions/persist.ex)按目标、内容版本与收件人防重。文章过滤作者自身，评论分支在该函数中不做同样过滤。修改前核对上游过滤和[提及测试](../../../backend/api/test/groupher_server/messaging/mention_test.exs)。
 
@@ -69,7 +65,9 @@ GraphQL mailbox
 
 收件箱在收件人锁内批量核对原请求 UUID、社区、创建修订、收件人名单、是否待处理且未到期、社区 Lifecycle 版本及当前身份。已在名单内的创建人和请求对象各自满足身份条件；其他收件人须通过 `admin.invite` 的当前 Lord/Root 判定。Seed 撤销和恢复 Lord 的事务在已有账号锁下同步更新授权修订。结果通知目前没有独立的收件人证明，继续拒绝作为候选。存在被拒绝的未读事实时，缺少完整覆盖的批量标读继续拒绝；已获授权的其他条目仍可单条标读。
 
-统一切换仍待全部来源验收。独立的成员移除、直接管理 Root 资格等路径仍需验收后才能作为公开发布的前置条件。
+成员移除在原事务中使该成员及被取消请求的原收件人修订失效。管理员通知详情只向原名单中仍获授权的收件人提供。直接管理 Root 资格和其他来源仍须验收后才能统一切换。
+
+原作者首发去敏在收件人锁内撤回原事实、清除标题与作者快照，保留终局凭据。互动身份脱离只终止该用户的互动并移除其成员和扫描身份，其他组员和读界保留。两种操作都同步失效旧引用、重算受影响展示与摘要。账号整体注销和旧源信息清理仍需独立核对。
 
 在统一收件箱中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间、逻辑绑定实例或合法文章分类时拒绝认领。首发与绑定 P1 分立，管理员通知按原社区及原名单确认。读侧在收件人锁内核实原逻辑实例仍活动、文章和社区匹配、当前管理员资格、作者及 Gate。原物理行重新开启新实例不会恢复旧首发。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
 

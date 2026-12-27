@@ -5,7 +5,8 @@ defmodule GroupherServer.EventHub do
       use EventHub -> DSL -> Registry
   """
 
-  alias GroupherServer.EventHub.{Model, Persist, Registry}
+  alias GroupherServer.EventHub
+  alias EventHub.{Model, Persist, Registry}
 
   defmacro __using__(options) do
     quote do

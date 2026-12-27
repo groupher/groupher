@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
 
   import Ecto.Query
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, CMS, Messaging}
+  alias GroupherServer.{Accounts, CMS, Messaging, Performance}
   alias GroupherServer.Passport
   alias Passport.Scope.GlobalGrant
   alias Accounts.Fans.{Delivery, Fact}
@@ -26,7 +26,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
   alias CMS.Outbox.Event
   alias Messaging.{NotificationRead, NotificationRequest, NotificationSnapshot, NotificationStore}
   alias Messaging.{NotificationAccess, NotificationScan}
-  alias GroupherServer.Performance.SqlCapture
+  alias Performance.SqlCapture
 
   test "首发事务冻结独立发生与业务时间，重放只保留原名单" do
     {community, article, _, recipient} = mock_article(:post)
@@ -183,8 +183,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:ok, :created} = Messaging.notify(:article_co_author_request, event)
     assert {:ok, [%{id: message, notice_id: notice}]} = NotificationStore.page(subject.id, 10)
     assert {:ok, _} = Accounts.follow_user(stranger, subject)
-    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: stranger.id)
-    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+    row = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: stranger.id)
+    follow = Fact.source("user_followed", Jason.encode!([row.id]))
 
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn ->
@@ -299,8 +299,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:ok, _} = Accounts.follow_user(follower, owner)
 
     for actor <- [subject, follower] do
-      relation = Repo.get_by!(UserFollower, user_id: owner.id, follower_id: actor.id)
-      source = Fact.source("user_followed", Jason.encode!([relation.id]))
+      row = Repo.get_by!(UserFollower, user_id: owner.id, follower_id: actor.id)
+      source = Fact.source("user_followed", Jason.encode!([row.id]))
 
       assert {:ok, {:ok, :completed}} =
                Repo.transaction(fn ->
@@ -760,8 +760,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
              )
 
     assert {:ok, _} = Accounts.follow_user(unrelated, subject)
-    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: unrelated.id)
-    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+    row = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: unrelated.id)
+    follow = Fact.source("user_followed", Jason.encode!([row.id]))
 
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn ->
@@ -1009,8 +1009,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     deliver_request(invite(Repo.get!(Article, post.id), owner, subject))
     deliver_request(invite(Repo.get!(Article, other_post.id), other_owner, subject))
     assert {:ok, _} = Accounts.follow_user(owner, subject)
-    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: owner.id)
-    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+    row = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: owner.id)
+    follow = Fact.source("user_followed", Jason.encode!([row.id]))
 
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn ->
@@ -1268,8 +1268,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     {:ok, other} = db_insert(:user)
     late = invite(article, owner, other)
     assert {:ok, _} = Accounts.follow_user(owner, subject)
-    relation = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: owner.id)
-    follow = Fact.source("user_followed", Jason.encode!([relation.id]))
+    row = Repo.get_by!(UserFollower, user_id: subject.id, follower_id: owner.id)
+    follow = Fact.source("user_followed", Jason.encode!([row.id]))
 
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn ->

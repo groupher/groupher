@@ -55,3 +55,5 @@ MIX_ENV=test TEST_REF_ISOLATED=1 MEH04_SOURCE_SQL=1 mix test test/groupher_serve
 ```
 
 真实 GraphQL 采样统计含事务边界。三种来源混合一页 43 条 SQL，查询 23.2 ms，入口 35.5 ms。共同作者及关注两页合计 45 条，查询 17.4 ms，入口 26.2 ms。摘要 24 条，查询 6.8 ms，入口 10.4 ms。批量标读 20 条，查询 4.1 ms，入口 7.4 ms。单次小样本未设预算，未覆盖大范围身份退出、完整注销、切换前历史源对账或生产流量。
+
+管理员通知详情增加原名单核验后，同一隔离环境在上方命令中追加 `test/groupher_server/cms/articles/co_authors/{commands,effects,member_commands}_test.exs` 和 `test/groupher_server/cms/request_detail_test.exs`，199 项通过，33.4 秒。资源详情允许当前管理人读取，收件箱中伪造的创建人或继任管理人通知均拒绝。混合单页、两页、摘要和批量标读分别为 43、45、24、20 条 SQL，入口耗时 45.4、19.2、7.5、6.9 ms。

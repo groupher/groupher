@@ -4,11 +4,11 @@ defmodule GroupherServer.Accounts.Fans.Delivery do
 
       关注原事件 -> 收件人工作项 -> 领取事务 -> Messaging
   """
+  use GroupherServer.EventHub, key: :follow_notice
   import Ecto.Query
   alias GroupherServer.{Accounts, EventHub, Messaging, Repo}
   alias Accounts.Model.UserFollower
   alias Accounts.Fans.Fact
-  use GroupherServer.EventHub, key: :follow_notice
   listen([:user_followed, :user_unfollowed])
 
   @doc """

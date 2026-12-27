@@ -47,6 +47,7 @@ defmodule GroupherServer.Accounts.Inbox do
 
       Inbox.all(viewer, :notification, operation_ref)
   """
-  def all(%User{id: id}, stream, operation),
-    do: Messaging.confirm_all_inbox(id, stream, operation)
+  def all(%User{id: id}, stream, operation) do
+    Messaging.confirm_all_inbox(id, stream, operation)
+  end
 end

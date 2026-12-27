@@ -40,8 +40,9 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Effects do
   end
 
   @doc "冻结创建事件时，邀请通知对象，申请通知文章所有者。"
-  def original_recipient(%ArticleCoAuthorRequest{type: :invite, subject_user_id: subject}, _),
-    do: subject
+  def original_recipient(%ArticleCoAuthorRequest{type: :invite, subject_user_id: subject}, _) do
+    subject
+  end
 
   def original_recipient(%ArticleCoAuthorRequest{type: :apply}, %User{id: owner}), do: owner
 
