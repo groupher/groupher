@@ -184,23 +184,58 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
     end
   end
 
-  @doc "按原作者去敏。保留最小来源身份，禁止重放恢复。"
-  def redact_author(author_id) do
-    now = DateTime.utc_now()
+  @doc "原作者快照去敏与原收件人修订、事实撤回同事务，保留终局防重证据。"
+  def redact_author(author_id) when is_integer(author_id) and author_id > 0 do
+    Repo.transact_result(fn ->
+      query =
+        from(s in "publication_snapshots",
+          where: s.author_id == ^author_id and is_nil(s.redacted_at)
+        )
 
-    query =
-      from(s in "publication_snapshots",
-        where: s.author_id == ^author_id and is_nil(s.redacted_at)
-      )
+      events = Repo.all(from(s in query, select: s.event_id), prefix: "messaging")
 
-    {count, _} =
-      Repo.update_all(
-        query,
-        [set: [redacted_at: now, title: nil, author_snapshot: nil, updated_at: now]],
-        prefix: "messaging"
-      )
+      rows =
+        Repo.all(
+          from(r in "publication_recipients",
+            join: n in "notice_facts",
+            on:
+              n.recipient_id == r.recipient_id and n.scope_type == r.scope_type and
+                n.scope_ref == r.community_id and n.occurrence_type == r.occurrence_type and
+                n.occurrence_ref == r.occurrence_ref,
+            where: r.event_id in ^events,
+            select: {r.recipient_id, n.id},
+            order_by: r.recipient_id
+          ),
+          prefix: "messaging"
+        )
 
-    {:ok, count}
+      recipients = Enum.uniq(Enum.map(rows, &elem(&1, 0)))
+
+      locked =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^recipients,
+            order_by: u.id,
+            select: u.id,
+            lock: "FOR NO KEY UPDATE"
+          )
+        )
+
+      with true <- locked == recipients,
+           now = DateTime.utc_now(),
+           {count, _} <-
+             Repo.update_all(
+               from(s in query, where: s.event_id in ^events),
+               [set: [redacted_at: now, title: nil, author_snapshot: nil, updated_at: now]],
+               prefix: "messaging"
+             ),
+           true <- count == length(events),
+           {:ok, :retired} <- NotificationStore.retire_and_redact(rows, author_id, now) do
+        {:ok, count}
+      else
+        _ -> {:error, :unavailable}
+      end
+    end)
   end
 
   @doc "按原文章和社区批量核对首发事实。其他来源的候选交由各自权威核验。"
@@ -223,8 +258,8 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
         join: member in "message_members",
         on:
           member.notice_id == n.id and member.recipient_id == n.recipient_id and
-            member.active and member.visible and member.actor_id == s.author_id,
-        join: admin in CommunityAdmin,
+            member.active and member.actor_id == s.author_id,
+        left_join: admin in CommunityAdmin,
         on: admin.community_id == r.community_id and admin.user_id == r.recipient_id,
         join: lifecycle in CommunityLifecycle,
         on: lifecycle.community_id == r.community_id,
@@ -233,6 +268,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
             is_nil(s.redacted_at) and not is_nil(s.binding_instance_id),
         select: %{
           notice_id: n.id,
+          eligible: member.visible and not is_nil(admin.id),
           article_id: s.article_id,
           binding_instance_id: s.binding_instance_id,
           author_id: s.author_id,
@@ -245,10 +281,12 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
     with true <- Repo.in_transaction?(),
          %User{} = viewer <- Repo.get(User, recipient),
          targets <- Repo.all(query, prefix: "messaging"),
+         true <- length(targets) == length(Enum.uniq(ids)),
          versions = Map.new(targets, &{&1.community_id, &1.version}),
          {:ok, :current} <- CMS.verify_article_inbox_community_versions(versions) do
       visible =
         targets
+        |> Enum.filter(& &1.eligible)
         |> Enum.group_by(& &1.thread)
         |> Enum.flat_map(fn {thread, rows} ->
           allowed_targets(viewer, Map.fetch!(@threads, thread), rows)
@@ -257,7 +295,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
       proofs =
         Map.new(targets, &{&1.notice_id, %{Integer.to_string(&1.community_id) => &1.version}})
 
-      {:ok, MapSet.new(visible), Map.merge(Map.new(ids, &{&1, %{}}), proofs)}
+      {:ok, MapSet.new(visible), proofs}
     else
       _ -> {:error, :unavailable}
     end

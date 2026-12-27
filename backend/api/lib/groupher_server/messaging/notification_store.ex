@@ -1099,6 +1099,8 @@ defmodule GroupherServer.Messaging.NotificationStore do
     by_key = Map.new(distinct, &{key(&1), &1})
     distinct = facts |> Enum.uniq_by(&key/1) |> Enum.map(&Map.fetch!(by_key, key(&1)))
 
+    ensure_interaction_actors(distinct)
+
     inputs =
       Enum.map(distinct, fn fact ->
         timestamps(Map.take(fact, [:occurred_at | @identity]), now)
@@ -1152,6 +1154,25 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
     write_fresh(fresh ++ resumed, now)
     results
+  end
+
+  defp ensure_interaction_actors(facts) do
+    actors =
+      for %{occurrence_type: "interaction", actor_id: id} <- facts, uniq: true, do: id
+
+    if actors != [] do
+      active =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^actors and is_nil(u.interaction_detached_at),
+            order_by: u.id,
+            select: u.id,
+            lock: "FOR SHARE SKIP LOCKED"
+          )
+        )
+
+      if active != Enum.sort(actors), do: Repo.rollback(:interaction_actor_unavailable)
+    end
   end
 
   defp key(fact), do: Map.take(fact, @identity)
@@ -1510,6 +1531,80 @@ defmodule GroupherServer.Messaging.NotificationStore do
     )
   end
 
+  @doc "仅在原身份退出事务中终止互动事实，保留原发生及阅读凭据。"
+  def detach_actor_in_transaction(%User{id: actor, interaction_detached_at: time})
+      when not is_nil(time) do
+    if Repo.in_transaction?() do
+      rows =
+        Repo.all(
+          from(m in "message_members",
+            join: n in "notice_facts",
+            on: n.id == m.notice_id,
+            where: m.actor_id == ^actor and n.occurrence_type == "interaction",
+            select: {m.recipient_id, m.notice_id},
+            order_by: [m.recipient_id, m.notice_id]
+          ),
+          prefix: @prefix
+        )
+
+      recipients = Enum.uniq(Enum.map(rows, &elem(&1, 0)))
+
+      locked =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^recipients,
+            select: u.id,
+            order_by: u.id,
+            lock: "FOR NO KEY UPDATE SKIP LOCKED"
+          )
+        )
+
+      if locked == recipients do
+        with {:ok, :retired} <- retire_and_redact(rows, actor, DateTime.utc_now()) do
+          {:ok, recipients}
+        end
+      else
+        {:error, :interaction_identity_cleanup_busy}
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  def detach_actor_in_transaction(_), do: {:error, :interaction_identity_active}
+
+  @doc "调用方已持有原收件人锁。按已核实的原事实撤回并清理参与者投影。"
+  def retire_and_redact([], _, _), do: {:ok, :retired}
+
+  def retire_and_redact(rows, actor, now) do
+    recipients = Enum.uniq(Enum.map(rows, &elem(&1, 0)))
+    ids = Enum.map(rows, &elem(&1, 1))
+
+    with {:ok, :invalidated} <-
+           NotificationScan.invalidate_access_in_transaction(recipients, now) do
+      retire_notices(ids, now)
+
+      {_, messages} =
+        Repo.update_all(
+          from(m in "message_members",
+            where: m.notice_id in ^ids and m.actor_id == ^actor,
+            select: m.message_id
+          ),
+          [set: [actor_id: nil, updated_at: now]],
+          prefix: @prefix
+        )
+
+      Repo.delete_all(
+        from(a in "inbox_scan_actors",
+          where: a.actor_id == ^actor and a.message_id in ^messages
+        ),
+        prefix: @prefix
+      )
+
+      {:ok, :retired}
+    end
+  end
+
   defp retire(fact, now) do
     case claim(fact, now, now) do
       {:new, _} ->
@@ -1517,35 +1612,41 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
       {:existing, %{withdrawn_at: nil, id: id}} ->
         NotificationScan.invalidate(fact.recipient_id, now)
-        update_row("notice_facts", id, withdrawn_at: now, updated_at: now)
-        Repo.delete_all(from(w in "notice_waits", where: w.notice_id == ^id), prefix: @prefix)
-
-        {_, _} =
-          Repo.update_all(
-            from(r in "notice_reasons", where: r.notice_id == ^id and is_nil(r.revoked_at)),
-            [set: [revoked_at: now, updated_at: now]],
-            prefix: @prefix
-          )
-
-        result =
-          Repo.update_all(
-            from(m in "message_members",
-              where: m.notice_id == ^id and m.active,
-              select: %{message_id: m.message_id}
-            ),
-            [set: [active: false, visible: false, withdrawn_at: now, updated_at: now]],
-            prefix: @prefix
-          )
-
-        case result do
-          {1, [%{message_id: message_id}]} -> refresh(fact.recipient_id, message_id, now)
-          {0, []} -> nil
-        end
-
+        retire_notices([id], now)
         :withdrawn
 
       {:existing, _} ->
         :replayed
+    end
+  end
+
+  defp retire_notices(ids, now) do
+    Repo.update_all(
+      from(n in "notice_facts", where: n.id in ^ids and is_nil(n.withdrawn_at)),
+      [set: [withdrawn_at: now, updated_at: now]],
+      prefix: @prefix
+    )
+
+    Repo.delete_all(from(w in "notice_waits", where: w.notice_id in ^ids), prefix: @prefix)
+
+    Repo.update_all(
+      from(r in "notice_reasons", where: r.notice_id in ^ids and is_nil(r.revoked_at)),
+      [set: [revoked_at: now, updated_at: now]],
+      prefix: @prefix
+    )
+
+    {_, affected} =
+      Repo.update_all(
+        from(m in "message_members",
+          where: m.notice_id in ^ids and m.active,
+          select: {m.recipient_id, m.message_id}
+        ),
+        [set: [active: false, visible: false, withdrawn_at: now, updated_at: now]],
+        prefix: @prefix
+      )
+
+    for {recipient, message} <- Enum.uniq(affected) do
+      refresh(recipient, message, now)
     end
   end
 

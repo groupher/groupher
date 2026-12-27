@@ -248,7 +248,12 @@ defmodule GroupherServer.Messaging do
 
       Messaging.detach_interaction_actor(user)
   """
-  defdelegate detach_interaction_actor(actor), to: Messaging.Notices.Persist
+  def detach_interaction_actor(actor) do
+    with {:ok, recipients} <- Messaging.Notices.Persist.detach_interaction_actor(actor),
+         {:ok, _} <- NotificationStore.detach_actor_in_transaction(actor) do
+      {:ok, recipients}
+    end
+  end
 
   @doc """
   Returns the current user's paged direct-mention inbox.

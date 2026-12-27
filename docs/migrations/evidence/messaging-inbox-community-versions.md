@@ -43,3 +43,15 @@
 首发、关注、共同作者请求混合首屏以 `MEH04_SOURCE_SQL=1 MIX_ENV=test mix test test/groupher_server_web/query/accounts/inbox_cutover_test.exs:51 --seed 4` 采样。3 条展示共 43 条 SQL，39 条 SELECT，查询 28.9 ms，入口 65.7 ms。单次本地样本，未测分位数。社区停用后旧首发引用拒绝，另两条仍可读取。首发原实例关闭后，同一物理行重开也不能恢复资格。管理员移除后原详情、标读拒绝，授权摘要归零。
 
 合并后联合回归 99 项通过，52.5 秒。补验实际首发 Outbox 在交付后、确认前中断，重新领取后保留同一名单及消息，12 项通过，4.2 秒。仍需核对直接提及、订阅、互动、Ticket 及跨来源恢复，候选仅在测试配置下验证。
+
+## 04 统一读授权与去敏联验
+
+在 1c996e9ee 合流 9f9e10a5c、8b94ae247 和 0c0ab2057 后，使用全新独立测试库按序迁移。在收件人锁内对关注、共同作者请求、管理员创建请求和社区首发核对原身份、当前权限与社区版本。管理员退出时同步失效原成员与被取消请求的原名单。去敏先核对原名单，撤回相应展示和清理参与者投影，同事务失效扫描、旧引用和摘要。互动脱离仅限互动事实，保留其他组员。历史已读及终局凭证保留。覆盖缺证、滚回、重放、双连接撤权与旧引用拒绝。
+
+独立副本的原生测试使用以下命令，186 项通过，34.6 秒。执行前断言 Mix.env 为 test，Repo.config 指向本次专库和 localhost:5432。未切换服务或执行外发。
+
+```bash
+MIX_ENV=test TEST_REF_ISOLATED=1 MEH04_SOURCE_SQL=1 mix test test/groupher_server_web/query/accounts/inbox_cutover_test.exs test/groupher_server/messaging/{inbox_event_cutover,notification_snapshot,notification_access,first_publication,notification_scan,post_inbox,direct_preferences}_test.exs test/groupher_server/cms/articles/post_publication_joint_test.exs test/groupher_server/event_hub_batch_test.exs test/groupher_server/event_hub_queue_test.exs test/groupher_server/messaging/notification_store_test.exs test/groupher_server/cms/interactions/recovery_safety_test.exs --seed 9
+```
+
+真实 GraphQL 采样统计含事务边界。三种来源混合一页 43 条 SQL，查询 23.2 ms，入口 35.5 ms。共同作者及关注两页合计 45 条，查询 17.4 ms，入口 26.2 ms。摘要 24 条，查询 6.8 ms，入口 10.4 ms。批量标读 20 条，查询 4.1 ms，入口 7.4 ms。单次小样本未设预算，未覆盖大范围身份退出、完整注销、切换前历史源对账或生产流量。

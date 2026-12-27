@@ -43,6 +43,61 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     }
   end
 
+  test "互动身份退出清除原参与者与扫描引用，其他组员保留", %{event: event, other: other} do
+    target = Ecto.UUID.generate()
+    first = %{event | scope: {:binding, 17}, source: {:upvote, "u1", :article, target}}
+    next = %{first | actor_id: other, source: {:upvote, "u2", :article, target}}
+    recipient = event.recipient_id
+    actor = event.actor_id
+    assert {:ok, [:created, :created]} = NotificationStore.create_batch([first, next])
+
+    authorize = fn ids ->
+      {:ok, revision, _} = Messaging.NotificationAccess.authorize(recipient, [])
+      {:ok, revision, MapSet.new(ids)}
+    end
+
+    assert {:ok, 1, _} = authorize.([])
+
+    assert {:ok, %{entries: [%{read_ref: ref, actor_count: 2}]}} =
+             NotificationScan.page(recipient, "notification", 1, 10, 10, nil, authorize)
+
+    assert {:error, :probe} =
+             Repo.transact_result(fn ->
+               assert {:ok, :pass} = Accounts.retire_interaction_identity(actor)
+               assert {:ok, 2, _} = authorize.([])
+               {:error, :probe}
+             end)
+
+    assert {:ok, 1, _} = authorize.([])
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(actor)
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(actor)
+    assert {:ok, 2, _} = authorize.([])
+    assert {:error, :unavailable} = NotificationRead.confirm(recipient, ref, authorize)
+    assert {:ok, [%{actor_count: 1, unread: true}]} = NotificationStore.page(recipient, 10)
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(recipient)
+    assert {:error, :interaction_actor_unavailable} = NotificationStore.create_batch([first])
+
+    assert {:error, :interaction_actor_unavailable} =
+             NotificationStore.create_batch([
+               %{first | source: {:upvote, "u3", :article, target}}
+             ])
+
+    assert {nil, false, false} ==
+             Repo.one!(
+               from(m in "message_members",
+                 join: n in "notice_facts",
+                 on: n.id == m.notice_id,
+                 where: n.recipient_id == ^recipient and n.occurrence_ref == "u1",
+                 select: {m.actor_id, m.active, m.visible}
+               ),
+               prefix: "messaging"
+             )
+
+    assert {:ok, :pass} = Accounts.retire_interaction_identity(other)
+    assert {:ok, []} = NotificationStore.page(recipient, 10)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(recipient)
+  end
+
   test "文章 UUID 与父评论 ID 分组独立，读取原目标并按各组上界确认", %{event: event} do
     {_, post, _, _} = mock_article(:post)
     owner = event.recipient_id
