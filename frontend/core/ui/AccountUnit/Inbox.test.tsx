@@ -207,3 +207,46 @@ it('revalidates both streams after remote reads and hides revoked data until a f
   ).toBe(true)
   client.clear()
 })
+
+it('offers a retry from the first page when the inbox is temporarily unavailable', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const request = vi.mocked(browserGraphQLRequest)
+  request.mockClear()
+  let unavailable = true
+  request.mockImplementation(async (query) => {
+    if (String(query).includes('ViewerMailbox')) {
+      return {
+        me: { mailbox: { unreadTotalCount: 0, unreadNotificationsCount: 0 } },
+      }
+    }
+
+    if (unavailable) throw new Error('Inbox unavailable')
+    return { pagedNotifications: { entries: [], pending: false, continuation: null } }
+  })
+
+  render(
+    <QueryClientProvider client={client}>
+      <Inbox scope='a' onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+
+  const retry = await screen.findByRole('button', { name: 'inbox.retry' })
+  expect(screen.getByRole('alert')).toHaveTextContent('inbox.error')
+  expect(screen.getByRole('button', { name: 'inbox.all' })).toBeDisabled()
+  expect(screen.queryByText('inbox.empty')).toBeNull()
+
+  unavailable = false
+  fireEvent.click(retry)
+
+  await screen.findByText('inbox.empty')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(
+    request.mock.calls
+      .filter(([query]) => String(query).includes('PagedNotifications'))
+      .map(([, variables]) => variables),
+  ).toEqual([
+    { pagi: { cursor: { first: 20, after: null } } },
+    { pagi: { cursor: { first: 20, after: null } } },
+  ])
+  client.clear()
+})
