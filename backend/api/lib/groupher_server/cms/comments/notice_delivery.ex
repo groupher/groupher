@@ -138,9 +138,9 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
         )
 
       state == :hidden ->
-        with {:ok, _} <-
-               Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :hidden}) do
-          {:error, :temporarily_hidden}
+        case Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :hidden}) do
+          {:ok, :unavailable} -> {:error, :temporarily_hidden}
+          result -> result
         end
 
       state == :public and eligibility == :eligible ->

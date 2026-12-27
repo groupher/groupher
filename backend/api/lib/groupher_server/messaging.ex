@@ -46,6 +46,24 @@ defmodule GroupherServer.Messaging do
   end
 
   @doc """
+  在已核验的隔离事务内交接实际解答变化及原 Match 的站内依据。
+
+  ## Examples
+
+      Messaging.record_solution_notice_in_transaction(%{
+        recipient_id: match.recipient_id,
+        match_ref: match.match_ref,
+        actor_id: actor.id,
+        scope: {:binding, match.scope_ref},
+        target_ref: match.target_ref,
+        occurred_at: match.occurred_at,
+        source: {:resource_change, match.resource_occurrence, %{}},
+        proof: :subscription_withdrawn
+      })
+  """
+  defdelegate record_solution_notice_in_transaction(fact), to: NotificationStore
+
+  @doc """
   评论原事务批量冻结直接站内设置。
 
   ## Examples
@@ -196,7 +214,13 @@ defmodule GroupherServer.Messaging do
     to: Messaging.NotificationScan,
     as: :invalidate_access_in_transaction
 
-  @doc "在本人锁内复验单条展示的当前授权。"
+  @doc """
+  在本人锁内复验单条展示的当前授权。
+
+  ## Examples
+
+      Messaging.inbox_detail(recipient.id, display_id)
+  """
   defdelegate inbox_detail(recipient, id), to: Messaging.InboxDetail, as: :read
 
   @doc """

@@ -55,7 +55,13 @@ defmodule GroupherServer.Accounts.Fans.Effects do
     end
   end
 
-  @doc "只在明确停用正式范围时，允许按旧入口处置在途关注任务。"
+  @doc """
+  只在明确停用正式范围时，允许按旧入口处置在途关注任务。
+
+  ## Examples
+
+      Effects.deliver_event(:follow, recipient_id, actor_id)
+  """
   def deliver_event(type, user_id, from_user_id) when type in [:follow, :undo_follow] do
     with {:error, :event_hub_disabled} <- EventHub.live_registry(:follow),
          {:ok, user} <- FrontDesk.fresh_user(user_id),

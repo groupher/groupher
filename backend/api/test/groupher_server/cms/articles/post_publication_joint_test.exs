@@ -271,6 +271,95 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
     end
 
+    test "首发站内读批量核对原 R 与 Match，隐藏和恢复沿用原范围", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      registry = PostPublicationJoint.registry!()
+      {fact, root} = scan_source(f)
+      assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+      assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+      assert [%Match{} = match] = matches(fact)
+
+      assert %Receipt{} =
+               receipt =
+               Repo.get_by(Receipt,
+                 occurrence_ref: fact.occurrence_ref,
+                 recipient_id: f.reader.id
+               )
+
+      row = %{
+        notice_id: 1,
+        actor_id: f.author.id,
+        occurrence: {"publication", fact.occurrence_ref},
+        scope: {"binding", fact.scope_ref},
+        occurred_at: fact.occurred_at,
+        reasons: [
+          {"mention", receipt.instance_id, 1},
+          {"subscription", match.match_ref, match.channel_generation}
+        ]
+      }
+
+      read = fn rows ->
+        Repo.transact_result(fn -> CMS.Articles.PostInboxAccess.proofs(f.reader.id, rows) end)
+      end
+
+      {result, sample} = SqlCapture.capture("joint", "p1-read", fn -> read.([row]) end)
+      assert {:ok, {ids, _, %{1 => location}}} = result
+      assert ids == MapSet.new([1])
+      assert location.community == f.community.slug
+      assert location.thread == :post
+
+      {batch, batched} =
+        SqlCapture.capture("joint", "p1-read-batch", fn ->
+          read.(Enum.map(1..51, &%{row | notice_id: &1}))
+        end)
+
+      assert {:ok, {ids, _, _}} = batch
+      assert MapSet.size(ids) == 51
+
+      assert SqlCapture.counts(sample.queries)["select-count"] ==
+               SqlCapture.counts(batched.queries)["select-count"]
+
+      IO.inspect({SqlCapture.counts(sample.queries), sample.elapsedUs, batched.elapsedUs},
+        label: "P1 inbox 1/51"
+      )
+
+      assert {:error, :unavailable} =
+               read.([%{row | reasons: [{"mention", Ecto.UUID.generate(), 1}]}])
+
+      delivery =
+        Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+
+      assert {:ok, _} = EventHub.handoff(registry, delivery.id, %{})
+      assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+      assert {:ok, %{entries: [%{id: id, read_ref: token}]}} =
+               Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+
+      assert {:ok, %{title: title, url: url}} =
+               Messaging.inbox_detail(f.reader.id, Integer.to_string(id))
+
+      assert title == location.title
+      assert url == "/#{location.community}/post/#{location.inner_id}"
+      assert {:error, _} = Messaging.inbox_detail(f.author.id, Integer.to_string(id))
+      assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(f.reader.id)
+      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(f.reader.id, token)
+      assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(f.reader.id)
+
+      article = Repo.get!(CMS.Model.Article, fact.target_ref)
+      assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+      assert {:ok, {ids, _, %{}}} = read.([row])
+      assert MapSet.size(ids) == 0
+      _ = restore_with_scan(f, item, root)
+      assert {:ok, {ids, _, %{1 => ^location}}} = read.([row])
+      assert ids == MapSet.new([1])
+
+      _ = remove_direct(f, fact)
+      assert {:ok, {ids, _, _}} = read.([%{row | reasons: [hd(row.reasons)]}])
+      assert MapSet.size(ids) == 0
+      assert {:ok, {ids, _, _}} = read.([row])
+      assert ids == MapSet.new([1])
+    end
+
     test "隐藏期间直接提及偏好关开，恢复不复活原渠道代次", f do
       assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
       command = Ecto.UUID.generate()

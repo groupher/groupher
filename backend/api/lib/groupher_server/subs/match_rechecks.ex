@@ -72,6 +72,15 @@ defmodule GroupherServer.Subs.MatchRechecks do
     end
   end
 
+  @doc "审核变化只登记原目标的范围意图，不依赖直接收件人。"
+  def review_changed(article_id, comment_id, operation_ref) do
+    if Subs.Config.resource_enabled?() do
+      enqueue("resource_review", article_id, comment_id, operation_ref)
+    else
+      {:ok, :disabled}
+    end
+  end
+
   @doc "只按本次关闭的逻辑实例定位，迁回不沿用物理行。"
   def closed_bindings([], _), do: {:ok, :unchanged}
 
@@ -126,6 +135,7 @@ defmodule GroupherServer.Subs.MatchRechecks do
       }) do
     uuid?(change) and is_integer(generation) and generation >= 0 and
       case type do
+        "resource_review" -> uuid?(ref)
         "comment" -> is_integer(ref) and ref > 0 and generation > 0
         "subscription" -> is_integer(ref) and ref > 0
         "module" -> is_binary(ref) and ref != ""
@@ -212,6 +222,19 @@ defmodule GroupherServer.Subs.MatchRechecks do
       end
 
     where(query, [m], m.authorization_type in ^supported)
+  end
+
+  defp scoped(%{scope_type: "resource_review", scope_ref: target, generation: 0}) do
+    from(m in Match,
+      where: m.target_ref == ^target and m.authorization_type == :public_post_resource
+    )
+  end
+
+  defp scoped(%{scope_type: "resource_review", scope_ref: target, generation: id}) do
+    from(m in Match,
+      where: m.target_ref == ^target and m.authorization_type == :public_post_resource,
+      where: m.resource_occurrence == ^Integer.to_string(id)
+    )
   end
 
   defp scoped(%{scope_type: "comment", scope_ref: id, generation: scope}) do

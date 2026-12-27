@@ -2,6 +2,8 @@ defmodule GroupherServer.CMS.InboxTarget do
   @moduledoc """
   在当前收件人事务内将已授权的站内原发生映射到公开定位。
   事件、当前逻辑绑定和目标的公开 Gate 必须同时成立。
+
+      authorized Notice -> original scope -> current Gate -> public target
   """
 
   import Ecto.Query

@@ -170,7 +170,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   # 隔离装配仅存在于测试构建，生产命令图不经过动态事件注册。
   if @test_build do
     import Ecto.Query
-    alias GroupherServer.{Accounts, Messaging}
+    alias GroupherServer.{Accounts, Messaging, Subs}
     alias Accounts.Model.User
     alias CMS.Model.{CommentBody, BindingInstance}
     alias EventHub.Meta
@@ -412,6 +412,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     def finish_review(%{target: %Comment{} = comment}, operation) do
       if enabled?(comment) do
         with {:ok, _} <- NoticeReview.request(comment.article_id, comment.id, operation),
+             {:ok, _} <-
+               Subs.recheck_post_review_in_transaction(comment.article_id, comment.id, operation),
              {:ok, _} <- release_if_started(comment, operation) do
           release_replies(comment, operation)
         end
@@ -422,7 +424,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
     def finish_review(%{target: %Article{thread: :post} = article}, operation) do
       if enabled?(%Comment{thread: :post}) do
-        with {:ok, _} <- NoticeReview.request(article.id, article.id, operation) do
+        with {:ok, _} <- NoticeReview.request(article.id, article.id, operation),
+             {:ok, _} <- Subs.recheck_post_review_in_transaction(article.id, 0, operation) do
           release_pending(article, operation)
         end
       else

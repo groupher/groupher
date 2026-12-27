@@ -114,7 +114,8 @@ defmodule GroupherServer.Messaging.InboxDetail do
           fact_time: n.occurred_at,
           source: n.occurrence_type,
           ref: n.occurrence_ref,
-          scope: n.scope_ref
+          scope: n.scope_ref,
+          scope_type: n.scope_type
         }
       )
 
@@ -184,7 +185,22 @@ defmodule GroupherServer.Messaging.InboxDetail do
     end
   end
 
-  defp target(viewer, _, %{source: "publication", ref: ref, scope: scope}) do
+  defp target(viewer, _, %{source: "publication", scope_type: "binding", notice_id: id}) do
+    with {:ok, %{thread: :post, community: slug, inner_id: inner, title: title}} <-
+           NotificationAccess.post_location(viewer.id, id) do
+      url =
+        CMS.front_desk_article_url(%{
+          community_slug: slug,
+          thread: :post,
+          inner_id: inner,
+          slug: nil
+        })
+
+      {:ok, %{title: title, url: url}}
+    end
+  end
+
+  defp target(viewer, _, %{source: "publication", scope_type: "community", ref: ref, scope: scope}) do
     query =
       from(r in "publication_recipients",
         where:
@@ -227,7 +243,10 @@ defmodule GroupherServer.Messaging.InboxDetail do
     CMS.inbox_target(viewer, fact)
   end
 
-  defp target(_, _, %{source: "follow"}), do: {:ok, %{}}
+  defp target(_, _, %{source: source}) when source in ["follow", "resource_change"] do
+    {:ok, %{}}
+  end
+
   defp target(_, _, _), do: unavailable()
   defp unavailable, do: {:error, ErrorCat.inbox_unavailable()}
 end

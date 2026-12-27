@@ -31,6 +31,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
   @doc "校验原发生与当前选项，变化代次只终结旧资格。"
   def verify(match, fact, domain) do
     with true <- match.authorization_type == :public_post_resource,
+         true <- match.condition_option_type == fact.option_type,
          true <- Map.take(match, @origin) == Map.take(fact, @origin),
          true <- match.resource_scope_ref == fact.scope_ref,
          {:ok, current} <-

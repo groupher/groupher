@@ -21,6 +21,21 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Comments.NoticeAccess,
     as: :visible
 
+  @doc "按原 P1、R 和 Match 核对同一收件人的站内资格与定位。"
+  defdelegate post_inbox_proofs(recipient, rows),
+    to: __MODULE__.Articles.PostInboxAccess,
+    as: :proofs
+
+  @doc "在收件人锁内核对原解答范围的社区版本。"
+  defdelegate solution_inbox_scope_versions(candidates),
+    to: __MODULE__.Comments.SolutionInboxAccess,
+    as: :scope_versions
+
+  @doc "按收件人当前 Gate 核准原解答来源。"
+  defdelegate solution_inbox_viewer_proofs(recipient, proofs),
+    to: __MODULE__.Comments.SolutionInboxAccess,
+    as: :visible
+
   @doc """
   在隔离请求装配内校验持久原发生和原收件人。
 
@@ -570,15 +585,20 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :read_post
 
-  @doc "按原评论发生锁定域和原绑定，核对当前公开状态。"
-  defdelegate locked_post_comment_subscription(source),
+  @doc "按原资源发生锁定域和原绑定，核对当前公开状态。"
+  defdelegate locked_post_resource_subscription(source),
     to: __MODULE__.Comments.ResourceSubscription,
     as: :locked
 
-  @doc "复用原评论的站内发生和授权证据。"
-  defdelegate reconcile_post_comment_subscription(fact, match, state, eligibility),
+  @doc "复用原资源的站内发生和授权证据。"
+  defdelegate reconcile_post_resource_subscription(fact, match, state, eligibility),
     to: __MODULE__.Comments.ResourceSubscription,
     as: :reconcile
+
+  @doc "在收件人读锁内批量核对原解答范围和当前可见性。"
+  defdelegate read_post_solution_proofs(matches),
+    to: __MODULE__.Comments.ResourceSolution,
+    as: :read_proofs
 
   @doc "在本人订阅命令中同步社区人数。"
   defdelegate project_community_subscribers_in_transaction(community, count),
