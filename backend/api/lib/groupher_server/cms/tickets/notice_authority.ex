@@ -9,11 +9,10 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias Accounts.Model.User
   alias Activity.Model.TicketLog
-  alias CMS.Articles.MutationLock
   alias CMS.Gate.Context.Scope
   alias CMS.Model.{Article, ArticleBinding, ArticleReviewBlock, Author, BindingInstance}
-  alias CMS.Model.{Comment, CommandReceipt, Community, TicketState, TicketUpdate}
-  alias CMS.Tickets.{Model.Source, NoticeFact, PublicPosts}
+  alias CMS.Model.{Comment, CommandReceipt, TicketState, TicketUpdate}
+  alias CMS.Tickets.{Model.Source, PublicPosts}
 
   @doc "只允许受信用户命令产生的公开 Ticket 事实。"
   def original(%TicketLog{} = activity, %User{} = actor, operation)
@@ -245,171 +244,183 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
     end
   end
 
-  @doc "一批原事件只加载一次活动、回执和公开更新，每社区复用同一 Gate 与角色集合。"
-  def current_many(sources, scopes, viewer) do
-    {paged, simple} =
-      Enum.split_with(sources, fn {_, event} ->
-        NoticeFact.paged?(event.payload)
-      end)
+  if Application.compile_env(:groupher_server, :env) == :test do
+    alias CMS.Articles.MutationLock
+    alias CMS.Model.Community
+    alias CMS.Tickets.NoticeFact
 
-    with {:ok, paged_ids} <- paged_visibility(paged),
-         {:ok, ids} <- current_batch(simple, scopes, viewer) do
-      {:ok, MapSet.union(ids, paged_ids)}
-    end
-  end
+    @doc "一批原事件只加载一次活动、回执和公开更新，每社区复用同一 Gate 与角色集合。"
+    def current_many(sources, scopes, viewer) do
+      {paged, simple} =
+        Enum.split_with(sources, fn {_, event} ->
+          NoticeFact.paged?(event.payload)
+        end)
 
-  defp paged_visibility(sources) do
-    Enum.reduce_while(sources, {:ok, MapSet.new()}, fn {id, event}, {:ok, acc} ->
-      case current(event.payload, event.meta) do
-        {:ok, :confirmed} -> {:cont, {:ok, MapSet.put(acc, id)}}
-        {:ok, :withdrawn} -> {:cont, {:ok, acc}}
-        error -> {:halt, error}
+      with {:ok, paged_ids} <- paged_visibility(paged),
+           {:ok, ids} <- current_batch(simple, scopes, viewer) do
+        {:ok, MapSet.union(ids, paged_ids)}
       end
-    end)
-  end
+    end
 
-  defp current_batch([], _, _), do: {:ok, MapSet.new()}
-
-  defp current_batch(sources, scopes, viewer) do
-    events = Enum.map(sources, &elem(&1, 1))
-    refs = Enum.map(events, & &1.payload.activity_ref)
-    operations = Enum.map(events, & &1.meta.operation_ref)
-    tickets = Enum.map(events, & &1.payload.ticket_ref)
-
-    updates =
-      for event <- events,
-          event.payload.action == "ticket_update",
-          do: event.payload.occurrence_ref
-
-    logs =
-      Repo.all(from(l in TicketLog, where: l.event_ref in ^refs)) |> Map.new(&{&1.event_ref, &1})
-
-    receipts =
-      Repo.all(from(r in CommandReceipt, where: r.operation_ref in ^operations))
-      |> Map.new(&{&1.operation_ref, &1})
-
-    terminals =
-      Repo.all(
-        from(l in TicketLog,
-          where: l.article_id in ^tickets and l.action == :moved_to_draft,
-          group_by: l.article_id,
-          select: {l.article_id, max(l.record_sequence)}
-        )
-      )
-      |> Map.new()
-
-    update_proof = update_proofs(updates)
-
-    checked =
-      Enum.reduce_while(sources, {:ok, []}, fn {id, event}, {:ok, acc} ->
-        data = event.payload
-
-        with {:ok, original_roles} <- NoticeFact.audience_for_verified_event(event),
-             {:ok, state} <-
-               verify_evidence(
-                 data,
-                 event.meta,
-                 logs[data.activity_ref],
-                 receipts[event.meta.operation_ref],
-                 update_proof
-               ) do
-          active = state == :current and Map.get(terminals, data.ticket_ref, 0) <= data.sequence
-
-          {:cont,
-           {:ok,
-            if(active,
-              do: [{id, Map.put(data, :original_roles, original_roles)} | acc],
-              else: acc
-            )}}
-        else
-          _ -> {:halt, {:error, :invalid_ticket_notice}}
+    defp paged_visibility(sources) do
+      Enum.reduce_while(sources, {:ok, MapSet.new()}, fn {id, event}, {:ok, acc} ->
+        case current(event.payload, event.meta) do
+          {:ok, :confirmed} -> {:cont, {:ok, MapSet.put(acc, id)}}
+          {:ok, :withdrawn} -> {:cont, {:ok, acc}}
+          error -> {:halt, error}
         end
       end)
+    end
 
-    with {:ok, active} <- checked do
-      if viewer.interaction_detached_at do
-        {:ok, MapSet.new()}
-      else
-        active
-        |> Enum.group_by(fn {_, data} -> elem(Map.fetch!(scopes, data.scope_ref), 1) end)
-        |> Enum.reduce_while({:ok, MapSet.new()}, fn {community, group}, {:ok, acc} ->
-          case visible_group(group, community, viewer) do
-            {:ok, ids} -> {:cont, {:ok, MapSet.union(acc, ids)}}
-            error -> {:halt, error}
+    defp current_batch([], _, _), do: {:ok, MapSet.new()}
+
+    defp current_batch(sources, scopes, viewer) do
+      events = Enum.map(sources, &elem(&1, 1))
+      refs = Enum.map(events, & &1.payload.activity_ref)
+      operations = Enum.map(events, & &1.meta.operation_ref)
+      tickets = Enum.map(events, & &1.payload.ticket_ref)
+
+      updates =
+        for event <- events,
+            event.payload.action == "ticket_update",
+            do: event.payload.occurrence_ref
+
+      logs =
+        Repo.all(from(l in TicketLog, where: l.event_ref in ^refs))
+        |> Map.new(&{&1.event_ref, &1})
+
+      receipts =
+        Repo.all(from(r in CommandReceipt, where: r.operation_ref in ^operations))
+        |> Map.new(&{&1.operation_ref, &1})
+
+      terminals =
+        Repo.all(
+          from(l in TicketLog,
+            where: l.article_id in ^tickets and l.action == :moved_to_draft,
+            group_by: l.article_id,
+            select: {l.article_id, max(l.record_sequence)}
+          )
+        )
+        |> Map.new()
+
+      update_proof = update_proofs(updates)
+
+      checked =
+        Enum.reduce_while(sources, {:ok, []}, fn {id, event}, {:ok, acc} ->
+          data = event.payload
+
+          with {:ok, original_roles} <- NoticeFact.audience_for_verified_event(event),
+               {:ok, state} <-
+                 verify_evidence(
+                   data,
+                   event.meta,
+                   logs[data.activity_ref],
+                   receipts[event.meta.operation_ref],
+                   update_proof
+                 ) do
+            active = state == :current and Map.get(terminals, data.ticket_ref, 0) <= data.sequence
+
+            {:cont,
+             {:ok,
+              if(active,
+                do: [{id, Map.put(data, :original_roles, original_roles)} | acc],
+                else: acc
+              )}}
+          else
+            _ -> {:halt, {:error, :invalid_ticket_notice}}
           end
         end)
+
+      with {:ok, active} <- checked do
+        if viewer.interaction_detached_at do
+          {:ok, MapSet.new()}
+        else
+          active
+          |> Enum.group_by(fn {_, data} -> elem(Map.fetch!(scopes, data.scope_ref), 1) end)
+          |> Enum.reduce_while({:ok, MapSet.new()}, fn {community, group}, {:ok, acc} ->
+            case visible_group(group, community, viewer) do
+              {:ok, ids} -> {:cont, {:ok, MapSet.union(acc, ids)}}
+              error -> {:halt, error}
+            end
+          end)
+        end
       end
     end
-  end
 
-  defp update_proofs([]), do: {%{}, MapSet.new()}
+    defp update_proofs([]), do: {%{}, MapSet.new()}
 
-  defp update_proofs(ids) do
-    rows = Repo.all(from(u in TicketUpdate, where: u.id in ^ids or u.supersedes_id in ^ids))
-    {Map.new(rows, &{&1.id, &1}), MapSet.new(rows, & &1.supersedes_id)}
-  end
-
-  defp visible_group(group, community, viewer) do
-    tickets = Enum.map(group, fn {_, data} -> data.ticket_ref end)
-
-    with {:ok, scopes} <- ticket_scopes(tickets, community, viewer),
-         {:ok, roles} <- roles_by_ticket(tickets, community, viewer) do
-      ids =
-        for {id, data} <- group,
-            match?(
-              %BindingInstance{id: scope} when scope == data.scope_ref,
-              scopes[data.ticket_ref]
-            ),
-            original_role?(data, Map.get(roles, data.ticket_ref, %{}), data.original_roles),
-            into: MapSet.new(),
-            do: id
-
-      {:ok, ids}
+    defp update_proofs(ids) do
+      rows = Repo.all(from(u in TicketUpdate, where: u.id in ^ids or u.supersedes_id in ^ids))
+      {Map.new(rows, &{&1.id, &1}), MapSet.new(rows, & &1.supersedes_id)}
     end
-  end
 
-  defp original_role?(data, roles, original) do
-    live = MapSet.new(Map.get(roles, data.recipient_id, []))
-    Enum.any?(original, &MapSet.member?(live, &1))
-  end
+    defp visible_group(group, community, viewer) do
+      tickets = Enum.map(group, fn {_, data} -> data.ticket_ref end)
 
-  @doc "仅使用原收件人和原绑定，禁止按后来加入的角色补发。"
-  def current(data, meta) do
-    with {:ok, original} <- NoticeFact.audience(data, meta) do
-      revalidate(data, meta, original)
+      with {:ok, scopes} <- ticket_scopes(tickets, community, viewer),
+           {:ok, roles} <- roles_by_ticket(tickets, community, viewer) do
+        ids =
+          for {id, data} <- group,
+              match?(
+                %BindingInstance{id: scope} when scope == data.scope_ref,
+                scopes[data.ticket_ref]
+              ),
+              original_role?(data, Map.get(roles, data.ticket_ref, %{}), data.original_roles),
+              into: MapSet.new(),
+              do: id
+
+        {:ok, ids}
+      end
     end
-  end
 
-  @doc "消费事务按原来源声明的全部文章加锁后重验。"
-  def current_in_transaction(data, meta) do
-    with {:ok, original} <- NoticeFact.audience(data, meta),
-         %BindingInstance{} = scope <- Repo.get(BindingInstance, data.scope_ref),
-         ids = [data.ticket_ref | Enum.map(original, &hd/1)],
-         {:ok, :pass} <- MutationLock.admit(ids, [scope.community_id], :exclusive) do
-      revalidate(data, meta, original)
-    else
-      nil -> {:error, :invalid_ticket_notice}
-      {:error, _} = error -> error
+    defp original_role?(data, roles, original) do
+      live = MapSet.new(Map.get(roles, data.recipient_id, []))
+      Enum.any?(original, &MapSet.member?(live, &1))
     end
-  end
 
-  defp revalidate(data, meta, original) do
-    with {:ok, state} <- verify(data, meta),
-         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
-         true <-
-           instance.article_id == data.ticket_ref and instance.community_ref == data.community_ref,
-         %User{} = viewer <- Repo.get(User, data.recipient_id),
-         %Community{} = community <- Repo.get(Community, instance.community_id),
-         {:ok, scope} <- ticket_scope(data.ticket_ref, community, viewer),
-         {:ok, roles} <- roles(data.ticket_ref, community, viewer) do
-      if state == :current and is_nil(viewer.interaction_detached_at) and scope == instance and
-           original_role?(data, roles, original) do
-        {:ok, :confirmed}
+    @doc "仅使用原收件人和原绑定，禁止按后来加入的角色补发。"
+    def current(data, meta) do
+      with {:ok, original} <- NoticeFact.audience(data, meta) do
+        revalidate(data, meta, original)
+      end
+    end
+
+    @doc "消费事务按原来源声明的全部文章加锁后重验。"
+    def current_in_transaction(data, meta) do
+      with {:ok, original} <- NoticeFact.audience(data, meta),
+           %BindingInstance{} = scope <- Repo.get(BindingInstance, data.scope_ref),
+           ids = [data.ticket_ref | Enum.map(original, &hd/1)],
+           {:ok, :pass} <- MutationLock.admit(ids, [scope.community_id], :exclusive) do
+        revalidate(data, meta, original)
       else
-        {:ok, :withdrawn}
+        nil -> {:error, :invalid_ticket_notice}
+        {:error, _} = error -> error
       end
-    else
-      _ -> {:error, :invalid_ticket_notice}
     end
+
+    defp revalidate(data, meta, original) do
+      with {:ok, state} <- verify(data, meta),
+           %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+           true <-
+             instance.article_id == data.ticket_ref and
+               instance.community_ref == data.community_ref,
+           %User{} = viewer <- Repo.get(User, data.recipient_id),
+           %Community{} = community <- Repo.get(Community, instance.community_id),
+           {:ok, scope} <- ticket_scope(data.ticket_ref, community, viewer),
+           {:ok, roles} <- roles(data.ticket_ref, community, viewer) do
+        if state == :current and is_nil(viewer.interaction_detached_at) and scope == instance and
+             original_role?(data, roles, original) do
+          {:ok, :confirmed}
+        else
+          {:ok, :withdrawn}
+        end
+      else
+        _ -> {:error, :invalid_ticket_notice}
+      end
+    end
+  else
+    def current(_, _), do: {:error, :invalid_ticket_notice}
+    def current_in_transaction(_, _), do: {:error, :invalid_ticket_notice}
+    def current_many(_, _, _), do: {:error, :invalid_ticket_notice}
   end
 end
