@@ -26,13 +26,14 @@ test('Hub 仍存活时，可回收已退出监督进程的失败、超时和未�
     `
     import { serveScenarioSupervisor } from ${JSON.stringify(new URL('./hub-supervisor.mjs', import.meta.url).href)}
     import { superviseSystem } from ${JSON.stringify(new URL('../../scenarios/support/environment/supervise.ts', import.meta.url).href)}
-    serveScenarioSupervisor(async ({ environment, plan, unit, sample, mode }, signal) => {
+    serveScenarioSupervisor(async ({ environment, plan, unit, sample, mode }, signal, progress) => {
       const result = await superviseSystem(
         { ...environment, assertCurrent: async () => {} }, plan, unit, sample,
         async run => ({ run, status: mode === 'partial' ? 'partial' : 'cleaned' }),
         mode === 'timeout' ? 250 : 3000,
         { signal, cleanup: async run => ({ run, status: 'cleaned' }) },
       )
+      progress(1)
       return { passed: result.status === 0, cleanup: result.cleanup }
     })
   `,
@@ -75,7 +76,12 @@ test('Hub 仍存活时，可回收已退出监督进程的失败、超时和未�
       sample: join(cases, mode + '.json'),
       mode,
     }
-    const result = await runScenarioSupervisor(request, new AbortController().signal, worker)
+    const seen = []
+    const result = await runScenarioSupervisor(request, new AbortController().signal, {
+      worker,
+      progress: (count) => seen.push(count),
+    })
+    assert.deepEqual(seen, [1])
     assert.deepEqual(result, { passed: false, cleanup: 'pending' }, mode)
     const record = JSON.parse(
       await readFile(join(fixture, '.tmp/scenario-recovery/active.json'), 'utf8'),
@@ -107,7 +113,7 @@ test('Hub 仍存活时，可回收已退出监督进程的失败、超时和未�
         sample: join(cases, mode + '-next.json'),
       },
       new AbortController().signal,
-      worker,
+      { worker },
     )
     assert.deepEqual(next, { passed: true, cleanup: 'cleaned' }, mode)
   }
@@ -127,7 +133,7 @@ test('Hub 仍存活时，可回收已退出监督进程的失败、超时和未�
       mode: 'cancel',
     },
     controller.signal,
-    worker,
+    { worker },
   )
   for (let i = 0; i < 100; i++) {
     if ((await readFile(sample, 'utf8').catch(() => '')).includes('interrupted')) break

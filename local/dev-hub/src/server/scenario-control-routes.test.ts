@@ -13,7 +13,10 @@ test('仅允许受管实例发起、查看及取消，同一预览只能提交�
   })
   const control = new ScenarioRunControl({
     preview: async (ids) => ({ plan: 'fixed', candidate: 'head', keys: ids }),
-    execute: async () => pending,
+    execute: async (_, _signal, progress) => {
+      progress(1)
+      return pending
+    },
   })
   const routes = scenarioControlRoutes(instance, new Set([origin]), control)
   const headers = {
@@ -56,5 +59,7 @@ test('仅允许受管实例发起、查看及取消，同一预览只能提交�
     plan: 'fixed',
     phase: 'cancelled',
     cleanup: 'pending',
+    completed: 1,
+    total: 1,
   })
 })

@@ -320,3 +320,19 @@ export function subscribeServiceLogs(id: string, listener: TLogListener): () => 
     if (listeners.size === 0) logListeners.delete(id)
   }
 }
+
+export async function requestScenarioControl<T>(
+  path: string,
+  method: 'GET' | 'POST',
+  options: { ids?: string[]; signal?: AbortSignal } = {},
+): Promise<T> {
+  const response = await fetch('/api/scenarios/control/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(await mutationHeaders()) },
+    body: options.ids ? JSON.stringify({ ids: options.ids }) : undefined,
+    cache: 'no-store',
+    signal: options.signal,
+  })
+  if (!response.ok) throw await readResponseError(response, '场景操作失败')
+  return (await response.json()) as T
+}

@@ -125,6 +125,7 @@ export async function runSystem(
       JSON.stringify(unit.steps) !== JSON.stringify(task.steps)
     ) {
       shards.push({ shard: key, status: 1, reason: 'System 声明与计划不符', samples: [] })
+      control?.progress?.(shards.length)
       continue
     }
     const directory = join(out, key)
@@ -210,6 +211,7 @@ export async function runSystem(
           : {}),
       durationMs: Math.round(performance.now() - start),
     })
+    control?.progress?.(shards.length)
   }
   return {
     shards,

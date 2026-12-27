@@ -79,7 +79,15 @@
   },
   {
     "id": "post.publish",
+    "requirements": [
+      {
+        "name": "正式发布后访客回读",
+        "required": ["system"],
+        "steps": ["publish", "guest-readback"]
+      }
+    ],
     "checks": {
+      "system": { "tests": ["post.publish.local-readback"] },
       "e2e": {
         "tests": ["community.post.discussion"]
       },
