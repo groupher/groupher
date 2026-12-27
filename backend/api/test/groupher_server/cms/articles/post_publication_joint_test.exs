@@ -372,6 +372,59 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert matches(fact) == first
   end
 
+  test "真实 Match 交接核验原发生；统一站内入口就绪前不写通知", f do
+    {registry, fact, event} = inbox_work(f)
+    assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+
+    {result, sample} =
+      SqlCapture.capture("pre_delivery", "subs_match_inbox", fn -> inbox_next(registry) end)
+
+    assert {:ok,
+            [%WorkItem{status: :pending, last_error_code: "subs_match_messaging_prerequisite"}]} =
+             result
+
+    assert [%Match{match_ref: ref}] = matches(fact)
+    assert ref == event.payload["match_ref"]
+    assert [domain_lock, rule_check] = Enum.filter(sample.queries, &(&1.source == "rule_domains"))
+    assert [article_lock] = Enum.filter(sample.queries, &(&1.source == "articles"))
+    assert domain_lock.sequence < article_lock.sequence
+    assert article_lock.sequence < rule_check.sequence
+    refute Enum.any?(sample.queries, &(&1.verb == "INSERT"))
+
+    IO.inspect({SqlCapture.counts(sample.queries), sample.elapsedUs},
+      label: "Subs inbox pre-delivery SQL"
+    )
+  end
+
+  test "Match 领取之后移动原绑定会终止旧站内工作", f do
+    {registry, fact, _event} = inbox_work(f)
+    assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+    assert [%Match{}] = matches(fact)
+  end
+
+  test "Match 领取之后暂停恢复或取消重订均不追认原发生", f do
+    {registry, _, _} = inbox_work(f)
+    assert {:ok, %{current: paused}} = change_choice(f.community, f.reader, f.rule, :pause)
+    assert {:ok, %{current: resumed}} = change_choice(f.community, f.reader, paused, :resume)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+    {registry, _, _} = inbox_work(f)
+    assert {:ok, _} = change_choice(f.community, f.reader, resumed, :cancel)
+    choose_reader(f, f.reader)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+  end
+
+  test "Match 交接篡改原发生身份时终止", f do
+    {registry, _, event} = inbox_work(f)
+    payload = Map.put(event.payload, "occurrence_ref", Ecto.UUID.generate())
+    Repo.update!(Ecto.Changeset.change(event, payload: payload))
+
+    assert {:ok, [%WorkItem{status: :failed, last_error_code: "match_conflict"}]} =
+             inbox_next(registry)
+  end
+
   test "草稿镜像缺域时首次发布保留原域证明并匹配原范围", f do
     destination = community_without_domain(f.author)
     {fact, event} = publish_mirrored_draft(f, f.community, destination)
@@ -792,6 +845,20 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {fact, root, _, _} = evidence(f, post.id, command)
     {fact, root}
   end
+
+  defp inbox_work(f) do
+    registry = PostPublicationJoint.registry!()
+    {fact, root} = scan_source(f)
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    assert [%Match{} = match] = matches(fact)
+    event = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+    assert event.causation_id == root.id
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    {registry, fact, event}
+  end
+
+  defp inbox_next(registry), do: EventHub.consume(registry, :isolated_subs_inbox, 0, 1)
 
   defp scan_next(registry), do: EventHub.consume(registry, :subs_post_publication, 0, 1)
 

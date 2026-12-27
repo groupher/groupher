@@ -57,7 +57,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
     end
   end
 
-  defp locked_source(%Event{payload: %{community_ref: community_ref} = payload, meta: meta}) do
+  @doc "在来源事务内锁定原范围及规则域，复核首发身份与公开状态。"
+  def locked_source(%Event{type: :post_first_visible, payload: payload, meta: meta}) do
+    community_ref = payload.community_ref
     ids = [payload.target_ref]
 
     # Lock the original rule domain before the article. A closed binding can
