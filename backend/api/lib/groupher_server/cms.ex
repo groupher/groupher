@@ -3017,6 +3017,9 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.FrontDesk,
     as: :comment
 
+  @doc "复核已获站内授权的原发生，返回当前公开定位。"
+  defdelegate inbox_target(viewer, fact), to: __MODULE__.InboxTarget, as: :read
+
   @doc "从已经授权的文章和社区定位生成前台链接。"
   defdelegate front_desk_article_url(target), to: __MODULE__.FrontDesk, as: :article_url
 

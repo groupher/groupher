@@ -4,7 +4,7 @@ defmodule GroupherServer.Messaging.InboxDetail do
 
       展示 ID -> 当前成员 -> 授权与版本证明 -> 公开摘要 -> 复验版本
 
-  单次最多核验 500 个成员。缺证、越界和不存在统一返回不可用。
+  按组内代次分批核验，每批最多 500 项。整个读取持有同一组锁，合并社区版本证明。
   """
 
   import Ecto.Query
@@ -42,14 +42,16 @@ defmodule GroupherServer.Messaging.InboxDetail do
     with %User{} = viewer <-
            Repo.one(from(u in User, where: u.id == ^recipient, lock: "FOR NO KEY UPDATE")),
          %{id: ^id} = message <- display(recipient, id),
-         [_ | _] = rows <- members(recipient, id),
-         true <- length(rows) <= @limit,
-         {:ok, _, visible, versions} <-
-           NotificationAuthority.capture(authorize, Enum.map(rows, & &1.notice_id)),
-         [_ | _] = allowed <- Enum.filter(rows, &MapSet.member?(visible, &1.notice_id)),
-         {:ok, detail} <- present(viewer, message, allowed),
-         {:ok, proof} <- NotificationAuthority.merge_all(%{}, versions),
-         {:ok, :current} <- NotificationAuthority.validate(authorize, proof) do
+         {:ok, %{latest: latest} = state} when not is_nil(latest) <-
+           scan(message, recipient, authorize, nil, %{
+             actors: MapSet.new(),
+             latest: nil,
+             unread: false,
+             revision: nil,
+             versions: %{}
+           }),
+         {:ok, detail} <- present(viewer, message, state),
+         {:ok, :current} <- NotificationAuthority.validate(authorize, state.versions) do
       {:ok, detail}
     else
       _ -> unavailable()
@@ -67,40 +69,97 @@ defmodule GroupherServer.Messaging.InboxDetail do
     Repo.one(query, prefix: @prefix)
   end
 
-  defp members(recipient, id) do
+  defp scan(message, recipient, authorize, before, state) do
+    case members(recipient, message, before) do
+      [] -> {:ok, state}
+      rows -> scan_batch(message, recipient, authorize, rows, state)
+    end
+  end
+
+  defp scan_batch(message, recipient, authorize, rows, state) do
+    with {:ok, revision, visible, proof} <-
+           NotificationAuthority.capture(authorize, Enum.map(rows, & &1.notice_id)),
+         true <- state.revision in [nil, revision],
+         {:ok, versions} <- NotificationAuthority.merge_all(state.versions, proof) do
+      state =
+        Enum.reduce(rows, %{state | revision: revision, versions: versions}, fn row, acc ->
+          if MapSet.member?(visible, row.notice_id), do: accumulate(acc, message, row), else: acc
+        end)
+
+      if length(rows) == @limit do
+        scan(message, recipient, authorize, List.last(rows).generation, state)
+      else
+        {:ok, state}
+      end
+    else
+      _ -> unavailable()
+    end
+  end
+
+  defp members(recipient, message, before) do
     query =
       from(m in "message_members",
         join: n in "notice_facts",
         on: n.id == m.notice_id and n.recipient_id == m.recipient_id,
         where:
-          m.recipient_id == ^recipient and m.message_id == ^id and m.active and
+          m.recipient_id == ^recipient and m.message_id == ^message.id and m.active and
             is_nil(n.withdrawn_at),
-        order_by: [desc: m.occurred_at, desc: m.id],
-        limit: ^(@limit + 1),
+        limit: @limit,
         select: %{
+          member_id: m.id,
           notice_id: n.id,
           actor_id: m.actor_id,
           generation: m.generation,
           time: m.occurred_at,
+          fact_time: n.occurred_at,
           source: n.occurrence_type,
           ref: n.occurrence_ref,
           scope: n.scope_ref
         }
       )
 
+    query =
+      case {message.shape, before} do
+        {"group", nil} ->
+          from(m in query, where: not is_nil(m.generation), order_by: [desc: m.generation])
+
+        {"group", generation} ->
+          from(m in query, where: m.generation < ^generation, order_by: [desc: m.generation])
+
+        {"single", nil} ->
+          limit(query, 1)
+      end
+
     Repo.all(query, prefix: @prefix)
   end
 
-  defp present(viewer, message, [latest | _] = allowed) do
+  defp accumulate(state, message, row) do
     unread =
-      Enum.filter(allowed, fn row ->
-        is_nil(message.read_at) and
-          (message.shape == "single" or row.generation > message.read_through)
-      end)
+      is_nil(message.read_at) and
+        (message.shape == "single" or row.generation > message.read_through)
 
-    counted = if message.unread, do: unread, else: allowed
-    actors = counted |> Enum.map(& &1.actor_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+    actors =
+      if row.actor_id && (unread or not message.unread),
+        do: MapSet.put(state.actors, row.actor_id),
+        else: state.actors
 
+    latest =
+      case state.latest do
+        nil ->
+          row
+
+        previous ->
+          case DateTime.compare(row.time, previous.time) do
+            :gt -> row
+            :eq when row.member_id > previous.member_id -> row
+            _ -> previous
+          end
+      end
+
+    %{state | latest: latest, unread: state.unread or unread, actors: actors}
+  end
+
+  defp present(viewer, message, %{latest: latest, unread: unread, actors: actors}) do
     with {:ok, actor} <- actor(latest.actor_id),
          {:ok, target} <- target(viewer, message.id, latest) do
       {:ok,
@@ -108,8 +167,8 @@ defmodule GroupherServer.Messaging.InboxDetail do
          id: message.id,
          activity_type: message.group_type,
          activity_at: latest.time,
-         read: unread == [],
-         actor_count: length(actors),
+         read: not unread,
+         actor_count: MapSet.size(actors),
          actor: actor
        })}
     end
@@ -163,6 +222,12 @@ defmodule GroupherServer.Messaging.InboxDetail do
     end
   end
 
-  defp target(_, _, _), do: {:ok, %{}}
+  defp target(viewer, _, %{source: source} = fact)
+       when source in ["comment", "edit", "ticket", "interaction"] do
+    CMS.inbox_target(viewer, fact)
+  end
+
+  defp target(_, _, %{source: "follow"}), do: {:ok, %{}}
+  defp target(_, _, _), do: unavailable()
   defp unavailable, do: {:error, ErrorCat.inbox_unavailable()}
 end

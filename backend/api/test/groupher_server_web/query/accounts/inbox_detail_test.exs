@@ -77,6 +77,31 @@ defmodule GroupherServer.Test.Query.Accounts.InboxDetailTest do
     denied(simu_conn(:user, owner), id)
   end
 
+  test "超过一批的真实活跃关注与列表一致，末批的可见成员计入人数" do
+    {:ok, owner} = db_insert(:user)
+
+    actors =
+      for _ <- 1..501 do
+        {:ok, actor} = db_insert(:user)
+        follow(%{owner: owner, actor: actor})
+        actor
+      end
+
+    assert {:ok, %{entries: [], pending: true, continuation: cursor}} =
+             Messaging.inbox_page(owner.id, :notification, 10, nil)
+
+    assert {:ok, %{entries: [%{id: id, actor_count: 501, read: false}]}} =
+             Messaging.inbox_page(owner.id, :notification, 10, cursor)
+
+    assert {:ok, %{id: ^id, actor_count: 501, read: false}} =
+             measure(owner, to_string(id), "follow-501")
+
+    assert {:ok, _} = Accounts.unfollow_user(hd(actors), owner)
+
+    assert {:ok, %{id: ^id, actor_count: 500, read: false}} =
+             Messaging.inbox_detail(owner.id, to_string(id))
+  end
+
   test "请求仅展示当前状态，错误社区和外部账号拒绝读取" do
     {:ok, owner} = db_insert(:user)
     {:ok, subject} = db_insert(:user)

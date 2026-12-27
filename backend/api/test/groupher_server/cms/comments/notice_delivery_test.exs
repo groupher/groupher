@@ -127,9 +127,12 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, [%{status: :completed}]} = consume(event)
       assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.owner.id)
 
-      assert {:ok, %{entries: [%{read_ref: ref, activity_type: "comment"}]}} =
+      assert {:ok, %{entries: [%{id: display_id, read_ref: ref, activity_type: "comment"}]}} =
                Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
 
+      assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.owner.id, to_string(display_id))
+      assert url == "/#{ctx.site.slug}/post/#{ctx.post.inner_id}#comment-#{comment.inner_id}"
+      assert {:error, _} = Messaging.inbox_detail(ctx.reader.id, to_string(display_id))
       assert {:error, _} = Messaging.confirm_inbox(ctx.reader.id, ref)
       assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.owner.id, ref)
       assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.owner.id)
@@ -296,11 +299,16 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.reader.id)
       assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.other.id)
 
-      assert {:ok, %{entries: [%{activity_type: "reply"}]}} =
+      assert {:ok, %{entries: [%{id: direct_id, activity_type: "reply"}]}} =
                Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
 
-      assert {:ok, %{entries: [%{read_ref: ref}]}} =
+      assert {:ok, %{entries: [%{id: mention_id, read_ref: ref}]}} =
                Messaging.inbox_page(ctx.other.id, :mention, 10, nil)
+
+      url = "/#{ctx.site.slug}/post/#{ctx.post.inner_id}#comment-#{reply.inner_id}"
+      assert {:ok, %{url: ^url}} = Messaging.inbox_detail(ctx.reader.id, to_string(direct_id))
+      assert {:ok, %{url: ^url}} = Messaging.inbox_detail(ctx.other.id, to_string(mention_id))
+      assert {:error, _} = Messaging.inbox_detail(ctx.other.id, to_string(direct_id))
 
       assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.other.id, ref)
     end)

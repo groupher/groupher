@@ -235,9 +235,11 @@ defmodule GroupherServer.Test.Messaging.InteractionInboxTest do
     assert ref == to_string(comment.id)
     assert [] = current_facts(ctx.owner.id)
 
-    assert {:ok, %{entries: [%{actor_count: 1, read_ref: read}]}} =
+    assert {:ok, %{entries: [%{id: display_id, actor_count: 1, read_ref: read}]}} =
              Messaging.inbox_page(ctx.other.id, :notification, 10, nil)
 
+    assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.other.id, to_string(display_id))
+    assert url == "/#{ctx.community.slug}/post/#{ctx.post.inner_id}#comment-#{comment.inner_id}"
     assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.other.id, read)
   end
 

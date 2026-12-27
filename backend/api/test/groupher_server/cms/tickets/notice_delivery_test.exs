@@ -108,6 +108,13 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     assert {:ok, %{notification: 1}} = NotificationRead.summary(ctx.reader.id)
     assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.late.id)
     assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.actor.id)
+
+    assert {:ok, %{entries: [%{id: id}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.reader.id, to_string(id))
+    assert url == "/#{ctx.site.slug}/ticket/#{ticket.inner_id}"
+    assert {:error, _} = Messaging.inbox_detail(ctx.late.id, to_string(id))
   end
 
   test "同一操作跨秒复验保留首次时间，评论与父 Post 双重关联只登记一次", ctx do
