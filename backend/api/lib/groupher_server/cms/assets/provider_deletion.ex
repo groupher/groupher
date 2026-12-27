@@ -86,6 +86,7 @@ defmodule GroupherServer.CMS.Assets.Deletion do
 
   defp target_matches?(event, target, id_field) do
     event.worker == "GroupherServer.Jobs.CMSOutboxAsset" and
+      target_available?(event, target) and
       Enum.all?([id_field, "public_ref", "storage", "storage_key"], &Map.has_key?(event.data, &1)) and
       event.data[id_field] == target.id and event.data["public_ref"] == target.public_ref and
       event.data["storage"] == target.storage and event.data["storage_key"] == target.storage_key and
@@ -95,10 +96,33 @@ defmodule GroupherServer.CMS.Assets.Deletion do
       is_binary(target.storage_key) and target.storage_key != ""
   end
 
+  defp target_available?(%{data: %{"directed" => "v1", "endpoint" => digest}}, target) do
+    endpoint_digest() == {:ok, digest} and
+      not Repo.exists?(
+        from(a in CommunityAsset,
+          where:
+            a.id != ^target.id and a.storage == ^target.storage and
+              a.storage_key == ^target.storage_key and a.status != :deleted
+        )
+      )
+  end
+
+  defp target_available?(%{data: %{"directed" => _}}, _), do: false
+  defp target_available?(_, _), do: true
+
+  @doc "冻结删除服务的目标摘要，不保存地址或凭据。"
+  def endpoint_digest do
+    case endpoint() do
+      {:ok, endpoint} -> {:ok, :crypto.hash(:sha256, endpoint) |> Base.encode16(case: :lower)}
+      error -> error
+    end
+  end
+
   defp load_provider_target(schema, resource_id) do
     case Ecto.Type.cast(:id, resource_id) do
       {:ok, id} ->
         query = from(row in schema, where: row.id == ^id)
+        query = if Repo.in_transaction?(), do: Ecto.Query.lock(query, "FOR SHARE"), else: query
         Repo.one(query)
 
       :error ->

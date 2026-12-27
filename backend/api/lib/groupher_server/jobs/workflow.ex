@@ -190,6 +190,42 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
+  使用原领域 Worker 登记必须可发现的唤醒。
+
+  ## Examples
+
+      Jobs.Workflow.require_directed_delivery(Jobs.CMSOutboxAsset, event_id)
+  """
+  def require_directed_delivery(worker, event_id)
+      when worker in [Jobs.CMSOutboxAsset, Jobs.CMSArtimentReview] do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(worker.new(%{event_id: event_id}))
+    end
+  end
+
+  @doc """
+  核对原队列中尚可执行的任务。
+
+  ## Examples
+
+      Jobs.Workflow.directed_registered?(Jobs.CMSArtimentReview, event_id)
+  """
+  def directed_registered?(worker, event_id)
+      when worker in [Jobs.CMSOutboxAsset, Jobs.CMSArtimentReview] do
+    queue = if worker == Jobs.CMSOutboxAsset, do: :cms_outbox, else: :cms_review
+
+    Repo.exists?(
+      Oban.Job.query(
+        args: %{event_id: event_id},
+        worker: worker,
+        queue: queue,
+        state: [:available, :scheduled, :retryable, :executing]
+      )
+    )
+  end
+
+  @doc """
   登记同一 Press 失效意图的不可跳过唤醒。
 
   ## Examples
