@@ -31,6 +31,18 @@ defmodule Helper.QueryBuilder.SQL do
     end
   end
 
+  @doc "在同一授权行上投影多条谓词的真值，保留输入键；不把失配行滤掉。"
+  def project_conditions(query, conditions, fields, limits, now) do
+    Enum.reduce_while(conditions, {:ok, query}, fn {key, tree}, {:ok, acc} ->
+      with {:ok, _} <- Expression.validate(tree, fields, limits),
+           {:ok, predicate} <- compile(tree, query, fields, now) do
+        {:cont, {:ok, select_merge(acc, ^%{key => predicate})}}
+      else
+        error -> {:halt, error}
+      end
+    end)
+  end
+
   defp validate_mode(query, :pagi) do
     if query.order_bys == [] and is_nil(query.limit) and is_nil(query.offset) do
       {:ok, :pagi}
