@@ -17,7 +17,7 @@ defmodule GroupherServer.CMS.Comments.Commands.SolutionChange do
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
   alias CMS.FrontDesk
-  alias CMS.Comments.Solution
+  alias CMS.Comments.{ResourceSolution, ResourceSubscription, Solution}
   alias CMS.Comments.Commands.SolutionConfirmation, as: Confirmation
   alias CMS.Model.Comment
 
@@ -51,7 +51,9 @@ defmodule GroupherServer.CMS.Comments.Commands.SolutionChange do
 
   receipt_pipeline accept_pipeline(comment, actor, command_id, community) do
     gate(fn candidate ->
-      CMS.Gate.check_comment_in_transaction(actor, :accept_solution, candidate, community)
+      with {:ok, _} <- ResourceSubscription.prepare(candidate.article_id, community.id) do
+        CMS.Gate.check_comment_in_transaction(actor, :accept_solution, candidate, community)
+      end
     end)
 
     change(fn {canonical, post}, operation_ref ->
@@ -62,7 +64,8 @@ defmodule GroupherServer.CMS.Comments.Commands.SolutionChange do
                canonical,
                actor,
                operation_ref
-             ) do
+             ),
+           {:ok, _} <- ResourceSolution.capture(post, canonical, actor, community, operation_ref) do
         {:ok, {changed, post}}
       end
     end)
@@ -81,7 +84,9 @@ defmodule GroupherServer.CMS.Comments.Commands.SolutionChange do
 
   receipt_pipeline revoke_pipeline(comment, actor, command_id, community) do
     gate(fn candidate ->
-      CMS.Gate.check_comment_in_transaction(actor, :revoke_solution, candidate, community)
+      with {:ok, _} <- ResourceSubscription.prepare(candidate.article_id, community.id) do
+        CMS.Gate.check_comment_in_transaction(actor, :revoke_solution, candidate, community)
+      end
     end)
 
     change(fn {canonical, post}, operation_ref ->
@@ -92,7 +97,8 @@ defmodule GroupherServer.CMS.Comments.Commands.SolutionChange do
                canonical,
                actor,
                operation_ref
-             ) do
+             ),
+           {:ok, _} <- ResourceSolution.capture(post, canonical, actor, community, operation_ref) do
         {:ok, {changed, post}}
       end
     end)

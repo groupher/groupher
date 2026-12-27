@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
 
   alias GroupherServer.{CMS, EventHub, Repo, Subs}
   alias CMS.Articles.{MutationLock, PostPublications}
-  alias CMS.Comments.{NoticeDelivery, NoticeFact}
+  alias CMS.Comments.{NoticeDelivery, NoticeFact, ResourceSolution}
   alias CMS.Model.{BindingInstance, Comment, PostPublication}
 
   @doc "在创建 Gate 取得文章准入前读锁原域。"
@@ -42,6 +42,55 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
   def register(_, _), do: {:ok, :outside}
 
   @doc "从原 CMS 发生及已锁定的范围取得真实条件起点和当前状态。"
+  def locked(%{type: :subs_post_solution_scan} = source) do
+    data = source.payload
+
+    with true <- Repo.in_transaction?() and Subs.resource_enabled?(),
+         true <- is_nil(source.meta.causation_id) and source.meta.suboperation_ref == "first",
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+         true <-
+           instance.article_id == data.target_ref and instance.community_ref == data.community_ref,
+         {:ok, plan} <-
+           MutationLock.lock_community_plan([instance.article_id], [instance.community_id]),
+         {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
+         {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
+         {:ok, :pass} <- MutationLock.verify_community_plan(plan),
+         {:ok, publication} <- publication(instance),
+         {:ok, proofs} <- PostPublications.verify([publication.occurrence_ref]),
+         {:ok, %{log: log, actor_id: actor_id}} <- ResourceSolution.verify(data, source.meta),
+         true <- log.community_id == instance.community_id do
+      fact = %{
+        target_ref: instance.article_id,
+        community_ref: instance.community_ref,
+        scope_ref: instance.id,
+        option_type: :post_solution,
+        occurrence_ref: log.event_ref,
+        operation_ref: log.operation_ref,
+        occurred_at: log.occurred_at,
+        selection_ref: publication.selection_ref,
+        resource_occurrence: "solution:" <> log.event_ref,
+        rule_boundary: data.boundary,
+        post_generation: data.generation,
+        post_enabled_from_boundary: data.enabled_from,
+        actor_id: actor_id,
+        instance: instance
+      }
+
+      state =
+        case proofs[publication.occurrence_ref].status do
+          :public -> :public
+          :terminated -> :closed
+          :unavailable -> :hidden
+        end
+
+      {:ok, state, fact, Map.fetch!(domains, instance.community_ref)}
+    else
+      false -> {:error, :invalid_source}
+      nil -> {:error, :resource_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
   def locked(source) do
     data = source.payload
 
@@ -124,6 +173,12 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
   @doc "同一收件人复用原评论发生；作者自己的评论不提醒自己。"
   def reconcile(%{opened: %{payload: %{actor_id: id}}}, %{recipient_id: id}, _, _) do
     {:ok, :self_authored}
+  end
+
+  def reconcile(%{actor_id: id}, %{recipient_id: id}, _, _), do: {:ok, :self_authored}
+
+  def reconcile(%{option_type: :post_solution} = fact, match, state, eligibility) do
+    ResourceSolution.reconcile(fact, match, state, eligibility)
   end
 
   def reconcile(fact, match, state, eligibility) do

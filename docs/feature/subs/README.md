@@ -56,4 +56,4 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 
 [原生来源回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/post_resource_source_test.exs)核对两条新评论各自的创建意图和删除后的可见性。审核中的创建意图不能证明首次可见。解答状态依据实际 Activity 识别采纳、替换与撤销，重复操作和空变化不生成新发生。[范围夹具](../../../backend/api/test/groupher_server/cms/communities/subscribe/resource_scan_test.exs)以完整游标验证跨页子项，多目标站内投递及私有成员授权仍待联验。
 
-[资源联验](../../migrations/evidence/subs-post-resources.md#首次可见与站内依据)只在显式隔离模式下接顶层评论首次可见。扫描按原绑定和规则域固定范围，单目标按条件 ID 续页。直接角色及提及复用同一次评论发生。站内凭据在撤销、删除及原绑定关闭后重新核验。解答状态变化的站内入口和真实私有发生仍待联验。
+[资源联验](../../migrations/evidence/subs-post-resources.md#首次可见与站内依据)只在显式隔离模式下接顶层评论首次可见。扫描按原绑定和规则域固定范围，单目标按条件 ID 续页。直接角色及提及复用同一次评论发生。站内凭据在撤销、删除及原绑定关闭后重新核验。[解答状态联验](../../migrations/evidence/subs-post-resources.md#解答状态站内联验)使用真实命令和原 Activity 交接站内提醒。统一收件箱读侧接线与真实私有发生仍待联合验收。

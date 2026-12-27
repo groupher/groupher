@@ -50,13 +50,20 @@ defmodule GroupherServer.EventHub do
 
   @doc "按当前静态合同和已保存路由校验原事件，不重新发布或交接。"
   def verify_source(%GroupherServer.EventHub.Model.Event{} = record) do
+    verify_source(registry!(), record)
+  end
+
+  @doc """
+  按受信领域传入的隔离装配核对已批量读取的原事件。
+
+  ## Examples
+
+      EventHub.verify_source(registry, persisted_event)
+  """
+  def verify_source(registry, %GroupherServer.EventHub.Model.Event{} = record) do
     with {:ok, contract} <-
-           GroupherServer.EventHub.Registry.event(
-             registry!(),
-             record.type,
-             record.payload_version
-           ),
-         {:ok, routes} <- GroupherServer.EventHub.Registry.routes(registry!(), contract),
+           GroupherServer.EventHub.Registry.event(registry, record.type, record.payload_version),
+         {:ok, routes} <- GroupherServer.EventHub.Registry.routes(registry, contract),
          true <- routes == record.expected_routes do
       GroupherServer.EventHub.Persist.runtime_event(contract, record)
     else

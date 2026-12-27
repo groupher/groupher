@@ -1,7 +1,8 @@
 defmodule GroupherServer.Test.Subs.PostResourceMatch do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, EventHub, Messaging, Repo, Subs}
+  alias GroupherServer.{Activity, CMS, EventHub, Messaging, Passport, Repo, Subs}
+  alias Activity.Model.PostLog
   alias CMS.Articles.PostPublicationJoint
   alias CMS.Comments.NoticeFact
   alias CMS.Model.{CommandReceipt, PostPublication}
@@ -98,6 +99,62 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     consume(event, Subs.ResourceEvents.registry!(), :isolated_subs_resource)
     assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
     assert reasons(comment, f.reader) == ["subscription"]
+
+    anchor = %{
+      match_ref: match.match_ref,
+      scope_ref: match.scope_ref,
+      occurrence_ref: Integer.to_string(comment.id),
+      actor_id: f.actor.id,
+      occurred_at: match.occurred_at,
+      generation: match.channel_generation
+    }
+
+    verify = fn recipient, anchors ->
+      Repo.transact_result(fn ->
+        Subs.verify_post_comment_reads_in_transaction(recipient, anchors)
+      end)
+    end
+
+    assert {:ok, proofs} = verify.(f.reader.id, [anchor])
+    assert %{access: :public, eligibility: :eligible, match: ^match} = proofs[match.match_ref]
+    utc_anchor = %{anchor | occurred_at: %{anchor.occurred_at | time_zone: "UTC"}}
+    assert {:ok, ^proofs} = verify.(f.reader.id, [utc_anchor])
+    assert {:error, :resource_unverified} = verify.(f.actor.id, [anchor])
+
+    assert {:error, :resource_unverified} =
+             verify.(f.reader.id, [%{anchor | actor_id: f.author.id}])
+
+    lifecycle = Repo.get_by!(CMS.Model.CommentLifecycle, comment_id: comment.id)
+
+    assert {:ok, block} =
+             Repo.transact_result(fn ->
+               CMS.Comments.Lifecycle.apply_review_block(lifecycle, %{
+                 operation_ref: Ecto.UUID.generate(),
+                 scope_key: "platform",
+                 type: :manual_hold,
+                 source_ref: "resource-proof",
+                 source: :human,
+                 applied_at: DateTime.utc_now(:second)
+               })
+             end)
+
+    assert Repo.reload!(lifecycle).state == :visible
+    assert {:ok, held} = verify.(f.reader.id, [anchor])
+    assert %{access: :unavailable, eligibility: :eligible} = held[match.match_ref]
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               CMS.Comments.Lifecycle.end_review_blocks(
+                 lifecycle,
+                 "platform",
+                 [block.id],
+                 Ecto.UUID.generate(),
+                 "approved"
+               )
+             end)
+
+    assert {:ok, ^proofs} = verify.(f.reader.id, [anchor])
+
     revoke(f, f.reader, selected)
     assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
     assert {:ok, _} = EventHub.handoff(Subs.ResourceEvents.registry!(), event.id, %{})
@@ -205,16 +262,391 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert {:ok, %{notification: 0}} = NotificationRead.summary(f.reader.id)
   end
 
+  test "纯订阅者审核隐藏与恢复，保留同一已读历史和原 Match", f do
+    selected = choose(f, f.reader)
+    {comment, source} = create(f, mock_comment("review"))
+    registry = Subs.ResourceEvents.registry!()
+    consume(source, registry, :isolated_subs_resource)
+    event = Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
+    consume(event, registry, :isolated_subs_resource)
+    [match] = matches(source)
+    assert reasons(comment, f.reader) == ["subscription"]
+
+    {:ok, reviewer} = db_insert(:user)
+
+    %Passport.Model.GlobalPassport{}
+    |> Passport.Model.GlobalPassport.changeset(%{
+      user_id: reviewer.id,
+      permissions: %{"review.platform.decide" => true}
+    })
+    |> Repo.insert!()
+
+    authorize = fn ids ->
+      query =
+        CMS.Gate.scope(
+          CMS.Model.Comment,
+          f.reader,
+          :read,
+          CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: f.site.id)
+        )
+
+      visible =
+        if Repo.exists?(from(c in query, where: c.id == ^comment.id)) do
+          Repo.all(
+            from(n in "notice_facts",
+              where: n.id in ^ids and n.scope_ref == ^f.fact.scope_ref,
+              where:
+                n.recipient_id == ^f.reader.id and
+                  n.occurrence_ref == ^Integer.to_string(comment.id),
+              select: n.id
+            ),
+            prefix: "messaging"
+          )
+        else
+          []
+        end
+
+      {:ok, 1, MapSet.new(visible)}
+    end
+
+    read = fn -> NotificationRead.page(f.reader.id, "notification", 10, nil, 1, authorize) end
+    assert {:ok, %{entries: [%{id: id, read_ref: ref}]}} = read.()
+    assert {:ok, 1} = NotificationRead.confirm(f.reader.id, ref, authorize)
+
+    for action <- [:reject, :approve] do
+      command = Ecto.UUID.generate()
+
+      assert {:ok, _} =
+               CMS.decide_review_target(
+                 "comment:#{comment.id}",
+                 "platform",
+                 action,
+                 reviewer,
+                 command
+               )
+
+      if action == :reject, do: assert({:error, :unavailable} = read.())
+      recheck(command)
+
+      if action == :reject do
+        assert {:ok, %{entries: []}} = read.()
+      else
+        assert {:ok, %{entries: [%{id: ^id, unread: false}]}} = read.()
+      end
+    end
+
+    revoke(f, f.reader, selected)
+    assert {:error, _} = NotificationRead.confirm(f.actor.id, ref, authorize)
+
+    for {action, entries} <- [{:reject, []}, {:approve, [%{id: id, unread: false}]}] do
+      command = Ecto.UUID.generate()
+
+      assert {:ok, _} =
+               CMS.decide_review_target(
+                 "comment:#{comment.id}",
+                 "platform",
+                 action,
+                 reviewer,
+                 command
+               )
+
+      recheck(command)
+      assert {:ok, %{entries: actual}} = read.()
+      assert Enum.map(actual, &Map.take(&1, [:id, :unread])) == entries
+    end
+
+    assert [^match] = matches(source)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(f.reader.id)
+  end
+
+  test "解答采纳、替换和撤销各用实际 Activity 一次，回执及空操作不重复", f do
+    {:ok, _} =
+      CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
+
+    selected = choose(f, f.reader, :post_solution)
+    {first, _} = create(f, mock_comment("first solution"))
+    {second, _} = create(f, mock_comment("second solution"))
+    registry = Subs.ResourceEvents.registry!()
+
+    anchors =
+      for {{action, comment, transition}, total} <-
+            Enum.with_index(
+              [
+                {:accept_solution, first, :solution_accepted},
+                {:accept_solution, second, :solution_replaced},
+                {:revoke_solution, second, :solution_revoked}
+              ],
+              1
+            ) do
+        command = Ecto.UUID.generate()
+        assert {:ok, _} = apply(CMS.Comments, action, [comment, f.author, command])
+        assert {:ok, _} = apply(CMS.Comments, action, [comment, f.author, command])
+        receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+        log =
+          Repo.get_by!(PostLog,
+            article_id: f.post.id,
+            operation_ref: receipt.operation_ref,
+            action: transition
+          )
+
+        source =
+          Repo.get_by!(Event,
+            type: "subs_post_solution_scan",
+            operation_ref: receipt.operation_ref
+          )
+
+        consume(source, registry, :isolated_subs_resource)
+        [match] = matches(source)
+        assert match.condition_option_type == :post_solution
+        assert match.occurrence_ref == log.event_ref
+        assert match.resource_occurrence == "solution:" <> log.event_ref
+        assert match.source_event_id == source.id
+        assert match.operation_ref == receipt.operation_ref
+        match_ref = match.match_ref
+
+        assert {:ok, %{^match_ref => proof}} =
+                 Repo.transact_result(fn ->
+                   Subs.verify_post_solutions_in_transaction(f.reader.id, [match.match_ref])
+                 end)
+
+        assert proof.fact.occurrence_ref == log.event_ref
+        assert proof.fact.actor_id == f.author.id
+        assert proof.match.condition_id == selected.condition_id
+
+        assert {:error, :resource_unverified} =
+                 Repo.transact_result(fn ->
+                   Subs.verify_post_solutions_in_transaction(f.actor.id, [match.match_ref])
+                 end)
+
+        event = Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
+        consume(event, registry, :isolated_subs_resource)
+        assert {:ok, %{notification: ^total, mention: 0}} = NotificationRead.summary(f.reader.id)
+        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+        %{
+          match_ref: match.match_ref,
+          scope_ref: match.scope_ref,
+          occurrence_ref: match.resource_occurrence,
+          actor_id: f.author.id,
+          occurred_at: match.occurred_at,
+          generation: match.channel_generation
+        }
+      end
+
+    verify = fn anchors ->
+      Repo.transact_result(fn ->
+        Subs.verify_post_solution_reads_in_transaction(f.reader.id, anchors)
+      end)
+    end
+
+    assert {:ok, proofs} = verify.(anchors)
+    assert map_size(proofs) == 3
+
+    assert Enum.all?(proofs, fn {_, proof} ->
+             proof.access == :public and proof.eligibility == :eligible
+           end)
+
+    [anchor | rest] = anchors
+
+    assert {:error, :resource_unverified} =
+             verify.([%{anchor | scope_ref: anchor.scope_ref + 1} | rest])
+
+    initial = proofs[anchor.match_ref].match
+    receipt = Repo.get_by!(CommandReceipt, operation_ref: initial.operation_ref)
+    confirmation = receipt.confirmation
+    wrong = put_in(confirmation, ["data", "comment_id"], to_string(second.id))
+
+    {1, _} =
+      Repo.update_all(from(r in CommandReceipt, where: r.id == ^receipt.id),
+        set: [confirmation: wrong]
+      )
+
+    assert {:error, :resource_unverified} = verify.(anchors)
+
+    missing = update_in(confirmation["data"], &Map.delete(&1, "comment_id"))
+
+    {1, _} =
+      Repo.update_all(from(r in CommandReceipt, where: r.id == ^receipt.id),
+        set: [confirmation: missing]
+      )
+
+    assert {:error, :resource_unverified} = verify.(anchors)
+
+    {1, _} =
+      Repo.update_all(from(r in CommandReceipt, where: r.id == ^receipt.id),
+        set: [confirmation: nil]
+      )
+
+    other = proofs[hd(rest).match_ref].match
+
+    assert {1, _} =
+             Repo.delete_all(
+               from(r in CommandReceipt, where: r.operation_ref == ^other.operation_ref)
+             )
+
+    assert {:ok, ^proofs} = verify.(anchors)
+
+    for match <- [initial, other] do
+      assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    end
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.revoke_solution(second, f.author, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    refute Repo.get_by(Event,
+             type: "subs_post_solution_scan",
+             operation_ref: receipt.operation_ref
+           )
+
+    authorize = fn ids -> {:ok, 1, MapSet.new(ids)} end
+    page = fn -> NotificationRead.page(f.reader.id, "notification", 10, nil, 1, authorize) end
+    assert {:ok, %{entries: [%{id: id, read_ref: ref} | _]}} = page.()
+    assert {:error, _} = NotificationRead.confirm(f.actor.id, ref, authorize)
+    assert {:ok, 1} = NotificationRead.confirm(f.reader.id, ref, authorize)
+
+    revoke(f, f.reader, selected, :post_solution)
+    assert {:ok, historical_proofs} = verify.(anchors)
+    assert map_size(historical_proofs) == 3
+
+    assert Enum.all?(historical_proofs, fn {_, proof} ->
+             proof.access == :public and proof.eligibility == :terminated
+           end)
+
+    {:ok, reviewer} = db_insert(:user)
+
+    %CMS.Model.CommunityAdmin{}
+    |> CMS.Model.CommunityAdmin.changeset(%{
+      user_id: reviewer.id,
+      community_id: f.site.id,
+      permissions: %{"review.decide" => true}
+    })
+    |> Repo.insert!()
+
+    for {action, access, entries} <- [
+          {:reject, :unavailable, []},
+          {:approve, :public, [%{id: id, unread: false}]}
+        ] do
+      assert {:ok, _} =
+               CMS.decide_review_target(
+                 "article:#{f.post.id}",
+                 "community:#{f.site.id}",
+                 action,
+                 reviewer,
+                 Ecto.UUID.generate()
+               )
+
+      assert {:ok, proofs} = verify.(anchors)
+
+      for anchor <- anchors do
+        assert %{eligibility: :terminated, access: ^access, match: match} =
+                 proofs[anchor.match_ref]
+
+        assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+      end
+
+      assert {:ok, %{entries: actual}} = page.()
+      assert Enum.map(actual, &Map.take(&1, [:id, :unread])) == entries
+    end
+
+    assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+  end
+
+  test "删除当前解答从同一删除回执交接一次撤销，未采纳评论无解答发生", f do
+    {:ok, _} =
+      CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
+
+    choose(f, f.reader, :post_solution)
+    {solution, _} = create(f, mock_comment("accepted"))
+    {ordinary, _} = create(f, mock_comment("ordinary"))
+    assert {:ok, _} = CMS.Comments.accept_solution(solution, f.author, Ecto.UUID.generate())
+    registry = Subs.ResourceEvents.registry!()
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.delete_comment(solution, f.actor, command)
+    assert {:ok, _} = CMS.Comments.delete_comment(solution, f.actor, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    log = Repo.get_by!(PostLog, operation_ref: receipt.operation_ref, action: :solution_revoked)
+
+    source =
+      Repo.get_by!(Event, type: "subs_post_solution_scan", operation_ref: receipt.operation_ref)
+
+    consume(source, registry, :isolated_subs_resource)
+    [match] = matches(source)
+    assert match.condition_option_type == :post_solution
+    assert match.occurrence_ref == log.event_ref
+    assert match.operation_ref == receipt.operation_ref
+    delivery = Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
+    consume(delivery, registry, :isolated_subs_resource)
+    assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
+
+    ordinary_command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.delete_comment(ordinary, f.actor, ordinary_command)
+    ordinary_receipt = Repo.get_by!(CommandReceipt, command_id: ordinary_command)
+
+    refute Repo.get_by(Event,
+             type: "subs_post_solution_scan",
+             operation_ref: ordinary_receipt.operation_ref
+           )
+  end
+
+  test "首次交接前撤权可重放且始终不建立站内成员", f do
+    {:ok, _} =
+      CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
+
+    rule = choose(f, f.reader, :post_solution)
+    {comment, _} = create(f, mock_comment("revoked before delivery"))
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.accept_solution(comment, f.author, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    registry = Subs.ResourceEvents.registry!()
+
+    source =
+      Repo.get_by!(Event, type: "subs_post_solution_scan", operation_ref: receipt.operation_ref)
+
+    consume(source, registry, :isolated_subs_resource)
+    [match] = matches(source)
+    revoke(f, f.reader, rule, :post_solution)
+
+    for _ <- 1..2 do
+      assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    end
+
+    assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+  end
+
+  test "缺少原 Post 首发凭据仍可删除已采纳评论且不派发解答", f do
+    {:ok, _} =
+      CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
+
+    {solution, _} = create(f, mock_comment("legacy solution"))
+    assert {:ok, _} = CMS.Comments.accept_solution(solution, f.author, Ecto.UUID.generate())
+    Repo.delete!(f.fact)
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.delete_comment(solution, f.actor, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    assert Repo.get_by!(PostLog, operation_ref: receipt.operation_ref, action: :solution_revoked)
+
+    refute Repo.get_by(Event,
+             type: "subs_post_solution_scan",
+             operation_ref: receipt.operation_ref
+           )
+
+    assert Repo.get_by!(CMS.Model.CommentLifecycle, comment_id: solution.id).state == :deleted
+  end
+
   defp matches(root) do
     Repo.all(from(m in Match, where: m.source_event_id == ^root.id, order_by: m.condition_id))
   end
 
-  defp choose(f, user) do
+  defp choose(f, user, option \\ :post_comment) do
     assert {:ok, %{current: current}} =
              UpdatePost.execute(f.post, user, Ecto.UUID.generate(), %{
                action: :select,
                scope_ref: f.fact.scope_ref,
-               option: :post_comment,
+               option: option,
                subscription_id: 0,
                revision: 0
              })
@@ -248,14 +680,14 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     {comment, source}
   end
 
-  defp revoke(f, user, current) do
+  defp revoke(f, user, current, option \\ :post_comment) do
     command = Ecto.UUID.generate()
 
     assert {:ok, _} =
              UpdatePost.execute(f.post, user, command, %{
                action: :cancel,
                scope_ref: f.fact.scope_ref,
-               option: :post_comment,
+               option: option,
                subscription_id: current.subscription_id,
                revision: current.revision
              })

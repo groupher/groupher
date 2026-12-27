@@ -7,7 +7,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, Messaging, Repo}
+  alias GroupherServer.{Accounts, Messaging, Repo, Subs}
   alias Accounts.Model.User
   alias Messaging.{Attribution, NoticeContract, NotificationScan}
 
@@ -41,6 +41,49 @@ defmodule GroupherServer.Messaging.NotificationStore do
       {:error, :isolated_post_subscription_disabled}
     end
   end
+
+  @doc "解答变化仅在资源联合测试、原授权事务和单个订阅实例下可用。"
+  def record_solution_notice_in_transaction(
+        %{
+          scope: {:binding, _},
+          source: {:resource_change, ref, evidence},
+          target_ref: target,
+          proof: proof,
+          match_ref: match_ref
+        } = event
+      ) do
+    if @test_build and Subs.resource_enabled?() and Repo.in_transaction?() and
+         solution_ref?(ref) and uuid?(target) and uuid?(match_ref) do
+      original = %{event | source: {:resource_change, ref, %{}}}
+
+      case {proof, evidence} do
+        {:confirmed, %{{:subscription, ^match_ref} => %{email: nil}}}
+        when map_size(evidence) == 1 ->
+          reconcile_evidence(original, evidence, [:subscription])
+
+        {:subscription_withdrawn, %{}} when map_size(evidence) == 0 ->
+          withdraw_match(original, match_ref, Map.get(event, :history_visible))
+
+        {:withdrawn, %{}} when map_size(evidence) == 0 ->
+          withdraw_fact(original)
+
+        {:hidden, %{}} when map_size(evidence) == 0 ->
+          visibility(original)
+
+        _ ->
+          {:error, :invalid_fact}
+      end
+    else
+      {:error, :invalid_fact}
+    end
+  end
+
+  def record_solution_notice_in_transaction(_), do: {:error, :invalid_fact}
+
+  defp solution_ref?("solution:" <> ref), do: uuid?(ref)
+  defp solution_ref?(_), do: false
+
+  defp uuid?(ref), do: is_binary(ref) and Ecto.UUID.cast(ref) == {:ok, ref}
 
   @doc "隔离事务内按原 Ticket 发生写入或终止单条站内展示。"
   def record_ticket_notice_in_transaction(%{source: {:ticket, _, _, _}} = fact) do
@@ -150,7 +193,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp target_valid?(%{occurrence_type: type}, %{target_ref: ref})
-       when type in ["publication", "edit"] and is_binary(ref) do
+       when type in ["publication", "edit", "resource_change"] and is_binary(ref) do
     Ecto.UUID.cast(ref) == {:ok, ref}
   end
 
@@ -648,7 +691,11 @@ defmodule GroupherServer.Messaging.NotificationStore do
   @doc "原订阅依据先撤也保存终局。最后一份依据失效时同步撤下展示与未读。"
   def withdraw_subscription(%{source: {:comment, id, role, target, _}} = event, instance)
       when is_binary(instance) do
-    withdraw_match(%{event | source: {:comment, id, role, target, %{}}}, instance)
+    withdraw_match(
+      %{event | source: {:comment, id, role, target, %{}}},
+      instance,
+      Map.get(event, :history_visible)
+    )
   end
 
   def withdraw_subscription(%{source: {type, id, _}} = event, instance)
@@ -658,7 +705,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
   def withdraw_subscription(_, _), do: {:error, :invalid_fact}
 
-  defp withdraw_match(event, instance) do
+  defp withdraw_match(event, instance, history_visible \\ nil) do
     with true <- valid_instance?(:subscription, instance),
          {:ok, facts} <- normalize_batch([event], :subscription_withdrawn) do
       persist(facts, fn [fact], now ->
@@ -667,7 +714,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
             revoke_subscription(fact, notice_id, instance, now)
 
           {:existing, %{withdrawn_at: nil, id: notice_id}} ->
-            revoke_subscription(fact, notice_id, instance, now)
+            result = revoke_subscription(fact, notice_id, instance, now)
+            project_subscription_history(fact, notice_id, history_visible, now)
+            result
 
           {:existing, _} ->
             :withdrawn
@@ -677,6 +726,17 @@ defmodule GroupherServer.Messaging.NotificationStore do
       _ -> {:error, :invalid_fact}
     end
   end
+
+  defp project_subscription_history(fact, notice_id, visible, now) when is_boolean(visible) do
+    current = interaction_member(Map.put(fact, :notice_id, notice_id))
+
+    if current && read?(current) && current.visible != visible do
+      NotificationScan.invalidate(fact.recipient_id, now)
+      set_member_visibility(fact, current, visible, now)
+    end
+  end
+
+  defp project_subscription_history(_, _, _, _), do: nil
 
   defp revoke_subscription(fact, notice_id, instance, now) do
     terminal = %{
@@ -875,6 +935,10 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
+  defp identity({:resource_change, ref, evidence}, :binding, _) when evidence == %{} do
+    if solution_ref?(ref), do: {"resource_change", ref, nil}
+  end
+
   defp identity({:publication, uuid}, :community, _) when is_binary(uuid) do
     if byte_size(uuid) == 36 and Ecto.UUID.cast(uuid) == {:ok, uuid} do
       {"publication", uuid, nil}
@@ -953,6 +1017,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp generations(_, reasons), do: Map.new(reasons, &{&1, 1})
 
   defp reasons({type, _, %{}}, _, _, _) when type in @article_occurrences, do: []
+  defp reasons({:resource_change, _, evidence}, _, _, _) when evidence == %{}, do: []
   defp reasons({:request, _, _, _, _, action}, _, id, _), do: [{"request", "#{id}:#{action}"}]
 
   defp reasons({:comment, _, _, _, evidence}, _, _, _) when evidence == %{}, do: []
@@ -1298,7 +1363,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
          [row | _],
          %{occurrence_type: type, scope_type: "binding"} = fact
        )
-       when type in ["publication", "edit"] do
+       when type in ["publication", "edit", "resource_change"] do
     verify_occurred_at(row, fact)
     if row.actor_id && row.actor_id != fact.actor_id, do: Repo.rollback(:identity_conflict)
   end
