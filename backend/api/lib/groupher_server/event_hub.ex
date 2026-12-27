@@ -14,6 +14,12 @@ defmodule GroupherServer.EventHub do
     end
   end
 
+  @doc "应用启动时固定不可变的正式装配与启用范围。"
+  defdelegate install_registry!(), to: GroupherServer.EventHub.Registry, as: :install!
+
+  @doc "核验已启用的作用域，返回与 Worker 共享的注册表。"
+  defdelegate live_registry(scope), to: GroupherServer.EventHub.Registry, as: :live
+
   @doc "校验当前静态装配。"
   defdelegate registry!(), to: GroupherServer.EventHub.Registry, as: :current!
 

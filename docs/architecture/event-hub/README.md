@@ -53,15 +53,21 @@ mix test test/groupher_server/event_hub_test.exs
 
 [E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。
 
-## Interaction 隔离交接
+## 正式声明和受控装配
 
-[InteractionProtocol](../../../backend/api/lib/groupher_server/cms/outbox/interaction_protocol.ex) 在测试构建中显式装配 interaction_change。source_batch 只能绑定唯一 interaction 监听器，禁止普通持久化和普通 Runner。专用 Dispatcher 在原事务锁住最多 500 条来源，按原版本、操作和子操作核对目标、动作与事实。监听器仅规划去向。随后由原 SQL 批量登记待办、推进统计与预览并确认来源。无效来源单独保留失败工作，默认装配与生产调度未启用该路径。
+启动时 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex) 先校验全部非测试声明，再按 event_hub_live_scopes 固定激活范围和构建摘要。默认空清单，生产构建拒绝非空配置。应用中 EventHub.registry!/0 只读启动快照，领域调用 EventHub.live_registry/1 核验指定范围后使用同一注册表。已关闭返回 event_hub_disabled，未知范围返回 unknown_event_hub_scope，未启动返回 event_hub_not_started。后两者必须中止业务事务。启动后修改配置不会替换快照。
+
+正式来源只能使用静态声明及 DSL 生成的领域校验器。普通持久化、补扫、领取、恢复与来源读回复用同一合同。不能用测试声明或另建领域 Registry 绕过授权。暂未装配托管留存 owner 的正式来源拒绝 managed 写入。生产旧入口只在明确关闭原范围时保留；接管须核对在途工作、恢复与回滚。
+
+## Interaction 受控交接
+
+[InteractionProtocol](../../../backend/api/lib/groupher_server/cms/outbox/interaction_protocol.ex) 通过正式 interaction 范围装配 interaction_change。source_batch 只能绑定唯一 interaction 监听器，禁止普通持久化和普通 Runner。专用 Dispatcher 在原事务锁住最多 500 条来源，按原版本、操作和子操作核对目标、动作与事实。监听器仅规划去向。随后由原 SQL 批量登记待办、推进统计与预览并确认来源。无效来源单独保留失败工作，默认装配与生产调度未启用该路径。
 
 [InteractionRoutes](../../../backend/api/lib/groupher_server/cms/outbox/interaction_routes.ex) 沿用有界 Ticket 来源查询。Post 与评论的点赞和表情直接登记 Ticket，其他文章须已登记来源。收藏增撤均交给成就和通知，文章点赞仅新增时交给这两者，评论点赞和表情仅新增时登记通知。全部有效变化进入统计及预览，文章另交分析。这里的去向表示待办，实际可见性由对应消费者核验。
 
-在独立测试库运行 `mix test test/groupher_server/cms/interactions/interaction_protocol_test.exs`，核对原命令、撤销、来源校验、静态装配和派发。隔离入口与现役入口不得处理同一批来源。
+在独立测试库运行 `mix test test/groupher_server/cms/interactions/interaction_protocol_test.exs`，核对原命令、撤销、来源校验、静态装配和派发。Dispatcher 按启动快照选择唯一入口。
 
-[InteractionWork](../../../backend/api/lib/groupher_server/cms/outbox/interaction_work.ex) 在隔离装配中复用旧队列的领取和租约。采用原行身份、领取代次和捕获请求核对结果，确认必须在领域事务内完成。逐项批次拒绝重复、缺失和过期报告。合并进度只覆盖领取时可证明的代次，期间新增请求继续等待。恢复、重投、清理继续使用专用事务和原权限。统计与预览的批量发布保留自己的锁序和覆盖证明。
+[InteractionWork](../../../backend/api/lib/groupher_server/cms/outbox/interaction_work.ex) 在受控装配中复用专用队列的领取和租约。采用原行身份、领取代次和捕获请求核对结果，确认必须在领域事务内完成。逐项批次拒绝重复、缺失和过期报告。合并进度只覆盖领取时可证明的代次，期间新增请求继续等待。恢复、重投、清理继续使用专用事务和原权限。统计与预览的批量发布保留自己的锁序和覆盖证明。
 
 `interaction_work_test.exs` 验证领取、过期、恢复与覆盖。仅在独立测试库设置 TEST_REF_ISOLATED=1 并核对 E7_EXPECTED 后运行 `interaction_protocol_concurrency_test.exs`，验证两席后台池、双 Dispatcher、反序提交和冷热目标。两套入口不得对同一批事件重复执行。
 

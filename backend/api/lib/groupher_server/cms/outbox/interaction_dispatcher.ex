@@ -216,12 +216,11 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   end
 
   @doc "领取有界源事件集合并原子登记全部订阅者。"
-  def dispatch, do: dispatch_batch(:current)
-
-  @doc "仅在隔离测试装配下交接原专用源，复用同一锁与批量确认。"
-  def dispatch_isolated do
-    with {:ok, registry} <- InteractionProtocol.registry() do
-      dispatch_batch(registry)
+  def dispatch do
+    case InteractionProtocol.registry() do
+      {:ok, registry} -> dispatch_batch(registry)
+      {:error, :event_hub_disabled} -> dispatch_batch(:current)
+      {:error, _} = error -> error
     end
   end
 

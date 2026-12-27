@@ -1181,7 +1181,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
              :count
            ) == 11
 
-    assert %{events: %{}, listeners: %{}} = EventHub.registry!()
+    registry = EventHub.registry!()
+    assert registry.events == %{}
+    assert registry.listeners == %{}
   end
 
   test "后续页不会在原连续绑定被撤销后使用新社区的公开权限", f do
