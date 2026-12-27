@@ -1,7 +1,15 @@
 import { follow, setTag, undoFollow, unsetTag } from './action'
 import { changelog, changelogPage } from './changelog'
 import { commentPage } from './comment'
-import { community, pagedCommunities, subscribedCommunities } from './community'
+import {
+  community,
+  communitySubscriptionChoice,
+  pagedCommunities,
+  pagedCommunitySubscribers,
+  pagedOwnCommunitySubscriptions,
+  subscribedCommunities,
+  updateCommunitySubscription,
+} from './community'
 import { doc, docPublicTree, docPage } from './doc'
 import { communityTagGroups, communityTagStats, categories, themePresets } from './misc'
 import { postPage, pagedPublishedPosts, post } from './post'
@@ -17,6 +25,10 @@ import { me, sessionState, user } from './user'
 export const pageDocuments = {
   community,
   subscribedCommunities,
+  communitySubscriptionChoice,
+  updateCommunitySubscription,
+  pagedOwnCommunitySubscriptions,
+  pagedCommunitySubscribers,
   pagedCommunities,
   commentPage,
   categories,
