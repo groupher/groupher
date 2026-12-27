@@ -34,6 +34,79 @@ defmodule GroupherServer.Search.MatchDirectTest do
     %{site: site, article: article, owner: owner, ctx: ctx, resource: resource, binding: binding}
   end
 
+  test "同一资源的 1、10、32 条条件共享读取，反序和单项匹配按键等价", fixture do
+    %{resource: resource, ctx: ctx, article: article} = fixture
+
+    candidates =
+      for n <- 1..32 do
+        state = if rem(n, 2) == 0, do: "published", else: "archived"
+        %{key: "candidate-#{n}", query: query(leaf("state", state))}
+      end
+
+    for size <- [1, 10, 32] do
+      batch = Enum.take(candidates, size)
+
+      {{:ok, results}, capture} =
+        SqlCapture.capture(article.id, "M1 批量", fn ->
+          Search.match_many(resource, batch, ctx)
+        end)
+
+      counts = SqlCapture.counts(capture.queries)
+      assert counts["sql-count"] == 1
+      IO.inspect({size, counts["sql-count"], counts["query-us"]}, label: "M1 批量")
+      assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(batch), ctx)
+      assert map_size(results) == size
+
+      for entry <- batch do
+        assert {:ok, {outcome, proof}} = Map.fetch!(results, entry.key)
+        assert proof.candidate_key == entry.key
+        assert proof.recipient_id == ctx.actor
+        assert proof.anchor == ctx.anchor
+        assert {:ok, {^outcome, single}} = Search.match(resource, entry.query, ctx)
+        assert %{single | candidate_key: entry.key} == proof
+      end
+    end
+
+    assert {:error, :invalid_match_request} =
+             Search.match_many(
+               resource,
+               [%{key: "extra", query: hd(candidates).query} | candidates],
+               ctx
+             )
+  end
+
+  test "不同锚点与无效条件独立核验，禁止未开放统计和时间字段", fixture do
+    %{resource: resource, ctx: ctx} = fixture
+    rule = query(leaf("state", "published"))
+    later = DateTime.add(ctx.anchor, 60, :second)
+
+    candidates = [
+      %{key: "first", query: rule},
+      %{key: "later", query: rule, anchor: later},
+      %{key: "invalid", query: rule, actor: nil},
+      %{key: "votes", query: query(leaf("upvotes", 0))},
+      %{
+        key: "time",
+        query:
+          query(%{
+            "field" => "inserted_at",
+            "op" => "gte",
+            "value" => DateTime.to_iso8601(ctx.anchor)
+          })
+      }
+    ]
+
+    assert {:ok, results} = Search.match_many(resource, candidates, ctx)
+    assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(candidates), ctx)
+    assert {:ok, {:matched, %{anchor: first}}} = results["first"]
+    assert first == ctx.anchor
+    assert {:ok, {:matched, %{anchor: ^later}}} = results["later"]
+    assert {:error, :invalid_match_context} = results["invalid"]
+    assert {:error, :invalid_filter} = results["votes"]
+    assert {:error, :invalid_filter} = results["time"]
+    assert_direct_key(rule, fixture, true)
+  end
+
   test "相同快照的标签和状态独立变化，反序输入依候选键回传实际凭据", fixture do
     %{site: site, article: article, owner: owner, ctx: ctx, resource: resource, binding: binding} =
       fixture
@@ -241,6 +314,33 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     counts = SqlCapture.counts(capture.queries)
     IO.inspect({counts["sql-count"], counts["query-us"]}, label: "M1 两收件人")
+
+    batch =
+      for n <- 1..32 do
+        actor = if rem(n, 2) == 0, do: owner.id, else: reviewer.id
+        %{key: "recipient-#{n}", query: rule, actor: actor}
+      end
+
+    {{:ok, results}, capture} =
+      SqlCapture.capture(article.id, "M1 分读者批量", fn ->
+        Search.match_many(resource, batch, ctx)
+      end)
+
+    counts = SqlCapture.counts(capture.queries)
+    assert counts["sql-count"] == 2
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "M1 32 条分读者")
+    assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(batch), ctx)
+    assert map_size(results) == 32
+
+    for entry <- batch do
+      if entry.actor == reviewer.id do
+        assert results[entry.key] == {:ok, :inaccessible}
+      else
+        assert {:ok, {:matched, proof}} = results[entry.key]
+        assert proof.recipient_id == owner.id
+        assert proof.candidate_key == entry.key
+      end
+    end
   end
 
   defp assert_direct_key(rule, fixture, expected?) do
