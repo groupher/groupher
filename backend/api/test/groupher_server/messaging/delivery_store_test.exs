@@ -103,7 +103,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     end
 
     assert {:ok, :isolated} = Provider.isolate(provider, [])
-    Agent.stop(provider)
+    assert {:ok, :closed} = Provider.close(provider)
     {:ok, restored} = Provider.start_link(:restore, path)
 
     assert {:ok, %{state: :confirmed}} =
@@ -123,7 +123,67 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
              end)
 
     assert %{calls: 2, accepted: 1} = Agent.get(restored, & &1)
-    Agent.stop(restored)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "同一文件只允许一个账本，双连接重放只受理一次，关闭后可重开", ctx do
+    path = Path.join(ctx.tmp_dir, "single-writer.dets")
+    on_exit(fn -> File.rm(path) end)
+    {:ok, provider} = Provider.start_link(:new, path)
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+    assert {:error, :ledger_busy} = Provider.start_link(:new, path)
+    attempt = package(ctx, 1)
+
+    [{:accepted, _}] =
+      race(fn ->
+        Provider.submit(provider, attempt.identity, fn -> evidence(ctx, attempt) end, :accept)
+      end)
+
+    assert {:ok, :closed} = Provider.close(provider)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 restored,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :accept
+               )
+             end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, attempt.identity) end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "损坏或缺证账本不能重开，异常退出保留占用标记", ctx do
+    path = Path.join(ctx.tmp_dir, "damaged.dets")
+
+    on_exit(fn ->
+      File.rm(path)
+      File.rmdir(path <> ".lock")
+    end)
+
+    File.write!(path, "invalid")
+    assert {:error, :ledger_unavailable} = Provider.start_link(:restore, path)
+    assert {:error, :ledger_unavailable} = Provider.start_link(:new, path)
+    File.rm!(path)
+    {:ok, writer} = Provider.start_link(:new, path)
+    assert {:ok, :closed} = Provider.close(writer)
+    {:ok, table} = :dets.open_file(:fixture_damaged, file: String.to_charlist(path))
+    [{:ledger, snapshot, digest}] = :dets.lookup(table, :ledger)
+    :ok = :dets.insert(table, {:ledger, %{snapshot | accepted: 1}, digest})
+    :ok = :dets.close(table)
+    assert {:error, :ledger_unavailable} = Provider.start_link(:restore, path)
+    File.rm!(path)
+    {:ok, owner} = Provider.start_link(:new, path)
+    Agent.stop(owner)
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
   end
 
   test "独立账本保留受理，确认丢失后跨 25 小时只允许对账", ctx do

@@ -14,13 +14,48 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
     Agent.start_link(fn -> empty(nil) end)
   end
 
-  @doc "隔离文件账本。新建和恢复显式分离，缺失或不完整的恢复文件拒绝启动。"
+  @doc "文件账本以独占目录约束单写者。正常关闭须使用 close/1。"
   def start_link(mode, path) when mode in [:new, :restore] and is_binary(path) do
-    if File.exists?(path) == (mode == :restore) do
-      Agent.start_link(fn -> open_ledger(mode, path) end)
-    else
-      {:error, :ledger_unavailable}
+    path = Path.expand(path)
+
+    case File.mkdir(path <> ".lock") do
+      :ok -> start_locked(mode, path)
+      {:error, :eexist} -> {:error, :ledger_busy}
+      {:error, _} -> {:error, :ledger_unavailable}
     end
+  end
+
+  defp start_locked(mode, path) do
+    {:ok, ledger} = start_link()
+
+    case Agent.get_and_update(ledger, fn state ->
+           case open_ledger(mode, path) do
+             {:ok, snapshot} -> {:opened, snapshot}
+             {:error, reason} -> {{:error, reason}, state}
+           end
+         end) do
+      :opened ->
+        {:ok, ledger}
+
+      {:error, reason} ->
+        Agent.stop(ledger)
+        File.rmdir!(path <> ".lock")
+        {:error, reason}
+    end
+  end
+
+  @doc "同步并关闭文件后释放独占目录。异常退出保留标记，禁止自动接管。"
+  def close(ledger) do
+    {:ok, path} =
+      Agent.get_and_update(ledger, fn %{storage: path} = state ->
+        :ok = :dets.sync(__MODULE__)
+        :ok = :dets.close(__MODULE__)
+        {{:ok, path}, %{state | storage: :closed}}
+      end)
+
+    Agent.stop(ledger)
+    File.rmdir!(path <> ".lock")
+    {:ok, :closed}
   end
 
   defp empty(storage) do
@@ -37,20 +72,39 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   end
 
   defp open_ledger(mode, path) do
-    {:ok, table} = :dets.open_file(__MODULE__, file: String.to_charlist(path), repair: false)
+    with true <- File.exists?(path) == (mode == :restore),
+         {:ok, table} <-
+           :dets.open_file(__MODULE__, file: String.to_charlist(path), repair: false) do
+      case load_snapshot(mode, path, :dets.lookup(table, :ledger)) do
+        {:ok, state} ->
+          {:ok, state}
 
-    case {mode, :dets.lookup(table, :ledger)} do
-      {:new, []} -> persist(empty(table))
-      {:restore, [{:ledger, %{storage: ^table, request_keys: %MapSet{}} = snapshot}]} -> snapshot
-      _ -> raise "isolated ledger unavailable"
+        {:error, reason} ->
+          :ok = :dets.close(table)
+          {:error, reason}
+      end
+    else
+      _ -> {:error, :ledger_unavailable}
     end
   end
 
+  defp load_snapshot(:new, path, []), do: {:ok, persist(empty(path))}
+
+  defp load_snapshot(:restore, path, [
+         {:ledger, %{storage: path, request_keys: %MapSet{}} = state, digest}
+       ]) do
+    if checksum(state) == digest, do: {:ok, state}, else: {:error, :ledger_unavailable}
+  end
+
+  defp load_snapshot(_, _, _), do: {:error, :ledger_unavailable}
+
+  defp checksum(state), do: :crypto.hash(:sha256, :erlang.term_to_binary(state, [:deterministic]))
+
   defp persist(%{storage: nil} = state), do: state
 
-  defp persist(%{storage: table} = state) do
-    :ok = :dets.insert(table, {:ledger, state})
-    :ok = :dets.sync(table)
+  defp persist(%{storage: path} = state) when is_binary(path) do
+    :ok = :dets.insert(__MODULE__, {:ledger, state, checksum(state)})
+    :ok = :dets.sync(__MODULE__)
     state
   end
 
