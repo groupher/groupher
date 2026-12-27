@@ -16,6 +16,11 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "在收件人锁内按评论原发生、角色和提及凭据复核当前权限。"
+  defdelegate comment_inbox_proofs(recipient, rows),
+    to: __MODULE__.Comments.NoticeAccess,
+    as: :visible
+
   @doc "收件人锁内按原 Ticket 发生和本人原角色核对当前授权。"
   defdelegate ticket_inbox_proofs(recipient, rows),
     to: __MODULE__.Tickets.NoticeAccess,

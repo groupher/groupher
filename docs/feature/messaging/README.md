@@ -53,6 +53,8 @@ GraphQL mailbox
 
 评论与回复统一按原评论 ID 认领发生。普通评论使用规范小写 Article UUID 作为分组目标，回复使用直接父评论的正整数 ID。内部目标引用按原字符串回读，回复用十进制。分组还须匹配收件人、逻辑范围和活动类型。[分组与标读回归](../../../backend/api/test/groupher_server/messaging/notification_store_test.exs)核对原目标、跨组隔离、重复确认及身份冲突。
 
+[评论读授权](../../../backend/api/lib/groupher_server/cms/comments/notice_access.ex)在隔离装配下按批核对原事件、逻辑绑定、当前可见范围、评论与父评论、收件人和提及凭据。列表、摘要和标读均复验；提及失效后，仅原回复或评论资格仍有效时允许回落。偏好关闭后重新开启不恢复原代次。缺少原证据时拒绝披露。
+
 [多依据回归](../../../backend/api/test/groupher_server/messaging/notification_attribution_test.exs)使用上游核准的原事实调用 NotificationStore.reconcile。绑定首发和编辑沿用原文章 UUID、逻辑范围实例、发生 UUID 与业务时间。直接提及和每条订阅分别引用连续提及实例与 Match。提交完整证据时已确认的站内理由可独立回落。仅邮件资格不产生站内行。未决高优先级返回 unresolved，交由待查。原 Match 终止用 withdraw_subscription，事实整体撤回用 withdraw。已读退订只在当前授权明确有效时保留历史，拒绝或未知均不能恢复隐藏行。具体合同与边界见[MSG4.4a](../../migrations/evidence/messaging-msg4-4a.md)。
 
 关注交接由调用方在原事务内按账户 ID 顺序锁定双方，核实 Accounts.Fans.Fact.capture 返回的 relation_ref、首次创建时间、当前关系或删除证据，再调用 `Messaging.record_follow_fact_in_transaction/2`。已知评论、首发或编辑发生但证据暂缺时，[待查](../../../backend/api/lib/groupher_server/messaging/notification_wait.ex)保留原范围和资格代次，恢复时在锁内复核，过期或代次中断转隔离。

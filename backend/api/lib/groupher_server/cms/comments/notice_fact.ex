@@ -170,7 +170,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   # 隔离装配仅存在于测试构建，生产命令图不经过动态事件注册。
   if @test_build do
     import Ecto.Query
-    alias GroupherServer.Messaging
+    alias GroupherServer.{Accounts, Messaging}
+    alias Accounts.Model.User
     alias CMS.Model.{CommentBody, BindingInstance}
     alias EventHub.Meta
 
@@ -261,7 +262,54 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       end
     end
 
+    defp recheck_sources([], _, _), do: {:ok, []}
+
     defp recheck_sources(affected, operation, registry) do
+      keys = Enum.map(affected, &Jason.encode!([&1.id, operation]))
+
+      times =
+        Repo.all(
+          from(e in EventHub.Model.Event,
+            where: e.type == "post_comment_notice_rechecked" and e.business_key in ^keys,
+            select: {e.causation_id, e.occurred_at}
+          )
+        )
+        |> Map.new()
+
+      recipients =
+        for source <- affected,
+            not Map.has_key?(times, source.id),
+            uniq: true,
+            do: source.payload["recipient_id"]
+
+      with {:ok, _} <- invalidate(Enum.sort(recipients)) do
+        persist_rechecks(affected, operation, registry, times)
+      end
+    end
+
+    defp invalidate([]), do: {:ok, :unchanged}
+
+    defp invalidate(recipients) do
+      locked =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^recipients,
+            order_by: u.id,
+            lock: "FOR NO KEY UPDATE SKIP LOCKED",
+            select: u.id
+          )
+        )
+
+      if locked == recipients do
+        Messaging.invalidate_inbox_access_in_transaction(recipients, DateTime.utc_now())
+      else
+        {:error, :comment_inbox_busy}
+      end
+    end
+
+    defp persist_rechecks(affected, operation, registry, times) do
+      now = DateTime.utc_now(:second)
+
       Enum.reduce_while(affected, {:ok, []}, fn source, {:ok, events} ->
         recipient = source.payload["recipient_id"]
 
@@ -274,7 +322,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
         meta = %Meta{
           operation_ref: operation,
-          occurred_at: DateTime.utc_now(:second),
+          occurred_at: Map.get(times, source.id, now),
           suboperation_ref: source.suboperation_ref,
           causation_id: source.id
         }
@@ -290,6 +338,26 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           {:error, _} = error -> {:halt, error}
         end
       end)
+    end
+
+    @doc "关闭原逻辑范围时只复核该实例的原收件人。"
+    def closed(instances, operation) do
+      if enabled?(%Comment{thread: :post}) do
+        ids = Enum.map(instances, &Integer.to_string(&1.id))
+
+        query =
+          from(e in EventHub.Model.Event,
+            where:
+              e.type == "post_comment_noticed" and
+                fragment("?->>'scope_ref' = ANY(?)", e.payload, type(^ids, {:array, :string})),
+            order_by: [asc: e.business_key],
+            limit: @recheck_page
+          )
+
+        recheck_page(query, operation, registry!())
+      else
+        {:ok, :outside}
+      end
     end
 
     @doc "受权镜像编辑后复核原逻辑实例。关闭范围不重新认领。"
@@ -649,6 +717,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       end
     end
   else
+    def closed(_, _), do: {:ok, :outside}
     def recheck_in_transaction(_, _, _), do: {:ok, :outside}
     def preference_closed_in_transaction(_, _, _), do: {:ok, :outside}
     def refresh_origin_in_transaction(_, _), do: {:ok, []}

@@ -64,6 +64,15 @@ defmodule GroupherServer.Messaging do
   defdelegate comment_channel_in_transaction(data), to: Messaging.DirectPreferences
 
   @doc """
+  收件人锁内复核已确认评论历史的原站内偏好。
+
+  ## Examples
+
+      Messaging.comment_history_in_transaction(recipient.id, original_sources)
+  """
+  defdelegate comment_history_in_transaction(recipient, sources), to: Messaging.DirectPreferences
+
+  @doc """
   隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
 
   ## Examples

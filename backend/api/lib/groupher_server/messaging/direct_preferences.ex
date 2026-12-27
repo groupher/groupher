@@ -188,6 +188,26 @@ defmodule GroupherServer.Messaging.DirectPreferences do
     end
   end
 
+  @doc "批量核对同一收件人的原偏好凭据，关闭不撤销已经确认的历史。"
+  def comment_history_in_transaction(recipient, sources) when length(sources) <= 500 do
+    with true <- enabled?(),
+         {:ok, settings} <- lock_recipients([recipient]),
+         {:ok, current} <- preference_for(recipient, settings[recipient]) do
+      Enum.reduce_while(sources, {:ok, :verified}, fn data, result ->
+        with true <- data.recipient_id == recipient,
+             {:ok, %{enabled: true} = original} <- original_channel(data),
+             {:ok, decision} <- evaluate_channel(original, current),
+             true <- decision != :pending do
+          {:cont, result}
+        else
+          _ -> {:halt, {:error, :inconsistent_direct_preference}}
+        end
+      end)
+    else
+      _ -> {:error, :direct_preferences_disabled}
+    end
+  end
+
   defp original_channel(%{
          recipient_id: id,
          generation: generation,

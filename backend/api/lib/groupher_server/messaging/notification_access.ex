@@ -103,6 +103,8 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         where: n.recipient_id == ^recipient and n.id in ^ids and is_nil(n.withdrawn_at),
         select: %{
           group: {message.group_type, message.target_type, message.target_ref},
+          stream: message.stream,
+          shape: message.shape,
           notice_id: n.id,
           actor_id: m.actor_id,
           occurred_at: n.occurred_at,
@@ -120,7 +122,8 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     {follows, other} = Enum.split_with(rows, &(source(&1) == :follow))
     {publications, rest} = Enum.split_with(other, &(source(&1) == :publication))
     {interactions, rest} = Enum.split_with(rest, &(source(&1) == :interaction))
-    {tickets, requests} = Enum.split_with(rest, &(source(&1) == :ticket))
+    {tickets, rest} = Enum.split_with(rest, &(source(&1) == :ticket))
+    {comments, requests} = Enum.split_with(rest, &(source(&1) == :comment))
 
     with true <- Repo.in_transaction?() and length(rows) == length(Enum.uniq(ids)),
          {:ok, follow_ids} <- follow_access(recipient, follows),
@@ -129,6 +132,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
          {:ok, interaction_ids, interaction_versions} <-
            interaction_access(recipient, interactions),
          {:ok, ticket_ids, ticket_versions} <- ticket_access(recipient, tickets),
+         {:ok, comment_ids, comment_versions} <- comment_access(recipient, comments),
          {:ok, request_ids, versions} <- request_access(recipient, requests) do
       proofs =
         Map.new(follows, &{&1.notice_id, %{}})
@@ -136,6 +140,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         |> Map.merge(publication_versions)
         |> Map.merge(interaction_versions)
         |> Map.merge(ticket_versions)
+        |> Map.merge(comment_versions)
 
       visible =
         follow_ids
@@ -143,6 +148,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         |> MapSet.union(publication_ids)
         |> MapSet.union(interaction_ids)
         |> MapSet.union(ticket_ids)
+        |> MapSet.union(comment_ids)
 
       {:ok, revision(recipient), visible, proofs}
     else
@@ -151,6 +157,25 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   defp scoped_facts(_, _), do: {:error, :unavailable}
+
+  defp comment_access(_, []), do: {:ok, MapSet.new(), %{}}
+
+  defp comment_access(recipient, rows) do
+    ids = Enum.map(rows, & &1.notice_id)
+
+    confirmed =
+      Repo.all(
+        from(r in "notice_reasons",
+          where: r.notice_id in ^ids and is_nil(r.revoked_at) and not is_nil(r.confirmed_at),
+          select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation}
+        ),
+        prefix: "messaging"
+      )
+      |> Enum.group_by(&elem(&1, 0), fn {_, type, ref, generation} -> {type, ref, generation} end)
+
+    candidates = Enum.map(rows, &Map.put(&1, :reasons, Map.get(confirmed, &1.notice_id, [])))
+    CMS.comment_inbox_proofs(recipient, candidates)
+  end
 
   defp ticket_access(_, []), do: {:ok, MapSet.new(), %{}}
 
@@ -284,6 +309,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   # CMS 事实须等待对应范围的权威修订，账户关系修订不能代替。
+  defp source(%{occurrence: {type, _}}) when type in ["comment", "edit"], do: :comment
   defp source(%{occurrence: {"ticket", _}}), do: :ticket
   defp source(%{occurrence: {"interaction", _}}), do: :interaction
   defp source(_), do: :unknown
