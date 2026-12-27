@@ -62,7 +62,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
           reconcile_evidence(original, evidence, [:subscription])
 
         {:subscription_withdrawn, %{}} when map_size(evidence) == 0 ->
-          withdraw_match(original, match_ref)
+          withdraw_match(original, match_ref, Map.get(event, :history_visible))
 
         {:withdrawn, %{}} when map_size(evidence) == 0 ->
           withdraw_fact(original)
@@ -701,7 +701,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
   def withdraw_subscription(_, _), do: {:error, :invalid_fact}
 
-  defp withdraw_match(event, instance) do
+  defp withdraw_match(event, instance, history_visible \\ nil) do
     with true <- valid_instance?(:subscription, instance),
          {:ok, facts} <- normalize_batch([event], :subscription_withdrawn) do
       persist(facts, fn [fact], now ->
@@ -710,7 +710,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
             revoke_subscription(fact, notice_id, instance, now)
 
           {:existing, %{withdrawn_at: nil, id: notice_id}} ->
-            revoke_subscription(fact, notice_id, instance, now)
+            result = revoke_subscription(fact, notice_id, instance, now)
+            project_subscription_history(fact, notice_id, history_visible, now)
+            result
 
           {:existing, _} ->
             :withdrawn
@@ -720,6 +722,17 @@ defmodule GroupherServer.Messaging.NotificationStore do
       _ -> {:error, :invalid_fact}
     end
   end
+
+  defp project_subscription_history(fact, notice_id, visible, now) when is_boolean(visible) do
+    current = interaction_member(Map.put(fact, :notice_id, notice_id))
+
+    if current && read?(current) && current.visible != visible do
+      NotificationScan.invalidate(fact.recipient_id, now)
+      set_member_visibility(fact, current, visible, now)
+    end
+  end
+
+  defp project_subscription_history(_, _, _, _), do: nil
 
   defp revoke_subscription(fact, notice_id, instance, now) do
     terminal = %{

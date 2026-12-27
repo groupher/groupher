@@ -385,6 +385,12 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
              operation_ref: receipt.operation_ref
            )
 
+    authorize = fn ids -> {:ok, 1, MapSet.new(ids)} end
+    page = fn -> NotificationRead.page(f.reader.id, "notification", 10, nil, 1, authorize) end
+    assert {:ok, %{entries: [%{id: id, read_ref: ref} | _]}} = page.()
+    assert {:error, _} = NotificationRead.confirm(f.actor.id, ref, authorize)
+    assert {:ok, 1} = NotificationRead.confirm(f.reader.id, ref, authorize)
+
     revoke(f, f.reader, selected, :post_solution)
     assert {:ok, historical_proofs} = verify.(anchors)
     assert map_size(historical_proofs) == 3
@@ -392,6 +398,42 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert Enum.all?(historical_proofs, fn {_, proof} ->
              proof.access == :public and proof.eligibility == :terminated
            end)
+
+    {:ok, reviewer} = db_insert(:user)
+
+    %CMS.Model.CommunityAdmin{}
+    |> CMS.Model.CommunityAdmin.changeset(%{
+      user_id: reviewer.id,
+      community_id: f.site.id,
+      permissions: %{"review.decide" => true}
+    })
+    |> Repo.insert!()
+
+    for {action, access, entries} <- [
+          {:reject, :unavailable, []},
+          {:approve, :public, [%{id: id, unread: false}]}
+        ] do
+      assert {:ok, _} =
+               CMS.decide_review_target(
+                 "article:#{f.post.id}",
+                 "community:#{f.site.id}",
+                 action,
+                 reviewer,
+                 Ecto.UUID.generate()
+               )
+
+      assert {:ok, proofs} = verify.(anchors)
+
+      for anchor <- anchors do
+        assert %{eligibility: :terminated, access: ^access, match: match} =
+                 proofs[anchor.match_ref]
+
+        assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+      end
+
+      assert {:ok, %{entries: actual}} = page.()
+      assert Enum.map(actual, &Map.take(&1, [:id, :unread])) == entries
+    end
 
     assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
   end
