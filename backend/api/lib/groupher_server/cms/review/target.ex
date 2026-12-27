@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Review.Target do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Articles.MutationLock
+  alias CMS.Articles.{MutationLock, PostPublicationJoint}
   alias CMS.Review.SnapshotVersion
 
   alias CMS.Model.{
@@ -35,6 +35,25 @@ defmodule GroupherServer.CMS.Review.Target do
   """
   @spec target_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   def target_for_update(target_key, scope_key), do: target_for_update(target_key, scope_key, nil)
+
+  @doc "为可能解除审核阻断的命令取得目标和隔离首发锁计划。"
+  def target_for_review_transition(target_key, scope_key) do
+    case parse_target(target_key) do
+      {:ok, {:article, article_id}} ->
+        with true <- Repo.in_transaction?(),
+             {:ok, entries} <- scope_entries(scope_key),
+             {:ok, publication} <- PostPublicationJoint.prepare_review(article_id, entries),
+             {:ok, context} <- target_for_update(target_key, scope_key) do
+          {:ok, Map.put(context, :publication, publication)}
+        else
+          false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
+          {:error, _} = error -> error
+        end
+
+      _ ->
+        target_for_update(target_key, scope_key)
+    end
+  end
 
   defp target_for_update(target_key, scope_key, report)
        when is_binary(target_key) and is_binary(scope_key) do
