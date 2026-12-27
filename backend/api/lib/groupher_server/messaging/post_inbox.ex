@@ -2,6 +2,8 @@ defmodule GroupherServer.Messaging.PostInbox do
   @moduledoc """
   隔离联验的 Post 站内交接。来源在原事务内确认当前访问、完整 R 集合及各项 Match。
   缺证保留原工作，只有已证事实进入统一归因。
+
+      Post 来源 -> 完整提及与订阅依据 -> 站内归因或整条撤回
   """
 
   alias GroupherServer.{CMS, Messaging, Repo}
@@ -35,6 +37,23 @@ defmodule GroupherServer.Messaging.PostInbox do
   end
 
   def reconcile_in_transaction(_, _, _, _), do: {:error, :invalid_post_inbox}
+
+  @doc "仅在已核实原范围永久关闭的隔离事务中撤销原发生。"
+  def withdraw_in_transaction(%PostPublication{} = fact, recipient) do
+    if @test_build and Application.get_env(:groupher_server, :post_publication_joint, false) and
+         Repo.in_transaction?() do
+      NotificationStore.withdraw(%{
+        recipient_id: recipient,
+        actor_id: fact.author_id,
+        scope: {:binding, fact.scope_ref},
+        occurred_at: fact.occurred_at,
+        source: {:publication, fact.occurrence_ref, %{}},
+        proof: :withdrawn
+      })
+    else
+      {:error, :invalid_post_inbox}
+    end
+  end
 
   defp complete_direct(fact, recipient, %{receipts: groups, evidence: evidence})
        when is_map(groups) and is_map(evidence) do

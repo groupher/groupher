@@ -76,34 +76,57 @@ defmodule GroupherServer.Subs.MatchEvents do
   end
 
   @doc "隔离联验由原提及触发，沿用相同的来源锁与完整依据，不分配第二个发生。"
-  def project_direct_in_transaction(source_id, recipient) do
+  def project_direct_in_transaction(root, payload, type) do
+    recipient = payload.recipient_id
+    source_id = root.id
+
     with true <-
            @test_build and Application.get_env(:groupher_server, :post_publication_joint, false),
          true <- Repo.in_transaction?(),
-         {:ok, root} <-
-           EventHub.source_event(
-             PostPublicationJoint.registry!(),
-             source_id,
-             :post_first_visible,
-             1
-           ),
-         {:ok, fact, domain} <- PostPublicationScan.locked_source(root) do
-      matches =
-        Repo.all(
-          from(m in Match,
-            where: m.occurrence_ref == ^fact.occurrence_ref and m.recipient_id == ^recipient
-          )
-        )
+         {:ok, %{fact: fact} = source} <- PostPublicationScan.locked_evidence(root),
+         true <-
+           payload.occurrence_ref == fact.occurrence_ref and payload.scope_ref == fact.scope_ref,
+         {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
+         {:ok, receipts} <- Map.fetch(groups, {fact.occurrence_ref, fact.scope_ref, recipient}),
+         true <-
+           Enum.any?(receipts, fn r ->
+             r.instance_id == payload.instance_id and
+               (type == :post_direct_requested or
+                  (type == :post_direct_revoked and not is_nil(r.revoked_at)) or
+                  (type == :post_direct_scope_closed and source.status == :terminated))
+           end) do
+      case source do
+        %{status: :terminated} ->
+          Messaging.withdraw_isolated_post_in_transaction(fact, recipient)
 
-      if Enum.all?(matches, &(&1.source_event_id == source_id)) do
-        with {:ok, verified} <- verify_matches(matches, fact, domain) do
-          project(fact, recipient, verified)
-        end
-      else
-        {:error, :match_conflict}
+        %{status: :public, domain: {:ok, domains}} ->
+          with {:ok, domain} <- Map.fetch(domains, fact.community_ref) do
+            project_direct(source_id, recipient, fact, domain, groups, receipts)
+          end
+
+        _ ->
+          {:error, :direct_source_unavailable}
       end
     else
-      false -> {:error, :subs_match_consumer_disabled}
+      false -> {:error, :direct_source_conflict}
+      :error -> {:error, :direct_evidence_pending}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp project_direct(source_id, recipient, fact, domain, groups, receipts) do
+    matches =
+      Repo.all(
+        from(m in Match,
+          where: m.occurrence_ref == ^fact.occurrence_ref and m.recipient_id == ^recipient
+        )
+      )
+
+    with true <- Enum.all?(matches, &(&1.source_event_id == source_id)),
+         {:ok, verified} <- verify_matches(matches, fact, domain) do
+      project(fact, recipient, verified, groups, receipts)
+    else
+      false -> {:error, :match_conflict}
       {:error, _} = error -> error
     end
   end
@@ -114,17 +137,22 @@ defmodule GroupherServer.Subs.MatchEvents do
     key = {fact.occurrence_ref, fact.scope_ref, recipient}
 
     with {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
-         {:ok, receipts} <- Map.fetch(groups, key),
-         {:ok, evidence} <- direct_evidence(fact, receipts) do
+         {:ok, receipts} <- Map.fetch(groups, key) do
+      project(fact, recipient, matches, groups, receipts)
+    else
+      :error -> {:error, :direct_evidence_pending}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp project(fact, recipient, matches, groups, receipts) do
+    with {:ok, evidence} <- direct_evidence(fact, receipts) do
       Messaging.reconcile_isolated_post_in_transaction(
         fact,
         recipient,
         %{receipts: groups, evidence: evidence},
         subscription_evidence(matches)
       )
-    else
-      :error -> {:error, :direct_evidence_pending}
-      {:error, _} = error -> error
     end
   end
 

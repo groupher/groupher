@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   use GroupherServer.TestMate, async: false
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{EventHub, Messaging, Performance, ReviewBot, Subs}
+  alias GroupherServer.{EventHub, Jobs, Messaging, Performance, ReviewBot, Subs}
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias CMS.Model.{ArticleEvent, BindingInstance, CommandReceipt, PostPublication}
   alias CMS.Model.Mentions.{Receipt, Relation}
@@ -75,6 +75,154 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       end)
 
       :ok
+    end
+
+    test "补扫交接后停流，租约到期再唤醒且旧领取不能提交", f do
+      start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      {fact, root} = scan_source(f)
+      registry = PostPublicationJoint.registry!()
+      event = Repo.get_by!(Event, type: "post_direct_requested", causation_id: root.id)
+      assert event.dispatch_status == :pending
+      assert {:ok, _} = Jobs.EventHubWake.wake(registry)
+      assert {:ok, 0} = Jobs.EventHubWake.wake(registry)
+
+      job =
+        Repo.one!(
+          from(j in Oban.Job,
+            where:
+              j.worker == "GroupherServer.Jobs.EventHubConsume" and
+                j.queue == "event_hub_isolated" and j.args["listener"] == "isolated_post_direct"
+          )
+        )
+
+      assert %{"partition" => 0, "isolated" => true} = job.args
+
+      item = Repo.get_by!(WorkItem, event_id: event.id, listener_key: "isolated_post_direct")
+      assert {:ok, lost} = WorkItems.claim(item.id)
+      assert {:ok, 0} = Jobs.EventHubConsume.consume(registry, job)
+      assert {:ok, %{mention: 0}} = NotificationRead.summary(f.reader.id)
+
+      Repo.update!(
+        Ecto.Changeset.change(lost, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
+      )
+
+      assert {:error, :stale_claim} = Runner.run(registry, :isolated_post_direct, [lost])
+      assert {:ok, roles} = EventHub.sweep(registry)
+      assert %{listener: "isolated_post_direct", partition: 0, isolated: true} in roles
+      assert {:ok, 1} = Jobs.EventHubConsume.consume(registry, job)
+      assert {:ok, 0} = Jobs.EventHubConsume.consume(registry, job)
+      assert {:error, :stale_claim} = Runner.run(registry, :isolated_post_direct, [lost])
+      current = Repo.get!(WorkItem, item.id)
+      assert current.status == :completed
+      assert current.claim_generation == lost.claim_generation + 1
+      assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+
+      assert {:ok, [%{shape: "single"}]} =
+               Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+
+      assert [] == matches(fact)
+    end
+
+    test "撤销先消费，原发布与订阅晚到只保留订阅依据", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      {registry, fact, subscription} = inbox_work(f)
+
+      original =
+        Repo.get_by!(Event,
+          type: "post_direct_requested",
+          causation_id: subscription.causation_id
+        )
+
+      revoked = remove_direct(f, fact)
+      assert revoked.causation_id == original.id
+
+      for event <- [revoked, original] do
+        assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
+
+        assert {:ok, [%WorkItem{status: :completed}]} =
+                 EventHub.consume(registry, :isolated_post_direct, 0, 1)
+
+        assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+        assert {:ok, %{mention: 0, notification: 1}} = NotificationRead.summary(f.reader.id)
+      end
+
+      assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+      assert {:ok, []} = Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+
+      assert {:ok, [%{shape: "single", unread: true}]} =
+               Messaging.NotificationStore.page(f.reader.id, 10)
+    end
+
+    test "原渠道缺证有界退避，撤销后新任务可以独立收敛", f do
+      {registry, fact, subscription} = inbox_work(f)
+
+      original =
+        Repo.get_by!(Event,
+          type: "post_direct_requested",
+          causation_id: subscription.causation_id
+        )
+
+      assert {:ok, _} = EventHub.handoff(registry, original.id, %{})
+
+      for attempt <- 1..8 do
+        assert {:ok,
+                [%WorkItem{attempts: ^attempt, last_error_code: "direct_evidence_pending"} = item]} =
+                 EventHub.consume(registry, :isolated_post_direct, 0, 1)
+
+        assert {:ok, []} = EventHub.consume(registry, :isolated_post_direct, 0, 1)
+
+        if attempt < 8 do
+          assert item.status == :pending
+
+          Repo.update!(
+            Ecto.Changeset.change(item, available_at: DateTime.add(DateTime.utc_now(:second), -1))
+          )
+        else
+          assert item.status == :failed
+        end
+      end
+
+      assert {:ok, %{mention: 0, notification: 0}} = NotificationRead.summary(f.reader.id)
+      revoked = remove_direct(f, fact)
+      assert {:ok, _} = EventHub.handoff(registry, revoked.id, %{})
+
+      assert {:ok, [%WorkItem{status: :completed}]} =
+               EventHub.consume(registry, :isolated_post_direct, 0, 1)
+
+      assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+      assert {:ok, %{mention: 0, notification: 1}} = NotificationRead.summary(f.reader.id)
+    end
+
+    test "原绑定关闭后，范围终止先到也能阻止原提及任务复活", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      registry = PostPublicationJoint.registry!()
+      {fact, root} = scan_source(f)
+      original = Repo.get_by!(Event, type: "post_direct_requested", causation_id: root.id)
+      assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+      closed = Repo.get_by!(Event, type: "post_direct_scope_closed", causation_id: original.id)
+
+      assert closed.operation_ref ==
+               Repo.get!(BindingInstance, fact.scope_ref).close_operation_ref
+
+      for event <- [closed, original] do
+        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+        assert {:ok, [%WorkItem{status: :completed}]} =
+                 EventHub.consume(registry, :isolated_post_direct, 0, 1)
+      end
+
+      assert {:ok, %{mention: 0, notification: 0}} = NotificationRead.summary(f.reader.id)
+      assert {:ok, []} = Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+
+      assert Repo.exists?(
+               from(n in "notice_facts",
+                 where:
+                   n.occurrence_ref == ^fact.occurrence_ref and
+                     n.recipient_id == ^f.reader.id and not is_nil(n.withdrawn_at)
+               ),
+               prefix: "messaging"
+             )
     end
 
     test "本人设置与真实首发、重复提及、终止及连续代次", f do
@@ -217,7 +365,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
         {fact, root} = scan_source(f)
         first = unquote(first)
 
-        deliver_first(first, root.id, f.reader)
+        direct_before_scan(first, root.id)
 
         assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
         assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
@@ -231,6 +379,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
         assert {:ok, [%WorkItem{status: :completed}]} = result
         report_inbox_sql(first, sample)
         assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+
+        direct_after_scan(first, root.id)
+
         assert {:ok, :mention} = deliver_direct(root.id, f.reader)
         assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
 
@@ -250,40 +401,12 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
                    &NotificationRead.confirm(f.reader.id, ref, &1)
                  )
 
-        article = Repo.get!(CMS.Model.Article, fact.target_ref)
+        revoked = remove_direct(f, fact)
+        assert {:ok, _} = EventHub.handoff(registry, revoked.id, %{})
 
-        work =
-          Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+        assert {:ok, [%WorkItem{status: :completed}]} =
+                 EventHub.consume(registry, :isolated_post_direct, 0, 1)
 
-        body = mock_body_bag(mock_rich_text("更新正文，移除提及"))
-
-        assert {:ok, edited} =
-                 CMS.Articles.save_working_copy(
-                   article,
-                   f.community,
-                   work.id,
-                   %{body_bag: body},
-                   work.revision,
-                   f.author,
-                   Ecto.UUID.generate()
-                 )
-
-        assert {:ok, _} =
-                 CMS.Articles.publish_article(
-                   article,
-                   f.community,
-                   %{working_copy_id: work.id, revision: edited.revision},
-                   fact.selection_ref,
-                   f.author,
-                   Ecto.UUID.generate()
-                 )
-
-        assert {:ok, receipts} = CMS.publication_mention_receipts([{fact, f.reader.id}])
-
-        assert [%Receipt{revoked_at: %DateTime{}}] =
-                 Map.fetch!(receipts, {fact.occurrence_ref, fact.scope_ref, f.reader.id})
-
-        assert {:ok, :notification} = deliver_direct(root.id, f.reader)
         assert {:ok, :notification} = deliver_direct(root.id, f.reader)
 
         assert {:ok, [%{id: ^message, unread: false}]} =
@@ -322,7 +445,10 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
       {registry, fact, event} = inbox_work(f)
       assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
-      assert {:ok, [%{id: message}]} = Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+
+      assert {:ok, [%{id: message}]} =
+               Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+
       id = Ecto.UUID.generate()
       assert {:ok, %{current: paused}} = change_choice(f.community, f.reader, f.rule, :pause, id)
       assert {:ok, _} = change_choice(f.community, f.reader, paused, :resume)
@@ -335,6 +461,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       )
 
       assert {:ok, :mention} = deliver_direct(event.causation_id, f.reader)
+
       assert {:ok, [%{id: ^message, unread: true}]} =
                Messaging.NotificationStore.page(f.reader.id, 10, "mention")
 
@@ -380,15 +507,65 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     end
   end
 
-  defp deliver_first(:direct, source, reader) do
-    assert {:ok, :mention} = deliver_direct(source, reader)
+  defp remove_direct(f, fact) do
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+
+    work =
+      Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    body = mock_body_bag(mock_rich_text("更新正文，移除提及"))
+
+    assert {:ok, edited} =
+             CMS.Articles.save_working_copy(
+               article,
+               f.community,
+               work.id,
+               %{body_bag: body},
+               work.revision,
+               f.author,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               article,
+               f.community,
+               %{working_copy_id: work.id, revision: edited.revision},
+               fact.selection_ref,
+               f.author,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, receipts} = CMS.publication_mention_receipts([{fact, f.reader.id}])
+
+    assert [%Receipt{revoked_at: %DateTime{}, instance_id: instance}] =
+             Map.fetch!(receipts, {fact.occurrence_ref, fact.scope_ref, f.reader.id})
+
+    Repo.get_by!(Event, type: "post_direct_revoked", suboperation_ref: instance)
   end
 
-  defp deliver_first(:match, _, _), do: :ok
+  defp direct_before_scan(:direct, source), do: consume_direct(source)
+  defp direct_before_scan(:match, _), do: :ok
+  defp direct_after_scan(:match, source), do: consume_direct(source)
+  defp direct_after_scan(:direct, _), do: :ok
+
+  defp consume_direct(source) do
+    registry = PostPublicationJoint.registry!()
+    event = Repo.get_by!(Event, type: "post_direct_requested", causation_id: source)
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+    assert {:ok, [%WorkItem{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_direct, 0, 1)
+  end
 
   defp deliver_direct(source, reader) do
     Repo.transact_result(fn ->
-      Subs.MatchEvents.project_direct_in_transaction(source, reader.id)
+      registry = PostPublicationJoint.registry!()
+      event = Repo.get_by!(Event, type: "post_direct_requested", causation_id: source)
+      {:ok, original} = EventHub.source_event(registry, event.id, :post_direct_requested, 1)
+      {:ok, root} = EventHub.source_event(registry, source, :post_first_visible, 1)
+      assert original.payload.recipient_id == reader.id
+      Subs.project_isolated_post_direct_in_transaction(root, original.payload, original.type)
     end)
   end
 
@@ -1649,7 +1826,13 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     events =
       from(e in Event,
         where: e.operation_ref == ^root.operation_ref,
-        where: e.type in ["post_first_visible", "subs_match_created", "subs_post_scan_page"]
+        where:
+          e.type in [
+            "post_first_visible",
+            "subs_match_created",
+            "subs_post_scan_page",
+            "post_direct_requested"
+          ]
       )
 
     Repo.delete_all(

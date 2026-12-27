@@ -2,10 +2,10 @@ defmodule GroupherServer.Test.Messaging.PostInboxTest do
   @moduledoc "按 07 的四元组渠道结果与 08 的 Match 证据联验站内归因。"
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Messaging}
+  alias GroupherServer.{CMS, Messaging, Performance}
   alias CMS.Model.{Mentions.Receipt, PostPublication}
   alias Messaging.{NotificationRead, NotificationStore}
-  alias GroupherServer.Performance.SqlCapture
+  alias Performance.SqlCapture
 
   setup do
     key = :post_publication_joint
@@ -13,9 +13,11 @@ defmodule GroupherServer.Test.Messaging.PostInboxTest do
     Application.put_env(:groupher_server, key, true)
 
     on_exit(fn ->
-      if is_nil(previous),
-        do: Application.delete_env(:groupher_server, key),
-        else: Application.put_env(:groupher_server, key, previous)
+      if is_nil(previous) do
+        Application.delete_env(:groupher_server, key)
+      else
+        Application.put_env(:groupher_server, key, previous)
+      end
     end)
 
     {:ok, owner} = db_insert(:user)
