@@ -1,0 +1,459 @@
+defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
+  use ExUnit.Case, async: false
+  import Ecto.Query
+  import GroupherServer.Support.Factory
+
+  alias Ecto.Adapters.SQL.Sandbox
+  alias GroupherServer.{CMS, EventHub, Messaging, Performance, Repo}
+  alias CMS.Model.{ArticleBinding, BindingInstance, PostPublication}
+  alias CMS.Model.Mentions.Receipt
+  alias EventHub.{Model, Runner, WorkItems}
+  alias Messaging.NotificationRead
+  alias Performance.SqlCapture
+
+  @moduletag :committed
+  @moduletag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+
+  setup do
+    for key <- [:direct_preferences, :post_comment_joint] do
+      previous = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, true)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+    end
+
+    Sandbox.unboxed_run(Repo, fn ->
+      suffix = String.slice(Ecto.UUID.generate(), 0, 12)
+      {:ok, owner} = db_insert(:user, login: "owner_" <> suffix)
+      {:ok, reader} = db_insert(:user, login: "reader_" <> suffix)
+      {:ok, other} = db_insert(:user, login: "other_" <> suffix)
+
+      for user <- [owner, reader, other] do
+        assert {:ok, _} =
+                 Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
+                   enabled: true,
+                   generation: 0
+                 })
+      end
+
+      {:ok, site} = mock_community(owner)
+      {^site, post, _, _} = mock_article(:post, site, owner)
+      binding = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: site.id)
+
+      on_exit(fn ->
+        Sandbox.unboxed_run(Repo, fn ->
+          events =
+            from(e in Model.Event,
+              where:
+                e.type in ["post_comment_noticed", "post_comment_started", "post_comment_opened"] and
+                  fragment("?->>'article_ref' = ?", e.payload, ^post.id)
+            )
+
+          ids = Repo.all(from(e in events, select: e.id))
+
+          checks =
+            from(e in Model.Event,
+              where: e.type == "post_comment_notice_rechecked" and e.causation_id in ^ids
+            )
+
+          check_ids = Repo.all(from(e in checks, select: e.id))
+          Repo.delete_all(from(w in Model.WorkItem, where: w.event_id in ^(ids ++ check_ids)))
+
+          Repo.delete_all(
+            from(p in Messaging.DirectPreferences.Preference,
+              where: p.recipient_id in ^[owner.id, reader.id, other.id]
+            )
+          )
+
+          Repo.delete_all(checks)
+          Repo.delete_all(events)
+          Repo.delete_all(from(p in PostPublication, where: p.target_ref == ^post.id))
+          assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(site.slug)
+          Repo.delete_all(from(i in BindingInstance, where: i.community_ref == ^site.ref))
+        end)
+      end)
+
+      %{owner: owner, reader: reader, other: other, site: site, post: post, binding: binding}
+    end)
+  end
+
+  test "普通评论取文章 UUID，作者只收到一份直接依据", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      id = Ecto.UUID.generate()
+
+      {created, sample} =
+        SqlCapture.capture("comment", "direct", fn -> create(ctx, ctx.reader, plain(), id) end)
+
+      assert {:ok, comment} = created
+
+      IO.inspect({SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+        label: "comment direct SQL"
+      )
+
+      [event] = events(comment)
+      assert event.payload["role"] == "comment"
+      assert event.payload["target_ref"] == ctx.post.id
+      assert event.payload["recipient_id"] == ctx.owner.id
+      assert event.occurred_at == comment.inserted_at
+
+      assert event.operation_ref ==
+               Repo.get_by!(CMS.Model.CommandReceipt, command_id: id).operation_ref
+
+      assert {:ok, replay} = create(ctx, ctx.reader, plain(), id)
+      assert replay.id == comment.id
+      assert [^event] = events(comment)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+
+      refute Repo.get_by(CMS.Model.CommunitySubscriber,
+               user_id: ctx.reader.id,
+               community_id: ctx.site.id
+             )
+    end)
+  end
+
+  test "作者即被回复者，重复 @ 同人合并成唯一 Mention", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+      assert events(parent) == []
+      id = Ecto.UUID.generate()
+
+      assert {:ok, reply} =
+               CMS.Comments.reply_comment(
+                 parent,
+                 body([ctx.owner, ctx.owner, ctx.reader]),
+                 ctx.reader,
+                 id
+               )
+
+      [event] = events(reply)
+      assert event.payload["role"] == "reply"
+      assert event.payload["target_ref"] == parent.id
+      assert event.payload["recipient_id"] == ctx.owner.id
+      receipt = Repo.get_by!(Receipt, source_ref: Integer.to_string(reply.id))
+      assert event.payload["relation_ref"] == receipt.instance_id
+      assert event.payload["scope_ref"] == receipt.scope_ref
+      assert receipt.occurrence_ref == Integer.to_string(reply.id)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+      assert {:ok, _} = EventHub.handoff(CMS.Comments.NoticeFact.registry!(), event.id, %{})
+
+      assert Repo.aggregate(from(w in Model.WorkItem, where: w.event_id == ^event.id), :count) ==
+               1
+
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "标读后撤下提及，按原发生回落回复且不恢复未读", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      {:ok, reply} =
+        CMS.Comments.reply_comment(parent, body([ctx.owner]), ctx.reader, Ecto.UUID.generate())
+
+      [event] = events(reply)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      authorize = authorize(ctx, reply, event)
+
+      assert {:ok, %{entries: [%{id: original, read_ref: ref}]}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      assert {:ok, 1} = NotificationRead.confirm(ctx.owner.id, ref, authorize)
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(reply, plain(), 1, ctx.reader, Ecto.UUID.generate())
+
+      [change] =
+        Repo.all(
+          from(e in Model.Event,
+            where: e.causation_id == ^event.id and e.type == "post_comment_notice_rechecked"
+          )
+        )
+
+      assert {:ok, [%{status: :completed}]} = consume(change)
+
+      assert {:ok, %{entries: [%{id: ^original}]}} =
+               NotificationRead.page(ctx.owner.id, "notification", 10, nil, 1, authorize)
+
+      assert {:ok, %{notification: 0, mention: 0}} =
+               NotificationRead.checked_summary(ctx.owner.id, 50, authorize)
+
+      assert {:ok, _} = EventHub.handoff(CMS.Comments.NoticeFact.registry!(), change.id, %{})
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "回复只指向直属被回复者，另外的 @ 保留提及依据", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
+
+      {:ok, reply} =
+        CMS.Comments.reply_comment(parent, body([ctx.other]), ctx.owner, Ecto.UUID.generate())
+
+      assert [direct, mentioned] = Enum.sort_by(events(reply), & &1.payload["recipient_id"])
+      assert direct.payload["recipient_id"] == ctx.reader.id
+      assert mentioned.payload["recipient_id"] == ctx.other.id
+      assert direct.payload["target_ref"] == parent.id
+      assert {:ok, [%{status: :completed}]} = consume(direct)
+      assert {:ok, [%{status: :completed}]} = consume(mentioned)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.reader.id)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.other.id)
+    end)
+  end
+
+  test "回复新增提及独立发生，连续编辑不重发，移除只撤原 R", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+      {:ok, reply} = CMS.Comments.reply_comment(parent, plain(), ctx.reader, Ecto.UUID.generate())
+      [original] = events(reply)
+      assert {:ok, [%{status: :completed}]} = consume(original)
+
+      command = Ecto.UUID.generate()
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(reply, body([ctx.owner]), 1, ctx.reader, command)
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(reply, body([ctx.owner]), 1, ctx.reader, command)
+
+      [edit] = Enum.reject(events(reply), &(&1.id == original.id))
+      assert {:ok, _} = Ecto.UUID.cast(edit.payload["occurrence_ref"])
+      assert {:ok, [%{status: :completed}]} = consume(edit)
+      assert {:ok, %{notification: 1, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(
+                 reply,
+                 body([ctx.owner, ctx.owner]),
+                 2,
+                 ctx.reader,
+                 Ecto.UUID.generate()
+               )
+
+      assert length(events(reply)) == 2
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(reply, plain(), 3, ctx.reader, Ecto.UUID.generate())
+
+      check = Repo.get_by!(Model.Event, causation_id: edit.id)
+      assert {:ok, [%{status: :completed}]} = consume(check)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "父文章审核阻断期间只记原范围，最后解除时冻结当前 R 和偏好", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      assert {:error, :rollback} =
+               Repo.transact_result(fn ->
+                 reviewer = ctx.other
+
+                 %CMS.Model.CommunityAdmin{}
+                 |> CMS.Model.CommunityAdmin.changeset(%{
+                   user_id: reviewer.id,
+                   community_id: ctx.site.id,
+                   permissions: %{"review.decide" => true}
+                 })
+                 |> Repo.insert!()
+
+                 decide = fn action, command ->
+                   CMS.decide_review_target(
+                     "article:#{ctx.post.id}",
+                     "community:#{ctx.site.id}",
+                     action,
+                     reviewer,
+                     command
+                   )
+                 end
+
+                 assert {:ok, _} = decide.(:reject, Ecto.UUID.generate())
+
+                 create_command = Ecto.UUID.generate()
+
+                 assert {:error, %{reason: :command_result_unavailable}} =
+                          create(ctx, ctx.owner, body([ctx.reader]), create_command)
+
+                 receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: create_command)
+                 comment = Repo.get_by!(CMS.Model.Comment, article_id: ctx.post.id)
+
+                 assert receipt.operation_ref ==
+                          Repo.get_by!(Model.Event,
+                            type: "post_comment_started",
+                            operation_ref: receipt.operation_ref
+                          ).operation_ref
+
+                 assert events(comment) == []
+                 refute Repo.get_by(Receipt, source_ref: Integer.to_string(comment.id))
+
+                 for {enabled, generation} <- [{false, 1}, {true, 2}] do
+                   assert {:ok, _} =
+                            Messaging.update_direct_preferences(
+                              ctx.reader,
+                              Ecto.UUID.generate(),
+                              %{enabled: enabled, generation: generation}
+                            )
+                 end
+
+                 command = Ecto.UUID.generate()
+                 assert {:ok, _} = decide.(:approve, command)
+                 [original] = events(comment)
+                 assert original.payload["generation"] == 3
+
+                 assert original.operation_ref ==
+                          Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+                 assert original.payload["occurrence_ref"] == Integer.to_string(comment.id)
+                 assert {:ok, _} = decide.(:approve, command)
+                 assert [^original] = events(comment)
+                 {:error, :rollback}
+               end)
+    end)
+  end
+
+  test "关闭直接渠道主动撤回已展示的通知，重开不恢复", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
+      [original] = events(comment)
+      assert {:ok, [%{status: :completed}]} = consume(original)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+      command = Ecto.UUID.generate()
+      params = %{enabled: false, generation: 1}
+      assert {:ok, result} = Messaging.update_direct_preferences(ctx.owner, command, params)
+      assert {:ok, ^result} = Messaging.update_direct_preferences(ctx.owner, command, params)
+      check = Repo.get_by!(Model.Event, causation_id: original.id)
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
+                 enabled: true,
+                 generation: 2
+               })
+
+      assert {:ok, [%{status: :completed}]} = consume(check)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "原设置关闭再开后迟到不补发", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
+      [original] = events(comment)
+      assert original.payload["generation"] == 1
+
+      for {enabled, generation} <- [{false, 1}, {true, 2}] do
+        assert {:ok, _} =
+                 Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
+                   enabled: enabled,
+                   generation: generation
+                 })
+      end
+
+      assert {:ok, [%{status: :completed}]} = consume(original)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "原评论事务失败回滚事件与提及凭据，旧范围迟到不显示", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      id = Ecto.UUID.generate()
+
+      assert {:error, {:abort, comment_id, event_id}} =
+               Repo.transact_result(fn ->
+                 {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), id)
+                 [event] = events(comment)
+                 {:error, {:abort, comment.id, event.id}}
+               end)
+
+      refute Repo.get(Model.Event, event_id)
+      refute Repo.get(CMS.Model.Comment, comment_id)
+      refute Repo.get_by(Receipt, source_ref: Integer.to_string(comment_id))
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), id)
+      [event] = events(comment)
+      assert {:ok, _} = CMS.Comments.delete_comment(comment, ctx.reader, Ecto.UUID.generate())
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  defp authorize(ctx, reply, event) do
+    fn ids ->
+      query =
+        CMS.Gate.scope(
+          CMS.Model.Comment,
+          ctx.owner,
+          :read,
+          CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: ctx.site.id)
+        )
+
+      visible = Repo.exists?(from(c in query, where: c.id == ^reply.id))
+      scope = event.payload["scope_ref"]
+      ref = Integer.to_string(reply.id)
+
+      visible_ids =
+        if visible do
+          Repo.all(
+            from(n in "notice_facts",
+              where:
+                n.id in ^ids and n.scope_ref == ^scope and n.recipient_id == ^ctx.owner.id and
+                  n.occurrence_ref == ^ref,
+              select: n.id
+            ),
+            prefix: "messaging"
+          )
+        else
+          []
+        end
+
+      {:ok, 1, MapSet.new(visible_ids)}
+    end
+  end
+
+  defp create(ctx, user, body, command) do
+    CMS.Comments.create_comment(ctx.site, :post, ctx.binding.inner_id, body, user, command)
+  end
+
+  defp events(comment) do
+    Repo.all(
+      from(e in Model.Event,
+        where:
+          e.type == "post_comment_noticed" and
+            fragment("?->>'comment_id' = ?", e.payload, ^Integer.to_string(comment.id))
+      )
+    )
+  end
+
+  defp plain do
+    GroupherServer.Support.Factory.Articles.body_bag(
+      Jason.encode!([
+        %{"type" => "p", "id" => "p1", "children" => [%{"text" => "这是一条需要文章作者处理的普通评论"}]}
+      ])
+    )
+  end
+
+  defp body(users) do
+    nodes =
+      Enum.map(users, fn user ->
+        %{
+          "type" => "mention",
+          "key" => "user:#{user.login}",
+          "children" => [%{"text" => user.login}]
+        }
+      end)
+
+    GroupherServer.Support.Factory.Articles.body_bag(
+      Jason.encode!([%{"type" => "p", "id" => "p1", "children" => nodes}])
+    )
+  end
+
+  defp consume(event) do
+    registry = CMS.Comments.NoticeFact.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    work = Repo.get_by!(Model.WorkItem, event_id: event.id, listener_key: "post_comment_notice")
+    {:ok, claim} = WorkItems.claim(work.id)
+    Runner.run(registry, :post_comment_notice, [claim])
+  end
+end

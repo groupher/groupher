@@ -338,12 +338,19 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          {:ok, _} <-
            record_created_metric(thread, article, community, comment, operation_ref),
          {:ok, captured} <-
-           CMS.Mentions.capture_in_transaction(context.prepared.selection, capture_mode) do
+           CMS.Mentions.capture_in_transaction(context.prepared.selection, capture_mode),
+         {:ok, _} <-
+           CMS.Comments.NoticeFact.register_in_transaction(
+             comment,
+             context.prepared.selection,
+             operation_ref,
+             :comment
+           ) do
       {:ok,
        %{
          comment: comment,
          comment_lifecycle: lifecycle,
-         notice: captured.notice,
+         notice: if(CMS.Comments.NoticeFact.enabled?(comment), do: nil, else: captured.notice),
          article: article,
          community: community,
          command_id: command_id
@@ -584,7 +591,15 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          {:ok, _activity_time} <- update_active_timestamp(thread, article, associated_reply),
          {:ok, _} <-
            record_comment_metric(article, community, replied_comment, operation_ref),
-         {:ok, _} <- CMS.Mentions.capture_in_transaction(prepared.selection),
+         mode = CMS.Comments.NoticeFact.capture_mode(associated_reply, :direct),
+         {:ok, _} <- CMS.Mentions.capture_in_transaction(prepared.selection, mode),
+         {:ok, _} <-
+           CMS.Comments.NoticeFact.register_in_transaction(
+             associated_reply,
+             prepared.selection,
+             operation_ref,
+             :comment
+           ),
          {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref) do
       {:ok,
        %{
