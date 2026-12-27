@@ -17,7 +17,15 @@ defmodule GroupherServer.Subs.Model.Condition do
     field(:target_ref, :binary_id)
     field(:community_ref, :string)
     field(:resource_scope_ref, :integer, default: 0)
-    field(:option_type, Ecto.Enum, values: [:post_publication, :post_comment, :post_solution])
+
+    field(:option_type, Ecto.Enum,
+      values: [:post_publication, :post_comment, :post_solution, :post_topic]
+    )
+
+    field(:topic_query, :map)
+    field(:topic_digest, :binary)
+    field(:topic_semantics, :string)
+    field(:topic_disabled_at, :utc_datetime)
     field(:started_at_boundary, :integer)
     field(:ended_at_boundary, :integer)
     field(:paused, :boolean, default: false)

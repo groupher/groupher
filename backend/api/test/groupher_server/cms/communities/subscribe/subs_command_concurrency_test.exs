@@ -69,14 +69,55 @@ defmodule GroupherServer.Test.Subs.CommandConcurrencyTest do
     check_single_result(f)
   end
 
+  test "同一话题容器并发写入只允许一份旧修订生效", f do
+    original = Application.fetch_env(:groupher_server, :isolated_topic_commands)
+    Application.put_env(:groupher_server, :isolated_topic_commands, true)
+
+    on_exit(fn ->
+      case original do
+        {:ok, value} -> Application.put_env(:groupher_server, :isolated_topic_commands, value)
+        :error -> Application.delete_env(:groupher_server, :isolated_topic_commands)
+      end
+    end)
+
+    query = %{
+      "version" => 1,
+      "communities" => [f.site.ref],
+      "sources" => [
+        %{
+          "resource" => "artiment",
+          "filter" => %{"field" => "tag", "op" => "eq", "value" => "news"}
+        }
+      ]
+    }
+
+    request = Map.merge(@request, %{condition_id: 0, query: query})
+    run = fn id -> Subs.update_topic(f.site, f.actor, id, request) end
+    stale = Ecto.UUID.generate()
+    assert {{:ok, %{current: [first]}}, {:error, _}} = race(f, stale, run)
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert first.revision == 1
+      assert {:ok, [^first]} = Subs.current_topics(f.site, f.actor)
+      assert Repo.get!(RuleDomain, f.site.ref).boundary == 1
+      assert Repo.get!(Community, f.site.id).subscribers_count == 0
+      assert Repo.get_by!(CommandReceipt, command_id: f.command)
+      refute Repo.get_by(CommandReceipt, command_id: stale)
+    end)
+  end
+
   defp race(f, second_id) do
+    race(f, second_id, fn id -> Subs.update_community(f.site, f.actor, id, @request) end)
+  end
+
+  defp race(f, second_id, run) do
     parent = self()
 
     first =
       Task.async(fn ->
         Sandbox.unboxed_run(Repo, fn ->
           Repo.transact_result(fn ->
-            assert {:ok, result} = Subs.update_community(f.site, f.actor, f.command, @request)
+            assert {:ok, result} = run.(f.command)
             send(parent, {:locked, backend_pid()})
 
             receive do
@@ -95,7 +136,7 @@ defmodule GroupherServer.Test.Subs.CommandConcurrencyTest do
         Sandbox.unboxed_run(Repo, fn ->
           Repo.transact_result(fn ->
             send(parent, {:waiting, backend_pid()})
-            Subs.update_community(f.site, f.actor, second_id, @request)
+            run.(second_id)
           end)
         end)
       end)

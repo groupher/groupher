@@ -31,6 +31,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
   @doc "校验原发生与当前选项，变化代次只终结旧资格。"
   def verify(match, fact, domain) do
     with true <- match.authorization_type == :public_post_resource,
+         true <- match.condition_option_type == fact.option_type,
          true <- Map.take(match, @origin) == Map.take(fact, @origin),
          true <- match.resource_scope_ref == fact.scope_ref,
          {:ok, current} <-
@@ -63,6 +64,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
       |> Map.take(@origin)
       |> Map.merge(%{
         authorization_type: :public_post_resource,
+        condition_option_type: fact.option_type,
         resource_scope_ref: fact.scope_ref,
         source_event_id: source_id
       })
@@ -86,7 +88,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
 
   defp existing(attrs) do
     case Repo.get_by(Match, Map.to_list(Map.take(attrs, @key))) do
-      %Match{} = record ->
+      %Match{authorization_type: :public_post_resource} = record ->
         fields = Map.keys(attrs) -- [:match_ref]
 
         if Map.take(record, fields) == Map.take(attrs, fields) do
@@ -95,7 +97,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
           {:error, :match_conflict}
         end
 
-      nil ->
+      _ ->
         {:error, :match_conflict}
     end
   end

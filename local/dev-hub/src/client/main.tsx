@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './App'
+import { ScenarioHistory } from './components/ScenarioHistory'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 import './styles.css'
@@ -22,7 +23,11 @@ createRoot(root).render(
       variant='page'
       onReset={() => window.location.reload()}
     >
-      <App />
+      {new URLSearchParams(location.search).get('view') === 'scenarios' ? (
+        <ScenarioHistory />
+      ) : (
+        <App />
+      )}
     </ErrorBoundary>
   </StrictMode>,
 )

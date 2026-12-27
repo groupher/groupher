@@ -26,10 +26,13 @@ export function PageHeader({
 }: TProps) {
   return (
     <header className='site-header'>
-      <a className='hub-mark' href='#top' aria-label='Groupher Dev Hub home'>
-        <span>DEV</span>
-        <span>HUB</span>
-      </a>
+      <div className='scenario-links'>
+        <a className='hub-mark' href='#top' aria-label='Groupher Dev Hub home'>
+          <span>DEV</span>
+          <span>HUB</span>
+        </a>
+        <a href='?view=scenarios'>Scenarios</a>
+      </div>
 
       <HubStatusPanel
         services={services}

@@ -196,6 +196,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryRouteTest do
     change(ctx.id, @second)
     change(ctx.id, @first)
 
+    assert {:error, :route_denied} = Store.check_verified(ctx.id, attempt.identity, proof)
+
     assert {:ok, %{address_revision: 4}} =
              Route.register(ctx.id, 3, @first, true, Ecto.UUID.generate())
 
@@ -231,6 +233,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryRouteTest do
   test "原提及撤销后不能调用，受控夹具核验通过时仅发送固定文案", ctx do
     attempt = authorized(ctx)
     proof = evidence(ctx.id, attempt)
+    assert {:ok, :verified} = Store.check_verified(ctx.id, attempt.identity, proof)
     assert {:ok, message} = Store.invoke_verified(ctx.id, attempt.identity, fn -> proof end, & &1)
     assert message == attempt.message
     refute inspect(message) =~ @first

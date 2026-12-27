@@ -64,6 +64,50 @@ defmodule GroupherServer.Subs.Query do
     end
   end
 
+  @doc "读取本人原社区的有效话题，暂停条件仍占额度。"
+  def current_topics(site, %User{id: user_id} = actor) do
+    with true <- Subs.Config.topics_enabled?(),
+         {:ok, canonical} <- CMS.check_resource_access(actor, :read, site) do
+      topics(canonical.ref, user_id)
+    else
+      false -> {:error, :subs_disabled}
+      {:error, _} = error -> error
+    end
+  end
+
+  def topics(ref, user_id) do
+    query =
+      from(s in Subscription,
+        join: c in Condition,
+        on: c.subscription_id == s.id and c.community_ref == s.community_ref,
+        join: ch in ConditionChannel,
+        on: ch.condition_id == c.id and ch.channel_type == :inbox,
+        where: s.community_ref == ^ref and s.user_id == ^user_id and s.option_type == :post_topic,
+        where: s.resource_scope_ref == 0 and is_nil(s.cancelled_at_boundary),
+        where: c.option_type == :post_topic and is_nil(c.ended_at_boundary),
+        order_by: c.id,
+        limit: ^(Subs.TopicRules.rule_limit() + 1),
+        select: %{
+          community: s.community_ref,
+          recipient: s.user_id,
+          subscription_id: s.id,
+          condition_id: c.id,
+          revision: s.revision,
+          condition_start: c.active_from_boundary,
+          channel_start: ch.enabled_from_boundary,
+          active_period: c.active_period,
+          channel_generation: ch.generation,
+          ended_at_boundary: c.ended_at_boundary,
+          paused: c.paused,
+          topic_query: c.topic_query,
+          topic_digest: c.topic_digest,
+          topic_semantics: c.topic_semantics
+        }
+      )
+
+    {:ok, Repo.all(query)}
+  end
+
   @doc "只在隔离域按稳定引用读取未取消关系。"
   def subscribers(ref) do
     with true <- Subs.Config.enabled?(),
@@ -72,6 +116,7 @@ defmodule GroupherServer.Subs.Query do
        from(s in Subscription,
          where:
            s.community_ref == ^ref and s.resource_scope_ref == 0 and
+             s.option_type == :post_publication and
              is_nil(s.cancelled_at_boundary),
          select: s.user_id
        )}
@@ -96,7 +141,8 @@ defmodule GroupherServer.Subs.Query do
       join: d in RuleDomain,
       on: d.community_ref == s.community_ref,
       where:
-        s.user_id == ^id and s.resource_scope_ref == 0 and is_nil(s.cancelled_at_boundary) and
+        s.user_id == ^id and s.resource_scope_ref == 0 and s.option_type == :post_publication and
+          is_nil(s.cancelled_at_boundary) and
           is_nil(d.retired_at),
       select: %{community_ref: s.community_ref}
     )
@@ -158,6 +204,11 @@ defmodule GroupherServer.Subs.Query do
     candidates(fact, after_id, limit, fact.option_type, fact.scope_ref)
   end
 
+  @doc "原首发事实下按条件 ID 读取话题，额外一条只用于续页判断。"
+  def topic_candidates(fact, after_id) do
+    candidates(fact, after_id, Subs.TopicRules.batch_limit() + 1, :post_topic, 0)
+  end
+
   defp candidates(fact, after_id, limit, option, scope) do
     boundary = fact.rule_boundary
 
@@ -191,6 +242,18 @@ defmodule GroupherServer.Subs.Query do
           channel_start: ch.enabled_from_boundary
         }
       )
+
+    query =
+      if option == :post_topic do
+        select_merge(query, [c], %{
+          id: c.id,
+          topic_query: c.topic_query,
+          topic_digest: c.topic_digest,
+          topic_semantics: c.topic_semantics
+        })
+      else
+        query
+      end
 
     {:ok, Repo.all(query)}
   end
@@ -234,6 +297,7 @@ defmodule GroupherServer.Subs.Query do
       from(s in Subscription,
         where:
           s.community_ref == ^community_ref and s.resource_scope_ref == 0 and
+            s.option_type == :post_publication and
             is_nil(s.cancelled_at_boundary)
       )
 

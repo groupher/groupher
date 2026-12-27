@@ -22,18 +22,18 @@ defmodule GroupherServer.Subs.Persist.Matches do
 
   @doc "以交接元数据核验持久化 Match；不接受替换原来源的重建事实。"
   def source(%EventHub.Event{type: :subs_match_created, payload: payload, meta: meta}) do
-    with %Match{} = match <- Repo.get(Match, payload.match_ref),
+    with %Match{authorization_type: :public_post} = match <- Repo.get(Match, payload.match_ref),
          true <- Map.take(match, @event_payload) == payload,
          true <- event_meta(match) == meta do
       {:ok, match}
     else
       nil -> {:error, :match_unavailable}
-      false -> {:error, :match_conflict}
+      _ -> {:error, :match_conflict}
     end
   end
 
   @doc "核对原发生与 Match 的不可变字段，终止时也必须通过。"
-  def verify_origin(%Match{} = match, fact) do
+  def verify_origin(%Match{authorization_type: :public_post} = match, fact) do
     original_fields = @origin_fields -- [:recipient_id, :condition_id, :source_event_id]
 
     with true <- Map.take(match, original_fields) == Map.take(fact, original_fields),
@@ -43,6 +43,8 @@ defmodule GroupherServer.Subs.Persist.Matches do
       false -> {:error, :match_conflict}
     end
   end
+
+  def verify_origin(%Match{}, _), do: {:error, :match_conflict}
 
   @doc "在已锁定的 CMS 原范围及规则域内复核本人原站内资格。"
   def verify_delivery(%Match{} = match, fact, domain) do
@@ -107,6 +109,7 @@ defmodule GroupherServer.Subs.Persist.Matches do
       |> Map.take(@origin_fields)
       |> Map.merge(%{
         source_event_id: source_id,
+        condition_option_type: :post_publication,
         authorization_type: :public_post,
         post_enabled_from_boundary: fact.post_enabled_from_boundary
       })
@@ -156,6 +159,7 @@ defmodule GroupherServer.Subs.Persist.Matches do
         )
         |> Map.merge(%{
           match_ref: Ecto.UUID.generate(),
+          condition_option_type: :post_publication,
           authorization_type: :public_post,
           post_enabled_from_boundary: current.module_start,
           subscription_revision: current.revision
@@ -180,12 +184,15 @@ defmodule GroupherServer.Subs.Persist.Matches do
 
   defp existing(attrs) do
     case Repo.get_by(Match, Map.to_list(Map.take(attrs, @key))) do
-      %Match{} = record ->
+      %Match{authorization_type: :public_post} = record ->
         if Map.take(record, @origin_fields) == Map.take(attrs, @origin_fields) do
           {:ok, record}
         else
           {:error, :match_conflict}
         end
+
+      %Match{} ->
+        {:error, :match_conflict}
 
       nil ->
         {:error, :match_unavailable}
