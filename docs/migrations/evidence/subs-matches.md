@@ -95,7 +95,7 @@ MIX_ENV=test TEST_REF_ISOLATED=1 mix test test/groupher_server/event_hub_{batch,
 
 ## 公开 Post 隔离恢复
 
-[测试挂接](../../../backend/api/test/support/subs_post_recovery.exs)在真实回收站恢复事务中按回执登记独立扫描，保留原 P1、原绑定与资格边界。登记失败时恢复、回执和扫描一起回滚。重复登记复用原事件，过期恢复按生命周期版本终结。
+[测试挂接](../../../backend/api/test/support/subs_post_recovery.exs)在真实回收站恢复事务中按回执登记独立扫描，保留原 P1、原绑定与资格边界。登记失败时恢复、回执和扫描一起回滚。重复登记复用原事件，过期恢复按生命周期版本终结。原绑定迁出后即使文章版本不变，原恢复扫描也直接终结，无续页或新命中。
 
 [联合回归](../../../backend/api/test/groupher_server/cms/articles/post_publication_joint_test.exs)停止首发后继续消费原扫描至末页，再验证恢复与旧工作反序、隐藏期间新增订阅、暂停恢复和直接提及偏好变更。已读历史在隐藏期间拒绝读取，恢复后保留原读状态。测试只推进夹具工作项的可用时间，生产恢复登记与唤醒仍待接线。私有成员实例另行验收。
 

@@ -105,6 +105,7 @@ defmodule GroupherServer.Test.Subs.PostRecovery do
   defp verify_version(version, %{fact: fact, status: status}) do
     case Repo.get_by(ArticleLifecycle, article_id: fact.target_ref) do
       %{version: current} when current > version -> {:ok, :stale}
+      %{version: ^version} when status == :terminated -> {:ok, :stale}
       %{version: ^version} when status == :public -> {:ok, :current}
       _ -> {:error, :unverified_restore}
     end
