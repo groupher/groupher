@@ -16,15 +16,6 @@ defmodule GroupherServer.Messaging do
   alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
 
   @doc """
-  按已核实的 Ticket 业务发生写入或终止单条站内展示。
-
-  ## Examples
-
-      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
-  """
-  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
-
-  @doc """
   隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
 
   ## Examples
@@ -107,6 +98,15 @@ defmodule GroupherServer.Messaging do
       Messaging.record_follow_fact_in_transaction(confirmed_fact, original_payload)
   """
   defdelegate record_follow_fact_in_transaction(fact, original), to: NotificationStore
+
+  @doc """
+  按已核实的 Ticket 业务发生写入或终止单条站内展示。
+
+  ## Examples
+
+      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
+  """
+  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
 
   @doc """
   Stores mention messages derived from an artiment and its parsed mentions.
