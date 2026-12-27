@@ -5,12 +5,12 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Messaging}
+  alias GroupherServer.{Accounts, CMS, EventHub, Messaging}
   alias Accounts.Fans.{Delivery, Fact}
   alias Accounts.Model.UserFollower
   alias CMS.Model.{Article, CommunityAdmin}
   alias CMS.Outbox.Event
-  alias Messaging.{NotificationAccess, NotificationScan, NotificationStore}
+  alias Messaging.{NotificationAccess, NotificationRead, NotificationScan, NotificationStore}
   alias GroupherServer.Performance.SqlCapture
 
   @list """
@@ -213,6 +213,42 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
     assert %{"affectedCount" => 1} = gq_mutation(ctx.conn, @all, %{operation: operation})
     assert %{"mailbox" => %{"unreadTotalCount" => 0}} = gq_query(ctx.conn, @summary)
+  end
+
+  test "重复撤销与重建后自动回收失效扫描，保留新引用和未读", ctx do
+    writer = simu_conn(:user, ctx.actor)
+    vars = %{login: ctx.owner.login}
+
+    read = fn count ->
+      assert %{"mailbox" => %{"unreadTotalCount" => ^count}} = gq_query(ctx.conn, @summary)
+      assert {:ok, %{notification: ^count, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+
+      assert %{"entries" => entries, "pending" => false} =
+               gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
+      entries
+    end
+
+    for _ <- 1..3 do
+      assert %{"login" => _} = gq_mutation(writer, S.Social.m(:follow), vars)
+      row = Repo.get_by!(UserFollower, user_id: ctx.owner.id, follower_id: ctx.actor.id)
+      key = Jason.encode!([row.id])
+      deliver_source(Fact.source("user_followed", key))
+      assert [%{"read" => false, "readRef" => ref}] = read.(1)
+
+      assert %{"affectedCount" => 1, "state" => "COMPLETE"} =
+               gq_mutation(ctx.conn, @confirm, %{reference: ref})
+
+      assert %{"affectedCount" => 0, "state" => "COMPLETE"} =
+               gq_mutation(ctx.conn, @confirm, %{reference: ref})
+
+      assert [%{"read" => true}] = read.(0)
+      assert %{"login" => _} = gq_mutation(writer, S.Social.m(:undo_follow), vars)
+      assert [] = read.(0)
+      assert {:error, %{reason: :inbox_unavailable}} = Accounts.confirm_inbox(ctx.owner, ref)
+      deliver_source(Fact.source("user_unfollowed", key))
+      assert [] = read.(0)
+    end
   end
 
   test "原扫描不可恢复时同一操作只返回已提交计数，剩余未读不变", ctx do
@@ -940,6 +976,17 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
                %{blocker_type: :moderation_suspend, cause_code: "candidate_inbox"},
                operation_ref: Ecto.UUID.generate()
              )
+  end
+
+  defp deliver_source(source) do
+    registry = EventHub.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, source.id, %{})
+
+    item =
+      Repo.get_by!(EventHub.Model.WorkItem, event_id: source.id, listener_key: "follow_notice")
+
+    assert {:ok, claim} = EventHub.WorkItems.claim(item.id)
+    assert {:ok, [%{status: :completed}]} = EventHub.Runner.run(registry, :follow_notice, [claim])
   end
 
   defp deliver(ctx) do

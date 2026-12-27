@@ -18,10 +18,32 @@ defmodule GroupherServer.Messaging.NotificationScan do
   @invalid_limit 2
   @ttl_seconds 900
 
-  @doc "当前授权回调须返回实际修订和本批合法事实集合，未知授权拒绝推进。"
+  @doc """
+  当前授权回调须返回实际修订和本批合法事实集合，未知授权拒绝推进。
+  首次扫描遇到背压时独立回收一批，释放工作后最多重试一次。
+  """
   def page(recipient, stream, revision, limit, scan_limit, continuation, authorize)
       when stream in ["notification", "mention"] and is_integer(revision) and revision > 0 and
              limit in 1..100 and scan_limit in 1..500 and supported?(authorize) do
+    read = fn ->
+      fetch_page(recipient, stream, revision, limit, scan_limit, continuation, authorize)
+    end
+
+    case read.() do
+      {:error, :backpressure} ->
+        # 首次事务已回滚。独立提交回收进度，避免下一次请求再次处理同一批。
+        case cleanup(recipient, stream, scan_limit) do
+          {:ok, ^scan_limit} -> {:error, :backpressure}
+          {:ok, _} -> read.()
+          {:error, _} = error -> error
+        end
+
+      result ->
+        result
+    end
+  end
+
+  defp fetch_page(recipient, stream, revision, limit, scan_limit, continuation, authorize) do
     locked(recipient, fn now ->
       with {:ok, ^revision, %MapSet{} = empty, _} <- NotificationAuthority.capture(authorize, []),
            true <- MapSet.size(empty) == 0,

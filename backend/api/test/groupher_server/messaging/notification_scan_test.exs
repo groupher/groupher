@@ -107,14 +107,38 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:error, :unavailable} =
              NotificationScan.page(owner, "notification", 1, 1, 1, third, &access/1)
 
-    assert {:error, :backpressure} =
-             NotificationScan.page(owner, "notification", 1, 1, 1, nil, &access/1)
+    # 单批预算只够清掉一个子项，仍需背压。后续调用继承已提交的清理进度。
+    for _ <- 1..2 do
+      assert {:error, :backpressure} =
+               NotificationScan.page(owner, "notification", 1, 1, 1, nil, &access/1)
 
-    assert count("inbox_scans", owner) == 3
-    assert {:ok, 1} = NotificationScan.cleanup(owner, "notification", 1)
-    assert {:ok, 1} = NotificationScan.cleanup(owner, "notification", 1)
-    assert {:ok, 0} = NotificationScan.cleanup(owner, "notification", 1)
+      assert count("inbox_scans", owner) == 3
+    end
+
     assert %{entries: [_], complete: true} = page(owner, nil, 2, 5)
+  end
+
+  test "背压回收只结算失效工作，保留当前引用和已提交标读计数", %{event: event, owner: owner} do
+    operation = prepare_many(event, owner)
+    assert {:ok, :invalidated} = NotificationScan.invalidate(owner, DateTime.utc_now())
+
+    for _ <- 1..2 do
+      assert %{pending: true} = page(owner, nil, 1, 1)
+      assert {:ok, :invalidated} = NotificationScan.invalidate(owner, DateTime.utc_now())
+    end
+
+    for _ <- 1..2 do
+      assert {:error, :backpressure} =
+               NotificationScan.page(owner, "notification", 1, 1, 500, nil, &access/1)
+    end
+
+    assert %{pending: true, continuation: cursor} = page(owner, nil, 1, 500)
+    assert %{entries: [%{read_ref: ref}]} = page(owner, cursor, 1, 500)
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, &access/1)
+
+    assert {:ok, _} = NotificationRead.confirm(owner, ref, &access/1)
   end
 
   test "过期工作禁止续查，分批删除归约行后释放", %{event: event, owner: owner} do
