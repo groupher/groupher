@@ -53,6 +53,26 @@ const pagedMentions = graphql(`
   }
 `)
 
+const mailboxDetail = graphql(`
+  query MailboxDetail($id: ID!) {
+    mailboxDetail(id: $id) {
+      id
+      actor {
+        nickname
+        login
+        avatar
+      }
+      activityType
+      activityAt
+      actorCount
+      read
+      requestStatus
+      title
+      url
+    }
+  }
+`)
+
 const markRead = graphql(`
   mutation MarkRead($reference: String!) {
     markRead(reference: $reference) {
@@ -91,6 +111,32 @@ export const inboxSummary = (accountScope: string) =>
       const { me } = await browserGraphQLRequest(viewerMailbox, {}, { signal, accountScope })
       if (!me?.mailbox) throw new Error('Inbox unavailable')
       return me.mailbox
+    },
+  })
+
+/** 展开时重新核验本人当前权限，关闭后立即释放详情。 */
+export const inboxDetail = (accountScope: string, id: string) =>
+  queryOptions({
+    queryKey: [...inboxKey(accountScope), 'detail', id],
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
+      try {
+        const { mailboxDetail: detail } = await browserGraphQLRequest(
+          mailboxDetail,
+          { id },
+          { signal, accountScope },
+        )
+        return detail?.id === id ? detail : null
+      } catch {
+        // 覆盖上次的授权结果，避免错误状态保留旧标题和定位。
+        return null
+      }
     },
   })
 

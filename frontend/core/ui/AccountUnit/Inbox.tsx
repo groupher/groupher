@@ -14,6 +14,7 @@ import type { TTransKey } from '~/spec'
 import useAccountRequest from '~/stores/account/useAccountRequest'
 import Modal from '~/ui/Modal'
 
+import InboxDetail from './InboxDetail'
 import useSalon from './salon/inbox'
 
 const activities: ReadonlyMap<string, TTransKey> = new Map([
@@ -32,6 +33,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   const client = useQueryClient()
   const [stream, setStream] = useState<'MENTION' | 'NOTIFICATION'>('NOTIFICATION')
   const [busy, setBusy] = useState(false)
+  const [expanded, setExpanded] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const [partial, setPartial] = useState<number | null>(null)
@@ -45,6 +47,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   )
   const operationKey = inboxOperationKey(scope, stream)
   useEffect(() => {
+    setExpanded(null)
     setFailed(false)
     setPartial(null)
     try {
@@ -153,12 +156,18 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
             return (
               <li key={entry.id} className={s.row}>
                 <div className={s.label}>
-                  <span>
+                  <button
+                    type='button'
+                    className={s.detailButton}
+                    aria-expanded={expanded === entry.id}
+                    onClick={() => setExpanded(expanded === entry.id ? null : entry.id)}
+                  >
                     {label} · {entry.actorCount} {t('inbox.actors')}
-                  </span>
+                  </button>
                   <time className={s.time} dateTime={entry.activityAt}>
                     {time}
                   </time>
+                  {expanded === entry.id && <InboxDetail scope={scope} id={entry.id} />}
                 </div>
                 {entry.read
                   ? t('inbox.read')

@@ -3,12 +3,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
 import { browserGraphQLRequest } from '~/graphql/client'
-import { inboxKey } from '~/query/inbox'
+import { inboxDetail, inboxKey } from '~/query/inbox'
 import { inboxOperationKey } from '~/query/inboxOperation'
 
 import Inbox from './Inbox'
 
 vi.mock('./salon/inbox', () => ({ default: () => ({}) }))
+vi.mock('~/platform', () => ({ Link: 'a' }))
 vi.mock('~/stores/account/useAccountRequest', () => ({
   default: () => () => ({ accountScope: 'a', signal: new AbortController().signal }),
 }))
@@ -18,6 +19,55 @@ vi.mock('~/ui/Modal', () => ({
 }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: vi.fn() }))
 vi.mock('~/graphql/authoring', () => ({ graphql: (source: string) => source }))
+
+it('hides revoked details during revalidation and never reuses them across accounts', async () => {
+  const request = vi.mocked(browserGraphQLRequest)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const entry = { id: '7', read: true, actorCount: 1, activityAt: '2026-12-01' }
+  const detail = {
+    ...entry,
+    actor: { nickname: 'Ada', login: 'ada' },
+    title: 'Visible',
+    url: '/c/post/1',
+  }
+  let allowed = true
+  request.mockImplementation(async (query, variables, options) => {
+    if (String(query).includes('ViewerMailbox')) return { me: { mailbox: { unreadTotalCount: 0 } } }
+    if (String(query).includes('MailboxDetail')) {
+      expect(variables).toEqual({ id: '7' })
+      if (!allowed || options?.accountScope !== 'a') throw new Error('Revoked')
+      return { mailboxDetail: detail }
+    }
+    return { pagedNotifications: { entries: [entry], pending: false, continuation: null } }
+  })
+  const view = (scope: string) => (
+    <QueryClientProvider client={client}>
+      <Inbox key={scope} scope={scope} onClose={() => {}} />
+    </QueryClientProvider>
+  )
+  const ui = render(view('a'))
+  fireEvent.click(await screen.findByText(/inbox.notification ·/))
+  expect(await screen.findByText('Visible')).toHaveAttribute('href', detail.url)
+  expect(screen.getByText('Ada · @ada')).toBeTruthy()
+  allowed = false
+  await act(async () => {
+    await client.refetchQueries({ queryKey: inboxDetail('a', '7').queryKey })
+  })
+  await screen.findByText('inbox.unavailable')
+  expect(client.getQueryData(inboxDetail('a', '7').queryKey)).toBeNull()
+  expect(screen.queryByText('Visible')).toBeNull()
+  expect(screen.queryByText('Ada · @ada')).toBeNull()
+  allowed = true
+  await act(async () => {
+    await client.refetchQueries({ queryKey: inboxDetail('a', '7').queryKey })
+  })
+  await screen.findByText('Visible')
+  ui.rerender(view('b'))
+  expect(screen.queryByText('Visible')).toBeNull()
+  fireEvent.click(await screen.findByText(/inbox.notification ·/))
+  await screen.findByText('inbox.unavailable')
+  expect(screen.queryByText('Visible')).toBeNull()
+})
 
 it('continues an empty pending page, replays the original read and isolates the next account', async () => {
   const request = vi.mocked(browserGraphQLRequest)

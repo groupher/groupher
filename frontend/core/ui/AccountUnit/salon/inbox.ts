@@ -17,6 +17,8 @@ export default function useSalon() {
     list: 'column max-h-80 gap-3 overflow-y-auto overscroll-contain',
     row: cn('row justify-between gap-3 border-b py-3', br('divider')),
     label: cn('column gap-1 text-sm', fg('title')),
+    detailButton: 'text-left underline underline-offset-4 focus-visible:outline-2',
+    detail: 'column gap-2 break-words',
     time: cn('text-xs', fg('digest')),
     status: cn('text-sm', fg('digest')),
     error: 'text-sm text-rainbow-red',
