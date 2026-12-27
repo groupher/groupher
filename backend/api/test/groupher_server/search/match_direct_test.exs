@@ -400,42 +400,64 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert {:matched, latest} = topic_match(fixture, next, rule)
     assert {:superseded, _} = topic_match(fixture, resource, rule)
 
-    Repo.query!("""
-    CREATE TEMP TABLE topic_proof (
-      binding_id bigint PRIMARY KEY, revision bigint, snapshot text, claim text, result text
-    ) ON COMMIT DROP
-    """)
+    now = DateTime.utc_now(:second)
 
-    Repo.query!("INSERT INTO topic_proof VALUES ($1, $2, $3, $4, NULL)", [
-      resource.scope_ref,
-      restored.revision,
-      next.snapshot_id,
-      "current"
-    ])
+    target = fn proof ->
+      {proof.resource_key, proof.snapshot_id, proof.condition_digest, proof.recipient_id}
+      |> :erlang.term_to_binary()
+      |> Base.url_encode64()
+    end
+
+    progress =
+      Repo.insert!(%GroupherServer.EventHub.Model.Progress{
+        id: Ecto.UUID.generate(),
+        listener_key: "meh09.topic",
+        target_key: target.(latest),
+        requested: restored.revision,
+        captured_requested: restored.revision,
+        status: :claimed,
+        claim_generation: 2,
+        available_at: now,
+        oldest_pending_at: now,
+        lease_until: DateTime.add(now, 60, :second)
+      })
 
     write = fn proof, generation, claim ->
-      {result, capture} =
+      key = target.(proof)
+
+      {{count, _}, capture} =
         SqlCapture.capture(article.id, "MEH-09 隔离写回", fn ->
-          Repo.query!(
-            """
-            UPDATE topic_proof SET result = $5
-            WHERE binding_id = $1 AND revision = $2 AND snapshot = $3 AND claim = $4
-              AND result IS NULL
-            """,
-            [resource.scope_ref, generation, proof.snapshot_id, claim, proof.condition_digest]
+          Repo.update_all(
+            from(p in GroupherServer.EventHub.Model.Progress,
+              where:
+                p.id == ^progress.id and p.target_key == ^key and p.status == :claimed and
+                  p.requested == ^generation and p.captured_requested == ^generation and
+                  p.claim_generation == ^claim and p.applied < ^generation
+            ),
+            set: [
+              applied: generation,
+              status: :pending,
+              captured_requested: nil,
+              lease_until: nil,
+              oldest_pending_at: nil,
+              last_applied_at: now
+            ]
           )
         end)
 
-      assert [%{verb: "UPDATE"}] = capture.queries
+      assert [%{verb: "UPDATE", source: "event_hub_progress"}] = capture.queries
       IO.inspect(SqlCapture.counts(capture.queries)["query-us"], label: "MEH-09 写回 SQL 微秒")
-      result.num_rows
+      count
     end
 
-    assert write.(latest, first.revision, "current") == 0
-    assert write.(original, restored.revision, "current") == 0
-    assert write.(latest, restored.revision, "old") == 0
-    assert write.(latest, restored.revision, "current") == 1
-    assert write.(latest, restored.revision, "current") == 0
+    assert write.(latest, first.revision, 2) == 0
+    assert write.(original, restored.revision, 2) == 0
+    assert write.(latest, restored.revision, 1) == 0
+    assert write.(latest, restored.revision, 2) == 1
+    assert write.(latest, restored.revision, 2) == 0
+
+    assert Repo.get!(GroupherServer.EventHub.Model.Progress, progress.id).applied ==
+             restored.revision
   end
 
   test "MEH-09：跨发布同一条件的观测与标签中断各自保留", fixture do
