@@ -33,6 +33,12 @@ defmodule GroupherServer.EventHub do
     to: GroupherServer.EventHub.Payload,
     as: :decode_fields
 
+  @doc "按原领取身份核对逐项结果，拒绝缺失或重复。"
+  defdelegate correlate(inputs, reports), to: GroupherServer.EventHub.Listener
+
+  @doc "在当前代次内确认本次领取实际覆盖的进度。"
+  defdelegate coverage(applied, captured, current, covered), to: GroupherServer.EventHub.Listener
+
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
 

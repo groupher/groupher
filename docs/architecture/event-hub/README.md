@@ -61,6 +61,10 @@ mix test test/groupher_server/event_hub_test.exs
 
 在独立测试库运行 `mix test test/groupher_server/cms/interactions/interaction_protocol_test.exs`，核对原命令、撤销、来源校验、静态装配和派发。隔离入口与现役入口不得处理同一批来源。
 
+[InteractionWork](../../../backend/api/lib/groupher_server/cms/outbox/interaction_work.ex) 在隔离装配中复用旧队列的领取和租约。采用原行身份、领取代次和捕获请求核对结果，确认必须在领域事务内完成。逐项批次拒绝重复、缺失和过期报告。合并进度只覆盖领取时可证明的代次，期间新增请求继续等待。恢复、重投、清理继续使用专用事务和原权限。统计与预览的批量发布保留自己的锁序和覆盖证明。
+
+`interaction_work_test.exs` 验证领取、过期、恢复与覆盖。仅在独立测试库设置 TEST_REF_ISOLATED=1 并核对 E7_EXPECTED 后运行 `interaction_protocol_concurrency_test.exs`，验证两席后台池、双 Dispatcher、反序提交和冷热目标。两套入口不得对同一批事件重复执行。
+
 ## 普通批量交接
 
 [Batch](../../../backend/api/lib/groupher_server/event_hub/batch.ex)的 `dispatch(registry, limit)` 自管事务，按到期时间和 ID 锁定最多 100 条待派发来源，跳过已锁行。固定工作使用 main，已知目标或范围由监听器的纯函数 `work_keys(event)` 返回 1 至 64 个键。范围表示后续待展开的工作。声明快照保存 expanded 标记，和 merge_key 互斥。批量与单条复核均从已锁事实推导，调用方不能覆盖已声明的目标。每批最多登记 1024 个去向，预估凭据不超过 256 KiB。超限时只交接此前完整来源，余项留待下一轮。上限为夹具候选值。

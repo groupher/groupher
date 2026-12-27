@@ -32,6 +32,32 @@ defmodule GroupherServer.EventHub.Listener do
                       work_keys: 1,
                       verify_handoff: 2
 
+  @doc "逐项关联完整领取身份。重复、缺失、外来或错误代次均拒绝整批。"
+  def correlate(inputs, reports)
+      when is_list(inputs) and is_list(reports) and length(inputs) == length(reports) do
+    claims = for %{claim: claim} <- inputs, do: claim
+    by_claim = for %{claim: claim, result: result} <- reports, into: %{}, do: {claim, result}
+
+    if map_size(by_claim) == length(inputs) and length(claims) == length(inputs) and
+         MapSet.new(claims) == MapSet.new(Map.keys(by_claim)) do
+      {:ok, Enum.map(inputs, &{&1, Map.fetch!(by_claim, &1.claim)})}
+    else
+      {:error, :invalid_report}
+    end
+  end
+
+  def correlate(_, _), do: {:error, :invalid_report}
+
+  @doc "确认必须推进已捕获代次，不能以稍后的请求代替本批真实覆盖。"
+  def coverage(applied, captured, current, covered)
+      when is_integer(applied) and is_integer(captured) and is_integer(current) and
+             is_integer(covered) and applied >= 0 and applied < covered and covered <= captured and
+             captured <= current do
+    {:ok, :valid}
+  end
+
+  def coverage(_, _, _, _), do: {:error, :invalid_coverage}
+
   @doc "目标由稳定类型及有序维度组成，限制键大小。"
   def target({type, parts} = target)
       when is_atom(type) and type not in [nil, true, false] and is_list(parts) and
