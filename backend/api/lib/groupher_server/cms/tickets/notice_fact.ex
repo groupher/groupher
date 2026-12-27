@@ -301,7 +301,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
             limit: 50
           )
 
-        recheck_page(events, operation, "")
+        recheck_page(events, operation, "", DateTime.utc_now(:second))
       else
         {:ok, :outside}
       end
@@ -321,15 +321,15 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
             limit: 50
           )
 
-        recheck_page(events, operation, "")
+        recheck_page(events, operation, "", DateTime.utc_now(:second))
       else
         {:ok, :outside}
       end
     end
 
-    defp recheck_page(query, operation, cursor) do
+    defp recheck_page(query, operation, cursor, time) do
       rows = Repo.all(from(e in query, where: e.business_key > ^cursor))
-      time = DateTime.utc_now(:second)
+      original_times = recheck_times(rows, operation)
 
       result =
         Enum.reduce_while(rows, {:ok, :pass}, fn event, _ ->
@@ -341,7 +341,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
 
           meta = %Meta{
             operation_ref: operation,
-            occurred_at: time,
+            occurred_at: Map.get(original_times, event.id, time),
             causation_id: event.id,
             suboperation_ref: event.suboperation_ref
           }
@@ -354,11 +354,27 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
 
       case result do
         {:ok, _} when length(rows) == 50 ->
-          recheck_page(query, operation, List.last(rows).business_key)
+          recheck_page(query, operation, List.last(rows).business_key, time)
 
         other ->
           other
       end
+    end
+
+    # 同一变更既可能刷新 Ticket 来源，也可能更新参与者资格。
+    # 以原事件与变更组成的唯一键批量取回首次登记时间，避免跨秒冲突。
+    defp recheck_times([], _operation), do: %{}
+
+    defp recheck_times(rows, operation) do
+      keys = Enum.map(rows, &Jason.encode!([&1.id, operation]))
+
+      Repo.all(
+        from(e in EventHub.Model.Event,
+          where: e.type == "ticket_notice_rechecked" and e.business_key in ^keys,
+          select: {e.causation_id, e.occurred_at}
+        )
+      )
+      |> Map.new()
     end
   else
     def audience(_, _), do: {:error, :invalid_ticket_notice}

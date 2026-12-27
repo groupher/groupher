@@ -110,6 +110,56 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.actor.id)
   end
 
+  test "同一操作跨秒复验保留首次时间，评论与父 Post 双重关联只登记一次", ctx do
+    {:ok, comment} = comment(ctx, ctx.reader)
+
+    {:ok, linked} =
+      CMS.Tickets.link_source(
+        ctx.site,
+        ctx.ticket.id,
+        :comment,
+        comment.id,
+        ctx.ticket.workflow_version,
+        ctx.actor,
+        Ecto.UUID.generate()
+      )
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(%{ctx | ticket: linked}, command)
+    [_owner, reader] = events(command)
+    operation = Ecto.UUID.generate()
+
+    assert {:ok, :pass} =
+             Repo.transact_result(fn ->
+               assert {:ok, :pass} = NoticeFact.recheck(linked.id, operation)
+
+               first =
+                 Repo.get_by!(Model.Event, causation_id: reader.id, operation_ref: operation)
+
+               Process.sleep(1_050)
+               assert DateTime.compare(DateTime.utc_now(:second), first.occurred_at) == :gt
+               assert {:ok, :pass} = NoticeFact.participant_changed(comment, :visible, operation)
+
+               assert Repo.get_by!(Model.Event, causation_id: reader.id, operation_ref: operation) ==
+                        first
+
+               {:ok, :pass}
+             end)
+
+    assert {:ok, _} = CMS.Comments.delete_comment(comment, ctx.reader, Ecto.UUID.generate())
+
+    checks =
+      Repo.all(
+        from(e in Model.Event,
+          where: e.causation_id == ^reader.id and e.operation_ref != ^operation
+        )
+      )
+
+    assert [check] = checks
+    assert {:ok, [%{status: :completed}]} = consume(check)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.reader.id)
+  end
+
   test "原参与者删除评论后撤权，新增评论不能恢复旧通知", ctx do
     {:ok, comment} = comment(ctx, ctx.reader)
     command = Ecto.UUID.generate()
