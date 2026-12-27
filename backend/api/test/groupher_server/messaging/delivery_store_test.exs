@@ -199,6 +199,73 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
   end
 
+  @tag :tmp_dir
+  test "关闭等待已进入的调用，拒绝新操作，重开仍保留原受理", ctx do
+    path = Path.join(ctx.tmp_dir, "drain.dets")
+    on_exit(fn -> File.rm(path) end)
+    {:ok, ledger} = Provider.start_link(:new, path)
+    attempt = package(ctx, 1)
+    parent = self()
+
+    current = fn ->
+      send(parent, :inflight)
+
+      receive do
+        :resume -> evidence(ctx, attempt)
+      after
+        5_000 -> flunk("fixture barrier expired")
+      end
+    end
+
+    submitting =
+      Task.async(fn ->
+        run(fn -> Provider.submit(ledger, attempt.identity, current, :accept) end)
+      end)
+
+    assert_receive :inflight, 5_000
+    closing = Task.async(fn -> Provider.close(ledger) end)
+
+    try do
+      wait_closing(ledger, System.monotonic_time(:millisecond) + 2_000)
+      assert {:error, :ledger_closed} = Provider.isolate(ledger, [])
+
+      assert {:error, :ledger_closed} =
+               Provider.submit(ledger, attempt.identity, current, :accept)
+
+      assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+    after
+      send(submitting.pid, :resume)
+    end
+
+    assert_receive :inflight, 5_000
+    send(submitting.pid, :resume)
+    assert {:ok, {:accepted, _}} = Task.await(submitting)
+    assert {:ok, :closed} = Task.await(closing)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, attempt.identity) end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "两个不同文件在同一 BEAM 独立打开和关闭", ctx do
+    paths = for name <- ["alpha", "beta"], do: Path.join(ctx.tmp_dir, name <> ".dets")
+    on_exit(fn -> Enum.each(paths, &File.rm/1) end)
+    [left, right] = paths
+    {:ok, first} = Provider.start_link(:new, left)
+    {:ok, second} = Provider.start_link(:new, right)
+    assert {:ok, :isolated} = Provider.isolate(first, [])
+    assert {:ok, :closed} = Provider.close(first)
+    assert %{recovery: nil} = Agent.get(second, & &1)
+    {:ok, restored} = Provider.start_link(:restore, left)
+    assert %{recovery: %MapSet{}} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+    assert {:ok, :closed} = Provider.close(second)
+  end
+
   test "独立账本保留受理，确认丢失后跨 25 小时只允许对账", ctx do
     {:ok, provider} = Provider.start_link()
     attempt = package(ctx, 2)
@@ -916,6 +983,14 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
     assert [{"unknown", 1, _}] = delivery_state([id])
     assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  defp wait_closing(ledger, deadline) do
+    unless Agent.get(ledger, & &1.closing) do
+      assert System.monotonic_time(:millisecond) < deadline
+      Process.sleep(10)
+      wait_closing(ledger, deadline)
+    end
   end
 
   defp backend_pid do
