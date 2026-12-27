@@ -64,11 +64,15 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
     fixtures = [post | Enum.map([blog, changelog, doc], &with_comment/1)]
     ids = Enum.map(fixtures, & &1.article.id)
+    unrelated = publish_fixture(:post)
+    unrelated_ids = [unrelated.article.id]
     assert {:error, :legacy_pending} = IndexOwnership.take_over(@target, 1, operation())
 
     review = review_request(post, registry)
     settle_legacy_roots(ids)
     settle_search_sources(registry, ids)
+    settle_legacy_roots(unrelated_ids)
+    settle_search_sources(registry, unrelated_ids)
 
     assert {:ok, %{mode: :owned, generation: 2}} =
              IndexOwnership.take_over(@target, 1, operation())
@@ -80,11 +84,18 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert {:ok, 0} = CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
 
     incremental = documents(ids)
+    unrelated_documents = documents(unrelated_ids)
     assert map_size(incremental) == 7
     assert incremental == authority_documents(fixtures)
-    assert {:ok, %{active_count: 7, rebuild_id: version}} = Search.Rebuild.run(2)
+    assert map_size(unrelated_documents) == 1
+    assert unrelated_documents == authority_documents([unrelated])
+    old_version = Search.PgArticles.version()
+    assert is_binary(old_version)
+    assert {:ok, %{rebuild_id: version}} = Search.Rebuild.run(2)
+    assert version != old_version
     assert Search.PgArticles.version() == version
     assert documents(ids) == incremental
+    assert documents(unrelated_ids) == unrelated_documents
 
     assert {:ok, registry_for_query} = Search.registry([Search.ArticleIndex])
     ctx = query_ctx(post.site, registry_for_query)
