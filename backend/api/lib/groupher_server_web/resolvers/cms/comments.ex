@@ -145,7 +145,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
            GroupherServer.CMS.resolve_community_ref(community_slug) do
       article = article |> Map.delete(:__struct__) |> Map.put(:community, community)
 
-      CMS.create_comment(
+      CMS.create_contributing_comment(
         thread,
         article,
         body_bag,
@@ -185,7 +185,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
       }) do
     community_slug = get_in(args, [:comment_path, :article, :community])
 
-    CMS.reply_to_comment(
+    CMS.reply_with_contribution(
       comment,
       body_bag,
       user,
