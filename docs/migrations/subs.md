@@ -59,7 +59,7 @@ Scenarios 见[S1.2 前置约定与 S2 首次联验](business-scenarios.md#订阅
 - S2.2 发布 subscription_changed，CMS 和 Accounts 独立维护计数、预览和资料。Messaging 可靠接收影响未结项的设置变更，先验站内终止，S5 复验重排。Analytics 需求由 Analysis 按已登记事实处理。监听已选社区动态，首次 Match 与轻量 Event 同事务，经第二次 EventHub 批量交给 Messaging，核对每项身份及重复消费。每个来源通过 S5 前仅开放站内。
 - [S2.2 首批隔离验收](evidence/subs-matches.md)覆盖公开 Post 的 Match 存储和首次交接登记；[CMS 联合验收](evidence/cms-post-publication-joint.md)覆盖原 P1、原范围公开复核和可恢复的站内候选扫描。已联验真实单独订阅经 #706 写入和授权读回；产品入口切换及真实同人提及组合仍待验收。
 - [S2.3 隔离社区选择与本人管理](../feature/subs/README.md#s23-隔离社区选择与本人管理)覆盖公开 Post 首发站内选项、GraphQL、生成类型、个人缓存和订阅者分页。正式切换前仍需在真实登录与退出后重新读取验证。
-- S2.4 用私有社区 M1 被移出、M2 重入、旧任务迟到验证 M1 不复活。临时不可见时禁止披露，恢复后按当前权限读取已交付历史。暂停 Subs、排空 EventHub，核对独立扫描积压及最老年龄，恢复后无需新流量即可排空。
+- S2.4 用私有社区 M1 被移出、M2 重入、旧任务迟到验证 M1 不复活。临时不可见时禁止披露，恢复后按当前权限读取已交付历史。暂停 Subs、排空 EventHub，核对独立扫描积压及最老年龄，恢复后无需新流量即可排空。[CMS 隔离成员证明](evidence/community-membership-proof.md)只覆盖原实例与当前 Gate 的联合验证。
 
 - S2.5 按[恢复公开与扫描身份](../feature/subs/roadmap/matching.md#恢复公开与扫描身份)验证原扫描已到末页、恢复重复派发、隐藏期间新增订阅、渠道关开和原关系终止。原资格可完成一次，重放不重复。与 MSG4.4b 联验已有 Match、首次确认前隐藏、恢复后无新 Match 事件。交换恢复与暂停登记、Subs 刷新与 Messaging 唤醒的顺序，停流后原等待项仍能完成。
 
