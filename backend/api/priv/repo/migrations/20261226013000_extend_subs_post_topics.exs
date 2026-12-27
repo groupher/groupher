@@ -53,6 +53,19 @@ defmodule GroupherServer.Repo.Migrations.ExtendSubsPostTopics do
     """)
 
     constraints(true)
+
+    # 仅移除 JSON 字符串之外的排版空白，与 Search 的紧凑编码一致。
+    create(
+      constraint(:conditions, :subs_topic_query_size,
+        prefix: @prefix,
+        check: ~S"""
+        octet_length(regexp_replace(
+          topic_query::text, $pattern$("(?:[^"\\]|\\.)*")|[[:space:]]+$pattern$, $replacement$\1$replacement$, 'g'
+        )) <= 32768
+        """
+      )
+    )
+
     drop(unique_index(:conditions, [:subscription_id, :option_type], prefix: @prefix))
 
     create(
@@ -102,6 +115,7 @@ defmodule GroupherServer.Repo.Migrations.ExtendSubsPostTopics do
       )
     )
 
+    drop(constraint(:conditions, :subs_topic_query_size, prefix: @prefix))
     constraints(false)
     execute("ALTER TABLE subs.matches DROP CONSTRAINT subs_matches_condition_option")
 
@@ -139,14 +153,15 @@ defmodule GroupherServer.Repo.Migrations.ExtendSubsPostTopics do
 
   defp constraints(topics?) do
     scope =
-      if topics?,
-        do: @scope <> " OR (resource_scope_ref = 0 AND option_type = 'post_topic')",
-        else: @scope
+      if topics? do
+        @scope <> " OR (resource_scope_ref = 0 AND option_type = 'post_topic')"
+      else
+        @scope
+      end
 
     topic_condition = """
     (option_type = 'post_topic' AND resource_scope_ref = 0 AND target_ref IS NULL
       AND topic_query IS NOT NULL AND jsonb_typeof(topic_query) = 'object'
-      AND octet_length(topic_query::text) <= 32768
       AND topic_digest IS NOT NULL AND octet_length(topic_digest) = 32
       AND topic_semantics IS NOT NULL AND btrim(topic_semantics) <> ''
       AND (topic_disabled_at IS NULL OR

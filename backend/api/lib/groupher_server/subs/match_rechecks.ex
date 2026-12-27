@@ -313,6 +313,8 @@ defmodule GroupherServer.Subs.MatchRechecks do
     end
   end
 
+  defp recheck_match(%Match{}), do: {:error, :match_conflict}
+
   defp verify(match, %{fact: fact, status: :terminated}) do
     with {:ok, :verified} <- Matches.verify_origin(match, fact), do: {:ok, :terminated}
   end

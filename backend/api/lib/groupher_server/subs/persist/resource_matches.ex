@@ -87,7 +87,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
 
   defp existing(attrs) do
     case Repo.get_by(Match, Map.to_list(Map.take(attrs, @key))) do
-      %Match{} = record ->
+      %Match{authorization_type: :public_post_resource} = record ->
         fields = Map.keys(attrs) -- [:match_ref]
 
         if Map.take(record, fields) == Map.take(attrs, fields) do
@@ -96,7 +96,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
           {:error, :match_conflict}
         end
 
-      nil ->
+      _ ->
         {:error, :match_conflict}
     end
   end

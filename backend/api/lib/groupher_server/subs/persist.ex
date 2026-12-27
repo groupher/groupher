@@ -5,6 +5,7 @@ defmodule GroupherServer.Subs.Persist do
       命令变更 -> 域锁 -> 本人区间 -> 原子提交
   """
 
+  import Ecto.Changeset, only: [change: 1, check_constraint: 3]
   import Ecto.Query
 
   alias GroupherServer.{CommandPipeline, Repo, Subs}
@@ -74,6 +75,21 @@ defmodule GroupherServer.Subs.Persist do
 
   defp topic_current(_, _), do: {:error, :stale_subscription}
 
+  defp insert_topic_condition(condition) do
+    changeset =
+      condition
+      |> change()
+      |> check_constraint(:topic_query, name: :subs_topic_query_size)
+
+    case Repo.insert(changeset, mode: :savepoint) do
+      {:error, %{errors: [topic_query: {_, [constraint: :check, constraint_name: _]}]}} ->
+        {:error, :budget_exceeded}
+
+      result ->
+        result
+    end
+  end
+
   defp topic_selection(%{post_enabled_from_boundary: nil}, _, _, _, %{action: action}, _)
        when action in [:select, :resume] do
     {:error, :post_disabled}
@@ -86,7 +102,7 @@ defmodule GroupherServer.Subs.Persist do
          false <- Enum.any?(rows, &(&1.topic_digest == digest)),
          {:ok, subscription} <- topic_subscription(domain, user_id, current, boundary),
          {:ok, condition} <-
-           Repo.insert(%Condition{
+           insert_topic_condition(%Condition{
              subscription_id: subscription.id,
              community_ref: domain.community_ref,
              option_type: :post_topic,

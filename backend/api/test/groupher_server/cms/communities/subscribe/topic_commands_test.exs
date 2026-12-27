@@ -301,6 +301,128 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
            ) == Enum.sort([f.actor.id, other.id])
   end
 
+  test "规范 JSON 恰好 32 KiB 可保存，超出一个字节返回预算错误", f do
+    request = fn extra ->
+      predicates =
+        0..127
+        |> Enum.map(fn index ->
+          suffix = if index < rem(extra, 128), do: 1, else: 0
+          padding = String.duplicate("x", 230 + div(extra, 128) + suffix)
+          "tag #{String.pad_leading(Integer.to_string(index), 3, "0")} \"\\#{padding}"
+        end)
+        |> Enum.chunk_every(32)
+        |> Enum.map(&%{"field" => "tag", "op" => "in", "value" => &1})
+
+      base = topic_request(f.site, "a")
+      sources = [%{"resource" => "artiment", "filter" => %{"and" => predicates}}]
+      query = Map.merge(base.query, %{"sources" => sources, "text" => "", "sort" => []})
+      %{base | query: query}
+    end
+
+    assert {:ok, baseline} = Subs.TopicRules.validate(request.(0).query, f.site.ref, f.actor.id)
+    extra = 32_768 - byte_size(baseline)
+    at_limit = request.(extra)
+
+    assert {:ok, canonical} = Subs.TopicRules.validate(at_limit.query, f.site.ref, f.actor.id)
+    assert byte_size(canonical) == 32_768
+    assert {:ok, %{current: [condition]}} = change(f, at_limit)
+    assert Repo.get!(Condition, condition.condition_id).topic_query == Jason.decode!(canonical)
+
+    beyond = request.(extra + 1)
+    assert byte_size(Jason.encode!(beyond.query)) == 32_769
+    assert {:error, :budget_exceeded} =
+             change(f, %{
+               beyond
+               | subscription_id: condition.subscription_id,
+                 revision: condition.revision
+             })
+  end
+
+  test "直提及核验只合并同一收件人的社区发布匹配", f do
+    key = :direct_preferences
+    old = Application.fetch_env(:groupher_server, key)
+    Application.put_env(:groupher_server, key, true)
+
+    on_exit(fn ->
+      case old do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+    end)
+
+    assert {:ok, _} =
+             GroupherServer.Messaging.update_direct_preferences(f.actor, Ecto.UUID.generate(), %{
+               enabled: true,
+               generation: 0
+             })
+
+    assert {:ok, %{current: [_]}} = change(f, title(f.site, "prefix", "Topic"))
+
+    assert {:ok, _} =
+             Subs.update_community(f.site, f.actor, Ecto.UUID.generate(), %{
+               action: :select,
+               subscription_id: 0,
+               revision: 0
+             })
+
+    mention = %{
+      "type" => "mention",
+      "key" => "user:#{f.actor.login}",
+      "children" => [%{"text" => f.actor.login}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [mention]}]))
+    command = Ecto.UUID.generate()
+
+    attrs =
+      mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+      |> Map.delete(:body)
+      |> Map.put(:body_bag, body)
+      |> Map.put(:title, "Topic with direct mention")
+
+    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
+    assert {:ok, %{claims: claims}} =
+             EventHub.transact(fn ->
+               Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+             end)
+
+    [%Match{authorization_type: :public_post_topic} = topic] = Map.values(claims)
+
+    registry = CMS.Articles.PostPublicationJoint.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [_]} = EventHub.consume(registry, :subs_post_publication, 0, 1)
+    community = Repo.get_by!(Match, source_event_id: root.id, authorization_type: :public_post)
+
+    direct =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_direct_requested",
+        causation_id: root.id
+      )
+
+    assert {:ok, _} = EventHub.handoff(registry, direct.id, %{})
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_direct, 0, 1)
+
+    refs = [topic.match_ref, community.match_ref]
+
+    assert Repo.all(
+             from(r in "notice_reasons",
+               prefix: "messaging",
+               where: r.type == "subscription" and r.instance_ref in ^refs,
+               select: {r.instance_ref, r.revoked_at}
+             )
+           ) == [{community.match_ref, nil}]
+  end
+
   test "话题与资源选项同时启用时，关闭 Post 的旧重查只登记支持的 Match", f do
     assert Subs.Config.topics_enabled?()
     assert Subs.Config.resource_enabled?()
