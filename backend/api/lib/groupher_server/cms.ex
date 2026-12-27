@@ -16,6 +16,9 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "按原首发及受信收件人批量读取提及实例和终局。"
+  defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
+
   @doc "从已授权的选定版本提取指定字段。"
   defdelegate project(source, fields), to: __MODULE__.FrontDesk
 
@@ -27,6 +30,16 @@ defmodule GroupherServer.CMS do
 
   @doc "批量确认隔离索引的文章候选，复用结构查询的公开 Gate 与显式筛选。"
   defdelegate confirm_search_articles(query, ctx, candidates),
+    to: __MODULE__.SearchArtiments.Structured
+
+  @doc "声明当前已验证的 Post 直接匹配字段。"
+  defdelegate direct_match_fields(), to: __MODULE__.SearchArtiments.Structured
+
+  @doc "读取 Post 直接匹配的显式字段状态。"
+  defdelegate direct_match_statuses(), to: __MODULE__.SearchArtiments.Structured
+
+  @doc "在同一公开 Post 绑定上核对条件和实际输入。"
+  defdelegate match_post_conditions(resource, conditions, ctx),
     to: __MODULE__.SearchArtiments.Structured
 
   @doc false

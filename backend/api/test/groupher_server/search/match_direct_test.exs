@@ -1,0 +1,798 @@
+defmodule GroupherServer.Search.MatchDirectTest do
+  @moduledoc "用原生 Post、绑定、标签和 Gate 对照指定资源的直接匹配。"
+  use GroupherServer.TestMate, async: false
+
+  import Ecto.Query
+
+  alias GroupherServer.{CMS, Performance, Repo, Search, Test}
+  alias CMS.Model.ArticleEvent
+  alias CMS.Model.{ArticleLifecycle, ArticlePublic, ArticleWorkingCopy, BindingInstance}
+  alias CMS.Outbox.Event
+  alias Performance.SqlCapture
+  alias Search.Ctx
+
+  setup do
+    {site, article, _, owner} = mock_article(:post)
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: site.id)
+    head = Repo.get!(ArticlePublic, article.id)
+    anchor = ~U[2026-12-26 12:00:00Z]
+
+    ctx = %Ctx{
+      registry: %{},
+      entry: :match,
+      purpose: :subscription_match,
+      actor: owner.id,
+      communities: [site.ref],
+      anchor: anchor
+    }
+
+    resource = %{
+      type: :article,
+      thread: :post,
+      article_id: article.id,
+      scope_ref: binding.id,
+      community_ref: site.ref,
+      snapshot_id: head.snapshot_id
+    }
+
+    %{site: site, article: article, owner: owner, ctx: ctx, resource: resource, binding: binding}
+  end
+
+  test "Post 字段权威声明与实际准入一致，未知字段和其他资源不推断下线" do
+    fields = CMS.direct_match_fields()
+    assert Map.keys(fields) |> Enum.sort() == [:state, :tag, :thread, :title, :type]
+
+    for field <- Map.keys(fields) do
+      assert {:ok, :available} =
+               Search.match_field_status({:article, :post}, Atom.to_string(field))
+    end
+
+    for field <- ["upvotes", "inserted_at"] do
+      assert {:ok, :not_admitted} = Search.match_field_status({:article, :post}, field)
+    end
+
+    assert {:ok, :unknown} = Search.match_field_status({:article, :post}, "missing")
+    assert {:ok, :unknown} = Search.match_field_status({:comment, :post}, "title")
+    assert {:ok, :unknown} = Search.match_field_status({:article, :doc}, "tag")
+  end
+
+  test "仅明确的永久下线终止旧条件，缺失声明和临时缺少实现保持独立" do
+    fields = CMS.direct_match_fields()
+    statuses = CMS.direct_match_statuses()
+
+    assert {:ok, :unknown} =
+             Search.Match.resolve_status("tag", Map.delete(statuses, :tag), fields)
+
+    assert {:ok, :temporarily_unavailable} =
+             Search.Match.resolve_status("tag", statuses, Map.delete(fields, :tag))
+
+    assert {:ok, :temporarily_unavailable} =
+             Search.Match.resolve_status(
+               "tag",
+               %{statuses | tag: :temporarily_unavailable},
+               fields
+             )
+
+    assert {:ok, :retired} =
+             Search.Match.resolve_status(
+               "tag",
+               %{statuses | tag: :retired},
+               Map.delete(fields, :tag)
+             )
+  end
+
+  test "同一资源的 1、10、32 条条件共享读取，反序和单项匹配按键等价", fixture do
+    %{resource: resource, ctx: ctx, article: article} = fixture
+
+    candidates =
+      for n <- 1..32 do
+        state = if rem(n, 2) == 0, do: "published", else: "archived"
+        %{key: "candidate-#{n}", query: query(leaf("state", state))}
+      end
+
+    for size <- [1, 10, 32] do
+      batch = Enum.take(candidates, size)
+
+      {{:ok, results}, capture} =
+        SqlCapture.capture(article.id, "M1 批量", fn ->
+          Search.match_many(resource, batch, ctx)
+        end)
+
+      counts = SqlCapture.counts(capture.queries)
+      assert counts["sql-count"] == 1
+      IO.inspect({size, counts["sql-count"], counts["query-us"]}, label: "M1 批量")
+      assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(batch), ctx)
+      assert map_size(results) == size
+
+      for entry <- batch do
+        assert {:ok, {outcome, proof}} = Map.fetch!(results, entry.key)
+        assert proof.candidate_key == entry.key
+        assert proof.recipient_id == ctx.actor
+        assert proof.anchor == ctx.anchor
+        assert {:ok, {^outcome, single}} = Search.match(resource, entry.query, ctx)
+        assert %{single | candidate_key: entry.key} == proof
+      end
+    end
+
+    assert {:error, :invalid_match_request} =
+             Search.match_many(
+               resource,
+               [%{key: "extra", query: hd(candidates).query} | candidates],
+               ctx
+             )
+  end
+
+  test "不同锚点与无效条件独立核验，禁止未开放统计和时间字段", fixture do
+    %{resource: resource, ctx: ctx} = fixture
+    rule = query(leaf("state", "published"))
+    later = DateTime.add(ctx.anchor, 60, :second)
+
+    fields = CMS.direct_match_fields()
+    assert Map.has_key?(fields, :tag)
+    assert Map.has_key?(fields, :state)
+    refute Map.has_key?(fields, :upvotes)
+    refute Map.has_key?(fields, :inserted_at)
+
+    candidates = [
+      %{key: "first", query: rule},
+      %{key: "later", query: rule, anchor: later},
+      %{key: "invalid", query: rule, actor: nil},
+      %{key: "votes", query: query(leaf("upvotes", 0))},
+      %{
+        key: "time",
+        query:
+          query(%{
+            "field" => "inserted_at",
+            "op" => "gte",
+            "value" => DateTime.to_iso8601(ctx.anchor)
+          })
+      }
+    ]
+
+    assert {:ok, results} = Search.match_many(resource, candidates, ctx)
+    assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(candidates), ctx)
+    assert {:ok, {:matched, %{anchor: first}}} = results["first"]
+    assert first == ctx.anchor
+    assert {:ok, {:matched, %{anchor: ^later}}} = results["later"]
+    assert {:error, :invalid_match_context} = results["invalid"]
+    assert {:error, :invalid_filter} = results["votes"]
+    assert {:error, :invalid_filter} = results["time"]
+    assert_direct_key(rule, fixture, true)
+  end
+
+  test "相同快照的标签和状态独立变化，反序输入依候选键回传实际凭据", fixture do
+    %{site: site, article: article, owner: owner, ctx: ctx, resource: resource, binding: binding} =
+      fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    tagged = query(leaf("tag", tag.slug))
+    archived = query(leaf("state", "archived"))
+    mixed = query(%{"or" => [leaf("tag", tag.slug), %{"not" => leaf("body", "needle")}]})
+
+    candidates = [
+      %{key: "archived", query: archived},
+      %{key: "unsupported", query: mixed},
+      %{key: "tagged", query: tagged},
+      %{key: "fulltext", query: Map.put(tagged, "text", "needle")}
+    ]
+
+    assert {{:ok, results}, capture} =
+             SqlCapture.capture(article.id, "Post match 多条件", fn ->
+               Search.match_many(resource, Enum.reverse(candidates), ctx)
+             end)
+
+    assert %{
+             "archived" => {:ok, {:not_matched, before_state}},
+             "tagged" => {:ok, {:not_matched, before_tag}},
+             "unsupported" => {:error, :invalid_filter},
+             "fulltext" => {:error, :unsupported_match_condition}
+           } = results
+
+    assert before_tag.candidate_key == "tagged"
+    assert before_state.candidate_key == "archived"
+    assert before_tag.condition_digest != before_state.condition_digest
+    assert before_tag.resource_key == {:article, :post, article.id, binding.id}
+    assert before_tag.snapshot_id == resource.snapshot_id
+    assert before_tag.recipient_id == ctx.actor and before_tag.anchor == ctx.anchor
+    assert [%{verb: "SELECT", source: "articles"}] = capture.queries
+    counts = SqlCapture.counts(capture.queries)
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "M1 同收件人")
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+
+    assert {:ok,
+            %{
+              "tagged" => {:ok, {:matched, after_tag}},
+              "archived" => {:ok, {:not_matched, still_published}}
+            }} =
+             Search.match_many(resource, candidates, ctx)
+
+    assert after_tag.tag_digest != before_tag.tag_digest
+    assert after_tag.lifecycle == before_tag.lifecycle
+    assert after_tag.condition_digest == before_tag.condition_digest
+    assert still_published.snapshot_id == resource.snapshot_id
+    assert_direct_key(tagged, fixture, true)
+
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:ok, {:not_matched, removed}} = Search.match(resource, tagged, ctx)
+    assert removed.tag_digest == before_tag.tag_digest
+    assert removed.lifecycle == after_tag.lifecycle
+    assert_direct_key(tagged, fixture, false)
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    lifecycle = Repo.get_by!(ArticleLifecycle, article_id: article.id)
+    assert {:ok, _} = CMS.Articles.Lifecycle.transition(article, :archived, lifecycle.version)
+
+    assert {:ok,
+            %{
+              "archived" => {:ok, {:matched, after_state}},
+              "tagged" => {:ok, {:matched, tag_same}}
+            }} =
+             Search.match_many(resource, candidates, ctx)
+
+    assert after_state.lifecycle == {:archived, lifecycle.version + 1}
+    assert after_state.snapshot_id == resource.snapshot_id
+
+    assert after_state.tag_digest == after_tag.tag_digest and
+             tag_same.tag_digest == after_tag.tag_digest
+
+    assert_direct_key(archived, fixture, true)
+
+    assert {:error, :invalid_candidate_key} =
+             Search.match_many(resource, List.duplicate(hd(candidates), 2), ctx)
+  end
+
+  test "草稿创建快照未公开，编辑后首发不能证明草稿曾公开", fixture do
+    %{site: site, owner: owner, ctx: ctx, resource: resource} = fixture
+    attrs = %{title: "草稿", body_bag: mock_body_bag(mock_comment("草稿正文").json)}
+
+    assert {:ok, %{article: article, working_copy: work}} =
+             CMS.Articles.create_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    created = Repo.get_by!(CMS.Model.ArticleEvent, article_id: article.id, type: :create)
+
+    public = publish_edit(article, site, work, owner, nil, "公开标题")
+    refute created.after_snapshot_id == public.snapshot_id
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: site.id)
+
+    target = %{
+      resource
+      | article_id: article.id,
+        scope_ref: binding.id,
+        snapshot_id: created.after_snapshot_id
+    }
+
+    rule = query(leaf("state", "published"))
+    assert {:ok, {:not_ready, _}} = Search.match(target, rule, ctx)
+
+    assert {:ok, {:matched, _}} =
+             Search.match(%{target | snapshot_id: public.snapshot_id}, rule, ctx)
+
+    copy = Repo.get!(ArticleWorkingCopy, work.id)
+    current = publish_edit(article, site, copy, owner, public.snapshot_id, "再次发布")
+
+    assert {:ok, {:superseded, proof}} =
+             Search.match(%{target | snapshot_id: public.snapshot_id}, rule, ctx)
+
+    assert proof.snapshot_id == current.snapshot_id
+    assert {:ok, {:not_ready, _}} = Search.match(target, rule, ctx)
+  end
+
+  test "未知版本未就绪，已知旧发布被替代，缺失绑定不披露凭据", fixture do
+    %{ctx: ctx, resource: resource} = fixture
+    rule = query(leaf("state", "published"))
+    unknown = Ecto.UUID.generate()
+
+    assert {:ok, {:not_ready, pending}} =
+             Search.match(%{resource | snapshot_id: unknown}, rule, ctx)
+
+    assert pending.requested_snapshot_id == unknown
+    assert pending.snapshot_id == resource.snapshot_id
+
+    assert {:ok, :inaccessible} =
+             Search.match(%{resource | scope_ref: resource.scope_ref + 1}, rule, ctx)
+
+    created = Repo.get_by!(ArticleEvent, article_id: fixture.article.id, type: :create)
+    published = Repo.get_by!(ArticleEvent, article_id: fixture.article.id, type: :publish)
+    assert published.operation_ref == created.operation_ref
+    assert published.after_snapshot_id == resource.snapshot_id
+
+    next = publish_title(fixture, resource, "另一个公开版本")
+    assert {:ok, {:superseded, proof}} = Search.match(resource, rule, ctx)
+    assert proof.requested_snapshot_id == resource.snapshot_id
+    assert proof.snapshot_id == next.snapshot_id
+
+    assert {:ok, {:matched, _}} = Search.match(next, rule, ctx)
+
+    title = query(%{"field" => "title", "op" => "prefix", "value" => "另一个"})
+
+    assert {:ok, {:matched, _}} = Search.match(next, title, ctx)
+
+    assert_direct_key(title, fixture, true)
+  end
+
+  test "MEH-09：V2 短暂命中，V3 先执行时只有当前失配可用于首次认领", fixture do
+    rule = query(%{"field" => "title", "op" => "prefix", "value" => "话题命中"})
+    v2 = publish_title(fixture, fixture.resource, "话题命中 V2")
+    assert {:matched, _} = topic_match(fixture, v2, rule)
+
+    v3 = publish_title(fixture, v2, "无关 V3")
+    assert {:not_matched, current} = topic_match(fixture, v3, rule)
+    assert {:superseded, delayed} = topic_match(fixture, v2, rule)
+    assert delayed.snapshot_id == current.snapshot_id
+    assert delayed.requested_snapshot_id == v2.snapshot_id
+
+    unknown = %{v3 | snapshot_id: Ecto.UUID.generate()}
+    assert {:not_ready, pending} = topic_match(fixture, unknown, rule)
+    assert pending.snapshot_id == current.snapshot_id
+    assert pending.requested_snapshot_id == unknown.snapshot_id
+  end
+
+  test "MEH-09：同键端点凭据相等，无法区分持续命中与 H1→H2→H1", fixture do
+    %{site: site, article: article, owner: owner, resource: resource} = fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    rule = query(leaf("tag", tag.slug))
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, h1} = topic_match(fixture, resource, rule)
+    assert {:matched, ^h1} = topic_match(fixture, resource, rule)
+
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:not_matched, h2} = topic_match(fixture, resource, rule)
+    assert h2.tag_digest != h1.tag_digest
+    assert h2.resource_key == h1.resource_key
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, ^h1} = topic_match(fixture, resource, rule)
+
+    next = publish_title(fixture, resource, "仅修改标题")
+    assert {:matched, latest} = topic_match(fixture, next, rule)
+    assert {:superseded, previous} = topic_match(fixture, resource, rule)
+    assert latest.snapshot_id != h1.snapshot_id
+    assert previous.snapshot_id == latest.snapshot_id
+
+    assert Map.drop(latest, [:snapshot_id, :requested_snapshot_id]) ==
+             Map.drop(h1, [:snapshot_id, :requested_snapshot_id])
+  end
+
+  test "MEH-09：真实发布链可去重和排序，但不覆盖同一快照内的标签变化", fixture do
+    %{site: site, article: article, owner: owner, resource: resource} = fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    rule = query(leaf("tag", tag.slug))
+    {before_events, before_effects} = continuity_sources(fixture)
+    base = Enum.max_by(before_events, & &1.sequence)
+    assert base.after_snapshot_id == resource.snapshot_id
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, start} = topic_match(fixture, resource, rule)
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:not_matched, _} = topic_match(fixture, resource, rule)
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:matched, ^start} = topic_match(fixture, resource, rule)
+
+    {after_events, after_effects} = continuity_sources(fixture)
+    assert MapSet.new(after_events) == MapSet.new(before_events)
+    new_effects = after_effects -- before_effects
+    assert length(new_effects) == 3
+    assert length(Enum.uniq_by(new_effects, & &1.operation_ref)) == 3
+
+    for effect <- new_effects do
+      assert effect.resource_id == to_string(site.id)
+
+      assert effect.data == %{
+               "community" => site.slug,
+               "community_id" => site.id,
+               "thread" => "post"
+             }
+    end
+
+    middle = publish_title(fixture, resource, "只修改标题一次")
+    latest = publish_title(fixture, middle, "只修改标题两次")
+    assert {:matched, current} = topic_match(fixture, latest, rule)
+    assert current.resource_key == start.resource_key
+    assert current.tag_digest == start.tag_digest
+
+    {events, effects} = continuity_sources(fixture)
+    assert MapSet.new(effects) == MapSet.new(after_effects)
+    head = Enum.max_by(events, & &1.sequence)
+    segment = Enum.filter(events, &(&1.sequence > base.sequence))
+
+    [page] = publication_page(base, head)
+    assert {:pending, :article_history_gap} = publication_chain(base, head, [page])
+    {rest, last} =
+      Enum.map_reduce(tl(segment), page, fn _, cursor ->
+        [event] = publication_page(cursor, head)
+        {event, event}
+      end)
+
+    assert last == head
+    assert [page | rest] == Enum.sort_by(segment, & &1.sequence)
+    assert publication_page(head, head) == []
+
+    assert {:pending, :tag_interval_unverified} =
+             topic_continuity(base, head, rest ++ [page, page], start, current)
+
+    assert {:ok, [first, second]} = publication_chain(base, head, [head | segment])
+    assert first.after_snapshot_id == middle.snapshot_id
+    assert second.after_snapshot_id == latest.snapshot_id
+    assert first.before_snapshot_id == resource.snapshot_id
+    assert second.before_snapshot_id == middle.snapshot_id
+    assert first.previous_event_id == nil and second.previous_event_id == nil
+    assert first.id != second.id and first.operation_ref != second.operation_ref
+
+    missing_middle = Enum.reject(segment, &(&1.id == first.id))
+
+    assert {:pending, :article_history_gap} =
+             topic_continuity(base, head, missing_middle, start, current)
+
+    missing_tail = Enum.reject(segment, &(&1.id == head.id))
+
+    assert {:pending, :article_history_gap} =
+             topic_continuity(base, head, missing_tail, start, current)
+
+    assert {:pending, :tag_interval_unverified} =
+             topic_continuity(base, head, [head | segment], start, current)
+
+    later_ctx = %{fixture.ctx | anchor: DateTime.add(fixture.ctx.anchor, 1, :second)}
+    assert {:matched, later} = topic_match(%{fixture | ctx: later_ctx}, latest, rule)
+
+    assert {:pending, :input_boundary_mismatch} =
+             topic_continuity(base, head, segment, start, later)
+
+    assert {:matched, other_condition} =
+             topic_match(fixture, latest, query(leaf("state", "published")))
+
+    assert {:pending, :input_boundary_mismatch} =
+             topic_continuity(base, head, segment, start, other_condition)
+  end
+
+  defp continuity_sources(%{article: article, site: site}) do
+    resource_id = to_string(site.id)
+
+    {{:ok, sources}, capture} =
+      SqlCapture.capture(article.id, "MEH-09 来源记录", fn ->
+        events = Repo.all(from(event in ArticleEvent, where: event.article_id == ^article.id))
+
+        effects =
+          Repo.all(
+            from(effect in Event,
+              where:
+                effect.resource_type == "community" and effect.resource_id == ^resource_id and
+                  effect.event == "community.taxonomy_changed"
+            )
+          )
+
+        {:ok, {events, effects}}
+      end)
+
+    assert capture.status == "collected"
+
+    assert Enum.map(capture.queries, &{&1.verb, &1.source}) ==
+             [{"SELECT", "article_events"}, {"SELECT", "outbox_events"}]
+
+    IO.inspect(SqlCapture.counts(capture.queries)["query-us"], label: "MEH-09 来源 SQL 微秒")
+    sources
+  end
+
+  defp publication_page(cursor, head) do
+    assert cursor.article_id == head.article_id
+
+    {events, capture} =
+      SqlCapture.capture(cursor.article_id, "MEH-09 发布分页", fn ->
+        Repo.all(
+          from(event in ArticleEvent,
+            where:
+              event.article_id == ^cursor.article_id and event.sequence > ^cursor.sequence and
+                event.sequence <= ^head.sequence,
+            order_by: [asc: event.sequence],
+            limit: 1
+          )
+        )
+      end)
+
+    assert Enum.map(capture.queries, &{&1.verb, &1.source}) == [{"SELECT", "article_events"}]
+    IO.inspect(SqlCapture.counts(capture.queries)["query-us"], label: "MEH-09 分页 SQL 微秒")
+    events
+  end
+
+  # 仅验证夹具从真实 ArticleEvent 取得的有界发布链，不生成话题证明。
+  defp publication_chain(base, head, delivered) do
+    ordered = delivered |> Enum.uniq() |> Enum.sort_by(& &1.sequence)
+    publications = Enum.filter(ordered, &(&1.type == :publish))
+
+    linked? =
+      [base | ordered]
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.all?(fn [previous, event] ->
+        event.article_id == base.article_id and event.sequence == previous.sequence + 1
+      end)
+
+    snapshots_linked? =
+      [base | publications]
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.all?(fn [previous, event] ->
+        event.before_snapshot_id == previous.after_snapshot_id
+      end)
+
+    if linked? and snapshots_linked? and List.last(ordered, base) == head do
+      {:ok, publications}
+    else
+      {:pending, :article_history_gap}
+    end
+  end
+
+  defp topic_continuity(base, head, delivered, start, current) do
+    dimensions =
+      ~w(resource_key community_ref recipient_id anchor condition_digest matching_semantics_version)a
+
+    if start.snapshot_id == base.after_snapshot_id and
+         current.snapshot_id == head.after_snapshot_id and
+         Map.take(start, dimensions) == Map.take(current, dimensions) do
+      case publication_chain(base, head, delivered) do
+        {:ok, _publications} -> {:pending, :tag_interval_unverified}
+        {:pending, _} = pending -> pending
+      end
+    else
+      {:pending, :input_boundary_mismatch}
+    end
+  end
+
+  defp topic_match(fixture, resource, rule) do
+    assert {{:ok, %{"topic" => {:ok, {outcome, proof}}}}, capture} =
+             SqlCapture.capture(fixture.article.id, "MEH-09 Post match", fn ->
+               Search.match_many(resource, [%{key: "topic", query: rule}], fixture.ctx)
+             end)
+
+    assert [%{verb: "SELECT", source: "articles"}] = capture.queries
+    counts = SqlCapture.counts(capture.queries)
+    IO.inspect({outcome, counts["sql-count"], counts["query-us"]}, label: "MEH-09")
+    {outcome, proof}
+  end
+
+  defp publish_title(fixture, resource, title) do
+    %{article: article, site: site, owner: owner} = fixture
+    copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    public = publish_edit(article, site, copy, owner, resource.snapshot_id, title)
+    %{resource | snapshot_id: public.snapshot_id}
+  end
+
+  test "不同收件人不共享授权，原范围换绑和越社区规则分别拒绝", fixture do
+    %{site: site, article: article, owner: owner, ctx: ctx, resource: resource} = fixture
+    {:ok, other} = mock_community(owner)
+
+    for scope <- [site, other] do
+      assert {:ok, _} =
+               Test.PassportFixture.grant_community(owner, scope.slug, %{"article.mirror" => true})
+    end
+
+    assert {:ok, _} = CMS.mirror_article(other, article.id, [], owner, site, Ecto.UUID.generate())
+    mirror = Repo.get_by!(BindingInstance, article_id: article.id, community_id: other.id)
+    rule = query(leaf("state", "published"))
+    assert {:ok, :inaccessible} = Search.match(%{resource | scope_ref: mirror.id}, rule, ctx)
+
+    assert {:error, :unsupported_match_condition} =
+             Search.match(resource, Map.put(rule, "communities", [other.ref]), ctx)
+
+    other_ctx = %{ctx | communities: [other.ref]}
+    old = %{resource | scope_ref: mirror.id, community_ref: other.ref}
+    assert {:ok, {:matched, old_proof}} = Search.match(old, rule, other_ctx)
+    assert {:ok, _} = CMS.unmirror_article(other, article.id, owner, Ecto.UUID.generate())
+    assert {:ok, :inaccessible} = Search.match(old, rule, other_ctx)
+    assert {:ok, _} = CMS.mirror_article(other, article.id, [], owner, site, Ecto.UUID.generate())
+
+    fresh =
+      Repo.one!(
+        Ecto.Query.from(i in BindingInstance,
+          where:
+            i.article_id == ^article.id and i.community_id == ^other.id and is_nil(i.closed_at)
+        )
+      )
+
+    refute fresh.id == mirror.id
+    assert {:ok, :inaccessible} = Search.match(old, rule, other_ctx)
+
+    assert {:ok, {:matched, fresh_proof}} =
+             Search.match(%{old | scope_ref: fresh.id}, rule, other_ctx)
+
+    assert old_proof.resource_key == {:article, :post, article.id, mirror.id}
+    assert fresh_proof.resource_key == {:article, :post, article.id, fresh.id}
+    assert old_proof.community_ref == fresh_proof.community_ref
+
+    head =
+      Repo.one!(
+        from(e in ArticleEvent,
+          where: e.article_id == ^article.id,
+          order_by: [desc: e.sequence],
+          limit: 1
+        )
+      )
+
+    assert {:pending, :input_boundary_mismatch} =
+             topic_continuity(head, head, [], old_proof, fresh_proof)
+
+    {:ok, reviewer} = db_insert(:user)
+
+    assert {:ok, _} =
+             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => true})
+
+    candidates = [
+      %{key: "owner", query: rule},
+      %{key: "reviewer", query: rule, actor: reviewer.id}
+    ]
+
+    assert {:ok,
+            %{
+              "owner" => {:ok, {:matched, owner_proof}},
+              "reviewer" => {:ok, {:matched, reviewer_proof}}
+            }} =
+             Search.match_many(resource, candidates, ctx)
+
+    assert owner_proof.recipient_id == owner.id
+    assert reviewer_proof.recipient_id == reviewer.id
+
+    assert {:ok, _} =
+             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => false})
+
+    swapped = [
+      %{key: "owner", query: rule, actor: reviewer.id},
+      %{key: "reviewer", query: rule, actor: owner.id}
+    ]
+
+    assert {:ok, %{"owner" => {:ok, {:matched, first}}, "reviewer" => {:ok, {:matched, second}}}} =
+             Search.match_many(resource, swapped, ctx)
+
+    assert first.recipient_id == reviewer.id
+    assert second.recipient_id == owner.id
+    assert second.candidate_key == "reviewer"
+
+    assert {:ok, _} =
+             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => true})
+
+    lifecycle = Repo.get_by!(ArticleLifecycle, article_id: article.id)
+
+    assert {:ok, _} =
+             Repo.transact(fn ->
+               CMS.apply_review_block(lifecycle, %{
+                 operation_ref: Ecto.UUID.generate(),
+                 scope_key: "community:#{site.id}",
+                 community_id: site.id,
+                 type: :manual_hold,
+                 source_ref: Ecto.UUID.generate(),
+                 source: :human,
+                 applied_at: DateTime.utc_now(:second)
+               })
+             end)
+
+    assert_direct_key(rule, %{fixture | ctx: %{ctx | actor: nil}}, false)
+
+    assert {:ok, %{"reviewer" => {:ok, :inaccessible}, "owner" => {:ok, :inaccessible}}} =
+             Search.match_many(resource, candidates, ctx)
+
+    assert {:ok, _} =
+             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => false})
+
+    assert {{:ok, %{"owner" => {:ok, :inaccessible}, "reviewer" => {:ok, :inaccessible}}},
+            capture} =
+             SqlCapture.capture(article.id, "Post match 分读者", fn ->
+               Search.match_many(resource, candidates, ctx)
+             end)
+
+    assert Enum.map(capture.queries, &{&1.verb, &1.source}) ==
+             List.duplicate({"SELECT", "articles"}, 2)
+
+    counts = SqlCapture.counts(capture.queries)
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "M1 两收件人")
+
+    batch =
+      for n <- 1..32 do
+        actor = if rem(n, 2) == 0, do: owner.id, else: reviewer.id
+        %{key: "recipient-#{n}", query: rule, actor: actor}
+      end
+
+    {{:ok, results}, capture} =
+      SqlCapture.capture(article.id, "M1 分读者批量", fn ->
+        Search.match_many(resource, batch, ctx)
+      end)
+
+    counts = SqlCapture.counts(capture.queries)
+    assert counts["sql-count"] == 2
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "M1 32 条分读者")
+    assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(batch), ctx)
+    assert map_size(results) == 32
+
+    for entry <- batch do
+      assert results[entry.key] == {:ok, :inaccessible}
+    end
+
+    assert {:ok, _} =
+             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => true})
+
+    assert {:ok, %{"reviewer" => {:ok, :inaccessible}, "owner" => {:ok, :inaccessible}}} =
+             Search.match_many(resource, Enum.reverse(candidates), ctx)
+  end
+
+  defp publish_edit(article, site, work, owner, previous, title) do
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               site,
+               work.id,
+               %{title: title},
+               work.revision,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(:last_publish_time, owner,
+               minutes: -60
+             )
+
+    assert {:ok, %{public: public}} =
+             CMS.Articles.publish_article(
+               article,
+               site,
+               %{working_copy_id: work.id, revision: saved.revision},
+               previous,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    public
+  end
+
+  defp assert_direct_key(rule, fixture, expected?) do
+    {:ok, registry} = Search.registry([CMS])
+    ctx = %{fixture.ctx | registry: registry, entry: :global, purpose: :global_search}
+
+    assert {:ok, %{entries: rows}} = Search.run(rule, ctx, nil)
+
+    assert Enum.any?(
+             rows,
+             &(&1.id == fixture.article.id and
+                 &1.binding_id == fixture.binding.physical_binding_id)
+           ) == expected?
+  end
+
+  defp query(filter) do
+    %{
+      "version" => 1,
+      "sources" => [
+        %{
+          "resource" => "artiment",
+          "filter" => %{"and" => [leaf("type", "article"), leaf("thread", "post"), filter]}
+        }
+      ]
+    }
+  end
+
+  defp leaf(field, value), do: %{"field" => field, "op" => "eq", "value" => value}
+end

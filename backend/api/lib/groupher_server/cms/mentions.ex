@@ -8,6 +8,9 @@ defmodule GroupherServer.CMS.Mentions do
 
   alias __MODULE__.{Projection, Query, Workflow}
 
+  @doc "原首发和收件人对应的 R 列表，包含已终止凭据。"
+  defdelegate publication_mention_receipts(pairs), to: Query
+
   @doc "读取请求社区中可披露的当前出边。"
   def mentions(community, source, opts \\ []) do
     Query.page(community, :outgoing, source, opts)

@@ -13,6 +13,7 @@ defmodule GroupherServer.CMS.Review.Decisions do
   import Ecto.Query
 
   alias GroupherServer.{AlertWall, CMS, Repo}
+  alias CMS.Articles.PostPublicationJoint
   alias CMS.Articles.WorkingCopy.History.Query, as: ArticleHistory
   alias CMS.Model.{ArticleCoAuthor, ArticlePublic, Author}
   alias CMS.Review.Const
@@ -34,7 +35,7 @@ defmodule GroupherServer.CMS.Review.Decisions do
 
   defp do_apply_in_transaction(target_key, scope_key, action, actor, operation_ref) do
     with true <- Repo.in_transaction?(),
-         {:ok, context} <- CMS.Review.target_for_update(target_key, scope_key),
+         {:ok, context} <- CMS.Review.Target.target_for_review_transition(target_key, scope_key),
          {:ok, :pass} <- require_platform_scope_for_shared_comment(context, scope_key),
          {:ok, :pass} <- reject_author_review(context, actor),
          attrs <- request_scope(context),
@@ -42,7 +43,8 @@ defmodule GroupherServer.CMS.Review.Decisions do
          {:ok, :pass} <- ensure_ai_finished(requests, action),
          {:ok, :pass} <- update_restrictions(context, action, requests, actor, operation_ref),
          {:ok, :pass} <- update_wall(attrs, action, operation_ref),
-         {:ok, :pass} <- CMS.Review.Requests.supersede_scope_in_transaction(attrs, operation_ref) do
+         {:ok, :pass} <- CMS.Review.Requests.supersede_scope_in_transaction(attrs, operation_ref),
+         {:ok, _} <- PostPublicationJoint.finish_review(context, operation_ref) do
       {:ok, :pass}
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
@@ -136,8 +138,6 @@ defmodule GroupherServer.CMS.Review.Decisions do
   defp request_scope(%{type: :comment, target: comment, scope_key: scope_key}) do
     %{type: :comment, comment_id: comment.id, community_id: scope_community_id(scope_key)}
   end
-
-  defp request_scope(_context), do: %{}
 
   defp update_restrictions(context, action, requests, actor, operation_ref) do
     CMS.Comments.Summary.for_lifecycle(context.lifecycle, operation_ref, fn ->
