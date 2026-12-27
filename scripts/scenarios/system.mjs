@@ -1,3 +1,4 @@
+import { isSystemRun } from './seed-run.ts'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -19,7 +20,7 @@ export function discoverSystem(dir = join(root, 'scenarios/system')) {
     if (!file.endsWith('.system.ts')) continue
     const path = join(dir, file)
     const source = relative(root, path)
-    const { key, steps, run } = require(path)
+    const { key, steps, run, environment, seedUsers } = require(path)
     if (
       !valid(key) ||
       !unique(steps) ||
@@ -28,8 +29,26 @@ export function discoverSystem(dir = join(root, 'scenarios/system')) {
       typeof run !== 'function'
     )
       throw new Error(`无效 System 声明 ${source}`)
+    if (
+      (environment !== undefined && !['local', 'github'].includes(environment)) ||
+      (seedUsers !== undefined && environment === undefined) ||
+      (seedUsers !== undefined &&
+        (!unique(seedUsers) ||
+          !seedUsers.every(
+            (alias) =>
+              typeof alias === 'string' &&
+              /^[a-z][a-z0-9-]{0,39}$/.test(alias) &&
+              !['owner', 'editor', 'limited', 'guest'].includes(alias),
+          )))
+    )
+      throw new Error(`无效 System 环境声明 ${source}`)
     if (units.has(key)) throw new Error(`重复 System 执行键 ${key}`)
-    units.set(key, { key, source, steps })
+    units.set(key, {
+      key,
+      source,
+      steps,
+      ...(environment ? { environment, seedUsers: seedUsers ?? [] } : {}),
+    })
   }
   return units
 }
@@ -79,8 +98,13 @@ export function bindSystem(entry, units, errors) {
   }
 }
 
-/** 每个执行键只启动一次，保留原生退出码和已落盘的步骤。 */
-export function runSystem(plan, out, units = discoverSystem()) {
+async function runManaged(plan, unit, file) {
+  const { executeLocal } = await import('../../scenarios/support/environment/runner.ts')
+  return executeLocal(root, plan, unit, file)
+}
+
+/** 每个执行键只启动一次，只有显式声明 local 的用例接入受管环境。 */
+export async function runSystem(plan, out, units = discoverSystem(), managed = runManaged) {
   const tasks = Object.entries(plan.selected.system ?? {})
   const shards = []
   for (const [key, task] of tasks) {
@@ -90,6 +114,8 @@ export function runSystem(plan, out, units = discoverSystem()) {
       key !== task.key ||
       !unit ||
       unit.source !== task.source ||
+      unit.environment !== task.environment ||
+      JSON.stringify(unit.seedUsers) !== JSON.stringify(task.seedUsers) ||
       JSON.stringify(unit.steps) !== JSON.stringify(task.steps)
     ) {
       shards.push({ shard: key, status: 1, reason: 'System 声明与计划不符', samples: [] })
@@ -99,12 +125,26 @@ export function runSystem(plan, out, units = discoverSystem()) {
     mkdirSync(directory)
     const file = join(directory, 'sample.json')
     const start = performance.now()
-    const result = spawnSync(process.execPath, ['test', './scripts/scenarios/system.bun.ts'], {
-      cwd: root,
-      env: { ...process.env, SCENARIO_UNIT: JSON.stringify(unit), SCENARIO_SAMPLE: file },
-      stdio: ['ignore', 'ignore', 'pipe'],
-      encoding: 'utf8',
-    })
+    let result
+    if (unit.environment) {
+      try {
+        result = await managed(plan, unit, file)
+      } catch {
+        result = { status: 1, stage: 'supervisor', reason: 'System 受管执行或清理失败' }
+      }
+    } else {
+      const env = { ...process.env, SCENARIO_UNIT: JSON.stringify(unit), SCENARIO_SAMPLE: file }
+      delete env.SCENARIO_SEED_RUN
+      delete env.SCENARIO_INSTANCE_ID
+      delete env.SCENARIO_HEAD
+      delete env.GROUPHER_USER_TOKEN
+      result = spawnSync(process.execPath, ['test', './scripts/scenarios/system.bun.ts'], {
+        cwd: root,
+        env,
+        stdio: ['ignore', 'ignore', 'pipe'],
+        encoding: 'utf8',
+      })
+    }
     const timedOut =
       result.status !== 0 && /this test timed out after \d+ms/.test(result.stderr ?? '')
     const samples = []
@@ -135,13 +175,31 @@ export function runSystem(plan, out, units = discoverSystem()) {
     } catch {
       reason = '无效原生步骤结果'
     }
-    const status = result.status === 0 && samples[0]?.status !== 'passed' ? 1 : (result.status ?? 1)
+    const clean =
+      !unit.environment ||
+      (result.cleanup === 'cleaned' && isSystemRun(result.run) && !!result.instanceId)
+    const status =
+      result.status === 0 && (samples[0]?.status !== 'passed' || !clean) ? 1 : (result.status ?? 1)
     shards.push({
       shard: task.key,
       source: unit.source,
       samples,
       status,
-      ...(timedOut ? { reason: '原生用例超时' } : reason ? { reason } : {}),
+      ...(unit.environment
+        ? {
+            environment: unit.environment,
+            ...(result.stage ? { stage: result.stage } : {}),
+            ...(result.run ? { seedRun: result.run } : {}),
+            ...(result.instanceId ? { instanceId: result.instanceId } : {}),
+            ...(result.cleanup ? { cleanup: result.cleanup } : {}),
+            ...(result.blocked ? { blocked: true } : {}),
+          }
+        : {}),
+      ...(timedOut
+        ? { reason: '原生用例超时' }
+        : result.reason || reason
+          ? { reason: result.reason || reason }
+          : {}),
       durationMs: Math.round(performance.now() - start),
     })
   }

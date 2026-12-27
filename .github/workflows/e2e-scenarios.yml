@@ -73,6 +73,8 @@ jobs:
           docker exec -i scenarios-db psql -X -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" <<'SQL'
           SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'groupher-scenarios:' || current_database()) \gexec
           SQL
+          marker=$(docker exec scenarios-db psql -X -At -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" -c "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()")
+          test "$marker" = "groupher-scenarios:groupher_e2e_${{ github.run_id }}"
       - uses: actions/cache@v4
         with:
           path: |
@@ -83,18 +85,40 @@ jobs:
         if: '!inputs.load_only'
         working-directory: backend/api
         run: |
+          set -euo pipefail
+          test "$DB_NAME" = "groupher_e2e_${{ github.run_id }}"
+          test "$DB_HOST" = 127.0.0.1
+          test "$MIX_ENV" = dev
           mix deps.get
           git diff --exit-code -- mix.lock
+          mix run --no-start -e '
+            config = GroupherServer.Repo.config()
+            true = Mix.env() == :dev
+            true = config[:database] == "groupher_e2e_${{ github.run_id }}"
+            true = config[:hostname] == "127.0.0.1"
+          '
           mix ecto.migrate
       - name: Run browser scenarios
         if: '!inputs.load_only'
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
+          SCENARIO_BS2: ${{ !inputs.ssr_only && '1' || '0' }}
           SCENARIO_SSR_REPEAT_WARM: ${{ inputs.ssr_only && '1' || '0' }}
         run: |
+          set -euo pipefail
           mode=(--check e2e --full-e2e)
           if [ "$SSR_ONLY" = true ]; then mode=(--check ssr); fi
           bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --output full-e2e
+          if [ "$SCENARIO_BS2" = 1 ]; then
+            test -s .playwright/scenarios/bs2-ci/bs2.github.identity/bs2.github.identity/report.json
+            test -s .playwright/scenarios/bs2-ci/bs2.github.interrupt/recovery.json
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always() && !inputs.load_only && !inputs.ssr_only
+        with:
+          name: bs2-isolated-evidence-${{ github.run_attempt }}
+          path: .playwright/scenarios/bs2-ci
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always() && !inputs.load_only
         with:
