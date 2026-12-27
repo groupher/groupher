@@ -6,10 +6,10 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       Comment -> NoticeFact -> EventHub
   """
   use GroupherServer.EventHub, test_only: true
-  import Ecto.Query
-  alias GroupherServer.{CMS, EventHub, Messaging, Repo}
-  alias CMS.Model.{Article, Author, Comment, CommentBody, CommentReply, BindingInstance}
-  alias EventHub.Meta
+  alias GroupherServer.{CMS, EventHub, Repo}
+  alias CMS.Model.{Article, Author, Comment, CommentReply}
+
+  @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @identity [:comment_id, :recipient_id, :scope_ref, :occurrence_ref]
   @optional [:relation_ref, :generation, :enabled, :preference_ref]
@@ -74,7 +74,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
   @doc "隔离开关只允许测试构建。"
   def enabled?(%Comment{thread: :post}) do
-    Application.get_env(:groupher_server, :env) == :test and
+    @test_build and
       Application.get_env(:groupher_server, :post_comment_joint, false)
   end
 
@@ -101,92 +101,6 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       is_integer(data.recipient_id) and data.recipient_id > 0 and
       Ecto.UUID.cast(data.change_ref) == {:ok, data.change_ref} and
       Ecto.UUID.cast(data.origin_ref) == {:ok, data.origin_ref}
-  end
-
-  @doc "内容撤下或删除时只唤醒原创建事件已有的去向，不重建发生。"
-  def recheck_in_transaction(comment, operation, changed) do
-    if enabled?(comment) and changed != [] do
-      recheck(comment, operation, changed)
-    else
-      {:ok, :outside}
-    end
-  end
-
-  defp recheck(comment, operation, changed) do
-    query =
-      from(e in EventHub.Model.Event,
-        where:
-          e.type == "post_comment_noticed" and
-            fragment("?->>'comment_id' = ?", e.payload, ^Integer.to_string(comment.id)),
-        order_by: [asc: e.business_key]
-      )
-
-    sources = Repo.all(query)
-
-    affected =
-      if changed == :all do
-        sources
-      else
-        Enum.filter(sources, &(&1.payload["relation_ref"] in changed))
-      end
-
-    recheck_sources(affected, operation)
-  end
-
-  @doc "本人关闭直接站内渠道时，仅复核已冻结的原去向。"
-  def preference_closed_in_transaction(recipient, operation, previous_generation) do
-    if enabled?(%Comment{thread: :post}) do
-      sources =
-        Repo.all(
-          from(e in EventHub.Model.Event,
-            where:
-              e.type == "post_comment_noticed" and
-                fragment("?->>'recipient_id' = ?", e.payload, ^Integer.to_string(recipient)) and
-                fragment("?->>'enabled' = 'true'", e.payload) and
-                fragment(
-                  "?->>'generation' = ?",
-                  e.payload,
-                  ^Integer.to_string(previous_generation)
-                ),
-            order_by: [asc: e.business_key]
-          )
-        )
-
-      recheck_sources(sources, operation)
-    else
-      {:ok, :outside}
-    end
-  end
-
-  defp recheck_sources(affected, operation) do
-    Enum.reduce_while(affected, {:ok, []}, fn source, {:ok, events} ->
-      recipient = source.payload["recipient_id"]
-
-      payload = %{
-        comment_id: source.payload["comment_id"],
-        recipient_id: recipient,
-        change_ref: operation,
-        origin_ref: source.id
-      }
-
-      meta = %Meta{
-        operation_ref: operation,
-        occurred_at: DateTime.utc_now(:second),
-        suboperation_ref: source.suboperation_ref,
-        causation_id: source.id
-      }
-
-      case EventHub.persist(
-             registry!(),
-             :post_comment_notice_rechecked,
-             1,
-             payload,
-             meta
-           ) do
-        {:ok, event} -> {:cont, {:ok, [event | events]}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
   end
 
   def valid?(data) do
@@ -232,213 +146,6 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   defp valid_role?(%{role: "reply", target_ref: id}), do: is_integer(id) and id > 0
   defp valid_role?(_), do: false
 
-  @doc "在真实创建、回复或编辑命令中记住原范围，仅在公开时认领。"
-  def register_in_transaction(comment, selection, operation_ref, type) do
-    if enabled?(comment) do
-      register(comment, selection.selection_key, operation_ref, type)
-    else
-      {:ok, :outside}
-    end
-  end
-
-  @doc "审核事务完成后只复核原命令已登记的绑定，不按现存范围补开。"
-  def finish_review(%{target: %Comment{} = comment}, operation) do
-    if enabled?(comment) do
-      with {:ok, _} <- recheck_in_transaction(comment, operation, :all) do
-        case source(comment.id, "post_comment_started") do
-          nil -> {:ok, :outside}
-          anchor -> release(comment, anchor, operation)
-        end
-      end
-    else
-      {:ok, :outside}
-    end
-  end
-
-  def finish_review(%{target: %Article{thread: :post} = article}, operation) do
-    if enabled?(%Comment{thread: :post}) do
-      comments =
-        Repo.all(
-          from(c in Comment,
-            join: e in EventHub.Model.Event,
-            on:
-              e.type == "post_comment_started" and
-                fragment("?->>'comment_id' = CAST(? AS text)", e.payload, c.id),
-            where: c.article_id == ^article.id,
-            order_by: [asc: c.id]
-          )
-        )
-
-      Enum.reduce_while(comments, {:ok, :checked}, fn comment, _ ->
-        case finish_review(%{target: comment}, operation) do
-          {:ok, _} -> {:cont, {:ok, :checked}}
-          {:error, _} = error -> {:halt, error}
-        end
-      end)
-    else
-      {:ok, :outside}
-    end
-  end
-
-  def finish_review(_, _), do: {:ok, :outside}
-
-  defp release(comment, anchor, operation) do
-    case Repo.get(BindingInstance, anchor.payload["scope_ref"]) do
-      %BindingInstance{closed_at: nil} = instance ->
-        body = Repo.get_by!(CommentBody, comment_id: comment.id)
-
-        scope = %{
-          instance_id: instance.id,
-          community_id: instance.community_id,
-          binding_id: instance.physical_binding_id
-        }
-
-        register(
-          %{comment | body: body},
-          {:comment, comment.id, scope, body.version},
-          operation,
-          :edit
-        )
-
-      _ ->
-        {:ok, :closed}
-    end
-  end
-
-  defp source(id, type) do
-    Repo.get_by(EventHub.Model.Event, type: type, business_key: Jason.encode!([id]))
-  end
-
-  defp register(comment, key, operation_ref, type) do
-    with true <- Repo.in_transaction?(),
-         {:comment, id, scope, version} when id == comment.id <- key,
-         %BindingInstance{closed_at: nil} = instance <-
-           Repo.get(BindingInstance, scope.instance_id),
-         true <-
-           instance.article_id == comment.article_id and
-             instance.physical_binding_id == scope.binding_id and
-             instance.community_id == scope.community_id,
-         {:ok, role} <- role(comment) do
-      data =
-        Map.merge(role, %{
-          comment_id: comment.id,
-          article_ref: comment.article_id,
-          actor_id: comment.author_id,
-          community_ref: instance.community_ref,
-          scope_ref: instance.id,
-          physical_binding_id: instance.physical_binding_id,
-          selection_ref: version,
-          body_hash: comment.body.body_hash
-        })
-
-      with {:ok, started} <- anchor(data, operation_ref, comment.inserted_at, type) do
-        if started && visible?(comment, instance) do
-          open(data, key, operation_ref, comment.inserted_at, type)
-        else
-          {:ok, :held}
-        end
-      end
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :unverified_comment_source}
-    end
-  end
-
-  defp anchor(data, operation, occurred_at, :comment) do
-    marker(:post_comment_started, Map.take(data, @anchor), operation, occurred_at)
-  end
-
-  defp anchor(data, _, _, :edit) do
-    case source(data.comment_id, "post_comment_started") do
-      nil ->
-        {:ok, nil}
-
-      original ->
-        if original.payload ==
-             Map.new(Map.take(data, @anchor), fn {key, value} -> {to_string(key), value} end) do
-          {:ok, original}
-        else
-          {:error, :unverified_comment_source}
-        end
-    end
-  end
-
-  defp visible?(comment, instance) do
-    context =
-      CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: instance.community_id)
-
-    query = CMS.Gate.scope(Comment, nil, :read, context)
-    ids = Enum.uniq([comment.id, comment.reply_to_comment_id] -- [nil])
-
-    visible =
-      Repo.all(
-        from(c in query,
-          join: lifecycle in CMS.Model.CommentLifecycle,
-          on: lifecycle.comment_id == c.id and lifecycle.state == :visible,
-          where: c.id in ^ids,
-          select: c.id
-        )
-      )
-
-    community = Repo.get!(CMS.Model.Community, instance.community_id) |> Repo.preload(:dashboard)
-
-    Enum.sort(visible) == Enum.sort(ids) and
-      CMS.Communities.Enable.allow_thread(community, :post) == {:ok, :post}
-  end
-
-  defp marker(type, data, operation, time) do
-    meta = %Meta{
-      operation_ref: operation,
-      occurred_at: time,
-      suboperation_ref: Integer.to_string(data.scope_ref)
-    }
-
-    EventHub.persist(registry!(), type, 1, data, meta)
-  end
-
-  defp open(data, key, operation, created_at, type) do
-    case source(data.comment_id, "post_comment_opened") do
-      nil ->
-        time =
-          if type == :comment do
-            created_at
-          else
-            DateTime.utc_now(:second)
-          end
-
-        with {:ok, _} <-
-               marker(
-                 :post_comment_opened,
-                 Map.take(data, @anchor ++ [:selection_ref, :body_hash]),
-                 operation,
-                 time
-               ) do
-          attach(data, key, operation, :comment, Integer.to_string(data.comment_id), time)
-        end
-
-      _ ->
-        attach(data, key, operation, :edit, Ecto.UUID.generate(), DateTime.utc_now(:second))
-    end
-  end
-
-  defp attach(data, key, operation, type, ref, time) do
-    fact = %{
-      target_type: :comment,
-      target_ref: data.comment_id,
-      scope_type: :binding,
-      scope_ref: data.scope_ref,
-      occurrence_type: type,
-      occurrence_ref: ref,
-      selection_ref: data.selection_ref,
-      occurred_at: time,
-      operation_ref: operation
-    }
-
-    with {:ok, receipts} <- CMS.Mentions.attach_occurrence_in_transaction(key, fact) do
-      persist(Map.put(data, :occurrence_ref, ref), receipts, operation, time, type)
-    end
-  end
-
   @doc "原直接角色只指向文章作者或直属父评论作者。"
   def role(%Comment{root_comment_id: nil} = comment) do
     with %Article{} = article <- Repo.get(Article, comment.article_id),
@@ -460,39 +167,363 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
   end
 
-  defp persist(data, receipts, operation_ref, occurred_at, type) do
-    by_user = Map.new(receipts, &{&1.recipient_id, &1.instance_id})
+  # 隔离装配仅存在于测试构建，生产命令图不经过动态事件注册。
+  if @test_build do
+    import Ecto.Query
+    alias GroupherServer.Messaging
+    alias CMS.Model.{CommentBody, BindingInstance}
+    alias EventHub.Meta
 
-    direct = if type == :comment, do: [data.role_recipient], else: []
+    @doc "内容撤下或删除时只唤醒原创建事件已有的去向，不重建发生。"
+    def recheck_in_transaction(comment, operation, changed) do
+      if enabled?(comment) and changed != [] do
+        recheck(comment, operation, changed)
+      else
+        {:ok, :outside}
+      end
+    end
 
-    recipients =
-      (direct ++ Map.keys(by_user))
-      |> Enum.uniq()
-      |> Enum.reject(&(&1 == data.actor_id))
-      |> Enum.sort()
+    defp recheck(comment, operation, changed) do
+      query =
+        from(e in EventHub.Model.Event,
+          where:
+            e.type == "post_comment_noticed" and
+              fragment("?->>'comment_id' = ?", e.payload, ^Integer.to_string(comment.id)),
+          order_by: [asc: e.business_key]
+        )
 
-    with {:ok, channels} <- Messaging.comment_channels_in_transaction(recipients) do
-      Enum.reduce_while(recipients, {:ok, []}, fn recipient, {:ok, events} ->
-        payload = data |> Map.put(:recipient_id, recipient) |> Map.merge(channels[recipient])
+      sources = Repo.all(query)
 
-        payload =
-          if Map.has_key?(by_user, recipient) do
-            Map.put(payload, :relation_ref, by_user[recipient])
-          else
-            payload
-          end
+      affected =
+        if changed == :all do
+          sources
+        else
+          Enum.filter(sources, &(&1.payload["relation_ref"] in changed))
+        end
 
-        meta = %Meta{
-          operation_ref: operation_ref,
-          occurred_at: occurred_at,
-          suboperation_ref: "#{data.scope_ref}:#{recipient}"
+      recheck_sources(affected, operation)
+    end
+
+    @doc "本人关闭直接站内渠道时，仅复核已冻结的原去向。"
+    def preference_closed_in_transaction(recipient, operation, previous_generation) do
+      if enabled?(%Comment{thread: :post}) do
+        sources =
+          Repo.all(
+            from(e in EventHub.Model.Event,
+              where:
+                e.type == "post_comment_noticed" and
+                  fragment("?->>'recipient_id' = ?", e.payload, ^Integer.to_string(recipient)) and
+                  fragment("?->>'enabled' = 'true'", e.payload) and
+                  fragment(
+                    "?->>'generation' = ?",
+                    e.payload,
+                    ^Integer.to_string(previous_generation)
+                  ),
+              order_by: [asc: e.business_key]
+            )
+          )
+
+        recheck_sources(sources, operation)
+      else
+        {:ok, :outside}
+      end
+    end
+
+    defp recheck_sources(affected, operation) do
+      Enum.reduce_while(affected, {:ok, []}, fn source, {:ok, events} ->
+        recipient = source.payload["recipient_id"]
+
+        payload = %{
+          comment_id: source.payload["comment_id"],
+          recipient_id: recipient,
+          change_ref: operation,
+          origin_ref: source.id
         }
 
-        case EventHub.persist(registry!(), :post_comment_noticed, 1, payload, meta) do
+        meta = %Meta{
+          operation_ref: operation,
+          occurred_at: DateTime.utc_now(:second),
+          suboperation_ref: source.suboperation_ref,
+          causation_id: source.id
+        }
+
+        case EventHub.persist(
+               registry!(),
+               :post_comment_notice_rechecked,
+               1,
+               payload,
+               meta
+             ) do
           {:ok, event} -> {:cont, {:ok, [event | events]}}
           {:error, _} = error -> {:halt, error}
         end
       end)
     end
+
+    @doc "在真实创建、回复或编辑命令中记住原范围，仅在公开时认领。"
+    def register_in_transaction(comment, selection, operation_ref, type) do
+      if enabled?(comment) do
+        register(comment, selection.selection_key, operation_ref, type)
+      else
+        {:ok, :outside}
+      end
+    end
+
+    @doc "审核事务完成后只复核原命令已登记的绑定，不按现存范围补开。"
+    def finish_review(%{target: %Comment{} = comment}, operation) do
+      if enabled?(comment) do
+        with {:ok, _} <- recheck_in_transaction(comment, operation, :all) do
+          case source(comment.id, "post_comment_started") do
+            nil -> {:ok, :outside}
+            anchor -> release(comment, anchor, operation)
+          end
+        end
+      else
+        {:ok, :outside}
+      end
+    end
+
+    def finish_review(%{target: %Article{thread: :post} = article}, operation) do
+      if enabled?(%Comment{thread: :post}) do
+        comments =
+          Repo.all(
+            from(c in Comment,
+              join: e in EventHub.Model.Event,
+              on:
+                e.type == "post_comment_started" and
+                  fragment("?->>'comment_id' = CAST(? AS text)", e.payload, c.id),
+              where: c.article_id == ^article.id,
+              order_by: [asc: c.id]
+            )
+          )
+
+        Enum.reduce_while(comments, {:ok, :checked}, fn comment, _ ->
+          case finish_review(%{target: comment}, operation) do
+            {:ok, _} -> {:cont, {:ok, :checked}}
+            {:error, _} = error -> {:halt, error}
+          end
+        end)
+      else
+        {:ok, :outside}
+      end
+    end
+
+    def finish_review(_, _), do: {:ok, :outside}
+
+    defp release(comment, anchor, operation) do
+      case Repo.get(BindingInstance, anchor.payload["scope_ref"]) do
+        %BindingInstance{closed_at: nil} = instance ->
+          body = Repo.get_by!(CommentBody, comment_id: comment.id)
+
+          scope = %{
+            instance_id: instance.id,
+            community_id: instance.community_id,
+            binding_id: instance.physical_binding_id
+          }
+
+          register(
+            %{comment | body: body},
+            {:comment, comment.id, scope, body.version},
+            operation,
+            :edit
+          )
+
+        _ ->
+          {:ok, :closed}
+      end
+    end
+
+    defp source(id, type) do
+      Repo.get_by(EventHub.Model.Event, type: type, business_key: Jason.encode!([id]))
+    end
+
+    defp register(comment, key, operation_ref, type) do
+      with true <- Repo.in_transaction?(),
+           {:comment, id, scope, version} when id == comment.id <- key,
+           %BindingInstance{closed_at: nil} = instance <-
+             Repo.get(BindingInstance, scope.instance_id),
+           true <-
+             instance.article_id == comment.article_id and
+               instance.physical_binding_id == scope.binding_id and
+               instance.community_id == scope.community_id,
+           {:ok, role} <- role(comment) do
+        data =
+          Map.merge(role, %{
+            comment_id: comment.id,
+            article_ref: comment.article_id,
+            actor_id: comment.author_id,
+            community_ref: instance.community_ref,
+            scope_ref: instance.id,
+            physical_binding_id: instance.physical_binding_id,
+            selection_ref: version,
+            body_hash: comment.body.body_hash
+          })
+
+        with {:ok, started} <- anchor(data, operation_ref, comment.inserted_at, type) do
+          if started && visible?(comment, instance) do
+            open(data, key, operation_ref, comment.inserted_at, type)
+          else
+            {:ok, :held}
+          end
+        end
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :unverified_comment_source}
+      end
+    end
+
+    defp anchor(data, operation, occurred_at, :comment) do
+      marker(:post_comment_started, Map.take(data, @anchor), operation, occurred_at)
+    end
+
+    defp anchor(data, _, _, :edit) do
+      case source(data.comment_id, "post_comment_started") do
+        nil ->
+          {:ok, nil}
+
+        original ->
+          if original.payload ==
+               Map.new(Map.take(data, @anchor), fn {key, value} -> {to_string(key), value} end) do
+            {:ok, original}
+          else
+            {:error, :unverified_comment_source}
+          end
+      end
+    end
+
+    defp visible?(comment, instance) do
+      context =
+        CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: instance.community_id)
+
+      query = CMS.Gate.scope(Comment, nil, :read, context)
+      ids = Enum.uniq([comment.id, comment.reply_to_comment_id] -- [nil])
+
+      visible =
+        Repo.all(
+          from(c in query,
+            join: lifecycle in CMS.Model.CommentLifecycle,
+            on: lifecycle.comment_id == c.id and lifecycle.state == :visible,
+            where: c.id in ^ids,
+            select: c.id
+          )
+        )
+
+      community =
+        Repo.get!(CMS.Model.Community, instance.community_id) |> Repo.preload(:dashboard)
+
+      Enum.sort(visible) == Enum.sort(ids) and
+        CMS.Communities.Enable.allow_thread(community, :post) == {:ok, :post}
+    end
+
+    defp marker(type, data, operation, time) do
+      meta = %Meta{
+        operation_ref: operation,
+        occurred_at: time,
+        suboperation_ref: Integer.to_string(data.scope_ref)
+      }
+
+      EventHub.persist(registry!(), type, 1, data, meta)
+    end
+
+    defp open(data, key, operation, created_at, type) do
+      case source(data.comment_id, "post_comment_opened") do
+        nil ->
+          time =
+            if type == :comment do
+              created_at
+            else
+              DateTime.utc_now(:second)
+            end
+
+          with {:ok, _} <-
+                 marker(
+                   :post_comment_opened,
+                   Map.take(data, @anchor ++ [:selection_ref, :body_hash]),
+                   operation,
+                   time
+                 ) do
+            attach(data, key, operation, :comment, Integer.to_string(data.comment_id), time)
+          end
+
+        marker ->
+          if applied_selection?(data, marker) do
+            {:ok, :existing}
+          else
+            attach(data, key, operation, :edit, Ecto.UUID.generate(), DateTime.utc_now(:second))
+          end
+      end
+    end
+
+    # 审核解除只唤醒同一版本的原发生，不能把已认领实例再归给编辑。
+    defp applied_selection?(data, marker) do
+      marker.payload["selection_ref"] == data.selection_ref or
+        Repo.exists?(
+          from(r in CMS.Model.Mentions.Receipt,
+            where:
+              r.source_type == :comment and r.source_ref == ^Integer.to_string(data.comment_id) and
+                r.scope_type == :binding and r.scope_ref == ^data.scope_ref and
+                r.selection_ref == ^Integer.to_string(data.selection_ref)
+          )
+        )
+    end
+
+    defp attach(data, key, operation, type, ref, time) do
+      fact = %{
+        target_type: :comment,
+        target_ref: data.comment_id,
+        scope_type: :binding,
+        scope_ref: data.scope_ref,
+        occurrence_type: type,
+        occurrence_ref: ref,
+        selection_ref: data.selection_ref,
+        occurred_at: time,
+        operation_ref: operation
+      }
+
+      with {:ok, receipts} <- CMS.Mentions.attach_occurrence_in_transaction(key, fact) do
+        persist(Map.put(data, :occurrence_ref, ref), receipts, operation, time, type)
+      end
+    end
+
+    defp persist(data, receipts, operation_ref, occurred_at, type) do
+      by_user = Map.new(receipts, &{&1.recipient_id, &1.instance_id})
+
+      direct = if type == :comment, do: [data.role_recipient], else: []
+
+      recipients =
+        (direct ++ Map.keys(by_user))
+        |> Enum.uniq()
+        |> Enum.reject(&(&1 == data.actor_id))
+        |> Enum.sort()
+
+      with {:ok, channels} <- Messaging.comment_channels_in_transaction(recipients) do
+        Enum.reduce_while(recipients, {:ok, []}, fn recipient, {:ok, events} ->
+          payload = data |> Map.put(:recipient_id, recipient) |> Map.merge(channels[recipient])
+
+          payload =
+            if Map.has_key?(by_user, recipient) do
+              Map.put(payload, :relation_ref, by_user[recipient])
+            else
+              payload
+            end
+
+          meta = %Meta{
+            operation_ref: operation_ref,
+            occurred_at: occurred_at,
+            suboperation_ref: "#{data.scope_ref}:#{recipient}"
+          }
+
+          case EventHub.persist(registry!(), :post_comment_noticed, 1, payload, meta) do
+            {:ok, event} -> {:cont, {:ok, [event | events]}}
+            {:error, _} = error -> {:halt, error}
+          end
+        end)
+      end
+    end
+  else
+    def recheck_in_transaction(_, _, _), do: {:ok, :outside}
+    def preference_closed_in_transaction(_, _, _), do: {:ok, :outside}
+    def register_in_transaction(_, _, _, _), do: {:ok, :outside}
+    def finish_review(_, _), do: {:ok, :outside}
   end
 end

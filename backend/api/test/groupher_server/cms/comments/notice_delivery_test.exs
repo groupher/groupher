@@ -251,25 +251,7 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     Sandbox.unboxed_run(Repo, fn ->
       assert {:error, :rollback} =
                Repo.transact_result(fn ->
-                 reviewer = ctx.other
-
-                 %CMS.Model.CommunityAdmin{}
-                 |> CMS.Model.CommunityAdmin.changeset(%{
-                   user_id: reviewer.id,
-                   community_id: ctx.site.id,
-                   permissions: %{"review.decide" => true}
-                 })
-                 |> Repo.insert!()
-
-                 decide = fn action, command ->
-                   CMS.decide_review_target(
-                     "article:#{ctx.post.id}",
-                     "community:#{ctx.site.id}",
-                     action,
-                     reviewer,
-                     command
-                   )
-                 end
+                 decide = reviewer(ctx)
 
                  assert {:ok, _} = decide.(:reject, Ecto.UUID.generate())
 
@@ -312,6 +294,109 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
                  assert [^original] = events(comment)
                  {:error, :rollback}
                end)
+    end)
+  end
+
+  test "父级与收件人复核按原事件逐条登记，核对批量 SQL", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      assert {:error, :rollback} =
+               Repo.transact_result(fn ->
+                 decide = reviewer(ctx)
+
+                 for size <- [1, 3] do
+                   authors = if size == 1, do: [ctx.reader], else: [ctx.reader, ctx.other]
+
+                   for author <- authors do
+                     assert {:ok, _} =
+                              create(
+                                ctx,
+                                author,
+                                body([ctx.owner, ctx.other]),
+                                Ecto.UUID.generate()
+                              )
+                   end
+
+                   change = Ecto.UUID.generate()
+
+                   {result, parent} =
+                     SqlCapture.capture("parent", "comment", fn -> decide.(:reject, change) end)
+
+                   assert {:ok, _} = result
+
+                   operation =
+                     Repo.get_by!(CMS.Model.CommandReceipt, command_id: change).operation_ref
+
+                   assert Repo.aggregate(
+                            from(e in Model.Event,
+                              where:
+                                e.operation_ref == ^operation and
+                                  e.type == "post_comment_notice_rechecked"
+                            ),
+                            :count
+                          ) == if(size == 1, do: 2, else: 5)
+
+                   assert {:ok, _} = decide.(:approve, Ecto.UUID.generate())
+
+                   {result, recipient} =
+                     SqlCapture.capture("recipient", "comment", fn ->
+                       Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
+                         enabled: false,
+                         generation: size
+                       })
+                     end)
+
+                   assert {:ok, %{"operation_ref" => operation}} = result
+
+                   assert Repo.aggregate(
+                            from(e in Model.Event,
+                              where:
+                                e.operation_ref == ^operation and
+                                  e.type == "post_comment_notice_rechecked"
+                            ),
+                            :count
+                          ) == if(size == 1, do: 1, else: 2)
+
+                   assert {:ok, _} =
+                            Messaging.update_direct_preferences(
+                              ctx.owner,
+                              Ecto.UUID.generate(),
+                              %{enabled: true, generation: size + 1}
+                            )
+
+                   for {name, sample} <- [parent: parent, recipient: recipient] do
+                     IO.inspect(
+                       {name, size, SqlCapture.counts(sample.queries)["sql-count"],
+                        sample.elapsedUs},
+                       label: "comment scale"
+                     )
+                   end
+                 end
+
+                 {:error, :rollback}
+               end)
+    end)
+  end
+
+  test "旧用户缺证进入有界等待，首次设置不追认原发生", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, user} =
+        db_insert(:user, login: "legacy_" <> String.slice(Ecto.UUID.generate(), 0, 12))
+
+      {:ok, comment} = create(ctx, ctx.owner, body([user]), Ecto.UUID.generate())
+      [original] = events(comment)
+      refute Map.has_key?(original.payload, "generation")
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
+                 enabled: true,
+                 generation: 0
+               })
+
+      assert {:ok, [%{status: :pending}]} = consume(original)
+      work = Repo.get_by!(Model.WorkItem, event_id: original.id)
+      assert work.attempts == 1
+      assert work.last_error_code == "unknown_channel"
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
     end)
   end
 
@@ -377,6 +462,28 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, [%{status: :completed}]} = consume(event)
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
     end)
+  end
+
+  defp reviewer(ctx) do
+    reviewer = ctx.other
+
+    %CMS.Model.CommunityAdmin{}
+    |> CMS.Model.CommunityAdmin.changeset(%{
+      user_id: reviewer.id,
+      community_id: ctx.site.id,
+      permissions: %{"review.decide" => true}
+    })
+    |> Repo.insert!()
+
+    fn action, command ->
+      CMS.decide_review_target(
+        "article:#{ctx.post.id}",
+        "community:#{ctx.site.id}",
+        action,
+        reviewer,
+        command
+      )
+    end
   end
 
   defp authorize(ctx, reply, event) do
