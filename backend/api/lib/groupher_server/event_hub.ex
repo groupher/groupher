@@ -66,4 +66,7 @@ defmodule GroupherServer.EventHub do
 
   @doc "补扫到期来源并返回普通监听角色的唤醒集合。"
   defdelegate sweep(registry), to: GroupherServer.EventHub.Schedule
+
+  @doc "返回本批到期角色及需要继续补扫的标记。"
+  defdelegate sweep_batch(registry), to: GroupherServer.EventHub.Schedule
 end

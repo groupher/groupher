@@ -8,7 +8,11 @@ defmodule GroupherServer.Jobs.EventHubWake do
   use Oban.Worker,
     queue: :cms_outbox,
     max_attempts: 8,
-    unique: [period: 60, fields: [:worker, :queue], states: :incomplete]
+    unique: [
+      period: :infinity,
+      fields: [:worker, :queue],
+      states: [:available, :scheduled, :retryable]
+    ]
 
   alias GroupherServer.{EventHub, Jobs}
 
@@ -65,16 +69,26 @@ defmodule GroupherServer.Jobs.EventHubWake do
 
   @doc false
   def wake(registry) do
-    with {:ok, roles} <- EventHub.sweep(registry) do
-      Enum.reduce_while(roles, {:ok, 0}, fn role, {:ok, count} ->
-        queue = if role.isolated, do: :event_hub_isolated, else: :cms_outbox
-
-        case Oban.insert(Jobs.EventHubConsume.new(role, queue: queue)) do
-          {:ok, %{conflict?: true}} -> {:cont, {:ok, count}}
-          {:ok, _} -> {:cont, {:ok, count + 1}}
-          {:error, _} = error -> {:halt, error}
-        end
-      end)
+    with {:ok, {roles, more?}} <- EventHub.sweep_batch(registry),
+         {:ok, count} <- enqueue_roles(roles),
+         {:ok, _} <- continue(more?) do
+      {:ok, count}
     end
+  end
+
+  defp continue(false), do: {:ok, :complete}
+  defp continue(true), do: Jobs.Workflow.event_hub_wake(Ecto.UUID.generate())
+
+  defp enqueue_roles(roles) do
+    Enum.reduce_while(roles, {:ok, 0}, fn role, {:ok, count} ->
+      queue = if role.isolated, do: :event_hub_isolated, else: :cms_outbox
+
+      case Oban.insert(Jobs.EventHubConsume.new(role, queue: queue)) do
+        {:ok, %{id: nil}} -> {:halt, {:error, :wakeup_in_progress}}
+        {:ok, %{conflict?: true}} -> {:cont, {:ok, count}}
+        {:ok, _} -> {:cont, {:ok, count + 1}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 end

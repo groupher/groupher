@@ -20,7 +20,7 @@ defmodule GroupherServer.Jobs do
     as: :options
 
   @doc """
-  在恢复事务内登记普通 EventHub 唤醒。
+  登记公共 EventHub 唤醒。恢复事务要求成功，普通来源提交后可尽力提示。
 
   ## Examples
 

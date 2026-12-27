@@ -4,11 +4,12 @@ defmodule GroupherServer.Accounts.Fans.Effects do
 
       committed follow relationship
           -> achievement update
-          -> account event delivery
+          -> durable follow event
+          -> commit -> best-effort EventHub wake
           -> user cache revalidation
   """
 
-  alias GroupherServer.{Accounts, EventHub, FrontDesk, Messaging}
+  alias GroupherServer.{Accounts, EventHub, FrontDesk, Jobs, Messaging, Repo}
   alias Accounts.Model
   alias Accounts.Achievements.Commands.Achieve
   alias Accounts.Fans.Fact
@@ -45,14 +46,18 @@ defmodule GroupherServer.Accounts.Fans.Effects do
   end
 
   @doc """
-  Revalidates both users after a follow transaction commits.
+  提交后提示公共补扫并刷新双方资料。外层事务仍未提交时只由定时补扫发现事实。
 
   ## Examples
 
-      Accounts.Fans.Effects.revalidate_users([follower, target_user])
+      Accounts.Fans.Effects.after_commit([follower, target_user], operation_ref)
   """
-  @spec revalidate_users([User.t()]) :: {:ok, :pass}
-  def revalidate_users(users) when is_list(users) do
+  @spec after_commit([User.t()], Ecto.UUID.t()) :: {:ok, :pass}
+  def after_commit(users, operation_ref) when is_list(users) do
+    unless Jobs.config_skip_enqueue?() or Repo.in_transaction?() do
+      Jobs.enqueue_best_effort(:event_hub_wake, nil, fn -> Jobs.event_hub_wake(operation_ref) end)
+    end
+
     users
     |> Enum.map(& &1.login)
     |> Enum.reject(&is_nil/1)
