@@ -38,6 +38,7 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
          {:ok, current} <- Query.current(key),
          {:ok, targets} <- Query.targets(selection),
          {:ok, result} <- Persist.sync(selection, current, targets),
+         {:ok, _} <- CMS.Articles.PostDirectEvents.revoked(selection, result.removed),
          {:ok, notice} <- Effects.capture(selection, source, current, result.current, mode) do
       {:ok, Map.put(result, :notice, notice)}
     else
