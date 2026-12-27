@@ -45,6 +45,9 @@ defmodule GroupherServer.Subs do
     to: Subs.TopicMatches,
     as: :claim_page
 
+  @doc "在隔离事务中复核原话题交接与当前资格。"
+  defdelegate verify_topic_in_transaction(registry, event_id), to: Subs.TopicMatches, as: :verify
+
   @doc "在当前社区 Gate 下读取本人话题。"
   defdelegate current_topics(site, actor), to: Subs.Query
 

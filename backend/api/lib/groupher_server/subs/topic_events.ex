@@ -32,23 +32,30 @@ defmodule GroupherServer.Subs.TopicEvents do
 
   @doc "同事务登记本次首次命中的不可变交接身份。"
   def publish(registry, %Match{authorization_type: :public_post_topic} = record) do
-    meta = %Meta{
-      operation_ref: record.operation_ref,
-      suboperation_ref: record.match_ref,
-      causation_id: record.source_event_id,
-      occurred_at: record.occurred_at
-    }
-
     with {:ok, _} <-
            EventHub.persist(
              registry,
              :subs_post_topic_matched,
              1,
              Map.take(record, @payload),
-             meta
+             metadata(record)
            ) do
       {:ok, record}
     end
+  end
+
+  @doc "交接负载与不可变 Match 身份必须完全一致。"
+  def valid_record?(event, record) do
+    event.payload == Map.take(record, @payload) and event.meta == metadata(record)
+  end
+
+  defp metadata(record) do
+    %Meta{
+      operation_ref: record.operation_ref,
+      suboperation_ref: record.match_ref,
+      causation_id: record.source_event_id,
+      occurred_at: record.occurred_at
+    }
   end
 
   @doc false

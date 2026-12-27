@@ -189,7 +189,33 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
              :count
            ) == 4
 
-    assert {:ok, %{current: [remaining]}} = change(f, action(:cancel, one))
+    first_match =
+      Repo.one!(
+        from(m in Match,
+          where: m.condition_id == ^one.condition_id,
+          order_by: m.match_ref,
+          limit: 1
+        )
+      )
+
+    delivery =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: first_match.match_ref
+      )
+
+    verify = fn ->
+      EventHub.transact(fn ->
+        Subs.verify_topic_in_transaction(Subs.TopicEvents.registry!(), delivery.id)
+      end)
+    end
+
+    assert {:ok, :eligible} = verify.()
+    assert {:ok, %{current: [paused, _]}} = change(f, action(:pause, one))
+    assert {:ok, :suspended} = verify.()
+    assert {:ok, %{current: [resumed, _]}} = change(f, action(:resume, paused))
+    assert {:ok, :terminated} = verify.()
+    assert {:ok, %{current: [remaining]}} = change(f, action(:cancel, resumed))
     assert remaining.condition_id == two.condition_id
     assert {:ok, %{current: []}} = change(f, action(:cancel, remaining))
     assert {:ok, %{current: [_]}} = change(f, title(f.site, "prefix", "Topic"))
@@ -207,7 +233,9 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
   end
 
   test "可变标签缺完整覆盖时保持待查，作者本人不产生首次命中", f do
-    Application.put_env(:groupher_server, :post_publication_joint, true)
+    key = :isolated_tag_match_facts
+    Application.put_env(:groupher_server, key, true)
+    on_exit(fn -> Application.delete_env(:groupher_server, key) end)
 
     assert {:ok, tag} =
              CMS.Communities.create_tag(
@@ -226,7 +254,7 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
     command = Ecto.UUID.generate()
     attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
     attrs = Map.merge(attrs, %{title: "Topic with tag", community_tags: [tag.id]})
-    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
     receipt = Repo.get_by!(CommandReceipt, command_id: command)
 
     root =
@@ -241,6 +269,16 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
              end)
 
     assert claims == %{topic.condition_id => :pending, self.condition_id => :skip}
+
+    for command <- [&CMS.Communities.unset_tag/4, &CMS.Communities.set_tag/4] do
+      assert {:ok, _} = command.(article, tag.id, f.owner, Ecto.UUID.generate())
+
+      assert {:ok, %{claims: ^claims, next: nil}} =
+               EventHub.transact(fn ->
+                 Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+               end)
+    end
+
     refute Repo.exists?(from(m in Match, where: m.source_event_id == ^root.id))
 
     refute Repo.exists?(
@@ -484,6 +522,24 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
 
     assert ref == community.match_ref
     refute ref == topic.match_ref
+
+    topic_event =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: topic.match_ref
+      )
+
+    topic_registry = Subs.TopicEvents.registry!()
+
+    assert {:ok, :terminated} =
+             EventHub.transact(fn ->
+               Subs.verify_topic_in_transaction(topic_registry, topic_event.id)
+             end)
+
+    assert {:ok, :pending} =
+             EventHub.transact(fn ->
+               Subs.verify_topic_in_transaction(topic_registry, scope.id)
+             end)
   end
 
   defp title(site, op, value, previous \\ %{subscription_id: 0, revision: 0}) do

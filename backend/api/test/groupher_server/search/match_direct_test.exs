@@ -344,6 +344,57 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert pending.requested_snapshot_id == unknown.snapshot_id
   end
 
+  test "真实设撤及维护追加观察，标签改名造成缺口时不续写", fixture do
+    key = :isolated_tag_match_facts
+    Application.put_env(:groupher_server, key, true)
+    on_exit(fn -> Application.delete_env(:groupher_server, key) end)
+    %{site: site, owner: owner, article: article, resource: resource} = fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    history = fn ->
+      Repo.all(
+        from(f in CMS.Model.BindingMatchFact,
+          where: f.instance_id == ^resource.scope_ref,
+          order_by: [asc: f.revision]
+        )
+      )
+    end
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    [baseline, assigned] = history.()
+    assert {baseline.revision, baseline.type, baseline.tags} == {1, "baseline", []}
+    assert {assigned.revision, assigned.type, assigned.operation_index} == {2, "tags", 1}
+    assert assigned.operation_ref == baseline.operation_ref
+    assert assigned.tags == [%{"id" => tag.id, "slug" => tag.slug}]
+
+    operation = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Communities.Tags.Maintenance.remove(article, tag.id, operation)
+    assert [^baseline, ^assigned, removed] = history.()
+    assert removed.revision == 3 and removed.tags == [] and removed.operation_ref == operation
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+    before_gap = history.()
+    assert length(before_gap) == 4
+
+    assert {:ok, _} =
+             CMS.Communities.update_tag(tag.id, %{slug: "tag-gap"}, owner, Ecto.UUID.generate())
+
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
+    assert history.() == before_gap
+
+    assert {:pending, :coverage_unverified} =
+             Test.BindingMatchFacts.interval(before_gap, 1, 4, :unverified)
+  end
+
   test "MEH-09：实例锁内采集设撤标签，按步骤去重并拒绝缺口", fixture do
     %{site: site, article: article, owner: owner, resource: resource} = fixture
 
@@ -389,7 +440,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     rows =
       Repo.all(
-        from(f in Test.BindingMatchFacts,
+        from(f in CMS.Model.BindingMatchFact,
           where: f.instance_id == ^resource.scope_ref,
           order_by: [asc: f.revision]
         )
@@ -451,7 +502,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     assert 5 ==
              Repo.aggregate(
-               from(f in Test.BindingMatchFacts, where: f.instance_id == ^resource.scope_ref),
+               from(f in CMS.Model.BindingMatchFact, where: f.instance_id == ^resource.scope_ref),
                :max,
                :revision
              )
@@ -521,7 +572,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
       for target <- [resource, other] do
         rows =
           Repo.all(
-            from(f in Test.BindingMatchFacts,
+            from(f in CMS.Model.BindingMatchFact,
               where: f.instance_id == ^target.scope_ref,
               order_by: [asc: f.revision]
             )
@@ -601,7 +652,10 @@ defmodule GroupherServer.Search.MatchDirectTest do
       assert {^outcome, _} = topic_match(fixture, resource, rule)
 
       fact =
-        Repo.get_by!(Test.BindingMatchFacts, instance_id: resource.scope_ref, revision: revision)
+        Repo.get_by!(CMS.Model.BindingMatchFact,
+          instance_id: resource.scope_ref,
+          revision: revision
+        )
 
       assert fact.operation_ref == operation
       assert fact.snapshot_id == resource.snapshot_id
@@ -612,7 +666,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     rows =
       Repo.all(
-        from(f in Test.BindingMatchFacts,
+        from(f in CMS.Model.BindingMatchFact,
           where: f.instance_id == ^resource.scope_ref,
           order_by: [asc: f.revision]
         )
@@ -674,7 +728,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
                {:ok, post}
              end)
 
-    row = Repo.get_by!(Test.BindingMatchFacts, instance_id: target.scope_ref, revision: 1)
+    row = Repo.get_by!(CMS.Model.BindingMatchFact, instance_id: target.scope_ref, revision: 1)
     assert row.snapshot_id == public.snapshot_id
     assert row.tags == Enum.map(Enum.sort_by(tags, & &1.id), &%{"id" => &1.id, "slug" => &1.slug})
     assert {:ok, [^row]} = Test.BindingMatchFacts.interval([row], 1, 1, :isolated)
@@ -774,7 +828,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
         assert [{1, []}, {2, [%{"id" => id}]}, {3, []}] =
                  Repo.all(
-                   from(f in Test.BindingMatchFacts,
+                   from(f in CMS.Model.BindingMatchFact,
                      where: f.instance_id == ^scope.scope_ref,
                      order_by: [asc: f.revision],
                      select: {f.revision, f.tags}
@@ -784,7 +838,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
         assert id == tag.id
       after
         Repo.delete_all(
-          from(f in Test.BindingMatchFacts, where: f.instance_id == ^scope.scope_ref)
+          from(f in CMS.Model.BindingMatchFact, where: f.instance_id == ^scope.scope_ref)
         )
 
         CMS.Communities.delete_tag(tag.id, owner, Ecto.UUID.generate())

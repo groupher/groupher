@@ -162,7 +162,7 @@ defmodule GroupherServer.Test.Subs.TopicMatchingTest do
 
     history =
       Repo.all(
-        from(row in BindingMatchFacts,
+        from(row in CMS.Model.BindingMatchFact,
           where: row.instance_id == ^resource.scope_ref,
           order_by: [asc: row.revision]
         )
@@ -191,7 +191,7 @@ defmodule GroupherServer.Test.Subs.TopicMatchingTest do
     assert {:error, :membership_boundary_conflict} = assign_occurrence(f, resource, 0)
 
     refute Repo.exists?(
-             from(row in BindingMatchFacts,
+             from(row in CMS.Model.BindingMatchFact,
                where: row.instance_id == ^resource.scope_ref and row.revision > 1
              )
            )
@@ -204,7 +204,10 @@ defmodule GroupherServer.Test.Subs.TopicMatchingTest do
     Repo.transact_result(fn ->
       with {:ok, revision} <- assign(f, f.article, resource, :set),
            fact =
-             Repo.get_by!(BindingMatchFacts, instance_id: resource.scope_ref, revision: revision),
+             Repo.get_by!(CMS.Model.BindingMatchFact,
+               instance_id: resource.scope_ref,
+               revision: revision
+             ),
            {:ok, _} <- membership(f, boundary, {:occurrence, fact.operation_ref}) do
         {:ok, fact}
       end
