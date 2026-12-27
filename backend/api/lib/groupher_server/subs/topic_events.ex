@@ -51,7 +51,11 @@ defmodule GroupherServer.Subs.TopicEvents do
       payload =
         result
         |> Map.take([:subscription_id, :condition_id, :boundary])
-        |> Map.merge(%{community_ref: community, recipient_id: recipient, action: to_string(action)})
+        |> Map.merge(%{
+          community_ref: community,
+          recipient_id: recipient,
+          action: to_string(action)
+        })
 
       meta = %Meta{
         operation_ref: operation,
@@ -59,7 +63,9 @@ defmodule GroupherServer.Subs.TopicEvents do
         occurred_at: DateTime.utc_now(:second)
       }
 
-      registry = Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+      registry =
+        Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+
       EventHub.persist(registry, :subs_post_topic_choice_changed, 1, payload, meta)
     end
   end
@@ -93,6 +99,18 @@ defmodule GroupherServer.Subs.TopicEvents do
   @doc "交接负载与不可变 Match 身份必须完全一致。"
   def valid_record?(event, record) do
     event.payload == Map.take(record, @payload) and event.meta == metadata(record)
+  end
+
+  @doc "核对批量读出的原话题事件存储值及业务身份。"
+  def valid_stored_record?(event, record) do
+    payload = Map.new(@payload, &{Atom.to_string(&1), Map.fetch!(record, &1)})
+    meta = metadata(record)
+    keys = [:operation_ref, :suboperation_ref, :causation_id]
+
+    event.type == "subs_post_topic_matched" and event.payload_version == 1 and
+      event.payload == payload and event.business_key == Jason.encode!([record.match_ref]) and
+      Map.take(event, keys) == Map.take(meta, keys) and
+      DateTime.compare(event.occurred_at, meta.occurred_at) == :eq
   end
 
   defp metadata(record) do

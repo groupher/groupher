@@ -41,7 +41,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
          {:ok, targets} <- current_targets(viewer, facts),
          reasons = Enum.flat_map(rows, & &1.reasons),
          mentions <- mentions(recipient, reasons),
-         matches <- subscriptions(recipient, reasons) do
+         matches <- subscriptions(recipient, reasons),
+         {:ok, matches} <- topic_proofs(recipient, rows, matches) do
       Enum.reduce_while(rows, {:ok, {MapSet.new(), %{}, %{}}}, fn row, result ->
         {fact, source} = Map.fetch!(facts, elem(row.occurrence, 1))
         proof(row, fact, source, targets[fact.occurrence_ref], mentions, matches, result)
@@ -186,7 +187,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
         on: channel.condition_id == c.id and channel.channel_type == :inbox,
         where:
           m.match_ref in ^ids and m.recipient_id == ^recipient and
-            m.authorization_type == :public_post,
+            m.authorization_type in [:public_post, :public_post_topic],
         select:
           {m,
            is_nil(domain.retired_at) and domain.boundary >= m.rule_boundary and
@@ -203,6 +204,37 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
       )
     )
     |> Map.new(fn {m, current} -> {m.match_ref, {m, current}} end)
+  end
+
+  defp topic_proofs(recipient, rows, matches) do
+    anchors =
+      for row <- rows,
+          {"subscription", ref, generation} <- row.reasons,
+          {%Match{authorization_type: :public_post_topic, condition_option_type: :post_topic}, _} <-
+            [matches[ref]] do
+        %{
+          match_ref: ref,
+          scope_ref: elem(row.scope, 1),
+          occurrence_ref: elem(row.occurrence, 1),
+          actor_id: row.actor_id,
+          occurred_at: row.occurred_at,
+          generation: generation
+        }
+      end
+
+    anchors
+    |> Enum.uniq()
+    |> Enum.chunk_every(100)
+    |> Enum.reduce_while({:ok, matches}, fn batch, {:ok, acc} ->
+      case Subs.verify_post_topic_reads_in_transaction(recipient, batch) do
+        {:ok, proofs} ->
+          {:cont,
+           {:ok, Enum.reduce(proofs, acc, fn {ref, proof}, out -> Map.put(out, ref, proof) end)}}
+
+        {:error, _} ->
+          {:halt, {:error, :unavailable}}
+      end
+    end)
   end
 
   defp proof(row, fact, source, target, mentions, matches, {:ok, {visible, versions, locations}}) do
@@ -281,12 +313,33 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
   end
 
   defp role({"subscription", id, generation}, fact, source, _target, _mentions, matches) do
-    with {%Match{} = match, current} <- matches[id],
-         true <- match.source_event_id == source.id and match.channel_generation == generation,
-         true <- Map.take(match, @match_origin_fields) == Map.take(fact, @match_origin_fields) do
-      if current, do: :active, else: :ended
-    else
-      _ -> :unknown
+    case matches[id] do
+      %{
+        match: %Match{authorization_type: :public_post_topic} = match,
+        access: access,
+        eligibility: eligibility
+      } ->
+        if verified_match?(match, generation, fact, source) do
+          if access == :public and eligibility == :eligible, do: :active, else: :ended
+        else
+          :unknown
+        end
+
+      {%Match{authorization_type: :public_post, condition_option_type: :post_publication} = match,
+       current} ->
+        if verified_match?(match, generation, fact, source) do
+          if current, do: :active, else: :ended
+        else
+          :unknown
+        end
+
+      _ ->
+        :unknown
     end
+  end
+
+  defp verified_match?(match, generation, fact, source) do
+    match.source_event_id == source.id and match.channel_generation == generation and
+      Map.take(match, @match_origin_fields) == Map.take(fact, @match_origin_fields)
   end
 end

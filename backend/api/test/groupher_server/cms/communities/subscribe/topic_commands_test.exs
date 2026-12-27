@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
   @moduledoc "真实本人命令、原表约束与边界验证。"
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, EventHub, Performance, Subs}
+  alias GroupherServer.{CMS, EventHub, Messaging, Performance, Subs}
   alias CMS.Model.CommandReceipt
   alias Performance.SqlCapture
   alias Subs.Model.{Condition, Match, RuleDomain, Subscription}
@@ -256,7 +256,10 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
     command = Ecto.UUID.generate()
     attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
     attrs = Map.merge(attrs, %{title: "Topic with tag", community_tags: [tag.id]})
-    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+
+    assert {:ok, article} =
+             create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+
     receipt = Repo.get_by!(CommandReceipt, command_id: command)
 
     root =
@@ -370,6 +373,7 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
 
     beyond = request.(extra + 1)
     assert byte_size(Jason.encode!(beyond.query)) == 32_769
+
     assert {:error, :budget_exceeded} =
              change(f, %{
                beyond
@@ -600,7 +604,9 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
     expected = %{match_ref: original_match.match_ref, event_id: original.id}
 
     assert {:ok, %{items: [^expected], next: nil}} =
-             EventHub.transact(fn -> Subs.topic_recheck_page_in_transaction(registry, request.id, nil) end)
+             EventHub.transact(fn ->
+               Subs.topic_recheck_page_in_transaction(registry, request.id, nil)
+             end)
 
     kept_event =
       Repo.get_by!(EventHub.Model.Event,
@@ -609,7 +615,9 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
       )
 
     assert {:ok, :eligible} =
-             EventHub.transact(fn -> Subs.verify_topic_in_transaction(registry, kept_event.id) end)
+             EventHub.transact(fn ->
+               Subs.verify_topic_in_transaction(registry, kept_event.id)
+             end)
 
     assert {:ok, _} = EventHub.handoff(registry, request.id, %{})
     key = :isolated_topic_recheck_probe
@@ -632,6 +640,200 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
 
     assert generation == old.claim_generation + 1
     assert {:error, :stale_claim} = EventHub.Runner.run(registry, key, [old])
+  end
+
+  test "批量只读核验原话题锚点，区分公开历史与旧资格", f do
+    assert {:ok, %{current: [one]}} = change(f, title(f.site, "prefix", "Topic"))
+    assert {:ok, %{current: [one, two]}} = change(f, title(f.site, "contains", "evidence", one))
+
+    command = Ecto.UUID.generate()
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+    attrs = Map.put(attrs, :title, "Topic read evidence")
+    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
+    assert {:ok, %{claims: claims}} =
+             EventHub.transact(fn ->
+               Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+             end)
+
+    first = read_anchor(claims[one.condition_id], f.owner.id)
+    second = read_anchor(claims[two.condition_id], f.owner.id)
+    first_ref = first.match_ref
+    second_ref = second.match_ref
+
+    read = fn recipient, anchors ->
+      EventHub.transact(fn -> Subs.verify_post_topic_reads_in_transaction(recipient, anchors) end)
+    end
+
+    assert {{:ok, %{^first_ref => %{access: :public, eligibility: :eligible}}}, single} =
+             SqlCapture.capture(f.site.ref, "S4 话题单依据读证", fn -> read.(f.actor.id, [first]) end)
+
+    assert {{:ok, proofs}, batch} =
+             SqlCapture.capture(f.site.ref, "S4 话题批量读证", fn ->
+               read.(f.actor.id, [first, second])
+             end)
+
+    assert %{^first_ref => %{access: :public, eligibility: :eligible}} = proofs
+    assert %{^second_ref => %{access: :public, eligibility: :eligible}} = proofs
+
+    for capture <- [single, batch] do
+      assert Enum.count(capture.queries, &(&1.verb == "SELECT")) == 2
+      refute Enum.any?(capture.queries, &(&1.verb in ["INSERT", "UPDATE", "DELETE"]))
+    end
+
+    same_instant = %{first.occurred_at | microsecond: {0, 6}}
+    refute first.occurred_at == same_instant
+
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :eligible}}} =
+             read.(f.actor.id, [%{first | occurred_at: same_instant}])
+
+    for forged <- [
+          %{first | occurred_at: DateTime.add(same_instant, 1, :microsecond)},
+          %{first | scope_ref: first.scope_ref + 1},
+          %{first | occurrence_ref: Ecto.UUID.generate()},
+          %{first | actor_id: f.actor.id},
+          %{first | generation: first.generation + 1}
+        ] do
+      assert {:error, :topic_unverified} = read.(f.actor.id, [second, forged])
+    end
+
+    assert {:error, :topic_unverified} = read.(f.owner.id, [first])
+    assert {:error, :topic_unverified} = read.(f.actor.id, [first, first])
+
+    assert {:ok, %{current: [paused, _]}} = change(f, action(:pause, one))
+
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :suspended}}} =
+             read.(f.actor.id, [first])
+
+    assert {:ok, %{current: [resumed, _]}} = change(f, action(:resume, paused))
+
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :terminated}}} =
+             read.(f.actor.id, [first])
+
+    assert {:ok, %{current: [_]}} = change(f, action(:cancel, resumed))
+
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :terminated}}} =
+             read.(f.actor.id, [first])
+
+    # 原话题交接的真实 Match 进入隔离消息事务，正式 Runner 另行装配。
+    fact = Repo.get_by!(CMS.Model.PostPublication, occurrence_ref: second.occurrence_ref)
+
+    assert {:ok, _} =
+             EventHub.transact(fn ->
+               match = claims[two.condition_id]
+               evidence = Subs.ResourceEvents.proof(match, :eligible)
+
+               Messaging.reconcile_isolated_post_subscription_in_transaction(%{
+                 recipient_id: f.actor.id,
+                 actor_id: f.owner.id,
+                 target_ref: fact.target_ref,
+                 scope: {:binding, fact.scope_ref},
+                 occurred_at: fact.occurred_at,
+                 source: {:publication, fact.occurrence_ref, evidence},
+                 proof: :confirmed
+               })
+             end)
+
+    assert {:ok, %{entries: [%{id: display, read_ref: ref}]}} =
+             Messaging.inbox_page(f.actor.id, :notification, 10, nil)
+
+    assert {:ok, %{title: "Topic read evidence", url: url}} =
+             Messaging.inbox_detail(f.actor.id, Integer.to_string(display))
+
+    assert is_binary(url)
+
+    assert {:error, _} =
+             Messaging.inbox_detail(f.owner.id, Integer.to_string(display))
+
+    assert {:ok, %{affected_count: 1}} =
+             Messaging.confirm_inbox(f.actor.id, ref)
+
+    initial = claims[two.condition_id].topic_snapshot_id
+    article = Repo.get!(CMS.Model.Article, claims[two.condition_id].target_ref)
+
+    work =
+      Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               f.site,
+               work.id,
+               %{title: "Topic replacement evidence"},
+               work.revision,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{public: replacement}} =
+             CMS.Articles.publish_article(
+               article,
+               f.site,
+               %{working_copy_id: saved.id, revision: saved.revision},
+               initial,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{^second_ref => %{access: :public, eligibility: :pending}}} =
+             read.(f.actor.id, [second])
+
+    assert {:ok, %{public: %{snapshot_id: ^initial}}} =
+             CMS.Articles.publish_article(
+               article,
+               f.site,
+               %{snapshot_id: initial},
+               replacement.snapshot_id,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{^second_ref => %{access: :public, eligibility: :pending}}} =
+             read.(f.actor.id, [second])
+
+    second_event =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: second_ref
+      )
+
+    assert {:ok, :pending} =
+             EventHub.transact(fn ->
+               Subs.verify_topic_in_transaction(Subs.TopicEvents.registry!(), second_event.id)
+             end)
+
+    stored =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: first_ref
+      )
+
+    forged =
+      stored
+      |> Ecto.Changeset.change(payload: Map.put(stored.payload, "recipient_id", f.owner.id))
+      |> Repo.update!()
+
+    assert {:error, :topic_unverified} = read.(f.actor.id, [first, second])
+    Repo.delete!(forged)
+    assert {:error, :topic_unverified} = read.(f.actor.id, [first, second])
+  end
+
+  defp read_anchor(match, actor_id) do
+    %{
+      match_ref: match.match_ref,
+      scope_ref: match.scope_ref,
+      occurrence_ref: match.occurrence_ref,
+      actor_id: actor_id,
+      occurred_at: match.occurred_at,
+      generation: match.channel_generation
+    }
   end
 
   defp title(site, op, value, previous \\ %{subscription_id: 0, revision: 0}) do
