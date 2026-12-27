@@ -24,6 +24,21 @@ defmodule GroupherServer.EventHub do
   @doc "按实例、构建和路由读取声明。"
   defdelegate describe(registry, filters), to: GroupherServer.EventHub.Registry
 
+  @doc "核验专用来源唯一的声明及监听责任，返回该批次使用的字段合同。"
+  defdelegate source_contract(registry, type, version, module),
+    to: GroupherServer.EventHub.Registry
+
+  @doc "按已核验的专用来源合同和领域验证器校验结构化字段。"
+  defdelegate decode_source(contract, data, validate),
+    to: GroupherServer.EventHub.Payload,
+    as: :decode_fields
+
+  @doc "按原领取身份核对逐项结果，拒绝缺失或重复。"
+  defdelegate correlate(inputs, reports), to: GroupherServer.EventHub.Listener
+
+  @doc "在当前代次内确认本次领取实际覆盖的进度。"
+  defdelegate coverage(applied, captured, current, covered), to: GroupherServer.EventHub.Listener
+
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
 

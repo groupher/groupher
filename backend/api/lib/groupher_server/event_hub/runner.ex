@@ -275,30 +275,28 @@ defmodule GroupherServer.EventHub.Runner do
   end
 
   defp validate(rows, inputs, reports) when length(reports) == length(rows) do
-    by_claim =
-      Map.new(reports, fn
-        %{claim: claim, result: result} -> {claim, result}
-        _ -> {nil, nil}
+    with {:ok, associated} <- Listener.correlate(inputs, reports) do
+      collect(Enum.zip(rows, associated), fn {row, {_input, result}} ->
+        case result do
+          {:ok, :completed} = result when is_struct(row, Model.WorkItem) ->
+            {:ok, {row, result}}
+
+          {:ok, {:covered, value}} = result
+          when is_struct(row, Model.Progress) ->
+            case Listener.coverage(row.applied, row.captured_requested, row.requested, value) do
+              {:ok, :valid} -> {:ok, {row, result}}
+              _ -> {:error, :invalid_report}
+            end
+
+          {:error, {failure_type, reason}} = result
+          when failure_type in [:retry, :failed] and is_atom(reason) ->
+            {:ok, {row, result}}
+
+          _ ->
+            {:error, :invalid_report}
+        end
       end)
-
-    collect(Enum.zip(rows, inputs), fn {row, input} ->
-      case Map.get(by_claim, input.claim) do
-        {:ok, :completed} = result when is_struct(row, Model.WorkItem) ->
-          {:ok, {row, result}}
-
-        {:ok, {:covered, value}} = result
-        when is_struct(row, Model.Progress) and is_integer(value) and
-               value > row.applied and value <= row.captured_requested ->
-          {:ok, {row, result}}
-
-        {:error, {failure_type, reason}} = result
-        when failure_type in [:retry, :failed] and is_atom(reason) ->
-          {:ok, {row, result}}
-
-        _ ->
-          {:error, :invalid_report}
-      end
-    end)
+    end
   end
 
   defp validate(_, _, _), do: {:error, :invalid_report}
