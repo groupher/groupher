@@ -23,10 +23,11 @@ defmodule GroupherServer.Subs.Persist do
   end
 
   @doc "锁定域并执行模块变更。开关变化不逐人改写。"
-  def change_module(ref, update) do
+  def change_module(ref, operation_ref, update) do
     with {:ok, domain} <- lock_domain(ref),
          {:ok, result, enabled} <- update.(),
-         {:ok, _} <- update_module(domain, enabled) do
+         {:ok, updated} <- update_module(domain, enabled),
+         {:ok, _} <- Subs.MatchRechecks.module_changed(domain, updated, operation_ref) do
       {:ok, result}
     end
   end

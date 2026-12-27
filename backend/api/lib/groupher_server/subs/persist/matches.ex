@@ -5,7 +5,10 @@ defmodule GroupherServer.Subs.Persist.Matches do
       原事实 -> 域锁与本人区间 -> Match + EventHub
   """
 
-  alias GroupherServer.{EventHub, Repo, Subs}
+  import Ecto.Query
+
+  alias GroupherServer.{Accounts, EventHub, Repo, Subs}
+  alias Accounts.Model.User
   alias EventHub.Meta
   alias Subs.Model.Match
 
@@ -13,6 +16,47 @@ defmodule GroupherServer.Subs.Persist.Matches do
                     selection_ref source_event_id operation_ref occurred_at rule_boundary post_generation)a
   @key ~w(condition_id scope_ref occurrence_ref)a
   @event_payload ~w(match_ref recipient_id scope_ref occurrence_ref target_ref)a
+
+  @delivery_fields ~w(subscription_id condition_id active_period channel_generation
+                      condition_start channel_start post_generation)a
+
+  @doc "以交接元数据核验持久化 Match；不接受替换原来源的重建事实。"
+  def source(%EventHub.Event{type: :subs_match_created, payload: payload, meta: meta}) do
+    with %Match{} = match <- Repo.get(Match, payload.match_ref),
+         true <- Map.take(match, @event_payload) == payload,
+         true <- event_meta(match) == meta do
+      {:ok, match}
+    else
+      nil -> {:error, :match_unavailable}
+      false -> {:error, :match_conflict}
+    end
+  end
+
+  @doc "核对原发生与 Match 的不可变字段，终止时也必须通过。"
+  def verify_origin(%Match{} = match, fact) do
+    original_fields = @origin_fields -- [:recipient_id, :condition_id, :source_event_id]
+
+    with true <- Map.take(match, original_fields) == Map.take(fact, original_fields),
+         true <- match.post_enabled_from_boundary == fact.post_enabled_from_boundary do
+      {:ok, :verified}
+    else
+      false -> {:error, :match_conflict}
+    end
+  end
+
+  @doc "在已锁定的 CMS 原范围及规则域内复核本人原站内资格。"
+  def verify_delivery(%Match{} = match, fact, domain) do
+    with {:ok, :verified} <- verify_origin(match, fact),
+         {:ok, current} <- Subs.Query.current(match.community_ref, match.recipient_id) do
+      if current_domain?(fact, domain) and is_map(current) and
+           Map.take(match, @delivery_fields) == Map.take(current, @delivery_fields) and
+           Repo.exists?(from(user in User, where: user.id == ^match.recipient_id)) do
+        {:ok, :eligible}
+      else
+        {:ok, :terminated}
+      end
+    end
+  end
 
   @doc "仅用于隔离调用。调用者须持有 CMS 原来源及当前公开读取核验，并传播错误使事务回滚。"
   def claim_in_transaction(registry, %Match{authorization_type: :public_post} = origin) do
@@ -149,22 +193,24 @@ defmodule GroupherServer.Subs.Persist.Matches do
   end
 
   defp publish(registry, record) do
-    meta = %Meta{
-      operation_ref: record.operation_ref,
-      suboperation_ref: record.match_ref,
-      causation_id: record.source_event_id,
-      occurred_at: record.occurred_at
-    }
-
     with {:ok, _} <-
            EventHub.persist(
              registry,
              :subs_match_created,
              1,
              Map.take(record, @event_payload),
-             meta
+             event_meta(record)
            ) do
       {:ok, record}
     end
+  end
+
+  defp event_meta(record) do
+    %Meta{
+      operation_ref: record.operation_ref,
+      suboperation_ref: record.match_ref,
+      causation_id: record.source_event_id,
+      occurred_at: record.occurred_at
+    }
   end
 end

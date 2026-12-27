@@ -29,13 +29,18 @@ defmodule GroupherServer.Subs do
   end
 
   @doc "仪表盘变更命令在持有域锁时设置模块状态。"
-  def update_post_module_in_transaction(ref, update) do
+  def update_post_module_in_transaction(ref, operation_ref, update) do
     if enabled?() do
-      Subs.Persist.change_module(ref, update)
+      Subs.Persist.change_module(ref, operation_ref, update)
     else
       {:error, :subs_disabled}
     end
   end
+
+  @doc "连续绑定关闭时，在原事务内登记隔离站内重查。"
+  defdelegate recheck_closed_post_bindings_in_transaction(instances, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :closed_bindings
 
   @doc "只比较原范围中的生效边界，来源权限由权威方另行校验。"
   defdelegate eligible?(current, fact), to: Subs.Policy
