@@ -79,6 +79,8 @@ GraphQL mailbox
 
 [扫描证明](../../../backend/api/lib/groupher_server/messaging/notification_authority.ex)随批次累积已核验的依赖，最多 128 个社区。续查与批量标读对照原扫描的证明；单条引用只携带该事实自己的证明。缺失证据、未知来源、超预算均拒绝推进。版本不一致会终止旧扫描；已提交部分标读以 `PARTIAL` 和原计数重放。尚未被扫描核验的成员由后续批次按当前授权评估。社区锁依 ID 排序，以 `FOR SHARE SKIP LOCKED` 核对；争用不等待，返回可重试的不可用，不生成撤权终态。社区写入不逐账号扇出。[迁移演练](../../migrations/evidence/messaging-inbox-community-versions.md)覆盖隔离 schema。
 
+管理员首发的扫描证明还记录最多 500 个原逻辑绑定的隐藏或开放状态，包含当前隐藏的成员。绑定隐藏、恢复或可见请求到期后，首页重建失效的扫描，摘要重新核验当前资格。使用旧扫描签发的续查位置不会移入新扫描。收件箱游标 `first` 可省略以使用平台默认值，显式值必须为 1 至 100 的整数。
+
 共同作者请求仍只支持现有 Gate 配置中的 Post、Blog、Changelog 和 Doc。Doc 工作区回收由 Docs 命令处理：按受影响文章批量推进请求收件人的修订，扫描排除 Trash 中的 Doc；恢复时再次推进修订。已发布 Doc 的公开页面仍由 Queue Release 撤下。Docs 永久清除移除所在站点的绑定并保留文章历史身份；普通文章永久删除在原 Gate 事务内先撤销引用，再按外键顺序清除该文章的共同作者事件、请求和成员。永久删除后，迟到事件不能再以已失效的请求来源投影；原收件箱事实在隔离扫描中被排除，混合批次里的关注仍按原关系核验。
 
 `ca477d45d` 验证的普通全局权限 `community.application.review` 和社区凭据授权不参与这条用户请求准入。受审核限制的公开分支使用不同权限：社区管理员替换权限、授予和撤销路径修改 `review.read`，Passport 全局授予和撤销事务修改 `review.platform.read`。全局路径是内部事务接口，未新增 GraphQL 字段。文章审核限制施加、解除与这两种权限编辑共用[审核授权复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/review_access.ex)：锁定关联账号，在同一事务复核前后 Gate，只推进请求读资格实际改变的收件人修订。无关权限、无关账号和仍被其他权限覆盖的变化不推进修订。
@@ -100,6 +102,8 @@ GraphQL mailbox
 在统一收件箱中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间、逻辑绑定实例或合法文章分类时拒绝认领。首发与绑定 P1 分立，管理员通知按原社区及原名单确认。读侧在收件人锁内核实原逻辑实例仍活动、文章和社区匹配、当前管理员资格、作者及 Gate。原物理行重新开启新实例不会恢复旧首发。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
 
 [Post 首发授权](../../../backend/api/lib/groupher_server/cms/articles/post_inbox_access.ex)核对原 P1、直接提及 R 与订阅 Match，列表、摘要、标读和定位使用同一证明。公开范围、原收件人或有效理由无法证明时拒绝披露。独立管理员首发继续按社区首发凭据读取。
+
+退订后的 Post 首发已读历史可沿用原 Match。当前公开范围与收件人 Gate 仍须通过，退订后的未读条目不会据此恢复。
 
 [普通文章编辑提及](../../../backend/api/lib/groupher_server/cms/articles/edit_mention.ex)按原 R、收件人与逻辑绑定识别文章编辑来源，独立于评论编辑。只有原发生与当前权限均核准时提供原资源定位。原已证提及撤回后，旧阅读引用与详情立即失效。
 

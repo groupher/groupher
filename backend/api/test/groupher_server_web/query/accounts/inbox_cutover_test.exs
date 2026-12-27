@@ -56,6 +56,84 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     %{owner: recipient, actor: actor, other: other, conn: simu_conn(:user, recipient)}
   end
 
+  test "绑定隐藏与恢复后首页、摘要和旧引用使用当前可见性", _ctx do
+    {community, article, _, owner} = mock_article(:post)
+    conn = simu_conn(:user, owner)
+    args = %{pagi: %{cursor: %{first: 10}}}
+
+    event =
+      Repo.get_by!(Event, resource_id: article.id, event: "article.first_published_notification")
+
+    assert {:ok, :captured} = Messaging.notify(:notify_admin_new_article, event)
+    assert %{"entries" => [%{"id" => display, "readRef" => ref}]} = gq_query(conn, @list, args)
+
+    assert {:ok, _} =
+             CMS.hide_community_trash(
+               community.slug,
+               :post,
+               article.id,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert_inbox_error(conn, @confirm, %{reference: ref})
+    assert %{"mailbox" => %{"unreadTotalCount" => 0}} = gq_query(conn, @summary)
+    assert %{"entries" => []} = gq_query(conn, @list, args)
+
+    trash = Repo.get_by!(CMS.Model.ArticleBindingTrash, article_id: article.id)
+
+    assert {:ok, _} =
+             CMS.restore_community_trash(
+               community.slug,
+               :post,
+               article.id,
+               trash.id,
+               "1",
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert %{"mailbox" => %{"unreadTotalCount" => 1}} = gq_query(conn, @summary)
+    assert %{"entries" => [%{"id" => ^display}]} = gq_query(conn, @list, args)
+  end
+
+  test "邀请仅随时间到期后，首页和摘要仍返回同批关注", ctx do
+    {:ok, community} = mock_community(ctx.actor)
+    request = create_admin_invite(community, ctx)
+    expires = DateTime.add(DateTime.utc_now(:second), 4)
+    Repo.update!(Ecto.Changeset.change(request, expires_at: expires))
+    event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
+    assert {:ok, :created} = Messaging.notify(:community_admin_request, event)
+    _ = deliver(ctx)
+    args = %{pagi: %{cursor: %{first: 10}}}
+
+    assert %{"entries" => [_], "continuation" => cursor} =
+             gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 1}}})
+
+    assert is_binary(cursor)
+    Process.sleep(max(0, DateTime.diff(expires, DateTime.utc_now(), :millisecond)) + 20)
+    assert Repo.reload!(request).status == :pending
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 1, after: cursor}}})
+    assert %{"mailbox" => %{"unreadTotalCount" => 1}} = gq_query(ctx.conn, @summary)
+    assert %{"entries" => [%{"activityType" => "follow"}]} = gq_query(ctx.conn, @list, args)
+  end
+
+  test "两类收件箱拒绝非法 cursor.first，省略时沿用默认值", ctx do
+    for field <- ["pagedMentions", "pagedNotifications"] do
+      query = "query MailboxSize($pagi: PagiInput!) { #{field}(pagi: $pagi) { entries { id } } }"
+      assert %{"entries" => []} = gq_query(ctx.conn, query, %{pagi: %{cursor: %{}}})
+
+      for invalid <- [0, 101, nil] do
+        response =
+          ctx.conn
+          |> post("/graphql", query: query, variables: %{pagi: %{cursor: %{first: invalid}}})
+          |> json_response(200)
+
+        assert %{"errors" => [%{"extensions" => %{"code" => 4206}} | _]} = response
+      end
+    end
+  end
+
   test "管理员首发、共同作者请求和关注共用列表，撤权后同一页的旧引用失效", ctx do
     {community, article, _, owner} = mock_article(:post)
     viewer = %{ctx | owner: owner, conn: simu_conn(:user, owner)}

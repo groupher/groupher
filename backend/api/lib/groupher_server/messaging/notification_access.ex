@@ -61,9 +61,19 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         scoped_facts(recipient, ids)
 
       :versions, versions ->
-        CMS.verify_article_inbox_community_versions(
-          Map.new(versions, fn {id, version} -> {String.to_integer(id), version} end)
-        )
+        {bindings, communities} =
+          Map.split_with(versions, fn {key, _} ->
+            String.starts_with?(key, "binding:")
+          end)
+
+        with {:ok, :current} <-
+               CMS.verify_article_inbox_community_versions(
+                 Map.new(communities, fn {id, version} -> {String.to_integer(id), version} end)
+               ) do
+          NotificationSnapshot.verify_binding_visibility(
+            Map.new(bindings, fn {"binding:" <> id, state} -> {String.to_integer(id), state} end)
+          )
+        end
     end
   end
 
@@ -303,11 +313,18 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     ids = Enum.map(rows, & &1.notice_id)
     edit_ids = for %{occurrence: {"edit", _}, notice_id: id} <- rows, do: id
 
+    read_post_ids =
+      for %{occurrence: {"publication", _}, scope: {"binding", _}, read: true, notice_id: id} <-
+            rows,
+          do: id
+
     confirmed =
       Repo.all(
         from(r in "notice_reasons",
           where: r.notice_id in ^ids and not is_nil(r.confirmed_at),
-          where: is_nil(r.revoked_at) or (r.notice_id in ^edit_ids and r.type == "mention"),
+          where:
+            is_nil(r.revoked_at) or (r.notice_id in ^edit_ids and r.type == "mention") or
+              (r.notice_id in ^read_post_ids and r.type == "subscription"),
           select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation, r.revoked_at}
         ),
         prefix: "messaging"
@@ -319,7 +336,12 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         confirmed |> Map.get(row.notice_id, []) |> Enum.split_with(&is_nil(elem(&1, 4)))
 
       reasons = Enum.map(active, fn {_, type, ref, generation, _} -> {type, ref, generation} end)
-      Map.merge(row, %{reasons: reasons, revoked_evidence: revoked != []})
+
+      history =
+        for {_, "subscription", ref, generation, _} <- revoked,
+            do: {"subscription_history", ref, generation}
+
+      Map.merge(row, %{reasons: reasons ++ history, revoked_evidence: revoked != []})
     end)
   end
 
@@ -500,9 +522,19 @@ defmodule GroupherServer.Messaging.NotificationAccess do
       proof = Map.merge(article, community)
 
       visible =
-        for {notice, {true, _}} <- proof, into: MapSet.new(), do: notice
+        for {notice, {true, _, _}} <- proof, into: MapSet.new(), do: notice
 
-      {:ok, visible, Map.new(proof, fn {notice, {_, versions}} -> {notice, versions} end)}
+      versions =
+        Map.new(proof, fn
+          {notice, {true, versions, %DateTime{} = deadline}} ->
+            {notice,
+             Map.put(versions, "request_expires_at", DateTime.to_unix(deadline, :microsecond))}
+
+          {notice, {_, versions, _}} ->
+            {notice, versions}
+        end)
+
+      {:ok, visible, versions}
     else
       _ -> {:error, :unavailable}
     end

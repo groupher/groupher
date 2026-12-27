@@ -7,7 +7,15 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
-  alias CMS.Model.{Article, BindingInstance, CommunityAdmin, CommunityLifecycle}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBindingTrash,
+    BindingInstance,
+    CommunityAdmin,
+    CommunityLifecycle
+  }
+
   alias CMS.Outbox.Event
   alias Messaging.NotificationStore
 
@@ -263,6 +271,10 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
         on: admin.community_id == r.community_id and admin.user_id == r.recipient_id,
         join: lifecycle in CommunityLifecycle,
         on: lifecycle.community_id == r.community_id,
+        left_join: instance in BindingInstance,
+        on: instance.id == s.binding_instance_id and is_nil(instance.closed_at),
+        left_join: trash in ArticleBindingTrash,
+        on: trash.binding_id == instance.physical_binding_id,
         where:
           n.recipient_id == ^recipient and n.id in ^ids and is_nil(n.withdrawn_at) and
             is_nil(s.redacted_at) and not is_nil(s.binding_instance_id),
@@ -273,6 +285,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
           binding_instance_id: s.binding_instance_id,
           author_id: s.author_id,
           community_id: s.community_id,
+          binding_visible: not is_nil(instance.id) and is_nil(trash.id),
           version: lifecycle.version,
           thread: s.thread
         }
@@ -293,13 +306,51 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
         end)
 
       proofs =
-        Map.new(targets, &{&1.notice_id, %{Integer.to_string(&1.community_id) => &1.version}})
+        Map.new(targets, fn target ->
+          dependency = %{
+            Integer.to_string(target.community_id) => target.version,
+            "binding:#{target.binding_instance_id}" => binding_state(target.binding_visible)
+          }
+
+          {target.notice_id, dependency}
+        end)
 
       {:ok, MapSet.new(visible), proofs}
     else
       _ -> {:error, :unavailable}
     end
   end
+
+  @doc "批量复验管理员首发原绑定的开放和社区隐藏状态。"
+  def verify_binding_visibility(dependencies) when map_size(dependencies) == 0 do
+    {:ok, :current}
+  end
+
+  def verify_binding_visibility(dependencies) do
+    ids = Map.keys(dependencies)
+
+    visible =
+      Repo.all(
+        from(i in BindingInstance,
+          left_join: trash in ArticleBindingTrash,
+          on: trash.binding_id == i.physical_binding_id,
+          where: i.id in ^ids and is_nil(i.closed_at) and is_nil(trash.id),
+          select: i.id
+        )
+      )
+      |> MapSet.new()
+
+    if Enum.all?(dependencies, fn {id, state} ->
+         binding_state(MapSet.member?(visible, id)) == state
+       end) do
+      {:ok, :current}
+    else
+      {:error, :stale_scan}
+    end
+  end
+
+  defp binding_state(true), do: 1
+  defp binding_state(false), do: 2
 
   defp allowed_targets(viewer, thread, rows) do
     context =

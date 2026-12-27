@@ -24,7 +24,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
          rows <- request_proofs(ids, recipient, manager),
          true <- length(rows) == length(Enum.uniq(ids)),
          versions =
-           Map.new(rows, fn {_id, {community, version, _visible}} -> {community, version} end),
+           Map.new(rows, fn {_id, {community, version, _, _}} -> {community, version} end),
          {:ok, :current} <- CommunityVersions.verify_community_versions(versions) do
       rows = Map.new(rows)
 
@@ -32,12 +32,12 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
        Map.new(candidates, fn {id, community, revision, event} = candidate ->
          proof =
            case Map.get(rows, id) do
-             {^community, version, visible} ->
+             {^community, version, visible, expires_at} ->
                {visible and revision == 1 and event == :created,
-                %{Integer.to_string(community) => version}}
+                %{Integer.to_string(community) => version}, expires_at}
 
              _ ->
-               {false, %{}}
+               {false, %{}, nil}
            end
 
          {candidate, proof}
@@ -70,7 +70,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
                 r.original_recipient_ids
               ) and
               (r.created_by_id == ^recipient or r.subject_user_id == ^recipient or
-                 exists(subquery(manager)))}}
+                 exists(subquery(manager))), r.expires_at}}
       )
     )
   end

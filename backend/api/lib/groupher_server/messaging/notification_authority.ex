@@ -6,6 +6,8 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
   """
 
   @limit 128
+  @binding_limit 500
+  @deadline "request_expires_at"
 
   @doc "带社区版本证明的授权回调。"
   defguard scoped?(authorize) when is_function(authorize, 2)
@@ -36,7 +38,17 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
 
   @doc "复验已保存的社区版本。"
   def validate(authorize, proof) when scoped?(authorize) and is_map(proof) do
-    if valid?(proof), do: authorize.(:versions, proof), else: {:error, :unavailable}
+    with true <- valid?(proof) do
+      {deadline, versions} = Map.pop(proof, @deadline)
+
+      if is_nil(deadline) or deadline > DateTime.to_unix(DateTime.utc_now(), :microsecond) do
+        authorize.(:versions, versions)
+      else
+        {:error, :stale_scan}
+      end
+    else
+      _ -> {:error, :unavailable}
+    end
   end
 
   def validate(authorize, nil) when is_function(authorize, 1), do: {:ok, :current}
@@ -48,8 +60,15 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
   def merge_all(proof, by_notice) when is_map(proof) do
     Enum.reduce_while(by_notice, {:ok, proof}, fn {_, versions}, {:ok, acc} ->
       if valid?(versions) and
-           Enum.all?(versions, fn {id, version} -> acc[id] in [nil, version] end) do
-        combined = Map.merge(acc, versions)
+           Enum.all?(versions, fn {id, version} ->
+             id == @deadline or acc[id] in [nil, version]
+           end) do
+        combined =
+          Map.merge(acc, versions, fn
+            @deadline, first, second -> min(first, second)
+            _, version, _ -> version
+          end)
+
         if valid?(combined), do: {:cont, {:ok, combined}}, else: {:halt, {:error, :unavailable}}
       else
         {:halt, {:error, :unavailable}}
@@ -57,22 +76,42 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
     end)
   end
 
-  defp valid?(proof) when is_map(proof) and map_size(proof) <= @limit do
-    Enum.all?(proof, fn
-      {id, version}
-      when is_binary(id) and byte_size(id) <= 19 and is_integer(version) and version > 0 ->
-        case Integer.parse(id) do
-          {number, ""} ->
-            number > 0 and number <= 9_223_372_036_854_775_807 and Integer.to_string(number) == id
+  defp valid?(proof) when is_map(proof) and map_size(proof) <= @limit + @binding_limit + 1 do
+    bindings = Enum.count(proof, fn {key, _} -> match?("binding:" <> _, key) end)
+    deadlines = if Map.has_key?(proof, @deadline), do: 1, else: 0
 
-          _ ->
-            false
-        end
-
-      _ ->
-        false
-    end)
+    bindings <= @binding_limit and map_size(proof) - bindings - deadlines <= @limit and
+      Enum.all?(proof, &valid_dependency?/1)
   end
 
   defp valid?(_), do: false
+
+  defp valid_dependency?(dependency) do
+    case dependency do
+      {@deadline, value} ->
+        is_integer(value) and value > 0
+
+      {"binding:" <> id, state} when state in [1, 2] ->
+        valid_id?(id)
+
+      {id, version}
+      when is_binary(id) and is_integer(version) and version > 0 ->
+        valid_id?(id)
+
+      _ ->
+        false
+    end
+  end
+
+  defp valid_id?(id) when byte_size(id) <= 19 do
+    case Integer.parse(id) do
+      {number, ""} ->
+        number > 0 and number <= 9_223_372_036_854_775_807 and Integer.to_string(number) == id
+
+      _ ->
+        false
+    end
+  end
+
+  defp valid_id?(_), do: false
 end

@@ -125,7 +125,7 @@ defmodule GroupherServer.Messaging.NotificationRequest do
     with {:ok, type} <- enum([:invite, :apply], action),
          {:ok, :current} <-
            CMS.verify_community_admin_request_creation(id, scope, 1, actor.id, type),
-         {:ok, %{^key => {true, _}}} <- CMS.community_admin_inbox_proofs(actor, [key]) do
+         {:ok, %{^key => {true, _, _}}} <- CMS.community_admin_inbox_proofs(actor, [key]) do
       CMS.community_admin_request_detail(id, scope, actor)
     else
       _ -> {:error, :unavailable}

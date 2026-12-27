@@ -26,7 +26,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
 
   @doc """
   在收件人读事务内核对最多 500 条 P1。定位仅为已授权记录返回。
-  reasons 传已确认且未撤销的 {type, instance_ref, inbox_generation}。
+  reasons 包含已确认依据。已读的撤权订阅使用 subscription_history 标识。
   """
   def proofs(recipient, rows, registry \\ PostPublicationJoint.registry!())
 
@@ -67,7 +67,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
   defp valid_row?(_), do: false
 
   defp valid_reason?({type, ref, generation})
-       when type in ["mention", "subscription"] and is_integer(generation) and generation > 0 do
+       when type in ["mention", "subscription", "subscription_history"] and is_integer(generation) and
+              generation > 0 do
     Ecto.UUID.cast(ref) == {:ok, ref}
   end
 
@@ -173,7 +174,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
   end
 
   defp subscriptions(recipient, reasons) do
-    ids = for {"subscription", id, _} <- reasons, do: id
+    ids = for {type, id, _} <- reasons, type in ["subscription", "subscription_history"], do: id
 
     Repo.all(
       from(m in Match,
@@ -209,7 +210,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
   defp topic_proofs(recipient, rows, matches) do
     anchors =
       for row <- rows,
-          {"subscription", ref, generation} <- row.reasons,
+          {type, ref, generation} <- row.reasons,
+          type in ["subscription", "subscription_history"],
           {%Match{authorization_type: :public_post_topic, condition_option_type: :post_topic}, _} <-
             [matches[ref]] do
         %{
@@ -244,7 +246,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
       {:halt, {:error, :unavailable}}
     else
       result =
-        if target_matches?(target, fact) and :active in roles do
+        if target_matches?(target, fact) and
+             (:active in roles or (Map.get(row, :read, false) and :history in roles)) do
           id = row.notice_id
           version = %{Integer.to_string(target.community_id) => target.version}
 
@@ -312,7 +315,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
     end
   end
 
-  defp role({"subscription", id, generation}, fact, source, _target, _mentions, matches) do
+  defp role({type, id, generation}, fact, source, _target, _mentions, matches)
+       when type in ["subscription", "subscription_history"] do
     case matches[id] do
       %{
         match: %Match{authorization_type: :public_post_topic} = match,
@@ -320,7 +324,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
         eligibility: eligibility
       } ->
         if verified_match?(match, generation, fact, source) do
-          if access == :public and eligibility == :eligible, do: :active, else: :ended
+          subscription_role(type, access == :public, eligibility == :eligible)
         else
           :unknown
         end
@@ -328,7 +332,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
       {%Match{authorization_type: :public_post, condition_option_type: :post_publication} = match,
        current} ->
         if verified_match?(match, generation, fact, source) do
-          if current, do: :active, else: :ended
+          subscription_role(type, true, current)
         else
           :unknown
         end
@@ -337,6 +341,10 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
         :unknown
     end
   end
+
+  defp subscription_role("subscription", true, true), do: :active
+  defp subscription_role(_, true, _), do: :history
+  defp subscription_role(_, false, _), do: :ended
 
   defp verified_match?(match, generation, fact, source) do
     match.source_event_id == source.id and match.channel_generation == generation and

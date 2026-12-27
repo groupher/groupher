@@ -1976,6 +1976,57 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
              with_inbox_access(registry, event, reader, page)
   end
 
+  test "统一收件箱按 Gate 保留退订已读 P1 历史", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, _event} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+    page = fn -> Messaging.inbox_page(reader.id, :notification, 10, nil) end
+
+    assert {:ok, %{entries: [%{id: message_id, read_ref: ref}]}} = page.()
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(reader.id, ref)
+
+    {:ok, rule} = Subs.current_community(f.community, reader)
+    id = Ecto.UUID.generate()
+    assert {:ok, _} = change_choice(f.community, reader, rule, :cancel, id)
+
+    assert {:ok, %{entries: [%{id: ^message_id, read: true}]}} = page.()
+
+    assert_recheck(
+      registry,
+      fact,
+      reader,
+      Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+    )
+
+    assert {:ok, %{entries: [%{id: ^message_id, read: true}]}} = page.()
+    assert {:error, _} = Messaging.confirm_inbox(f.author.id, ref)
+    assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+    assert_no_original_publication(page.())
+  end
+
+  test "统一收件箱在退订后不保留未读 P1", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, _event} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+    page = fn -> Messaging.inbox_page(reader.id, :notification, 10, nil) end
+    assert {:ok, %{entries: [%{read: false}]}} = page.()
+
+    {:ok, rule} = Subs.current_community(f.community, reader)
+    id = Ecto.UUID.generate()
+    assert {:ok, _} = change_choice(f.community, reader, rule, :cancel, id)
+    assert_no_original_publication(page.())
+
+    assert_recheck(
+      registry,
+      fact,
+      reader,
+      Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+    )
+
+    assert {:ok, %{entries: []}} = page.()
+  end
+
   test "有真实直接提及但其独立渠道依据未接入时保留待核验", f do
     {registry, _, _} = inbox_work(f)
 
@@ -2325,6 +2376,12 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
                select: e.id
              )
            ) == [root.id]
+  end
+
+  defp assert_no_original_publication({:ok, %{entries: []}}), do: :ok
+
+  defp assert_no_original_publication(result) do
+    assert {:error, %{reason: :inbox_unavailable}} = result
   end
 
   defp move(f, destination, fact) do

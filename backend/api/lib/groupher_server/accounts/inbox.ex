@@ -8,6 +8,7 @@ defmodule GroupherServer.Accounts.Inbox do
   alias GroupherServer.{Accounts, Messaging, Pagi}
   alias Accounts.Model.User
   alias Pagi.Params.Cursor
+  alias Helper.ORM.Pagi.Config, as: PagiConfig
 
   @doc """
   读取本人当前授权覆盖的未读摘要。
@@ -34,11 +35,19 @@ defmodule GroupherServer.Accounts.Inbox do
 
       Inbox.page(viewer, :notification, %Cursor{first: 10})
   """
-  def page(%User{id: id}, stream, %Cursor{first: first, after: cursor, config_revision: nil}) do
-    Messaging.inbox_page(id, stream, first, cursor)
+  def page(%User{id: id}, stream, %Cursor{} = cursor) do
+    config = %{PagiConfig.default() | api: :cursor}
+
+    case Pagi.validate(cursor, config, false) do
+      {:ok, %Cursor{first: first, after: after_cursor}} ->
+        Messaging.inbox_page(id, stream, first, after_cursor)
+
+      {:error, _} = error ->
+        error
+    end
   end
 
-  def page(_, _, _), do: {:error, :invalid_pagination}
+  def page(_, _, _), do: {:error, Pagi.invalid_config_context()}
 
   @doc """
   确认签发给本人的原阅读引用。

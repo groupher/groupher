@@ -289,12 +289,17 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
           {request.id, Effects.original_recipient(request, %User{id: author.user_id})}
         end)
 
+      deadlines =
+        Map.new(rows, fn {request, _, _} ->
+          {request.id, if(request.status == :pending, do: request.expires_at)}
+        end)
+
       {:ok,
        Map.new(expected, fn {id, article, revision, event} = occurrence ->
          {{id, revision, event},
           {MapSet.member?(visible, occurrence) and
              (event != :created or originals[id] == actor.id),
-           Map.new(Map.get(per_article, article, []))}}
+           Map.new(Map.get(per_article, article, [])), deadlines[id]}}
        end)}
     else
       _ -> {:error, :unavailable}

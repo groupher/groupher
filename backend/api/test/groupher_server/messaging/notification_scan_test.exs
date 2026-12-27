@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
 
   import Ecto.Query
   alias GroupherServer.Messaging
-  alias Messaging.{NotificationRead, NotificationScan, NotificationStore}
+  alias Messaging.{NotificationAuthority, NotificationRead, NotificationScan, NotificationStore}
 
   @prefix "messaging"
   @time ~U[2026-12-26 00:00:00.000000Z]
@@ -26,6 +26,25 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     }
 
     %{event: event, owner: user.id}
+  end
+
+  test "扫描保留最早的请求到期时间，过期后不复用版本证明" do
+    now = DateTime.to_unix(DateTime.utc_now(), :microsecond)
+    old = now - 1
+    later = now + 60_000_000
+    future = %{"request_expires_at" => later, "binding:17" => 1}
+    earlier = %{"request_expires_at" => old, "42" => 2}
+
+    assert {:ok, %{"request_expires_at" => ^old, "binding:17" => 1, "42" => 2} = proof} =
+             NotificationAuthority.merge_all(%{}, %{1 => future, 2 => earlier})
+
+    authorize = fn :versions, versions ->
+      assert versions == %{"binding:17" => 1}
+      {:ok, :current}
+    end
+
+    assert {:ok, :current} = NotificationAuthority.validate(authorize, future)
+    assert {:error, :stale_scan} = NotificationAuthority.validate(authorize, proof)
   end
 
   test "固定上界扫描跨批归并，持续追加不阻塞本轮，刷新才纳入新增", %{event: event, owner: owner} do
