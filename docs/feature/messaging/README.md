@@ -73,6 +73,10 @@ GraphQL mailbox
 
 在统一收件箱候选中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间、逻辑绑定实例或合法文章分类时拒绝认领。首发与绑定 P1 分立，管理员通知按原社区及原名单确认。读侧在收件人锁内核实原逻辑实例仍活动、文章和社区匹配、当前管理员资格、作者及 Gate。原物理行重新开启新实例不会恢复旧首发。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
 
+[Post 联合归因](../../../backend/api/lib/groupher_server/messaging/post_inbox.ex)只在测试构建、隔离发布开关及来源事务中使用。调用方先核验当前权限、原 P1、完整提及实例和 Match，传入同一收件人的全部依据。未知返回 `:direct_evidence_pending`，由原工作保留并有界退避。已证直接提及和订阅共用一行，终止提及后按有效订阅回落。[夹具回归](../../../backend/api/test/groupher_server/messaging/post_inbox_test.exs)使用实际消息写入和阅读确认，渠道、来源与授权由夹具提供。正式读取权限仍待验收。
+
+[Post 直接提及任务](../../../backend/api/lib/groupher_server/cms/articles/post_direct_events.ex)在隔离发布与直接偏好开关同时启用时登记原提及、编辑撤销和绑定关闭。任务消费复核原发布与收件人，撤销单条提及时保留有效订阅，原范围终止时撤回整个发生。[联合测试](../../../backend/api/test/groupher_server/cms/articles/post_publication_joint_test.exs)覆盖真实工作认领、停流恢复和迟到重放。偏好变更主动重查与正式调度仍待接入。
+
 [滞后续查](../../../backend/api/lib/groupher_server/messaging/notification_scan.ex)由服务端分批验证当前权限。调用 NotificationScan.page 传入本人、分类、授权修订、页大小和单批预算，首次游标为 nil。扫描未完成时仅给续查游标。完成后按最后可见活动与展示 ID 排序，游标只含固定数量的定位字段。扫描冻结首次成员上界，新增留待刷新。授权回调在锁内返回当前修订及可见事实集合，缺证拒绝推进。
 
 新扫描若使同一收件人和分类的失效工作超过两项，服务端先回滚本次开扫，再单独提交一批回收。每次只处理一项失效或过期工作，最多删除本次扫描预算内的归约子项。预算耗尽时保留进度并返回背压，下一次首次请求继续回收。释放工作后最多重试一次，重新核对权限和成员水位。有效工作仍可续查，失效标读保留已提交计数及重放凭据。
