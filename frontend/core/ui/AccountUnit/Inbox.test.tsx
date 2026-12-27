@@ -250,3 +250,59 @@ it('offers a retry from the first page when the inbox is temporarily unavailable
   ])
   client.clear()
 })
+
+it('resumes the saved bulk read after remount even while the list is unavailable', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const request = vi.mocked(browserGraphQLRequest)
+  const key = inboxOperationKey('a', 'NOTIFICATION')
+  const operations: unknown[] = []
+  let reading = false
+  request.mockImplementation(async (query, variables) => {
+    const name = String(query)
+    if (name.includes('ViewerMailbox')) return { me: { mailbox: { unreadTotalCount: 1 } } }
+    if (name.includes('MarkReadAll')) {
+      operations.push(variables)
+      reading = true
+      return {
+        markReadAll: {
+          state: operations.length === 1 ? 'PENDING' : 'COMPLETE',
+          affectedCount: 501,
+        },
+      }
+    }
+    if (reading) throw new Error('Inbox unavailable during bulk read')
+    return { pagedNotifications: { entries: [], pending: false, continuation: null } }
+  })
+  const view = () => (
+    <QueryClientProvider client={client}>
+      <Inbox scope='a' onClose={() => {}} />
+    </QueryClientProvider>
+  )
+  const ui = render(view())
+  try {
+    await screen.findByText('inbox.empty')
+    fireEvent.click(screen.getByRole('button', { name: 'inbox.all' }))
+    await screen.findByRole('alert')
+    const operation = sessionStorage.getItem(key)
+    expect(operation).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'inbox.resume' })).toBeEnabled())
+
+    ui.rerender(<></>)
+    client.clear()
+    ui.rerender(view())
+    await screen.findByRole('alert')
+    expect(sessionStorage.getItem(key)).toBe(operation)
+    const resume = screen.getByRole('button', { name: 'inbox.resume' })
+    expect(resume).toBeEnabled()
+    fireEvent.click(resume)
+
+    await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull())
+    expect(operations).toHaveLength(2)
+    expect(operations[1]).toEqual(operations[0])
+    expect(screen.getByRole('button', { name: 'inbox.all' })).toBeDisabled()
+  } finally {
+    ui.unmount()
+    client.clear()
+    sessionStorage.removeItem(key)
+  }
+})

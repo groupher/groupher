@@ -121,7 +121,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
         <button
           type='button'
           className={s.button}
-          disabled={busy || list.isError || list.isFetching}
+          disabled={busy || (!pending && (list.isError || list.isFetching))}
           onClick={() => read()}
         >
           {t(pending ? 'inbox.resume' : 'inbox.all')}
