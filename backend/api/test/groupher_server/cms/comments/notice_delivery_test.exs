@@ -54,7 +54,15 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
                   fragment("?->>'article_ref' = ?", e.payload, ^post.id)
             )
 
+          pages =
+            from(e in Model.Event,
+              where:
+                e.type == "post_comment_review_page" and
+                  fragment("?->>'article_ref' = ?", e.payload, ^post.id)
+            )
+
           ids = Repo.all(from(e in events, select: e.id))
+          page_ids = Repo.all(from(e in pages, select: e.id))
 
           checks =
             from(e in Model.Event,
@@ -62,7 +70,10 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
             )
 
           check_ids = Repo.all(from(e in checks, select: e.id))
-          Repo.delete_all(from(w in Model.WorkItem, where: w.event_id in ^(ids ++ check_ids)))
+
+          Repo.delete_all(
+            from(w in Model.WorkItem, where: w.event_id in ^(ids ++ check_ids ++ page_ids))
+          )
 
           Repo.delete_all(
             from(p in Messaging.DirectPreferences.Preference,
@@ -70,6 +81,7 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
             )
           )
 
+          Repo.delete_all(pages)
           Repo.delete_all(checks)
           Repo.delete_all(events)
           Repo.delete_all(from(p in PostPublication, where: p.target_ref == ^post.id))
@@ -304,81 +316,77 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
   test "父级与收件人复核按原事件逐条登记，核对批量 SQL", ctx do
     Sandbox.unboxed_run(Repo, fn ->
-      assert {:error, :rollback} =
-               Repo.transact_result(fn ->
-                 decide = reviewer(ctx)
+      decide = reviewer(ctx)
 
-                 for size <- [1, 3] do
-                   authors = if size == 1, do: [ctx.reader], else: [ctx.reader, ctx.other]
+      for size <- [1, 3] do
+        authors = if size == 1, do: [ctx.reader], else: [ctx.reader, ctx.other]
 
-                   for author <- authors do
-                     assert {:ok, _} =
-                              create(
-                                ctx,
-                                author,
-                                body([ctx.owner, ctx.other]),
-                                Ecto.UUID.generate()
-                              )
-                   end
+        for author <- authors do
+          assert {:ok, _} =
+                   create(
+                     ctx,
+                     author,
+                     body([ctx.owner, ctx.other]),
+                     Ecto.UUID.generate()
+                   )
+        end
 
-                   change = Ecto.UUID.generate()
+        change = Ecto.UUID.generate()
 
-                   {result, parent} =
-                     SqlCapture.capture("parent", "comment", fn -> decide.(:reject, change) end)
+        {result, parent} =
+          SqlCapture.capture("parent", "comment", fn -> decide.(:reject, change) end)
 
-                   assert {:ok, _} = result
+        assert {:ok, _} = result
 
-                   operation =
-                     Repo.get_by!(CMS.Model.CommandReceipt, command_id: change).operation_ref
+        operation =
+          Repo.get_by!(CMS.Model.CommandReceipt, command_id: change).operation_ref
 
-                   assert Repo.aggregate(
-                            from(e in Model.Event,
-                              where:
-                                e.operation_ref == ^operation and
-                                  e.type == "post_comment_notice_rechecked"
-                            ),
-                            :count
-                          ) == if(size == 1, do: 2, else: 5)
+        drain_review(operation)
 
-                   assert {:ok, _} = decide.(:approve, Ecto.UUID.generate())
+        assert Repo.aggregate(
+                 from(e in Model.Event,
+                   where:
+                     e.operation_ref == ^operation and
+                       e.type == "post_comment_notice_rechecked"
+                 ),
+                 :count
+               ) == if(size == 1, do: 2, else: 5)
 
-                   {result, recipient} =
-                     SqlCapture.capture("recipient", "comment", fn ->
-                       Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
-                         enabled: false,
-                         generation: size
-                       })
-                     end)
+        assert {:ok, _} = decide.(:approve, Ecto.UUID.generate())
 
-                   assert {:ok, %{"operation_ref" => operation}} = result
+        {result, recipient} =
+          SqlCapture.capture("recipient", "comment", fn ->
+            Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
+              enabled: false,
+              generation: size
+            })
+          end)
 
-                   assert Repo.aggregate(
-                            from(e in Model.Event,
-                              where:
-                                e.operation_ref == ^operation and
-                                  e.type == "post_comment_notice_rechecked"
-                            ),
-                            :count
-                          ) == if(size == 1, do: 1, else: 2)
+        assert {:ok, %{"operation_ref" => operation}} = result
 
-                   assert {:ok, _} =
-                            Messaging.update_direct_preferences(
-                              ctx.owner,
-                              Ecto.UUID.generate(),
-                              %{enabled: true, generation: size + 1}
-                            )
+        assert Repo.aggregate(
+                 from(e in Model.Event,
+                   where:
+                     e.operation_ref == ^operation and
+                       e.type == "post_comment_notice_rechecked"
+                 ),
+                 :count
+               ) == if(size == 1, do: 1, else: 2)
 
-                   for {name, sample} <- [parent: parent, recipient: recipient] do
-                     IO.inspect(
-                       {name, size, SqlCapture.counts(sample.queries)["sql-count"],
-                        sample.elapsedUs},
-                       label: "comment scale"
-                     )
-                   end
-                 end
+        assert {:ok, _} =
+                 Messaging.update_direct_preferences(
+                   ctx.owner,
+                   Ecto.UUID.generate(),
+                   %{enabled: true, generation: size + 1}
+                 )
 
-                 {:error, :rollback}
-               end)
+        for {name, sample} <- [parent: parent, recipient: recipient] do
+          IO.inspect(
+            {name, size, SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+            label: "comment scale"
+          )
+        end
+      end
     end)
   end
 
@@ -451,6 +459,13 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
         )
 
         operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+        if action == :reject do
+          assert {:error, :unavailable} =
+                   NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+        end
+
+        drain_review(operation)
 
         [check] =
           Repo.all(
@@ -717,70 +732,278 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
-  test "父评论审核跨页复核 51 条直属回复，恢复重放保持原绑定和原事件", ctx do
-    Sandbox.unboxed_run(Repo, fn ->
-      %Passport.Model.GlobalPassport{}
-      |> Passport.Model.GlobalPassport.changeset(%{
-        user_id: ctx.other.id,
-        permissions: %{"review.platform.decide" => true}
-      })
-      |> Repo.insert!()
+  for count <- [1, 51, 101] do
+    @tag count: count
+    test "父评论审核复核 #{count} 条直属回复，恢复重放保持原绑定和原事件", ctx do
+      Sandbox.unboxed_run(Repo, fn ->
+        %Passport.Model.GlobalPassport{}
+        |> Passport.Model.GlobalPassport.changeset(%{
+          user_id: ctx.other.id,
+          permissions: %{"review.platform.decide" => true}
+        })
+        |> Repo.insert!()
 
-      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+        {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
 
-      instance =
-        Repo.one!(
-          from(i in BindingInstance,
-            where: i.physical_binding_id == ^ctx.binding.id and is_nil(i.closed_at)
-          )
-        )
-
-      sources =
-        for _ <- 1..51 do
-          {:ok, child} =
-            CMS.Comments.reply_comment(parent, plain(), ctx.reader, Ecto.UUID.generate())
-
-          [source] = events(child)
-          assert source.payload["scope_ref"] == instance.id
-          assert source.payload["physical_binding_id"] == ctx.binding.id
-          assert source.payload["target_ref"] == parent.id
-          source
-        end
-
-      {:ok, other} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
-      {:ok, _} = CMS.Comments.reply_comment(other, plain(), ctx.reader, Ecto.UUID.generate())
-      expected = Map.new(sources, &{&1.id, &1.suboperation_ref})
-      assert map_size(expected) == 51
-
-      for action <- [:reject, :approve] do
-        command = Ecto.UUID.generate()
-
-        review = fn ->
-          CMS.decide_review_target("comment:#{parent.id}", "platform", action, ctx.other, command)
-        end
-
-        {result, sample} = SqlCapture.capture("parent", "reply-page", review)
-        assert {:ok, _} = result
-        assert {:ok, _} = review.()
-        operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
-
-        checks =
-          Repo.all(
-            from(e in Model.Event,
-              where: e.operation_ref == ^operation and e.type == "post_comment_notice_rechecked"
+        instance =
+          Repo.one!(
+            from(i in BindingInstance,
+              where: i.physical_binding_id == ^ctx.binding.id and is_nil(i.closed_at)
             )
           )
 
-        assert length(checks) == 51
-        assert Map.new(checks, &{&1.causation_id, &1.suboperation_ref}) == expected
-        assert Enum.all?(checks, &(&1.payload["origin_ref"] == &1.causation_id))
-        counts = SqlCapture.counts(sample.queries)
+        sources =
+          for _ <- 1..ctx.count do
+            {:ok, child} =
+              CMS.Comments.reply_comment(parent, plain(), ctx.reader, Ecto.UUID.generate())
 
-        IO.inspect({action, counts["sql-count"], counts["select-count"], sample.elapsedUs},
-          label: "parent reply 51 SQL"
-        )
-      end
+            [source] = events(child)
+            assert source.payload["scope_ref"] == instance.id
+            assert source.payload["physical_binding_id"] == ctx.binding.id
+            assert source.payload["target_ref"] == parent.id
+            source
+          end
+
+        {:ok, other} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+        {:ok, _} = CMS.Comments.reply_comment(other, plain(), ctx.reader, Ecto.UUID.generate())
+        expected = Map.new(sources, &{&1.id, &1.suboperation_ref})
+        assert map_size(expected) == ctx.count
+
+        for action <- [:reject, :approve] do
+          command = Ecto.UUID.generate()
+
+          review = fn ->
+            CMS.decide_review_target(
+              "comment:#{parent.id}",
+              "platform",
+              action,
+              ctx.other,
+              command
+            )
+          end
+
+          {result, sample} = SqlCapture.capture("parent", "reply-page", review)
+          assert {:ok, _} = result
+          assert {:ok, _} = review.()
+          operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+          assert [] ==
+                   Repo.all(
+                     from(e in Model.Event,
+                       where:
+                         e.operation_ref == ^operation and
+                           e.type == "post_comment_notice_rechecked"
+                     )
+                   )
+
+          {pages, worker} =
+            SqlCapture.capture("parent", "drain", fn -> drain_review(operation) end)
+
+          IO.inspect(
+            {ctx.count, action, SqlCapture.counts(worker.queries)["sql-count"], worker.elapsedUs},
+            label: "review drain SQL"
+          )
+
+          assert pages == div(ctx.count, 50) + 1
+
+          if ctx.count == 51 do
+            assert_continuation(operation)
+          end
+
+          checks =
+            Repo.all(
+              from(e in Model.Event,
+                where: e.operation_ref == ^operation and e.type == "post_comment_notice_rechecked"
+              )
+            )
+
+          assert length(checks) == ctx.count
+          assert Map.new(checks, &{&1.causation_id, &1.suboperation_ref}) == expected
+          assert Enum.all?(checks, &(&1.payload["origin_ref"] == &1.causation_id))
+          counts = SqlCapture.counts(sample.queries)
+
+          IO.inspect(
+            {ctx.count, action, counts["sql-count"], counts["select-count"], sample.elapsedUs},
+            label: "parent review SQL"
+          )
+        end
+      end)
+    end
+  end
+
+  test "同次操作跨秒重复复核沿用原时间，拒绝错操作和跳页", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
+      [source] = events(comment)
+      registry = CMS.Comments.NoticeFact.registry!()
+      operation = Ecto.UUID.generate()
+      time = DateTime.add(DateTime.utc_now(:second), -2)
+      target = comment.id
+
+      data = %{
+        article_ref: ctx.post.id,
+        target_ref: target,
+        change_ref: operation,
+        cursor: "first"
+      }
+
+      meta = %EventHub.Meta{
+        operation_ref: operation,
+        suboperation_ref: Integer.to_string(target),
+        occurred_at: time
+      }
+
+      assert {:ok, :checked} =
+               Repo.transact_result(fn ->
+                 assert {:ok, original} =
+                          EventHub.persist(registry, :post_comment_review_page, 1, data, meta)
+
+                 assert {:ok, ^original} =
+                          CMS.Comments.NoticeReview.request(ctx.post.id, target, operation)
+
+                 assert {:ok, :checked} =
+                          CMS.Comments.NoticeReview.enqueue(registry, [source], operation, time)
+
+                 assert {:ok, :checked} =
+                          CMS.Comments.NoticeReview.enqueue(
+                            registry,
+                            [source],
+                            operation,
+                            DateTime.utc_now(:second)
+                          )
+
+                 assert Repo.get_by!(Model.Event, causation_id: source.id).occurred_at == time
+
+                 child = %{
+                   original
+                   | payload: %{data | cursor: source.business_key},
+                     meta: %{meta | causation_id: original.id}
+                 }
+
+                 assert {:error, {:failed, :invalid_source}} =
+                          CMS.Comments.NoticeReview.handle(child, %{item_key: "main"})
+
+                 different = Ecto.UUID.generate()
+
+                 assert {:ok, parent} =
+                          EventHub.persist(
+                            registry,
+                            :post_comment_review_page,
+                            1,
+                            %{data | change_ref: different},
+                            %{meta | operation_ref: different}
+                          )
+
+                 assert {:error, {:failed, :invalid_source}} =
+                          CMS.Comments.NoticeReview.handle(
+                            %{child | meta: %{child.meta | causation_id: parent.id}},
+                            %{item_key: "main"}
+                          )
+
+                 {:ok, :checked}
+               end)
     end)
+  end
+
+  test "同一首页并发领取只完成一次，重放只保留一份原去向", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
+      [origin] = events(comment)
+      operation = Ecto.UUID.generate()
+      registry = CMS.Comments.NoticeFact.registry!()
+
+      assert {:ok, _} =
+               Repo.transact_result(fn ->
+                 CMS.Comments.NoticeFact.finish_review(%{target: comment}, operation)
+               end)
+
+      page = Repo.get_by!(Model.Event, operation_ref: operation, type: "post_comment_review_page")
+
+      assert {:ok, _} = EventHub.handoff(registry, page.id, %{})
+      work = Repo.get_by!(Model.WorkItem, event_id: page.id)
+
+      tasks =
+        for _ <- 1..2 do
+          Task.async(fn -> Sandbox.unboxed_run(Repo, fn -> WorkItems.claim(work.id) end) end)
+        end
+
+      results = Task.await_many(tasks)
+      assert [{:ok, claim}] = Enum.filter(results, &match?({:ok, _}, &1))
+      assert {:error, :not_claimable} in results
+      assert {:ok, [%{status: :completed}]} = Runner.run(registry, :post_comment_review, [claim])
+      assert {:ok, _} = EventHub.handoff(registry, page.id, %{})
+      assert {:error, :not_claimable} = WorkItems.claim(work.id)
+
+      assert [%{causation_id: id}] =
+               Repo.all(
+                 from(e in Model.Event,
+                   where:
+                     e.operation_ref == ^operation and e.type == "post_comment_notice_rechecked"
+                 )
+               )
+
+      assert id == origin.id
+    end)
+  end
+
+  defp assert_continuation(operation) do
+    registry = CMS.Comments.NoticeFact.registry!()
+
+    page =
+      Repo.one!(
+        from(e in Model.Event,
+          where:
+            e.operation_ref == ^operation and e.type == "post_comment_review_page" and
+              not is_nil(e.causation_id)
+        )
+      )
+
+    assert {:ok, child} = EventHub.source_event(registry, page.id, :post_comment_review_page, 1)
+    forged = %{child | payload: %{child.payload | cursor: child.payload.cursor <> "x"}}
+
+    assert {:error, {:failed, :invalid_source}} =
+             CMS.Comments.NoticeReview.handle(forged, %{item_key: "main"})
+
+    assert {:error, :rollback} =
+             Repo.transact_result(fn ->
+               Repo.update_all(from(e in Model.Event, where: e.id == ^page.causation_id),
+                 set: [operation_ref: Ecto.UUID.generate()]
+               )
+
+               assert {:error, {:failed, :invalid_source}} =
+                        CMS.Comments.NoticeReview.handle(child, %{item_key: "main"})
+
+               {:error, :rollback}
+             end)
+  end
+
+  defp drain_review(operation, pages \\ 0) do
+    from(e in Model.Event,
+      where:
+        e.operation_ref == ^operation and e.type == "post_comment_review_page" and
+          e.dispatch_status == :pending
+    )
+    |> Repo.one()
+    |> case do
+      nil ->
+        pages
+
+      event ->
+        registry = CMS.Comments.NoticeFact.registry!()
+        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+        work =
+          Repo.get_by!(Model.WorkItem, event_id: event.id, listener_key: "post_comment_review")
+
+        assert {:ok, claim} = WorkItems.claim(work.id)
+
+        assert {:ok, [%{status: :completed}]} =
+                 Runner.run(registry, :post_comment_review, [claim])
+
+        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+        assert {:error, :not_claimable} = WorkItems.claim(work.id)
+        drain_review(operation, pages + 1)
+    end
   end
 
   test "跨镜像保留连续提及，移除后原范围撤回且审核解除成功", ctx do
@@ -979,7 +1202,24 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
           CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: ctx.site.id)
         )
 
-      visible = Repo.exists?(from(c in query, where: c.id == ^reply.id))
+      public =
+        CMS.Gate.scope(
+          CMS.Model.Comment,
+          nil,
+          :read,
+          CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: ctx.site.id)
+        )
+
+      targets = [reply.id, reply.reply_to_comment_id] -- [nil]
+
+      visible =
+        Repo.aggregate(
+          from(c in query,
+            where: c.id in ^targets and c.id in subquery(from(p in public, select: p.id))
+          ),
+          :count
+        ) == length(targets)
+
       scope = event.payload["scope_ref"]
       ref = Integer.to_string(reply.id)
 
