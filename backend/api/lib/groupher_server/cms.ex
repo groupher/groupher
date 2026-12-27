@@ -43,6 +43,23 @@ defmodule GroupherServer.CMS do
   @doc "按原首发及受信收件人批量读取提及实例和终局。"
   defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
 
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc "仅在隔离事务中按发生边界发现原成员实例。"
+    defdelegate discover_isolated_memberships(community, occurrence_ref, user_ids),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :discover_in_transaction
+
+    @doc "隔离待发确认前核对原实例。expected 为用户 ID 到原成员实例 ID 的映射。"
+    defdelegate verify_isolated_memberships(community, occurrence_ref, expected),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :verify_in_transaction
+
+    @doc "仅核对隔离已交付历史的当前成员条件。"
+    defdelegate current_isolated_memberships(community, user_ids),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :current_in_transaction
+  end
+
   @doc "从已授权的选定版本提取指定字段。"
   defdelegate project(source, fields), to: __MODULE__.FrontDesk
 
@@ -528,6 +545,16 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :authorize
 
+  @doc "锁定原 Post 绑定并核验本人订阅的读权限。"
+  defdelegate authorize_post_subscription_in_transaction(article, actor, scope),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :authorize_post
+
+  @doc "回执读回时复核原 Post 公开范围及本人权限。"
+  defdelegate read_post_subscription_scope(article, actor, scope),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :read_post
+
   @doc "在本人订阅命令中同步社区人数。"
   defdelegate project_community_subscribers_in_transaction(community, count),
     to: __MODULE__.Communities.Subscriptions.Policy,
@@ -931,6 +958,21 @@ defmodule GroupherServer.CMS do
   defdelegate resolve_article_for_insights(article_path, viewer, opts),
     to: Insights,
     as: :resolve
+
+  @doc "在管理事务内复核定向工作的受控操作者。"
+  defdelegate authorize_directed_management(owner, action, principal),
+    to: __MODULE__.Outbox.DirectedAuthority,
+    as: :authorize
+
+  @doc "在调用方事务中查询原领域的脱敏失败状态。"
+  defdelegate directed_recovery_state(owner, event_id, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :directed_state
+
+  @doc "隔离管理入口只重投可确认的失败代次，冻结结果保留原尝试。"
+  defdelegate retry_directed_event(request, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :retry_directed
 
   @doc "Delivers one committed CMS outbox event through its owning workflow."
   @spec deliver_outbox(atom(), Oban.Job.t()) :: Oban.Worker.result()

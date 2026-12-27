@@ -65,10 +65,10 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   @doc "仅显式装配独立评论工作，不注册默认路由。"
   def registry! do
     EventHub.assemble_isolated!(
-      [__MODULE__, CMS.Comments.NoticeDelivery],
-      [post_comment_notice: :runner],
+      [__MODULE__, CMS.Comments.NoticeDelivery, CMS.Comments.NoticeReview],
+      [post_comment_notice: :runner, post_comment_review: :runner],
       [post_comment_started: "原创建范围锚点", post_comment_opened: "首次可见凭据"],
-      %{instance: "meh-07", build: "comment-v1"}
+      %{instance: "meh-07", build: "comment-v2"}
     )
   end
 
@@ -174,6 +174,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     alias Accounts.Model.User
     alias CMS.Model.{CommentBody, BindingInstance}
     alias EventHub.Meta
+    alias CMS.Comments.NoticeReview
 
     @doc "内容撤下或删除时只唤醒原创建事件已有的去向，不重建发生。"
     def recheck_in_transaction(comment, operation, changed) do
@@ -200,9 +201,6 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
                    fragment("?->>'target_ref' = ?", e.payload, ^id))
             )
 
-          :self ->
-            own
-
           refs ->
             dynamic(
               [e],
@@ -227,7 +225,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     defp recheck_page(query, operation, registry, cursor \\ "") do
       sources = Repo.all(from(e in query, where: e.business_key > ^cursor))
 
-      with {:ok, _} <- recheck_sources(sources, operation, registry) do
+      with {:ok, _} <-
+             recheck_sources(sources, operation, registry) do
         if length(sources) == @recheck_page do
           last = List.last(sources).business_key
           recheck_page(query, operation, registry, last)
@@ -410,7 +409,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     @doc "审核事务完成后只复核原命令已登记的绑定，不按现存范围补开。"
     def finish_review(%{target: %Comment{} = comment}, operation) do
       if enabled?(comment) do
-        with {:ok, _} <- review_comment(comment, operation, :all) do
+        with {:ok, _} <- NoticeReview.request(comment.article_id, comment.id, operation),
+             {:ok, _} <- release_if_started(comment, operation) do
           release_replies(comment, operation)
         end
       else
@@ -420,24 +420,9 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
     def finish_review(%{target: %Article{thread: :post} = article}, operation) do
       if enabled?(%Comment{thread: :post}) do
-        comments =
-          Repo.all(
-            from(c in Comment,
-              join: e in EventHub.Model.Event,
-              on:
-                e.type == "post_comment_started" and
-                  fragment("?->>'comment_id' = CAST(? AS text)", e.payload, c.id),
-              where: c.article_id == ^article.id,
-              order_by: [asc: c.id]
-            )
-          )
-
-        Enum.reduce_while(comments, {:ok, :checked}, fn comment, _ ->
-          case review_comment(comment, operation, :self) do
-            {:ok, _} -> {:cont, {:ok, :checked}}
-            {:error, _} = error -> {:halt, error}
-          end
-        end)
+        with {:ok, _} <- NoticeReview.request(article.id, article.id, operation) do
+          release_pending(article, operation)
+        end
       else
         {:ok, :outside}
       end
@@ -445,53 +430,77 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
     def finish_review(_, _), do: {:ok, :outside}
 
-    # 只处理已登记锚点且当前版本仍有未认领实例的直属回复。
+    # 首次可见在审核事务内冻结，逐页只取仍未认领的原始范围。
     defp release_replies(parent, operation) do
       candidates =
         from(link in CommentReply,
           join: child in Comment,
           on: child.id == link.comment_id,
+          as: :child,
+          where: link.reply_to_comment_id == ^parent.id and child.article_id == ^parent.article_id
+        )
+
+      release_pending_page(candidates, operation, 0)
+    end
+
+    defp release_pending(article, operation) do
+      candidates = from(child in Comment, as: :child, where: child.article_id == ^article.id)
+      release_pending_page(candidates, operation, 0)
+    end
+
+    defp release_pending_page(candidates, operation, after_id) do
+      query =
+        from([child: child] in candidates,
           join: anchor in EventHub.Model.Event,
           on:
             anchor.type == "post_comment_started" and
               fragment("?->>'comment_id' = CAST(? AS text)", anchor.payload, child.id),
-          join: edge in CMS.Model.Mentions.Relation,
+          join: body in CommentBody,
+          on: body.comment_id == child.id,
+          left_join: opened in EventHub.Model.Event,
+          on: opened.type == "post_comment_opened" and opened.business_key == anchor.business_key,
+          left_join: edge in CMS.Model.Mentions.Relation,
           on:
-            edge.source_comment_id == child.id and
+            edge.source_comment_id == child.id and edge.comment_version == body.version and
+              edge.reference_type == :inline_mention and not is_nil(edge.target_user_id) and
+              edge.target_user_id != child.author_id and
               fragment(
                 "?->>'scope_ref' = CAST(? AS text)",
                 anchor.payload,
                 edge.source_binding_ref
               ),
-          join: body in CommentBody,
-          on: body.comment_id == child.id and body.version == edge.comment_version,
           left_join: receipt in CMS.Model.Mentions.Receipt,
           on: receipt.instance_id == edge.id,
-          where:
-            link.reply_to_comment_id == ^parent.id and child.article_id == ^parent.article_id and
-              edge.reference_type == :inline_mention and not is_nil(edge.target_user_id) and
-              edge.target_user_id != child.author_id and is_nil(receipt.instance_id),
+          where: child.id > ^after_id,
+          where: is_nil(opened.id) or (not is_nil(edge.id) and is_nil(receipt.instance_id)),
           distinct: true,
           order_by: [asc: child.id],
+          limit: @recheck_page,
           select: {child, anchor}
         )
 
-      candidates
-      |> Repo.all()
-      |> Enum.reduce_while({:ok, :checked}, fn {child, anchor}, _ ->
-        case release(child, anchor, operation) do
-          {:ok, _} -> {:cont, {:ok, :checked}}
-          {:error, _} = error -> {:halt, error}
+      rows = Repo.all(query)
+
+      with {:ok, _} <-
+             Enum.reduce_while(rows, {:ok, :checked}, fn {child, anchor}, _ ->
+               case release(child, anchor, operation) do
+                 {:ok, _} -> {:cont, {:ok, :checked}}
+                 {:error, _} = error -> {:halt, error}
+               end
+             end) do
+        if length(rows) == @recheck_page do
+          {last, _} = List.last(rows)
+          release_pending_page(candidates, operation, last.id)
+        else
+          {:ok, :checked}
         end
-      end)
+      end
     end
 
-    defp review_comment(comment, operation, scope) do
-      with {:ok, _} <- recheck_in_transaction(comment, operation, scope) do
-        case source(comment.id, "post_comment_started") do
-          nil -> {:ok, :outside}
-          anchor -> release(comment, anchor, operation)
-        end
+    defp release_if_started(comment, operation) do
+      case source(comment.id, "post_comment_started") do
+        nil -> {:ok, :outside}
+        anchor -> release(comment, anchor, operation)
       end
     end
 

@@ -67,7 +67,10 @@ defmodule GroupherServer.Test.Messaging.NotificationAttributionTest do
         reasons = if source == :subscription, do: evidence, else: reasons
 
         assert {:ok, _} =
-                 NotificationStore.reconcile(%{event | source: {:comment, id, role, target, reasons}})
+                 NotificationStore.reconcile(%{
+                   event
+                   | source: {:comment, id, role, target, reasons}
+                 })
 
         reasons
       end)

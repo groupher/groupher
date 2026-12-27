@@ -415,6 +415,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
           {:ok, :withdrawn}
         end
       else
+        {:error, _} = error -> error
         _ -> {:error, :invalid_ticket_notice}
       end
     end

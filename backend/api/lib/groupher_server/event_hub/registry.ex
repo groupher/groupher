@@ -72,7 +72,13 @@ defmodule GroupherServer.EventHub.Registry do
     )
 
     for %{module: module, listener: listener} <- contracts, listener != nil do
-      callback = if listener.mode == :each, do: {:handle, 2}, else: {:handle_batch, 1}
+      callback =
+        case listener.mode do
+          :each -> {:handle, 2}
+          :batch -> {:handle_batch, 1}
+          :source_batch -> {:handle_source_batch, 1}
+        end
+
       {name, arity} = callback
       check!(function_exported?(module, name, arity), "missing handler")
 
@@ -118,6 +124,11 @@ defmodule GroupherServer.EventHub.Registry do
     events =
       Map.new(events, fn {type, event} ->
         keys = for {key, listener} <- listeners, type in listener.types, do: key
+
+        if Enum.any?(keys, &(listeners[&1].mode == :source_batch)) do
+          check!(length(keys) == 1 and is_nil(event.persistence), "invalid specialized source")
+        end
+
         reason = unused[type]
 
         check!(
@@ -167,6 +178,8 @@ defmodule GroupherServer.EventHub.Registry do
     end
   end
 
+  defp execution!(:interaction, %{mode: :source_batch}), do: :interaction
+  defp execution!(_, %{mode: :source_batch}), do: raise(ArgumentError, "invalid source execution")
   defp execution!(:runner, _), do: :runner
 
   defp execution!(:handoff, %{work: :work_item, module: module}) do
@@ -188,6 +201,19 @@ defmodule GroupherServer.EventHub.Registry do
 
   defp check!(true, _), do: {:ok, :valid}
   defp check!(false, reason), do: raise(ArgumentError, reason)
+
+  @doc "专用来源仅允许唯一的静态批量监听器，验证后无需逐项重新读取装配。"
+  def source_contract(registry, type, version, module) do
+    with {:ok, contract} <- event(registry, type, version),
+         [key] <- contract.listeners,
+         {:ok, %{module: ^module, execution: :interaction, mode: :source_batch}} <-
+           listener(registry, key),
+         {:ok, _} <- routes(registry, contract) do
+      {:ok, contract}
+    else
+      _ -> {:error, :invalid_interaction_registry}
+    end
+  end
 
   @doc "查找事件及其去向，持久化类型使用字符串时只匹配已登记的名称。"
   def event(registry, type, version) do

@@ -121,6 +121,7 @@ defmodule GroupherServer.CMS.Review.Requests do
          true <- is_nil(request.replaced_at) and is_nil(request.outdated_at),
          true <- DateTime.compare(request.payload_expires_at, DateTime.utc_now(:second)) == :gt,
          true <- recoverable_state?(request),
+         true <- event.data["directed"] != "v1" or request.state != :running,
          {:ok, :pass} <- CMS.Review.Results.validate_current_target(request) do
       {:ok, :pass}
     else

@@ -173,6 +173,81 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     refute Repo.exists?(from(d in Document, where: d.article_id == ^article.id))
   end
 
+  defmodule Transport do
+    @moduledoc false
+    @behaviour Tesla.Adapter
+
+    @impl true
+    def call(%Tesla.Env{method: :post, body: body} = env, owner) do
+      requests = Jason.decode!(body)["requests"]
+      ids = Enum.map(requests, & &1["body"]["objectID"])
+      send(owner, {:submitted, ids})
+      mock_reply(env, %{"taskID" => 71, "objectIDs" => ids})
+    end
+
+    def call(%Tesla.Env{method: :get} = env, owner) do
+      send(owner, {:poll, env.url})
+      mock_reply(env, %{"status" => "notPublished"})
+    end
+
+    defp mock_reply(env, body) do
+      {:ok,
+       %{
+         env
+         | status: 200,
+           body: Jason.encode!(body),
+           headers: [{"content-type", "application/json"}]
+       }}
+    end
+  end
+
+  test "真实平台协议已受理但任务未完成，确认和接管都保持封闭" do
+    {_, article, _, owner} = mock_article(:post)
+    root = Repo.get_by!(Event, resource_id: article.id, event: "article.published")
+    assert {:ok, :pass} = perform(root)
+
+    for event <-
+          Repo.all(
+            from(e in Event,
+              where: e.resource_id == ^article.id and e.event == "article.search_sync"
+            )
+          ) do
+      assert {:ok, :pass} = perform(event)
+    end
+
+    assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
+    GroupherServer.Test.PostUpvoteFixture.project!(article)
+    original = Application.fetch_env!(:tesla, :adapter)
+    Application.put_env(:tesla, :adapter, {Transport, self()})
+    on_exit(fn -> Application.put_env(:tesla, :adapter, original) end)
+    assert {Transport, :call, [pid]} = Tesla.effective_adapter(Tesla)
+    assert pid == self()
+    config = Application.fetch_env!(:groupher_server, :search_artiments)
+    algolia = [application_id: "isolated", admin_api_key: "isolated", index_name: "isolated"]
+
+    Application.put_env(
+      :groupher_server,
+      :search_artiments,
+      Keyword.merge(config, platform: CMS.SearchArtiments.Algolia, algolia: algolia)
+    )
+
+    assert {:ok, [_]} = Publications.run(:search)
+    assert_receive {:submitted, [_]}
+    assert_receive {:poll, url}
+    assert String.ends_with?(url, "/task/71")
+
+    assert %{requested: requested, applied: applied, failure_generation: 1} =
+             Repo.get_by!(ConsumerProgress, consumer: "search", target_ref: article.id)
+
+    assert requested > applied
+
+    assert %{confirmed_revision: 0, latest_document_revision: 1} =
+             Repo.get_by!(DocumentKey, resource_identity: article.id)
+
+    assert {:error, :legacy_pending} = drained(article.id)
+    refute Repo.exists?(from(d in Document, where: d.article_id == ^article.id))
+  end
+
   defp perform(event) do
     CMS.Outbox.Workflow.Article.perform(%Oban.Job{
       args: %{"event_id" => event.id},

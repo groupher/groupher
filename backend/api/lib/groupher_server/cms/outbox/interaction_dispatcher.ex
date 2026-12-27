@@ -11,8 +11,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
   alias GroupherServer.{Analysis, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
-  alias CMS.Interactions.{InboxOrigin, MemberPreviews, Projection.AsyncStats}
-  alias CMS.Outbox.{InteractionProgress, InteractionQueue}
+  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats}
+  alias CMS.Outbox.{InteractionProgress, InteractionProtocol, InteractionQueue, InteractionRoutes}
 
   @batch_size 500
   @poll_ms 200
@@ -216,7 +216,16 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   end
 
   @doc "领取有界源事件集合并原子登记全部订阅者。"
-  def dispatch do
+  def dispatch, do: dispatch_batch(:current)
+
+  @doc "仅在隔离测试装配下交接原专用源，复用同一锁与批量确认。"
+  def dispatch_isolated do
+    with {:ok, registry} <- InteractionProtocol.registry() do
+      dispatch_batch(registry)
+    end
+  end
+
+  defp dispatch_batch(protocol) do
     Repo.transact_result(fn ->
       now = DateTime.utc_now(:second)
 
@@ -230,7 +239,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
           )
         )
 
-      with {:ok, :registered} <- register_events(events, now) do
+      with {:ok, :registered} <- register_events(events, now, protocol) do
         acknowledge(events)
       end
     end)
@@ -238,12 +247,11 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     error in [DBConnection.ConnectionError, Postgrex.Error] -> {:error, error}
   end
 
-  defp register_events([], _now), do: {:ok, :registered}
+  defp register_events([], _now, _protocol), do: {:ok, :registered}
 
-  defp register_events(events, now) do
-    {todos, supported} = subscriptions(events, now)
-
-    with {:ok, :registered} <- register_todos(todos, now),
+  defp register_events(events, now, protocol) do
+    with {:ok, {todos, supported}} <- subscriptions(events, now, protocol),
+         {:ok, :registered} <- register_todos(todos, now),
          {:ok, :registered} <- register_targets(supported, now) do
       terminate_dispatched_stats(events, now)
       {:ok, :registered}
@@ -268,11 +276,21 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     )
   end
 
-  defp subscriptions(events, now) do
-    ticket_sources = registered_ticket_sources(events)
+  defp subscriptions(events, now, :current) do
+    ticket_sources = InteractionRoutes.ticket_sources(events)
+    plans = Map.new(events, &{&1.id, InteractionRoutes.consumers(&1, ticket_sources)})
+    {:ok, build_todos(events, plans, now)}
+  end
 
+  defp subscriptions(events, now, registry) do
+    with {:ok, plans} <- InteractionProtocol.plan(registry, events) do
+      {:ok, build_todos(events, plans, now)}
+    end
+  end
+
+  defp build_todos(events, plans, now) do
     Enum.reduce(events, {[], []}, fn event, {rows, supported} ->
-      case consumers(event, ticket_sources) do
+      case Map.fetch!(plans, event.id) do
         {:ok, consumers} ->
           {Enum.map(consumers, &%{consumer: &1, event_id: event.id}) ++ rows, [event | supported]}
 
@@ -288,71 +306,6 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
           {[failed | rows], supported}
       end
     end)
-  end
-
-  defp registered_ticket_sources(events) do
-    ids =
-      for event <- events,
-          event.target_type == :article and event.article_thread != "post" and
-            event.type in [:upvote, :emotion],
-          do: event.article_ref
-
-    case ids do
-      [] ->
-        MapSet.new()
-
-      _ ->
-        Repo.all(
-          from(s in CMS.Tickets.Model.InteractionSource,
-            where: s.article_id in ^Enum.uniq(ids),
-            select: s.article_id
-          )
-        )
-        |> MapSet.new()
-    end
-  end
-
-  defp consumers(
-         %InteractionEvent{
-           target_type: :article,
-           type: :upvote,
-           action: action
-         } = event,
-         ticket_sources
-       ) do
-    roles = article_feedback_roles(event, ticket_sources)
-    roles = if action == :add, do: ["achievement" | roles], else: roles
-    roles = if action == :add or InboxOrigin.enabled?(), do: ["notification" | roles], else: roles
-    {:ok, roles}
-  end
-
-  defp consumers(%InteractionEvent{target_type: :article, type: :emotion} = event, ticket_sources) do
-    {:ok, article_feedback_roles(event, ticket_sources)}
-  end
-
-  defp consumers(%InteractionEvent{target_type: :article, type: :collect}, _ticket_sources) do
-    {:ok, ["stats", "analysis", "achievement", "notification"]}
-  end
-
-  defp consumers(
-         %InteractionEvent{target_type: :comment, type: type, action: action},
-         _ticket_sources
-       )
-       when type in [:upvote, :emotion] do
-    notify? = type == :upvote and (action == :add or InboxOrigin.enabled?())
-    {:ok, if(notify?, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
-  end
-
-  defp consumers(event, _ticket_sources) do
-    {:error, {:unsupported_interaction_source, event.id}}
-  end
-
-  defp article_feedback_roles(event, ticket_sources) do
-    if event.article_thread == "post" or MapSet.member?(ticket_sources, event.article_ref) do
-      ["ticket", "stats", "analysis"]
-    else
-      ["stats", "analysis"]
-    end
   end
 
   defp todo(event, consumer, now) do

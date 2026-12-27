@@ -7,6 +7,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, Messaging, Repo}
   alias Accounts.Model.User
+  alias Messaging.DeliveryProvider, as: Provider
   alias Messaging.DeliveryStore, as: Store
 
   # 独立连接必须看见已提交的收件人。账号有物理删除保护，整套夹具复用一个只读身份。
@@ -78,6 +79,479 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     refute Repo.exists?(deliveries)
     refute Repo.exists?(facts)
     refute Repo.exists?(attempts)
+  end
+
+  @tag :tmp_dir
+  test "独立文件账本重启后恢复受理和未知，拒绝缺失文件", ctx do
+    path = Path.join(ctx.tmp_dir, "provider.dets")
+    on_exit(fn -> File.rm(path) end)
+    assert {:error, _} = Provider.start_link(:restore, path)
+    {:ok, provider} = Provider.start_link(:new, path)
+    accepted = package(ctx, 1)
+    unknown = package(ctx, 1)
+
+    for {attempt, response} <- [{accepted, :disconnect}, {unknown, :unknown}] do
+      assert {:ok, :response_lost} =
+               run(fn ->
+                 Provider.submit(
+                   provider,
+                   attempt.identity,
+                   fn -> evidence(ctx, attempt) end,
+                   response
+                 )
+               end)
+    end
+
+    assert {:ok, :isolated} = Provider.isolate(provider, [])
+    assert {:ok, :closed} = Provider.close(provider)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, accepted.identity) end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Provider.reconcile(restored, unknown.identity) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 restored,
+                 unknown.identity,
+                 fn -> evidence(ctx, unknown) end,
+                 :accept
+               )
+             end)
+
+    fresh = package(ctx, 1)
+    {:email, account, key, _} = fresh.identity
+    assert {:ok, %{keys: [business_key]}} = run(fn -> Store.proof(fresh.identity) end)
+    ledger = Agent.get(restored, & &1)
+    refute MapSet.member?(ledger.request_keys, {account, key})
+    refute Map.has_key?(ledger.items, business_key)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(restored, fresh.identity, fn -> evidence(ctx, fresh) end, :accept)
+             end)
+
+    assert {:ok, %{state: :unknown, started: false}} = run(fn -> Store.proof(fresh.identity) end)
+    assert %{calls: 2, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "同一文件只允许一个账本，双连接重放只受理一次，关闭后可重开", ctx do
+    path = Path.join(ctx.tmp_dir, "single-writer.dets")
+    on_exit(fn -> File.rm(path) end)
+    {:ok, provider} = Provider.start_link(:new, path)
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+    assert {:error, :ledger_busy} = Provider.start_link(:new, path)
+    attempt = package(ctx, 1)
+
+    [{:accepted, _}] =
+      race(fn ->
+        Provider.submit(provider, attempt.identity, fn -> evidence(ctx, attempt) end, :accept)
+      end)
+
+    assert {:ok, :closed} = Provider.close(provider)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 restored,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :accept
+               )
+             end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, attempt.identity) end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "损坏或缺证账本不能重开，异常退出保留占用标记", ctx do
+    path = Path.join(ctx.tmp_dir, "damaged.dets")
+
+    on_exit(fn ->
+      File.rm(path)
+      File.rmdir(path <> ".lock")
+    end)
+
+    File.write!(path, "invalid")
+    assert {:error, :ledger_unavailable} = Provider.start_link(:restore, path)
+    assert {:error, :ledger_unavailable} = Provider.start_link(:new, path)
+    File.rm!(path)
+    {:ok, writer} = Provider.start_link(:new, path)
+    assert {:ok, :closed} = Provider.close(writer)
+    {:ok, table} = :dets.open_file(:fixture_damaged, file: String.to_charlist(path))
+    [{:ledger, snapshot, digest}] = :dets.lookup(table, :ledger)
+    :ok = :dets.insert(table, {:ledger, %{snapshot | accepted: 1}, digest})
+    :ok = :dets.close(table)
+    assert {:error, :ledger_unavailable} = Provider.start_link(:restore, path)
+    File.rm!(path)
+    {:ok, owner} = Provider.start_link(:new, path)
+    Agent.stop(owner)
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+  end
+
+  @tag :tmp_dir
+  test "关闭等待已进入的调用，拒绝新操作，重开仍保留原受理", ctx do
+    path = Path.join(ctx.tmp_dir, "drain.dets")
+    on_exit(fn -> File.rm(path) end)
+    {:ok, ledger} = Provider.start_link(:new, path)
+    attempt = package(ctx, 1)
+    parent = self()
+
+    current = fn ->
+      send(parent, :inflight)
+
+      receive do
+        :resume -> evidence(ctx, attempt)
+      after
+        5_000 -> flunk("fixture barrier expired")
+      end
+    end
+
+    submitting =
+      Task.async(fn ->
+        run(fn -> Provider.submit(ledger, attempt.identity, current, :accept) end)
+      end)
+
+    assert_receive :inflight, 5_000
+    closing = Task.async(fn -> Provider.close(ledger) end)
+
+    try do
+      wait_closing(ledger, System.monotonic_time(:millisecond) + 2_000)
+      assert {:error, :ledger_closed} = Provider.isolate(ledger, [])
+
+      assert {:error, :ledger_closed} =
+               Provider.submit(ledger, attempt.identity, current, :accept)
+
+      assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+    after
+      send(submitting.pid, :resume)
+    end
+
+    assert_receive :inflight, 5_000
+    send(submitting.pid, :resume)
+    assert {:ok, {:accepted, _}} = Task.await(submitting)
+    assert {:ok, :closed} = Task.await(closing)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, attempt.identity) end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+  end
+
+  @tag :tmp_dir
+  test "两个不同文件在同一 BEAM 独立打开和关闭", ctx do
+    paths = for name <- ["alpha", "beta"], do: Path.join(ctx.tmp_dir, name <> ".dets")
+    on_exit(fn -> Enum.each(paths, &File.rm/1) end)
+    [left, right] = paths
+    {:ok, first} = Provider.start_link(:new, left)
+    {:ok, second} = Provider.start_link(:new, right)
+    assert {:ok, :isolated} = Provider.isolate(first, [])
+    assert {:ok, :closed} = Provider.close(first)
+    assert %{recovery: nil} = Agent.get(second, & &1)
+    {:ok, restored} = Provider.start_link(:restore, left)
+    assert %{recovery: %MapSet{}} = Agent.get(restored, & &1)
+    assert {:ok, :closed} = Provider.close(restored)
+    assert {:ok, :closed} = Provider.close(second)
+  end
+
+  test "独立账本保留受理，确认丢失后跨 25 小时只允许对账", ctx do
+    {:ok, provider} = Provider.start_link()
+    attempt = package(ctx, 2)
+
+    task =
+      Task.async(fn ->
+        run(fn ->
+          Provider.submit(
+            provider,
+            attempt.identity,
+            fn -> evidence(ctx, attempt) end,
+            :disconnect
+          )
+        end)
+      end)
+
+    assert {:ok, :response_lost} = Task.await(task)
+
+    assert {:ok, %{state: :unknown, started: true}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    later = %{evidence(ctx, attempt) | first_call_valid: false}
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, attempt.identity, fn -> later end, :accept)
+             end)
+
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 10 + 25 * 3600, 100) end)
+
+    assert {:ok, %{state: :confirmed, items: items}} =
+             run(fn -> Provider.reconcile(provider, attempt.identity) end)
+
+    assert items == attempt.items
+    assert %{calls: 1, accepted: 1} = Agent.get(provider, & &1)
+  end
+
+  test "回调先到，重复、错账户、迟到失败和退信不重开受理", ctx do
+    {:ok, provider} = Provider.start_link()
+    attempt = package(ctx, 2)
+    identity = attempt.identity
+
+    assert {:ok, response} =
+             run(fn ->
+               Provider.submit(provider, identity, fn -> evidence(ctx, attempt) end, :accept)
+             end)
+
+    assert {:ok, event} = Provider.issue(provider, identity, "event-1", :accepted)
+    assert {:ok, ^event} = Provider.issue(provider, identity, "event-1", :accepted)
+    assert {:error, :event_mismatch} = Provider.issue(provider, identity, "event-1", :failed)
+
+    assert {:error, :event_mismatch} =
+             run(fn -> Provider.callback(provider, %{event | source: make_ref()}) end)
+
+    {channel, _, key, generation} = identity
+    forged = %{event | identity: {channel, "other", key, generation}}
+    assert {:error, :event_mismatch} = run(fn -> Provider.callback(provider, forged) end)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, event) end)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, event) end)
+    assert {:ok, failed} = Provider.issue(provider, identity, "event-2", :failed)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, failed) end)
+    assert {:ok, bounced} = Provider.issue(provider, identity, "event-3", :bounced)
+    assert {:ok, %{state: :confirmed}} = run(fn -> Provider.callback(provider, bounced) end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.response(provider, identity, response) end)
+
+    assert {:error, :response_mismatch} =
+             run(fn -> Provider.response(provider, identity, :response_lost) end)
+
+    assert %{calls: 1, accepted: 1, requests: %{^identity => %{bounced: true}}} =
+             Agent.get(provider, & &1)
+  end
+
+  test "永久未知拒绝新调用，独立新项目仍可确认", ctx do
+    {:ok, provider} = Provider.start_link()
+    attempt = package(ctx, 2)
+
+    assert {:ok, :response_lost} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :unknown
+               )
+             end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Provider.reconcile(provider, attempt.identity) end)
+
+    assert {:error, :event_mismatch} =
+             Provider.issue(provider, attempt.identity, "event-1", :accepted)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :accept
+               )
+             end)
+
+    other = package(ctx, 1)
+
+    assert {:ok, {:accepted, _}} =
+             run(fn ->
+               Provider.submit(provider, other.identity, fn -> evidence(ctx, other) end, :accept)
+             end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(provider, other.identity) end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Provider.reconcile(provider, attempt.identity) end)
+
+    assert %{calls: 2, accepted: 1} = Agent.get(provider, & &1)
+  end
+
+  test "隔离回档丢失本地尝试后按业务身份阻止换键及拆包", ctx do
+    {:ok, provider} = Provider.start_link()
+    occurrences = [Ecto.UUID.generate(), Ecto.UUID.generate()]
+    notices = Enum.map(occurrences, &fact(ctx, &1))
+    original = package_for(ctx, notices)
+
+    assert {:ok, :response_lost} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 original.identity,
+                 fn -> evidence(ctx, original) end,
+                 :disconnect
+               )
+             end)
+
+    assert {:ok, event} = Provider.issue(provider, original.identity, "early-event", :accepted)
+    assert {:ok, %{keys: keys}} = run(fn -> Store.proof(original.identity) end)
+    assert {:ok, :isolated} = Provider.isolate(provider, keys)
+    # 仅恢复本例创建的投递记录，账本和原发生身份保留在回档域外。
+    run(fn -> cleanup(ctx.recipient, notices, ctx.account) end)
+    assert {:error, :attempt_mismatch} = run(fn -> Provider.callback(provider, event) end)
+    restored = Enum.map(occurrences, &fact(ctx, &1))
+    assert restored != notices
+    candidate = package_for(ctx, restored)
+    assert candidate.items != original.items
+    assert candidate.identity != original.identity
+
+    assert {:ok, %{original: identity, result: {:accepted, _}}} =
+             run(fn -> Provider.recovery(provider, candidate.identity) end)
+
+    assert identity == original.identity
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 candidate.identity,
+                 fn -> evidence(ctx, candidate) end,
+                 :accept
+               )
+             end)
+
+    assert {:ok, %{state: :unknown, started: false}} =
+             run(fn -> Store.proof(candidate.identity) end)
+
+    run(fn -> cleanup(ctx.recipient, restored, ctx.account) end)
+    split = package_for(ctx, [fact(ctx, hd(occurrences))])
+    assert {:error, :reconcile_only} = run(fn -> Provider.recovery(provider, split.identity) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, split.identity, fn -> evidence(ctx, split) end, :accept)
+             end)
+
+    assert %{calls: 1, accepted: 1} = Agent.get(provider, & &1)
+  end
+
+  test "回档后相同账户和请求键不能换代发给独立业务身份", ctx do
+    {:ok, provider} = Provider.start_link()
+    original_notice = fact(ctx)
+    original = package_for(ctx, [original_notice])
+
+    assert {:ok, {:accepted, _}} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 original.identity,
+                 fn -> evidence(ctx, original) end,
+                 :accept
+               )
+             end)
+
+    {:email, account, key, generation} = original.identity
+    run(fn -> cleanup(ctx.recipient, [original_notice], ctx.account) end)
+    replacement = {:email, account, key, generation + 1}
+    candidate = package_for(Map.put(ctx, :identity, replacement), [fact(ctx)])
+    assert candidate.identity == replacement
+    assert {:ok, %{keys: keys}} = run(fn -> Store.proof(replacement) end)
+    assert {:ok, :isolated} = Provider.isolate(provider, keys)
+    assert {:error, :missing_evidence} = run(fn -> Provider.recovery(provider, replacement) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, replacement, fn -> evidence(ctx, candidate) end, :accept)
+             end)
+
+    assert {:ok, %{state: :unknown, started: false}} = run(fn -> Store.proof(replacement) end)
+    assert %{calls: 1, accepted: 1} = Agent.get(provider, & &1)
+  end
+
+  test "回档恢复永久未知与已撤权事实，缺证范围保持隔离", ctx do
+    {:ok, provider} = Provider.start_link()
+    occurrence = Ecto.UUID.generate()
+    notice = fact(ctx, occurrence)
+    attempt = package_for(ctx, [notice])
+
+    assert {:ok, :response_lost} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 attempt.identity,
+                 fn -> evidence(ctx, attempt) end,
+                 :unknown
+               )
+             end)
+
+    healthy_ref = Ecto.UUID.generate()
+    healthy_keys = [{ctx.recipient, "shared", 0, "publication", healthy_ref, :email, "shared"}]
+    assert {:ok, %{keys: keys}} = run(fn -> Store.proof(attempt.identity) end)
+    assert {:ok, :isolated} = Provider.isolate(provider, healthy_keys ++ keys)
+    run(fn -> cleanup(ctx.recipient, [notice], ctx.account) end)
+    restored = fact(ctx, occurrence)
+    candidate = package_for(ctx, [restored])
+
+    assert {:ok, %{original: identity, result: :not_found}} =
+             run(fn -> Provider.recovery(provider, candidate.identity) end)
+
+    assert identity == attempt.identity
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 candidate.identity,
+                 fn -> evidence(ctx, candidate) end,
+                 :accept
+               )
+             end)
+
+    assert {1, nil} =
+             run(fn ->
+               Repo.update_all(
+                 from(n in "notice_facts", prefix: "messaging", where: n.id == ^restored),
+                 set: [withdrawn_at: DateTime.utc_now(:second), revision: 2]
+               )
+             end)
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, candidate) end)
+    assert [] == Agent.get(ctx.ledger, & &1)
+    other = package(ctx, 1)
+
+    assert {:error, :missing_evidence} =
+             run(fn -> Provider.recovery(provider, other.identity) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, other.identity, fn -> evidence(ctx, other) end, :accept)
+             end)
+
+    healthy = package_for(ctx, [fact(ctx, healthy_ref)])
+
+    assert {:ok, {:accepted, _}} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 healthy.identity,
+                 fn -> evidence(ctx, healthy) end,
+                 :accept
+               )
+             end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(provider, healthy.identity) end)
+
+    assert %{calls: 2, accepted: 1} = Agent.get(provider, & &1)
   end
 
   test "并发分配、重排、领取和冻结只保留一个身份", ctx do
@@ -511,6 +985,14 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert [] == Agent.get(ctx.ledger, & &1)
   end
 
+  defp wait_closing(ledger, deadline) do
+    unless Agent.get(ledger, & &1.closing) do
+      assert System.monotonic_time(:millisecond) < deadline
+      Process.sleep(10)
+      wait_closing(ledger, deadline)
+    end
+  end
+
   defp backend_pid do
     Repo.one!(
       from(a in "pg_stat_activity", where: a.pid == fragment("pg_backend_pid()"), select: a.pid)
@@ -555,9 +1037,12 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   defp package(ctx, size) do
+    package_for(ctx, for(_ <- 1..size, do: fact(ctx)))
+  end
+
+  defp package_for(ctx, notices) do
     ids =
-      for _ <- 1..size do
-        notice = fact(ctx)
+      for notice <- notices do
         {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: 10}) end)
         id
       end
@@ -568,7 +1053,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   defp freeze(ctx, claim, now \\ 10, on_lock \\ fn -> :ready end) do
-    identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
+    identity =
+      ctx[:identity] || {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
 
     proofs =
       Map.new(claim.revisions, fn {id, revision} ->
@@ -607,7 +1093,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     }
   end
 
-  defp fact(ctx) do
+  defp fact(ctx, occurrence \\ Ecto.UUID.generate()) do
     run(fn ->
       timestamp = DateTime.utc_now(:second)
 
@@ -616,7 +1102,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
         scope_type: "shared",
         scope_ref: 0,
         occurrence_type: "publication",
-        occurrence_ref: Ecto.UUID.generate(),
+        occurrence_ref: occurrence,
         occurred_at: timestamp,
         inserted_at: timestamp,
         updated_at: timestamp

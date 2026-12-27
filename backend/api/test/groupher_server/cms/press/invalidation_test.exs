@@ -185,6 +185,56 @@ defmodule GroupherServer.Test.CMS.Press.InvalidationTest do
     assert Repo.get!(Event, event.id).status == :retrying
   end
 
+  test "配置失效的失败代次只允许原社区及冻结目标重新登记一次" do
+    {community, _post, _attrs, user} = mock_article(:post)
+    command = Ecto.UUID.generate()
+    endpoint = "https://press.invalid"
+    System.put_env("PRESS_INTERNAL_URL", endpoint)
+    System.put_env("PRESS_INTERNAL_RESOURCE", "https://press.invalid/#{command}")
+    Application.put_env(:groupher_server, GroupherServer.ServiceAuth.Client, [])
+
+    assert {:ok, _} =
+             CMS.Press.update_config(
+               community,
+               %{feed_enabled: true, feed_threads: [:post]},
+               user,
+               command
+             )
+
+    event =
+      Repo.get_by!(Event,
+        operation_ref: receipt_operation(user, command),
+        event: "press.config_invalidation"
+      )
+
+    with_jobs(fn ->
+      assert {:ok, :pass} =
+               GroupherServer.Jobs.CMSOutboxPress.perform(%Oban.Job{
+                 args: %{"event_id" => event.id},
+                 attempt: 3,
+                 max_attempts: 3
+               })
+
+      assert %{status: :failed, last_error_code: "press_invalidation_auth_failed"} =
+               Repo.get!(Event, event.id)
+
+      jobs = from(j in Oban.Job, where: j.args["event_id"] == ^event.id)
+      Repo.delete_all(jobs)
+      retry = fn -> CMS.retry_outbox_event(event.id, 1, user, "press auth corrected") end
+
+      System.put_env("PRESS_INTERNAL_URL", "https://other.invalid")
+      assert {:error, :press_target_changed} = retry.()
+      refute Repo.exists?(jobs)
+      refute Repo.exists?(from(r in CMS.Outbox.Retry, where: r.event_id == ^event.id))
+
+      System.put_env("PRESS_INTERNAL_URL", endpoint)
+      assert {:ok, %{outcome: :requeued}} = retry.()
+      assert {:ok, %{outcome: :already_retried}} = retry.()
+      assert Repo.aggregate(jobs, :count) == 1
+      assert Repo.get!(Event, event.id).data == event.data
+    end)
+  end
+
   test "Press failure retries only its child" do
     {community, article_view, _attrs, _user} = mock_article(:post)
 
