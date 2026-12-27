@@ -138,6 +138,14 @@ mix test test/groupher_server/messaging/delivery_store_test.exs
 
 以 10 项私有日汇总单次采样，提交并断连、受理回调、终局核对、回档核查和拒绝重放分别执行 13、10、8、4、4 条 SQL，排除事务控制语句。原键核对先读取稳定身份，再按原尝试提交裁决。
 
+## 受控地址与资格复核
+
+[DeliveryRoute](../../../../backend/api/lib/groupher_server/messaging/delivery_route.ex) 仅在测试环境登记已核对的夹具地址。[12800 迁移](../../../../backend/api/priv/repo/migrations/20261226012800_create_email_route_proofs.exs) 保存地址摘要、修订、渠道代次、验证时间和操作意图摘要。仅已登记账号的邮箱值实际变化时，触发器同事务推进修订并清除验证时间。换址再换回、改为 NULL 都要求重新核验。同值更新及回滚不推进。旧意图不能重开渠道。
+
+`freeze_verified/5` 先锁账户和路线，再按 Notice、Delivery 顺序取锁，核对原提及实例、邮箱渠道代次与连续修订。原资格缺失或失效时整包回滚。冻结证明按原尝试和项目保存。`invoke_verified/4` 先锁原尝试，两次复核同一组证据，仅调用同步内存替身。原键对账独立于当前地址和授权。当前 04、08 的站内资格不能充当邮件证明，原始邮件资格仅来自受控夹具。
+
+[隔离用例](../../../../backend/api/test/groupher_server/messaging/delivery_route_test.exs) 覆盖直接换址、回滚、并发旧操作、撤销和匿名化。空表回退及重迁移通过，非空回退被拒绝。单项私有提及的登记、冻结、两次调用复核和确认分别执行 3、10、17、6 条 SQL，排除事务控制语句。未启用现役邮件消费或供应商。
+
 ## 正式接入缺口
 
 - 基准已具备站内持久化、防重、隔离事实和阅读路径，以及 Oban 依赖；现有 `notice_dedup` 只核对站内写入，不能作为外部受理证据。API 仅发现 Bamboo 测试配置，未发现可复用的正式邮件供应商接入。

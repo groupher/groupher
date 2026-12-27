@@ -9,7 +9,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   import Ecto.Query
 
   alias GroupherServer.{Messaging, Repo}
-  alias Messaging.{DeliveryAttempt, DeliverySchedule, DeliveryWindow}
+  alias Messaging.{DeliveryAttempt, DeliveryRoute, DeliverySchedule, DeliveryWindow}
 
   @lease_seconds 30
   @attempt_states %{"unknown" => :unknown, "confirmed" => :confirmed, "released" => :released}
@@ -236,7 +236,18 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   @doc "从锁内读取当前证据，原子提交逐项分流、请求及归属。"
   def freeze(claim, identity, request_ref, current) do
+    freeze_with_route(claim, identity, request_ref, current, nil)
+  end
+
+  @doc "隔离授权路径先锁本人账户和地址，再核对每项原始邮件资格。"
+  def freeze_verified(recipient, claim, identity, request_ref, current)
+      when is_integer(recipient) do
+    freeze_with_route(claim, identity, request_ref, current, recipient)
+  end
+
+  defp freeze_with_route(claim, identity, request_ref, current, recipient) do
     transaction(fn ->
+      route = lock_route(recipient)
       if map_size(claim.revisions) not in 1..100, do: Repo.rollback(:stale_claim)
       schedule = lock_items(Map.keys(claim.revisions))
 
@@ -256,7 +267,14 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         end
       end
 
-      if frozen.attempt, do: persist_attempt(frozen, claim.revisions)
+      if frozen.attempt do
+        attempt_id = persist_attempt(frozen, claim.revisions)
+
+        if route do
+          DeliveryRoute.freeze_authority(attempt_id, recipient, route, schedule, frozen.attempt)
+        end
+      end
+
       frozen
     end)
   end
@@ -313,6 +331,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
     update_items(attempt.items, attempt_id: id)
     update_state(attempt.items, "unknown")
+    id
   end
 
   defp update_items(ids, changes) do
@@ -341,16 +360,25 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   @doc "首次领取独立提交。第二次复核后只调用同步内存替身，失联只允许原键对账。"
   def invoke(identity, current, provider) do
+    invoke_with_route(identity, current, provider, nil)
+  end
+
+  @doc "仅限同步内存替身。两次复核都须匹配冻结时的账户、地址及原始资格。"
+  def invoke_verified(recipient, identity, current, provider) when is_integer(recipient) do
+    invoke_with_route(identity, current, provider, recipient)
+  end
+
+  defp invoke_with_route(identity, current, provider, recipient) do
     with {:ok, :claimed} <-
            transaction(fn ->
-             {id, schedule, attempt} = lock_attempt(identity)
+             {id, schedule, attempt} = lock_attempt(identity, {:invoke, recipient})
              verify_request(schedule, attempt, current.())
 
              update_attempt(id, started: true)
              :claimed
            end) do
       transaction(fn ->
-        {_, schedule, attempt} = lock_attempt(identity)
+        {_, schedule, attempt} = lock_attempt(identity, {:invoke, recipient})
         if not attempt.started, do: Repo.rollback(:reconcile_only)
         # 仅复核刚提交的领取，不持久化第二次许可。
         {_, account, key, _} = identity
@@ -413,7 +441,12 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     )
   end
 
-  defp lock_attempt({:email, account, key, generation} = identity) do
+  defp lock_route(nil), do: nil
+  defp lock_route(recipient), do: result(DeliveryRoute.current_in_transaction(recipient))
+
+  defp lock_attempt(identity, mode \\ :observe)
+
+  defp lock_attempt({:email, account, key, generation} = identity, mode) do
     query =
       from(a in "email_attempts",
         prefix: "messaging",
@@ -440,6 +473,9 @@ defmodule GroupherServer.Messaging.DeliveryStore do
           )
 
         ids = Enum.map(rows, &elem(&1, 0))
+
+        route = lock_attempt_route(mode)
+
         schedule = lock_items(ids)
 
         if length(rows) != count or
@@ -461,11 +497,22 @@ defmodule GroupherServer.Messaging.DeliveryStore do
           outcome: decode_outcome(outcome, delay)
         }
 
+        verify_attempt_route(mode, id, route, schedule, attempt)
+
         {id, %{schedule | attempts: %{{account, key} => attempt}}, attempt}
     end
   end
 
-  defp lock_attempt(_identity), do: Repo.rollback(:attempt_mismatch)
+  defp lock_attempt(_identity, _mode), do: Repo.rollback(:attempt_mismatch)
+
+  defp lock_attempt_route({:invoke, recipient}), do: lock_route(recipient)
+  defp lock_attempt_route(:observe), do: nil
+
+  defp verify_attempt_route({:invoke, recipient}, id, route, schedule, attempt) do
+    DeliveryRoute.verify_authority(id, recipient, route, schedule, attempt)
+  end
+
+  defp verify_attempt_route(:observe, _, _, _, _), do: {:ok, :observe}
 
   defp owned?(schedule, rows, identity, owner) do
     Enum.all?(rows, fn {delivery, revision, _} ->
