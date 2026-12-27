@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.ReadPathSqlTest do
 
   alias GroupherServer.{CMS, Repo, RequestActor}
   alias CMS.Model.{Article, ArticlePublic, ArticleWorkingCopy}
-  alias CMS.Model.Mentions.{Edge, Endpoint}
+  alias CMS.Model.Mentions.Relation
   alias CMS.ViewTracker.AnonymousSession
   alias GroupherServerWeb.Schema
 
@@ -129,13 +129,8 @@ defmodule GroupherServer.Test.CMS.ReadPathSqlTest do
         )
       end)
 
-    source_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: article.id)
-    target_endpoint = Repo.get_by!(Endpoint, type: :blog, article_id: target.id)
-
-    assert Repo.get_by!(Edge,
-             source_endpoint_id: source_endpoint.id,
-             target_endpoint_id: target_endpoint.id
-           ).occurrences_count == 1
+    assert Repo.get_by!(Relation, source_article_id: article.id, target_article_id: target.id).occurrences_count ==
+             1
 
     # 发布过程可读取目标与受锁保护的来源事实，但不能再走来源的发布详情加载。
     # 发布 owner 比较旧公开正文一次；提及捕获不另行加载来源详情。
@@ -150,7 +145,7 @@ defmodule GroupherServer.Test.CMS.ReadPathSqlTest do
              &String.starts_with?(&1.sql, ~s(SELECT a0."comments_participants"))
            )
 
-    assert Enum.any?(sample.queries, &String.contains?(&1.sql, "mention_current_edges"))
+    assert Enum.any?(sample.queries, &String.contains?(&1.sql, "mention_relations"))
   end
 
   defp capture(name, run) do

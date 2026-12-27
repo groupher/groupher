@@ -8,7 +8,6 @@ defmodule GroupherServer.CMS.ArtimentMentions.Query do
   alias GroupherServer.{Accounts, CMS, Pagi, Repo}
   alias CMS.ArtimentMentions.MentionsGraph.NodeStatus
   alias CMS.Model.Mentions.{Edge, Endpoint}
-  alias CMS.Outbox.Event
   alias CMS.Gate.Context.Scope.Article, as: ArticleContext
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
   alias CMS.Gate.Context.Scope.Doc, as: DocContext
@@ -27,65 +26,6 @@ defmodule GroupherServer.CMS.ArtimentMentions.Query do
     Comment,
     CommentBody
   }
-
-  @doc "Reads existing and undelivered User recipients for one Mention source."
-  def previous_user_state(source_id, source_identity) do
-    ids =
-      from(edge in Edge,
-        where: edge.source_endpoint_id == ^source_id and edge.target_type == :user,
-        select: edge.target_user_id,
-        distinct: true
-      )
-      |> Repo.all()
-
-    pending = if ids == [], do: [], else: pending_user_ids(source_id, source_identity)
-    %{ids: ids, pending: pending}
-  end
-
-  defp pending_user_ids(source_id, source_identity) do
-    notifier =
-      dynamic(
-        [event],
-        event.event == "mention.notify" and event.resource_type == "mention_source" and
-          event.resource_id == ^source_id
-      )
-
-    creation = pending_comment_creation(source_id, source_identity)
-
-    events =
-      from(event in Event,
-        where: ^dynamic([event], ^notifier or ^creation),
-        select: {event.data, event.status}
-      )
-      |> Repo.all()
-
-    # Historical field: candidates consumed by an event, not a delivery receipt.
-    consumed =
-      Enum.flat_map(events, fn {data, _status} -> Map.get(data, "consumed_user_ids", []) end)
-
-    pending =
-      Enum.flat_map(events, fn
-        {_data, :done} -> []
-        {%{"mention_notification" => %{"notify_user_ids" => ids}}, _status} -> ids
-        {data, _status} -> Map.get(data, "notify_user_ids", [])
-      end)
-
-    Enum.uniq(pending) -- Enum.uniq(consumed)
-  end
-
-  defp pending_comment_creation(source_id, %{
-         type: :comment,
-         parent: %{type: :post, article_id: id}
-       }) do
-    dynamic(
-      [event],
-      event.event == "comment.post_created" and event.resource_id == ^id and
-        is_nil(event.projections_applied_at) and
-        event.data["mention_notification"]["source_endpoint_id"] == ^source_id
-    )
-  end
-
-  defp pending_comment_creation(_source_id, _source_identity), do: dynamic(false)
 
   def selected_source(%{type: :comment, comment_id: id}) do
     with {:ok, %Comment{} = comment} <- CMS.FrontDesk.comment(id, mode: :internal),

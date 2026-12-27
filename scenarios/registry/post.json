@@ -96,7 +96,25 @@
   },
   {
     "id": "post.undo-upvote",
+    "requirements": [
+      {
+        "name": "Publisher 发布与独立读者定位",
+        "required": ["system"],
+        "steps": ["published-post"]
+      },
+      {
+        "name": "撤销、重放与独立读回",
+        "required": ["system"],
+        "steps": ["undo", "undo-replay", "undo-readback"]
+      },
+      {
+        "name": "后台排空后无隐式订阅或订阅外发",
+        "required": ["system"],
+        "steps": ["drained-no-subscription"]
+      }
+    ],
     "checks": {
+      "system": { "tests": ["post.upvote.roundtrip"] },
       "e2e": {
         "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
       },
@@ -107,7 +125,26 @@
   },
   {
     "id": "post.upvote",
+    "requirements": [
+      {
+        "name": "Publisher 发布与独立读者定位",
+        "required": ["system"],
+        "steps": ["published-post"]
+      },
+      { "name": "游客拒写与状态不变", "required": ["system"], "steps": ["guest-denied"] },
+      {
+        "name": "点赞、重放与独立读回",
+        "required": ["system"],
+        "steps": ["vote", "vote-replay", "vote-readback"]
+      },
+      {
+        "name": "后台排空后无隐式订阅或订阅外发",
+        "required": ["system"],
+        "steps": ["vote-drained-no-subscription"]
+      }
+    ],
     "checks": {
+      "system": { "tests": ["post.upvote.roundtrip"] },
       "e2e": {
         "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
       },

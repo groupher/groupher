@@ -910,14 +910,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
     refute Repo.get_by(Event, operation_ref: publish_operation_ref, event: "mention.notify")
 
-    source_endpoint_id =
-      Repo.get_by!(CMS.Model.Mentions.Endpoint, type: :ticket, article_id: draft.id).id
-
-    assert Repo.get!(
-             CMS.Model.Mentions.Endpoint,
-             source_endpoint_id
-           ).article_id ==
-             draft.id
+    refute Repo.get_by(CMS.Model.Mentions.Endpoint, article_id: draft.id)
+    refute Repo.get_by(CMS.Model.Mentions.Relation, source_article_id: draft.id)
   end
 
   test "public Ticket URLs resolve to a stable User Ticket target", %{

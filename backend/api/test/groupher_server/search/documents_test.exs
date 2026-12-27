@@ -1,3 +1,5 @@
+Code.require_file("../../performance/search_s1/engine.exs", __DIR__)
+
 defmodule GroupherServer.Search.DocumentsTest do
   use ExUnit.Case, async: false
 
@@ -56,6 +58,24 @@ defmodule GroupherServer.Search.DocumentsTest do
              Search.persist_documents([%{a | community_ref: "different"}])
 
     assert [%{title: "mixed case", plain_text: "", scope_ref: 7}] = rows(a)
+  end
+
+  test "S1 同分评论按数值键排序，文章按 UUID 字节序排序", %{article: article, comment: comment} do
+    ids = ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "99999999-9999-4999-8999-999999999999"]
+
+    articles =
+      for id <- ids, do: %{article | article_id: id, resource_ref: id, title: "手册"}
+
+    comments = for id <- ["10", "9"], do: %{comment | resource_ref: id}
+    assert {:ok, _} = Search.persist_documents(articles ++ comments)
+
+    rows = SearchS1.Engine.fetch_index("手册", [article.community_ref], 10)
+    assert Enum.map(rows, &elem(&1, 3)) == Enum.reverse(ids) ++ ["9", "10"]
+    assert [_, _, cursor] = first = SearchS1.Engine.fetch_index("手册", [article.community_ref], 3)
+    assert elem(cursor, 3) == "9"
+    assert [next] = SearchS1.Engine.fetch_index("手册", [article.community_ref], cursor, 3)
+    assert first ++ [next] == rows
+    assert SearchS1.Engine.fetch_index("手册", [article.community_ref], next, 3) == []
   end
 
   test "逐维拒旧和交叉重取，永久删除不随父级恢复", %{comment: c} do

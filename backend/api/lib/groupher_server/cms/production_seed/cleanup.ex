@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.ProductionSeed.Cleanup do
     Comment
   }
 
-  alias CMS.Model.Mentions.{Edge, Endpoint}
+  alias CMS.Model.Mentions.Relation
 
   alias CMS.Outbox.Event
 
@@ -65,16 +65,11 @@ defmodule GroupherServer.CMS.ProductionSeed.Cleanup do
 
       external_mentions =
         Repo.aggregate(
-          from(edge in Edge,
-            join: source in Endpoint,
-            on: source.id == edge.source_endpoint_id,
-            join: target in Endpoint,
-            on: target.id == edge.target_endpoint_id,
+          from(edge in Relation,
             where:
-              ((edge.target_type == :comment and target.comment_id in ^comments) or
-                 (edge.target_type != :comment and target.article_id in ^articles)) and
-                ((source.type == :comment and source.comment_id not in ^comments) or
-                   (source.type != :comment and source.article_id not in ^articles))
+              (edge.target_comment_id in ^comments or edge.target_article_id in ^articles) and
+                ((not is_nil(edge.source_comment_id) and edge.source_comment_id not in ^comments) or
+                   (not is_nil(edge.source_article_id) and edge.source_article_id not in ^articles))
           ),
           :count
         )
@@ -510,9 +505,10 @@ defmodule GroupherServer.CMS.ProductionSeed.Cleanup do
       )
     end
 
-    # Keep the withdrawn Ticket endpoint and facts for incoming references.
     command!(
-      CMS.ArtimentMentions.hide_source(%{type: :ticket, article_id: article.id}),
+      Repo.transact_result(fn ->
+        CMS.Mentions.remove_source_in_transaction({:article, article.id})
+      end),
       "ticket-mentions-withdraw"
     )
   end

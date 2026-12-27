@@ -160,7 +160,7 @@ async function checkMentionsDocCommentJoint(page) {
     verify(await section.isVisible(), 'Return from Post Comment preserves Mentions tab')
     verify(
       requests.every((item) => !JSON.stringify(item.variables).includes('branch')),
-      'All graph, revision and seed requests omit branch identity',
+      'All graph and seed requests omit branch identity',
     )
     verify(
       errors.length === 0,

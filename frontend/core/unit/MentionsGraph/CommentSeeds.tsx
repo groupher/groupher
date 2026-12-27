@@ -1,36 +1,33 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 
+import { MENTIONS_GRAPH_CONTENT_CHANGE } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
-import {
-  mentionsGraphKeys,
-  mentionsGraphQueries,
-  type MentionsGraphFocus,
-} from '~/query/mentionsGraph'
+import { mentionsGraphQueries, type MentionsGraphFocus } from '~/query/mentionsGraph'
+import useAccount from '~/stores/account/hooks'
 
 type Props = {
   community: string
   focus: MentionsGraphFocus
-  revision: string | null
   onSelect: (focus: MentionsGraphFocus) => void
 }
 
-export default function CommentSeeds({ community, focus, revision, onSelect }: Props) {
+export default function CommentSeeds({ community, focus, onSelect }: Props) {
   const { t } = useTrans()
   const client = useQueryClient()
-  const key = useMemo(() => mentionsGraphKeys.articleComments(community, focus), [community, focus])
-  const query = useInfiniteQuery({
-    ...mentionsGraphQueries.articleComments(community, focus),
-    enabled: !!revision,
-  })
-  const matchesRevision =
-    !!revision && query.data?.pages.every((page) => page.revision === revision) === true
-  const comments = matchesRevision ? (query.data?.pages.flatMap((page) => page.comments) ?? []) : []
+  const { accountScope } = useAccount()
+  const options = mentionsGraphQueries.articleComments(accountScope, community, focus)
+  const query = useInfiniteQuery(options)
+  const verified = query.isFetchedAfterMount && !query.isRefetching && !query.isError
+  const comments = verified ? (query.data?.pages.flatMap((page) => page.comments) ?? []) : []
 
   useEffect(() => {
-    if (!revision || !query.data || matchesRevision) return
-    void client.resetQueries({ queryKey: key, exact: true })
-  }, [client, key, matchesRevision, query.data, revision])
+    const refresh = () => {
+      void client.resetQueries({ queryKey: options.queryKey, exact: true })
+    }
+    window.addEventListener(MENTIONS_GRAPH_CONTENT_CHANGE, refresh)
+    return () => window.removeEventListener(MENTIONS_GRAPH_CONTENT_CHANGE, refresh)
+  }, [client, accountScope, community, focus])
 
   if (query.isError) {
     return (
@@ -49,7 +46,7 @@ export default function CommentSeeds({ community, focus, revision, onSelect }: P
     )
   }
 
-  if (query.isPending || !matchesRevision) {
+  if (query.isPending || !verified) {
     return (
       <p role='status' className='text-digest py-3 text-sm'>
         {t('mentions_graph.comments.loading')}

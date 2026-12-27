@@ -2,7 +2,7 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
   @moduledoc """
   Saves the selected published body's current Mentions in its owning Command transaction.
 
-      selected public body -> Parser -> target query -> Persist -> notification Outbox
+      selected public body -> Parser -> target query -> Persist
   """
 
   import Ecto.Query
@@ -11,10 +11,8 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
 
   alias CMS.ArtimentMentions.{
     Config,
-    Effects,
     Parser,
-    Persist,
-    Query
+    Persist
   }
 
   alias CMS.Articles.Query.Mentions, as: ArticleMentions
@@ -33,19 +31,10 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
         operation_ref
       )
       when is_map(source_identity) and is_map(selected_body) and is_binary(operation_ref) do
-    execute(source_identity, selected_body, operation_ref, [])
+    capture(source_identity, selected_body)
   end
 
   def execute(_, _, _), do: {:error, :invalid_mention_capture}
-
-  def execute(source_identity, selected_body, operation_ref, opts) do
-    capture(source_identity, selected_body, operation_ref, opts, :update)
-  end
-
-  @doc "Captures an inserted Post Comment before any other transaction can edit its body."
-  def capture_created_post_comment(source_identity, selected_body, operation_ref) do
-    capture(source_identity, selected_body, operation_ref, [], :create_post_comment)
-  end
 
   defp capture(
          source_identity,
@@ -54,41 +43,24 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
            ast: ast,
            community_id: community_id,
            mentioned_at: mentioned_at
-         } = selected_body,
-         operation_ref,
-         opts,
-         mode
+         } = selected_body
        )
        when is_map(source_identity) and is_binary(revision_identity) and is_list(ast) and
               (is_nil(community_id) or is_integer(community_id)) and
-              is_struct(mentioned_at, DateTime) and is_binary(operation_ref) and
-              is_list(opts) do
+              is_struct(mentioned_at, DateTime) do
     with true <- Repo.in_transaction?(),
-         {:ok, :pass} <- validate_options(opts),
          {:ok, written} <- Parser.mentions(ast) do
-      persist_mentions(source_identity, selected_body, operation_ref, written, mode)
+      persist_mentions(source_identity, selected_body, written)
     else
       false -> {:error, :mention_capture_requires_transaction}
       {:error, _reason} = error -> error
     end
   end
 
-  defp capture(_, _, _, _, _), do: {:error, :invalid_mention_capture}
+  defp capture(_, _), do: {:error, :invalid_mention_capture}
 
-  defp persist_mentions(
-         %{type: :comment, parent: %{type: :post}},
-         _body,
-         _operation_ref,
-         [],
-         :create_post_comment
-       ) do
-    # Target resolution creates the endpoint on its first inbound reference.
-    {:ok, %{edge_count: 0, selection_changed: false, dispatch_result: :no_notifications}}
-  end
-
-  defp persist_mentions(source_identity, selected_body, operation_ref, written, mode) do
+  defp persist_mentions(source_identity, selected_body, written) do
     %{
-      published_revision_identity: revision_identity,
       community_id: community_id,
       mentioned_at: mentioned_at
     } = selected_body
@@ -97,67 +69,13 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
          resolved_mentions <-
            Enum.reject(confirmed, &self_reference?(source_identity, &1)),
          {:ok, source} <- Persist.lock_source(source_identity),
-         previous_users <- Query.previous_user_state(source.id, source_identity),
          mentions <- retain_link_urls(written, resolved_mentions),
          {:ok, saved} <-
            Persist.update_graph(source, %{
              mentions: mentions,
              mentioned_at: mentioned_at
-           }),
-         recipients <- recipients(previous_users, saved.mentions),
-         {:ok, dispatch_result} <-
-           dispatch(
-             saved,
-             revision_identity,
-             community_id,
-             operation_ref,
-             source_identity.type,
-             recipients,
-             mode
-           ) do
-      {:ok, saved |> Map.delete(:mentions) |> Map.put(:dispatch_result, dispatch_result)}
-    end
-  end
-
-  defp validate_options(opts) do
-    if opts == [] do
-      {:ok, :pass}
-    else
-      {:error, :invalid_mention_capture_options}
-    end
-  end
-
-  defp dispatch(
-         saved,
-         revision_identity,
-         community_id,
-         operation_ref,
-         source_type,
-         notification_user_ids,
-         mode
-       ) do
-    recipients = if source_type == :ticket, do: [], else: notification_user_ids
-
-    case {recipients, mode} do
-      {[], _} ->
-        {:ok, :no_notifications}
-
-      {ids, :create_post_comment} ->
-        {:ok,
-         %{
-           source_endpoint_id: saved.source_endpoint_id,
-           published_revision_identity: revision_identity,
-           notify_user_ids: ids
-         }}
-
-      {ids, _} ->
-        Effects.enqueue_notifications(
-          saved.source_endpoint_id,
-          revision_identity,
-          operation_ref,
-          community_id,
-          ids
-        )
+           }) do
+      {:ok, Map.delete(saved, :mentions)}
     end
   end
 
@@ -466,16 +384,5 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
       %{parent_article: article} -> Map.put(mention, :parent_article, article)
       _ -> mention
     end
-  end
-
-  defp recipients(previous, mentions) do
-    user_ids =
-      mentions
-      |> Enum.filter(&(&1.target_type == :user))
-      |> Enum.map(& &1.target_user_id)
-      |> Enum.uniq()
-
-    pending = Enum.filter(previous.pending, &(&1 in user_ids))
-    Enum.uniq((user_ids -- previous.ids) ++ pending)
   end
 end

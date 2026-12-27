@@ -37,7 +37,7 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
          true <-
            is_boolean(contribution?) and
              (not contribution? or Map.has_key?(frozen, "occurred_at")),
-         true <- valid_notice?(notice) do
+         true <- valid_notice?(notice, data) do
       {:ok, projection |> Map.merge(frozen) |> Map.put("record_contribution", contribution?)}
     else
       false -> {:error, :invalid_post_comment_event}
@@ -72,18 +72,14 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
 
   defp frozen_fields(_, _), do: {:error, :invalid_post_comment_event}
 
-  defp valid_notice?(nil), do: true
+  defp valid_notice?(nil, _), do: true
 
-  defp valid_notice?(%{
-         "source_endpoint_id" => source,
-         "published_revision_identity" => revision,
-         "notify_user_ids" => users
-       }) do
-    uuid?(source) and is_binary(revision) and revision != "" and is_list(users) and users != [] and
-      Enum.all?(users, &positive_id?/1)
+  defp valid_notice?(notice, data) do
+    CMS.Mentions.Effects.valid?(notice) and notice["source_type"] == "comment" and
+      notice["source_ref"] == data["comment_id"] and
+      notice["community_id"] == data["community_id"] and
+      notice["binding_id"] == data["binding_id"]
   end
-
-  defp valid_notice?(_notice), do: false
 
   @doc "Lists first-time Post commenters not yet handed over to the Ticket projection."
   def pending_ticket_changes do
@@ -203,13 +199,11 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
   defp enqueue_notice(nil, _community_id, _operation_ref), do: {:ok, :pass}
 
   defp enqueue_notice(notice, community_id, operation_ref) do
-    CMS.ArtimentMentions.Effects.enqueue_notifications(
-      notice["source_endpoint_id"],
-      notice["published_revision_identity"],
-      operation_ref,
-      community_id,
-      notice["notify_user_ids"]
-    )
+    if notice["community_id"] == community_id do
+      CMS.Mentions.Effects.enqueue(notice, operation_ref)
+    else
+      {:error, :invalid_post_comment_event}
+    end
   end
 
   defp update_ticket(false, _id, _actor, _operation_ref), do: {:ok, :pass}

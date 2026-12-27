@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionHistory do
   """
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, Repo, Search}
   alias CMS.Model.{BindingInstance, SearchRevisionHead, SearchRevisionStep}
 
   @max 9_223_372_036_854_775_807
@@ -14,6 +14,81 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionHistory do
 
   @doc "历史读取不使用当前物理行，按输入顺序返回不可复活的原范围凭据。"
   def history_in_transaction(keys), do: read(keys, :closed)
+
+  @doc "按关闭边界分批枚举已授权原实例的文章和评论键。"
+  def scan_closed_in_transaction(
+        %{scope_ref: ref, limit: size, after: cursor},
+        %Search.Ctx{
+          entry: :index,
+          purpose: :index,
+          actor: nil,
+          communities: communities,
+          index_scopes: authorized
+        }
+      )
+      when ref in 1..@max and size in 1..100 and is_list(communities) and is_map(authorized) do
+    with true <- Repo.in_transaction?(),
+         {:ok, expected} <- Map.fetch(authorized, ref),
+         {:ok, scopes} <- load_scopes([ref], :closed),
+         scope = Map.fetch!(scopes, ref),
+         true <- scope.community_ref in communities,
+         true <-
+           expected ==
+             Map.take(scope, [:physical_binding_id, :community_ref, :article_id, :thread]),
+         {:ok, first, after_id} <- scan_position(scope, cursor) do
+      remaining = size - length(first)
+      comments = scan_comments(scope, after_id, remaining)
+      {:ok, first ++ comments}
+    else
+      false -> {:error, :invalid_scope}
+      :error -> {:error, :invalid_scope}
+      error -> error
+    end
+  end
+
+  def scan_closed_in_transaction(_, _), do: {:error, :invalid_scope}
+
+  defp scan_position(scope, nil) do
+    {:ok, [{:article, scope.thread, scope.article_id, scope.scope_ref}], 0}
+  end
+
+  defp scan_position(scope, {:article, thread, id, ref})
+       when scope.thread == thread and scope.article_id == id and scope.scope_ref == ref do
+    {:ok, [], 0}
+  end
+
+  defp scan_position(scope, {:comment, thread, id, ref} = key)
+       when scope.thread == thread and scope.scope_ref == ref do
+    if valid?(key), do: {:ok, [], String.to_integer(id)}, else: {:error, :invalid_key}
+  end
+
+  defp scan_position(_, _), do: {:error, :invalid_key}
+
+  defp scan_comments(_, _, 0), do: []
+
+  defp scan_comments(scope, after_id, size) do
+    comment_id =
+      dynamic(
+        [s],
+        fragment("CASE WHEN ? = 'comment' THEN ?::bigint END", s.target_type, s.target_ref)
+      )
+
+    ids =
+      Repo.all(
+        from(s in SearchRevisionStep,
+          where:
+            s.target_type == :comment and s.article_id == ^scope.article_id and
+              s.thread == ^scope.thread and s.scope_epoch < ^scope.closed_epoch,
+          where: ^dynamic(^comment_id > ^after_id),
+          select: ^comment_id,
+          distinct: true,
+          order_by: ^[asc: comment_id],
+          limit: ^size
+        )
+      )
+
+    Enum.map(ids, &{:comment, scope.thread, Integer.to_string(&1), scope.scope_ref})
+  end
 
   @doc "当前读取禁止用已关闭范围确认在途工作。"
   def current_in_transaction(keys), do: read(keys, :active)
@@ -41,8 +116,8 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionHistory do
   def validate(_), do: {:error, :invalid_batch}
 
   defp read(keys, mode) do
-    with {:ok, _} <- validate(keys),
-         {:ok, scopes} <- load_scopes(keys, mode),
+    with {:ok, refs} <- validate(keys),
+         {:ok, scopes} <- load_scopes(refs, mode),
          {:ok, revisions} <- resources(keys, scopes, mode) do
       results = Enum.map(keys, fn key -> evidence(key, scopes, revisions, mode) end)
 
@@ -70,9 +145,7 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionHistory do
 
   defp valid?(_), do: false
 
-  defp load_scopes(keys, mode) do
-    refs = Enum.map(keys, &elem(&1, 3)) |> Enum.uniq()
-
+  defp load_scopes(refs, mode) do
     scopes =
       from(h in SearchRevisionHead,
         join: i in BindingInstance,
@@ -163,7 +236,7 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionHistory do
       )
     )
 
-    with {:ok, ^scopes} <- load_scopes(keys, :active) do
+    with {:ok, ^scopes} <- load_scopes(refs, :active) do
       children =
         Repo.all(
           from(h in SearchRevisionHead,

@@ -21,7 +21,7 @@ async function checkMentionsGraphRecovery(page) {
     requests.push({ mode, hasCursor })
     if (mode === 'first' && initialAttempts++ === 0) {
       return route.fulfill({
-        json: { errors: [{ message: 'revision changed', extensions: { code: 4553 } }] },
+        json: { errors: [{ message: 'access denied', extensions: { code: 4549 } }] },
       })
     }
     if (mode === 'cursor' && hasCursor) {
@@ -76,6 +76,9 @@ async function checkMentionsGraphRecovery(page) {
   const footer = page.locator('#article-footer')
   await footer.waitFor({ state: 'visible' })
   await footer.getByText('Mentions', { exact: true }).click()
+  const retry = page.getByRole('button', { name: /recheck|retry/i })
+  await retry.waitFor()
+  await retry.click()
   await waitForCount(2)
   const graphStatus = page.getByRole('region', { name: 'Mentions' }).getByRole('status')
   await graphStatus.filter({ hasNotText: /loading/i }).waitFor()
@@ -86,7 +89,7 @@ async function checkMentionsGraphRecovery(page) {
     initialAttempts !== 2 ||
     requests.filter((request) => request.mode === 'first').length !== 2
   ) {
-    throw new Error('First-page revision race was not retried exactly once')
+    throw new Error('First-page denial did not recover on explicit retry')
   }
 
   mode = 'cursor'
@@ -97,6 +100,11 @@ async function checkMentionsGraphRecovery(page) {
   await footer.getByText('Mentions', { exact: true }).click()
   await page.getByRole('button', { name: /more/i }).waitFor()
   await page.getByRole('button', { name: /more/i }).click()
+  await retry.waitFor()
+  if (await page.getByText('Browser target').count()) {
+    throw new Error('Rejected page left old links visible')
+  }
+  await retry.click()
   await waitForCount(3)
   await graphStatus.filter({ hasNotText: /loading/i }).waitFor()
   if (/loading|failed/i.test(await graphStatus.innerText())) {
@@ -114,7 +122,7 @@ async function checkMentionsGraphRecovery(page) {
     status: 'passed',
     postPath,
     requests,
-    injectedRevisionFailures: 1,
+    injectedPermissionFailures: 1,
     injectedStaleCursors: staleCursors,
   }
 }

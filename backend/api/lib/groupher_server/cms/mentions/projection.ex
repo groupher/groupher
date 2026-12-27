@@ -47,23 +47,41 @@ defmodule GroupherServer.CMS.Mentions.Projection do
   def article(_, _, _, _), do: {:error, :invalid_mention_selection}
 
   def comment(
+        %Comment{article_id: article_id, thread: thread, body: %CommentBody{} = body} = comment,
+        %{binding: %ArticleBinding{article_id: article_id, thread: thread}} = scope,
+        operation_ref
+      ) do
+    with {:ok, fields} <- FrontDesk.project(body, [:version, :body_hash, :written_references]) do
+      comment(comment, scope, operation_ref, fields)
+    end
+  end
+
+  def comment(_, _, _), do: {:error, :invalid_mention_selection}
+
+  def comment(
         %Comment{
           id: id,
           article_id: article_id,
           thread: thread,
-          body: %CommentBody{comment_id: id, updated_at: updated_at} = body
+          body: %CommentBody{
+            comment_id: id,
+            updated_at: updated_at,
+            version: version,
+            body_hash: hash,
+            project_selection: :full
+          }
         },
         %{
           binding: %ArticleBinding{article_id: article_id, thread: thread} = binding,
           instance_id: instance
         },
-        operation_ref
+        operation_ref,
+        %{version: version, body_hash: hash, written_references: written}
       )
       when thread in [:post, :blog, :changelog, :doc] and is_integer(id) and id > 0 and
              is_binary(article_id) and is_struct(updated_at, DateTime) do
-    with {:ok, %{version: version, body_hash: hash, written_references: written}} <-
-           FrontDesk.project(body, [:version, :body_hash, :written_references]),
-         true <- is_integer(version) and version > 0 and is_binary(hash) and hash != "" do
+    if is_integer(version) and version > 0 and is_binary(hash) and hash != "" and
+         is_list(written) do
       selection = %{
         source: %{type: :comment, comment_id: id, parent: %{type: thread, article_id: article_id}},
         selection_key: {:comment, id, scope(binding, instance), version},
@@ -73,12 +91,11 @@ defmodule GroupherServer.CMS.Mentions.Projection do
 
       attach_context(written, selection, binding, operation_ref)
     else
-      false -> {:error, :invalid_mention_selection}
-      {:error, _} = error -> error
+      {:error, :invalid_mention_selection}
     end
   end
 
-  def comment(_, _, _), do: {:error, :invalid_mention_selection}
+  def comment(_, _, _, _), do: {:error, :invalid_mention_selection}
 
   defp scope(binding, instance) do
     %{binding_id: binding.id, community_id: binding.community_id, instance_id: instance}

@@ -24,9 +24,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
 
   alias Accounts.Model.{CollectFolder, CollectFolderEntry}
 
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
-  alias CMS.Model.Mentions.Endpoint
-  alias CMS.Model.Mentions.Edge
+  alias CMS.Model.Mentions.Relation
   alias Activity.Model.PostLog
   alias CMS.Tickets.Model.Source
 
@@ -85,7 +83,7 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
     refute CMS.Articles.Trash.trashed_article?(post)
   end
 
-  test "trashing and restoring a Comment parent advances the global Mentions revision" do
+  test "评论父级软删与恢复按权限隐藏和恢复来边" do
     {community, post, _attrs, user} = mock_article(:post)
 
     assert {:ok, comment} =
@@ -101,47 +99,32 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
     reset_publish_throttle(user)
     {_, source, _, _} = mock_article(:blog, community, user)
 
-    assert {:ok, %{edge_count: 1}} =
-             Repo.transact(fn ->
-               CMS.ArtimentMentions.Capture.execute(
-                 %{type: :blog, article_id: source.id},
-                 %{
-                   ast: [
-                     %{
-                       "type" => "mention",
-                       "key" => "comment:#{comment.id}",
-                       "value" => "comment",
-                       "children" => [%{"text" => "comment"}]
-                     }
-                   ],
-                   community_id: community.id,
-                   published_revision_identity: Ecto.UUID.generate(),
-                   mentioned_at: DateTime.utc_now(:second)
-                 },
-                 Ecto.UUID.generate()
-               )
-             end)
+    body =
+      Jason.encode!([
+        %{
+          "type" => "p",
+          "children" => [
+            %{
+              "type" => "mention",
+              "key" => "comment:#{comment.id}",
+              "children" => [%{"text" => "comment"}]
+            }
+          ]
+        }
+      ])
 
-    parent_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: post.id)
-    comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    assert Repo.get_by!(Edge, target_endpoint_id: comment_endpoint.id)
-
-    {:ok, before_trash} = Revision.current()
+    assert {:ok, _} = save_and_publish_mentioner(source, community, user, body)
+    edge = Repo.get_by!(Relation, target_comment_id: comment.id)
+    assert edge.target_parent_id == post.id
     assert {:ok, trash_item} = CMS.Articles.trash(post, user)
-    {:ok, after_trash} = Revision.current()
-    assert after_trash > before_trash
-
-    assert Repo.get!(Endpoint, comment_endpoint.id).parent_endpoint_id ==
-             parent_endpoint.id
-
+    assert {:error, _} = CMS.Mentions.mentioned_by(community.slug, {:comment, comment.id})
+    assert Repo.get!(Relation, edge.id).target_parent_id == post.id
     assert {:ok, _restored} = CMS.Articles.restore_trashed(trash_item.hash_id, user)
-    {:ok, after_restore} = Revision.current()
-    assert after_restore > after_trash
 
-    assert Repo.get!(Endpoint, comment_endpoint.id).parent_endpoint_id ==
-             parent_endpoint.id
+    assert {:ok, %{entries: [visible]}} =
+             CMS.Mentions.mentioned_by(community.slug, {:comment, comment.id})
 
-    assert Repo.get!(Endpoint, parent_endpoint.id).article_id == post.id
+    assert visible.id == edge.id
   end
 
   test "restore receipt replays after the Trash membership is gone" do
@@ -531,17 +514,14 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
                Ecto.UUID.generate()
              )
 
-    comment_endpoint = Repo.get_by!(Endpoint, type: :comment, comment_id: comment.id)
-    edge = Repo.get_by!(Edge, source_endpoint_id: comment_endpoint.id)
-    assert edge.target_endpoint_id
-
+    edge = Repo.get_by!(Relation, source_comment_id: comment.id)
+    assert edge.target_article_id == target.id
     assert {:ok, item} = CMS.Articles.trash(post, user)
     assert {:ok, %{done: true}} = CMS.Articles.permanently_delete_trashed(item.hash_id, user)
 
     refute Repo.get(Comment, comment.id)
-    assert is_nil(Repo.get!(Endpoint, comment_endpoint.id).deleted_at)
-    refute Repo.get(Edge, edge.id)
-    assert Repo.aggregate(Edge, :count) == 0
+    refute Repo.get(Relation, edge.id)
+    assert not Repo.exists?(from(r in Relation, where: r.source_comment_id == ^comment.id))
   end
 
   test "incoming Mention edge survives Trash and restore but clears on permanent deletion" do
@@ -569,19 +549,20 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
     assert {:ok, %{article_id: mentioner_article_id}} =
              save_and_publish_mentioner(mentioner, community, user, body)
 
-    source_endpoint =
-      Repo.get_by!(Endpoint, type: :blog, article_id: mentioner_article_id)
-
-    target_endpoint = Repo.get_by!(Endpoint, type: :post, article_id: target.id)
-
     edge =
-      Repo.get_by!(Edge,
-        source_endpoint_id: source_endpoint.id,
-        target_endpoint_id: target_endpoint.id
+      Repo.get_by!(Relation,
+        source_article_id: mentioner_article_id,
+        target_article_id: target.id
       )
 
     assert {:ok, item} = CMS.Articles.trash(target, user)
-    assert Repo.get!(Edge, edge.id).target_endpoint_id == target_endpoint.id
+    assert Repo.get!(Relation, edge.id).target_article_id == target.id
+
+    assert {:ok, %{entries: []}} =
+             CMS.Mentions.mentions(community.slug, {:article, mentioner_article_id})
+
+    assert {:ok, _} = CMS.Articles.restore_trashed(item.hash_id, user)
+    assert Repo.get!(Relation, edge.id).target_article_id == target.id
 
     edited_body = String.replace(body, "target mention", "target again")
 
@@ -589,13 +570,14 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
              save_and_publish_mentioner(mentioner, community, user, edited_body)
 
     projected_edge =
-      Repo.get_by!(Edge,
-        source_endpoint_id: source_endpoint.id,
-        target_endpoint_id: target_endpoint.id
+      Repo.get_by!(Relation,
+        source_article_id: mentioner_article_id,
+        target_article_id: target.id
       )
 
     assert projected_edge.id == edge.id
-    assert projected_edge.mentioned_at == edge.mentioned_at
+    assert projected_edge.first_seen_at == edge.first_seen_at
+    assert {:ok, item} = CMS.Articles.trash(target, user)
 
     assert {:ok, %{entries: [_listed]}} =
              CMS.Articles.list_trashed(
@@ -606,13 +588,12 @@ defmodule GroupherServer.Test.CMS.Articles.Trash do
              )
 
     assert {:ok, _} = CMS.Articles.restore_trashed(item.hash_id, user)
-    assert Repo.get!(Edge, projected_edge.id).target_endpoint_id == target_endpoint.id
+    assert Repo.get!(Relation, projected_edge.id).target_article_id == target.id
 
     assert {:ok, item} = CMS.Articles.trash(target, user)
     assert {:ok, %{done: true}} = CMS.Articles.permanently_delete_trashed(item.hash_id, user)
 
-    assert Repo.get!(Endpoint, target_endpoint.id).deleted_at
-    refute Repo.get(Edge, projected_edge.id)
+    refute Repo.get(Relation, projected_edge.id)
   end
 
   test "scheduler permanently deletes due actions and records a system audit" do

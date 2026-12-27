@@ -1,3 +1,5 @@
+Code.require_file("../../../performance/search_s1/engine.exs", __DIR__)
+
 defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   @moduledoc "隔离来源事务对照。命令接线由夹具显式执行。"
   use ExUnit.Case, async: false
@@ -20,8 +22,15 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
 
   alias Search.Model.{Document, IndexState}
 
-  setup do
+  setup tags do
     :ok = Sandbox.checkout(Repo)
+
+    if tags[:rebuild_fixture] do
+      # 全库维护用例在自己的 Sandbox 快照内从空索引及来源实例开始。
+      Repo.delete_all(Document)
+      Repo.delete_all(BindingInstance)
+    end
+
     :ok
   end
 
@@ -148,7 +157,9 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   test "跨社区批次不等待无关范围写锁，仍与实际范围的写锁互斥" do
     [first, second] =
       Sandbox.unboxed_run(Repo, fn ->
-        {:ok, fixtures} = Repo.transact_result(fn -> {:ok, [start(), start()]} end)
+        {:ok, fixtures} =
+          Repo.transact_result(fn -> {:ok, [isolated_start(), isolated_start()]} end)
+
         fixtures
       end)
 
@@ -263,6 +274,296 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
     refute Repo.exists?(from(d in Document, where: d.article_id == ^id))
     refute Repo.exists?(from(h in SearchRevisionHead, where: h.article_id == ^id))
     assert Repo.get!(IndexState, "artiments").rebuild_id == state.rebuild_id
+  end
+
+  @tag :rebuild_fixture
+  test "后续批次缺证原子回滚，补证后无来源 advisory lock 地重建" do
+    assert {:ok, {first, second, row}} =
+             Repo.transact_result(fn ->
+               first = start()
+               second = start()
+               comment = create_comment(first)
+
+               [_, _, row] =
+                 index([article_key(first), key(comment, first.binding), article_key(second)])
+
+               {:ok, {first, second, row}}
+             end)
+
+    before = active_snapshot([first, second])
+    previous = Repo.get!(IndexState, "artiments").rebuild_id
+    id = second.article.id
+
+    evidence =
+      from(s in SearchRevisionStep, where: s.target_type == :article and s.target_ref == ^id)
+
+    assert {1, _} = Repo.update_all(evidence, set: [snapshot_id: Ecto.UUID.generate()])
+    assert {:error, :source_mismatch} = Search.Rebuild.run(1)
+    assert Repo.get!(IndexState, "artiments").rebuild_id == previous
+    assert active_snapshot([first, second]) == before
+    assert {1, _} = Repo.update_all(evidence, set: [snapshot_id: row.snapshot_id])
+
+    previous_attribution = System.get_env("SCENARIO_SQL_ATTRIBUTION")
+    System.put_env("SCENARIO_SQL_ATTRIBUTION", "1")
+
+    {{:ok, %{active_count: 3, rebuild_id: next}}, capture} =
+      try do
+        SqlCapture.capture(first.article.id, "rebuild from scratch", fn ->
+          Search.Rebuild.run(1)
+        end)
+      after
+        case previous_attribution do
+          nil -> System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+          value -> System.put_env("SCENARIO_SQL_ATTRIBUTION", value)
+        end
+      end
+
+    counts = SqlCapture.counts(capture.queries)
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "重建两实例")
+
+    assert Enum.any?(
+             capture.queries,
+             &String.contains?(&1.normalizedSql, "FOR UPDATE SKIP LOCKED")
+           )
+
+    refute Enum.any?(capture.queries, &String.contains?(&1.normalizedSql, "advisory_xact_lock"))
+    refute next == previous
+    assert active_snapshot([first, second]) == before
+  end
+
+  test "索引维护与增量写入互斥，冲突立即让出来源锁" do
+    parent = self()
+
+    assert {:ok, rows} =
+             Repo.transact_result(fn ->
+               RevisionProjection.current_in_transaction([article_key(start())])
+             end)
+
+    for {lock, action} <- [
+          {"FOR SHARE", fn -> Search.Rebuild.run() end},
+          {"FOR UPDATE", fn -> Search.persist_documents(rows) end}
+        ] do
+      owner =
+        Task.async(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            Repo.transact_result(fn ->
+              query = from(s in IndexState, where: s.index_name == "artiments")
+
+              query =
+                if lock == "FOR SHARE",
+                  do: lock(query, "FOR SHARE"),
+                  else: lock(query, "FOR UPDATE")
+
+              Repo.one!(query)
+              send(parent, {:index_locked, self()})
+              assert_receive :release, 5_000
+              {:ok, :released}
+            end)
+          end)
+        end)
+
+      pid = owner.pid
+      assert_receive {:index_locked, ^pid}, 5_000
+      assert {:error, :index_unavailable} = action.()
+      send(pid, :release)
+      assert {:ok, :released} = Task.await(owner)
+    end
+  end
+
+  @tag :rebuild_fixture
+  test "停机重建前后直接使用 S1 排名查询，撤回、重发和评论终局按完整键验证" do
+    assert {:ok, :done} =
+             Repo.transact_result(fn ->
+               fixture = start()
+               %{article: article, community: community, actor: actor, binding: binding} = fixture
+               comment = create_comment(fixture)
+               [article_key, comment_key] = keys(article, comment, binding)
+               keys = [article_key, comment_key]
+
+               publish_for_rebuild(fixture, "Docker 安装教程")
+               assert_rebuild(fixture, keys, 2, 1, "docker 安装教程", [comment_key])
+
+               publish_for_rebuild(fixture, "Kubernetes 安装教程")
+               assert_rebuild(fixture, keys, 3, 1, "kubernetes 安装教程", [comment_key])
+
+               assert {:ok, item} = CMS.Articles.trash(article, actor)
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(Ecto.UUID.generate(), [
+                          source(article, :withdraw)
+                        ])
+
+               assert_rebuild(fixture, keys, 4, 1, nil, [])
+
+               assert {:ok, _} = CMS.Articles.restore_trashed(item.hash_id, actor)
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(Ecto.UUID.generate(), [
+                          source(article, :restore)
+                        ])
+
+               assert_rebuild(fixture, keys, 5, 1, "kubernetes 安装教程", [comment_key])
+
+               assert {:ok, old_rows} = RevisionProjection.current_in_transaction(keys)
+               command = Ecto.UUID.generate()
+
+               assert {:ok, _} =
+                        CMS.Comments.delete_comment_result(
+                          comment,
+                          actor,
+                          command,
+                          community.slug
+                        )
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(operation(command), [
+                          resource(article, comment, :delete)
+                        ])
+
+               assert_rebuild(fixture, keys, 5, 2, "kubernetes 安装教程", [])
+
+               assert {:error, :stale_revision} =
+                        RevisionProjection.persist_current_in_transaction(keys, old_rows)
+
+               assert %{state: :deleted, plain_text: nil} =
+                        Repo.get_by!(Document, scope_ref: binding.id, type: :comment)
+
+               lifecycle = Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: article.id)
+               operation = Ecto.UUID.generate()
+
+               assert {:ok, _} =
+                        CMS.Articles.Lifecycle.transition(article, :destroy, lifecycle.version)
+
+               assert {:ok, :retained} =
+                        CMS.Articles.RetainedHistory.remove_workspace(
+                          article,
+                          community.id,
+                          operation
+                        )
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(operation, [
+                          scope(article, binding, :close),
+                          source(article, :destroy)
+                        ])
+
+               assert {:ok, _} = RevisionProjection.persist_closed_in_transaction(keys)
+               words = for word <- ["docker", "kubernetes", "安装教程", "真实来源"], do: {word, []}
+               assert_s1_hits(community.ref, words)
+               assert_rebuilt_keys(fixture, [])
+               assert_s1_hits(community.ref, words)
+
+               assert {:error, :scope_mismatch} =
+                        RevisionProjection.persist_current_in_transaction(keys, old_rows)
+
+               {:ok, :done}
+             end)
+  end
+
+  @tag :rebuild_fixture
+  test "双绑定、解绑与平台审核按原实例保留终局，只恢复仍有资格的评论" do
+    assert {:ok, :done} =
+             Repo.transact_result(fn ->
+               fixture = start()
+               %{article: article, community: community, actor: actor, binding: binding} = fixture
+               {:ok, other} = mock_community(actor)
+
+               for site <- [community, other] do
+                 assert {:ok, _} =
+                          GroupherServer.Test.PassportFixture.grant_community(actor, site.slug, %{
+                            "article.mirror" => true,
+                            "article.unmirror" => true
+                          })
+               end
+
+               assert {:ok, _} =
+                        CMS.mirror_article(
+                          other,
+                          article.id,
+                          [],
+                          actor,
+                          community,
+                          Ecto.UUID.generate()
+                        )
+
+               mirror = instance(article, other)
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(mirror.open_operation_ref, [
+                          scope(article, mirror, :open)
+                        ])
+
+               comment = create_comment(fixture)
+               [article_key, comment_key] = home = keys(article, comment, binding)
+               mirrored = keys(article, comment, mirror)
+               old = index(home ++ mirrored)
+               assert_rebuilt_keys(fixture, home ++ mirrored)
+
+               assert {:ok, _} =
+                        CMS.unmirror_article(other, article.id, actor, Ecto.UUID.generate())
+
+               closed = Repo.get!(BindingInstance, mirror.id)
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(closed.close_operation_ref, [
+                          scope(article, mirror, :close)
+                        ])
+
+               assert {:ok, _} = RevisionProjection.persist_closed_in_transaction(mirrored)
+               assert_rebuilt_keys(fixture, home)
+
+               assert {:error, :scope_mismatch} =
+                        RevisionProjection.persist_current_in_transaction(home ++ mirrored, old)
+
+               lifecycle = Repo.get_by!(CMS.Model.CommentLifecycle, comment_id: comment.id)
+               apply = Ecto.UUID.generate()
+
+               assert {:ok, block} =
+                        CMS.Comments.Lifecycle.apply_review_block(lifecycle, %{
+                          operation_ref: apply,
+                          scope_key: "platform",
+                          type: :manual_hold,
+                          source_ref: Ecto.UUID.generate(),
+                          source: :human,
+                          applied_at: DateTime.utc_now(:second)
+                        })
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(apply, [
+                          resource(article, comment, :review)
+                        ])
+
+               index(home)
+               assert_rebuilt_keys(fixture, [article_key])
+
+               release = Ecto.UUID.generate()
+
+               assert {:ok, :pass} =
+                        CMS.Comments.Lifecycle.end_review_blocks(
+                          lifecycle,
+                          "platform",
+                          [block.id],
+                          release,
+                          "resolved"
+                        )
+
+               assert {:ok, _} =
+                        Revisions.record_in_transaction(release, [
+                          resource(article, comment, :review)
+                        ])
+
+               index(home)
+               assert_rebuilt_keys(fixture, [article_key, comment_key])
+
+               assert Repo.aggregate(
+                        from(d in Document,
+                          where: d.scope_ref == ^mirror.id and d.state == :deleted
+                        ),
+                        :count
+                      ) == 2
+
+               {:ok, :done}
+             end)
   end
 
   test "创建发布只保存最终选版，重放幂等，遗漏或冲突导致原事务回滚" do
@@ -481,6 +782,59 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
 
                later = create_comment(updated)
 
+               ctx = closed_context(first)
+
+               [article_key, old_comment] = initial
+               page = %{scope_ref: first.id, after: nil, limit: 1}
+
+               assert {:ok, [^article_key]} =
+                        RevisionHistory.scan_closed_in_transaction(page, ctx)
+
+               assert {:ok, [^old_comment]} =
+                        RevisionHistory.scan_closed_in_transaction(
+                          %{page | after: article_key},
+                          ctx
+                        )
+
+               assert {:ok, []} =
+                        RevisionHistory.scan_closed_in_transaction(
+                          %{page | after: old_comment},
+                          ctx
+                        )
+
+               assert {:error, :invalid_scope} =
+                        RevisionHistory.scan_closed_in_transaction(page, %{
+                          ctx
+                          | communities: [other.ref]
+                        })
+
+               assert {:error, :invalid_scope} =
+                        RevisionHistory.scan_closed_in_transaction(page, %{ctx | actor: actor})
+
+               assert {:error, :invalid_scope} =
+                        RevisionHistory.scan_closed_in_transaction(page, %{ctx | entry: :list})
+
+               assert {:error, :invalid_scope} =
+                        RevisionHistory.scan_closed_in_transaction(page, %{
+                          ctx
+                          | index_scopes: %{}
+                        })
+
+               wrong =
+                 put_in(
+                   ctx.index_scopes[first.id].physical_binding_id,
+                   first.physical_binding_id + 1
+                 )
+
+               assert {:error, :invalid_scope} =
+                        RevisionHistory.scan_closed_in_transaction(page, wrong)
+
+               assert {:error, :invalid_key} =
+                        RevisionHistory.scan_closed_in_transaction(
+                          %{page | after: key(later, middle)},
+                          ctx
+                        )
+
                assert {:error, :missing_history} =
                         RevisionHistory.history_in_transaction([key(later, first)])
 
@@ -527,6 +881,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
              end)
   end
 
+  @tag :rebuild_fixture
   test "终局批量历史在清理后仍按原键读取，查询数有界" do
     assert {:ok, :done} =
              Repo.transact_result(fn ->
@@ -621,7 +976,45 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
                assert {:error, :invalid_batch} =
                         RevisionHistory.history_in_transaction([hd(keys) | keys])
 
-               assert {:ok, _} = RevisionProjection.persist_closed_in_transaction(keys)
+               page = %{scope_ref: binding.id, after: nil, limit: 100}
+
+               ctx = closed_context(binding)
+
+               {{:ok, first_page}, capture} =
+                 SqlCapture.capture(article.id, "closed scan", fn ->
+                   RevisionHistory.scan_closed_in_transaction(page, ctx)
+                 end)
+
+               counts = SqlCapture.counts(capture.queries)
+               assert counts["sql-count"] == 2
+               IO.inspect({counts["sql-count"], counts["query-us"]}, label: "历史枚举")
+               assert first_page == [article_key(fixture) | Enum.take(keys, 99)]
+
+               assert {:ok, [last]} =
+                        RevisionHistory.scan_closed_in_transaction(
+                          %{page | after: List.last(first_page)},
+                          ctx
+                        )
+
+               assert last == List.last(keys)
+
+               assert {:ok, []} =
+                        RevisionHistory.scan_closed_in_transaction(%{page | after: last}, ctx)
+
+               output =
+                 ExUnit.CaptureIO.capture_io(fn ->
+                   Mix.Tasks.Search.Rebuild.run(["--offline"])
+                 end)
+
+               assert output =~ "active_count=0"
+               assert SearchS1.Engine.fetch_index("真实来源", [community.ref], 10) == []
+
+               assert Repo.aggregate(
+                        from(d in Document,
+                          where: d.scope_ref == ^binding.id and d.state == :deleted
+                        ),
+                        :count
+                      ) == 101
 
                {:ok, :done}
              end)
@@ -632,14 +1025,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
       Sandbox.unboxed_run(Repo, fn ->
         {:ok, result} =
           Repo.transact_result(fn ->
-            slug = "scope-" <> String.slice(Ecto.UUID.generate(), 0, 12)
-            login = "user" <> String.replace(slug, "-", "")
-
-            {:ok, actor} =
-              db_insert(:user, login: login, nickname: login, email: login <> "@example.org")
-
-            {:ok, community} = mock_community(actor, %{slug: slug, title: slug, aka: slug})
-            fixture = register(mock_article(:post, community, actor))
+            fixture = isolated_start()
             {:ok, {fixture, [create_comment(fixture), create_comment(fixture)]}}
           end)
 
@@ -791,6 +1177,143 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
   end
 
   defp start, do: register(mock_article(:post))
+
+  defp isolated_start do
+    slug = "scope-" <> String.slice(Ecto.UUID.generate(), 0, 12)
+    login = "user" <> String.replace(slug, "-", "")
+
+    {:ok, actor} = db_insert(:user, login: login, nickname: login, email: login <> "@example.org")
+    {:ok, community} = mock_community(actor, %{slug: slug, title: slug, aka: slug})
+    register(mock_article(:post, community, actor))
+  end
+
+  defp closed_context(instance) do
+    scope = Map.take(instance, [:article_id, :community_ref, :physical_binding_id])
+
+    %Search.Ctx{
+      registry: %{},
+      entry: :index,
+      purpose: :index,
+      actor: nil,
+      communities: [instance.community_ref],
+      index_scopes: %{instance.id => Map.put(scope, :thread, :post)}
+    }
+  end
+
+  defp index(keys) do
+    assert {:ok, rows} = RevisionProjection.current_in_transaction(keys)
+    assert {:ok, _} = RevisionProjection.persist_current_in_transaction(keys, rows)
+    rows
+  end
+
+  defp active_snapshot(fixtures) do
+    ids = Enum.map(fixtures, & &1.article.id)
+
+    from(d in Document,
+      where: d.article_id in ^ids and d.state == :active,
+      order_by: ^Document.key_fields()
+    )
+    |> Repo.all()
+    |> Enum.map(&Map.drop(Map.from_struct(&1), [:__meta__, :inserted_at, :updated_at]))
+  end
+
+  defp assert_rebuilt_keys(fixture, expected) do
+    snapshot = active_snapshot([fixture])
+    keys = Enum.map(snapshot, &{&1.type, &1.thread, &1.resource_ref, &1.scope_ref})
+    assert Enum.sort(keys) == Enum.sort(expected)
+    assert {:ok, %{active_count: count}} = Search.Rebuild.run(2)
+    assert count == length(expected)
+    assert active_snapshot([fixture]) == snapshot
+  end
+
+  defp publish_for_rebuild(%{article: article, actor: actor, community: community}, title) do
+    copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+    public = Repo.get!(ArticlePublic, article.id)
+    attrs = %{title: title, body_bag: mock_body_bag(mock_comment("部署说明").json)}
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               community,
+               copy.id,
+               attrs,
+               copy.revision,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
+               :last_publish_time,
+               actor,
+               minutes: -CMS.Gate.RateLimit.Publish.Config.publish_throttle().interval_minutes
+             )
+
+    command = Ecto.UUID.generate()
+    source = %{working_copy_id: saved.id, revision: saved.revision}
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               article,
+               community,
+               source,
+               public.snapshot_id,
+               actor,
+               command
+             )
+
+    assert {:ok, _} =
+             Revisions.record_in_transaction(operation(command), [source(article, :publish)])
+  end
+
+  defp assert_rebuild(fixture, [article_key, _] = keys, parent, reply, title, comments) do
+    index(keys)
+    article_hits = if title, do: [article_key], else: []
+    expected = article_hits ++ comments
+    incremental = active_snapshot([fixture])
+    assert Enum.map(incremental, &{&1.type, &1.thread, &1.resource_ref, &1.scope_ref}) == expected
+
+    for row <- incremental do
+      assert row.community_ref == fixture.community.ref
+      assert row.binding_revision == 1
+      assert row.article_revision == parent
+
+      case row.type do
+        :article ->
+          assert row.resource_revision == parent
+          assert row.title == title and row.plain_text == "部署说明"
+
+        :comment ->
+          assert row.resource_revision == reply
+          assert row.plain_text == "真实来源"
+      end
+    end
+
+    words = [
+      {"docker", if(title == "docker 安装教程", do: article_hits, else: [])},
+      {"kubernetes", if(title == "kubernetes 安装教程", do: article_hits, else: [])},
+      {"安装教程", article_hits},
+      {"真实来源", comments}
+    ]
+
+    assert_s1_hits(fixture.community.ref, words)
+    previous = Repo.get!(IndexState, "artiments").rebuild_id
+    assert {:ok, %{active_count: count, rebuild_id: next}} = Search.Rebuild.run(1)
+    assert count == length(expected)
+    refute next == previous
+    assert active_snapshot([fixture]) == incremental
+    assert_s1_hits(fixture.community.ref, words)
+  end
+
+  defp assert_s1_hits(community, words) do
+    for {word, expected} <- words do
+      hits = SearchS1.Engine.fetch_index(word, [community], 10)
+
+      assert Enum.map(hits, fn {_, type, thread, resource, scope, _} ->
+               {type, thread, resource, scope}
+             end) == expected
+    end
+  end
 
   defp register({community, article, _, actor}) do
     created = Repo.get_by!(CMS.Model.ArticleEvent, article_id: article.id, type: :create)

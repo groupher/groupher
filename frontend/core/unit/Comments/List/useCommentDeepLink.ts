@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
+import { viewerQueryKeys } from '~/query/key'
 import type { TComment } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 
 import { useCommentFeed } from '../pagination/context'
 import S from '../schema'
@@ -22,6 +24,7 @@ const containsComment = (entries: readonly TComment[], target: string): boolean 
 /** Fetches a linked Comment even when pagination has not loaded its page. */
 export default function useCommentDeepLink(entries: readonly TComment[]): TComment | null {
   const { collection } = useCommentFeed()
+  const { accountScope } = useAccount()
   const [target, setTarget] = useState(targetFromHash)
   const article = collection.article
   const inPage = target ? containsComment(entries, target) : false
@@ -34,22 +37,35 @@ export default function useCommentDeepLink(entries: readonly TComment[]): TComme
 
   const targetQuery = useQuery({
     queryKey: [
-      'comment-deep-link-shared-v1',
+      ...viewerQueryKeys.all,
+      accountScope,
+      'comment-deep-link',
       article.community,
       article.thread,
       article.innerId,
       target,
     ],
     enabled: Boolean(target && article.innerId && !inPage),
-    queryFn: async () => {
-      const result = await browserGraphQLRequest(S.oneComment, {
-        comment: { article, innerId: target! },
-      })
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      const result = await browserGraphQLRequest(
+        S.oneComment,
+        {
+          comment: { article, innerId: target! },
+        },
+        { signal },
+      )
       return (result.oneComment ?? null) as TComment | null
     },
   })
 
-  const loaded = targetQuery.data
+  const loaded =
+    targetQuery.isFetchedAfterMount && !targetQuery.isFetching && !targetQuery.isError
+      ? targetQuery.data
+      : null
   const overlay = loaded && target && !inPage ? loaded : null
 
   useEffect(() => {
