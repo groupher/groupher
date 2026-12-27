@@ -48,6 +48,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   def refresh_source_visibility(community, link, _actor, :source_publication, operation_ref) do
     with {:ok, state, _article, binding} <- lock_state(community, link.ticket_id),
          {:ok, state} <- Lifecycle.increment_version(state),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(state.article_id, operation_ref),
          {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
       {:ok, :pass}
     end
@@ -67,6 +68,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              CMS.Tickets.Const.cause_value(cause),
              operation_ref
            ),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(state.article_id, operation_ref),
          {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
       {:ok, :pass}
     end
@@ -149,6 +151,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              :ticket_source_visibility,
              command_id
            ),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(ticket_id, command_id),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(community, state, binding, command_id) do
       {:ok, lifecycle}
@@ -187,6 +190,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                source_id: Source.target_id(link)
              }
            ),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(state.article_id, command_id),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(
              community,
@@ -607,7 +611,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              context.operation_ref
            ),
          {:ok, _notification} <-
-           Notifications.enqueue_activity(community, state, activity, context.operation_ref),
+           Notifications.enqueue_activity(
+             community,
+             state,
+             activity,
+             context.actor,
+             context.operation_ref
+           ),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(
              community,
@@ -816,8 +826,19 @@ defmodule GroupherServer.CMS.Tickets.Persist do
            insert_update(ticket_id, body, visibility, supersedes_id, context.actor),
          {:ok, _activity} <- insert_update_activity(article, update, context),
          {:ok, state} <- Lifecycle.increment_version(state),
+         {:ok, _} <-
+           if(supersedes_id,
+             do: CMS.Tickets.NoticeFact.recheck(ticket_id, context.operation_ref),
+             else: {:ok, :pass}
+           ),
          {:ok, _notification} <-
-           Notifications.enqueue_update(community, state, update, context.operation_ref),
+           Notifications.enqueue_update(
+             community,
+             state,
+             update,
+             context.actor,
+             context.operation_ref
+           ),
          {:ok, _cache} <-
            (if visibility == :public do
               invalidate_user_ticket_cache(
@@ -994,10 +1015,11 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                 community,
                 updated_state,
                 activity,
+                context.actor,
                 context.operation_ref
               )
             else
-              {:ok, :pass}
+              CMS.Tickets.NoticeFact.recheck(state.article_id, context.operation_ref)
             end),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(
@@ -1980,7 +2002,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   end
 
   defp enqueue_status_event(community, state, %TicketLog{} = activity, context) do
-    Notifications.enqueue_activity(community, state, activity, context.operation_ref)
+    Notifications.enqueue_activity(
+      community,
+      state,
+      activity,
+      context.actor,
+      context.operation_ref
+    )
   end
 
   defp enqueue_status_event(_community, _state, :pass, _context), do: {:ok, :pass}

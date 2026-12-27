@@ -156,7 +156,9 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   @doc "评论的公开资格改变时，同事务更新被直接回复的评论和该评论自身的绑定。"
   def comment_visibility_changed(comment, previous_state, operation_ref) do
     # 先处理可能需要锁 Ticket 的发布变更，再与普通互动一样追加待办。
-    with {:ok, :pass} <- refresh_comment_source(comment, previous_state, operation_ref) do
+    with {:ok, :pass} <- refresh_comment_source(comment, previous_state, operation_ref),
+         {:ok, _} <-
+           CMS.Tickets.NoticeFact.participant_changed(comment, previous_state, operation_ref) do
       reply_changed(comment, operation_ref)
     end
   end
