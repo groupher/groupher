@@ -216,13 +216,20 @@ defmodule GroupherServer.PublicCache.Workflow do
        ) do
     dead? = attempt >= max_attempts
 
+    delay =
+      if dead? and not Map.has_key?(invalidation.payload, "zone") do
+        0
+      else
+        retry_after_seconds
+      end
+
     case mark_failed(
            invalidation.id,
            lock_ref,
            invalidation.type,
            reason,
            dead?,
-           retry_after_seconds
+           delay
          ) do
       {:ok, _} when dead? -> retry_or_complete(error, true)
       {:ok, _} -> {:ok, {:snooze, retry_after_seconds}}

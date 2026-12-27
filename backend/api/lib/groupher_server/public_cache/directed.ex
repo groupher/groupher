@@ -7,7 +7,7 @@ defmodule GroupherServer.PublicCache.Directed do
 
   import Ecto.Query
 
-  alias GroupherServer.{Jobs, PublicCache, Repo}
+  alias GroupherServer.{CMS, FrontDesk, Jobs, PublicCache, Repo}
   alias PublicCache.{Cloudflare, DeliveryConfig, Model.Invalidation, Persist, Scope}
 
   @limit 25
@@ -31,6 +31,57 @@ defmodule GroupherServer.PublicCache.Directed do
       _ -> {:error, :handoff_unverified}
     end
   end
+
+  @doc """
+  在管理事务内仅核对原失效行、冻结范围和失败代次，返回脱敏状态。
+
+  ## Examples
+
+      recovery_state(invalidation_id, principal)
+  """
+  def recovery_state(id, principal) do
+    with {:ok, _} <- CMS.authorize_directed_management(:public_cache, :inspect, principal),
+         {:ok, ^id} <- Ecto.UUID.cast(id),
+         %Invalidation{
+           type: :community_presentation_changed,
+           aggregate_type: "community",
+           contract_version: 1,
+           payload: %{"community" => slug, "zone" => _, "tags" => _}
+         } = row <- Repo.one(from(i in Invalidation, where: i.id == ^id, lock: "FOR UPDATE")),
+         {:ok, _} <- CMS.authorize_directed_management(:public_cache, :inspect, principal),
+         true <- row.aggregate_id == to_string(row.community_id),
+         {:ok, ^slug} <- current_community(row.community_id) do
+      {:ok, %{id: id, generation: row.attempts, status: disposition(row)}}
+    else
+      {:error, :unauthorized} = error -> error
+      _ -> {:error, :invalid_intent}
+    end
+  end
+
+  defp current_community(id) do
+    with {:ok, site} <- FrontDesk.resolve_community(id) do
+      {:ok, site.slug}
+    end
+  end
+
+  defp disposition(%{status: :dead, last_error_code: "external_unknown"}), do: :frozen
+
+  defp disposition(%{status: :dead, locked_by: nil, last_error_code: code} = row)
+       when code in ["zone_changed", "cloudflare_not_configured", "cloudflare_rate_limited"] do
+    aggregate = %{id: row.community_id, community: row.payload["community"]}
+
+    with {:ok, attrs} <- intent(row.type, aggregate, row.causation_id),
+         true <- attrs.payload == row.payload,
+         false <- Jobs.public_cache_purge_registered?(row.id),
+         true <- DateTime.compare(row.available_at, DateTime.utc_now(:second)) != :gt do
+      :recoverable
+    else
+      _ -> :blocked
+    end
+  end
+
+  defp disposition(%{status: :dead}), do: :blocked
+  defp disposition(%{status: status}), do: status
 
   defp intent(:community_presentation_changed = type, %{id: id, community: slug}, causation_id)
        when is_integer(id) and id > 0 and is_binary(slug) and byte_size(slug) in 1..128 and

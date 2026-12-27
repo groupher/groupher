@@ -64,6 +64,29 @@ defmodule GroupherServer.CMS.Press.Effects do
     end
   end
 
+  @doc "锁内核对失败的配置失效目标。仅允许原社区和原服务，禁用态不补发。"
+  def validate_recovery_event(
+        %Event{
+          event: "press.config_invalidation",
+          resource_type: "community",
+          data: %{"slug" => slug, "target" => target}
+        } = event
+      ) do
+    with true <- Repo.in_transaction?(),
+         {id, ""} when id > 0 <- Integer.parse(event.resource_id),
+         true <- event.resource_id == to_string(id),
+         true <- event.dedupe_key == DedupeKey.encode([id, event.operation_ref]),
+         %Community{slug: ^slug} <-
+           Repo.one(from(c in Community, where: c.id == ^id, lock: "FOR SHARE")),
+         {:ok, ^target} <- Invalidation.target() do
+      {:ok, :pass}
+    else
+      _ -> {:error, :press_target_changed}
+    end
+  end
+
+  def validate_recovery_event(_), do: {:error, :press_target_changed}
+
   defp enqueue(community_id, operation_ref, data) do
     CMS.Outbox.send(%{
       event: "press.config_invalidation",
