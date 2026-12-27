@@ -5,24 +5,26 @@ defmodule GroupherServer.Search.SourceJointTest do
   import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Performance, Repo, Search}
   alias CMS.Model.{ArticlePublic, ArticleWorkingCopy, BindingInstance, SearchRevisionHead}
-  alias CMS.SearchArtiments.SourceEvents
   alias EventHub.Model.Event
   alias Search.Model.Document
   alias Performance.SqlCapture
 
   setup do
-    previous = Application.get_env(:groupher_server, :search_source_joint)
-    Application.put_env(:groupher_server, :search_source_joint, true)
+    previous = Application.get_env(:groupher_server, :event_hub_live_scopes)
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:search])
+    EventHub.install_registry!()
 
     on_exit(fn ->
       if is_nil(previous) do
-        Application.delete_env(:groupher_server, :search_source_joint)
+        Application.delete_env(:groupher_server, :event_hub_live_scopes)
       else
-        Application.put_env(:groupher_server, :search_source_joint, previous)
+        Application.put_env(:groupher_server, :event_hub_live_scopes, previous)
       end
+
+      EventHub.install_registry!()
     end)
 
-    %{registry: SourceEvents.registry!()}
+    %{registry: EventHub.registry!()}
   end
 
   test "发布、评论编辑和删除由原命令登记，停流后只交付最新投影", %{registry: registry} do
@@ -55,7 +57,7 @@ defmodule GroupherServer.Search.SourceJointTest do
 
     {result, capture} =
       SqlCapture.capture(article.id, "恢复三条积压", fn ->
-        EventHub.consume(registry, :isolated_post_search, 0, 3)
+        EventHub.consume(registry, :artiment_search, 0, 3)
       end)
 
     assert {:ok, completed} = result
@@ -74,11 +76,11 @@ defmodule GroupherServer.Search.SourceJointTest do
     handoff(registry, deleted)
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
 
     assert %{state: :deleted, plain_text: nil, resource_revision: 3} = document(article, :comment)
     assert %{state: :active, article_revision: 1} = document(article, :article)
-    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
+    assert {:ok, []} = EventHub.consume(registry, :artiment_search, 0, 1)
   end
 
   test "评论通知与搜索共用原事务，回滚时双方均不留事实" do
@@ -128,7 +130,10 @@ defmodule GroupherServer.Search.SourceJointTest do
                         "comment_id"
                       ] == comment.id
 
-               assert Repo.get_by!(Event, operation_ref: operation, type: "post_search_source").payload[
+               assert Repo.get_by!(Event,
+                        operation_ref: operation,
+                        type: "artiment_search_source"
+                      ).payload[
                         "resource_ref"
                       ] == Integer.to_string(comment.id)
 
@@ -141,7 +146,7 @@ defmodule GroupherServer.Search.SourceJointTest do
     assert id == comment.id
     operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
 
-    for type <- ["post_comment_noticed", "post_search_source"] do
+    for type <- ["post_comment_noticed", "artiment_search_source"] do
       assert Repo.aggregate(
                from(e in Event, where: e.operation_ref == ^operation and e.type == ^type),
                :count
@@ -163,7 +168,7 @@ defmodule GroupherServer.Search.SourceJointTest do
              )
 
     for event <- events(article.id), do: handoff(registry, event)
-    assert {:ok, [_, _]} = EventHub.consume(registry, :isolated_post_search, 0, 2)
+    assert {:ok, [_, _]} = EventHub.consume(registry, :artiment_search, 0, 2)
     public = Repo.get!(ArticlePublic, article.id)
     copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
 
@@ -201,7 +206,7 @@ defmodule GroupherServer.Search.SourceJointTest do
     handoff(registry, published)
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
 
     assert %{title: "新标题", article_revision: 2} = document(article, :article)
 
@@ -250,7 +255,7 @@ defmodule GroupherServer.Search.SourceJointTest do
     all = events(article.id)
     assert length(all) == 5
     for event <- Enum.reverse(all), do: handoff(registry, event)
-    assert {:ok, completed} = EventHub.consume(registry, :isolated_post_search, 0, 5)
+    assert {:ok, completed} = EventHub.consume(registry, :artiment_search, 0, 5)
     assert length(completed) == 5
     assert Enum.all?(completed, &(&1.status == :completed))
 
@@ -279,14 +284,14 @@ defmodule GroupherServer.Search.SourceJointTest do
              )
 
     for event <- events(article.id), do: handoff(registry, event)
-    assert {:ok, [_, _]} = EventHub.consume(registry, :isolated_post_search, 0, 2)
+    assert {:ok, [_, _]} = EventHub.consume(registry, :artiment_search, 0, 2)
 
     assert {:ok, item} = CMS.Articles.trash(article, actor)
     assert [_, _, withdrawn] = events(article.id)
     handoff(registry, withdrawn)
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
 
     assert %{state: :withdrawn, article_revision: 2} = document(article, :article)
     assert %{state: :withdrawn, article_revision: 2} = document(article, :comment)
@@ -296,7 +301,7 @@ defmodule GroupherServer.Search.SourceJointTest do
     handoff(registry, restored)
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
 
     assert %{state: :active, article_revision: 3} = document(article, :comment)
 
@@ -308,7 +313,7 @@ defmodule GroupherServer.Search.SourceJointTest do
     for event <- [closed, late], do: handoff(registry, event)
 
     assert {:ok, [%{status: :completed}, %{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 2)
+             EventHub.consume(registry, :artiment_search, 0, 2)
 
     assert %{state: :deleted, article_revision: 5, plain_text: nil} = document(article, :article)
     assert %{state: :deleted, article_revision: 5, plain_text: nil} = document(article, :comment)
@@ -385,14 +390,14 @@ defmodule GroupherServer.Search.SourceJointTest do
     handoff(registry, root)
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
 
     assert 100 == Repo.aggregate(from(d in Document, where: d.article_id == ^article.id), :count)
 
     page =
       Repo.one!(
         from(e in Event,
-          where: e.type == "post_search_page" and e.payload["source_event_id"] == ^root.id
+          where: e.type == "artiment_search_page" and e.payload["source_event_id"] == ^root.id
         )
       )
 
@@ -401,10 +406,10 @@ defmodule GroupherServer.Search.SourceJointTest do
     handoff(registry, page)
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
 
     assert 101 == Repo.aggregate(from(d in Document, where: d.article_id == ^article.id), :count)
-    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
+    assert {:ok, []} = EventHub.consume(registry, :artiment_search, 0, 1)
   end
 
   test "社区审核拒绝与解除只推进受影响实例", %{registry: registry} do
@@ -453,7 +458,7 @@ defmodule GroupherServer.Search.SourceJointTest do
       receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
 
       module_event =
-        Repo.get_by!(Event, type: "post_search_module", operation_ref: receipt.operation_ref)
+        Repo.get_by!(Event, type: "artiment_search_module", operation_ref: receipt.operation_ref)
 
       refute Enum.any?(events(article.id), &(&1.operation_ref == receipt.operation_ref))
       deliver(registry, module_event)
@@ -475,7 +480,7 @@ defmodule GroupherServer.Search.SourceJointTest do
         command = Ecto.UUID.generate()
         assert {:ok, _} = CMS.Dashboard.update(site, :enable, %{post: enabled}, actor, command)
         receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
-        Repo.get_by!(Event, type: "post_search_module", operation_ref: receipt.operation_ref)
+        Repo.get_by!(Event, type: "artiment_search_module", operation_ref: receipt.operation_ref)
       end
 
     deliver(registry, latest)
@@ -509,11 +514,11 @@ defmodule GroupherServer.Search.SourceJointTest do
     receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
 
     module_event =
-      Repo.get_by!(Event, type: "post_search_module", operation_ref: receipt.operation_ref)
+      Repo.get_by!(Event, type: "artiment_search_module", operation_ref: receipt.operation_ref)
 
     sources =
       from(e in Event,
-        where: e.type == "post_search_source" and e.operation_ref == ^receipt.operation_ref
+        where: e.type == "artiment_search_source" and e.operation_ref == ^receipt.operation_ref
       )
 
     refute Repo.exists?(sources)
@@ -526,8 +531,11 @@ defmodule GroupherServer.Search.SourceJointTest do
     assert capture.status == "collected"
     assert Repo.aggregate(sources, :count) == 50
     handoff(registry, module_event)
-    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
-    continuation = Repo.get_by!(Event, type: "post_search_module", causation_id: module_event.id)
+    assert {:ok, []} = EventHub.consume(registry, :artiment_search, 0, 1)
+
+    continuation =
+      Repo.get_by!(Event, type: "artiment_search_module", causation_id: module_event.id)
+
     assert continuation.operation_ref == receipt.operation_ref
     assert String.to_integer(continuation.payload["after_scope"]) > 0
     deliver(registry, continuation)
@@ -536,7 +544,7 @@ defmodule GroupherServer.Search.SourceJointTest do
     assert MapSet.new(events, & &1.payload["article_id"]) == MapSet.new(ids)
     assert Enum.all?(events, &(&1.payload["binding_revision"] == 2))
     for source <- events, do: handoff(registry, source)
-    assert {:ok, completed} = EventHub.consume(registry, :isolated_post_search, 0, 51)
+    assert {:ok, completed} = EventHub.consume(registry, :artiment_search, 0, 51)
     assert length(completed) == 51
     assert Enum.all?(completed, &(&1.status == :completed))
 
@@ -545,11 +553,98 @@ defmodule GroupherServer.Search.SourceJointTest do
              :count
            ) == 51
 
-    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
+    assert {:ok, []} = EventHub.consume(registry, :artiment_search, 0, 1)
 
     IO.inspect({length(capture.queries), Enum.sum(Enum.map(capture.queries, & &1.queryUs))},
       label: "模块首批 SQL"
     )
+  end
+
+  test "Doc 工作区和封存发布按真实选版推进，迟到草稿不覆盖", %{registry: registry} do
+    {site, doc, _, actor} = mock_article(:doc)
+    [draft, published] = events(doc.id)
+    assert draft.payload["thread"] == "doc"
+    assert published.payload["article_revision"] == 2
+    deliver(registry, published)
+    deliver(registry, draft)
+    assert %{state: :active, article_revision: 2} = document(doc, :article)
+
+    assert {:ok, _} =
+             CMS.Seeds.Docs.update(site, doc.id, %{title: "新版搜索证据"}, actor, Ecto.UUID.generate())
+
+    [updated] = Enum.filter(events(doc.id), &(&1.payload["article_revision"] == 3))
+    deliver(registry, updated)
+    assert %{state: :active, title: "新版搜索证据", article_revision: 3} = document(doc, :article)
+  end
+
+  test "Doc 移除与清除按原实例交付终局，迟到发布不能复活", %{registry: registry} do
+    {site, doc, _, actor} = mock_article(:doc)
+    [_, published] = events(doc.id)
+    deliver(registry, published)
+    assert {:ok, _} = CMS.Seeds.Docs.delete(site, doc.id, actor)
+    [closed] = Enum.filter(events(doc.id), &(&1.payload["phase"] == "closed"))
+    assert closed.payload["scope_ref"] == published.payload["scope_ref"]
+    deliver(registry, closed)
+    assert %{state: :deleted} = document(doc, :article)
+
+    [removed] =
+      Enum.filter(
+        events(doc.id),
+        &(&1.payload["article_revision"] == 3 and &1.payload["phase"] == "current")
+      )
+
+    deliver(registry, removed)
+    assert %{state: :deleted} = document(doc, :article)
+  end
+
+  test "社区挂起与恢复按真实可读状态推进每个原范围", %{registry: registry} do
+    {site, article, _, _} = mock_article(:post)
+    [initial] = events(article.id)
+    deliver(registry, initial)
+    blocked = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Communities.Lifecycle.apply_blocker(
+               site.slug,
+               %{blocker_type: :moderation_suspend, cause_code: "search_visibility"},
+               operation_ref: blocked
+             )
+
+    for {operation, state, revision} <- [
+          {blocked, :withdrawn, 2},
+          {Ecto.UUID.generate(), :active, 3}
+        ] do
+      if state == :active do
+        assert {:ok, _} =
+                 CMS.Communities.Lifecycle.release_blocker(site.slug, :moderation_suspend, nil,
+                   operation_ref: operation
+                 )
+      end
+
+      roots =
+        Repo.all(
+          from(e in Event,
+            where: e.type == "artiment_search_module" and e.operation_ref == ^operation
+          )
+        )
+
+      assert MapSet.new(roots, & &1.payload["thread"]) == MapSet.new(~w(post blog changelog doc))
+      assert Enum.all?(roots, &(&1.payload["type"] == "community"))
+      for root <- roots, do: deliver(registry, root)
+      assert [source] = Enum.filter(events(article.id), &(&1.operation_ref == operation))
+      deliver(registry, source)
+      assert %{state: ^state, binding_revision: ^revision} = document(article, :article)
+    end
+  end
+
+  test "普通文章按真实线程和原绑定交付", %{registry: registry} do
+    for thread <- [:blog, :changelog] do
+      {_, article, _, _} = mock_article(thread)
+      [event] = events(article.id)
+      assert event.payload["thread"] == Atom.to_string(thread)
+      deliver(registry, event)
+      assert %{state: :active, thread: ^thread} = document(article, :article)
+    end
   end
 
   test "来源事务回滚时绑定、修订和事件均不可见" do
@@ -570,7 +665,7 @@ defmodule GroupherServer.Search.SourceJointTest do
   defp events(id) do
     Repo.all(
       from(e in Event,
-        where: e.type == "post_search_source" and e.payload["article_id"] == ^id,
+        where: e.type == "artiment_search_source" and e.payload["article_id"] == ^id,
         order_by: [
           asc: fragment("(? ->> 'article_revision')::bigint", e.payload),
           asc: e.payload["target_type"],
@@ -585,7 +680,7 @@ defmodule GroupherServer.Search.SourceJointTest do
     handoff(registry, event)
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
   end
 
   defp handoff(registry, event) do

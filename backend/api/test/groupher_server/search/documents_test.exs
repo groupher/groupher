@@ -209,8 +209,8 @@ defmodule GroupherServer.Search.DocumentsTest do
       batch = for i <- 1..size, do: %{c | resource_ref: Integer.to_string(size * 100 + i)}
 
       for {op, input, expected} <- [
-            {"insert", batch, 3},
-            {"update", Enum.map(batch, &%{&1 | binding_revision: 8}), 4}
+            {"insert", batch, 4},
+            {"update", Enum.map(batch, &%{&1 | binding_revision: 8}), 5}
           ] do
         {{:ok, result}, evidence} =
           SqlCapture.capture(c.article_id, op, fn -> Search.persist_documents(input) end)
@@ -218,6 +218,7 @@ defmodule GroupherServer.Search.DocumentsTest do
         assert map_size(result) == size
         counts = SqlCapture.counts(evidence.queries)
         assert counts["sql-count"] == expected
+        assert Enum.count(evidence.queries, &(&1.source == "writer_state")) == 1
         IO.inspect({size, op, counts["sql-count"], counts["query-us"]}, label: "S2.1")
       end
     end

@@ -14,6 +14,13 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
 
   @doc "定期重放有确认记录的远端文档期望，修复迟到的无条件外部写入。"
   def enqueue_due_reconciliations do
+    case GroupherServer.Search.legacy_intent(&enqueue_due/0) do
+      {:ok, :suppressed} -> {:ok, 0}
+      result -> result
+    end
+  end
+
+  defp enqueue_due do
     now = DateTime.utc_now(:second)
     cutoff = DateTime.add(now, -300, :second)
 

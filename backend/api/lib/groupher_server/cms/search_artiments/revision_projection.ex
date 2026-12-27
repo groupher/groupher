@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
   @moduledoc """
-  隔离验证的来源事务。调用方持有完整领域准入，提交前重取选版、资格和修订。
+  来源投影事务。调用方持有完整领域准入，提交前重取选版、资格和修订。
 
       原实例 -> 来源锁 -> CMS.documents -> 证据核验 -> 原子写入
   """
@@ -15,7 +15,8 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
   @page_size 100
 
   @doc "按原文章和实例修订校验每页，过期范围不写入或继续展开。"
-  def receive_scope_in_transaction({:article, :post, _, scope} = key, expected, cursor) do
+  def receive_scope_in_transaction({:article, thread, _, scope} = key, expected, cursor)
+      when thread in [:post, :blog, :changelog, :doc] do
     with {:ok, ctx} <- context([scope], [key]),
          {:ok, keys} <-
            Documents.scan_keys(%{scope_ref: scope, limit: @page_size, after: cursor}, ctx),
@@ -41,7 +42,8 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
   end
 
   @doc "仅按原关闭证据枚举终局，不使用新物理绑定或现役评论。"
-  def receive_closed_scope_in_transaction({:article, :post, _, scope} = key, expected, cursor) do
+  def receive_closed_scope_in_transaction({:article, thread, _, scope} = key, expected, cursor)
+      when thread in [:post, :blog, :changelog, :doc] do
     with {:ok, [parent]} <- RevisionHistory.history_in_transaction([key]),
          true <- Map.take(parent, @revision_fields) == expected,
          %BindingInstance{} = instance <- Repo.get(BindingInstance, scope),
@@ -52,7 +54,7 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
            purpose: :index,
            actor: nil,
            communities: [instance.community_ref],
-           index_scopes: %{scope => Map.put(source, :thread, :post)}
+           index_scopes: %{scope => Map.put(source, :thread, thread)}
          },
          page = %{scope_ref: scope, limit: @page_size, after: cursor},
          {:ok, keys} <- RevisionHistory.scan_closed_in_transaction(page, ctx) do
