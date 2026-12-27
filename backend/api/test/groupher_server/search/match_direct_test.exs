@@ -13,7 +13,11 @@ defmodule GroupherServer.Search.MatchDirectTest do
   alias Performance.SqlCapture
   alias Search.Ctx
 
-  setup do
+  setup tags do
+    if tags[:committed], do: %{}, else: fixture()
+  end
+
+  defp fixture do
     {site, article, _, owner} = mock_article(:post)
     binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: site.id)
     head = Repo.get!(ArticlePublic, article.id)
@@ -444,6 +448,205 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     assert {:pending, :coverage_unverified} =
              Test.BindingMatchFacts.interval(rows, 1, 5, :unverified)
+  end
+
+  test "MEH-09：改名和删除覆盖同社区的多个实例，维护绕行保持待核实", fixture do
+    %{site: site, article: article, owner: owner, resource: resource} = fixture
+    {_, second, _, _} = mock_article(:post, site, owner)
+    instance = Repo.get_by!(BindingInstance, article_id: second.id, community_id: site.id)
+
+    other = %{
+      resource
+      | article_id: second.id,
+        scope_ref: instance.id,
+        snapshot_id: Repo.get!(ArticlePublic, second.id).snapshot_id
+    }
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    for {target, post} <- [{resource, article}, {other, second}] do
+      assert {:ok, 1} =
+               Test.BindingMatchFacts.record(target, "baseline", Ecto.UUID.generate(), 0, fn ->
+                 {:ok, post}
+               end)
+
+      assert {:ok, 2} =
+               Test.BindingMatchFacts.record(target, "tags", Ecto.UUID.generate(), 0, fn ->
+                 CMS.Communities.set_tag(post, tag.id, owner, Ecto.UUID.generate())
+               end)
+    end
+
+    operation = Ecto.UUID.generate()
+
+    rename = fn ->
+      CMS.Communities.update_tag(tag.id, %{slug: "topic-shared"}, owner, Ecto.UUID.generate())
+    end
+
+    assert {:ok, renamed} = Test.BindingMatchFacts.record_taxonomy(tag, operation, rename)
+    assert Map.new(renamed) == %{resource.scope_ref => 3, other.scope_ref => 3}
+
+    assert {:error, :duplicate_step} =
+             Test.BindingMatchFacts.record_taxonomy(tag, operation, rename)
+
+    for target <- [resource, other] do
+      assert {:not_matched, _} = topic_match(fixture, target, query(leaf("tag", tag.slug)))
+      assert {:matched, _} = topic_match(fixture, target, query(leaf("tag", "topic-shared")))
+    end
+
+    assert {:ok, removed} =
+             Test.BindingMatchFacts.record_taxonomy(tag, Ecto.UUID.generate(), fn ->
+               CMS.Communities.delete_tag(tag.id, owner, Ecto.UUID.generate())
+             end)
+
+    assert Map.new(removed) == %{resource.scope_ref => 4, other.scope_ref => 4}
+
+    for target <- [resource, other] do
+      rows =
+        Repo.all(
+          from(f in Test.BindingMatchFacts,
+            where: f.instance_id == ^target.scope_ref,
+            order_by: [asc: f.revision],
+            select: [f.revision, f.tags, f.operation_ref]
+          )
+        )
+
+      assert [[1, [], _], [2, [_], _], [3, [%{"slug" => "topic-shared"}], ^operation], [4, [], _]] =
+               rows
+
+      assert {:ok, ^rows} = Test.BindingMatchFacts.interval(rows, 1, 4, :isolated)
+      assert {:not_matched, _} = topic_match(fixture, target, query(leaf("tag", "topic-shared")))
+    end
+
+    assert {:ok, external} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Communities.Tags.Maintenance.add(article, external.id, Ecto.UUID.generate())
+
+    assert {:matched, _} = topic_match(fixture, resource, query(leaf("tag", external.slug)))
+    assert {:not_matched, _} = topic_match(fixture, other, query(leaf("tag", external.slug)))
+
+    assert {:pending, :coverage_unverified} =
+             Test.BindingMatchFacts.interval([], 1, 4, :unverified)
+  end
+
+  @tag committed: true
+  test "MEH-09：两个连接竞争同一实例，迟到写入从最新修订继续" do
+    alias Ecto.Adapters.SQL.Sandbox
+
+    Sandbox.unboxed_run(Repo, fn ->
+      {site, article, _, owner} = mock_article(:post)
+      instance = Repo.get_by!(BindingInstance, article_id: article.id, community_id: site.id)
+      scope = %{article_id: article.id, community_ref: site.ref, scope_ref: instance.id}
+
+      assert {:ok, tag} =
+               CMS.Communities.create_tag(
+                 site,
+                 :post,
+                 mock_attrs(:community_tag),
+                 owner,
+                 Ecto.UUID.generate()
+               )
+
+      try do
+        assert {:ok, 1} =
+                 Test.BindingMatchFacts.record(scope, "baseline", Ecto.UUID.generate(), 0, fn ->
+                   {:ok, article}
+                 end)
+
+        parent = self()
+
+        run = fn role, change ->
+          Task.async(fn ->
+            Sandbox.unboxed_run(Repo, fn ->
+              Repo.checkout(fn ->
+                pid =
+                  Repo.one!(
+                    from(a in "pg_stat_activity",
+                      where: a.pid == fragment("pg_backend_pid()"),
+                      select: a.pid
+                    )
+                  )
+
+                send(parent, {role, pid})
+                Test.BindingMatchFacts.record(scope, "tags", Ecto.UUID.generate(), 0, change)
+              end)
+            end)
+          end)
+        end
+
+        first =
+          run.(:first, fn ->
+            send(parent, :locked)
+
+            receive do
+              :continue -> CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate())
+            after
+              10_000 -> {:error, :timeout}
+            end
+          end)
+
+        assert_receive {:first, holder}, 5000
+        assert_receive :locked, 5000
+
+        second =
+          run.(:second, fn ->
+            CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
+          end)
+
+        assert_receive {:second, waiter}, 5000
+        assert holder != waiter
+
+        blocked =
+          Enum.any?(1..100, fn _ ->
+            waiting =
+              Repo.exists?(
+                from(a in "pg_stat_activity",
+                  where:
+                    a.pid == ^waiter and fragment("? = ANY(pg_blocking_pids(?))", ^holder, a.pid)
+                )
+              )
+
+            unless waiting, do: Process.sleep(20)
+            waiting
+          end)
+
+        send(first.pid, :continue)
+        assert {:ok, 2} = Task.await(first, 10_000)
+        assert {:ok, 3} = Task.await(second, 10_000)
+        assert blocked
+
+        assert [{1, []}, {2, [%{"id" => id}]}, {3, []}] =
+                 Repo.all(
+                   from(f in Test.BindingMatchFacts,
+                     where: f.instance_id == ^scope.scope_ref,
+                     order_by: [asc: f.revision],
+                     select: {f.revision, f.tags}
+                   )
+                 )
+
+        assert id == tag.id
+      after
+        Repo.delete_all(
+          from(f in Test.BindingMatchFacts, where: f.instance_id == ^scope.scope_ref)
+        )
+
+        CMS.Communities.delete_tag(tag.id, owner, Ecto.UUID.generate())
+      end
+    end)
   end
 
   test "MEH-09：旧条件按权威字段状态暂停、恢复或终止", fixture do
