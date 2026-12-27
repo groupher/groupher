@@ -31,6 +31,16 @@ GraphQL mailbox
 
 [事实写入](../../../backend/api/lib/groupher_server/messaging/notification_store.ex)只接受上游已确认的身份和证据。批量认领事实，独立核算理由、展示与摘要。互动完整证据经 Attribution 裁决，先撤理由保留终局，同一回复同时提及只展示一条 Mention。换流保留 Single 和阅读结果。
 
+### 互动通知隔离联验
+
+仅测试构建显式开启 `:interaction_inbox_joint` 后，CMS 在有效 Upvote、Collect 的原事务中登记 `fact_ref`、原作者、演员、发生时间、目标和逻辑范围。带绑定的事件按 `BindingInstance.id` 固定原范围，无绑定的 Collect 才使用 `shared/0`。自操作没有收件人。专用 `InteractionQueue` 处理原事件和撤销，先撤后到保留终局，同演员再次操作使用新事实。隔离投影复用原分组、标读、扫描和未读摘要。
+
+[互动授权](../../../backend/api/lib/groupher_server/cms/interactions/inbox_access.ex)按原事实核验当前演员、收件人、文章或评论 Gate 与逻辑范围。缺证拒绝整批，已证失权排除该成员。撤销和关闭范围在原事务中推进受影响收件人的授权修订。身份脱离清除来源与展示的个人引用，禁止迟到任务重新写入。参见[联合回归](../../../backend/api/test/groupher_server/messaging/interaction_inbox_test.exs)。
+
+该装配仍需补齐其他来源及统一切换条件。现役事件与通知路径照常运行，外发保持关闭。
+
+### 评论、回复和订阅
+
 评论与回复统一按原评论 ID 认领发生。普通评论使用规范小写 Article UUID 作为分组目标，回复使用直接父评论的正整数 ID。内部目标引用按原字符串回读，回复用十进制。分组还须匹配收件人、逻辑范围和活动类型。[分组与标读回归](../../../backend/api/test/groupher_server/messaging/notification_store_test.exs)核对原目标、跨组隔离、重复确认及身份冲突。
 
 [多依据回归](../../../backend/api/test/groupher_server/messaging/notification_attribution_test.exs)使用上游核准的原事实调用 NotificationStore.reconcile。绑定首发和编辑沿用原文章 UUID、逻辑范围实例、发生 UUID 与业务时间。直接提及和每条订阅分别引用连续提及实例与 Match。提交完整证据时已确认的站内理由可独立回落。仅邮件资格不产生站内行。未决高优先级返回 unresolved，交由待查。原 Match 终止用 withdraw_subscription，事实整体撤回用 withdraw。已读退订只在当前授权明确有效时保留历史，拒绝或未知均不能恢复隐藏行。具体合同与边界见[MSG4.4a](../../migrations/evidence/messaging-msg4-4a.md)。

@@ -10,6 +10,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   alias GroupherServer.{Accounts, CMS, ErrorCat, Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.{Gate, Model.Article, Model.Comment}
+  alias CMS.Interactions.{InboxAccess, InboxOrigin}
   alias CMS.Interactions.Model.{CollectCredit, InteractionEvent}
   alias CMS.Outbox.InteractionQueue
 
@@ -135,13 +136,19 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   defp sync_mailboxes(:notification, outcomes) do
     recipients = Enum.flat_map(outcomes, fn {_claims, delivery} -> delivery.user_ids end)
 
-    with {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(recipients) do
+    with {:ok, users} <- sync_recipients(recipients) do
       normalized = Enum.map(outcomes, fn {claims, delivery} -> {claims, delivery.result} end)
       {:ok, {normalized, users}}
     end
   end
 
   defp sync_mailboxes(_role, outcomes), do: {:ok, {outcomes, []}}
+
+  defp sync_recipients([]), do: {:ok, []}
+
+  defp sync_recipients(recipients) do
+    Accounts.mailbox_update_status_many_in_transaction(recipients)
+  end
 
   defp invalidate_mailboxes([]), do: {:ok, :pass}
   defp invalidate_mailboxes(users), do: Accounts.mailbox_invalidate_users(users)
@@ -253,7 +260,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp deliver_claims(role, claims) do
-    with {:ok, event} <- source(hd(claims)), do: deliver(role, event)
+    with {:ok, event} <- source(hd(claims)), do: deliver_event_group(role, [event])
   end
 
   defp deliver_event_group(:achievement, [%InteractionEvent{type: :collect} = event | _] = events) do
@@ -269,10 +276,18 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     deliver_upvote_achievements(events)
   end
 
-  defp deliver_event_group(
-         :notification,
-         [%InteractionEvent{type: :collect} = event | _] = events
-       ) do
+  defp deliver_event_group(:notification, [%InteractionEvent{type: type} | _] = events)
+       when type in [:upvote, :collect] do
+    if InboxOrigin.enabled?() do
+      InboxAccess.deliver(events)
+    else
+      deliver_notification_group(events)
+    end
+  end
+
+  defp deliver_event_group(role, [event | _]), do: deliver(role, event)
+
+  defp deliver_notification_group([%InteractionEvent{type: :collect} = event | _] = events) do
     identity = Map.take(event, [:type, :article_ref, :identity_ref, :author_user_ref])
 
     if Enum.all?(events, &(Map.take(&1, Map.keys(identity)) == identity)) do
@@ -282,7 +297,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     end
   end
 
-  defp deliver_event_group(:notification, [%InteractionEvent{type: :upvote} = event | _] = events) do
+  defp deliver_notification_group([%InteractionEvent{type: :upvote} = event | _] = events) do
     fields = [
       :type,
       :action,
@@ -311,8 +326,6 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
       {:error, :interaction_notification_group_mismatch}
     end
   end
-
-  defp deliver_event_group(role, [event | _]), do: deliver(role, event)
 
   defp deliver_upvote_achievements(events) do
     if Enum.all?(events, &(&1.type == :upvote and &1.action == :add)) do

@@ -98,8 +98,11 @@ defmodule GroupherServer.Messaging.NotificationAccess do
       from(n in "notice_facts",
         join: m in "message_members",
         on: m.notice_id == n.id and m.active and m.recipient_id == n.recipient_id,
+        join: message in "messages",
+        on: message.id == m.message_id and message.recipient_id == n.recipient_id,
         where: n.recipient_id == ^recipient and n.id in ^ids and is_nil(n.withdrawn_at),
         select: %{
+          group: {message.group_type, message.target_type, message.target_ref},
           notice_id: n.id,
           actor_id: m.actor_id,
           occurred_at: n.occurred_at,
@@ -115,19 +118,28 @@ defmodule GroupherServer.Messaging.NotificationAccess do
        when is_integer(recipient) and recipient > 0 and is_list(ids) and length(ids) <= 500 do
     rows = facts(recipient, ids)
     {follows, other} = Enum.split_with(rows, &(source(&1) == :follow))
-    {publications, requests} = Enum.split_with(other, &(source(&1) == :publication))
+    {publications, rest} = Enum.split_with(other, &(source(&1) == :publication))
+    {interactions, requests} = Enum.split_with(rest, &(source(&1) == :interaction))
 
     with true <- Repo.in_transaction?() and length(rows) == length(Enum.uniq(ids)),
          {:ok, follow_ids} <- follow_access(recipient, follows),
          {:ok, publication_ids, publication_versions} <-
            publication_access(recipient, publications),
+         {:ok, interaction_ids, interaction_versions} <-
+           interaction_access(recipient, interactions),
          {:ok, request_ids, versions} <- request_access(recipient, requests) do
       proofs =
         Map.new(follows, &{&1.notice_id, %{}})
         |> Map.merge(versions)
         |> Map.merge(publication_versions)
+        |> Map.merge(interaction_versions)
 
-      visible = follow_ids |> MapSet.union(request_ids) |> MapSet.union(publication_ids)
+      visible =
+        follow_ids
+        |> MapSet.union(request_ids)
+        |> MapSet.union(publication_ids)
+        |> MapSet.union(interaction_ids)
+
       {:ok, revision(recipient), visible, proofs}
     else
       _ -> {:error, :unavailable}
@@ -135,6 +147,9 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   defp scoped_facts(_, _), do: {:error, :unavailable}
+
+  defp interaction_access(_, []), do: {:ok, MapSet.new(), %{}}
+  defp interaction_access(recipient, rows), do: CMS.interaction_inbox_proofs(recipient, rows)
 
   defp publication_access(_, []), do: {:ok, MapSet.new(), %{}}
 
@@ -232,6 +247,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   # CMS 事实须等待对应范围的权威修订，账户关系修订不能代替。
+  defp source(%{occurrence: {"interaction", _}}), do: :interaction
   defp source(_), do: :unknown
 
   defp follow_access(_, []), do: {:ok, MapSet.new()}

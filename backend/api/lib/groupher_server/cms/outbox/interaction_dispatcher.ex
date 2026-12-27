@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
 
   alias GroupherServer.{Analysis, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
-  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats}
+  alias CMS.Interactions.{InboxOrigin, MemberPreviews, Projection.AsyncStats}
   alias CMS.Outbox.{InteractionProgress, InteractionQueue}
 
   @batch_size 500
@@ -321,7 +321,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
          ticket_sources
        ) do
     roles = article_feedback_roles(event, ticket_sources)
-    roles = if action == :add, do: ["achievement", "notification" | roles], else: roles
+    roles = if action == :add, do: ["achievement" | roles], else: roles
+    roles = if action == :add or InboxOrigin.enabled?(), do: ["notification" | roles], else: roles
     {:ok, roles}
   end
 
@@ -338,7 +339,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
          _ticket_sources
        )
        when type in [:upvote, :emotion] do
-    {:ok, if(action == :add, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
+    notify? = action == :add or (type == :upvote and InboxOrigin.enabled?())
+    {:ok, if(notify?, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
   end
 
   defp consumers(event, _ticket_sources) do

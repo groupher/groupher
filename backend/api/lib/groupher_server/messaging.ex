@@ -16,6 +16,17 @@ defmodule GroupherServer.Messaging do
   alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
 
   @doc """
+  仅隔离装配在互动消费者事务内投影已核验的原发生。
+
+  ## Examples
+
+      Messaging.deliver_isolated_interactions_in_transaction(verified_rows)
+  """
+  defdelegate deliver_isolated_interactions_in_transaction(rows),
+    to: Messaging.InteractionInbox,
+    as: :deliver_in_transaction
+
+  @doc """
   隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
 
   ## Examples
