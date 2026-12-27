@@ -83,6 +83,10 @@ EventHub 监听按事件类型静态登记，用户订阅动态保存在 Subs。
 
 区间校验要求同一实例从修订 1 的唯一基线连续到固定上界。即使后缀连续，缺首项也保持待核实。创建即发布的批量标签只进入首次观测的基线。维护命令在隔离锁内按真实 operation_ref 对照 Outbox，绕行时即使首尾凭据相同也不能证明连续。当前导入入口走 DocTree，来源映射限定 Doc，不能借用为 Post 标签历史。
 
+**S4 前置隔离联验。** [话题夹具](../../../../backend/api/test/groupher_server/cms/communities/subscribe/topic_matching_test.exs)按社区和开放 Post 绑定实例 ID 分页，固定上界后新增的目标留待下次扫描。每页最多两条，每个目标独立调用 Search.match_many，按候选键回收标签、状态和失配条件。跨页复用候选键时仍核验原资源、版本和收件人。
+
+夹具用真实设撤标签命令，在同一事务中登记隔离事实与原成员发生边界。边界冲突回滚标签和事实。退出再加入后，原实例终止，新实例不能承接旧发生。撤订重选产生新的社区条件，话题条件仍由夹具提供。当前公开匹配可以恢复，权威来源未完整覆盖的区间保持 pending。
+
 ### 已有 Match 的复核
 
 首次 Match 和轻量事件同事务提交，EventHub 可靠交接给 Messaging。Subs 不读收件箱或等待投递回执。Messaging 不复制完整资格状态机。按 Match 和渠道批量调用 `Subs.verify_many`，返回结果、原因与核验证据。Search 只提供[匹配证据](../../search/roadmap/query-contract.md#单资源匹配)，最终资格归 Subs。
