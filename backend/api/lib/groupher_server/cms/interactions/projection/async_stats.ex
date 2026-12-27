@@ -514,9 +514,15 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
   defp register_downstreams(rows, dim, now) do
     consumers =
-      if dim.target_type == "article" and dim.type == "upvote",
-        do: ["cache", "search"],
-        else: ["cache"]
+      if dim.target_type == "article" and dim.type == "upvote" do
+        case GroupherServer.Search.legacy_intent(fn -> {:ok, :register} end) do
+          {:ok, :register} -> ["cache", "search"]
+          {:ok, :suppressed} -> ["cache"]
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      else
+        ["cache"]
+      end
 
     attrs =
       for row <- rows,

@@ -8,8 +8,16 @@ defmodule GroupherServer.CMS.SearchArtiments.ModuleScan do
   import Ecto.Query
   alias GroupherServer.{CMS, Repo, EventHub}
   alias CMS.Articles.{BindingInstances, MutationLock}
-  alias CMS.Model.{Article, ArticleBinding, BindingInstance, CommunityDashboard}
-  alias CMS.SearchArtiments.{SourceEvents, SourceJoint}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    BindingInstance,
+    CommunityDashboard,
+    CommunityLifecycle
+  }
+
+  alias CMS.SearchArtiments.SourceJoint
 
   @size 50
 
@@ -28,6 +36,7 @@ defmodule GroupherServer.CMS.SearchArtiments.ModuleScan do
 
   defp scan(payload) do
     after_scope = String.to_integer(payload.after_scope)
+    thread = String.to_existing_atom(payload.thread)
 
     rows =
       Repo.all(
@@ -35,7 +44,7 @@ defmodule GroupherServer.CMS.SearchArtiments.ModuleScan do
           join: a in Article,
           on: a.id == i.article_id,
           where: i.community_id == ^payload.community_id and i.id > ^after_scope,
-          where: a.thread == :post and is_nil(i.closed_at),
+          where: a.thread == ^thread and is_nil(i.closed_at),
           order_by: i.id,
           limit: @size
         )
@@ -45,24 +54,36 @@ defmodule GroupherServer.CMS.SearchArtiments.ModuleScan do
     physical = Enum.map(rows, & &1.physical_binding_id)
 
     with {:ok, :pass} <- MutationLock.admit_pairs(pairs),
-         %CommunityDashboard{} = dashboard <-
-           Repo.one(
-             from(d in CommunityDashboard,
-               where: d.community_id == ^payload.community_id,
-               lock: "FOR SHARE"
-             )
-           ),
-         current = CMS.Communities.Enable.thread?(%{dashboard: dashboard}, :post) == {:ok, :post},
+         {:ok, current} <- current_state(payload, thread),
          true <- current == payload.enabled,
          bindings = Repo.all(from(b in ArticleBinding, where: b.id in ^physical)),
          {:ok, active} <- BindingInstances.resolve_active_scopes_in_transaction(bindings),
          {:ok, :verified} <- verify(active, rows),
-         {:ok, _} <- register(rows, payload.operation_ref) do
+         {:ok, _} <- register(rows, thread, payload.operation_ref) do
       {:ok, rows}
     else
       false -> {:ok, []}
-      nil -> {:error, :missing_dashboard}
       error -> error
+    end
+  end
+
+  defp current_state(%{type: "module", community_id: id}, thread) do
+    case Repo.one(from(d in CommunityDashboard, where: d.community_id == ^id, lock: "FOR SHARE")) do
+      %CommunityDashboard{} = dashboard ->
+        {:ok, CMS.Communities.Enable.thread?(%{dashboard: dashboard}, thread) == {:ok, thread}}
+
+      nil ->
+        {:error, :missing_dashboard}
+    end
+  end
+
+  defp current_state(%{type: "community", community_id: id}, _) do
+    case Repo.one(from(l in CommunityLifecycle, where: l.community_id == ^id, lock: "FOR SHARE")) do
+      %CommunityLifecycle{state: state} ->
+        {:ok, state in CMS.Communities.Lifecycle.readable_states(:public)}
+
+      nil ->
+        {:error, :missing_lifecycle}
     end
   end
 
@@ -74,8 +95,8 @@ defmodule GroupherServer.CMS.SearchArtiments.ModuleScan do
     end
   end
 
-  defp register([], _), do: {:ok, :empty}
-  defp register(rows, operation), do: SourceJoint.recheck_module(rows, operation)
+  defp register([], _, _), do: {:ok, :empty}
+  defp register(rows, thread, operation), do: SourceJoint.recheck_module(rows, thread, operation)
 
   defp continue(event, rows) when length(rows) == @size do
     cursor = Integer.to_string(List.last(rows).id)
@@ -88,7 +109,7 @@ defmodule GroupherServer.CMS.SearchArtiments.ModuleScan do
       suboperation_ref: cursor
     }
 
-    EventHub.persist(SourceEvents.registry!(), :post_search_module, 1, payload, meta)
+    EventHub.persist(EventHub.registry!(), :artiment_search_module, 1, payload, meta)
   end
 
   defp continue(_, _), do: {:ok, :done}

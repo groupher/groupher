@@ -133,6 +133,13 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              recorded.release.id,
              published,
              operation_ref
+           ),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.doc_release(
+             recorded.release,
+             published,
+             deleted,
+             operation_ref
            ) do
       {:ok,
        %{
