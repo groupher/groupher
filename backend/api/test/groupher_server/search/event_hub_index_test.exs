@@ -89,7 +89,11 @@ defmodule GroupherServer.Search.EventHubIndexTest do
 
     {result, capture} =
       try do
-        SqlCapture.capture(fixture.article.id, "EventHub 恢复领取", fn -> consume(fixture, 2) end)
+        SqlCapture.capture(fixture.article.id, "EventHub 恢复领取", fn ->
+          assert {:ok, claims} = WorkItems.claim_batch(Atom.to_string(@listener), 0, 2)
+          assert %{^second => old, ^third => latest} = Map.new(claims, &{&1.event_id, &1})
+          Runner.run(fixture.registry, @listener, [old, latest])
+        end)
       after
         case previous do
           nil -> System.delete_env("SCENARIO_SQL_ATTRIBUTION")
@@ -97,21 +101,40 @@ defmodule GroupherServer.Search.EventHubIndexTest do
         end
       end
 
-    assert {:ok, completed} = result
-    assert MapSet.new(completed, & &1.event_id) == MapSet.new([second, third])
-    assert Enum.all?(completed, &(&1.status == :completed and &1.claim_generation == 1))
+    assert {:ok,
+            [
+              %{event_id: ^second, status: :completed, claim_generation: 1},
+              %{event_id: ^third, status: :completed, claim_generation: 1}
+            ]} = result
+
     assert %{state: :active, title: "最终选版", article_revision: 3} = document(fixture)
     assert {:ok, []} = consume(fixture, 2)
 
-    [index_lock] =
-      Enum.filter(capture.queries, &(&1.source == "index_state"))
+    [claim_sql, old_sql, latest_sql] =
+      capture.queries
+      |> Enum.chunk_by(&(&1.verb in ["BEGIN", "COMMIT"]))
+      |> Enum.reject(fn [query | _] -> query.verb in ["BEGIN", "COMMIT"] end)
 
+    refute Enum.any?(claim_sql ++ old_sql, &(&1.source in ["index_state", "documents"]))
+    assert Enum.any?(old_sql, &(&1.normalizedSql =~ "pg_try_advisory_xact_lock_shared"))
+    assert [index_lock] = Enum.filter(latest_sql, &(&1.source == "index_state"))
     assert index_lock.normalizedSql =~ "FOR SHARE SKIP LOCKED"
 
-    assert Enum.any?(capture.queries, fn query ->
-             query.sequence < index_lock.sequence and
-               query.normalizedSql =~ "pg_try_advisory_xact_lock_shared"
-           end)
+    assert [article_lock, binding_lock] =
+             Enum.filter(latest_sql, &(&1.normalizedSql =~ "advisory_xact_lock_shared"))
+
+    assert article_lock.normalizedSql =~ "pg_try_advisory_xact_lock_shared"
+    assert binding_lock.normalizedSql =~ "pg_advisory_xact_lock_shared"
+    assert article_lock.sequence < binding_lock.sequence
+    assert binding_lock.sequence < index_lock.sequence
+
+    assert [insert, replace] =
+             Enum.filter(latest_sql, &(&1.source == "documents" and &1.verb == "INSERT"))
+
+    assert insert.normalizedSql =~ "DO NOTHING"
+    assert replace.normalizedSql =~ "DO UPDATE"
+    assert index_lock.sequence < insert.sequence
+    assert insert.sequence < replace.sequence
 
     report_sql(capture, "两条积压恢复")
   end
@@ -136,7 +159,7 @@ defmodule GroupherServer.Search.EventHubIndexTest do
                Runner.run(fixture.registry, @listener, [old_claim])
              end)
 
-    refute Enum.any?(capture.queries, &(&1.source == "documents"))
+    refute Enum.any?(capture.queries, &(&1.source in ["index_state", "documents"]))
     assert {:error, reason} = Search.persist_documents([old_row])
     assert reason in [:terminal_deleted, :stale_revision]
     assert document(fixture) == terminal
