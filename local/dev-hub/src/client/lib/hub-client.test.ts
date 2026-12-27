@@ -152,3 +152,18 @@ test('reconnecting to a different instance leaves service controls disconnected'
     globalThis.EventSource = originalEventSource
   }
 })
+
+test('transient identity failure does not cache a rejected initialization', async () => {
+  const identity = { instanceId: 'current', repoRoot: '/checkout/current', apiVersion: 1 }
+  let calls = 0
+  const guard = createHubIdentityGuard(
+    async () => {
+      if (++calls === 1) return new Response(null, { status: 503 })
+      return Response.json(identity)
+    },
+    () => identity,
+  )
+  await assert.rejects(guard.mutationHeaders(), /verify/)
+  assert.deepEqual(await guard.mutationHeaders(), { 'X-Groupher-Instance-Id': 'current' })
+  assert.equal(calls, 3)
+})

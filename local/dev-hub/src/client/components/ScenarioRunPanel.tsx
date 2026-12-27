@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ScenarioRunControl } from '../../server/scenario-run-control.ts'
-import { requestScenarioControl } from '../lib/hub-client'
+import { requestScenarioControl, ScenarioControlHTTPError } from '../lib/hub-client'
 
 type Preview = Awaited<ReturnType<ScenarioRunControl['preview']>>
 type Receipt = ReturnType<ScenarioRunControl['status']>
@@ -22,6 +22,7 @@ export function ScenarioRunPanel() {
   const [receipt, setReceipt] = useState<Receipt>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [statusError, setStatusError] = useState('')
   const busy = useRef(false)
 
   async function perform(action: () => Promise<void>) {
@@ -42,13 +43,17 @@ export function ScenarioRunPanel() {
   useEffect(() => {
     if (!run) return
     const controller = new AbortController()
+    const discoveryDeadline = Date.now() + 10_000
     let timer: ReturnType<typeof setTimeout> | undefined
+    let missing = 0
     async function refresh() {
       try {
         const current = await requestScenarioControl<Receipt>(encodeURIComponent(run), 'GET', {
-          signal: controller.signal,
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
         })
         if (controller.signal.aborted) return
+        missing = 0
+        setStatusError('')
         setReceipt((previous) =>
           previous?.id === current.id &&
           previous.phase === 'cancelling' &&
@@ -57,12 +62,27 @@ export function ScenarioRunPanel() {
             : current,
         )
         if (active(current)) timer = setTimeout(refresh, 1500)
-        else sessionStorage.removeItem(currentRun)
-      } catch {
+        else {
+          sessionStorage.removeItem(currentRun)
+          setRun('')
+        }
+      } catch (error) {
         if (controller.signal.aborted) return
-        setError('无法读取当前运行状态。请核对 Hub 实例和场景报告。')
-        sessionStorage.removeItem(currentRun)
-        setRun('')
+        missing =
+          error instanceof ScenarioControlHTTPError &&
+          error.status === 404 &&
+          error.code === 'scenario_run_missing'
+            ? missing + 1
+            : 0
+        if (missing >= 3 && Date.now() >= discoveryDeadline) {
+          sessionStorage.removeItem(currentRun)
+          setReceipt(undefined)
+          setRun('')
+          setStatusError('当前 Hub 没有该运行。请先查看历史报告，再重新预览。')
+          return
+        }
+        setStatusError('暂未取得运行状态，正在重试。')
+        timer = setTimeout(refresh, 1500)
       }
     }
     void refresh()
@@ -96,10 +116,10 @@ export function ScenarioRunPanel() {
               setIds(event.target.value)
               setPreview(undefined)
             }}
-            disabled={pending || active(receipt) || (!!run && !receipt)}
+            disabled={pending || !!run}
           />
         </label>
-        <button disabled={pending || active(receipt) || (!!run && !receipt)}>预览</button>
+        <button disabled={pending || !!run}>预览</button>
       </form>
       {preview && (
         <section aria-label='运行预览'>
@@ -116,13 +136,15 @@ export function ScenarioRunPanel() {
               void perform(async () => {
                 const id = preview.id
                 setPreview(undefined)
-                const started = await requestScenarioControl<Receipt>(
-                  encodeURIComponent(id) + '/start',
-                  'POST',
-                )
-                sessionStorage.setItem(currentRun, started.id)
-                setReceipt(started)
-                setRun(started.id)
+                setReceipt(undefined)
+                sessionStorage.setItem(currentRun, id)
+                setRun(id)
+                setStatusError('正在确认启动状态。')
+                await requestScenarioControl<Receipt>(encodeURIComponent(id) + '/start', 'POST', {
+                  signal: AbortSignal.timeout(5000),
+                }).catch((error) => {
+                  if (error instanceof ScenarioControlHTTPError && error.status < 500) throw error
+                })
               })
             }
           >
@@ -143,12 +165,12 @@ export function ScenarioRunPanel() {
               disabled={pending}
               onClick={() =>
                 void perform(async () => {
-                  setReceipt(
-                    await requestScenarioControl<Receipt>(
-                      encodeURIComponent(receipt.id) + '/cancel',
-                      'POST',
-                    ),
+                  const cancelled = await requestScenarioControl<Receipt>(
+                    encodeURIComponent(receipt.id) + '/cancel',
+                    'POST',
+                    { signal: AbortSignal.timeout(5000) },
                   )
+                  setReceipt((previous) => (active(previous) ? cancelled : previous))
                 })
               }
             >
@@ -164,6 +186,7 @@ export function ScenarioRunPanel() {
           )}
         </section>
       )}
+      {statusError && <p role='status'>{statusError}</p>}
       {error && <p role='alert'>{error}</p>}
     </details>
   )

@@ -18,6 +18,7 @@ type Receipt = {
 }
 
 export class ScenarioControlError extends Error {}
+export class ScenarioRunMissing extends ScenarioControlError {}
 
 type Options = {
   preview: (ids: readonly string[]) => Promise<ScenarioPreview>
@@ -132,7 +133,7 @@ export class ScenarioRunControl {
   status(instance: string, id: string) {
     const current = this.active
     if (current?.instance !== instance || current.receipt.id !== id)
-      throw new ScenarioControlError('运行身份不匹配')
+      throw new ScenarioRunMissing('运行身份不匹配')
     return { ...current.receipt }
   }
 
