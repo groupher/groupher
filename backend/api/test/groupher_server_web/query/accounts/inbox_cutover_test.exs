@@ -61,8 +61,14 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert {:ok, :captured} = Messaging.notify(:notify_admin_new_article, event)
     assert %{"mailbox" => %{"unreadTotalCount" => 3}} = gq_query(viewer.conn, @summary)
 
-    assert %{"entries" => entries} =
-             gq_query(viewer.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+    {%{"entries" => entries}, sql} =
+      SqlCapture.capture("candidate-inbox-graphql", "publication-mixed-page", fn ->
+        gq_query(viewer.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+      end)
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({SqlCapture.counts(sql.queries), sql.elapsedUs}, label: sql.operation)
+    end
 
     assert length(entries) == 3
     assert Enum.all?(entries, &is_binary(&1["readRef"]))

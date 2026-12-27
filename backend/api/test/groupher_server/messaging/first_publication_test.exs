@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
 
   alias GroupherServer.{Accounts, CMS, Messaging}
   alias Accounts.Model.User
-  alias CMS.Model.Embeds
+  alias CMS.Model.{CommunityAdmin, Embeds}
   alias CMS.Outbox.Event
   alias Messaging.Model.Notice
   alias Messaging.Notices.Dedup
@@ -15,6 +15,7 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
     {community, article, _, author} = mock_article(:post)
     author = Repo.update!(Ecto.Changeset.change(author, nickname: "Frozen author"))
     {:ok, recipient} = db_insert(:user)
+    Repo.insert!(%CommunityAdmin{community_id: community.id, user_id: recipient.id})
     event = event(author, [author.id, recipient.id], article.id, community.id)
     %{author: author, recipient: recipient, event: event}
   end
@@ -107,6 +108,8 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
     variants = [
       %{f.event | contract_version: 99},
       %{f.event | operation_ref: nil},
+      %{f.event | data: Map.delete(f.event.data, "binding_instance_id")},
+      %{f.event | data: Map.put(f.event.data, "binding_instance_id", 0)},
       %{f.event | data: Map.delete(f.event.data, "occurred_at")},
       %{f.event | data: Map.delete(f.event.data, "occurrence_ref")},
       %{f.event | resource_id: Ecto.UUID.generate()},
@@ -210,6 +213,9 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
   end
 
   defp event(author, recipient_ids, article_id, community_id) do
+    original =
+      Repo.get_by!(Event, resource_id: article_id, event: "article.first_published_notification")
+
     %Event{
       id: Ecto.UUID.generate(),
       event: "article.first_published_notification",
@@ -224,7 +230,8 @@ defmodule GroupherServer.Test.Messaging.FirstPublicationTest do
         "thread" => "post",
         "title" => "Frozen public title",
         "digest" => "Frozen digest",
-        "author_id" => 13,
+        "binding_instance_id" => original.data["binding_instance_id"],
+        "author_id" => original.data["author_id"],
         "author_name" => author.nickname,
         "author" =>
           author
