@@ -11,6 +11,12 @@ defmodule GroupherServer.EventHub do
     end
   end
 
+  @doc "应用启动时固定不可变的正式装配与启用范围。"
+  defdelegate install_registry!(), to: GroupherServer.EventHub.Registry, as: :install!
+
+  @doc "核验已启用的作用域，返回与 Worker 共享的注册表。"
+  defdelegate live_registry(scope), to: GroupherServer.EventHub.Registry, as: :live
+
   @doc "校验当前静态装配。"
   defdelegate registry!(), to: GroupherServer.EventHub.Registry, as: :current!
 
@@ -41,6 +47,22 @@ defmodule GroupherServer.EventHub do
 
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
+
+  @doc "按当前静态合同和已保存路由校验原事件，不重新发布或交接。"
+  def verify_source(%GroupherServer.EventHub.Model.Event{} = record) do
+    with {:ok, contract} <-
+           GroupherServer.EventHub.Registry.event(
+             registry!(),
+             record.type,
+             record.payload_version
+           ),
+         {:ok, routes} <- GroupherServer.EventHub.Registry.routes(registry!(), contract),
+         true <- routes == record.expected_routes do
+      GroupherServer.EventHub.Persist.runtime_event(contract, record)
+    else
+      _ -> {:error, :invalid_source}
+    end
+  end
 
   @doc "供受信消费端读取并校验指定类型与版本的原事件。"
   defdelegate source_event(registry, id, type, version), to: GroupherServer.EventHub.Persist
