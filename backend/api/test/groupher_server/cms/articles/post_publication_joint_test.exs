@@ -210,6 +210,154 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       end
     end
 
+    for first <- [:direct, :match] do
+      test "同一 P1 的直接提及和订阅依次交接，先到 #{first}，撤下提及后保留阅读", f do
+        assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+        registry = PostPublicationJoint.registry!()
+        {fact, root} = scan_source(f)
+        first = unquote(first)
+
+        deliver_first(first, root.id, f.reader)
+
+        assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+        assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+        assert [%Match{} = match] = matches(fact)
+        event = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+        {result, sample} =
+          SqlCapture.capture("joint", "direct-match", fn -> inbox_next(registry) end)
+
+        assert {:ok, [%WorkItem{status: :completed}]} = result
+        report_inbox_sql(first, sample)
+        assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+        assert {:ok, :mention} = deliver_direct(root.id, f.reader)
+        assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+
+        assert {:ok, [%{id: message, unread: true}]} =
+                 Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+
+        assert {:ok, %{entries: [%{read_ref: ref}]}} =
+                 with_inbox_access(registry, event, f.reader, fn access ->
+                   NotificationRead.page(f.reader.id, "mention", 10, nil, fact.scope_ref, access)
+                 end)
+
+        assert {:ok, 1} =
+                 with_inbox_access(
+                   registry,
+                   event,
+                   f.reader,
+                   &NotificationRead.confirm(f.reader.id, ref, &1)
+                 )
+
+        article = Repo.get!(CMS.Model.Article, fact.target_ref)
+
+        work =
+          Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+        body = mock_body_bag(mock_rich_text("更新正文，移除提及"))
+
+        assert {:ok, edited} =
+                 CMS.Articles.save_working_copy(
+                   article,
+                   f.community,
+                   work.id,
+                   %{body_bag: body},
+                   work.revision,
+                   f.author,
+                   Ecto.UUID.generate()
+                 )
+
+        assert {:ok, _} =
+                 CMS.Articles.publish_article(
+                   article,
+                   f.community,
+                   %{working_copy_id: work.id, revision: edited.revision},
+                   fact.selection_ref,
+                   f.author,
+                   Ecto.UUID.generate()
+                 )
+
+        assert {:ok, receipts} = CMS.publication_mention_receipts([{fact, f.reader.id}])
+
+        assert [%Receipt{revoked_at: %DateTime{}}] =
+                 Map.fetch!(receipts, {fact.occurrence_ref, fact.scope_ref, f.reader.id})
+
+        assert {:ok, :notification} = deliver_direct(root.id, f.reader)
+        assert {:ok, :notification} = deliver_direct(root.id, f.reader)
+
+        assert {:ok, [%{id: ^message, unread: false}]} =
+                 Messaging.NotificationStore.page(f.reader.id, 10)
+
+        assert {:ok, []} = Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+        assert {:ok, %{mention: 0, notification: 0}} = NotificationRead.summary(f.reader.id)
+      end
+    end
+
+    test "直接偏好关闭再开启只撤下原 R，订阅另行暂停恢复也不补发", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      {registry, fact, event} = inbox_work(f)
+      assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), false, 1)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 2)
+      assert {:ok, :notification} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
+      id = Ecto.UUID.generate()
+      assert {:ok, %{current: paused}} = change_choice(f.community, f.reader, f.rule, :pause, id)
+      assert {:ok, _} = change_choice(f.community, f.reader, paused, :resume)
+
+      assert_recheck(
+        registry,
+        fact,
+        f.reader,
+        Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+      )
+
+      assert {:ok, :withdrawn} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, []} = Messaging.NotificationStore.page(f.reader.id, 10)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+    end
+
+    test "原订阅暂停后独立提及保留，恢复订阅不能替换原代次", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      {registry, fact, event} = inbox_work(f)
+      assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+      assert {:ok, [%{id: message}]} = Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+      id = Ecto.UUID.generate()
+      assert {:ok, %{current: paused}} = change_choice(f.community, f.reader, f.rule, :pause, id)
+      assert {:ok, _} = change_choice(f.community, f.reader, paused, :resume)
+
+      assert_recheck(
+        registry,
+        fact,
+        f.reader,
+        Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+      )
+
+      assert {:ok, :mention} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, [%{id: ^message, unread: true}]} =
+               Messaging.NotificationStore.page(f.reader.id, 10, "mention")
+
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(f.reader.id)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), false, 1)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 2)
+      assert {:ok, :withdrawn} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+    end
+
+    test "原提及缺设置时真实 Match 延后，后来开启也不追认", f do
+      {registry, _, event} = inbox_work(f)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      assert {:error, :direct_evidence_pending} = deliver_direct(event.causation_id, f.reader)
+
+      assert {:ok,
+              [%WorkItem{status: :pending, last_error_code: "subs_match_direct_evidence_pending"}]} =
+               inbox_next(registry)
+
+      assert {:ok, []} = inbox_next(registry)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+    end
+
     test "旧用户缺设置时保留原 R，之后开启不补发", f do
       command = Ecto.UUID.generate()
       assert {:ok, post} = publish(f, command)
@@ -230,6 +378,18 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert [%Receipt{revoked_at: %DateTime{}}] =
                rows[{fact.occurrence_ref, fact.scope_ref, f.reader.id}]
     end
+  end
+
+  defp deliver_first(:direct, source, reader) do
+    assert {:ok, :mention} = deliver_direct(source, reader)
+  end
+
+  defp deliver_first(:match, _, _), do: :ok
+
+  defp deliver_direct(source, reader) do
+    Repo.transact_result(fn ->
+      Subs.MatchEvents.project_direct_in_transaction(source, reader.id)
+    end)
   end
 
   defp direct(pairs) do
@@ -843,6 +1003,55 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     sweep_scan_page(registry, root)
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     assert matches(fact) == first
+  end
+
+  test "作者自订阅首发直接终结，同次其他订阅与提及独立处理", f do
+    {author, rule} = choose_reader(f, f.author)
+    {other, _} = choose_reader(f)
+    registry = PostPublicationJoint.registry!()
+    {fact, root} = scan_source(f)
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    by_recipient = Map.new(matches(fact), &{&1.recipient_id, &1})
+    assert map_size(by_recipient) == 3
+
+    deliver = fn recipient ->
+      match = Map.fetch!(by_recipient, recipient.id)
+      event = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+      assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
+      assert {:ok, [%WorkItem{event_id: id} = work]} = inbox_next(registry)
+      assert id == event.id
+      assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+      work
+    end
+
+    {self_work, sample} = SqlCapture.capture("delivery", "self", fn -> deliver.(author) end)
+    assert %WorkItem{status: :completed, last_error_code: nil} = self_work
+    refute Enum.any?(sample.queries, &(&1.source in ["notice_facts", "notice_reasons"]))
+    report_inbox_sql(:self, sample)
+    assert %WorkItem{status: :completed} = deliver.(other)
+
+    assert %WorkItem{status: :pending, last_error_code: "subs_match_direct_evidence_pending"} =
+             deliver.(f.reader)
+
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(other.id)
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = change_choice(f.community, author, rule, :pause, command)
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    scope = Repo.get_by!(Event, type: "subs_match_recheck_scope", operation_ref: operation)
+    consume_recheck(registry, scope)
+    assert [recheck] = recheck_children(scope)
+    consume_recheck(registry, recheck)
+
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(author.id)
+
+    refute Repo.exists?(
+             from(n in "notice_facts",
+               where: n.recipient_id == ^author.id and n.occurrence_ref == ^fact.occurrence_ref
+             ),
+             prefix: "messaging"
+           )
   end
 
   test "真实订阅 Match 只投影一行，重复交接不重复增加未读", f do
