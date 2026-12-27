@@ -7,6 +7,7 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.Activity.Model.DocLog
 
   alias CMS.Model.{
     ArticleEvent,
@@ -82,7 +83,7 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
 
   defp sources(targets, operation) do
     ids = Enum.group_by(Map.keys(targets), &elem(&1, 0), &elem(&1, 1))
-    articles = articles(Map.get(ids, :article, []), operation)
+    articles = articles(Map.get(ids, :article, []), targets, operation)
     bindings = bindings(Map.get(ids, :binding, []))
     comments = comments(Map.get(ids, :comment, []))
     facts = Map.merge(articles, bindings) |> Map.merge(comments)
@@ -95,17 +96,15 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
     end)
   end
 
-  defp articles([], _), do: %{}
+  defp articles([], _, _), do: %{}
 
-  defp articles(ids, operation) do
-    events =
-      Repo.all(
-        from(e in ArticleEvent,
-          where: e.article_id in ^ids and e.operation_ref == ^operation,
-          select: {e.article_id, e.type, e.after_snapshot_id}
-        )
-      )
-      |> Enum.group_by(&elem(&1, 0), fn {_, type, snapshot} -> {type, snapshot} end)
+  defp articles(ids, targets, operation) do
+    {docs, ordinary} =
+      Enum.split_with(ids, fn id -> Map.fetch!(targets, {:article, id}).thread == :doc end)
+
+    events = article_events(ordinary, operation)
+    doc_creations = doc_creations(docs, operation)
+    doc_publications = doc_publications(docs, operation)
 
     Repo.all(
       from(l in ArticleLifecycle,
@@ -124,9 +123,48 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
          thread: thread,
          state: state,
          snapshot_id: snapshot,
-         events: Map.get(events, id, [])
+         events: Map.get(events, id, []),
+         doc_created: MapSet.member?(doc_creations, id),
+         doc_publications: Map.get(doc_publications, id, [])
        }}
     end)
+  end
+
+  defp article_events([], _), do: %{}
+
+  defp article_events(ids, operation) do
+    Repo.all(
+      from(e in ArticleEvent,
+        where: e.article_id in ^ids and e.operation_ref == ^operation,
+        select: {e.article_id, e.type, e.after_snapshot_id}
+      )
+    )
+    |> Enum.group_by(&elem(&1, 0), fn {_, type, snapshot} -> {type, snapshot} end)
+  end
+
+  defp doc_creations([], _), do: MapSet.new()
+
+  defp doc_creations(ids, operation) do
+    Repo.all(
+      from(i in BindingInstance,
+        where:
+          i.article_id in ^ids and i.open_operation_ref == ^operation and is_nil(i.closed_at),
+        select: i.article_id
+      )
+    )
+    |> MapSet.new()
+  end
+
+  defp doc_publications([], _), do: %{}
+
+  defp doc_publications(ids, operation) do
+    Repo.all(
+      from(d in DocLog,
+        where: d.article_id in ^ids and d.operation_ref == ^operation and d.action == :published,
+        select: {d.article_id, d.metadata["snapshot_id"]}
+      )
+    )
+    |> Enum.group_by(&elem(&1, 0), &{:publish, elem(&1, 1)})
   end
 
   defp bindings([]), do: %{}
@@ -167,14 +205,23 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
 
   defp evidence(
          %{target_type: :article, article_id: id, thread: thread, action: action},
-         %{article_id: id, thread: thread, state: state, snapshot_id: snapshot, events: events},
+         %{article_id: id, thread: thread, state: state, snapshot_id: snapshot, events: events} =
+           source,
          _
        ) do
     cond do
-      action == :create and not Enum.any?(events, &(elem(&1, 0) == :create)) ->
+      thread == :doc and action == :create and
+          (not source.doc_created or state != :draft) ->
         {:error, :missing_creation}
 
-      action in [:create, :publish] and state in [:published, :archived] and
+      thread == :doc and action == :publish and
+          source.doc_publications != [{:publish, snapshot}] ->
+        {:error, :snapshot_mismatch}
+
+      thread != :doc and action == :create and not Enum.any?(events, &(elem(&1, 0) == :create)) ->
+        {:error, :missing_creation}
+
+      thread != :doc and action in [:create, :publish] and state in [:published, :archived] and
           {:publish, snapshot} not in events ->
         {:error, :snapshot_mismatch}
 

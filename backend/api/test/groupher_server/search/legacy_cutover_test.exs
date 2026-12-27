@@ -4,7 +4,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
 
   import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Repo, Search}
-  alias CMS.SearchArtiments.{Indexer, SourceEvents}
+  alias CMS.SearchArtiments.Indexer
   alias CMS.Model.BindingInstance
   alias CMS.Outbox.Event
   alias CMS.Interactions.Model.ConsumerProgress
@@ -59,7 +59,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
   setup do
     start_supervised!(Platform)
     config = Application.fetch_env!(:groupher_server, :search_artiments)
-    previous = Application.get_env(:groupher_server, :search_source_joint)
+    previous = Application.get_env(:groupher_server, :event_hub_live_scopes)
 
     Application.put_env(
       :groupher_server,
@@ -67,22 +67,25 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
       Keyword.put(config, :platform, Platform)
     )
 
-    Application.put_env(:groupher_server, :search_source_joint, true)
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [])
+    EventHub.install_registry!()
 
     on_exit(fn ->
       Application.put_env(:groupher_server, :search_artiments, config)
 
       if is_nil(previous) do
-        Application.delete_env(:groupher_server, :search_source_joint)
+        Application.delete_env(:groupher_server, :event_hub_live_scopes)
       else
-        Application.put_env(:groupher_server, :search_source_joint, previous)
+        Application.put_env(:groupher_server, :event_hub_live_scopes, previous)
       end
+
+      EventHub.install_registry!()
     end)
 
-    %{registry: SourceEvents.registry!()}
+    :ok
   end
 
-  test "冻结旧写权前完成原范围工作，迟到作业拒绝，唯一投影交付", %{registry: registry} do
+  test "冻结旧写权前完成原范围工作，迟到作业拒绝，唯一投影交付" do
     {site, article, _, _} = mock_article(:post)
     root = Repo.get_by!(Event, resource_id: article.id, event: "article.published")
 
@@ -118,17 +121,26 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert writes == Platform.writes()
     assert %BindingInstance{id: scope} = Repo.get_by!(BindingInstance, article_id: article.id)
 
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:search])
+    registry = EventHub.install_registry!()
+    source = Repo.get_by!(CMS.Model.ArticleEvent, article_id: article.id, type: :create)
+
+    assert {:ok, [_]} =
+             Repo.transact_result(fn ->
+               CMS.SearchArtiments.SourceJoint.article(article, source.operation_ref, :create)
+             end)
+
     event =
       Repo.one!(
         from(e in EventHub.Model.Event,
-          where: e.type == "post_search_source" and e.payload["article_id"] == ^article.id
+          where: e.type == "artiment_search_source" and e.payload["article_id"] == ^article.id
         )
       )
 
     assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
 
     assert {:ok, [%{status: :completed}]} =
-             EventHub.consume(registry, :isolated_post_search, 0, 1)
+             EventHub.consume(registry, :artiment_search, 0, 1)
 
     assert %{state: :active, scope_ref: ^scope} = Repo.get_by!(Document, article_id: article.id)
     assert writes == Platform.writes()

@@ -95,6 +95,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
            ),
          true <- length(bindings) == length(article_ids),
          {:ok, _} <- BindingInstances.close_for_purge_in_transaction(bindings, operation_ref),
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.close_docs(article_ids, operation_ref),
          {:ok, :pass} <- purge_documents(community, docs, articles, actor, command_id),
          {:ok, :pass} <- remove_trash(action, nodes, docs),
          {:ok, _event} <- log_purge_activity(community, action, docs, actor, command_id),

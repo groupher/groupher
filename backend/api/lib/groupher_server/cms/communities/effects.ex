@@ -74,7 +74,14 @@ defmodule GroupherServer.CMS.Communities.Effects do
                nil,
                operation_ref
              ),
-           {:ok, _event} <- enqueue_presentation_changed(community, operation_ref) do
+           {:ok, _event} <- enqueue_presentation_changed(community, operation_ref),
+           {:ok, _} <-
+             CMS.SearchArtiments.SourceJoint.community_visibility(
+               community,
+               before_public?,
+               after_public?,
+               operation_ref
+             ) do
         {:ok, :pass}
       end
     end
