@@ -11,23 +11,59 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   @doc "建立隔离账本。测试进程可跨应用重启或回档保留同一账本。"
   def start_link do
-    Agent.start_link(fn ->
-      %{
-        requests: %{},
-        request_keys: MapSet.new(),
-        items: %{},
-        events: %{},
-        calls: 0,
-        accepted: 0,
-        recovery: nil
-      }
+    Agent.start_link(fn -> empty(nil) end)
+  end
+
+  @doc "隔离文件账本。新建和恢复显式分离，缺失或不完整的恢复文件拒绝启动。"
+  def start_link(mode, path) when mode in [:new, :restore] and is_binary(path) do
+    if File.exists?(path) == (mode == :restore) do
+      Agent.start_link(fn -> open_ledger(mode, path) end)
+    else
+      {:error, :ledger_unavailable}
+    end
+  end
+
+  defp empty(storage) do
+    %{
+      requests: %{},
+      request_keys: MapSet.new(),
+      items: %{},
+      events: %{},
+      calls: 0,
+      accepted: 0,
+      recovery: nil,
+      storage: storage
+    }
+  end
+
+  defp open_ledger(mode, path) do
+    {:ok, table} = :dets.open_file(__MODULE__, file: String.to_charlist(path), repair: false)
+
+    case {mode, :dets.lookup(table, :ledger)} do
+      {:new, []} -> persist(empty(table))
+      {:restore, [{:ledger, %{storage: ^table, request_keys: %MapSet{}} = snapshot}]} -> snapshot
+      _ -> raise "isolated ledger unavailable"
+    end
+  end
+
+  defp persist(%{storage: nil} = state), do: state
+
+  defp persist(%{storage: table} = state) do
+    :ok = :dets.insert(table, {:ledger, state})
+    :ok = :dets.sync(table)
+    state
+  end
+
+  defp update(ledger, fun) do
+    Agent.get_and_update(ledger, fn state ->
+      {result, updated} = fun.(state)
+      {result, persist(updated)}
     end)
   end
 
   @doc "回档前启用隔离，仅允许独立证据覆盖的健康业务身份。空集合禁止所有提交。"
   def isolate(ledger, healthy_keys) when is_list(healthy_keys) do
-    Agent.update(ledger, &%{&1 | recovery: MapSet.new(healthy_keys)})
-    {:ok, :isolated}
+    update(ledger, &{{:ok, :isolated}, %{&1 | recovery: MapSet.new(healthy_keys)}})
   end
 
   @doc "仅提交一次。调用和本地确认分离，允许先处理回调，或丢失响应。"
@@ -63,7 +99,7 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   defp request_key({:email, account, key, _generation}), do: {account, key}
 
   defp record(ledger, proof, reply) do
-    Agent.get_and_update(ledger, fn state ->
+    update(ledger, fn state ->
       if blocked?(state, proof) do
         {{:error, :reconcile_only}, state}
       else
@@ -151,7 +187,7 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   def issue(ledger, {:email, account, _, _} = identity, event_id, type)
       when is_binary(event_id) and byte_size(event_id) in 1..128 and
              type in [:accepted, :failed, :bounced] do
-    Agent.get_and_update(ledger, fn state ->
+    update(ledger, fn state ->
       key = {account, event_id}
 
       case {state.events[key], state.requests[identity]} do
@@ -191,8 +227,7 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   defp apply_event(ledger, identity, :bounced, request) do
     with {:ok, attempt} <- DeliveryStore.observe({identity, request.result}) do
-      Agent.update(ledger, &put_in(&1.requests[identity].bounced, true))
-      {:ok, attempt}
+      update(ledger, &{{:ok, attempt}, put_in(&1.requests[identity].bounced, true)})
     end
   end
 end

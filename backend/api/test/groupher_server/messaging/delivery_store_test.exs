@@ -81,6 +81,51 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     refute Repo.exists?(attempts)
   end
 
+  @tag :tmp_dir
+  test "独立文件账本重启后恢复受理和未知，拒绝缺失文件", ctx do
+    path = Path.join(ctx.tmp_dir, "provider.dets")
+    on_exit(fn -> File.rm(path) end)
+    assert {:error, _} = Provider.start_link(:restore, path)
+    {:ok, provider} = Provider.start_link(:new, path)
+    accepted = package(ctx, 1)
+    unknown = package(ctx, 1)
+
+    for {attempt, response} <- [{accepted, :disconnect}, {unknown, :unknown}] do
+      assert {:ok, :response_lost} =
+               run(fn ->
+                 Provider.submit(
+                   provider,
+                   attempt.identity,
+                   fn -> evidence(ctx, attempt) end,
+                   response
+                 )
+               end)
+    end
+
+    assert {:ok, :isolated} = Provider.isolate(provider, [])
+    Agent.stop(provider)
+    {:ok, restored} = Provider.start_link(:restore, path)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Provider.reconcile(restored, accepted.identity) end)
+
+    assert {:ok, %{state: :unknown}} =
+             run(fn -> Provider.reconcile(restored, unknown.identity) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(
+                 restored,
+                 unknown.identity,
+                 fn -> evidence(ctx, unknown) end,
+                 :accept
+               )
+             end)
+
+    assert %{calls: 2, accepted: 1} = Agent.get(restored, & &1)
+    Agent.stop(restored)
+  end
+
   test "独立账本保留受理，确认丢失后跨 25 小时只允许对账", ctx do
     {:ok, provider} = Provider.start_link()
     attempt = package(ctx, 2)
