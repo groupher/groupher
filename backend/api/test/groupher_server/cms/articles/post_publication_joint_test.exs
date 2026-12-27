@@ -625,7 +625,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert source_event_id == event.id
     default = EventHub.registry!()
     assert {:ok, :checked} = EventHub.check_declarations!()
-    assert %{events: %{}, listeners: %{}} = default
+    assert Map.has_key?(default.listeners, :follow_notice)
+    refute Map.has_key?(default.events, :post_first_visible)
+    refute Map.has_key?(default.listeners, :isolated_post_direct)
     assert {:ok, []} = EventHub.sweep(default)
     assert %Event{dispatch_status: :pending} = Repo.get!(Event, event.id)
 

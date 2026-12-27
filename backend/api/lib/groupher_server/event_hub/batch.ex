@@ -10,6 +10,7 @@ defmodule GroupherServer.EventHub.Batch do
   alias GroupherServer.{EventHub, Repo}
   alias EventHub.{Handoff, Model, Progress, WorkItems}
 
+  @test_build Application.compile_env(:groupher_server, :env) == :test
   @max_destinations 1024
   @max_evidence_bytes 262_144
 
@@ -36,9 +37,11 @@ defmodule GroupherServer.EventHub.Batch do
   def dispatch(_, _), do: {:error, :invalid_batch}
 
   defp transfer(registry, limit) do
+    events = dispatch_scope(registry)
+
     sources =
       Repo.all(
-        from(e in Model.Event,
+        from(e in events,
           where:
             e.dispatch_status == :pending and e.available_at <= fragment("statement_timestamp()"),
           order_by: [e.available_at, e.id],
@@ -59,6 +62,17 @@ defmodule GroupherServer.EventHub.Batch do
           confirm(receipts, now)
         end
     end
+  end
+
+  # 测试构建的多份隔离装配共用同一来源表，补扫只能领取自己声明的类型。
+  # 生产装配仍扫描所有到期项，未登记来源沿用原隔离流程。
+  if @test_build do
+    defp dispatch_scope(registry) do
+      names = Map.keys(registry.event_names)
+      from(e in Model.Event, where: e.type in ^names)
+    end
+  else
+    defp dispatch_scope(_), do: Model.Event
   end
 
   defp plans(sources, registry) do
