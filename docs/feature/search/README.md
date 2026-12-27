@@ -66,6 +66,8 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 ## S4.2 文章联合候选
 
+[联合切换与拆除](roadmap/ownership-cutover.md)记录正式放行条件、目标查询的权责和旧刷新拆除顺序。
+
 [文章来源联验](../../../backend/api/test/groupher_server/search/source_joint_test.exs)覆盖 Post、Blog、Changelog、Doc。启动时由 EventHub 统一装配，`event_hub_live_scopes` 默认空列表。隔离环境显式登记 `:search` 后，来源和 runner 共用 `EventHub.live_registry(:search)` 的启动快照，生产构建拒绝启用。创建和发布、评论创建编辑删除、镜像与迁移、撤回恢复及物理删除在原命令事务登记修订和来源事件。父文事件按原绑定分批展开评论，单页最多 100 键，后续页核对原事件及操作。关闭范围按历史键写终局。领取前暂停不改变索引，恢复后以当前证据交付。
 
 审核决定和结果完成后登记最终状态。平台阻断推进父文，社区阻断仅推进对应绑定，评论审核推进评论修订。模块开关或社区公共可读状态变化只登记按线程区分的社区事件，[模块扫描](../../../backend/api/lib/groupher_server/cms/search_artiments/module_scan.ex)按原实例键每页最多处理 50 个绑定。领取时重验当前模块和实例，已被相反状态替代的旧页停止，最新事件重新覆盖范围。Doc 以工作区创建操作、原绑定、封存 Release 成员、发布活动及正文选版共同取证，清除前登记原实例终局。

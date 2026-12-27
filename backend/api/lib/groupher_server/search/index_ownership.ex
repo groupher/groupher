@@ -193,6 +193,20 @@ defmodule GroupherServer.Search.IndexOwnership do
 
   @doc "将查询版本和写权作为同一快照读取，暂停和缺证时拒绝。"
   def index_version do
+    with {:ok, {_, id}} <- index_snapshot(), do: {:ok, id}
+  end
+
+  @doc "正式查询只使用已接管代次与同一快照下的重建版本。"
+  def owned_index_version do
+    with {:ok, _} <- EventHub.live_registry(:search),
+         {:ok, {%{mode: :owned, generation: generation}, id}} <- index_snapshot() do
+      {:ok, "#{generation}/#{id}"}
+    else
+      _ -> {:error, :source_unavailable}
+    end
+  end
+
+  defp index_snapshot do
     result =
       Repo.one(
         from(w in WriterState,
@@ -205,7 +219,7 @@ defmodule GroupherServer.Search.IndexOwnership do
 
     with {%WriterState{} = state, id} <- result,
          {:ok, _} <- configured(state) do
-      {:ok, id}
+      {:ok, {state, id}}
     else
       _ -> {:error, :source_unavailable}
     end
