@@ -234,12 +234,12 @@ defmodule GroupherServer.Test.CMS.Review.SourceTest do
     assert %{data: %{"directed" => "v1"}} = outbox(hold.artiment_review_id)
   end
 
-  test "原事实交接后，丢失的任务只由原 Jobs 修复", ctx do
+  test "补扫恢复待交接工作，任务丢失只由原 Jobs 修复", ctx do
     command = Ecto.UUID.generate()
     assert {:ok, _} = recheck(ctx, command)
     {request, source} = original(command)
-    assert {:ok, _} = EventHub.handoff(ctx.registry, source.id, %{})
-    work = Repo.get_by!(Model.WorkItem, event_id: source.id)
+    {work, roles} = sweep_to_source(ctx.registry, source)
+    assert Enum.any?(roles, &(&1.listener == "review_handoff" and &1.partition == work.partition))
     assert {:ok, claim} = WorkItems.claim(work.id)
     assert {:ok, [%{status: :completed}]} = Runner.run(ctx.registry, :review_handoff, [claim])
     assert {:ok, _} = EventHub.handoff(ctx.registry, source.id, %{})
@@ -255,17 +255,16 @@ defmodule GroupherServer.Test.CMS.Review.SourceTest do
                CMS.Review.Source.verify_handoff(loaded, meta)
              end)
 
-    Repo.update!(
-      Ecto.Changeset.change(event, available_at: DateTime.add(DateTime.utc_now(:second), -600))
-    )
+    available_at = DateTime.add(DateTime.utc_now(:second), -600)
+    Repo.update!(Ecto.Changeset.change(event, available_at: available_at))
 
     previous = Application.get_env(:groupher_server, :env)
     Application.put_env(:groupher_server, :env, :dev)
 
     try do
-      reconcile_until_registered(jobs)
-      assert {:ok, _} = EventHub.handoff(ctx.registry, source.id, %{})
-      assert Repo.aggregate(jobs, :count) == 1
+      job = reconcile_to_job(jobs, available_at)
+      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      assert Repo.all(jobs) == [job]
 
       assert {:ok, :registered} =
                Repo.transact_result(fn ->
@@ -278,13 +277,43 @@ defmodule GroupherServer.Test.CMS.Review.SourceTest do
     end
   end
 
-  defp reconcile_until_registered(jobs) do
-    assert {:ok, %{repaired: repaired}} = CMS.reconcile_outbox_schedules()
+  defp sweep_to_source(registry, source) do
+    preceding =
+      from(e in Model.Event,
+        where: e.dispatch_status == :pending and e.available_at <= ^source.available_at
+      )
 
-    unless Repo.exists?(jobs) do
-      assert repaired > 0, "补扫已无进展，夹具任务仍未登记"
-      reconcile_until_registered(jobs)
-    end
+    # 无效来源可能让这一轮只处理一条，因此以候选数为保守上限。
+    limit = Repo.aggregate(preceding, :count) + 1
+
+    result =
+      Enum.find_value(1..limit, fn _ ->
+        assert {:ok, roles} = EventHub.sweep(registry)
+
+        case Repo.get_by(Model.WorkItem, event_id: source.id) do
+          nil -> nil
+          work -> {work, roles}
+        end
+      end)
+
+    assert result, "在有界补扫内未找到夹具事件的工作"
+    result
+  end
+
+  defp reconcile_to_job(jobs, available_at) do
+    preceding = from(e in CMS.Outbox.Event, where: e.available_at <= ^available_at)
+    limit = Repo.aggregate(preceding, :count) + 1
+
+    job =
+      Enum.find_value(1..limit, fn _ ->
+        assert {:ok, %{repaired: repaired}} = CMS.reconcile_outbox_schedules()
+        job = Repo.one(jobs)
+        assert job || repaired > 0, "补扫已无进展，夹具任务仍未登记"
+        job
+      end)
+
+    assert job, "在有界补扫内未找到夹具任务"
+    job
   end
 
   defp recheck(ctx, command) do
