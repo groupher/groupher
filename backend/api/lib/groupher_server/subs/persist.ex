@@ -34,11 +34,22 @@ defmodule GroupherServer.Subs.Persist do
 
   @doc "锁后重读本人修订，原子保存关系、条件、渠道与域边界。"
   def change(ref, user_id, params) do
+    change_choice(ref, user_id, %{scope: 0, target: nil, option: :post_publication}, params)
+  end
+
+  @doc "只在本人命令变更阶段写入已校验的原 Post 范围和单项选择。"
+  def change_post(ref, user_id, %{scope: scope, option: option} = resource, params)
+      when is_integer(scope) and scope > 0 and option in [:post_comment, :post_solution] do
+    change_choice(ref, user_id, resource, params)
+  end
+
+  defp change_choice(ref, user_id, resource, params) do
     with {:ok, domain} <- lock_domain(ref),
-         {:ok, current} <- Query.current(ref, user_id),
+         {:ok, current} <- Query.current(ref, user_id, resource.scope, resource.option),
          {:ok, :pass} <- check_revision(current, params),
          boundary = domain.boundary + 1,
-         {:ok, identity} <- change_selection(domain, user_id, current, params.action, boundary),
+         {:ok, identity} <-
+           change_selection(domain, user_id, resource, current, params.action, boundary),
          {:ok, _} <- Repo.update(Ecto.Changeset.change(domain, boundary: boundary)) do
       {:ok, Map.put(identity, :boundary, boundary)}
     end
@@ -52,18 +63,31 @@ defmodule GroupherServer.Subs.Persist do
     end
   end
 
+  @doc "在本人 Post 命令 Gate 阶段先锁域，再锁文章。"
+  def lock_post_domain(ref) do
+    if Repo.in_transaction?() and StageContext.current() == :gate do
+      locked_domain(ref)
+    else
+      {:error, :subscription_command_required}
+    end
+  end
+
   defp lock_domain(ref) do
     with {:ok, :pass} <- command_stage() do
-      query =
-        from(d in RuleDomain,
-          where: d.community_ref == ^ref and is_nil(d.retired_at),
-          lock: "FOR UPDATE"
-        )
+      locked_domain(ref)
+    end
+  end
 
-      case Repo.one(query) do
-        nil -> {:error, :rule_domain_unverified}
-        domain -> {:ok, domain}
-      end
+  defp locked_domain(ref) do
+    query =
+      from(d in RuleDomain,
+        where: d.community_ref == ^ref and is_nil(d.retired_at),
+        lock: "FOR UPDATE"
+      )
+
+    case Repo.one(query) do
+      nil -> {:error, :rule_domain_unverified}
+      domain -> {:ok, domain}
     end
   end
 
@@ -106,16 +130,18 @@ defmodule GroupherServer.Subs.Persist do
 
   defp check_revision(_, _), do: {:error, :stale_subscription}
 
-  defp change_selection(%{post_enabled_from_boundary: nil}, _, _, action, _)
+  defp change_selection(%{post_enabled_from_boundary: nil}, _, _, _, action, _)
        when action in [:select, :resume] do
     {:error, :post_disabled}
   end
 
-  defp change_selection(domain, user_id, nil, :select, boundary) do
+  defp change_selection(domain, user_id, resource, nil, :select, boundary) do
     with {:ok, subscription} <-
            Repo.insert(%Subscription{
              community_ref: domain.community_ref,
              user_id: user_id,
+             resource_scope_ref: resource.scope,
+             option_type: resource.option,
              revision: 1,
              started_at_boundary: boundary
            }),
@@ -123,7 +149,9 @@ defmodule GroupherServer.Subs.Persist do
            Repo.insert(%Condition{
              subscription_id: subscription.id,
              community_ref: domain.community_ref,
-             option_type: :post_publication,
+             option_type: resource.option,
+             resource_scope_ref: resource.scope,
+             target_ref: resource.target,
              started_at_boundary: boundary,
              active_period: 1,
              active_from_boundary: boundary
@@ -139,7 +167,7 @@ defmodule GroupherServer.Subs.Persist do
     end
   end
 
-  defp change_selection(_domain, _user_id, current, action, boundary) do
+  defp change_selection(_domain, _user_id, _resource, current, action, boundary) do
     with {:ok, attrs} <- interval(current, action, boundary),
          {:ok, _} <- update_condition(current, attrs),
          {:ok, _} <- update_channel(current, action),
