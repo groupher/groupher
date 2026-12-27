@@ -8,7 +8,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
-  alias Messaging.{NotificationScan, NotificationStore}
+  alias Messaging.{NotificationScan, NotificationSnapshot, NotificationStore}
 
   @doc "原关系撤销在收件人锁内推进授权修订。独立新增仅进入下一轮成员水位。"
   def changed_in_transaction(:user_followed, %{recipient: recipient})
@@ -81,7 +81,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     grouped = Enum.group_by(rows, &source/1)
 
     with true <- length(rows) == length(Enum.uniq(ids)),
-         false <- Map.has_key?(grouped, :unknown),
+         true <- Enum.all?(Map.keys(grouped), &(&1 == :follow)),
          {:ok, follows} <- follow_access(recipient, Map.get(grouped, :follow, [])) do
       {:ok, follows}
     else
@@ -113,16 +113,30 @@ defmodule GroupherServer.Messaging.NotificationAccess do
 
   defp scoped_facts(recipient, ids) when is_list(ids) and length(ids) <= 500 do
     rows = facts(recipient, ids)
-    {follows, requests} = Enum.split_with(rows, &(source(&1) == :follow))
+    {follows, other} = Enum.split_with(rows, &(source(&1) == :follow))
+    {publications, requests} = Enum.split_with(other, &(source(&1) == :publication))
 
     with true <- length(rows) == length(Enum.uniq(ids)),
          {:ok, follow_ids} <- follow_access(recipient, follows),
+         {:ok, publication_ids, publication_versions} <-
+           publication_access(recipient, publications),
          {:ok, request_ids, versions} <- request_access(recipient, requests) do
-      proofs = Map.merge(Map.new(follows, &{&1.notice_id, %{}}), versions)
-      {:ok, revision(recipient), MapSet.union(follow_ids, request_ids), proofs}
+      proofs =
+        Map.new(follows, &{&1.notice_id, %{}})
+        |> Map.merge(versions)
+        |> Map.merge(publication_versions)
+
+      visible = follow_ids |> MapSet.union(request_ids) |> MapSet.union(publication_ids)
+      {:ok, revision(recipient), visible, proofs}
     else
       _ -> {:error, :unavailable}
     end
+  end
+
+  defp publication_access(_, []), do: {:ok, MapSet.new(), %{}}
+
+  defp publication_access(recipient, rows) do
+    NotificationSnapshot.authorized(recipient, {:scoped, Enum.map(rows, & &1.notice_id)})
   end
 
   defp request_access(_, []), do: {:ok, MapSet.new(), %{}}
@@ -207,6 +221,10 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   defp source(%{scope: {"none", 0}, occurrence: {"follow", _}}), do: :follow
+
+  defp source(%{scope: {"community", id}, occurrence: {"publication", _}}) when id > 0,
+    do: :publication
+
   # CMS 事实须等待对应范围的权威修订，账户关系修订不能代替。
   defp source(_), do: :unknown
 

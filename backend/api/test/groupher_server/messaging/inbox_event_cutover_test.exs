@@ -107,6 +107,21 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:ok, %{"author" => author}} = NotificationSnapshot.publication(recipient.id, event.id)
     assert author["id"] == event.data["author"]["id"]
     assert :error == Map.fetch(event.data, "recipient_ids")
+    authorize = NotificationAccess.scoped_authorizer(recipient.id)
+
+    assert {:ok, %{notification: 1}} =
+             NotificationRead.checked_summary(recipient.id, 10, authorize)
+
+    assert {:ok, [%{id: message}]} = NotificationStore.page(recipient.id, 10)
+    assert {:ok, ref} = NotificationRead.reference(recipient.id, message, authorize)
+    admin = Repo.get_by!(CommunityAdmin, community_id: community.id, user_id: recipient.id)
+    Repo.delete!(admin)
+    assert {:error, :unavailable} = NotificationRead.confirm(recipient.id, ref, authorize)
+
+    assert {:ok, %{notification: 0}} =
+             NotificationRead.checked_summary(recipient.id, 10, authorize)
+
+    assert {:error, :unavailable} = NotificationSnapshot.publication(recipient.id, event.id)
     assert {:error, %{reason: :inbox_unavailable}} = Accounts.Inbox.summary(recipient)
 
     assert {:error, %{reason: :inbox_unavailable}} =

@@ -211,7 +211,12 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
       "occurred_at" => DateTime.to_iso8601(occurred_at)
     }
 
-    with {:ok, original} <- CMS.Outbox.first_publication(article.id, dedupe_key),
+    with %ArticleBinding{} = binding <-
+           Repo.get_by(ArticleBinding, article_id: article.id, community_id: community.id),
+         {:ok, [instance]} <-
+           CMS.Articles.BindingInstances.resolve_active_scopes_in_transaction([binding]),
+         identity = Map.put(identity, "binding_instance_id", instance.id),
+         {:ok, original} <- CMS.Outbox.first_publication(article.id, dedupe_key),
          {:ok, data} <- publication_data(original, identity, operation_ref, community, snapshot) do
       CMS.Outbox.send(%{
         event: "article.first_published_notification",
@@ -222,6 +227,9 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
         dedupe_key: dedupe_key,
         data: data
       })
+    else
+      nil -> {:error, :first_publication_binding_not_found}
+      {:error, _} = error -> error
     end
   end
 
@@ -360,6 +368,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
       "article.first_published_notification" ->
         CMS.Outbox.Event.project_fields(data, [
           "article_id",
+          "binding_instance_id",
           "community_id",
           "community_slug",
           "thread",

@@ -48,6 +48,48 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     %{owner: recipient, actor: actor, other: other, conn: simu_conn(:user, recipient)}
   end
 
+  test "管理员首发、共同作者请求和关注共用列表，撤权后同一页的旧引用失效", ctx do
+    enable_candidate()
+    {community, article, _, owner} = mock_article(:post)
+    viewer = %{ctx | owner: owner, conn: simu_conn(:user, owner)}
+    _ = deliver(viewer)
+    _ = deliver_co_author(owner)
+
+    event =
+      Repo.get_by!(Event, resource_id: article.id, event: "article.first_published_notification")
+
+    assert {:ok, :captured} = Messaging.notify(:notify_admin_new_article, event)
+    assert %{"mailbox" => %{"unreadTotalCount" => 3}} = gq_query(viewer.conn, @summary)
+
+    assert %{"entries" => entries} =
+             gq_query(viewer.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
+    assert length(entries) == 3
+    assert Enum.all?(entries, &is_binary(&1["readRef"]))
+
+    publication_id =
+      Repo.one!(
+        from(n in "notice_facts",
+          join: m in "messages",
+          on: m.single_notice_id == n.id,
+          where: n.recipient_id == ^owner.id and n.occurrence_type == "publication",
+          select: m.id
+        ),
+        prefix: "messaging"
+      )
+
+    original = Enum.find(entries, &(to_string(&1["id"]) == to_string(publication_id)))
+    suspend(community)
+    assert_inbox_error(viewer.conn, @confirm, %{reference: original["readRef"]})
+    assert %{"mailbox" => %{"unreadTotalCount" => 2}} = gq_query(viewer.conn, @summary)
+
+    assert %{"entries" => remaining} =
+             gq_query(viewer.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
+    assert length(remaining) == 2
+    refute Enum.any?(remaining, &(&1["id"] == original["id"]))
+  end
+
   test "真实关注后服务端签发引用，跨人拒绝，重复确认保持未读准确", ctx do
     assert {:ok, revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
     _ = deliver(ctx)

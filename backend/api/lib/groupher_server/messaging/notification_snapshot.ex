@@ -7,7 +7,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
-  alias CMS.Model.{Article, Community}
+  alias CMS.Model.{Article, BindingInstance, CommunityAdmin, CommunityLifecycle}
   alias CMS.Outbox.Event
   alias Messaging.NotificationStore
 
@@ -25,6 +25,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
             "community_id" => community,
             "author" => %{"id" => actor, "user_id" => actor},
             "notify_user_ids" => recipients,
+            "binding_instance_id" => instance_id,
             "title" => title,
             "thread" => thread
           }
@@ -32,7 +33,8 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
         ref,
         time
       )
-      when is_list(recipients) and is_integer(actor) and actor > 0 and is_integer(community) and
+      when is_integer(instance_id) and instance_id > 0 and is_list(recipients) and
+             is_integer(actor) and actor > 0 and is_integer(community) and
              community > 0 and
              is_binary(title) and is_binary(thread) do
     with {:ok, ^id} <- Ecto.UUID.cast(id),
@@ -88,6 +90,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
       occurrence_ref: ref,
       community_id: data["community_id"],
       article_id: Ecto.UUID.dump!(event.resource_id),
+      binding_instance_id: data["binding_instance_id"],
       thread: data["thread"],
       author_id: author["id"],
       author_snapshot: author,
@@ -138,6 +141,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
           event_id: s.event_id,
           operation_ref: s.operation_ref,
           article_id: s.article_id,
+          binding_instance_id: s.binding_instance_id,
           author_id: s.author_id,
           author_snapshot: s.author_snapshot,
           title: s.title,
@@ -201,6 +205,10 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
 
   @doc "按原文章和社区批量核对首发事实。其他来源的候选交由各自权威核验。"
   def authorized(recipient, ids) when is_list(ids) do
+    with {:ok, visible, _} <- authorized(recipient, {:scoped, ids}), do: {:ok, visible}
+  end
+
+  def authorized(recipient, {:scoped, ids}) when is_list(ids) and length(ids) <= 500 do
     query =
       from(n in "notice_facts",
         join: r in "publication_recipients",
@@ -209,33 +217,49 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
             r.scope_type == n.scope_type and r.community_id == n.scope_ref and
             r.occurrence_type == n.occurrence_type and r.occurrence_ref == n.occurrence_ref,
         join: s in "publication_snapshots",
-        on: s.event_id == r.event_id,
+        on:
+          s.event_id == r.event_id and s.community_id == r.community_id and
+            s.occurrence_ref == r.occurrence_ref and s.occurred_at == n.occurred_at,
+        join: member in "message_members",
+        on:
+          member.notice_id == n.id and member.recipient_id == n.recipient_id and
+            member.active and member.visible and member.actor_id == s.author_id,
+        join: admin in CommunityAdmin,
+        on: admin.community_id == r.community_id and admin.user_id == r.recipient_id,
+        join: lifecycle in CommunityLifecycle,
+        on: lifecycle.community_id == r.community_id,
         where:
           n.recipient_id == ^recipient and n.id in ^ids and is_nil(n.withdrawn_at) and
-            is_nil(s.redacted_at),
+            is_nil(s.redacted_at) and not is_nil(s.binding_instance_id),
         select: %{
           notice_id: n.id,
           article_id: s.article_id,
+          binding_instance_id: s.binding_instance_id,
+          author_id: s.author_id,
           community_id: s.community_id,
+          version: lifecycle.version,
           thread: s.thread
         }
       )
 
-    case Repo.get(User, recipient) do
-      nil ->
-        {:error, :unavailable}
+    with true <- Repo.in_transaction?(),
+         %User{} = viewer <- Repo.get(User, recipient),
+         targets <- Repo.all(query, prefix: "messaging"),
+         versions = Map.new(targets, &{&1.community_id, &1.version}),
+         {:ok, :current} <- CMS.verify_article_inbox_community_versions(versions) do
+      visible =
+        targets
+        |> Enum.group_by(& &1.thread)
+        |> Enum.flat_map(fn {thread, rows} ->
+          allowed_targets(viewer, Map.fetch!(@threads, thread), rows)
+        end)
 
-      viewer ->
-        targets = Repo.all(query, prefix: "messaging")
+      proofs =
+        Map.new(targets, &{&1.notice_id, %{Integer.to_string(&1.community_id) => &1.version}})
 
-        visible =
-          targets
-          |> Enum.group_by(& &1.thread)
-          |> Enum.flat_map(fn {thread, rows} ->
-            allowed_targets(viewer, Map.fetch!(@threads, thread), rows)
-          end)
-
-        {:ok, MapSet.new(visible)}
+      {:ok, MapSet.new(visible), Map.merge(Map.new(ids, &{&1, %{}}), proofs)}
+    else
+      _ -> {:error, :unavailable}
     end
   end
 
@@ -245,15 +269,31 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
         do: CMS.gate_context_scope_doc_public(),
         else: CMS.gate_context_scope_article_public(thread)
 
-    keys = Enum.map(rows, &Map.update!(&1, :article_id, fn id -> Ecto.UUID.load!(id) end))
-    types = %{notice_id: :integer, article_id: Ecto.UUID, community_id: :integer, thread: :string}
+    types = %{
+      notice_id: :integer,
+      article_id: Ecto.UUID,
+      community_id: :integer,
+      binding_instance_id: :integer,
+      author_id: :integer
+    }
+
+    keys =
+      Enum.map(rows, fn row ->
+        row |> Map.take(Map.keys(types)) |> Map.update!(:article_id, &Ecto.UUID.load!/1)
+      end)
 
     case CMS.gate_scope(Article, viewer, :read, context) do
       %Ecto.Query{} = query ->
         Repo.all(
-          from([resource, gate_community: community] in query,
+          from([resource, gate_community: community, gate_article_binding: binding] in query,
+            join: instance in BindingInstance,
+            on: instance.physical_binding_id == binding.id and is_nil(instance.closed_at),
+            join: author in assoc(resource, :author),
             join: target in values(keys, types),
-            on: target.article_id == resource.id and target.community_id == community.id,
+            on:
+              target.article_id == resource.id and target.community_id == community.id and
+                target.binding_instance_id == instance.id and instance.article_id == resource.id and
+                instance.community_id == community.id and target.author_id == author.user_id,
             select: target.notice_id
           )
         )
@@ -265,27 +305,24 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
 
   @doc "按原社区复查当前文章访问资格，授权后只返回冻结内容。"
   def publication(recipient, event_id) do
-    with {:ok, event_id} <- Ecto.UUID.dump(event_id),
-         snapshot when not is_nil(snapshot) <- visible_publication(recipient, event_id),
-         %User{} = viewer <- Repo.get(User, recipient),
-         %Article{} = article <- Repo.get(Article, Ecto.UUID.load!(snapshot.article_id)),
-         %Community{} = community <- Repo.get(Community, snapshot.community_id),
-         {:ok, _} <-
-           CMS.check_resource_access(viewer, :read, %{
-             id: article.id,
-             thread: article.thread,
-             community: community
-           }) do
-      {:ok,
-       %{
-         "article_id" => article.id,
-         "title" => snapshot.title,
-         "thread" => snapshot.thread,
-         "author" => snapshot.author
-       }}
-    else
-      _ -> {:error, :unavailable}
-    end
+    Repo.transact_result(fn ->
+      with {:ok, event_id} <- Ecto.UUID.dump(event_id),
+           %User{} <-
+             Repo.one(from(u in User, where: u.id == ^recipient, lock: "FOR NO KEY UPDATE")),
+           snapshot when not is_nil(snapshot) <- visible_publication(recipient, event_id),
+           {:ok, visible} <- authorized(recipient, [snapshot.notice_id]),
+           true <- MapSet.member?(visible, snapshot.notice_id) do
+        {:ok,
+         %{
+           "article_id" => Ecto.UUID.load!(snapshot.article_id),
+           "title" => snapshot.title,
+           "thread" => snapshot.thread,
+           "author" => snapshot.author
+         }}
+      else
+        _ -> {:error, :unavailable}
+      end
+    end)
   end
 
   defp visible_publication(recipient, event_id) do
@@ -308,6 +345,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
         select: %{
           article_id: s.article_id,
           community_id: s.community_id,
+          notice_id: n.id,
           title: s.title,
           thread: s.thread,
           author: s.author_snapshot
@@ -315,5 +353,27 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
       )
 
     Repo.one(query, prefix: "messaging")
+  end
+
+  @doc "取原文章和社区中尚未去敏的冻结名单，供状态变更在原事务中失效引用。"
+  def recipient_ids(article_ids, communities) do
+    ids = Enum.map(article_ids, &Ecto.UUID.dump!/1)
+
+    query =
+      from(s in "publication_snapshots",
+        join: r in "publication_recipients",
+        on: s.event_id == r.event_id,
+        where: s.article_id in ^ids and is_nil(s.redacted_at),
+        distinct: true,
+        select: r.recipient_id
+      )
+
+    query =
+      case communities do
+        :all -> query
+        ids -> where(query, [s, _], s.community_id in ^ids)
+      end
+
+    Repo.all(query, prefix: "messaging")
   end
 end
