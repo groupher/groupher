@@ -8,6 +8,31 @@ defmodule GroupherServer.Test.Subs.TopicRules do
   alias GroupherServer.{CMS, Search}
   alias Search.{Filter, Query}
 
+  @rule_limit 20
+  @batch_limit 32
+
+  def room?(conditions, community, recipient) do
+    count =
+      Enum.count(conditions, fn condition ->
+        condition.community == community and condition.recipient == recipient and
+          is_nil(condition.ended_at_boundary)
+      end)
+
+    count < @rule_limit
+  end
+
+  @doc "只消费同一目标、已按 ID 排序的候选。续领以最后已交接项为游标。"
+  def page(candidates, cursor, upper) do
+    rows =
+      candidates
+      |> Stream.filter(&(&1.id > cursor and &1.id <= upper))
+      |> Enum.take(@batch_limit + 1)
+
+    {page, rest} = Enum.split(rows, @batch_limit)
+    next = if rest != [], do: List.last(page).id
+    {:ok, %{items: page, next: next}}
+  end
+
   def validate(input, community, recipient)
       when is_binary(community) and byte_size(community) > 0 and is_integer(recipient) and
              recipient > 0 do

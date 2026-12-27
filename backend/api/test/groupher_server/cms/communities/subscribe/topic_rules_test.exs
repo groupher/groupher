@@ -111,6 +111,28 @@ defmodule GroupherServer.Test.Subs.TopicRulesTest do
              TopicRules.validate(String.duplicate(" ", 32_769), "site", 10)
   end
 
+  test "暂停占用额度，结束释放，同一用户其他社区与其他用户隔离" do
+    current = %{community: "site", recipient: 10, ended_at_boundary: nil, paused: false}
+    rules = for id <- 1..19, do: Map.put(current, :id, id)
+    paused = %{current | paused: true}
+    assert TopicRules.room?(rules, "site", 10)
+    refute TopicRules.room?([paused | rules], "site", 10)
+    assert TopicRules.room?([%{paused | ended_at_boundary: 5} | rules], "site", 10)
+    assert TopicRules.room?([%{paused | community: "other"} | rules], "site", 10)
+    assert TopicRules.room?([%{paused | recipient: 11} | rules], "site", 10)
+  end
+
+  test "超过单批上限只推进已交接游标，重领和上界之外的新增不会丢项" do
+    rows = for id <- 1..67, do: %{id: id * 2}
+    assert {:ok, %{items: a, next: 64} = first} = TopicRules.page(rows, 0, 132)
+    assert {:ok, ^first} = TopicRules.page(rows, 0, 132)
+    assert {:ok, %{items: b, next: 128}} = TopicRules.page(rows, first.next, 132)
+    assert {:ok, %{items: c, next: nil}} = TopicRules.page(rows, 128, 132)
+    assert a ++ b ++ c == Enum.take(rows, 66)
+    assert {:ok, %{items: [%{id: 134}], next: nil}} = TopicRules.page(rows, 132, 134)
+    assert {:ok, %{items: [], next: nil}} = TopicRules.page(rows, 132, 132)
+  end
+
   test "同一目标多个条件各自认领，同次发生合并展示，另一个目标独立" do
     first = fact(1)
     second = %{first | condition: 12}
