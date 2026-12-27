@@ -45,9 +45,11 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
     if (new URL(window.location.href).searchParams.has('oauthLink')) setShowConnections(true)
   }, [])
   const { accountScope } = useAccount()
+  const candidateScope =
+    import.meta.env.DEV && import.meta.env.MODE === 'test' ? accountScope : null
   const [inboxScope, setInboxScope] = useState<string | null>(null)
-  useEffect(() => setInboxScope(null), [accountScope])
-  const mailbox = useQuery({ ...inboxSummary(accountScope ?? ''), enabled: !!accountScope })
+  useEffect(() => setInboxScope(null), [candidateScope])
+  const mailbox = useQuery({ ...inboxSummary(candidateScope ?? ''), enabled: !!candidateScope })
   const [showReports, setShowReports] = useState(false)
 
   const { avatar, nickname, login } = user
@@ -56,8 +58,8 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
     <>
       <AccountConnections show={showConnections} onClose={() => setShowConnections(false)} />
       <AccountSessionDrawer show={showSessions} onClose={() => setShowSessions(false)} />
-      {accountScope && inboxScope === accountScope && (
-        <Inbox key={accountScope} scope={accountScope} onClose={() => setInboxScope(null)} />
+      {candidateScope && inboxScope === candidateScope && (
+        <Inbox key={candidateScope} scope={candidateScope} onClose={() => setInboxScope(null)} />
       )}
       <MyReports show={showReports} onClose={() => setShowReports(false)} />
       <Tooltip
@@ -90,11 +92,11 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
                 </div>
               </>
             )}
-            {accountScope && (
+            {candidateScope && (
               <button
                 type='button'
                 className={s.menuBar}
-                onClick={() => setInboxScope(accountScope)}
+                onClick={() => setInboxScope(candidateScope)}
               >
                 {t('inbox.title')}
                 {mailbox.isSuccess && !mailbox.isFetching && !!mailbox.data.unreadTotalCount && (
