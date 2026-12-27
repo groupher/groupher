@@ -54,7 +54,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     end
   end
 
-  @doc "隔离核验器。调用方持有收件人锁时，按原事实复核关注和 CMS 请求。"
+  @doc "收件人锁内核对关注、原请求与社区首发，校验当前社区版本。"
   def scoped_authorizer(recipient) do
     fn
       :facts, ids ->
@@ -111,12 +111,13 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     Repo.all(query, prefix: "messaging")
   end
 
-  defp scoped_facts(recipient, ids) when is_list(ids) and length(ids) <= 500 do
+  defp scoped_facts(recipient, ids)
+       when is_integer(recipient) and recipient > 0 and is_list(ids) and length(ids) <= 500 do
     rows = facts(recipient, ids)
     {follows, other} = Enum.split_with(rows, &(source(&1) == :follow))
     {publications, requests} = Enum.split_with(other, &(source(&1) == :publication))
 
-    with true <- length(rows) == length(Enum.uniq(ids)),
+    with true <- Repo.in_transaction?() and length(rows) == length(Enum.uniq(ids)),
          {:ok, follow_ids} <- follow_access(recipient, follows),
          {:ok, publication_ids, publication_versions} <-
            publication_access(recipient, publications),
@@ -132,6 +133,8 @@ defmodule GroupherServer.Messaging.NotificationAccess do
       _ -> {:error, :unavailable}
     end
   end
+
+  defp scoped_facts(_, _), do: {:error, :unavailable}
 
   defp publication_access(_, []), do: {:ok, MapSet.new(), %{}}
 
@@ -211,7 +214,9 @@ defmodule GroupherServer.Messaging.NotificationAccess do
 
   defp parse_occurrence(ref, type) do
     with [^type, id, revision, event] <- String.split(ref, ":"),
-         {number, ""} when number > 0 <- Integer.parse(revision),
+         {:ok, ^id} <- Ecto.UUID.cast(id),
+         {number, ""} when number in 1..9_223_372_036_854_775_807 <- Integer.parse(revision),
+         true <- Integer.to_string(number) == revision,
          event when not is_nil(event) <-
            Enum.find([:created, :decided, :cancelled, :expired], &(to_string(&1) == event)) do
       {:ok, {id, number, event}}
@@ -232,10 +237,17 @@ defmodule GroupherServer.Messaging.NotificationAccess do
 
   defp follow_access(recipient, rows) do
     candidates =
-      for %{occurrence: {"follow", ref}} = row <- rows do
-        Map.put(row, :relation_ref, String.to_integer(ref))
+      for %{occurrence: {"follow", ref}} = row <- rows,
+          {id, ""} <- [Integer.parse(ref)],
+          id in 1..9_223_372_036_854_775_807,
+          Integer.to_string(id) == ref do
+        Map.put(row, :relation_ref, id)
       end
 
-    Accounts.visible_follow_notices(recipient, candidates)
+    if length(candidates) == length(rows) do
+      Accounts.visible_follow_notices(recipient, candidates)
+    else
+      {:error, :unavailable}
+    end
   end
 end

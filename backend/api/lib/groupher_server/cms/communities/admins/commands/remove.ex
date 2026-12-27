@@ -5,11 +5,10 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.Remove do
       Community -> Users -> Admins -> requests -> membership / Activity / Notice intent
   """
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
-  alias CMS.Communities.Admins.{Effects, Requests.Locks}
-  alias CMS.Articles.CoAuthors.ReviewAccess
+  alias CMS.Communities.Admins.{Effects, Requests.InboxAccess, Requests.Locks}
 
   defmodule Confirmation do
     @moduledoc """
@@ -71,16 +70,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.Remove do
            Enum.find(locked.admins, &(&1.id == member_id)),
          true <- member.revision == revision,
          {:ok, :pass} <- authorize_locked(locked.community, member, actor),
-         {:ok, _} <-
-           ReviewAccess.change_permission(
-             member.user_id,
-             member.community_id,
-             member.permissions,
-             %{},
-             fn ->
-               Repo.delete(member)
-             end
-           ),
+         {:ok, _} <- Repo.delete(member),
          {:ok, _community} <-
            CMS.Communities.Count.update(
              locked.community,
@@ -95,7 +85,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.Remove do
              before_permissions: member.permissions,
              after_permissions: %{}
            }),
-         {:ok, :pass} <- cancel_requests(locked, actor, operation) do
+         {:ok, :pass} <- cancel_requests(locked, actor, operation),
+         {:ok, :invalidated} <- invalidate_access(locked, member) do
       {:ok, :removed}
     else
       nil -> {:error, :admin_not_found}
@@ -113,6 +104,17 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.Remove do
       {:ok, :pass}
     else
       _ -> {:error, :permission_denied}
+    end
+  end
+
+  defp invalidate_access(locked, member) do
+    requests = Enum.filter(locked.requests, &(&1.status == :pending))
+
+    if Enum.all?(requests, &(InboxAccess.lock_ids(&1) != [])) do
+      recipients = [member.user_id | Enum.flat_map(requests, &InboxAccess.lock_ids/1)]
+      Messaging.invalidate_inbox_access_in_transaction(recipients, DateTime.utc_now())
+    else
+      {:error, :admin_request_recipient_proof_missing}
     end
   end
 

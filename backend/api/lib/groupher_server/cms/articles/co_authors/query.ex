@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
 
   alias GroupherServer.{Accounts, CMS, Pagi, Repo}
   alias Accounts.Model.User
-  alias CMS.Articles.CoAuthors.Requests
+  alias CMS.Articles.CoAuthors.{Effects, Requests}
 
   alias CMS.Model.{
     Article,
@@ -284,10 +284,17 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
 
       visible = visible_occurrences(active_rows, expected, actor)
 
+      originals =
+        Map.new(rows, fn {request, _, author} ->
+          {request.id, Effects.original_recipient(request, %User{id: author.user_id})}
+        end)
+
       {:ok,
        Map.new(expected, fn {id, article, revision, event} = occurrence ->
          {{id, revision, event},
-          {MapSet.member?(visible, occurrence), Map.new(Map.get(per_article, article, []))}}
+          {MapSet.member?(visible, occurrence) and
+             (event != :created or originals[id] == actor.id),
+           Map.new(Map.get(per_article, article, []))}}
        end)}
     else
       _ -> {:error, :unavailable}

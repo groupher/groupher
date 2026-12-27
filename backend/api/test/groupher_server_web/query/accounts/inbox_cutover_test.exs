@@ -49,7 +49,6 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
   end
 
   test "管理员首发、共同作者请求和关注共用列表，撤权后同一页的旧引用失效", ctx do
-    enable_candidate()
     {community, article, _, owner} = mock_article(:post)
     viewer = %{ctx | owner: owner, conn: simu_conn(:user, owner)}
     _ = deliver(viewer)
@@ -62,7 +61,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert %{"mailbox" => %{"unreadTotalCount" => 3}} = gq_query(viewer.conn, @summary)
 
     {%{"entries" => entries}, sql} =
-      SqlCapture.capture("candidate-inbox-graphql", "publication-mixed-page", fn ->
+      SqlCapture.capture("inbox-graphql", "publication-mixed-page", fn ->
         gq_query(viewer.conn, @list, %{pagi: %{cursor: %{first: 10}}})
       end)
 
@@ -128,7 +127,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     _ = deliver(ctx)
     _ = deliver(%{ctx | actor: ctx.other})
     assert {:ok, revision, _} = NotificationAccess.authorize(owner, [])
-    authorize = &NotificationAccess.authorize(owner, &1)
+    authorize = NotificationAccess.scoped_authorizer(owner)
     scan = &NotificationScan.page(owner, "notification", revision, 1, 1, &1, authorize)
 
     assert {:ok, %{pending: true, entries: [], continuation: cursor}} = scan.(nil)
@@ -288,15 +287,12 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
              gq_mutation(simu_conn(:user, ctx.other), @all, %{operation: operation})
   end
 
-  test "隔离 GraphQL 混合收件箱分页、摘要、标读及撤权后重放", ctx do
+  test "GraphQL 混合收件箱分页、摘要、标读及撤权后重放", ctx do
     community = deliver_co_author(ctx.owner)
     deliver(ctx)
 
-    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 1}}})
-    enable_candidate()
-
     {{first, second}, sql} =
-      SqlCapture.capture("candidate-inbox-graphql", "coauthor-page", fn ->
+      SqlCapture.capture("inbox-graphql", "coauthor-page", fn ->
         first = gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 1}}})
         assert %{"pending" => false, "continuation" => cursor} = first
         assert is_binary(cursor)
@@ -329,11 +325,11 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     end
 
     if System.get_env("MEH04_SOURCE_SQL") == "1" do
-      IO.inspect({SqlCapture.counts(sql.queries), sql.elapsedUs}, label: "候选 GraphQL 两页 SQL")
+      IO.inspect({SqlCapture.counts(sql.queries), sql.elapsedUs}, label: "GraphQL 两页 SQL")
     end
 
     {summary, summary_sql} =
-      SqlCapture.capture("candidate-inbox-graphql", "coauthor-summary", fn ->
+      SqlCapture.capture("inbox-graphql", "coauthor-summary", fn ->
         gq_query(ctx.conn, @summary)
       end)
 
@@ -364,7 +360,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     receipt = %{"affectedCount" => 1, "state" => "COMPLETE"}
 
     {result, mark_sql} =
-      SqlCapture.capture("candidate-inbox-graphql", "coauthor-mark-all", fn ->
+      SqlCapture.capture("inbox-graphql", "coauthor-mark-all", fn ->
         gq_mutation(ctx.conn, @all, %{operation: operation})
       end)
 
@@ -373,11 +369,11 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
     if System.get_env("MEH04_SOURCE_SQL") == "1" do
       IO.inspect({SqlCapture.counts(summary_sql.queries), summary_sql.elapsedUs},
-        label: "候选 GraphQL 摘要 SQL"
+        label: "GraphQL 摘要 SQL"
       )
 
       IO.inspect({SqlCapture.counts(mark_sql.queries), mark_sql.elapsedUs},
-        label: "候选 GraphQL 批量标读 SQL"
+        label: "GraphQL 批量标读 SQL"
       )
     end
 
@@ -386,8 +382,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert %{"mailbox" => %{"unreadTotalCount" => 0}} = gq_query(ctx.conn, @summary)
   end
 
-  test "候选 GraphQL 待续操作遇社区撤权恢复后只重放部分终态", ctx do
-    enable_candidate()
+  test "GraphQL 待续操作遇社区撤权恢复后只重放部分终态", ctx do
     community = deliver_co_author(ctx.owner)
     deliver(ctx)
 
@@ -448,8 +443,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert %{"mailbox" => %{"unreadTotalCount" => 2}} = gq_query(ctx.conn, @summary)
   end
 
-  test "候选 GraphQL 拒绝未知来源，不把缺证解释成空列表或未读零", ctx do
-    enable_candidate()
+  test "GraphQL 拒绝未知来源，不把缺证解释成空列表或未读零", ctx do
     deliver(ctx)
 
     assert {:ok, [:created]} =
@@ -470,7 +464,6 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
   end
 
   test "取消管理员邀请仅推进原收件人修订，回滚和重放不推进", ctx do
-    enable_candidate()
     {:ok, community} = mock_community(ctx.actor)
 
     assert {:ok, request} =
@@ -511,7 +504,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert %{status: :pending, revision: 1} = Repo.reload!(request)
 
     {{:ok, cancelled}, sql} =
-      SqlCapture.capture("candidate-inbox-graphql", "admin-cancel", cancel)
+      SqlCapture.capture("inbox-graphql", "admin-cancel", cancel)
 
     assert cancelled.status == "cancelled"
     assert {:ok, ^next_revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
@@ -519,7 +512,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert Enum.count(sql.queries, &(&1.source == "inbox_scans")) == 1
 
     {{:ok, ^cancelled}, replay_sql} =
-      SqlCapture.capture("candidate-inbox-graphql", "admin-cancel-replay", cancel)
+      SqlCapture.capture("inbox-graphql", "admin-cancel-replay", cancel)
 
     refute Enum.any?(replay_sql.queries, &(&1.source in ["inbox_revisions", "inbox_scans"]))
 
@@ -586,7 +579,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     unchanged = Enum.map(unaffected, revision)
 
     {{:ok, _}, sql} =
-      SqlCapture.capture("candidate-inbox-graphql", "admin-application-cancel", fn ->
+      SqlCapture.capture("inbox-graphql", "admin-application-cancel", fn ->
         CMS.Communities.Admins.cancel(
           request.id,
           request.revision,
@@ -694,8 +687,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert {:ok, ^before, _} = NotificationAccess.authorize(ctx.owner.id, [])
   end
 
-  test "候选混合分页与标读：旧 Lord 撤权和恢复均不复活旧引用", ctx do
-    enable_candidate()
+  test "混合分页与标读：旧 Lord 撤权和恢复均不复活旧引用", ctx do
     deliver(ctx)
     deliver_co_author(ctx.owner)
     {:ok, community} = mock_community(ctx.owner)
@@ -785,8 +777,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     end
   end
 
-  test "候选核验创建人独立资格、请求过期和收件人缺证", ctx do
-    enable_candidate()
+  test "核验创建人独立资格、请求过期和收件人缺证", ctx do
     {:ok, community} = mock_community(ctx.owner)
 
     assert {:ok, request} =
@@ -807,6 +798,7 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert %{"entries" => [%{"readRef" => ref}]} = page.()
 
     without_proof = Repo.update!(Ecto.Changeset.change(request, original_recipient_ids: nil))
+    assert_inbox_error(ctx.conn, @summary, %{})
     assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
     assert_inbox_error(ctx.conn, @confirm, %{reference: ref})
 
@@ -937,12 +929,6 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
       IO.inspect(SqlCapture.counts(sql.queries), label: sql.operation)
     end
-  end
-
-  defp enable_candidate do
-    key = :inbox_authority_candidate
-    Application.put_env(:groupher_server, key, true)
-    on_exit(fn -> Application.delete_env(:groupher_server, key) end)
   end
 
   defp assert_inbox_error(conn, query, variables) do

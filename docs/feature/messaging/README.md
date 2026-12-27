@@ -43,7 +43,7 @@ GraphQL mailbox
 
 [首发快照](../../../backend/api/lib/groupher_server/messaging/notification_snapshot.ex)使用 CMS 明确提供的原始业务发生与时间，冻结捕获名单和原作者。管理员首发与绑定首次公开 P1 分立。回读复核本人有效成员及原社区 Gate。[请求详情](../../../backend/api/lib/groupher_server/messaging/notification_request.ex)经 CMS 领域门面核验原资源、当前权限与请求身份。
 
-[共同作者请求批量复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/query.ex)核对原请求 UUID、原文章 UUID、当前请求修订和事件，拒绝过期的待处理请求；同一篇文章复用一次详情所用的文章权限和管理 Gate。该查询仅用于隔离验证。
+[共同作者请求批量复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/query.ex)核对原请求 UUID、原文章 UUID、当前请求修订和事件，拒绝过期的待处理请求；同一篇文章复用一次详情所用的文章权限和管理 Gate。
 
 [共同作者请求终态](../../../backend/api/lib/groupher_server/cms/articles/co_authors/effects.ex)在原命令事务内推进原创建通知收件人的授权修订：邀请对应请求对象，申请对应文章所有者。文章锁之后按账号 ID 升序锁定收件人与其他参与者，再锁请求；更新请求后使旧扫描和标读引用失效，并在同一事务内登记结果通知。回滚时三者一并恢复。重新申请使用新 UUID，旧结果任务重放不会再次推进授权修订。未决请求在回读时按当前时间核对有效期；持久化过期终态时才推进修订。
 
@@ -51,27 +51,27 @@ GraphQL mailbox
 
 普通文章进入或退出回收站、迁移、解绑或有效修改单个绑定的隐藏状态时，批量推进原请求收件人的修订。写入遵循文章及绑定准入、待更新社区行、账号 ID 升序锁的顺序；命令回执重放不再次失效。一个绑定消失后，其他可读绑定仍可满足请求对象的公开读取分支。管理资格读侧沿用相同 Gate 策略，不在收件人锁内反向取文章锁。移除带 `review.read` 的非 Lord 成员时，仅查询该成员在该社区有生效审核限制的关联请求，命中后只推进该成员的收件箱修订。普通订阅退出不影响公开读取分支。
 
-当前没有独立的社区私有开关；社区进入非公开 Lifecycle 状态会撤销依赖该绑定的读取。[隔离核验器](../../../backend/api/lib/groupher_server/messaging/notification_access.ex)从本人原事实定位共同作者请求，再从权威请求定位文章。每批复用当前文章 Gate，并核对普通文章所有实际绑定的社区 Lifecycle 版本。仍有其他可读绑定时，新扫描可以继续显示；旧证明引用过变更的社区就必须重新签发。关注继续按原关系和账号修订核验，不依赖社区版本。
+当前没有独立的社区私有开关；社区进入非公开 Lifecycle 状态会撤销依赖该绑定的读取。[收件箱核验器](../../../backend/api/lib/groupher_server/messaging/notification_access.ex)从本人原事实定位共同作者请求，再从权威请求定位文章。每批复用当前文章 Gate，并核对普通文章所有实际绑定的社区 Lifecycle 版本。仍有其他可读绑定时，新扫描可以继续显示；旧证明引用过变更的社区就必须重新签发。关注继续按原关系和账号修订核验，不依赖社区版本。
 
-[扫描证明](../../../backend/api/lib/groupher_server/messaging/notification_authority.ex)随批次累积已核验的依赖，最多 128 个社区。续查与批量标读对照原扫描的证明；单条引用只携带该事实自己的证明。缺失证据、未知来源、超预算均拒绝推进。版本不一致会终止旧扫描；已提交部分标读以 `PARTIAL` 和原计数重放。尚未被扫描核验的成员由后续批次按当前授权评估。社区锁依 ID 排序，以 `FOR SHARE SKIP LOCKED` 核对；争用不等待，返回可重试的不可用，不生成撤权终态。社区写入不逐账号扇出。[迁移演练](../../migrations/evidence/messaging-inbox-community-versions.md)覆盖隔离 schema；公开入口仍未接入这套证明。
+[扫描证明](../../../backend/api/lib/groupher_server/messaging/notification_authority.ex)随批次累积已核验的依赖，最多 128 个社区。续查与批量标读对照原扫描的证明；单条引用只携带该事实自己的证明。缺失证据、未知来源、超预算均拒绝推进。版本不一致会终止旧扫描；已提交部分标读以 `PARTIAL` 和原计数重放。尚未被扫描核验的成员由后续批次按当前授权评估。社区锁依 ID 排序，以 `FOR SHARE SKIP LOCKED` 核对；争用不等待，返回可重试的不可用，不生成撤权终态。社区写入不逐账号扇出。[迁移演练](../../migrations/evidence/messaging-inbox-community-versions.md)覆盖隔离 schema。
 
 共同作者请求仍只支持现有 Gate 配置中的 Post、Blog、Changelog 和 Doc。Doc 工作区回收由 Docs 命令处理：按受影响文章批量推进请求收件人的修订，扫描排除 Trash 中的 Doc；恢复时再次推进修订。已发布 Doc 的公开页面仍由 Queue Release 撤下。Docs 永久清除移除所在站点的绑定并保留文章历史身份；普通文章永久删除在原 Gate 事务内先撤销引用，再按外键顺序清除该文章的共同作者事件、请求和成员。永久删除后，迟到事件不能再以已失效的请求来源投影；原收件箱事实在隔离扫描中被排除，混合批次里的关注仍按原关系核验。
 
 `ca477d45d` 验证的普通全局权限 `community.application.review` 和社区凭据授权不参与这条用户请求准入。受审核限制的公开分支使用不同权限：社区管理员替换权限、授予和撤销路径修改 `review.read`，Passport 全局授予和撤销事务修改 `review.platform.read`。全局路径是内部事务接口，未新增 GraphQL 字段。文章审核限制施加、解除与这两种权限编辑共用[审核授权复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/review_access.ex)：锁定关联账号，在同一事务复核前后 Gate，只推进请求读资格实际改变的收件人修订。无关权限、无关账号和仍被其他权限覆盖的变化不推进修订。
 
-`ViewerInbox` 的候选授权仅在测试构建中可用，还需隔离用例显式开启。真实 GraphQL 的 `pagedNotifications`、`me.mailbox`、`markRead`、`markReadAll` 共用关注和共同作者请求核验器；生产构建保持原授权。Root 能通过管理 Gate，但现有 Seed 临时 Root 在持有账号锁的事务内恢复原值；新增持久 Root 编辑入口时须联验。归档保留当前公开和共同作者管理资格。
+`ViewerInbox` 的分页、摘要、单条与批量标读统一核对关注、共同作者请求、管理员创建请求和社区首发的原收件人及当前权限。各入口复用收件人修订及社区证明。缺证与未接入来源拒绝推进，已证失权的事实不显示。Root 能通过管理 Gate，但现有 Seed 临时 Root 在持有账号锁的事务内恢复原值；新增持久 Root 编辑入口时须联验。归档保留当前公开和共同作者管理资格。
 
 ### 社区管理员请求接入边界
 
 [请求详情 Gate](../../../backend/api/lib/groupher_server/cms/communities/admins.ex)先匹配原社区，再分别检查创建人、请求对象或当前拥有 `admin.invite` 的管理人。当前管理分支允许 Lord 或 Root；普通管理员即使有 `review.read` 也不满足。创建人失去管理资格后仍可读自己的请求；仅靠管理资格读取的人在撤权后失去资格。这些角色只决定当前读取资格，不能让没有原通知事实的账号直接获得一条收件箱消息。
 
-管理员请求的创建事实只加入隔离收件箱候选。创建事务在请求行保存原收件人名单：邀请为请求对象，申请为**当时**的 Lords。取消、接受、拒绝与过期（含过期后重建）沿用社区优先、账号 ID 升序的锁序，在同一事务中批量推进原收件人的授权修订。Outbox 只负责交付；创建事件在收件人锁内核对请求 UUID、社区、创建修订、动作和名单。有效但已结束的创建事件重放不投递；没有持久证明的旧记录拒绝创建投递及上述状态转换。
+管理员请求的创建事实纳入收件箱授权。创建事务在请求行保存原收件人名单：邀请为请求对象，申请为**当时**的 Lords。取消、接受、拒绝与过期（含过期后重建）沿用社区优先、账号 ID 升序的锁序，在同一事务中批量推进原收件人的授权修订。Outbox 只负责交付；创建事件在收件人锁内核对请求 UUID、社区、创建修订、动作和名单。有效但已结束的创建事件重放不投递；没有持久证明的旧记录拒绝创建投递及上述状态转换。
 
-候选在收件人锁内批量核对原请求 UUID、社区、创建修订、收件人名单、是否待处理且未到期、社区 Lifecycle 版本及当前身份。已在名单内的创建人和请求对象各自满足身份条件；其他收件人须通过 `admin.invite` 的当前 Lord/Root 判定。Seed 撤销和恢复 Lord 的事务在已有账号锁下同步更新授权修订。结果通知目前没有独立的收件人证明，继续拒绝作为候选。存在被拒绝的未读事实时，缺少完整覆盖的批量标读继续拒绝；已获授权的其他条目仍可单条标读。
+收件箱在收件人锁内批量核对原请求 UUID、社区、创建修订、收件人名单、是否待处理且未到期、社区 Lifecycle 版本及当前身份。已在名单内的创建人和请求对象各自满足身份条件；其他收件人须通过 `admin.invite` 的当前 Lord/Root 判定。Seed 撤销和恢复 Lord 的事务在已有账号锁下同步更新授权修订。结果通知目前没有独立的收件人证明，继续拒绝作为候选。存在被拒绝的未读事实时，缺少完整覆盖的批量标读继续拒绝；已获授权的其他条目仍可单条标读。
 
-公开收件箱保持关闭。独立的成员移除、直接管理 Root 资格等路径仍需验收后才能作为公开发布的前置条件。
+统一切换仍待全部来源验收。独立的成员移除、直接管理 Root 资格等路径仍需验收后才能作为公开发布的前置条件。
 
-在统一收件箱候选中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间、逻辑绑定实例或合法文章分类时拒绝认领。首发与绑定 P1 分立，管理员通知按原社区及原名单确认。读侧在收件人锁内核实原逻辑实例仍活动、文章和社区匹配、当前管理员资格、作者及 Gate。原物理行重新开启新实例不会恢复旧首发。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
+在统一收件箱中，[管理员首发投递](../../../backend/api/lib/groupher_server/messaging/notices/first_publication.ex)首次认领返回 `:captured`，同一业务发生重放返回 `:replayed`。缺少原发生、原时间、逻辑绑定实例或合法文章分类时拒绝认领。首发与绑定 P1 分立，管理员通知按原社区及原名单确认。读侧在收件人锁内核实原逻辑实例仍活动、文章和社区匹配、当前管理员资格、作者及 Gate。原物理行重新开启新实例不会恢复旧首发。可用[首发入口回归](../../../backend/api/test/groupher_server/messaging/first_publication_test.exs)验证冻结名单、读回、重放、空名单与整批失败。
 
 [Post 联合归因](../../../backend/api/lib/groupher_server/messaging/post_inbox.ex)只在测试构建、隔离发布开关及来源事务中使用。调用方先核验当前权限、原 P1、完整提及实例和 Match，传入同一收件人的全部依据。未知返回 `:direct_evidence_pending`，由原工作保留并有界退避。已证直接提及和订阅共用一行，终止提及后按有效订阅回落。[夹具回归](../../../backend/api/test/groupher_server/messaging/post_inbox_test.exs)使用实际消息写入和阅读确认，渠道、来源与授权由夹具提供。正式读取权限仍待验收。
 

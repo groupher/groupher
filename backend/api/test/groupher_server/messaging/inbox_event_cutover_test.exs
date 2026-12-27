@@ -122,9 +122,9 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
              NotificationRead.checked_summary(recipient.id, 10, authorize)
 
     assert {:error, :unavailable} = NotificationSnapshot.publication(recipient.id, event.id)
-    assert {:error, %{reason: :inbox_unavailable}} = Accounts.Inbox.summary(recipient)
+    assert {:ok, %{unread_total_count: 0}} = Accounts.Inbox.summary(recipient)
 
-    assert {:error, %{reason: :inbox_unavailable}} =
+    assert {:ok, %{entries: []}} =
              Accounts.Inbox.page(recipient, :notification, %GroupherServer.Pagi.Params.Cursor{
                first: 10
              })
@@ -163,7 +163,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
              )
   end
 
-  test "真实共同作者请求与关注同时入箱，隔离复核仅承认原请求当前身份" do
+  test "真实共同作者请求与关注同时入箱，按原请求当前身份授权" do
     {_, post, _, owner} = mock_article(:post)
     {:ok, subject} = db_insert(:user)
     {:ok, stranger} = db_insert(:user)
@@ -192,9 +192,9 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
              end)
 
     assert {:ok, %{notification: 2}} = NotificationRead.summary(subject.id)
-    assert {:error, %{reason: :inbox_unavailable}} = Accounts.Inbox.summary(subject)
+    assert {:ok, %{unread_total_count: 2}} = Accounts.Inbox.summary(subject)
 
-    assert {:error, %{reason: :inbox_unavailable}} =
+    assert {:ok, %{entries: [_, _]}} =
              Accounts.Inbox.page(subject, :notification, %GroupherServer.Pagi.Params.Cursor{
                first: 10
              })
@@ -421,7 +421,8 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     stale = {first.id, article.id, first.revision, :created}
     expected = MapSet.new([fresh])
     assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(owner, [stale, fresh])
-    assert {:error, %{reason: :inbox_unavailable}} = Accounts.Inbox.summary(owner)
+    # 两名关注者共用一组，取消结果和新申请各有独立展示。
+    assert {:ok, %{unread_total_count: 3}} = Accounts.Inbox.summary(owner)
   end
 
   test "普通 Passport 和凭据授权不影响请求资格，Seed 临时 Root 只在原事务内生效" do
@@ -568,7 +569,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:ok, fresh_ref} = NotificationRead.reference(first.id, message, authorize)
     assert {:ok, 0} = NotificationRead.confirm(first.id, fresh_ref, authorize)
 
-    assert {:error, %{reason: :inbox_unavailable}} =
+    assert {:ok, %{entries: [%{read: true}]}} =
              Accounts.Inbox.page(first, :notification, %GroupherServer.Pagi.Params.Cursor{
                first: 10
              })

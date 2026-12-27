@@ -10,15 +10,10 @@ defmodule GroupherServer.Messaging.ViewerInbox do
 
   @limit 500
   @streams [:notification, :mention]
-  @allow_candidate Application.compile_env(
-                     :groupher_server,
-                     :allow_inbox_authority_candidate,
-                     false
-                   )
 
   @doc "按当前授权和固定成员水位读取本人分类。未完成时只返回继续位置。"
   def page(recipient, stream, first, cursor) when stream in @streams do
-    authorize = authorizer(recipient)
+    authorize = NotificationAccess.scoped_authorizer(recipient)
 
     with {:ok, revision, _} <- NotificationAccess.authorize(recipient, []),
          {:ok, result} <-
@@ -41,8 +36,9 @@ defmodule GroupherServer.Messaging.ViewerInbox do
 
   @doc "每次重新核对授权，直接读取 Messaging 的分类摘要。"
   def summary(recipient) do
-    with {:ok, counts} <-
-           NotificationRead.checked_summary(recipient, @limit, authorizer(recipient)) do
+    authorize = NotificationAccess.scoped_authorizer(recipient)
+
+    with {:ok, counts} <- NotificationRead.checked_summary(recipient, @limit, authorize) do
       total = counts.mention + counts.notification
 
       {:ok,
@@ -59,7 +55,11 @@ defmodule GroupherServer.Messaging.ViewerInbox do
 
   @doc "只确认签发给本人且仍具备权限的原始引用。"
   def confirm(recipient, reference) do
-    NotificationRead.confirm(recipient, reference, authorizer(recipient))
+    NotificationRead.confirm(
+      recipient,
+      reference,
+      NotificationAccess.scoped_authorizer(recipient)
+    )
     |> confirm_result()
   end
 
@@ -69,21 +69,12 @@ defmodule GroupherServer.Messaging.ViewerInbox do
       recipient,
       to_string(stream),
       operation,
-      authorizer(recipient)
+      NotificationAccess.scoped_authorizer(recipient)
     )
     |> confirm_result()
   end
 
   def all(_, _, _), do: {:error, ErrorCat.inbox_unavailable()}
-
-  defp authorizer(recipient) do
-    if @allow_candidate and
-         Application.get_env(:groupher_server, :inbox_authority_candidate, false) do
-      NotificationAccess.scoped_authorizer(recipient)
-    else
-      &NotificationAccess.authorize(recipient, &1)
-    end
-  end
 
   defp confirm_result({:ok, count}) when is_integer(count) do
     {:ok, %{state: :complete, affected_count: count}}

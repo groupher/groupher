@@ -1,5 +1,9 @@
 defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
-  @moduledoc "Uses the request's original recipient proof independently of Outbox retention."
+  @moduledoc """
+  独立于 Outbox 保留期，核验管理员请求的原收件人和当前权限。
+
+      原请求 -> 收件人名单与社区版本 -> 当前管理资格
+  """
 
   import Ecto.Query
 
@@ -18,6 +22,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
          {:ok, manager} <-
            Store.action_predicate(recipient, {:community_binding, :community}, "admin.invite"),
          rows <- request_proofs(ids, recipient, manager),
+         true <- length(rows) == length(Enum.uniq(ids)),
          versions =
            Map.new(rows, fn {_id, {community, version, _visible}} -> {community, version} end),
          {:ok, :current} <- CommunityVersions.verify_community_versions(versions) do
@@ -53,7 +58,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
         on: c.id == r.community_id,
         join: l in CommunityLifecycle,
         on: l.community_id == c.id,
-        where: r.id in ^ids,
+        where: r.id in ^ids and not is_nil(r.original_recipient_ids),
         select:
           {r.id,
            {c.id, l.version,

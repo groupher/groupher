@@ -4,7 +4,6 @@ Code.require_file("linked_checkout_guard.exs", __DIR__)
 managed_database = GroupherLinkedCheckoutGuard.resolve!(Path.expand("../../..", __DIR__), :test)
 
 config :groupher_server, :allow_test_service_auth, true
-config :groupher_server, :allow_inbox_authority_candidate, true
 config :groupher_server, :mentions_graph_key, "test-mentions-graph-key-with-32-bytes"
 
 config :groupher_server, :pagination_cursor_keyring,

@@ -1,6 +1,8 @@
 defmodule GroupherServer.CMS.Articles.CoAuthors.ReviewAccess do
   @moduledoc """
   审核事实修改前后复用共同作者请求 Gate，仅撤销读资格实际改变的收件人引用。
+
+      审核事实变更 -> 现有请求 Gate -> 收件人修订
   """
 
   import Ecto.Query
