@@ -10,6 +10,12 @@
 
 ## 当前路径
 
+隔离验证的 `Messaging.DirectPreferences` 根据原 Post 首发和直接提及凭据核对站内渠道。只有发生时与当前属于同一启用代次、设置操作一致且原提及未终止，才返回可用的渠道证据。缺证待查，停用、代次中断和提及撤销终止该依据。资源权限仍由 CMS 复核。
+
+隔离装配启用 `:direct_preferences` 后，受信本人通过 `Messaging.update_direct_preferences/3` 提交命令和预期代次。初次设置预期为 0，重放返回原回执。Post 首发事务按收件人升序锁定用户并冻结原提及的渠道证据。同一收件人多次被提及按原实例与范围区分。
+
+调用方先通过 `CMS.publication_mention_receipts/1` 批量查询原实例和撤销、撤回时间，再在授权事务内调用 `Messaging.direct_mention_evidence_in_transaction/1`，每批最多 500 项。结果按发生、范围、实例和收件人定位。缺证沿用有界退避，关闭再开不补发。旧用户初始设置来源和消费接线仍待确认，现役通知沿用原路径。
+
 查阅[MSG0 入口和在途清单、MSG1.1 候选及反例](roadmap/msg0-msg1-1.md)。身份仍待 MG0 联审，纯裁决尚未接入生产路径。
 
 ```text

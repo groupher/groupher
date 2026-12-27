@@ -16,6 +16,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   alias CMS.Model.{
     Article,
     ArticleBinding,
+    ArticleEvent,
     ArticleLifecycle,
     ArticlePublic,
     ArticleStats,
@@ -56,6 +57,24 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   @common [:type, :thread, :state]
   @article @common ++ [:title, :tag, :upvotes]
   @comment @common ++ [:inserted_at]
+
+  # 仅显式登记的永久下线记录可终止既有条件。缺少记录时保留未知状态。
+  @direct_status %{
+    type: :available,
+    thread: :available,
+    state: :available,
+    title: :available,
+    tag: :available,
+    upvotes: :not_admitted,
+    inserted_at: :not_admitted
+  }
+  @direct_keys for {field, :available} <- @direct_status, do: field
+
+  @doc "Post 直接匹配字段的权威状态，包含尚未准入的已知字段。"
+  def direct_match_statuses, do: @direct_status
+
+  @doc "只开放已可同键复核的权威 Post 条件。"
+  def direct_match_fields, do: Map.take(@fields, @direct_keys)
 
   @doc "结构检索独立于索引接管。"
   def specification, do: @specification
@@ -116,6 +135,76 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
 
   def confirm_search_articles(_, _, _), do: {:error, :capability_unavailable}
 
+  @doc "在一个 SQL 快照内确认 Post 的原绑定、权限和实际匹配输入。"
+  def match_post_conditions(
+        %{article_id: id, scope_ref: scope, community_ref: community, snapshot_id: wanted},
+        conditions,
+        %Search.Ctx{
+          entry: :match,
+          purpose: :subscription_match,
+          actor: actor,
+          communities: [community]
+        } = ctx
+      )
+      when is_integer(actor) and actor > 0 do
+    tags =
+      from(link in ArticleBindingTag,
+        join: tag in CommunityTag,
+        on: tag.id == link.tag_id,
+        where: link.article_binding_id == parent_as(:article_binding).id,
+        select: fragment("jsonb_agg(jsonb_build_array(?, ?))", tag.id, tag.slug)
+      )
+
+    public = Pagination.public_binding_ids(:post, nil)
+
+    previous =
+      from(e in ArticleEvent,
+        where: e.article_id == ^id and e.after_snapshot_id == ^wanted and e.type == :publish,
+        select: 1
+      )
+
+    with {:ok, base, spec} <- article_source(:post, [community], nil, nil, reader(actor)),
+         query =
+           from(
+             [article: a, article_binding: b, instance: i, lifecycle: l, dashboard: d] in instance_source(
+               base
+             ),
+             where: a.id == ^id and i.id == ^scope and b.id in subquery(public),
+             select_merge: %{
+               enable: d.enable,
+               state: l.state,
+               lifecycle_version: l.version,
+               tags: subquery(tags),
+               previously_public: exists(subquery(previous))
+             }
+           ),
+         {:ok, query} <-
+           Search.project_conditions(
+             query,
+             conditions,
+             Map.take(spec.fields, Map.keys(direct_match_fields())),
+             ctx
+           ) do
+      case Repo.one(query) do
+        nil -> {:ok, :inaccessible}
+        row -> match_visible_post(row, conditions)
+      end
+    end
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :source_unavailable}
+  end
+
+  def match_post_conditions(_, _, _), do: {:error, :capability_unavailable}
+
+  defp match_visible_post(row, conditions) do
+    if match?({:ok, _}, Enable.thread?(%{dashboard: %{enable: row.enable}}, :post)) do
+      facts = Map.take(row, [:snapshot_id, :state, :lifecycle_version, :tags, :previously_public])
+      {:ok, {facts, Map.take(row, Enum.map(conditions, &elem(&1, 0)))}}
+    else
+      {:ok, :inaccessible}
+    end
+  end
+
   defp confirm_articles(thread, refs, filter, ctx, candidates) do
     revisions =
       for %{key: {:article, ^thread, id, scope}, revision: snapshot} <- candidates,
@@ -150,7 +239,11 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
             |> Map.put(:key, {:article, thread, row.id, row.scope_ref})
           end
 
-        {:ok, hits}
+        if Enum.any?(hits, &is_nil(&1.upvotes_count)) do
+          {:error, :source_unavailable}
+        else
+          {:ok, hits}
+        end
       end
     end
   end
@@ -190,16 +283,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
 
     base =
       if matches do
-        from([article_binding: b, article: a, community: c] in base,
-          join: i in BindingInstance,
-          as: :instance,
-          on:
-            i.physical_binding_id == b.id and i.article_id == a.id and
-              i.community_id == b.community_id and is_nil(i.closed_at),
-          left_join: d in assoc(c, :dashboard),
-          as: :dashboard,
-          where: ^matches
-        )
+        where(instance_source(base), ^matches)
       else
         base
       end
@@ -209,10 +293,22 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
       |> Map.put(:title, source_field(:title, {:field, :head, :title}))
       |> Map.put(:tag, source_field(:tag, {:predicate, &tag/2}))
 
-    with {:ok, base, fields} <- stats(base, fields, filter) do
+    with {:ok, base, fields} <- stats(base, fields, filter, not is_nil(matches)) do
       {:ok, base,
        Map.merge(@specification, %{schema: Article, binding: :article_binding, fields: fields})}
     end
+  end
+
+  defp instance_source(base) do
+    from([article_binding: b, article: a, community: c] in base,
+      join: i in BindingInstance,
+      as: :instance,
+      on:
+        i.physical_binding_id == b.id and i.article_id == a.id and
+          i.community_id == b.community_id and i.community_ref == c.ref and is_nil(i.closed_at),
+      left_join: d in assoc(c, :dashboard),
+      as: :dashboard
+    )
   end
 
   defp source(:article, thread, refs, filter), do: article_source(thread, refs, filter, nil, nil)
@@ -276,8 +372,8 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     {:ok, dynamic(exists(subquery(query)))}
   end
 
-  defp stats(base, fields, filter) do
-    if votes?(filter) do
+  defp stats(base, fields, filter, display?) do
+    if display? or votes?(filter) do
       query =
         from([article: a] in base,
           left_join: s in ArticleStats,
@@ -300,17 +396,10 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
               (f.latest_revision > 0 and is_nil(r.id))
         )
 
-      if Repo.exists?(unavailable) do
+      if votes?(filter) and Repo.exists?(unavailable) do
         {:error, :source_unavailable}
       else
-        query =
-          from([stats: s, reaction: r, fence: f] in query,
-            where:
-              not is_nil(s.id) and
-                (is_nil(f.id) or
-                   (not f.deleted and not f.repair_required and
-                      (f.latest_revision == 0 or not is_nil(r.id))))
-          )
+        query = if display?, do: display_counts(query), else: ready_counts(query)
 
         count = dynamic([reaction: r], coalesce(r.count, 0))
         {:ok, query, Map.put(fields, :upvotes, source_field(:upvotes, {:value, count, :integer}))}
@@ -318,6 +407,34 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     else
       {:ok, base, fields}
     end
+  end
+
+  defp ready_counts(query) do
+    from([stats: s, reaction: r, fence: f] in query,
+      where:
+        not is_nil(s.id) and
+          (is_nil(f.id) or
+             (not f.deleted and not f.repair_required and
+                (f.latest_revision == 0 or not is_nil(r.id))))
+    )
+  end
+
+  defp display_counts(query) do
+    from([stats: s, reaction: r, fence: f] in query,
+      select_merge: %{
+        comments_count: s.comments_count,
+        upvotes_count:
+          fragment(
+            "CASE WHEN ? IS NULL OR ? OR ? OR (? > 0 AND ? IS NULL) THEN NULL ELSE COALESCE(?, 0) END",
+            s.id,
+            f.deleted,
+            f.repair_required,
+            f.latest_revision,
+            r.id,
+            r.count
+          )
+      }
+    )
   end
 
   defp votes?({_, :upvotes, _}), do: true

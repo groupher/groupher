@@ -76,8 +76,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   @doc "联合夹具装配 CMS 来源扫描及 Subs 站内交接路由。"
   def registry! do
     EventHub.assemble_isolated!(
-      [PostPublicationEvents, Subs.MatchEvents],
-      [subs_post_publication: :runner, isolated_subs_inbox: :runner],
+      [PostPublicationEvents, Subs.MatchEvents, Subs.MatchRechecks],
+      [subs_post_publication: :runner, isolated_subs_inbox: :runner, isolated_subs_recheck: :runner],
       [],
       %{instance: "meh-07", build: "joint-v1"}
     )
@@ -132,7 +132,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
           occurrence_type: :publication
         })
 
-      with {:ok, _} <- CMS.Mentions.attach_occurrence_in_transaction(key, mention_fact),
+      with {:ok, receipts} <- CMS.Mentions.attach_occurrence_in_transaction(key, mention_fact),
+           {:ok, _} <-
+             GroupherServer.Messaging.capture_direct_mention_proofs_in_transaction(fact, receipts),
            {:ok, event} <-
              EventHub.persist(
                registry!(),

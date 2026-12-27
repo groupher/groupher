@@ -4,55 +4,31 @@ defmodule GroupherServer.Search.StaleIndexTest.Provider do
   @moduledoc false
   @behaviour GroupherServer.Search.Provider
 
-  alias GroupherServer.{CMS, Repo, Search}
-  alias Search.Model.IndexState
-
+  alias GroupherServer.Search
   @impl true
   def search_resources do
-    spec = Enum.find(CMS.search_resources(), &(&1.resource == :artiment))
-    [%{spec | structured_only: false} |> Map.merge(%{index: true, engine: __MODULE__})]
+    [spec] = Search.ArticleIndex.search_resources()
+    [%{spec | engine: __MODULE__}]
   end
 
   @impl true
-  def search_capabilities(ctx) do
-    with {:ok, %{artiment: scopes}} <- CMS.search_capabilities(ctx) do
-      {:ok, %{artiment: Enum.filter(scopes, &(&1.selectors.type == :article))}}
+  defdelegate search_capabilities(ctx), to: Search.ArticleIndex
+  @impl true
+  defdelegate search(query, ctx, candidates), to: Search.ArticleIndex
+  @impl true
+  defdelegate suggest(query, ctx), to: Search.ArticleIndex
+  @impl true
+  defdelegate scan_keys(page, ctx), to: Search.ArticleIndex
+  @impl true
+  defdelegate documents(keys, ctx), to: Search.ArticleIndex
+
+  defdelegate version(), to: Search.PgArticles
+
+  def fetch(query, ctx, position, size) do
+    with {:ok, result} <- Search.PgArticles.fetch(query, ctx, position, size) do
+      if hook = Process.delete({__MODULE__, :after_fetch}), do: hook.(result.candidates)
+      {:ok, result}
     end
-  end
-
-  @impl true
-  def search(query, ctx, candidates) when is_list(candidates) do
-    CMS.confirm_search_articles(query, ctx, candidates)
-  end
-
-  def search(_, _, _), do: {:error, :capability_unavailable}
-
-  @impl true
-  def suggest(_, _), do: {:error, :capability_unavailable}
-
-  @impl true
-  defdelegate scan_keys(page, ctx), to: CMS
-
-  @impl true
-  defdelegate documents(keys, ctx), to: CMS
-
-  def version, do: Repo.get!(IndexState, "artiments").rebuild_id
-
-  def fetch(query, _, position, size) do
-    after_key = if position, do: List.to_tuple(position)
-    rows = SearchS1.Engine.fetch_articles(query.text, query.scopes, after_key, size)
-
-    candidates =
-      for {score, type, thread, id, scope, snapshot} <- rows do
-        %{
-          key: {type, thread, id, scope},
-          revision: snapshot,
-          position: [score, Atom.to_string(type), Atom.to_string(thread), id, scope, snapshot]
-        }
-      end
-
-    if hook = Process.delete({__MODULE__, :after_fetch}), do: hook.(candidates)
-    {:ok, %{candidates: candidates, exhausted: length(rows) < size}}
   end
 end
 
@@ -79,6 +55,17 @@ defmodule GroupherServer.Search.StaleIndexTest do
   alias __MODULE__.Provider
 
   setup do
+    previous = System.get_env("SCENARIO_SQL_ATTRIBUTION")
+    System.put_env("SCENARIO_SQL_ATTRIBUTION", "1")
+
+    on_exit(fn ->
+      if previous do
+        System.put_env("SCENARIO_SQL_ATTRIBUTION", previous)
+      else
+        System.delete_env("SCENARIO_SQL_ATTRIBUTION")
+      end
+    end)
+
     {:ok, owner} = db_insert(:user)
     {:ok, site} = mock_community(owner)
     {:ok, registry} = Search.registry([Provider])
@@ -94,18 +81,103 @@ defmodule GroupherServer.Search.StaleIndexTest do
     %{site: site, owner: owner, ctx: ctx}
   end
 
+  test "Post 候选按相关性和稳定键交付，真实评论变化仅回读统计", fixture do
+    %{ctx: ctx, owner: owner, site: site} = fixture
+    exact = seed(fixture, :post, "needle")
+    first = seed(fixture, :post, "needle extra")
+    second = seed(fixture, :post, "needle extra")
+    expected = [exact.key | Enum.sort([first.key, second.key])]
+    input = input("post")
+    assert {:ok, registry} = Search.registry([Search.ArticleIndex])
+    ctx = %{ctx | registry: registry}
+
+    {:ok, query} = Search.Query.decode(input)
+    {:ok, [plan]} = Search.Plan.build(query, ctx, :run)
+    baseline = SearchS1.Engine.fetch_articles(query.text, plan.query.scopes, nil, 16)
+
+    assert Enum.map(baseline, fn {_, type, thread, id, scope, _} -> {type, thread, id, scope} end) ==
+             expected
+
+    assert {:ok, %{entries: initial}} = Search.run(input, ctx, nil)
+    assert Enum.map(initial, & &1.key) == expected
+    assert Enum.all?(initial, &(&1.upvotes_count == 0 and &1.comments_count == 0))
+
+    assert {:ok, %{entries: [head], end_cursor: cursor}} =
+             Search.run(input, ctx, %{cursor: %{first: 1}})
+
+    assert head.key == exact.key
+    assert {:ok, %{entries: tail}} = Search.run(input, ctx, %{cursor: %{first: 2, after: cursor}})
+    assert Enum.map(tail, & &1.key) == tl(expected)
+    assert keys(:suggest, input, ctx) == expected
+
+    before = Repo.all(from(d in Document, where: d.article_id == ^first.article.id))
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               first.article.inner_id,
+               mock_comment("真实评论"),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} = CMS.Interactions.upvote(first.article, owner, Ecto.UUID.generate())
+    Test.PostUpvoteFixture.project!(first.article)
+
+    {run, capture} =
+      SqlCapture.capture(site.ref, "B4 Post", fn -> Search.run(input, ctx, nil) end)
+
+    assert {:ok, %{entries: rows}} = run
+    assert Enum.map(rows, & &1.key) == expected
+    assert Enum.find(rows, &(&1.key == first.key)).comments_count == 1
+    assert Enum.find(rows, &(&1.key == first.key)).upvotes_count == 1
+    assert Repo.all(from(d in Document, where: d.article_id == ^first.article.id)) == before
+    assert {:ok, [%{hits: hits}]} = Search.suggest(input, ctx)
+    assert Enum.map(hits, & &1.key) == expected
+    assert Enum.find(hits, &(&1.key == first.key)).comments_count == 1
+    assert Enum.find(hits, &(&1.key == first.key)).upvotes_count == 1
+    counts = SqlCapture.counts(capture.queries)
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "B4 三条候选")
+    assert Enum.count(capture.queries, &String.contains?(&1.normalizedSql, "article_stats")) == 1
+    assert Enum.all?(capture.queries, &(&1.verb == "SELECT"))
+
+    assert {:error, :unsupported_sort} =
+             Search.run(
+               Map.put(input, "sort", [%{"field" => "upvotes", "direction" => "desc"}]),
+               ctx,
+               nil
+             )
+
+    {hot, hot_capture} =
+      SqlCapture.capture(site.ref, "B4 热门列表", fn ->
+        CMS.Articles.page(
+          :post,
+          %{community: site.slug, order: :upvotes},
+          %GroupherServer.Pagi.Params.Offset{page: 1, size: 10, config_revision: 0}
+        )
+      end)
+
+    assert {:ok, %{entries: [top | _]}} = hot
+    assert top.id == first.article.id
+    refute Enum.any?(hot_capture.queries, &(&1.source in ["documents", "index_state"]))
+    counts = SqlCapture.counts(hot_capture.queries)
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "B4 热门 SQL")
+
+    fence =
+      Repo.get_by!(CMS.Interactions.Model.StatsPublicationFence,
+        target_type: "article",
+        target_ref: first.article.id,
+        type: "upvote",
+        emotion: "fixed"
+      )
+
+    Repo.update!(Ecto.Changeset.change(fence, repair_required: true))
+    assert {:error, :source_unavailable} = Search.run(input, ctx, nil)
+    assert {:ok, [%{error: :source_unavailable}]} = Search.suggest(input, ctx)
+  end
+
   test "同分候选分页，公开改版后停消费仍召回旧选版但两个入口都跳过", fixture do
-    previous = System.get_env("SCENARIO_SQL_ATTRIBUTION")
-    System.put_env("SCENARIO_SQL_ATTRIBUTION", "1")
-
-    on_exit(fn ->
-      if previous do
-        System.put_env("SCENARIO_SQL_ATTRIBUTION", previous)
-      else
-        System.delete_env("SCENARIO_SQL_ATTRIBUTION")
-      end
-    end)
-
     %{ctx: ctx, site: site, owner: owner} = fixture
     changed = seed(fixture, :post, "secret needle")
     stable = seed(fixture, :post, "public needle")

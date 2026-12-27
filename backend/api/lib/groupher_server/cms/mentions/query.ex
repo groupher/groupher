@@ -376,6 +376,65 @@ defmodule GroupherServer.CMS.Mentions.Query do
     {:ok, rows}
   end
 
+  @doc "同一原发生与收件人的凭据按实例返回，缺失不能推断终局。"
+  def publication_mention_receipts(pairs) when is_list(pairs) and length(pairs) <= 500 do
+    keys =
+      Map.new(pairs, fn {%CMS.Model.PostPublication{} = fact, id} ->
+        {{fact.occurrence_ref, fact.scope_ref, id}, fact}
+      end)
+
+    refs = Enum.map(pairs, fn {fact, _} -> fact.occurrence_ref end)
+    recipients = Enum.map(pairs, &elem(&1, 1))
+
+    with {:ok, verified} <- CMS.Articles.PostPublications.verify(refs),
+         true <-
+           Enum.all?(keys, fn {{ref, _, recipient}, fact} ->
+             is_integer(recipient) and recipient > 0 and
+               match?(%{fact: ^fact, status: status} when status != :unverified, verified[ref])
+           end) do
+      rows =
+        Repo.all(
+          from(r in Receipt,
+            where:
+              r.occurrence_type == :publication and r.scope_type == :binding and
+                r.occurrence_ref in ^refs and r.recipient_id in ^recipients,
+            order_by: [asc: r.instance_id]
+          )
+        )
+
+      groups = Enum.group_by(rows, &{&1.occurrence_ref, &1.scope_ref, &1.recipient_id})
+      result = Map.new(keys, fn {key, _} -> {key, Map.get(groups, key, [])} end)
+
+      if Enum.all?(result, fn {key, receipts} ->
+           fact = keys[key]
+
+           Enum.all?(receipts, fn r ->
+             r.source_type == :post and r.source_ref == fact.target_ref and
+               r.selection_ref == fact.selection_ref and r.occurred_at == fact.occurred_at
+           end)
+         end) do
+        {:ok, result}
+      else
+        {:error, :inconsistent_direct_source}
+      end
+    else
+      false -> {:error, :inconsistent_direct_source}
+      {:error, _} = error -> error
+    end
+  end
+
+  def publication_receipt?(occurrence_ref, scope_ref, recipient_id) do
+    query =
+      from(r in Receipt,
+        where:
+          r.occurrence_type == :publication and r.occurrence_ref == ^occurrence_ref and
+            r.scope_type == :binding and r.scope_ref == ^scope_ref and
+            r.recipient_id == ^recipient_id
+      )
+
+    {:ok, Repo.exists?(query)}
+  end
+
   def receipts([]), do: {:ok, []}
 
   def receipts(ids) do

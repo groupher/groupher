@@ -84,7 +84,7 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
 
     cond do
       key == :enable and GroupherServer.Subs.enabled?() ->
-        GroupherServer.Subs.update_post_module_in_transaction(community.ref, fn ->
+        GroupherServer.Subs.update_post_module_in_transaction(community.ref, operation_ref, fn ->
           with {:ok, updated} <-
                  CMS.DocTree.Publication.Presentation.write(community, operation_ref, write) do
             enabled = CMS.Communities.Enable.thread?(%{dashboard: updated}, :post) == {:ok, :post}
