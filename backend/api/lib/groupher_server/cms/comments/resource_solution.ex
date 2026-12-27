@@ -8,15 +8,21 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
   import Ecto.Query
   alias GroupherServer.{Activity, CMS, EventHub, Messaging, Repo, Subs}
   alias Activity.Model.PostLog
-  alias CMS.Model.{BindingInstance, Comment, CommandReceipt, PostPublication}
+  alias CMS.Model.{BindingInstance, CommandReceipt, PostPublication}
   alias EventHub.Model.Event
 
   @actions [:solution_accepted, :solution_replaced, :solution_revoked]
 
   @doc "命令无变化时没有 Activity，因此没有第二次发生。"
-  def capture(post, comment, actor, community, operation) do
+  def capture(%{thread: :post} = post, comment, actor, community, operation) do
     if Subs.resource_enabled?() do
-      case Repo.get_by(PostLog, article_id: post.id, operation_ref: operation) do
+      case Repo.one(
+             from(log in PostLog,
+               where:
+                 log.article_id == ^post.id and log.operation_ref == ^operation and
+                   log.action in ^@actions
+             )
+           ) do
         nil -> {:ok, :unchanged}
         %PostLog{} = log -> register(log, comment, actor, community)
       end
@@ -24,6 +30,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
       {:ok, :outside}
     end
   end
+
+  def capture(_, _, _, _, _), do: {:ok, :outside}
 
   defp register(log, comment, actor, community) do
     with true <- log.action in @actions and log.community_id == community.id,
@@ -39,8 +47,11 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
          %PostPublication{} <- Repo.get_by(PostPublication, scope_ref: instance.id),
          {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]) do
       case Map.fetch!(domains, instance.community_ref) do
-        %{post_enabled_from_boundary: nil} -> {:ok, :disabled}
-        domain -> Subs.register_post_solution_in_transaction(log, instance, domain, actor.id)
+        %{post_enabled_from_boundary: nil} ->
+          {:ok, :disabled}
+
+        domain ->
+          Subs.register_post_solution_in_transaction(log, instance, domain, actor.id, comment.id)
       end
     else
       _ -> {:error, :resource_unverified}
@@ -50,20 +61,11 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
   @doc "操作凭据和原事件必须指向同次实际解答变化。"
   def verify(data, meta) do
     with %PostLog{} = log <- Repo.get_by(PostLog, event_ref: data.origin_ref),
-         true <- log.action in @actions and log.operation_ref == meta.operation_ref,
-         true <- log.article_id == data.target_ref and log.occurred_at == meta.occurred_at,
-         %CommandReceipt{} = receipt <-
-           Repo.get_by(CommandReceipt, operation_ref: log.operation_ref),
-         true <- valid_action?(log.action, receipt.command),
-         true <- receipt.confirmation["data"]["article_id"] == log.article_id,
-         {actor_id, ""} when actor_id > 0 <- Integer.parse(receipt.initiator_key),
-         true <- actor_id == data.actor_id,
-         comment_ref when is_binary(comment_ref) <- receipt.confirmation["data"]["comment_id"],
-         {comment_id, ""} <- Integer.parse(comment_ref),
-         %Comment{} = comment <- Repo.get(Comment, comment_id),
-         true <- comment.article_id == log.article_id and log.target_type == "comment",
-         true <- log.target_ref == to_string(comment.inner_id || comment.id) do
-      {:ok, %{log: log, actor_id: actor_id}}
+         true <- log.operation_ref == meta.operation_ref and log.occurred_at == meta.occurred_at,
+         true <- original_activity?(log, data.target_ref, data.action, data.comment_ref),
+         receipt = Repo.get_by(CommandReceipt, operation_ref: log.operation_ref),
+         true <- receipt_matches?(receipt, log, data.actor_id, data.comment_id) do
+      {:ok, %{log: log, actor_id: data.actor_id}}
     else
       _ -> {:error, :resource_unverified}
     end
@@ -80,7 +82,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
         on:
           log.event_ref in ^refs and log.operation_ref == e.operation_ref and
             fragment("?->>'origin_ref' = CAST(? AS text)", e.payload, log.event_ref),
-        join: receipt in CommandReceipt,
+        left_join: receipt in CommandReceipt,
         on: receipt.operation_ref == log.operation_ref,
         join: instance in BindingInstance,
         on:
@@ -129,11 +131,11 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
   defp verified_read?(match, source, log, receipt, instance, publication) do
     data = source.payload
     actor = data["actor_id"]
+    comment_id = data["comment_id"]
 
-    is_integer(actor) and actor > 0 and receipt.initiator_type == "user" and
-      receipt.initiator_key == Integer.to_string(actor) and
-      valid_action?(log.action, receipt.command) and
-      receipt.confirmation["data"]["article_id"] == log.article_id and
+    is_integer(actor) and actor > 0 and is_integer(comment_id) and comment_id > 0 and
+      original_activity?(log, data["target_ref"], data["action"], data["comment_ref"]) and
+      receipt_matches?(receipt, log, actor, comment_id) and
       data["origin_ref"] == log.event_ref and match.occurrence_ref == log.event_ref and
       match.resource_occurrence == "solution:" <> log.event_ref and
       source.operation_ref == match.operation_ref and match.operation_ref == log.operation_ref and
@@ -145,6 +147,27 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
       match.selection_ref == publication.selection_ref and match.rule_boundary == data["boundary"] and
       match.post_generation == data["generation"] and
       match.post_enabled_from_boundary == data["enabled_from"]
+  end
+
+  defp original_activity?(log, article_id, action, comment_ref) do
+    log.action in @actions and Atom.to_string(log.action) == action and
+      log.article_id == article_id and log.target_type == "comment" and
+      log.target_ref == comment_ref
+  end
+
+  defp receipt_matches?(nil, _, _, _), do: true
+
+  defp receipt_matches?(receipt, log, actor_id, comment_id) do
+    receipt.initiator_type == "user" and receipt.initiator_key == Integer.to_string(actor_id) and
+      valid_action?(log.action, receipt.command) and
+      confirmation_matches?(receipt.confirmation, log.article_id, comment_id)
+  end
+
+  defp confirmation_matches?(nil, _, _), do: true
+
+  defp confirmation_matches?(confirmation, article_id, comment_id) do
+    confirmation["data"]["article_id"] == article_id and
+      confirmation["data"]["comment_id"] == Integer.to_string(comment_id)
   end
 
   @doc "站内解答发生只携原订阅原因及原范围。"
@@ -190,6 +213,9 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
     action in [:solution_accepted, :solution_replaced]
   end
 
-  defp valid_action?(:solution_revoked, "comment.revoke_solution"), do: true
+  defp valid_action?(:solution_revoked, command) do
+    command in ["comment.revoke_solution", "comment.delete"]
+  end
+
   defp valid_action?(_, _), do: false
 end

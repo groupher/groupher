@@ -133,7 +133,9 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
       eligibility == :terminated ->
         Messaging.withdraw_isolated_post_subscription_in_transaction(
-          %{input | proof: :subscription_withdrawn},
+          input
+          |> Map.put(:proof, :subscription_withdrawn)
+          |> Map.put(:history_visible, state == :public),
           match.match_ref
         )
 

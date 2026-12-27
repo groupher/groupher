@@ -105,6 +105,8 @@ GraphQL mailbox
 
 [解答发生](../../../backend/api/lib/groupher_server/cms/comments/resource_solution.ex)沿用原 Activity、命令 Receipt 和逻辑绑定，使用独立的站内订阅理由。读取在收件人锁内核对原 Match 和社区版本及 Post 当前公开 Gate，直接渠道与站外投递不参与。退订后仅当前公开的已确认阅读历史仍可见，范围终结立即拒绝访问。
 
+[顶层评论订阅](../../../backend/api/lib/groupher_server/cms/comments/resource_comment_proof.ex)按原 Match、原评论开放事件和连续逻辑绑定复核。通知流中的订阅单条在收件人锁内复验当前 Gate 和社区版本。直接提及仍按原提及证明读取，撤下提及后可按独立有效的订阅理由回落；退订后，原评论仍公开时保留同一已读历史。
+
 [Post 联合归因](../../../backend/api/lib/groupher_server/messaging/post_inbox.ex)只在测试构建、隔离发布开关及来源事务中使用。调用方先核验当前权限、原 P1、完整提及实例和 Match，传入同一收件人的全部依据。未知返回 `:direct_evidence_pending`，由原工作保留并有界退避。已证直接提及和订阅共用一行，终止提及后按有效订阅回落。[夹具回归](../../../backend/api/test/groupher_server/messaging/post_inbox_test.exs)使用实际消息写入和阅读确认，渠道、来源与授权由夹具提供。正式读取权限仍待验收。
 
 [Post 直接提及任务](../../../backend/api/lib/groupher_server/cms/articles/post_direct_events.ex)在隔离发布与直接偏好开关同时启用时登记原提及、编辑撤销和绑定关闭。任务消费复核原发布与收件人，撤销单条提及时保留有效订阅，原范围终止时撤回整个发生。[联合测试](../../../backend/api/test/groupher_server/cms/articles/post_publication_joint_test.exs)覆盖真实工作认领、停流恢复和迟到重放。偏好变更主动重查与正式调度仍待接入。

@@ -20,7 +20,7 @@ defmodule GroupherServer.Subs do
     as: :register
 
   @doc "解答变化事务内冻结原 Activity、绑定、域和行为人。"
-  defdelegate register_post_solution_in_transaction(log, instance, domain, actor_id),
+  defdelegate register_post_solution_in_transaction(log, instance, domain, actor_id, comment_id),
     to: Subs.ResourceEvents,
     as: :register_solution
 
@@ -33,6 +33,11 @@ defmodule GroupherServer.Subs do
   defdelegate verify_post_solution_reads_in_transaction(recipient_id, anchors),
     to: Subs.ResourceEvents,
     as: :verify_solution_reads
+
+  @doc "按同一收件人的原 Match 批量复核顶层评论，不获取 CMS 写锁。"
+  defdelegate verify_post_comment_reads_in_transaction(recipient_id, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_comment_reads
 
   @doc "在评论状态变化事务中登记原范围重查。"
   defdelegate recheck_post_comment_in_transaction(id, scope, operation_ref),

@@ -180,13 +180,39 @@ defmodule GroupherServer.Messaging.NotificationAccess do
       |> with_confirmed_reasons()
       |> Enum.split_with(&match?(%{occurrence: {"edit", _}}, &1))
 
+    {direct, subscriptions} = Enum.split_with(comments, &direct_comment_reason?/1)
+
+    direct =
+      for row <- direct do
+        Map.update!(
+          row,
+          :reasons,
+          &Enum.filter(&1, fn reason -> direct_comment_reason?(reason) end)
+        )
+      end
+
     with {:ok, {article_edits, comment_edits}} <- article_edit_rows(recipient, edits),
          {:ok, comment_ids, comment_versions} <-
-           direct_comment_access(recipient, comments ++ comment_edits),
+           direct_comment_access(recipient, direct ++ comment_edits),
+         {:ok, subscription_ids, subscription_versions} <-
+           resource_access(
+             recipient,
+             subscriptions,
+             "comment",
+             &Subs.verify_post_comment_reads_in_transaction/2
+           ),
          {:ok, {edit_ids, edit_versions, _}} <- article_edit_access(recipient, article_edits) do
-      {:ok, MapSet.union(comment_ids, edit_ids), Map.merge(comment_versions, edit_versions)}
+      ids = comment_ids |> MapSet.union(subscription_ids) |> MapSet.union(edit_ids)
+      versions = comment_versions |> Map.merge(subscription_versions) |> Map.merge(edit_versions)
+      {:ok, ids, versions}
     end
   end
+
+  defp direct_comment_reason?(%{reasons: reasons}) do
+    Enum.any?(reasons, &direct_comment_reason?/1)
+  end
+
+  defp direct_comment_reason?({type, _, _}), do: type in ["comment", "reply", "mention"]
 
   defp direct_comment_access(_, []), do: {:ok, MapSet.new(), %{}}
 
@@ -276,12 +302,21 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     Enum.map(rows, &Map.put(&1, :reasons, Map.get(confirmed, &1.notice_id, [])))
   end
 
-  defp solution_access(_, []), do: {:ok, MapSet.new(), %{}}
-
   defp solution_access(recipient, rows) do
-    with {:ok, origins} <- solution_origins(rows),
+    resource_access(
+      recipient,
+      rows,
+      "resource_change",
+      &Subs.verify_post_solution_reads_in_transaction/2
+    )
+  end
+
+  defp resource_access(_, [], _, _), do: {:ok, MapSet.new(), %{}}
+
+  defp resource_access(recipient, rows, type, verify) do
+    with {:ok, origins} <- resource_origins(rows, type),
          {:ok, versions} <- CMS.solution_inbox_scope_versions(origins),
-         {:ok, proofs} <- solution_proofs(recipient, origins),
+         {:ok, proofs} <- resource_proofs(recipient, origins, verify),
          {:ok, eligible_scope} <- CMS.solution_inbox_viewer_proofs(recipient, proofs) do
       visible =
         for {row, anchor, revoked} <- origins,
@@ -295,7 +330,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     end
   end
 
-  defp solution_origins(rows) do
+  defp resource_origins(rows, type) do
     ids = Enum.map(rows, & &1.notice_id)
 
     reasons =
@@ -311,35 +346,43 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     Enum.reduce_while(rows, {:ok, []}, fn row, {:ok, acc} ->
       with %{
              scope: {"binding", scope},
-             occurrence: {"resource_change", "solution:" <> _ = ref},
+             occurrence: {^type, ref},
              shape: "single",
              stream: "notification",
              group: {nil, nil, nil}
            } <- row,
-           [{_, match_ref, generation, revoked}] <- reasons[row.notice_id],
-           true <- is_integer(generation) and generation > 0 do
-        anchor = %{
-          match_ref: match_ref,
-          scope_ref: scope,
-          occurrence_ref: ref,
-          actor_id: row.actor_id,
-          occurred_at: row.occurred_at,
-          generation: generation
-        }
+           [_ | _] = matches <- reasons[row.notice_id],
+           true <-
+             Enum.all?(matches, fn {_, _, generation, _} ->
+               is_integer(generation) and generation > 0
+             end) do
+        origins =
+          Enum.map(matches, fn {_, match_ref, generation, revoked} ->
+            anchor = %{
+              match_ref: match_ref,
+              scope_ref: scope,
+              occurrence_ref: ref,
+              actor_id: row.actor_id,
+              occurred_at: row.occurred_at,
+              generation: generation
+            }
 
-        {:cont, {:ok, [{row, anchor, revoked} | acc]}}
+            {row, anchor, revoked}
+          end)
+
+        {:cont, {:ok, origins ++ acc}}
       else
         _ -> {:halt, {:error, :invalid_source}}
       end
     end)
   end
 
-  defp solution_proofs(recipient, origins) do
+  defp resource_proofs(recipient, origins, verify) do
     origins
     |> Enum.map(&elem(&1, 1))
     |> Enum.chunk_every(100)
     |> Enum.reduce_while({:ok, %{}}, fn anchors, {:ok, acc} ->
-      case Subs.verify_post_solution_reads_in_transaction(recipient, anchors) do
+      case verify.(recipient, anchors) do
         {:ok, proofs} -> {:cont, {:ok, Map.merge(acc, proofs)}}
         {:error, _} = error -> {:halt, error}
       end
