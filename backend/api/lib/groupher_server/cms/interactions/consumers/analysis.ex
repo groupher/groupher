@@ -10,17 +10,34 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Analysis do
   alias Accounts.Model.User
   alias CMS.Model.Article
   alias CMS.Interactions.Model.InteractionEvent
-  alias CMS.Outbox.InteractionQueue
+  alias CMS.Outbox.{InteractionProtocol, InteractionQueue, InteractionWork}
 
   @doc "处理有界动作集合，坏事件只隔离自己的领取。"
   def run do
-    with {:ok, _} <- InteractionQueue.recover("analysis"),
-         {:ok, claims} <- InteractionQueue.claim("analysis") do
+    with {:ok, claims} <- claim() do
       count = consume(claims)
 
       with {:ok, _} <- Analysis.repair_interactions() do
         {:ok, count}
       end
+    end
+  end
+
+  defp claim do
+    case InteractionProtocol.registry() do
+      {:ok, _} ->
+        with {:ok, _} <- InteractionWork.recover(:todo, "analysis", 500),
+             {:ok, inputs} <- InteractionWork.claim(:todo, "analysis", 500) do
+          {:ok, Enum.map(inputs, & &1.row)}
+        end
+
+      {:error, :event_hub_disabled} ->
+        with {:ok, _} <- InteractionQueue.recover("analysis") do
+          InteractionQueue.claim("analysis")
+        end
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -106,9 +123,8 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Analysis do
       {terminated, valid} = Enum.split_with(current, &MapSet.member?(removed, &1.event_id))
 
       with {:ok, _} <- Analysis.record_interactions(active),
-           {:ok, confirmed} <- InteractionQueue.confirm_batch(valid, :done),
-           {:ok, ended} <- InteractionQueue.confirm_batch(terminated, :terminated) do
-        {:ok, confirmed + ended}
+           {:ok, confirmed} <- InteractionWork.complete_locked(current, valid, terminated) do
+        {:ok, confirmed}
       end
     end
   end
