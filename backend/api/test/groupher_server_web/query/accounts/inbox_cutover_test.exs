@@ -29,6 +29,14 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
   }
   """
 
+  @profile """
+  query ProfileMailbox($login: String!) {
+    user(login: $login) {
+      mailbox { unreadTotalCount unreadMentionsCount unreadNotificationsCount }
+    }
+  }
+  """
+
   @confirm """
   mutation MarkRead($reference: String!) {
     markRead(reference: $reference) { state affectedCount }
@@ -102,6 +110,14 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert current == revision
 
     assert %{"mailbox" => %{"unreadTotalCount" => 1}} = gq_query(ctx.conn, @summary)
+
+    assert %{
+             "mailbox" => %{
+               "unreadTotalCount" => 1,
+               "unreadMentionsCount" => 0,
+               "unreadNotificationsCount" => 1
+             }
+           } = gq_query(ctx.conn, @profile, %{login: ctx.other.login})
 
     assert %{
              "entries" => [

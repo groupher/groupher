@@ -175,10 +175,16 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   defp comment_access(_, []), do: {:ok, MapSet.new(), %{}}
 
   defp comment_access(recipient, rows) do
-    {edits, comments} =
+    # 已撤回的 Single 可保留原成员供合并重放。该成员在列表中没有披露资格。
+    {revoked_edits, rows} =
       rows
       |> with_confirmed_reasons()
-      |> Enum.split_with(&match?(%{occurrence: {"edit", _}}, &1))
+      |> Enum.split_with(
+        &match?(%{occurrence: {"edit", _}, reasons: [], revoked_evidence: true}, &1)
+      )
+
+    {edits, comments} =
+      Enum.split_with(rows, &match?(%{occurrence: {"edit", _}}, &1))
 
     {direct, subscriptions} = Enum.split_with(comments, &direct_comment_reason?/1)
 
@@ -203,7 +209,14 @@ defmodule GroupherServer.Messaging.NotificationAccess do
            ),
          {:ok, {edit_ids, edit_versions, _}} <- article_edit_access(recipient, article_edits) do
       ids = comment_ids |> MapSet.union(subscription_ids) |> MapSet.union(edit_ids)
-      versions = comment_versions |> Map.merge(subscription_versions) |> Map.merge(edit_versions)
+
+      versions =
+        revoked_edits
+        |> Map.new(&{&1.notice_id, %{}})
+        |> Map.merge(comment_versions)
+        |> Map.merge(subscription_versions)
+        |> Map.merge(edit_versions)
+
       {:ok, ids, versions}
     end
   end
@@ -288,18 +301,26 @@ defmodule GroupherServer.Messaging.NotificationAccess do
 
   defp with_confirmed_reasons(rows) do
     ids = Enum.map(rows, & &1.notice_id)
+    edit_ids = for %{occurrence: {"edit", _}, notice_id: id} <- rows, do: id
 
     confirmed =
       Repo.all(
         from(r in "notice_reasons",
-          where: r.notice_id in ^ids and is_nil(r.revoked_at) and not is_nil(r.confirmed_at),
-          select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation}
+          where: r.notice_id in ^ids and not is_nil(r.confirmed_at),
+          where: is_nil(r.revoked_at) or (r.notice_id in ^edit_ids and r.type == "mention"),
+          select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation, r.revoked_at}
         ),
         prefix: "messaging"
       )
-      |> Enum.group_by(&elem(&1, 0), fn {_, type, ref, generation} -> {type, ref, generation} end)
+      |> Enum.group_by(&elem(&1, 0))
 
-    Enum.map(rows, &Map.put(&1, :reasons, Map.get(confirmed, &1.notice_id, [])))
+    Enum.map(rows, fn row ->
+      {active, revoked} =
+        confirmed |> Map.get(row.notice_id, []) |> Enum.split_with(&is_nil(elem(&1, 4)))
+
+      reasons = Enum.map(active, fn {_, type, ref, generation, _} -> {type, ref, generation} end)
+      Map.merge(row, %{reasons: reasons, revoked_evidence: revoked != []})
+    end)
   end
 
   defp solution_access(recipient, rows) do

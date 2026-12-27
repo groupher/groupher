@@ -9,6 +9,27 @@ defmodule GroupherServer.Test.CMS.Articles.EditMentionTest do
   alias EventHub.Model.{Event, WorkItem}
   alias Performance.SqlCapture
 
+  @mentions """
+  query PagedMentions($pagi: PagiInput!) {
+    pagedMentions(pagi: $pagi) { entries { id read readRef } pending continuation }
+  }
+  """
+  @summary """
+  query ViewerMailbox {
+    me { mailbox { unreadTotalCount unreadMentionsCount unreadNotificationsCount } }
+  }
+  """
+  @mark """
+  mutation MarkRead($reference: String!) {
+    markRead(reference: $reference) { affectedCount }
+  }
+  """
+  @all """
+  mutation MarkReadAll($operation: String!) {
+    markReadAll(operationRef: $operation, type: MENTION) { affectedCount }
+  }
+  """
+
   setup do
     registry = EditMention.registry!()
 
@@ -61,15 +82,32 @@ defmodule GroupherServer.Test.CMS.Articles.EditMentionTest do
       assert :completed = consume(ctx.registry, first)
       assert {:ok, %{mention: 1}} = Messaging.NotificationRead.summary(recipient.id)
 
-      assert {:ok, %{entries: [%{id: display, read_ref: ref}]}} =
-               Messaging.inbox_page(recipient.id, :mention, 10, nil)
+      conn = simu_conn(:user, recipient)
+      cursor = %{pagi: %{cursor: %{first: 10}}}
+
+      assert %{
+               "entries" => [%{"id" => display, "read" => false, "readRef" => ref}],
+               "pending" => false,
+               "continuation" => nil
+             } = gq_query(conn, @mentions, cursor)
+
+      assert %{
+               "mailbox" => %{
+                 "unreadTotalCount" => 1,
+                 "unreadMentionsCount" => 1,
+                 "unreadNotificationsCount" => 0
+               }
+             } = gq_query(conn, @summary)
 
       assert {:ok, %{title: title, url: url}} =
-               Messaging.inbox_detail(recipient.id, Integer.to_string(display))
+               Messaging.inbox_detail(recipient.id, display)
 
       assert is_binary(title) and is_binary(url)
-      assert {:error, _} = Messaging.inbox_detail(editor.id, Integer.to_string(display))
-      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(recipient.id, ref)
+      assert {:error, _} = Messaging.inbox_detail(editor.id, display)
+      assert %{"affectedCount" => 1} = gq_mutation(conn, @mark, %{reference: ref})
+
+      assert %{"entries" => [%{"id" => ^display, "read" => true}]} =
+               gq_query(conn, @mentions, cursor)
 
       row = %{
         notice_id: 1,
@@ -104,7 +142,7 @@ defmodule GroupherServer.Test.CMS.Articles.EditMentionTest do
       assert {:ok, {none, _, %{}}} = proofs(ctx.registry, recipient, row)
       assert MapSet.size(none) == 0
 
-      assert {:error, _} = Messaging.inbox_detail(recipient.id, Integer.to_string(display))
+      assert {:error, _} = Messaging.inbox_detail(recipient.id, display)
 
       retraction =
         Repo.get_by!(Event, type: "article_edit_mention_retracted", causation_id: first.id)
@@ -129,6 +167,11 @@ defmodule GroupherServer.Test.CMS.Articles.EditMentionTest do
       assert {:ok, %{mention: 1}} = Messaging.NotificationRead.summary(recipient.id)
 
       if unquote(thread) == :post do
+        operation = Ecto.UUID.generate()
+        assert %{"affectedCount" => 1} = gq_mutation(conn, @all, %{operation: operation})
+        assert %{"affectedCount" => 1} = gq_mutation(conn, @all, %{operation: operation})
+        assert %{"entries" => [%{"read" => true}]} = gq_query(conn, @mentions, cursor)
+
         {:ok, other} = mock_community(editor)
 
         assert {:ok, _} =
