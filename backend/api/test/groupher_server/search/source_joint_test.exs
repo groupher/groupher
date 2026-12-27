@@ -81,6 +81,74 @@ defmodule GroupherServer.Search.SourceJointTest do
     assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
   end
 
+  test "评论通知与搜索共用原事务，回滚时双方均不留事实" do
+    for key <- [:direct_preferences, :post_comment_joint] do
+      previous = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, true)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+    end
+
+    {site, article, _, owner} = mock_article(:post)
+    {:ok, reader} = db_insert(:user)
+
+    assert {:ok, _} =
+             GroupherServer.Messaging.update_direct_preferences(
+               owner,
+               Ecto.UUID.generate(),
+               %{enabled: true, generation: 0}
+             )
+
+    command = Ecto.UUID.generate()
+
+    create = fn ->
+      CMS.Comments.create_comment(
+        site,
+        :post,
+        article.inner_id,
+        mock_comment("共同写入"),
+        reader,
+        command
+      )
+    end
+
+    assert {:error, {:rollback, operation}} =
+             Repo.transact_result(fn ->
+               assert {:ok, comment} = create.()
+
+               operation =
+                 Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+               assert Repo.get_by!(Event, operation_ref: operation, type: "post_comment_noticed").payload[
+                        "comment_id"
+                      ] == comment.id
+
+               assert Repo.get_by!(Event, operation_ref: operation, type: "post_search_source").payload[
+                        "resource_ref"
+                      ] == Integer.to_string(comment.id)
+
+               {:error, {:rollback, operation}}
+             end)
+
+    refute Repo.exists?(from(e in Event, where: e.operation_ref == ^operation))
+    assert {:ok, comment} = create.()
+    assert {:ok, %{id: id}} = create.()
+    assert id == comment.id
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+    for type <- ["post_comment_noticed", "post_search_source"] do
+      assert Repo.aggregate(
+               from(e in Event, where: e.operation_ref == ^operation and e.type == ^type),
+               :count
+             ) == 1
+    end
+  end
+
   test "父文再次发布由后台展开原实例，评论修订不随父文递增", %{registry: registry} do
     {site, article, _, actor} = mock_article(:post)
 
@@ -417,7 +485,71 @@ defmodule GroupherServer.Search.SourceJointTest do
     refute Enum.any?(registered, &(&1.operation_ref == old.operation_ref))
     assert [source] = Enum.filter(registered, &(&1.operation_ref == latest.operation_ref))
     deliver(registry, source)
-    assert %{state: :active, binding_revision: 2, article_revision: 1} = document(article, :article)
+
+    assert %{state: :active, binding_revision: 2, article_revision: 1} =
+             document(article, :article)
+  end
+
+  test "社区模块停流后按 50 加 1 原范围恢复，旧页重放不重复推进", %{registry: registry} do
+    {site, first, _, actor} = mock_article(:post)
+
+    articles =
+      [
+        first
+        | for n <- 1..50 do
+            attrs = mock_attrs(:post, %{title: "模块恢复 #{n}"})
+            assert {:ok, article} = create_published_article(site, :post, attrs, actor)
+            article
+          end
+      ]
+
+    ids = Enum.map(articles, & &1.id)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Dashboard.update(site, :enable, %{post: false}, actor, command)
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
+
+    module_event =
+      Repo.get_by!(Event, type: "post_search_module", operation_ref: receipt.operation_ref)
+
+    sources =
+      from(e in Event,
+        where: e.type == "post_search_source" and e.operation_ref == ^receipt.operation_ref
+      )
+
+    refute Repo.exists?(sources)
+
+    {_, capture} =
+      SqlCapture.capture(site.ref, "module page 1", fn ->
+        deliver(registry, module_event)
+      end)
+
+    assert capture.status == "collected"
+    assert Repo.aggregate(sources, :count) == 50
+    handoff(registry, module_event)
+    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
+    continuation = Repo.get_by!(Event, type: "post_search_module", causation_id: module_event.id)
+    assert continuation.operation_ref == receipt.operation_ref
+    assert String.to_integer(continuation.payload["after_scope"]) > 0
+    deliver(registry, continuation)
+    events = Repo.all(sources)
+    assert length(events) == 51
+    assert MapSet.new(events, & &1.payload["article_id"]) == MapSet.new(ids)
+    assert Enum.all?(events, &(&1.payload["binding_revision"] == 2))
+    for source <- events, do: handoff(registry, source)
+    assert {:ok, completed} = EventHub.consume(registry, :isolated_post_search, 0, 51)
+    assert length(completed) == 51
+    assert Enum.all?(completed, &(&1.status == :completed))
+
+    assert Repo.aggregate(
+             from(d in Document, where: d.article_id in ^ids and d.state == :withdrawn),
+             :count
+           ) == 51
+
+    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
+
+    IO.inspect({length(capture.queries), Enum.sum(Enum.map(capture.queries, & &1.queryUs))},
+      label: "模块首批 SQL"
+    )
   end
 
   test "来源事务回滚时绑定、修订和事件均不可见" do

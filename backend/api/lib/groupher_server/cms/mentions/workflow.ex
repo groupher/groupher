@@ -49,6 +49,26 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
 
   def capture_in_transaction(_, _), do: {:error, :invalid_mention_selection}
 
+  def refresh_comment_scope_in_transaction(
+        %{selection_key: {:comment, id, request, version}, current: rows},
+        %{instance_id: original} = scope
+      )
+      when original != request.instance_id do
+    key = {:comment, id, scope, version}
+
+    with true <- Repo.in_transaction?(),
+         {:ok, source} <- Query.lock_selection(key),
+         true <- Enum.all?(rows, &current_revision?(&1, key, source)),
+         {:ok, prior} <- Query.current(key) do
+      Persist.refresh_existing(prior, rows)
+    else
+      false -> {:error, :stale_mention_selection}
+      {:error, _} = error -> error
+    end
+  end
+
+  def refresh_comment_scope_in_transaction(_, _), do: {:error, :invalid_mention_selection}
+
   def retire_binding_in_transaction(instance_id)
       when is_integer(instance_id) and instance_id > 0 do
     if Repo.in_transaction?() do

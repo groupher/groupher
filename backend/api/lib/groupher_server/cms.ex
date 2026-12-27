@@ -16,8 +16,34 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "按本人关闭操作复核原评论及回复来源。"
+  defdelegate direct_comment_preference_closed_in_transaction(
+                recipient,
+                operation,
+                previous_generation
+              ),
+              to: __MODULE__.Comments.NoticeFact,
+              as: :preference_closed_in_transaction
+
   @doc "按原首发及受信收件人批量读取提及实例和终局。"
   defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
+
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc "仅在隔离事务中按发生边界发现原成员实例。"
+    defdelegate discover_isolated_memberships(community, occurrence_ref, user_ids),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :discover_in_transaction
+
+    @doc "隔离待发确认前核对原实例。expected 为用户 ID 到原成员实例 ID 的映射。"
+    defdelegate verify_isolated_memberships(community, occurrence_ref, expected),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :verify_in_transaction
+
+    @doc "仅核对隔离已交付历史的当前成员条件。"
+    defdelegate current_isolated_memberships(community, user_ids),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :current_in_transaction
+  end
 
   @doc "从已授权的选定版本提取指定字段。"
   defdelegate project(source, fields), to: __MODULE__.FrontDesk

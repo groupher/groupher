@@ -6,4 +6,6 @@
 
 社区订阅关系的目标归属与自动订阅清理见 [Subs 规划](../subs/README.md)。
 
+[普通成员连续性证明](../../migrations/evidence/community-membership-proof.md)仅用于隔离测试。管理员与订阅关系不能证明普通成员资格。当前没有面向用户的私有社区成员入口。
+
 [演进记录索引](roadmap/README.md)

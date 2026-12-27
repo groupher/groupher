@@ -77,7 +77,8 @@ defmodule GroupherServer.Messaging.DirectPreferences do
   def change_in_transaction(id, params, operation_ref) do
     with true <- enabled?(),
          {:ok, _} <- lock_recipients([id]),
-         {:ok, row} <- change(Repo.get(Preference, id), id, params, operation_ref) do
+         {:ok, row} <- change(Repo.get(Preference, id), id, params, operation_ref),
+         {:ok, _} <- recheck_closed(row, operation_ref) do
       {:ok,
        %{
          "recipient_id" => id,
@@ -90,6 +91,20 @@ defmodule GroupherServer.Messaging.DirectPreferences do
       {:error, _} = error -> error
     end
   end
+
+  defp recheck_closed(
+         %Preference{
+           recipient_id: id,
+           enabled: false,
+           operation_ref: operation,
+           generation: generation
+         },
+         operation
+       ) do
+    CMS.direct_comment_preference_closed_in_transaction(id, operation, generation - 1)
+  end
+
+  defp recheck_closed(_, _), do: {:ok, :unchanged}
 
   defp change(nil, id, %{generation: 0, enabled: enabled}, operation) do
     Repo.insert(%Preference{
@@ -128,6 +143,71 @@ defmodule GroupherServer.Messaging.DirectPreferences do
   end
 
   defp change(_, _, _, _), do: {:error, :stale_direct_preference}
+
+  @doc "在评论发生事务中按收件人顺序冻结直接角色和提及共同的站内设置。"
+  def comment_channels_in_transaction(ids) do
+    with true <- enabled?(),
+         {:ok, settings} <- lock_recipients(ids) do
+      channels =
+        Map.new(ids, fn id ->
+          row = settings[id]
+
+          proof =
+            if row do
+              %{
+                generation: row.generation,
+                enabled: row.enabled,
+                preference_ref: row.operation_ref
+              }
+            else
+              %{}
+            end
+
+          {id, proof}
+        end)
+
+      {:ok, channels}
+    else
+      false -> {:error, :direct_preferences_disabled}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "按原定向事件的偏好凭据复核连续启用状态。"
+  def comment_channel_in_transaction(data) do
+    id = data.recipient_id
+
+    with true <- enabled?(),
+         {:ok, settings} <- lock_recipients([id]),
+         {:ok, original} <- original_channel(data),
+         {:ok, current} <- preference_for(id, settings[id]) do
+      evaluate_channel(original, current)
+    else
+      false -> {:error, :direct_preferences_disabled}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp original_channel(%{
+         recipient_id: id,
+         generation: generation,
+         enabled: enabled,
+         preference_ref: ref
+       }) do
+    preference_for(id, %{
+      recipient_id: id,
+      generation: generation,
+      enabled: enabled,
+      operation_ref: ref
+    })
+  end
+
+  defp original_channel(data) do
+    case Map.take(data, [:generation, :enabled, :preference_ref]) do
+      empty when map_size(empty) == 0 -> {:ok, nil}
+      _ -> {:error, :inconsistent_direct_preference}
+    end
+  end
 
   @doc "新 P1 的原事务只冻结实际新 R，缺行保留未知。"
   def capture_in_transaction(fact, receipts) do
@@ -252,27 +332,34 @@ defmodule GroupherServer.Messaging.DirectPreferences do
         receipt.revoked_at || receipt.withdrawn_at ->
           {:ok, :terminated}
 
-        is_nil(proof) || is_nil(proof.original) ->
-          {:ok, :pending}
-
-        not proof.original.enabled ->
-          {:ok, :terminated}
-
-        is_nil(preference) ->
-          {:ok, :pending}
-
-        preference.generation < proof.original.generation ->
-          {:error, :inconsistent_direct_preference}
-
-        not preference.enabled or preference.generation != proof.original.generation ->
-          {:ok, :terminated}
-
-        preference.operation_ref != proof.original.operation_ref ->
-          {:error, :inconsistent_direct_preference}
-
         true ->
-          {:ok, {:enabled, {proof.original.generation, preference.generation}}}
+          evaluate_channel(proof && proof.original, preference)
       end
+    end
+  end
+
+  defp evaluate_channel(original, preference) do
+    cond do
+      is_nil(original) ->
+        {:ok, :pending}
+
+      not original.enabled ->
+        {:ok, :terminated}
+
+      is_nil(preference) ->
+        {:ok, :pending}
+
+      preference.generation < original.generation ->
+        {:error, :inconsistent_direct_preference}
+
+      not preference.enabled or preference.generation != original.generation ->
+        {:ok, :terminated}
+
+      preference.operation_ref != original.operation_ref ->
+        {:error, :inconsistent_direct_preference}
+
+      true ->
+        {:ok, {:enabled, {original.generation, preference.generation}}}
     end
   end
 

@@ -16,6 +16,43 @@ defmodule GroupherServer.Messaging do
   alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
 
   @doc """
+  按 CMS 已核实的原评论、回复或编辑发生更新展示。
+
+  ## Examples
+
+      Messaging.reconcile_comment_notice_in_transaction(confirmed_fact)
+  """
+  def reconcile_comment_notice_in_transaction(%{proof: :withdrawn} = fact) do
+    NotificationStore.withdraw(fact)
+  end
+
+  def reconcile_comment_notice_in_transaction(%{proof: :hidden} = fact) do
+    NotificationStore.visibility(fact)
+  end
+
+  def reconcile_comment_notice_in_transaction(%{proof: :confirmed} = fact) do
+    NotificationStore.reconcile(fact)
+  end
+
+  @doc """
+  评论原事务批量冻结直接站内设置。
+
+  ## Examples
+
+      Messaging.comment_channels_in_transaction([recipient.id])
+  """
+  defdelegate comment_channels_in_transaction(ids), to: Messaging.DirectPreferences
+
+  @doc """
+  在原评论权限核验事务中复核已登记的站内设置。
+
+  ## Examples
+
+      Messaging.comment_channel_in_transaction(event.payload)
+  """
+  defdelegate comment_channel_in_transaction(data), to: Messaging.DirectPreferences
+
+  @doc """
   隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
 
   ## Examples
@@ -98,6 +135,15 @@ defmodule GroupherServer.Messaging do
       Messaging.record_follow_fact_in_transaction(confirmed_fact, original_payload)
   """
   defdelegate record_follow_fact_in_transaction(fact, original), to: NotificationStore
+
+  @doc """
+  按已核实的 Ticket 业务发生写入或终止单条站内展示。
+
+  ## Examples
+
+      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
+  """
+  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
 
   @doc """
   Stores mention messages derived from an artiment and its parsed mentions.
