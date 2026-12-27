@@ -82,6 +82,11 @@ export const inboxSummary = (accountScope: string) =>
   queryOptions({
     queryKey: [...inboxKey(accountScope), 'summary'],
     staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    refetchInterval: 30_000,
     queryFn: async ({ signal }) => {
       const { me } = await browserGraphQLRequest(viewerMailbox, {}, { signal, accountScope })
       if (!me?.mailbox) throw new Error('Inbox unavailable')
@@ -95,6 +100,11 @@ export const inboxPage = (accountScope: string, stream: Stream, first: number) =
     queryKey: [...inboxKey(accountScope), stream, first],
     initialPageParam: null as string | null,
     staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    refetchInterval: 30_000,
     queryFn: async ({ pageParam, signal }) => {
       const variables = { pagi: { cursor: { first, after: pageParam } } }
       const options = { accountScope, signal }
@@ -102,11 +112,15 @@ export const inboxPage = (accountScope: string, stream: Stream, first: number) =
         stream === 'MENTION'
           ? (await browserGraphQLRequest(pagedMentions, variables, options)).pagedMentions
           : (await browserGraphQLRequest(pagedNotifications, variables, options)).pagedNotifications
-      if (!page) throw new Error('Inbox unavailable')
+      if (!page || (page.pending && !page.continuation)) throw new Error('Inbox unavailable')
       return page
     },
     getNextPageParam: (page) => page.continuation ?? undefined,
   })
+
+/** 撤权或扫描过期后，丢弃旧页面与旧引用，再从第一页开始。 */
+export const resetInbox = (client: QueryClient, accountScope: string) =>
+  client.resetQueries({ queryKey: inboxKey(accountScope) })
 
 /** 确认原阅读引用并刷新当前会话的收件箱。 */
 export const confirmInbox = async (
@@ -137,7 +151,7 @@ export const confirmInboxStream = async (
   if (!result.markReadAll) throw new Error('Inbox confirmation unavailable')
 
   if (result.markReadAll.state === 'PARTIAL') {
-    await client.resetQueries({ queryKey: inboxKey(accountScope) })
+    await resetInbox(client, accountScope)
   } else {
     await invalidatePrefix(client, inboxKey(accountScope))
   }

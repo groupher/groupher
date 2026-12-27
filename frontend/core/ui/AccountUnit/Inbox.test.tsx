@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
 import { browserGraphQLRequest } from '~/graphql/client'
+import { inboxKey } from '~/query/inbox'
+import { inboxOperationKey } from '~/query/inboxOperation'
 
 import Inbox from './Inbox'
 
@@ -34,7 +36,9 @@ it('continues an empty pending page, replays the original read and isolates the 
     if (name.includes('MarkRead(')) return { markRead: { state: 'COMPLETE', affectedCount: 1 } }
     if (name.includes('MarkReadAll')) {
       const count = request.mock.calls.filter(([doc]) => String(doc).includes('MarkReadAll')).length
-      return { markReadAll: { state: ['PENDING', 'PARTIAL', 'COMPLETE'][count - 1] } }
+      return {
+        markReadAll: { state: ['PENDING', 'PARTIAL', 'COMPLETE'][count - 1], affectedCount: 4 },
+      }
     }
     const after = (variables as { pagi: { cursor: { after: string | null } } }).pagi.cursor.after
     if (name.includes('PagedMentions')) {
@@ -70,8 +74,6 @@ it('continues an empty pending page, replays the original read and isolates the 
   const button = screen.getByText('inbox.all')
   fireEvent.click(button)
   await waitFor(() => expect(button).not.toBeDisabled())
-  fireEvent.click(button)
-  await waitFor(() => expect(button).not.toBeDisabled())
   ui.rerender(<></>)
   ui.rerender(view('a'))
   const resume = await screen.findByText('inbox.resume')
@@ -80,13 +82,78 @@ it('continues an empty pending page, replays the original read and isolates the 
   fireEvent.click(screen.getByText('inbox.notifications'))
   await screen.findByText('inbox.resume')
   fireEvent.click(resume)
-  await waitFor(() => expect(resume).not.toBeDisabled())
+  await screen.findByText('inbox.partial')
+  expect(sessionStorage.getItem(inboxOperationKey('a', 'NOTIFICATION'))).toBeNull()
+  const fresh = screen.getByText('inbox.all')
+  fireEvent.click(fresh)
+  await waitFor(() => expect(fresh).not.toBeDisabled())
   const reads = request.mock.calls.filter(([doc]) => String(doc).includes('MarkReadAll'))
   expect(reads).toHaveLength(3)
-  expect(reads[2][1]).toEqual(reads[0][1])
+  expect(reads[2][1]).not.toEqual(reads[0][1])
   expect(reads[0][1]).toEqual(reads[1][1])
   ui.rerender(view('b'))
   await screen.findByText('inbox.empty')
   expect(screen.queryByText('inbox.mark')).toBeNull()
+  client.clear()
+})
+
+it('revalidates both streams after remote reads and hides revoked data until a fresh page succeeds', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const request = vi.mocked(browserGraphQLRequest)
+  let revoked = false
+  let read = false
+  request.mockImplementation(async (query) => {
+    const name = String(query)
+    if (name.includes('ViewerMailbox')) {
+      return {
+        me: { mailbox: { unreadTotalCount: read ? 0 : 1, unreadMentionsCount: read ? 0 : 1 } },
+      }
+    }
+    if (revoked) throw new Error('Inbox unavailable')
+    const entries = [
+      {
+        id: 'visible',
+        activityType: null,
+        actorCount: 1,
+        activityAt: '2026-12-01',
+        read,
+        readRef: read ? null : 'original',
+      },
+    ]
+    return name.includes('PagedMentions')
+      ? { pagedMentions: { entries, pending: false, continuation: null } }
+      : { pagedNotifications: { entries: [], pending: false, continuation: null } }
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <Inbox scope='a' onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByText('inbox.mentions'))
+  await screen.findByText('inbox.mark')
+  read = true
+  await act(async () => {
+    await client.refetchQueries({ queryKey: inboxKey('a') })
+  })
+  await screen.findByText('inbox.read')
+  expect(screen.queryByText('inbox.mark')).toBeNull()
+  revoked = true
+  await act(async () => {
+    await client.refetchQueries({ queryKey: inboxKey('a') })
+  })
+  await screen.findByText('inbox.retry')
+  expect(screen.queryByText('inbox.read')).toBeNull()
+  revoked = false
+  fireEvent.click(screen.getByText('inbox.retry'))
+  await screen.findByText('inbox.read')
+  expect(
+    request.mock.calls
+      .filter(([query]) => String(query).includes('PagedMentions'))
+      .every(
+        ([, variables]) =>
+          JSON.stringify(variables) ===
+          JSON.stringify({ pagi: { cursor: { first: 20, after: null } } }),
+      ),
+  ).toBe(true)
   client.clear()
 })

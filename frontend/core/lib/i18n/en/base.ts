@@ -274,6 +274,8 @@ export default {
   'inbox.resume': 'Continue marking as read',
   'inbox.all': 'Mark all as read',
   'inbox.error': 'Please try again',
+  'inbox.partial': 'Marked {count} as read. Start again for the remaining messages.',
+  'inbox.retry': 'Reload',
   'inbox.empty': 'No messages',
   'inbox.read': 'Read',
   'inbox.mark': 'Mark as read',
