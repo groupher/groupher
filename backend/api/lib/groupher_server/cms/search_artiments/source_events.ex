@@ -28,7 +28,15 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceEvents do
     require_suboperation: true
   )
 
-  listen([:post_search_source, :post_search_page])
+  event(:post_search_module,
+    required: [:community_id, :operation_ref, :enabled, :after_scope],
+    identity: [:community_id, :operation_ref, :after_scope],
+    compare: [:enabled],
+    validator: :valid_module?,
+    require_suboperation: true
+  )
+
+  listen([:post_search_source, :post_search_page, :post_search_module])
 
   @doc "只供隔离装配使用。"
   def registry! do
@@ -66,6 +74,13 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceEvents do
   @doc false
   def valid_page?(payload), do: uuid?(payload.source_event_id) and comment?(payload.after_ref)
 
+  @doc false
+  def valid_module?(payload) do
+    positive?(payload.community_id) and uuid?(payload.operation_ref) and
+      is_boolean(payload.enabled) and
+      (payload.after_scope == "0" or comment?(payload.after_scope))
+  end
+
   defp positive?(value), do: is_integer(value) and value in 1..9_223_372_036_854_775_807
 
   defp uuid?(value) do
@@ -83,6 +98,10 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceEvents do
 
   @impl true
   @doc false
+  def handle(%{type: :post_search_module} = event, _) do
+    CMS.SearchArtiments.ModuleScan.run(event)
+  end
+
   def handle(event, _) do
     with {:ok, root, cursor} <- origin(event),
          {:ok, next} <- receive_source(root.payload, cursor),

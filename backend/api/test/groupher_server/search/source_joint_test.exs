@@ -339,6 +339,85 @@ defmodule GroupherServer.Search.SourceJointTest do
     assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
   end
 
+  test "社区审核拒绝与解除只推进受影响实例", %{registry: registry} do
+    {site, article, _, _} = mock_article(:post)
+    {:ok, reviewer} = db_insert(:user)
+
+    assert {:ok, _} =
+             GroupherServer.Test.PassportFixture.grant_community(
+               reviewer,
+               site.slug,
+               %{"review.decide" => true}
+             )
+
+    [initial] = events(article.id)
+    deliver(registry, initial)
+    target = "article:#{article.id}"
+    scope = "community:#{site.id}"
+
+    assert {:ok, _} =
+             CMS.decide_review_target(target, scope, :reject, reviewer, Ecto.UUID.generate())
+
+    blocked = Enum.find(events(article.id), &(&1.payload["binding_revision"] == 2))
+    deliver(registry, blocked)
+
+    assert %{state: :withdrawn, binding_revision: 2, article_revision: 1} =
+             document(article, :article)
+
+    assert {:ok, _} =
+             CMS.decide_review_target(target, scope, :approve, reviewer, Ecto.UUID.generate())
+
+    restored = Enum.find(events(article.id), &(&1.payload["binding_revision"] == 3))
+    deliver(registry, restored)
+
+    assert %{state: :active, binding_revision: 3, article_revision: 1} =
+             document(article, :article)
+  end
+
+  test "模块开关只登记社区事件，领取后再推进原实例", %{registry: registry} do
+    {site, article, _, actor} = mock_article(:post)
+    [initial] = events(article.id)
+    deliver(registry, initial)
+
+    for {enabled, expected, rev} <- [{false, :withdrawn, 2}, {true, :active, 3}] do
+      command = Ecto.UUID.generate()
+      assert {:ok, _} = CMS.Dashboard.update(site, :enable, %{post: enabled}, actor, command)
+      receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
+
+      module_event =
+        Repo.get_by!(Event, type: "post_search_module", operation_ref: receipt.operation_ref)
+
+      refute Enum.any?(events(article.id), &(&1.operation_ref == receipt.operation_ref))
+      deliver(registry, module_event)
+      source = Enum.find(events(article.id), &(&1.operation_ref == receipt.operation_ref))
+      deliver(registry, source)
+
+      assert %{state: ^expected, binding_revision: ^rev, article_revision: 1} =
+               document(article, :article)
+    end
+  end
+
+  test "模块变化反序领取时旧页停止，最新范围仍完整登记", %{registry: registry} do
+    {site, article, _, actor} = mock_article(:post)
+    [initial] = events(article.id)
+    deliver(registry, initial)
+
+    [old, latest] =
+      for enabled <- [false, true] do
+        command = Ecto.UUID.generate()
+        assert {:ok, _} = CMS.Dashboard.update(site, :enable, %{post: enabled}, actor, command)
+        receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
+        Repo.get_by!(Event, type: "post_search_module", operation_ref: receipt.operation_ref)
+      end
+
+    deliver(registry, latest)
+    deliver(registry, old)
+    assert [_, source] = events(article.id)
+    assert source.operation_ref == latest.operation_ref
+    deliver(registry, source)
+    assert %{state: :active, binding_revision: 2, article_revision: 1} = document(article, :article)
+  end
+
   test "来源事务回滚时绑定、修订和事件均不可见" do
     assert {:error, :forced} =
              Repo.transact_result(fn ->
@@ -366,6 +445,13 @@ defmodule GroupherServer.Search.SourceJointTest do
         ]
       )
     )
+  end
+
+  defp deliver(registry, event) do
+    handoff(registry, event)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 1)
   end
 
   defp handoff(registry, event) do
