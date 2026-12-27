@@ -45,6 +45,37 @@ defmodule GroupherServer.CMS.Outbox.InteractionWork do
 
   def confirm(_, _), do: {:error, :invalid_interaction_batch}
 
+  @doc "分析事务已锁住原工作后，按领取身份核对所有有效交付和终止结果。"
+  def complete_locked(current, valid, terminated) do
+    with true <- Repo.in_transaction?(),
+         {:ok, _} <- check_results(current, valid, terminated),
+         {:ok, confirmed} <- InteractionQueue.confirm_batch(valid, :done),
+         {:ok, ended} <- InteractionQueue.confirm_batch(terminated, :terminated) do
+      {:ok, confirmed + ended}
+    else
+      false -> {:error, :transaction_required}
+      error -> error
+    end
+  end
+
+  defp check_results(current, valid, terminated) do
+    case InteractionProtocol.registry() do
+      {:ok, _} ->
+        inputs = Enum.map(current, &input/1)
+
+        reports =
+          Enum.map(valid ++ terminated, &%{claim: input(&1).claim, result: {:ok, :completed}})
+
+        EventHub.correlate(inputs, reports)
+
+      {:error, :event_hub_disabled} ->
+        {:ok, :current}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
   @doc "只恢复已经过期的专用领取，旧代次立即失效。"
   def recover(kind, role, limit) do
     with {:ok, _} <- InteractionProtocol.registry(),

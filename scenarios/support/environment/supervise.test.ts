@@ -345,3 +345,55 @@ test('受监督的 Bun 子进程使用独立身份，父进程回收后生成分
     await remove()
   }
 })
+
+test('取消真实子进程后核对所有权，未能清理时保留回收记录', async () => {
+  const { environment, directory, remove } = await fixture()
+  try {
+    const source = join(directory, 'cancel.ts')
+    const sample = join(directory, 'sample.json')
+    const controller = new AbortController()
+    const cleaned = []
+    await writeFile(
+      source,
+      `
+      export async function run(step) {
+        await step('ok', () => {})
+        await step('wait', () => Bun.sleep(10_000))
+      }
+    `,
+    )
+    const result = superviseSystem(
+      environment,
+      plan,
+      { key, source, steps: ['ok', 'wait'] },
+      sample,
+      async () => {
+        throw new Error('未进入正常结束')
+      },
+      5000,
+      {
+        signal: controller.signal,
+        cleanup: async (run) => {
+          cleaned.push(run)
+          return { run, status: 'partial' }
+        },
+      },
+    )
+    for (let i = 0; i < 100; i++) {
+      const raw = await readFile(sample, 'utf8').catch(() => '')
+      if (raw.includes('"step":"wait"')) break
+      await Bun.sleep(20)
+    }
+    controller.abort()
+    const receipt = await result
+    expect(receipt).toMatchObject({ status: 1, stage: 'cleanup', cleanup: 'pending' })
+    expect(cleaned).toEqual([receipt.run])
+    expect(JSON.parse(await readFile(sample, 'utf8'))).toMatchObject({
+      status: 'failed',
+      steps: [{ step: 'ok', status: 'passed' }],
+    })
+    await expect(assertNoResidualRuns(environment)).rejects.toThrow('未核实')
+  } finally {
+    await remove()
+  }
+})

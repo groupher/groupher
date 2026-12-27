@@ -15,6 +15,7 @@ export async function superviseSystem(
   sample: string,
   cleanup: Cleanup,
   timeoutMs: number,
+  cancellation?: { signal: AbortSignal; cleanup: Cleanup },
 ) {
   if (process.platform === 'win32' || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
     throw new Error('System 监督环境或时限无效')
@@ -81,11 +82,26 @@ export async function superviseSystem(
       timer = setTimeout(() => reject(new Error('System 子进程未退出')), 5000)
     }, timeoutMs)
   })
+  let cancelDeadline: ReturnType<typeof setTimeout> | undefined
+  let cancel = () => {}
+  const cancelled = new Promise<never>((_, reject) => {
+    const stop = () => {
+      try {
+        terminate()
+        cancelDeadline = setTimeout(() => reject(new Error('System 取消未退出')), 5000)
+      } catch (error) {
+        reject(error)
+      }
+    }
+    cancel = stop
+  })
   let status: number
   try {
     await recovery.started(pid)
-    child.stdin.end('start')
-    status = await Promise.race([exited, deadline])
+    cancellation?.signal.addEventListener('abort', cancel, { once: true })
+    if (cancellation?.signal.aborted) cancel()
+    else child.stdin.end('start')
+    status = await Promise.race([exited, deadline, cancelled])
   } catch {
     child.stdin.destroy()
     terminate()
@@ -97,6 +113,8 @@ export async function superviseSystem(
       cleanup: 'pending',
     }
   } finally {
+    cancellation?.signal.removeEventListener('abort', cancel)
+    clearTimeout(cancelDeadline)
     clearTimeout(timer)
   }
   try {
@@ -108,6 +126,20 @@ export async function superviseSystem(
       stage: 'supervisor',
       reason: 'System 进程组未确认退出',
       cleanup: 'pending',
+    }
+  }
+  if (cancellation?.signal.aborted) {
+    try {
+      await recovery.cleanup(cancellation.cleanup)
+      return { run, status: 1, reason: 'System 已取消', cleanup: 'cleaned' }
+    } catch {
+      return {
+        run,
+        status: 1,
+        stage: 'cleanup',
+        reason: 'System 取消后清理未确认',
+        cleanup: 'pending',
+      }
     }
   }
   if (timedOut || status !== 0) {
