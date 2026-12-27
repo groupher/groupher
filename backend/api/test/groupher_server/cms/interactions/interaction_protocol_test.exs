@@ -56,7 +56,9 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
     assert {:ok, ^registry} = EventHub.live_registry(:interaction)
     EventHub.install_registry!()
     assert {:error, :event_hub_disabled} = EventHub.live_registry(:interaction)
-    assert %{events: %{}, listeners: %{}} = EventHub.registry!()
+    registry = EventHub.registry!()
+    assert registry.events == %{}
+    assert registry.listeners == %{}
     Application.put_env(:groupher_server, :event_hub_live_scopes, [:absent])
     assert_raise ArgumentError, "unknown live scope", fn -> EventHub.install_registry!() end
     assert {:error, :event_hub_disabled} = EventHub.live_registry(:interaction)

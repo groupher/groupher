@@ -243,15 +243,18 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
       Keyword.merge(config, platform: CMS.SearchArtiments.Algolia, algolia: algolia)
     )
 
-    assert {:ok, [_]} = Publications.run(:search)
+    fixture = Repo.get_by!(ConsumerProgress, consumer: "search", target_ref: article.id)
+    assert fixture.requested > fixture.applied
+    assert {:ok, [{:ok, :pending}]} = Publications.run_search_target(article.id)
     assert_receive {:submitted, [_]}
     assert_receive {:poll, url}
     assert String.ends_with?(url, "/task/71")
 
     assert %{requested: requested, applied: applied, failure_generation: 1} =
-             Repo.get_by!(ConsumerProgress, consumer: "search", target_ref: article.id)
+             Repo.get!(ConsumerProgress, fixture.id)
 
     assert requested > applied
+    assert requested == fixture.requested and applied == fixture.applied
 
     assert %{confirmed_revision: 0, latest_document_revision: 1} =
              Repo.get_by!(DocumentKey, resource_identity: article.id)
