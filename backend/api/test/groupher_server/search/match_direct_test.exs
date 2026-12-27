@@ -541,6 +541,18 @@ defmodule GroupherServer.Search.MatchDirectTest do
     counts = SqlCapture.counts(capture.queries)
     IO.inspect({counts["sql-count"], counts["query-us"]}, label: "M1 两收件人")
 
+    # 下一页复用候选键，按本页收件人重新核验。
+    swapped = [
+      %{key: "owner", query: rule, actor: reviewer.id},
+      %{key: "reviewer", query: rule, actor: owner.id}
+    ]
+
+    assert {:ok, %{"owner" => {:ok, :inaccessible}, "reviewer" => {:ok, {:matched, proof}}}} =
+             Search.match_many(resource, swapped, ctx)
+
+    assert proof.recipient_id == owner.id
+    assert proof.candidate_key == "reviewer"
+
     batch =
       for n <- 1..32 do
         actor = if rem(n, 2) == 0, do: owner.id, else: reviewer.id
@@ -567,6 +579,15 @@ defmodule GroupherServer.Search.MatchDirectTest do
         assert proof.candidate_key == entry.key
       end
     end
+
+    assert {:ok, _} =
+             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => true})
+
+    assert {:ok, %{"reviewer" => {:ok, {:matched, restored}}}} =
+             Search.match_many(resource, Enum.reverse(candidates), ctx)
+
+    assert restored.recipient_id == reviewer.id
+    assert restored.candidate_key == "reviewer"
   end
 
   defp assert_direct_key(rule, fixture, expected?) do
