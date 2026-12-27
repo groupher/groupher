@@ -6,7 +6,7 @@ import {
   GROUPHER_AUTH_TOKEN_COOKIE,
   GROUPHER_VIEWER_COOKIE,
 } from '../../../packages/contracts/src/auth.ts'
-import { openActor } from './actor.ts'
+import { GraphQLRejection, openActor } from './actor.ts'
 
 const environment = {
   origin: 'https://community.groupher-isolated.localhost',
@@ -125,4 +125,21 @@ test('拒绝错账号、匿名串入登录态、越域 Cookie、错误响应和�
     expect(message).toMatch(/^System /)
     expect(message).not.toContain('secret')
   }
+})
+
+test('业务拒绝只暴露数字码，不附带响应或异常详情', async () => {
+  let calls = 0
+  const actor = await openActor(environment, null, async () =>
+    Response.json(
+      calls++ === 0
+        ? { data: { sessionState: { isValid: false, user: null } } }
+        : { errors: [{ message: 'private-response', extensions: { code: 4301 } }] },
+    ),
+  )
+  const error = await actor
+    .graphql('mutation Vote { upvotePost { commandId } }')
+    .catch((failure: unknown) => failure)
+  expect(error).toBeInstanceOf(GraphQLRejection)
+  expect(JSON.stringify(error)).toBe('{"code":4301}')
+  expect(String(error)).not.toContain('private-response')
 })
