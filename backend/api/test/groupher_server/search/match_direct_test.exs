@@ -391,8 +391,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
       Repo.all(
         from(f in Test.BindingMatchFacts,
           where: f.instance_id == ^resource.scope_ref,
-          order_by: [asc: f.revision],
-          select: [f.revision, f.type, f.tags, f.snapshot_id, f.occurred_at]
+          order_by: [asc: f.revision]
         )
       )
 
@@ -404,14 +403,25 @@ defmodule GroupherServer.Search.MatchDirectTest do
              [3, "tags", [], _, _],
              [4, "tags", ^tags, _, _],
              [5, "publish", ^tags, snapshot, _]
-           ] = rows
+           ] = Enum.map(rows, &[&1.revision, &1.type, &1.tags, &1.snapshot_id, &1.occurred_at])
 
     assert snapshot == Repo.get!(ArticlePublic, article.id).snapshot_id
-    assert Enum.all?(rows, fn [_, _, _, _, time] -> time.utc_offset == 0 end)
+    assert Enum.all?(rows, &(&1.occurred_at.utc_offset == 0))
     assert {:ok, ^rows} = Test.BindingMatchFacts.interval(rows, 1, 5, :isolated)
 
     assert {:pending, :history_gap} =
              Test.BindingMatchFacts.interval(List.delete_at(rows, 2), 1, 5, :isolated)
+
+    assert {:pending, :history_gap} = Test.BindingMatchFacts.interval(tl(rows), 2, 5, :isolated)
+
+    for invalid <- [
+          [%{hd(rows) | type: "tags"} | tl(rows)],
+          [%{hd(rows) | revision: 0} | tl(rows)],
+          List.update_at(rows, 1, &%{&1 | type: "baseline"}),
+          List.update_at(rows, 2, &%{&1 | instance_id: resource.scope_ref + 1})
+        ] do
+      assert {:pending, :history_gap} = Test.BindingMatchFacts.interval(invalid, 1, 5, :isolated)
+    end
 
     assert {:pending, :history_gap} = Test.BindingMatchFacts.interval(tl(rows), 1, 5, :isolated)
     assert {:pending, :history_gap} = Test.BindingMatchFacts.interval(rows, 1, 6, :isolated)
@@ -507,22 +517,36 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     assert Map.new(removed) == %{resource.scope_ref => 4, other.scope_ref => 4}
 
-    for target <- [resource, other] do
-      rows =
-        Repo.all(
-          from(f in Test.BindingMatchFacts,
-            where: f.instance_id == ^target.scope_ref,
-            order_by: [asc: f.revision],
-            select: [f.revision, f.tags, f.operation_ref]
+    histories =
+      for target <- [resource, other] do
+        rows =
+          Repo.all(
+            from(f in Test.BindingMatchFacts,
+              where: f.instance_id == ^target.scope_ref,
+              order_by: [asc: f.revision]
+            )
           )
-        )
 
-      assert [[1, [], _], [2, [_], _], [3, [%{"slug" => "topic-shared"}], ^operation], [4, [], _]] =
-               rows
+        assert [
+                 [1, [], _],
+                 [2, [_], _],
+                 [3, [%{"slug" => "topic-shared"}], ^operation],
+                 [4, [], _]
+               ] =
+                 Enum.map(rows, &[&1.revision, &1.tags, &1.operation_ref])
 
-      assert {:ok, ^rows} = Test.BindingMatchFacts.interval(rows, 1, 4, :isolated)
-      assert {:not_matched, _} = topic_match(fixture, target, query(leaf("tag", "topic-shared")))
-    end
+        assert {:ok, ^rows} = Test.BindingMatchFacts.interval(rows, 1, 4, :isolated)
+
+        assert {:not_matched, _} =
+                 topic_match(fixture, target, query(leaf("tag", "topic-shared")))
+
+        rows
+      end
+
+    [left, right] = histories
+
+    assert {:pending, :history_gap} =
+             Test.BindingMatchFacts.interval([hd(left) | tl(right)], 1, 4, :isolated)
 
     assert {:ok, external} =
              CMS.Communities.create_tag(

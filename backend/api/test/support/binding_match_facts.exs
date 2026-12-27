@@ -133,15 +133,22 @@ defmodule GroupherServer.Test.BindingMatchFacts do
   def interval(_, _, _, :unverified), do: {:pending, :coverage_unverified}
 
   def interval(rows, first, last, :isolated) do
-    ordered = rows |> Enum.uniq() |> Enum.sort_by(&hd/1)
+    ordered = rows |> Enum.uniq() |> Enum.sort_by(& &1.revision)
 
-    complete? =
-      first > 0 and first <= last and length(ordered) == last - first + 1 and
-        Enum.all?(Enum.with_index(ordered, first), fn {[revision | _], expected} ->
-          revision == expected
-        end)
+    case ordered do
+      [%__MODULE__{revision: 1, type: "baseline", instance_id: id} | rest]
+      when first == 1 and is_integer(id) and id > 0 and length(ordered) == last ->
+        if Enum.all?(Enum.with_index(rest, 2), fn {fact, expected} ->
+             fact.instance_id == id and fact.revision == expected and fact.type != "baseline"
+           end) do
+          {:ok, ordered}
+        else
+          {:pending, :history_gap}
+        end
 
-    if complete?, do: {:ok, ordered}, else: {:pending, :history_gap}
+      _ ->
+        {:pending, :history_gap}
+    end
   end
 
   defp next_revision(id, type, operation, index) do
