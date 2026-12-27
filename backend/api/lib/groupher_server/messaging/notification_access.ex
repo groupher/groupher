@@ -54,7 +54,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     end
   end
 
-  @doc "隔离核验器。调用方持有收件人锁时，按原事实复核关注和共同作者请求。"
+  @doc "隔离核验器。调用方持有收件人锁时，按原事实复核关注和 CMS 请求。"
   def scoped_authorizer(recipient) do
     fn
       :facts, ids ->
@@ -128,32 +128,75 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   defp request_access(_, []), do: {:ok, MapSet.new(), %{}}
 
   defp request_access(recipient, rows) do
-    occurrences =
-      for %{scope: {"shared", 0}, occurrence: {"request", ref}, notice_id: notice} <- rows,
-          {:ok, occurrence} <- [parse_co_author(ref)],
-          do: {notice, occurrence}
-
-    with true <- length(occurrences) == length(rows),
+    with {:ok, groups} <- group_requests(rows),
          %User{} = actor <- Repo.get(User, recipient),
-         {:ok, proof} <-
-           CMS.article_co_author_inbox_proofs(actor, Enum.map(occurrences, &elem(&1, 1))) do
-      visible =
-        for {notice, occurrence} <- occurrences,
-            {true, _} <- [Map.get(proof, occurrence)],
-            into: MapSet.new(),
-            do: notice
+         {:ok, article} <- request_proofs(actor, groups, :article_co_author),
+         {:ok, community} <- request_proofs(actor, groups, :community_admin) do
+      proof = Map.merge(article, community)
 
-      {:ok, visible,
-       Map.new(occurrences, fn {notice, occurrence} ->
-         {notice, elem(Map.fetch!(proof, occurrence), 1)}
-       end)}
+      visible =
+        for {notice, {true, _}} <- proof, into: MapSet.new(), do: notice
+
+      {:ok, visible, Map.new(proof, fn {notice, {_, versions}} -> {notice, versions} end)}
     else
       _ -> {:error, :unavailable}
     end
   end
 
-  defp parse_co_author(ref) do
-    with ["article_co_author", id, revision, event] <- String.split(ref, ":"),
+  defp group_requests(rows) do
+    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, groups} ->
+      case parse_request(row) do
+        {:ok, type, occurrence} ->
+          item = {row.notice_id, occurrence}
+          {:cont, {:ok, Map.update(groups, type, [item], &[item | &1])}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
+  end
+
+  defp request_proofs(actor, groups, type) do
+    case Map.get(groups, type, []) do
+      [] ->
+        {:ok, %{}}
+
+      notices ->
+        keys = Enum.map(notices, &elem(&1, 1))
+
+        with {:ok, proofs} <- load_request_proofs(actor, type, keys),
+             true <- Enum.all?(keys, &Map.has_key?(proofs, &1)) do
+          {:ok, Map.new(notices, fn {notice, key} -> {notice, Map.fetch!(proofs, key)} end)}
+        else
+          _ -> {:error, :unavailable}
+        end
+    end
+  end
+
+  defp load_request_proofs(actor, :article_co_author, keys) do
+    CMS.article_co_author_inbox_proofs(actor, keys)
+  end
+
+  defp load_request_proofs(actor, :community_admin, keys) do
+    CMS.community_admin_inbox_proofs(actor, keys)
+  end
+
+  defp parse_request(%{scope: {"shared", 0}, occurrence: {"request", ref}}) do
+    with {:ok, {id, revision, event}} <- parse_occurrence(ref, "article_co_author") do
+      {:ok, :article_co_author, {id, revision, event}}
+    end
+  end
+
+  defp parse_request(%{scope: {"community", id}, occurrence: {"request", ref}}) when id > 0 do
+    with {:ok, {request, revision, event}} <- parse_occurrence(ref, "community_admin") do
+      {:ok, :community_admin, {request, id, revision, event}}
+    end
+  end
+
+  defp parse_request(_), do: {:error, :unavailable}
+
+  defp parse_occurrence(ref, type) do
+    with [^type, id, revision, event] <- String.split(ref, ":"),
          {number, ""} when number > 0 <- Integer.parse(revision),
          event when not is_nil(event) <-
            Enum.find([:created, :decided, :cancelled, :expired], &(to_string(&1) == event)) do

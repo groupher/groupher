@@ -403,7 +403,10 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert {:ok, :created} = Messaging.notify(:community_admin_request, event)
     assert {:ok, revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
     assert {:ok, actor_revision, _} = NotificationAccess.authorize(ctx.actor.id, [])
-    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
+    assert %{"entries" => [%{"readRef" => reference}]} =
+             gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
     Repo.delete!(event)
 
     command_id = Ecto.UUID.generate()
@@ -460,7 +463,8 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
     assert {:ok, ^actor_revision, _} = NotificationAccess.authorize(ctx.actor.id, [])
     assert {:ok, :replayed} = Messaging.notify(:community_admin_request, event)
     assert {:ok, ^next_revision, _} = NotificationAccess.authorize(ctx.owner.id, [])
-    assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
+    assert_inbox_error(ctx.conn, @confirm, %{reference: reference})
+    assert %{"entries" => []} = gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
   end
 
   test "取消管理员申请批量失效创建时的 Lords", ctx do
@@ -604,6 +608,212 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
 
     assert %{status: :pending, revision: 1} = Repo.reload!(request)
     assert {:ok, ^before, _} = NotificationAccess.authorize(ctx.owner.id, [])
+  end
+
+  test "候选混合分页与标读：旧 Lord 撤权和恢复均不复活旧引用", ctx do
+    enable_candidate()
+    deliver(ctx)
+    deliver_co_author(ctx.owner)
+    {:ok, community} = mock_community(ctx.owner)
+
+    assert {:ok, request} =
+             CMS.Communities.Admins.Requests.Commands.Create.execute(
+               community,
+               ctx.actor,
+               :apply,
+               %{},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
+    assert {:ok, :created} = Messaging.notify(:community_admin_request, event)
+
+    first_page = fn -> gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 1}}}) end
+
+    assert {%{"entries" => [%{"readRef" => old_ref}], "continuation" => old_cursor}, page_sql} =
+             SqlCapture.capture("admin-inbox", "mixed-first-page", first_page)
+
+    assert is_binary(old_ref) and is_binary(old_cursor)
+    assert Enum.any?(page_sql.queries, &(&1.source == "community_admin_requests"))
+
+    assert %{"entries" => [_, _]} =
+             gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 2, after: old_cursor}}})
+
+    assert %{"mailbox" => %{"unreadTotalCount" => 3}} = gq_query(ctx.conn, @summary)
+    assert_inbox_error(simu_conn(:user, ctx.other), @confirm, %{reference: old_ref})
+
+    {restore, role_sql} = clear_seed_lord(community, ctx.owner)
+    assert Enum.count(role_sql.queries, &(&1.source == "inbox_revisions")) == 1
+    assert_inbox_error(ctx.conn, @confirm, %{reference: old_ref})
+    assert %{"mailbox" => %{"unreadTotalCount" => 2}} = gq_query(ctx.conn, @summary)
+    assert %{"entries" => [_, _]} = gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+
+    assert {:ok, :checked} =
+             Repo.transaction(fn ->
+               GroupherServer.Passport.with_seed_root!(ctx.owner.id, fn ->
+                 assert %{"mailbox" => %{"unreadTotalCount" => 3}} = gq_query(ctx.conn, @summary)
+                 :checked
+               end)
+             end)
+
+    assert {:error, :rollback} =
+             Repo.transaction(fn ->
+               member =
+                 Repo.get_by!(CommunityAdmin, community_id: community.id, user_id: ctx.owner.id)
+
+               Repo.update!(
+                 CommunityAdmin.changeset(member, %{permissions: %{"review.read" => true}})
+               )
+
+               assert %{"mailbox" => %{"unreadTotalCount" => 2}} = gq_query(ctx.conn, @summary)
+               Repo.rollback(:rollback)
+             end)
+
+    {_, restore_sql} = SqlCapture.capture("admin-inbox", "lord-restore", restore)
+    assert Enum.count(restore_sql.queries, &(&1.source == "inbox_revisions")) == 1
+    assert_inbox_error(ctx.conn, @confirm, %{reference: old_ref})
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 1, after: old_cursor}}})
+    assert %{"entries" => [%{"readRef" => new_ref}]} = first_page.()
+    assert %{"affectedCount" => 1} = gq_mutation(ctx.conn, @confirm, %{reference: new_ref})
+
+    operation = Ecto.UUID.generate()
+
+    {receipt, mark_sql} =
+      SqlCapture.capture("admin-inbox", "mixed-mark-all", fn ->
+        gq_mutation(ctx.conn, @all, %{operation: operation})
+      end)
+
+    assert receipt == %{"state" => "COMPLETE", "affectedCount" => 2}
+    assert gq_mutation(ctx.conn, @all, %{operation: operation}) == receipt
+    assert %{"mailbox" => %{"unreadTotalCount" => 0}} = gq_query(ctx.conn, @summary)
+
+    if System.get_env("SCENARIO_SQL_ATTRIBUTION") == "1" do
+      assert_inbox_lock_order(page_sql, "FOR NO KEY UPDATE", "community_lifecycles")
+
+      for sql <- [role_sql, restore_sql] do
+        assert_inbox_lock_order(sql, "FOR UPDATE", "communities_admins")
+      end
+
+      for sql <- [page_sql, role_sql, restore_sql, mark_sql] do
+        IO.inspect(SqlCapture.counts(sql.queries), label: sql.operation)
+      end
+    end
+  end
+
+  test "候选核验创建人独立资格、请求过期和收件人缺证", ctx do
+    enable_candidate()
+    {:ok, community} = mock_community(ctx.owner)
+
+    assert {:ok, request} =
+             CMS.Communities.Admins.Requests.Commands.Create.execute(
+               community,
+               ctx.owner,
+               :apply,
+               %{},
+               ctx.owner,
+               Ecto.UUID.generate()
+             )
+
+    event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
+    assert {:ok, :created} = Messaging.notify(:community_admin_request, event)
+    clear_seed_lord(community, ctx.owner)
+
+    page = fn -> gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}}) end
+    assert %{"entries" => [%{"readRef" => ref}]} = page.()
+
+    without_proof = Repo.update!(Ecto.Changeset.change(request, original_recipient_ids: nil))
+    assert_inbox_error(ctx.conn, @list, %{pagi: %{cursor: %{first: 10}}})
+    assert_inbox_error(ctx.conn, @confirm, %{reference: ref})
+
+    Repo.update!(
+      Ecto.Changeset.change(without_proof,
+        original_recipient_ids: request.original_recipient_ids,
+        expires_at: DateTime.add(DateTime.utc_now(:second), -1)
+      )
+    )
+
+    assert_inbox_error(ctx.conn, @confirm, %{reference: ref})
+    assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
+
+    assert {:ok, %{status: :expired}} =
+             CMS.Communities.Admins.Requests.Commands.Expire.execute(
+               request.id,
+               DateTime.utc_now()
+             )
+
+    assert %{"entries" => []} = page.()
+    deliver(ctx)
+    assert %{"entries" => [%{"activityType" => "follow", "readRef" => follow_ref}]} = page.()
+    assert_inbox_error(ctx.conn, @all, %{operation: Ecto.UUID.generate()})
+    assert %{"affectedCount" => 1} = gq_mutation(ctx.conn, @confirm, %{reference: follow_ref})
+  end
+
+  defp assert_inbox_lock_order(sql, account_lock, next_source) do
+    account =
+      Enum.find(
+        sql.queries,
+        &(&1.source == "users" and String.contains?(&1.normalizedSql, account_lock))
+      )
+
+    next =
+      Enum.find(sql.queries, fn query ->
+        query.source == next_source and String.contains?(query.normalizedSql, "FOR ")
+      end)
+
+    assert account && next && account.sequence < next.sequence
+
+    if next_source == "community_lifecycles" do
+      assert next.normalizedSql =~ "FOR SHARE SKIP LOCKED"
+    else
+      assert account.normalizedSql =~ ~r/ORDER BY \w+\."id" FOR/
+    end
+  end
+
+  defp clear_seed_lord(community, lord) do
+    alias CMS.ProductionSeed.{Privileges, Run}
+
+    users = %{"adminDev" => lord.id}
+    communities = %{"dev" => community.id}
+    member = Repo.get_by!(CommunityAdmin, community_id: community.id, user_id: lord.id)
+
+    expected = %{
+      "dev" => %{
+        "id" => member.id,
+        "userId" => lord.id,
+        "communityId" => community.id,
+        "revision" => member.revision,
+        "isLord" => true,
+        "permissions" => member.permissions
+      }
+    }
+
+    {{:ok, {:ok, :pass}}, sql} =
+      SqlCapture.capture("admin-inbox", "lord-clear", fn ->
+        Repo.transaction(fn ->
+          assert {:ok, :pass} = Privileges.lock_owned!(users)
+          assert {:ok, [_]} = Privileges.lock_admins!(users, communities)
+          Privileges.clear_admins!(users, communities, expected)
+        end)
+      end)
+
+    Repo.insert!(%Run{
+      run_id: "inbox-" <> Ecto.UUID.generate(),
+      status: "closed",
+      database_name: Repo.config()[:database],
+      expires_at: DateTime.utc_now(:second),
+      manifest: %{"communityAdmins" => expected, "cleanupMode" => "retain"}
+    })
+
+    restore = fn ->
+      assert {:ok, %{"dev" => %{"isLord" => true}}} =
+               Repo.transaction(fn ->
+                 assert {:ok, :pass} = Privileges.lock_owned!(users)
+                 Privileges.provision_admins!(users, communities, %{}, [])
+               end)
+    end
+
+    {restore, sql}
   end
 
   defp create_admin_invite(community, ctx) do

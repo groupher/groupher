@@ -234,6 +234,11 @@ defmodule GroupherServer.CMS do
               to: GroupherServer.CMS.Communities.Admins.Requests.InboxAccess,
               as: :verify_creation
 
+  @doc "在隔离收件箱中批量复核管理员请求的原始事实及当前准入。"
+  defdelegate community_admin_inbox_proofs(viewer, occurrences),
+    to: GroupherServer.CMS.Communities.Admins.Requests.InboxAccess,
+    as: :proofs
+
   @doc "Creates a Community Admin invite or application."
   defdelegate create_community_admin_request(
                 community_ref,

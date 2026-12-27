@@ -1,8 +1,74 @@
 defmodule GroupherServer.CMS.Communities.Admins.Requests.InboxAccess do
   @moduledoc "Uses the request's original recipient proof independently of Outbox retention."
 
-  alias GroupherServer.{Messaging, Repo}
-  alias GroupherServer.CMS.Model.CommunityAdminRequest
+  import Ecto.Query
+
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
+  alias Accounts.Model.User
+  alias CMS.Articles.CoAuthors.Query, as: CommunityVersions
+  alias CMS.Communities.Lifecycle
+  alias CMS.Gate.PassportAccess.Store
+  alias CMS.Model.{Community, CommunityAdminRequest, CommunityLifecycle}
+
+  @doc "Checks a bounded batch of original occurrences under the recipient lock."
+  def proofs(%User{id: recipient}, candidates) when length(candidates) <= 500 do
+    ids = for {id, _, _, _} <- candidates, Ecto.UUID.cast(id) == {:ok, id}, do: id
+
+    with true <- Repo.in_transaction?() and length(ids) == length(candidates),
+         {:ok, manager} <-
+           Store.action_predicate(recipient, {:community_binding, :community}, "admin.invite"),
+         rows <- request_proofs(ids, recipient, manager),
+         versions =
+           Map.new(rows, fn {_id, {community, version, _visible}} -> {community, version} end),
+         {:ok, :current} <- CommunityVersions.verify_community_versions(versions) do
+      rows = Map.new(rows)
+
+      {:ok,
+       Map.new(candidates, fn {id, community, revision, event} = candidate ->
+         proof =
+           case Map.get(rows, id) do
+             {^community, version, visible} ->
+               {visible and revision == 1 and event == :created,
+                %{Integer.to_string(community) => version}}
+
+             _ ->
+               {false, %{}}
+           end
+
+         {candidate, proof}
+       end)}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp request_proofs(ids, recipient, manager) do
+    states = Lifecycle.readable_states(:public)
+    now = DateTime.utc_now()
+
+    Repo.all(
+      from(r in CommunityAdminRequest,
+        join: c in Community,
+        as: :community,
+        on: c.id == r.community_id,
+        join: l in CommunityLifecycle,
+        on: l.community_id == c.id,
+        where: r.id in ^ids,
+        select:
+          {r.id,
+           {c.id, l.version,
+            l.state in ^states and r.status == :pending and r.revision == 1 and
+              r.expires_at > ^now and
+              fragment(
+                "COALESCE(? = ANY(?), FALSE)",
+                type(^recipient, :integer),
+                r.original_recipient_ids
+              ) and
+              (r.created_by_id == ^recipient or r.subject_user_id == ^recipient or
+                 exists(subquery(manager)))}}
+      )
+    )
+  end
 
   @doc "Returns account IDs to add to the Community-first lock plan."
   def lock_ids(%CommunityAdminRequest{original_recipient_ids: ids}), do: ids || []
