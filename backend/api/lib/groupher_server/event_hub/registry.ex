@@ -23,6 +23,18 @@ defmodule GroupherServer.EventHub.Registry do
       execution: [review_handoff: :handoff],
       unused: [],
       derived: []
+    },
+    asset_delete: %{
+      modules: [GroupherServer.CMS.Assets.DeleteSource],
+      execution: [],
+      unused: [community_asset_deleted: "删除事务已完成定向交接"],
+      derived: []
+    },
+    community_presentation: %{
+      modules: [GroupherServer.CMS.Communities.PresentationSource],
+      execution: [],
+      unused: [community_presentation_registered: "原事务已交接 CDN 失效"],
+      derived: []
     }
   }
 

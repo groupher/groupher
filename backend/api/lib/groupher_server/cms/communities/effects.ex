@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Communities.Effects do
         -> Activity / context-specific effect owner
   """
 
-  alias GroupherServer.{Activity, CMS, Repo}
+  alias GroupherServer.{Activity, CMS, EventHub, Repo}
   alias CMS.Model.{Community, CommunityLifecycle}
   alias CMS.Outbox.DedupeKey
 
@@ -91,6 +91,19 @@ defmodule GroupherServer.CMS.Communities.Effects do
 
   @doc "Records presentation invalidation once per admitted change."
   def enqueue_presentation_changed(%Community{} = community, operation_ref) do
+    case EventHub.live_registry(:community_presentation) do
+      {:ok, registry} ->
+        CMS.Communities.PresentationSource.register(registry, community, operation_ref)
+
+      {:error, :event_hub_disabled} ->
+        enqueue_legacy_presentation(community, operation_ref)
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp enqueue_legacy_presentation(community, operation_ref) do
     CMS.Outbox.send(%{
       event: "community.presentation_changed",
       worker: GroupherServer.Jobs.CMSOutboxCommunity,

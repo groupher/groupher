@@ -368,3 +368,7 @@ ReplacementPlan 不是文档导入。它的功能是：从 Asset usage facts 生
 - `pnpm --dir backend/assets-hub test:unit`
 - `pnpm graphql:codegen`
 - `pnpm docs:check`
+
+### 受控定向删除
+
+启用 EventHub 的 `:asset_delete` 范围时，真实 R2 社区资产删除在原 Receipt 事务内登记软删除、原定向意图、原 Job 和 `community_asset_deleted` 事实。证据只保存资产、社区、操作、原意图及删除时间。原 Job 是唯一的供应商执行方。已冻结目标的失败须经定向恢复检查，旧手动重投入口拒绝定向资产任务。默认关闭，应用上传清理及其他存储沿用各自入口。
