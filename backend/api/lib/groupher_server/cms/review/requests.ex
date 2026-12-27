@@ -37,7 +37,7 @@ defmodule GroupherServer.CMS.Review.Requests do
          {:ok, :pass} <- supersede_current(attrs, opts),
          {:ok, request} <- insert_request(attrs),
          {:ok, _event} <-
-           Effects.enqueue_artiment_review(request, Map.get(opts, :defer_wakeup, false)) do
+           register_effect(request, opts) do
       {:ok, request}
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
@@ -47,6 +47,18 @@ defmodule GroupherServer.CMS.Review.Requests do
   end
 
   def create_in_transaction(_attrs, _opts), do: {:error, CMS.ErrorCat.invalid_review_block()}
+
+  defp register_effect(request, %{directed: true} = opts) do
+    if Map.get(opts, :defer_wakeup, false) do
+      {:error, :handoff_unverified}
+    else
+      Effects.handoff(request)
+    end
+  end
+
+  defp register_effect(request, opts) do
+    Effects.enqueue_artiment_review(request, Map.get(opts, :defer_wakeup, false))
+  end
 
   @doc "Inserts a newly created Post Comment's frozen system and community requests in one statement."
   def insert_new_post_comment(scopes) do

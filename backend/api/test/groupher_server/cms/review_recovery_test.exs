@@ -11,6 +11,89 @@ defmodule GroupherServer.Test.CMS.Review.RecoveryTest do
     %{community: community, article: article, root: actor}
   end
 
+  test "审核请求与可靠唤醒同事务，重放及补扫只保留一个原意图", ctx do
+    attrs = %{
+      target_type: :article,
+      article_id: ctx.article.id,
+      community_id: ctx.community.id,
+      operation_ref: Ecto.UUID.generate(),
+      policy_snapshot: %{"review_mode" => "immediate"},
+      payload: %{"text" => %{"title" => "Review", "body" => "Current public content"}}
+    }
+
+    create = fn -> CMS.Review.Requests.create_in_transaction(attrs, %{directed: true}) end
+
+    assert {:error, :rollback} =
+             Repo.transact_result(fn ->
+               {:ok, _} = create.()
+               {:error, :rollback}
+             end)
+
+    refute Repo.exists?(from(r in ArtimentReview, where: r.operation_ref == ^attrs.operation_ref))
+    refute Repo.exists?(from(e in Event, where: e.operation_ref == ^attrs.operation_ref))
+
+    assert {:error, :handoff_unverified} =
+             Repo.transact_result(fn ->
+               CMS.Review.Requests.create_in_transaction(attrs, %{
+                 directed: true,
+                 defer_wakeup: true
+               })
+             end)
+
+    assert {:ok, request} = Repo.transact_result(create)
+    event = Repo.get_by!(Event, event: "cms.artiment_review", resource_id: request.id)
+    assert {:ok, ^event} = Repo.transact_result(fn -> CMS.Review.handoff_review(request) end)
+    jobs = from(j in Oban.Job, where: j.args["event_id"] == ^event.id)
+    assert Repo.aggregate(jobs, :count) == 1
+
+    assert {:error, :handoff_unverified} =
+             Repo.transact_result(fn -> CMS.Review.verify_review(%{request | payload: %{}}) end)
+
+    Repo.delete_all(jobs)
+
+    assert {:error, :handoff_unverified} =
+             Repo.transact_result(fn -> CMS.Review.verify_review(request) end)
+
+    Repo.update!(
+      Ecto.Changeset.change(event, available_at: DateTime.add(DateTime.utc_now(:second), -600))
+    )
+
+    previous = Application.get_env(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+
+    try do
+      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      assert Repo.aggregate(jobs, :count) == 1
+
+      assert {:ok, :registered} =
+               Repo.transact_result(fn -> CMS.Review.verify_review(request) end)
+
+      Repo.update!(Ecto.Changeset.change(request, state: :running))
+
+      assert {:error, :handoff_unverified} =
+               Repo.transact_result(fn -> CMS.Review.verify_review(request) end)
+
+      assert {:ok, :pass} =
+               GroupherServer.Jobs.CMSArtimentReview.perform(%Oban.Job{
+                 args: %{"event_id" => event.id},
+                 attempt: 1,
+                 max_attempts: 3
+               })
+
+      assert %{status: :failed, last_error_code: "external_unknown", failure_generation: 1} =
+               Repo.get!(Event, event.id)
+
+      assert {:error, :external_outcome_frozen} = recover(ctx, event)
+      refute Repo.exists?(from(r in Retry, where: r.event_id == ^event.id))
+
+      assert {:error, :outbox_event_failed} =
+               CMS.Outbox.execute(event.id, fn _ -> flunk("不能再次提交") end)
+    after
+      Application.put_env(:groupher_server, :env, previous)
+    end
+  end
+
   test "a current request with retained payload can recover its original effect", ctx do
     {request, event} = request(ctx)
     assert {:ok, %{outcome: :requeued}} = recover(ctx, event)
