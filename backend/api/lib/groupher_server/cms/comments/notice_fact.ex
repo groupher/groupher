@@ -304,7 +304,9 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     @doc "审核事务完成后只复核原命令已登记的绑定，不按现存范围补开。"
     def finish_review(%{target: %Comment{} = comment}, operation) do
       if enabled?(comment) do
-        review_comment(comment, operation, :all)
+        with {:ok, _} <- review_comment(comment, operation, :all) do
+          release_replies(comment, operation)
+        end
       else
         {:ok, :outside}
       end
@@ -336,6 +338,47 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
 
     def finish_review(_, _), do: {:ok, :outside}
+
+    # 只处理已登记锚点且当前版本仍有未认领实例的直属回复。
+    defp release_replies(parent, operation) do
+      candidates =
+        from(link in CommentReply,
+          join: child in Comment,
+          on: child.id == link.comment_id,
+          join: anchor in EventHub.Model.Event,
+          on:
+            anchor.type == "post_comment_started" and
+              fragment("?->>'comment_id' = CAST(? AS text)", anchor.payload, child.id),
+          join: relation in CMS.Model.Mentions.Relation,
+          on:
+            relation.source_comment_id == child.id and
+              fragment(
+                "?->>'scope_ref' = CAST(? AS text)",
+                anchor.payload,
+                relation.source_binding_ref
+              ),
+          join: body in CommentBody,
+          on: body.comment_id == child.id and body.version == relation.comment_version,
+          left_join: receipt in CMS.Model.Mentions.Receipt,
+          on: receipt.instance_id == relation.id,
+          where:
+            link.reply_to_comment_id == ^parent.id and child.article_id == ^parent.article_id and
+              relation.reference_type == :inline_mention and not is_nil(relation.target_user_id) and
+              relation.target_user_id != child.author_id and is_nil(receipt.instance_id),
+          distinct: true,
+          order_by: [asc: child.id],
+          select: {child, anchor}
+        )
+
+      candidates
+      |> Repo.all()
+      |> Enum.reduce_while({:ok, :checked}, fn {child, anchor}, _ ->
+        case release(child, anchor, operation) do
+          {:ok, _} -> {:cont, {:ok, :checked}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
 
     defp review_comment(comment, operation, scope) do
       with {:ok, _} <- recheck_in_transaction(comment, operation, scope) do
@@ -418,11 +461,22 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           {:ok, nil}
 
         original ->
-          if original.payload ==
-               Map.new(Map.take(data, @anchor), fn {key, value} -> {to_string(key), value} end) do
-            {:ok, original}
-          else
-            {:error, :unverified_comment_source}
+          expected =
+            Map.new(Map.take(data, @anchor), fn {key, value} -> {to_string(key), value} end)
+
+          stable = ~w(comment_id article_ref actor_id)
+
+          cond do
+            original.payload == expected ->
+              {:ok, original}
+
+            Map.take(original.payload, stable) == Map.take(expected, stable) and
+                original.payload["scope_ref"] != data.scope_ref ->
+              # 其他镜像的编辑已经核验自身绑定，不能替代原发生范围。
+              {:ok, nil}
+
+            true ->
+              {:error, :unverified_comment_source}
           end
       end
     end

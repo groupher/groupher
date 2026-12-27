@@ -107,21 +107,27 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
   defp state(data, meta, instance) do
     comment = Repo.get(Comment, data.comment_id)
-    lifecycle = Repo.get_by(CommentLifecycle, comment_id: data.comment_id)
+    ids = if data.role == "reply", do: [data.comment_id, data.target_ref], else: [data.comment_id]
+
+    states =
+      Repo.all(from(l in CommentLifecycle, where: l.comment_id in ^ids, select: l.state))
 
     cond do
-      instance.closed_at || (lifecycle && lifecycle.state in [:deleted, :destroy]) ->
+      instance.closed_at || Enum.any?(states, &(&1 in [:deleted, :destroy])) ->
         {:ok, :closed}
 
-      is_nil(comment) or is_nil(lifecycle) ->
+      is_nil(comment) or length(states) != length(ids) ->
         {:error, :invalid_source}
 
+      Enum.all?(states, &(&1 == :visible)) ->
+        verify_live(data, meta, instance, comment, ids)
+
       true ->
-        verify_live(data, meta, instance, comment)
+        {:ok, :hidden}
     end
   end
 
-  defp verify_live(data, meta, instance, comment) do
+  defp verify_live(data, meta, instance, comment, ids) do
     with true <-
            comment.thread == :post and comment.article_id == data.article_ref and
              comment.author_id == data.actor_id and
@@ -140,9 +146,6 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
          %Accounts.Model.User{} = recipient <- Repo.get(Accounts.Model.User, data.recipient_id),
          %CMS.Model.Community{} = community <-
            Repo.get(CMS.Model.Community, instance.community_id) do
-      ids =
-        if data.role == "reply", do: [data.comment_id, data.target_ref], else: [data.comment_id]
-
       query =
         Comment
         |> CMS.Gate.scope(
@@ -278,7 +281,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
       Repo.get_by!(Receipt, instance_id: ref, scope_type: :binding, scope_ref: data.scope_ref)
 
     if receipt.revoked_at || receipt.withdrawn_at do
-      authorized(:terminated)
+      authorized(:withdrawn)
     else
       authorized(channel)
     end
@@ -288,7 +291,12 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
   defp authorized(:pending), do: {:error, :unknown_channel}
 
+  # 渠道关闭只取消新增资格，已确认依据按当前权限保留。
   defp authorized(:terminated) do
+    {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: nil}}
+  end
+
+  defp authorized(:withdrawn) do
     {:ok, %{role: :proven, authorized: false, revoked: true, inbox: nil, email: nil}}
   end
 

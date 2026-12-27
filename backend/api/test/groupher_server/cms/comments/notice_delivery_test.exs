@@ -405,7 +405,7 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
-  test "审核父评论同时复核直属回复，隐藏和恢复保留已读，撤权后不复活", ctx do
+  test "审核父评论同时复核直属回复，关闭渠道后恢复已读历史", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       reviewer = ctx.other
 
@@ -482,14 +482,14 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
       review.(:approve)
 
-      assert {:ok, %{entries: []}} =
+      assert {:ok, %{entries: [%{id: ^original, unread: false}]}} =
                NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
 
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
     end)
   end
 
-  test "关闭直接渠道主动撤回已展示的通知，重开不恢复", ctx do
+  test "关闭直接渠道与重开保留已确认未读历史", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
       [original] = events(comment)
@@ -508,7 +508,7 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
                })
 
       assert {:ok, [%{status: :completed}]} = consume(check)
-      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
     end)
   end
 
@@ -780,6 +780,116 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
           label: "parent reply 51 SQL"
         )
       end
+    end)
+  end
+
+  test "镜像 Y 编辑不改原 X 发生，X 解绑后仍可编辑且不补开通知", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, other} = mock_community(ctx.owner)
+
+      assert {:ok, _} =
+               CMS.Articles.mirror(
+                 other,
+                 ctx.post.id,
+                 [],
+                 ctx.owner,
+                 ctx.site,
+                 Ecto.UUID.generate()
+               )
+
+      {:ok, comment} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
+      [origin] = events(comment)
+
+      edit = fn version ->
+        CMS.Comments.update_comment_result(
+          comment,
+          body([ctx.other]),
+          version,
+          ctx.reader,
+          Ecto.UUID.generate(),
+          other.slug
+        )
+      end
+
+      assert {:ok, _} = edit.(1)
+      assert [^origin] = events(comment)
+      assert {:ok, %{entries: [edge]}} = CMS.Mentions.mentions(other.slug, {:comment, comment.id})
+      assert edge.target.login == ctx.other.login
+
+      assert {:ok, :done} =
+               CMS.Articles.unmirror(ctx.site, ctx.post.id, ctx.owner, Ecto.UUID.generate())
+
+      assert {:ok, _} = edit.(2)
+      assert [^origin] = events(comment)
+      assert {:ok, [%{status: :completed}]} = consume(origin)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.other.id)
+    end)
+  end
+
+  test "父评论审核阻断时编辑子回复新增提及，解除后只认领一次", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      %Passport.Model.GlobalPassport{}
+      |> Passport.Model.GlobalPassport.changeset(%{
+        user_id: ctx.other.id,
+        permissions: %{"review.platform.decide" => true}
+      })
+      |> Repo.insert!()
+
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+      {:ok, child} = CMS.Comments.reply_comment(parent, plain(), ctx.reader, Ecto.UUID.generate())
+      [original] = events(child)
+
+      review = fn action, command ->
+        CMS.decide_review_target("comment:#{parent.id}", "platform", action, ctx.other, command)
+      end
+
+      assert {:ok, _} = review.(:reject, Ecto.UUID.generate())
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(
+                 child,
+                 body([ctx.owner]),
+                 1,
+                 ctx.reader,
+                 Ecto.UUID.generate()
+               )
+
+      assert [^original] = events(child)
+      command = Ecto.UUID.generate()
+      assert {:ok, _} = review.(:approve, command)
+      assert {:ok, _} = review.(:approve, command)
+      assert [edit] = Enum.reject(events(child), &(&1.id == original.id))
+      assert edit.payload["scope_ref"] == original.payload["scope_ref"]
+      assert edit.payload["selection_ref"] == 2
+      assert {:ok, [%{status: :completed}]} = consume(edit)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "父评论墓碑终止已投递和迟到的子回复通知", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      {:ok, first} =
+        CMS.Comments.reply_comment(parent, body([ctx.owner]), ctx.reader, Ecto.UUID.generate())
+
+      {:ok, second} =
+        CMS.Comments.reply_comment(parent, plain(), ctx.reader, Ecto.UUID.generate())
+
+      [delivered] = events(first)
+      [delayed] = events(second)
+      assert {:ok, [%{status: :completed}]} = consume(delivered)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+      assert {:ok, _} = CMS.Comments.delete_comment(parent, ctx.owner, Ecto.UUID.generate())
+
+      for source <- [delivered, delayed] do
+        check = Repo.get_by!(Model.Event, causation_id: source.id)
+        assert {:ok, [%{status: :completed}]} = consume(check)
+      end
+
+      assert {:ok, [%{status: :completed}]} = consume(delayed)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
     end)
   end
 
