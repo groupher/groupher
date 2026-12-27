@@ -47,6 +47,11 @@ defmodule GroupherServer.Search.Direct do
     SQL.filter(query, tree, fields, Search.Query.limits(), now: ctx.anchor)
   end
 
+  @doc "对同一授权输入投影各条件的真值，不分页。"
+  def project_conditions(query, conditions, fields, ctx) do
+    SQL.project_conditions(query, conditions, fields, Search.Query.limits(), ctx.anchor)
+  end
+
   defp execute(query, _, ctx, :suggest, spec) when ctx.suggest_limit in 1..100 do
     ordered =
       case spec[:binding] do
