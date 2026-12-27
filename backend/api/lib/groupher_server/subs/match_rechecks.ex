@@ -280,6 +280,8 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
   defp verify(_, _), do: {:error, :unverified_domain}
 
+  defp withdraw(%{recipient_id: id}, %{author_id: id}), do: {:ok, :self_authored}
+
   defp withdraw(match, fact) do
     event = %{
       recipient_id: match.recipient_id,

@@ -661,6 +661,55 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert matches(fact) == first
   end
 
+  test "作者自订阅首发直接终结，同次其他订阅与提及独立处理", f do
+    {author, rule} = choose_reader(f, f.author)
+    {other, _} = choose_reader(f)
+    registry = PostPublicationJoint.registry!()
+    {fact, root} = scan_source(f)
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+    by_recipient = Map.new(matches(fact), &{&1.recipient_id, &1})
+    assert map_size(by_recipient) == 3
+
+    deliver = fn recipient ->
+      match = Map.fetch!(by_recipient, recipient.id)
+      event = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+      assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
+      assert {:ok, [%WorkItem{event_id: id} = work]} = inbox_next(registry)
+      assert id == event.id
+      assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+      work
+    end
+
+    {self_work, sample} = SqlCapture.capture("delivery", "self", fn -> deliver.(author) end)
+    assert %WorkItem{status: :completed, last_error_code: nil} = self_work
+    refute Enum.any?(sample.queries, &(&1.source in ["notice_facts", "notice_reasons"]))
+    report_inbox_sql(:self, sample)
+    assert %WorkItem{status: :completed} = deliver.(other)
+
+    assert %WorkItem{status: :pending, last_error_code: "subs_match_direct_evidence_pending"} =
+             deliver.(f.reader)
+
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(other.id)
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = change_choice(f.community, author, rule, :pause, command)
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    scope = Repo.get_by!(Event, type: "subs_match_recheck_scope", operation_ref: operation)
+    consume_recheck(registry, scope)
+    assert [recheck] = recheck_children(scope)
+    consume_recheck(registry, recheck)
+
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(author.id)
+
+    refute Repo.exists?(
+             from(n in "notice_facts",
+               where: n.recipient_id == ^author.id and n.occurrence_ref == ^fact.occurrence_ref
+             ),
+             prefix: "messaging"
+           )
+  end
+
   test "真实订阅 Match 只投影一行，重复交接不重复增加未读", f do
     reader = subscription_only_reader(f)
     {registry, fact, event} = inbox_work(f)

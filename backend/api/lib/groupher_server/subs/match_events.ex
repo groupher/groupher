@@ -70,6 +70,8 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
+  defp project_subscription(%{recipient_id: id}, %{author_id: id}), do: {:ok, :self_authored}
+
   defp project_subscription(match, fact) do
     occurrence = fact.occurrence_ref
     recipient = match.recipient_id
