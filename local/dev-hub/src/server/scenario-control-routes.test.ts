@@ -13,7 +13,10 @@ test('仅允许受管实例发起、查看及取消，同一预览只能提交�
   })
   const control = new ScenarioRunControl({
     preview: async (ids) => ({ plan: 'fixed', candidate: 'head', keys: ids }),
-    execute: async () => pending,
+    execute: async (_, _signal, progress) => {
+      progress(1)
+      return pending
+    },
   })
   const routes = scenarioControlRoutes(instance, new Set([origin]), control)
   const headers = {
@@ -48,6 +51,7 @@ test('仅允许受管实例发起、查看及取消，同一预览只能提交�
   const attempts = await Promise.all([request('/start'), request('/start')])
   assert.deepEqual(attempts.map((result) => result.status).sort(), [202, 409])
   assert.equal((await request('', { ...headers, 'x-groupher-instance-id': 'wrong' })).status, 403)
+  assert.equal((await routes.request('/missing', { headers })).status, 404)
   assert.equal((await (await request('/cancel')).json()).phase, 'cancelling')
   finish({ passed: false, cleanup: 'pending' })
   await setImmediate()
@@ -56,5 +60,7 @@ test('仅允许受管实例发起、查看及取消，同一预览只能提交�
     plan: 'fixed',
     phase: 'cancelled',
     cleanup: 'pending',
+    completed: 1,
+    total: 1,
   })
 })

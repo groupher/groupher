@@ -16,7 +16,9 @@ Overview 按执行键计数，并预览原计划的执行范围。Cases 按业�
 
 受管 secondary Hub 的 [场景控制接口](./src/server/scenario-control-routes.ts)接受同源请求和当前 `x-groupher-instance-id`。先向 `/api/scenarios/control/preview` 提交 `{"ids":["业务 ID"]}`，再用返回的 ID 调用 `POST /api/scenarios/control/<ID>/start`。用 `GET /api/scenarios/control/<ID>` 查看结果，向同一 ID 的 `/cancel` 发送 POST 请求取消。预览一分钟内可使用一次。仅允许完整、版本固定的本地 System 合同，同时最多运行一批。GitHub 专用合同保留在托管工作流。
 
-取消会停止已登记的进程组并尝试回收本轮 Seed。清理未确认时保留原报告和回收记录，按[场景指南](../../docs/infra/tooling/acceptance/scenarios.md)处理。页面仍提供只读历史。
+在 Scenarios 展开「运行本机 System 场景」，预览后确认启动。运行中可见已结算分片数，可取消并查看回收结果。取消会停止已登记的进程组并尝试回收本轮 Seed。清理未确认时保留原报告和回收记录，按[场景指南](../../docs/infra/tooling/acceptance/scenarios.md)处理。
+
+`post.publish` 提供本机 System 合同，使用 Seed 正式发布入口，随后由独立访客回读公开列表。它要求本 checkout 的、已登记且可通过证书校验的 secondary full Hub。点赞往返仍为 GitHub 专用。
 
 图中是列表视图：顶部汇总当前分支、代码改动和服务数量；中间按 Frontend / Backend 分组展示服务及技术栈；每个可运行服务都可以直接启动，运行后还能展开终端、查看指标或重启进程。右上角可以在列表视图和依赖关系图之间切换。
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 export function runScenarioSupervisor(
   payload,
   signal,
-  worker = fileURLToPath(new URL('./hub-worker.mjs', import.meta.url)),
+  { worker = fileURLToPath(new URL('./hub-worker.mjs', import.meta.url)), progress } = {},
 ) {
   if (signal.aborted) return Promise.resolve({ passed: false, cleanup: 'cleaned' })
   return new Promise((resolve) => {
@@ -17,6 +17,8 @@ export function runScenarioSupervisor(
     let result
     let failed = false
     child.on('message', (message) => {
+      if (message?.type === 'progress' && Number.isSafeInteger(message.completed))
+        progress?.(message.completed)
       if (
         message?.type === 'result' &&
         typeof message.passed === 'boolean' &&
@@ -58,7 +60,9 @@ export function serveScenarioSupervisor(execute) {
     started = true
     let result
     try {
-      result = await execute(message.payload, controller.signal)
+      result = await execute(message.payload, controller.signal, (completed) => {
+        if (process.connected) process.send({ type: 'progress', completed }, () => {})
+      })
     } catch {
       result = { passed: false, cleanup: 'unconfirmed' }
     }
