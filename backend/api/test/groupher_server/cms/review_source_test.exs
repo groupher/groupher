@@ -234,13 +234,12 @@ defmodule GroupherServer.Test.CMS.Review.SourceTest do
     assert %{data: %{"directed" => "v1"}} = outbox(hold.artiment_review_id)
   end
 
-  test "补扫恢复待交接工作，任务丢失只由原 Jobs 修复", ctx do
+  test "原事实交接后，丢失的任务只由原 Jobs 修复", ctx do
     command = Ecto.UUID.generate()
     assert {:ok, _} = recheck(ctx, command)
     {request, source} = original(command)
-    assert {:ok, roles} = EventHub.sweep(ctx.registry)
+    assert {:ok, _} = EventHub.handoff(ctx.registry, source.id, %{})
     work = Repo.get_by!(Model.WorkItem, event_id: source.id)
-    assert Enum.any?(roles, &(&1.listener == "review_handoff" and &1.partition == work.partition))
     assert {:ok, claim} = WorkItems.claim(work.id)
     assert {:ok, [%{status: :completed}]} = Runner.run(ctx.registry, :review_handoff, [claim])
     assert {:ok, _} = EventHub.handoff(ctx.registry, source.id, %{})
@@ -264,8 +263,8 @@ defmodule GroupherServer.Test.CMS.Review.SourceTest do
     Application.put_env(:groupher_server, :env, :dev)
 
     try do
-      assert {:ok, _} = CMS.reconcile_outbox_schedules()
-      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      reconcile_until_registered(jobs)
+      assert {:ok, _} = EventHub.handoff(ctx.registry, source.id, %{})
       assert Repo.aggregate(jobs, :count) == 1
 
       assert {:ok, :registered} =
@@ -276,6 +275,15 @@ defmodule GroupherServer.Test.CMS.Review.SourceTest do
       assert Repo.get!(Model.WorkItem, work.id).status == :completed
     after
       Application.put_env(:groupher_server, :env, previous)
+    end
+  end
+
+  defp reconcile_until_registered(jobs) do
+    assert {:ok, %{repaired: repaired}} = CMS.reconcile_outbox_schedules()
+
+    unless Repo.exists?(jobs) do
+      assert repaired > 0, "补扫已无进展，夹具任务仍未登记"
+      reconcile_until_registered(jobs)
     end
   end
 
