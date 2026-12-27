@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, Repo}
+  alias GroupherServer.{Accounts, EventHub, Repo}
   alias Accounts.Fans.Fact
   alias Accounts.Model.{Achievement, User, UserFollower, UserFollowing}
 
@@ -17,6 +17,19 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
 
         on_exit(fn ->
           Sandbox.unboxed_run(Repo, fn ->
+            # 只清理本例双方账号生成的关注事实。已删除的关系也有原事件。
+            events =
+              from(e in EventHub.Model.Event,
+                where: e.type in ["user_followed", "user_unfollowed"],
+                where: fragment("(?->>'actor')::bigint", e.payload) in ^ids,
+                where: fragment("(?->>'recipient')::bigint", e.payload) in ^ids
+              )
+
+            event_ids = Repo.all(from(e in events, select: e.id))
+            Repo.delete_all(from(w in EventHub.Model.WorkItem, where: w.event_id in ^event_ids))
+            Repo.delete_all(events)
+            refute Repo.exists?(events)
+
             Repo.delete_all(from(f in UserFollowing, where: f.user_id in ^ids))
             Repo.delete_all(from(f in UserFollower, where: f.user_id in ^ids))
             Repo.delete_all(from(a in Achievement, where: a.user_id in ^ids))
