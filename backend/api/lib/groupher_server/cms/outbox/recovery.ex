@@ -119,6 +119,14 @@ defmodule GroupherServer.CMS.Outbox.Recovery do
     end
   end
 
+  defp validate_effect(
+         %Event{last_error_code: "external_unknown", data: %{"directed" => "v1"}},
+         _,
+         _
+       ) do
+    {:error, :external_outcome_frozen}
+  end
+
   defp validate_effect(%Event{event: type} = event, operation_ref, initiator)
        when type in ["asset.provider_delete", "asset.application_upload_provider_delete"] do
     case CMS.Assets.Deletion.provider_delete_target(event) do

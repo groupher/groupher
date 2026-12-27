@@ -156,7 +156,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
              %{event_attrs | operation_index: 1}
            ),
          {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref),
-         {:ok, _source} <- PostPublicationJoint.finish(preparation, published, operation_ref) do
+         {:ok, _source} <- PostPublicationJoint.finish(preparation, published, operation_ref),
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.article(article, operation_ref, :create) do
       {:ok, Map.put(published, :working_copy, work)}
     end
   end

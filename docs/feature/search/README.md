@@ -66,6 +66,10 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 ## S4.2 文章联合候选
 
+[Post 来源联验](../../../backend/api/test/groupher_server/search/source_joint_test.exs)仅在测试构建显式启用。创建和发布、评论创建编辑删除、镜像与迁移、撤回恢复及物理删除在原命令事务登记修订和来源事件。父文事件按原绑定分批展开评论，单页最多 100 键，后续页核对原事件及操作。关闭范围按历史键写终局。领取前暂停不改变索引，恢复后以当前证据交付。
+
+[旧写入探针](../../../backend/api/test/groupher_server/search/legacy_cutover_test.exs)使用隔离平台记录实际旧 Outbox 写入。待处理工作阻止交接，排空并封闭平台后拒绝迟到的旧写入，随后由隔离监听器交付新文档。旧平台封闭仅在测试内执行。正式切换仍需冻结生产者、确认旧工作及外部结果、验证无旧任务再生，并完成 B4。
+
 显式注册 [Search.ArticleIndex](../../../backend/api/lib/groupher_server/search/article_index.ex) 可在隔离入口使用 [PG 文章召回](../../../backend/api/lib/groupher_server/search/pg_articles.ex)。候选仅提供完整键与公开选版，按相关性降序和稳定键升序续取。CMS 确认在公开范围内批量回读当次点赞和评论数。缺少统计来源或维修中拒绝交付，不能把缺证当零。全文排序不受计数变化影响，热门列表维持领域 SQL。
 
 [Post 探针](../../../backend/api/test/groupher_server/search/stale_index_test.exs)复用真实发布、评论、点赞及统计发布，核对分页、建议、旧选版、撤权和统计缺证。此候选保留现役刷新及生产注册表。真实来源写入权、旧工作排空、周期对账和 B4 固定负载仍待联合验收。

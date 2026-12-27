@@ -19,6 +19,18 @@ defmodule GroupherServer.Subs do
   @doc "在当前 Gate 下读取本人选择。"
   defdelegate current_community(community, actor), to: Subs.Query, as: :current_for_actor
 
+  @doc "读取隔离社区的可用选项和本人状态。"
+  defdelegate community_choice(community, actor), to: Subs.Query, as: :choice
+
+  @doc "按本人和可读范围列出社区选择。"
+  defdelegate page_own_communities(actor, pagi), to: Subs.Query, as: :page_own
+
+  @doc "按原社区引用提供隔离关系的成员范围。"
+  defdelegate community_subscribers(ref), to: Subs.Query, as: :subscribers
+
+  @doc "批量读取本人仍保留的社区关系。"
+  defdelegate community_memberships(refs, user_id), to: Subs.Query, as: :memberships
+
   @doc "社区创建命令在同一事务内建立域。"
   def initialize_community_in_transaction(ref, post_enabled) do
     if enabled?() do
@@ -36,6 +48,11 @@ defmodule GroupherServer.Subs do
       {:error, :subs_disabled}
     end
   end
+
+  @doc "隔离任务复查直接提及及同次订阅，使用原来源和原收件人。"
+  defdelegate project_isolated_post_direct_in_transaction(root, data, type),
+    to: Subs.MatchEvents,
+    as: :project_direct_in_transaction
 
   @doc "连续绑定关闭时，在原事务内登记隔离站内重查。"
   defdelegate recheck_closed_post_bindings_in_transaction(instances, operation_ref),
