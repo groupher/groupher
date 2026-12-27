@@ -129,7 +129,7 @@ defmodule GroupherServer.EventHub.DSL do
     options = Module.get_attribute(module, :hub_options)
 
     validate!(
-      Keyword.keyword?(options) and Keyword.keys(options) -- [:key, :isolated] == [],
+      Keyword.keyword?(options) and Keyword.keys(options) -- [:key, :isolated, :test_only] == [],
       "invalid options"
     )
 
@@ -140,8 +140,10 @@ defmodule GroupherServer.EventHub.DSL do
       validate!(Module.defines?(module, {validator, 1}, :def), "missing payload validator")
     end
 
+    test_only = Keyword.get(options, :test_only, false)
+    validate!(is_boolean(test_only), "invalid test-only declaration")
     listener = listener!(module, listens, options)
-    contract = %{module: module, events: events, listener: listener}
+    contract = %{module: module, events: events, listener: listener, test_only: test_only}
 
     quote do
       unquote(if listener, do: quote(do: @behaviour(GroupherServer.EventHub.Listener)))
@@ -165,7 +167,11 @@ defmodule GroupherServer.EventHub.DSL do
 
     case listens do
       [] ->
-        validate!(options == [] and callbacks == [], "publisher with key or callback")
+        validate!(
+          Keyword.drop(options, [:test_only]) == [] and callbacks == [],
+          "publisher with key or callback"
+        )
+
         nil
 
       [types] ->

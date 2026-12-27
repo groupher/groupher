@@ -1,4 +1,13 @@
 import { runBusinessOperation } from '../graphql.ts'
+import { SeedCaseError } from '../../local-test-error.ts'
+
+async function atPhase<T>(phase: SeedCaseError['phase'], operation: () => Promise<T>) {
+  try {
+    return await operation()
+  } catch (error) {
+    throw new SeedCaseError(phase, error)
+  }
+}
 
 /** Compose public operations with the token of the user performing each step. */
 export async function prepareCase(
@@ -9,23 +18,27 @@ export async function prepareCase(
   local: (input: Record<string, unknown>) => Promise<any>,
 ) {
   const user = async (alias: string) => {
-    const profile = await local({ command: 'user.create', alias })
-    const session = await local({ command: 'user.login', alias })
+    const profile = await atPhase('create-user', () => local({ command: 'user.create', alias }))
+    const session = await atPhase('login-user', () => local({ command: 'user.login', alias }))
     return { profile, token: session.accessToken }
   }
   const owner = await user('owner')
-  await local({
-    command: 'user.grant',
-    alias: 'owner',
-    scope: 'global',
-    permissions: { 'community.create': true },
-  })
-  const community = await runBusinessOperation(
-    'community.create',
-    { run, owner: 'owner', slug },
-    owner.token,
-    phoenix,
-    local,
+  await atPhase('grant-owner', () =>
+    local({
+      command: 'user.grant',
+      alias: 'owner',
+      scope: 'global',
+      permissions: { 'community.create': true },
+    }),
+  )
+  const community = await atPhase('create-community', () =>
+    runBusinessOperation(
+      'community.create',
+      { run, owner: 'owner', slug },
+      owner.token,
+      phoenix,
+      local,
+    ),
   )
   const invite = async (
     name: string,
@@ -34,21 +47,25 @@ export async function prepareCase(
     accept: boolean,
   ) => {
     const subject = await user(name)
-    const request = await runBusinessOperation(
-      'admin.invite',
-      { run, community: slug, by: 'owner', to: name, key, permissions },
-      owner.token,
-      phoenix,
-      local,
+    const request = await atPhase('invite-admin', () =>
+      runBusinessOperation(
+        'admin.invite',
+        { run, community: slug, by: 'owner', to: name, key, permissions },
+        owner.token,
+        phoenix,
+        local,
+      ),
     )
     if (!accept && request.status !== 'pending') throw new Error('local_test_case_state_conflict')
     const result = accept
-      ? await runBusinessOperation(
-          'admin.accept',
-          { run, as: name, invite: key },
-          subject.token,
-          phoenix,
-          local,
+      ? await atPhase('accept-admin', () =>
+          runBusinessOperation(
+            'admin.accept',
+            { run, as: name, invite: key },
+            subject.token,
+            phoenix,
+            local,
+          ),
         )
       : request
     return { profile: subject.profile, result }

@@ -42,4 +42,12 @@ defmodule GroupherServer.Subs do
 
   @doc "在来源事务中按稳定 ref 核验完整域集合。"
   defdelegate boundaries_in_transaction(refs), to: Subs.Query, as: :boundaries
+
+  @doc "锁定给定范围中仍存在的规则域；其余范围不具备规则资格证据。"
+  defdelegate available_boundaries_in_transaction(refs), to: Subs.Query, as: :available_boundaries
+
+  @doc "保存经 CMS 原来源和公开准入核验、有域共享锁保护的一页站内 Match。"
+  defdelegate claim_post_page_in_transaction(registry, fact, domain, source_id, after_id),
+    to: Subs.Persist.Matches,
+    as: :claim_post_page
 end

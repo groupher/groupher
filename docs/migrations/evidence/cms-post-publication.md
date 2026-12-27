@@ -1,6 +1,6 @@
 # CMS Post 首发证据
 
-当前为隔离接口。真实 Post 命令、审核、提及、EventHub 和 Match 均没有接线，也不回填历史。
+此文记录 #713 的隔离接口。真实命令及 EventHub 的本地联合接线另见 [CMS Post 首发联合验收](cms-post-publication-joint.md)；不回填历史。
 
 ## 事实与读取
 

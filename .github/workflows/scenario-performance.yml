@@ -46,7 +46,7 @@ jobs:
       - name: Check scenario contracts
         env:
           SCENARIO_CONTRACT_OUTPUT: .playwright/scenarios/bs1-contract
-        run: bun test --timeout 30000 scripts/scenarios/*.test.mjs
+        run: bun test --timeout 30000 scripts/scenarios/*.test.mjs scenarios/support/*/*.test.ts
       - name: Upload BS1 contract fixture evidence
         if: always()
         uses: actions/upload-artifact@v7

@@ -46,7 +46,26 @@
                     "timeout"
                   ]
                 },
-                "step": { "type": "string" }
+                "step": { "type": "string" },
+                "stage": {
+                  "enum": ["environment", "seed-prepare", "seed-user", "session", "actor", "case"]
+                },
+                "diagnostic": {
+                  "enum": [
+                    "create-user",
+                    "login-user",
+                    "grant-owner",
+                    "create-community",
+                    "invite-admin",
+                    "accept-admin",
+                    "target-check",
+                    "command-exit",
+                    "invalid-json",
+                    "envelope-mismatch",
+                    "community-mismatch",
+                    "account-mismatch"
+                  ]
+                }
               }
             },
             "steps": {
@@ -67,6 +86,12 @@
     }
   },
   "properties": {
+    "environment": { "enum": ["local", "github"] },
+    "stage": { "enum": ["environment", "supervisor", "cleanup"] },
+    "seedRun": { "type": "string", "pattern": "^sys-[a-f0-9]{24}$" },
+    "instanceId": { "type": "string", "minLength": 1 },
+    "cleanup": { "enum": ["cleaned", "pending"] },
+    "blocked": { "type": "boolean" },
     "shard": { "type": "string", "minLength": 1 },
     "source": { "type": "string", "minLength": 1 },
     "revision": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
