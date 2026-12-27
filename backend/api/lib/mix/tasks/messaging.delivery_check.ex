@@ -10,8 +10,7 @@ defmodule Mix.Tasks.Messaging.DeliveryCheck do
   @impl true
   def run(args) do
     unless args in [[], ["--require-enabled"]], do: Mix.raise("invalid arguments")
-    Mix.Task.run("loadpaths")
-    Application.load(:groupher_server)
+    Mix.Task.run("app.config")
 
     case DeliveryAdmission.check() do
       {:ok, :disabled} when args == [] -> Mix.shell().info("email_delivery: disabled")
