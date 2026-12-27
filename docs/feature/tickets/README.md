@@ -8,7 +8,7 @@ GraphQL 将操作交给 CMS。ArticleLifecycle 管发布状态，Ticket Lifecycl
 
 [Ticket 领域合同](ticket-contract.md)涵盖发布、审核、可见性与通知。[来源关联](ticket-contract.md#4-ticketsource-与首批-post-规则)支持同社区的 Post、Blog、Changelog、Doc、公开 User Ticket 和一条具体评论。在 Workspace 工单详情粘贴来源链接即可关联；评论链接保留其父文章的路径和评论锚点。关联 Post 的进度从 Ticket 事实读取，变更触发[缓存刷新和通知](ticket-contract.md#53-首批异步联动相关-post-的处理进度)。
 
-隔离联验通过 `:ticket_notice_joint` 装配 `CMS.Tickets.NoticeFact.registry!/0`。发布、状态变更和公开进展在原事务按 Ticket 逻辑绑定冻结 Post 作者与公开评论参与者。每位收件人只认领一次原活动或公开进展，同人多角色合并。消费核对原命令、原来源、角色和公开 Gate。解除来源、回到草稿、更新被替代及参与资格变化触发原通知复核。后来加入者不补收。隔离入口使用站内 Single，默认路由仍沿用旧 Outbox。
+隔离联验通过 `:ticket_notice_joint` 装配 `CMS.Tickets.NoticeFact.registry!/0`。发布、状态变更和公开进展在原事务按 Ticket 逻辑绑定冻结 Post 作者与公开评论参与者。每位收件人只认领一次原活动或公开进展，同人多角色合并。每页最多 96 条角色，首事件保存总量和摘要，后续页同事务关联原事件。缺页待查，身份冲突拒绝，恢复时核对全量原角色。消费核对原命令、原来源、角色和公开 Gate。解除来源、回到草稿、更新被替代及参与资格变化触发原通知复核。后来加入者不补收。隔离入口使用站内 Single，默认路由仍沿用旧 Outbox。
 
 本地迁移演练与当时的回归结果见[实施记录](roadmap/inventory.md#v2-实施追踪)。Goal 的[交互原型](goal-ui-prototype.html)用于讨论后续产品方向。
 
@@ -25,3 +25,7 @@ CMS 保存基础互动与来源的当前可见性。Analysis 根据互动事实�
 [演进记录索引](roadmap/README.md)
 
 Post、Blog、Changelog、Doc 与评论的有效互动由 CMS 可靠事件派发；非 Post 的文章按已注册来源加入 Ticket 消费，绑定关系变化另由来源变更触发重计。统计修复与来源公开缓存失效覆盖同一范围。互动变化的待处理意图由 `InteractionIntents` 写入 `cms.ticket_interaction_intents`。`InteractionIntent` 保存输入身份，Oban worker 按来源合批重新计算统计；它与 Ecto Changeset 无关。[意图与确认事务](../../../backend/api/lib/groupher_server/cms/tickets/interaction_intents.ex) · [日志关联](../../infra/diagnostics/README.md)
+
+隔离收件箱使用原发生、收件人、原角色、消息理由代次和活动回执复核。单页名单按社区批量核对，同一组复用活动、命令与公开权限查询。多页名单逐项按完整来源复核，缺页拒绝读取。已登记的原角色发生变化时，在原事务中按账号 ID 排序加锁并推进收件人修订，旧标读引用立即失效。消费端在独立事务重查并撤销通知。
+
+联合回归覆盖真实 Ticket 发布、进展修正、重放、撤权及原名单，97 角色缺页测试使用隔离序列化夹具。3 条公开进展的分页采样为 42 条 SQL、50.6 毫秒。多页授权仍需独立测量和缺页处置。

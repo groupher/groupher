@@ -6,9 +6,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeDelivery do
   """
 
   use GroupherServer.EventHub, key: :ticket_notice, isolated: true, test_only: true
-  alias GroupherServer.{CMS, EventHub, Messaging, Repo}
-  alias CMS.Articles.MutationLock
-  alias CMS.Model.BindingInstance
+  alias GroupherServer.{CMS, EventHub, Messaging}
   alias CMS.Tickets.{NoticeAuthority, NoticeFact}
 
   listen([:ticket_noticed, :ticket_notice_rechecked])
@@ -34,10 +32,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeDelivery do
     with true <- NoticeFact.enabled?(),
          true <- callback.item_key == Jason.encode!([:target, :user, [data.recipient_id]]),
          true <- meta.suboperation_ref == "#{data.scope_ref}:#{data.recipient_id}",
-         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
-         ids = [data.ticket_ref | Enum.map(Jason.decode!(data.basis), &hd/1)],
-         {:ok, :pass} <- MutationLock.admit(ids, [instance.community_id], :exclusive),
-         {:ok, proof} <- NoticeAuthority.current(data, meta),
+         {:ok, proof} <- NoticeAuthority.current_in_transaction(data, meta),
          {:ok, _} <-
            Messaging.record_ticket_notice_in_transaction(%{
              recipient_id: data.recipient_id,

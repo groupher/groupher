@@ -37,9 +37,16 @@ defmodule GroupherServer.EventHub do
 
       EventHub.verify_source(persisted_event)
   """
-  def verify_source(%Model.Event{} = record) do
-    registry = registry!()
+  def verify_source(%Model.Event{} = record), do: verify_source(registry!(), record)
 
+  @doc """
+  按受信领域传入的隔离装配核对已批量读取的原事件。
+
+  ## Examples
+
+      EventHub.verify_source(registry, persisted_event)
+  """
+  def verify_source(registry, %Model.Event{} = record) do
     with {:ok, contract} <- Registry.event(registry, record.type, record.payload_version),
          {:ok, routes} <- Registry.routes(registry, contract),
          true <- routes == record.expected_routes do

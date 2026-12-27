@@ -119,7 +119,8 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     rows = facts(recipient, ids)
     {follows, other} = Enum.split_with(rows, &(source(&1) == :follow))
     {publications, rest} = Enum.split_with(other, &(source(&1) == :publication))
-    {interactions, requests} = Enum.split_with(rest, &(source(&1) == :interaction))
+    {interactions, rest} = Enum.split_with(rest, &(source(&1) == :interaction))
+    {tickets, requests} = Enum.split_with(rest, &(source(&1) == :ticket))
 
     with true <- Repo.in_transaction?() and length(rows) == length(Enum.uniq(ids)),
          {:ok, follow_ids} <- follow_access(recipient, follows),
@@ -127,18 +128,21 @@ defmodule GroupherServer.Messaging.NotificationAccess do
            publication_access(recipient, publications),
          {:ok, interaction_ids, interaction_versions} <-
            interaction_access(recipient, interactions),
+         {:ok, ticket_ids, ticket_versions} <- ticket_access(recipient, tickets),
          {:ok, request_ids, versions} <- request_access(recipient, requests) do
       proofs =
         Map.new(follows, &{&1.notice_id, %{}})
         |> Map.merge(versions)
         |> Map.merge(publication_versions)
         |> Map.merge(interaction_versions)
+        |> Map.merge(ticket_versions)
 
       visible =
         follow_ids
         |> MapSet.union(request_ids)
         |> MapSet.union(publication_ids)
         |> MapSet.union(interaction_ids)
+        |> MapSet.union(ticket_ids)
 
       {:ok, revision(recipient), visible, proofs}
     else
@@ -147,6 +151,39 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   defp scoped_facts(_, _), do: {:error, :unavailable}
+
+  defp ticket_access(_, []), do: {:ok, MapSet.new(), %{}}
+
+  defp ticket_access(recipient, rows) do
+    ids = Enum.map(rows, & &1.notice_id)
+
+    reasons =
+      Repo.all(
+        from(r in "notice_reasons",
+          where: r.notice_id in ^ids and is_nil(r.revoked_at),
+          select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation}
+        ),
+        prefix: "messaging"
+      )
+
+    evidence = Enum.group_by(reasons, &elem(&1, 0))
+
+    with true <- length(reasons) == length(rows),
+         true <-
+           Enum.all?(rows, fn row ->
+             match?([{_, "ticket", _, _}], evidence[row.notice_id])
+           end) do
+      candidates =
+        Enum.map(rows, fn row ->
+          [{_, _, ref, sequence}] = evidence[row.notice_id]
+          Map.merge(row, %{reason_ref: ref, sequence: sequence})
+        end)
+
+      CMS.ticket_inbox_proofs(recipient, candidates)
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
 
   defp interaction_access(_, []), do: {:ok, MapSet.new(), %{}}
   defp interaction_access(recipient, rows), do: CMS.interaction_inbox_proofs(recipient, rows)
@@ -247,6 +284,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   # CMS 事实须等待对应范围的权威修订，账户关系修订不能代替。
+  defp source(%{occurrence: {"ticket", _}}), do: :ticket
   defp source(%{occurrence: {"interaction", _}}), do: :interaction
   defp source(_), do: :unknown
 

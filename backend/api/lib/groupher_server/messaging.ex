@@ -48,7 +48,6 @@ defmodule GroupherServer.Messaging do
     to: Messaging.PostInbox,
     as: :withdraw_in_transaction
 
-
   @doc """
   按已核实的 Ticket 业务发生写入或终止单条站内展示。
 
