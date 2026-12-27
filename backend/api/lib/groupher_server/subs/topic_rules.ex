@@ -49,9 +49,9 @@ defmodule GroupherServer.Subs.TopicRules do
       current.authorization == :revoked -> {:ok, :terminated}
       current.authorization != :eligible -> {:ok, :pending}
       current.author == rule.recipient -> {:ok, :skip}
+      current.coverage != :verified -> {:ok, :pending}
       current.outcome == :not_matched -> {:ok, :skip}
       current.outcome != :matched -> {:ok, :pending}
-      current.coverage != :verified -> {:ok, :pending}
       true -> select(rule, current, history)
     end
   end

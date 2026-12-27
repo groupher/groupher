@@ -70,8 +70,16 @@ defmodule GroupherServer.Subs.Commands.UpdateTopic do
       CMS.authorize_community_subscription_in_transaction(actor, candidate)
     end)
 
-    change(fn canonical, _operation_ref ->
-      with {:ok, result} <- Subs.Persist.change_topic(canonical.ref, actor.id, params) do
+    change(fn canonical, operation_ref ->
+      with {:ok, result} <- Subs.Persist.change_topic(canonical.ref, actor.id, params),
+           {:ok, _} <-
+             Subs.TopicEvents.choice_changed(
+               params.action,
+               canonical.ref,
+               actor.id,
+               result,
+               operation_ref
+             ) do
         {:ok,
          %{
            "community_id" => canonical.id,

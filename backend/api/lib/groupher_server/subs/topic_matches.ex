@@ -38,6 +38,147 @@ defmodule GroupherServer.Subs.TopicMatches do
     end
   end
 
+  @doc "按本人条件变更取有界一页原依据，原交接缺失时保留待查项。"
+  def recheck_page(registry, event_id, cursor) do
+    with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
+         true <- is_nil(cursor) or Ecto.UUID.cast(cursor) == {:ok, cursor},
+         {:ok, event} <- EventHub.source_event(registry, event_id, :subs_post_topic_choice_changed, 1),
+         true <- event.meta.suboperation_ref == to_string(event.payload.condition_id) do
+      load_recheck_page(event.payload, cursor)
+    else
+      _ -> {:error, :topic_recheck_unverified}
+    end
+  end
+
+  defp load_recheck_page(scope, cursor) do
+    limit = TopicRules.batch_limit()
+    first_ref = cursor || "00000000-0000-0000-0000-000000000000"
+
+    rows =
+      Repo.all(
+        from(m in Match,
+          left_join: e in EventHub.Model.Event,
+          on:
+            e.type == "subs_post_topic_matched" and e.payload_version == 1 and
+              e.causation_id == m.source_event_id and e.suboperation_ref == type(m.match_ref, :string),
+          where: m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
+          where: m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
+          where: m.community_ref == ^scope.community_ref and m.rule_boundary < ^scope.boundary,
+          where: m.match_ref > ^first_ref,
+          order_by: m.match_ref,
+          limit: ^(limit + 1),
+          select: %{match_ref: m.match_ref, event_id: e.id}
+        )
+      )
+
+    {page, remaining} = Enum.split(rows, limit)
+    next = if remaining != [], do: List.last(page).match_ref
+    {:ok, %{items: page, next: next}}
+  end
+
+  @doc "从原话题交接重新核验当前收件人、活动期和固定输入。"
+  def verify(registry, event_id) do
+    with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
+         {:ok, event} <- EventHub.source_event(registry, event_id, :subs_post_topic_matched, 1),
+         %Match{authorization_type: :public_post_topic} = saved <-
+           Repo.get(Match, event.payload.match_ref),
+         true <- Subs.TopicEvents.valid_record?(event, saved),
+         {:ok, root} <-
+           EventHub.source_event(
+             PostPublicationJoint.registry!(),
+             saved.source_event_id,
+             :post_first_visible,
+             1
+           ),
+         {:ok, %{fact: fact} = evidence} <- PostPublicationScan.locked_evidence(root),
+         true <- original?(saved, fact) do
+      recheck_source(saved, evidence)
+    else
+      _ -> {:ok, :pending}
+    end
+  end
+
+  defp recheck_source(_, %{status: :terminated}), do: {:ok, :terminated}
+
+  defp recheck_source(saved, %{status: status, fact: fact, domain: {:ok, domains}})
+       when status in [:public, :unavailable] do
+    with {:ok, domain} <- Map.fetch(domains, saved.community_ref),
+         {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id) do
+      row = Enum.find(rows, &(&1.condition_id == saved.condition_id))
+      recheck(saved, fact, domain, row, status)
+    else
+      _ -> {:ok, :pending}
+    end
+  end
+
+  defp recheck_source(_, _), do: {:ok, :pending}
+
+  defp original?(saved, fact) do
+    keys = [
+      :community_ref,
+      :target_ref,
+      :scope_ref,
+      :occurrence_ref,
+      :selection_ref,
+      :operation_ref,
+      :rule_boundary,
+      :post_generation,
+      :occurred_at
+    ]
+
+    Map.take(saved, keys) == Map.take(fact, keys)
+  end
+
+  defp recheck(saved, fact, domain, row, status) do
+    cond do
+      is_nil(row) or domain.post_generation != saved.post_generation or
+          domain.post_enabled_from_boundary != saved.post_enabled_from_boundary ->
+        {:ok, :terminated}
+
+      row.subscription_id != saved.subscription_id or row.active_period != saved.active_period or
+        row.channel_generation != saved.channel_generation or
+          row.channel_start != saved.channel_start ->
+        {:ok, :terminated}
+
+      row.paused ->
+        {:ok, :suspended}
+
+      row.condition_start != saved.condition_start ->
+        {:ok, :terminated}
+
+      status == :public ->
+        recheck_match(saved, fact, row)
+
+      true ->
+        {:ok, :pending}
+    end
+  end
+
+  defp recheck_match(saved, fact, row) do
+    key = to_string(row.condition_id)
+    row = Map.put(row, :recipient_id, row.recipient)
+
+    case match(fact, [row]) do
+      {:ok, %{^key => {:ok, {:matched, proof}}}} ->
+        if coverage(row, proof, fact) == :verified and
+             proof.condition_digest == saved.topic_evidence["condition_digest"] do
+          {:ok, :eligible}
+        else
+          {:ok, :pending}
+        end
+
+      {:ok, %{^key => {:ok, {:not_matched, proof}}}} ->
+        if coverage(row, proof, fact) == :verified do
+          {:ok, :suspended}
+        else
+          {:ok, :pending}
+        end
+
+      _ ->
+        {:ok, :pending}
+    end
+  end
+
   defp match(_, []), do: {:ok, %{}}
 
   defp match(fact, rows) do
