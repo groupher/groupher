@@ -74,31 +74,38 @@ defmodule GroupherServer.Subs.MatchRechecks do
     @test_build and Application.get_env(:groupher_server, :post_publication_joint, false)
   end
 
-  defp enqueue(type, ref, generation, operation_ref, time \\ DateTime.utc_now(:second)) do
-    if enabled?() do
-      payload = %{
-        scope_type: type,
-        scope_ref: ref,
-        generation: generation,
-        change_ref: operation_ref
-      }
+  defp enqueue(type, ref, generation, operation_ref, time \\ DateTime.utc_now(:second))
 
-      meta = %EventHub.Meta{
-        operation_ref: operation_ref,
-        suboperation_ref: type,
-        occurred_at: time
-      }
+  # 只在测试构建接入动态装配，生产命令图不依赖隔离 registry。
+  if @test_build do
+    defp enqueue(type, ref, generation, operation_ref, time) do
+      if enabled?() do
+        payload = %{
+          scope_type: type,
+          scope_ref: ref,
+          generation: generation,
+          change_ref: operation_ref
+        }
 
-      EventHub.persist(
-        PostPublicationJoint.registry!(),
-        :subs_match_recheck_scope,
-        1,
-        payload,
-        meta
-      )
-    else
-      {:ok, :disabled}
+        meta = %EventHub.Meta{
+          operation_ref: operation_ref,
+          suboperation_ref: type,
+          occurred_at: time
+        }
+
+        EventHub.persist(
+          PostPublicationJoint.registry!(),
+          :subs_match_recheck_scope,
+          1,
+          payload,
+          meta
+        )
+      else
+        {:ok, :disabled}
+      end
     end
+  else
+    defp enqueue(_, _, _, _, _), do: {:ok, :disabled}
   end
 
   @doc false
