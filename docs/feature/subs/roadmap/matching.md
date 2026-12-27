@@ -97,6 +97,8 @@ EventHub 监听按事件类型静态登记，用户订阅动态保存在 Subs。
 
 隔离本人暂停、恢复与退订在原事务登记 `subs_post_topic_choice_changed`。重查按原收件人、容器、条件和变更边界分页，每页至多 32 条，仅交接原话题 Match。原交接缺失时仍保留条目，调用方须延后重查。验收监听器使用 EventHub 领取代次，过期领取不能确认。实际站内投影和后续页调度需要接入方登记，生产监听未启用。
 
+站内读侧可在同一读事务调用 `Subs.verify_post_topic_reads_in_transaction/2`，按单个收件人批量核对最多 100 条 Match 的原话题交接、P1 和冻结锚点。公开访问与现役资格分别返回，原活动期结束仍保留对公开历史的独立读证。读证只使用 SELECT，04 仍须核对实际收件成员与最终 Gate，未知资格不得续接。
+
 ### 已有 Match 的复核
 
 首次 Match 和轻量事件同事务提交，EventHub 可靠交接给 Messaging。Subs 不读收件箱或等待投递回执。Messaging 不复制完整资格状态机。按 Match 和渠道批量调用 `Subs.verify_many`，返回结果、原因与核验证据。Search 只提供[匹配证据](../../search/roadmap/query-contract.md#单资源匹配)，最终资格归 Subs。

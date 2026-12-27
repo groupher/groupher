@@ -9,6 +9,7 @@ defmodule GroupherServer.Subs.TopicMatches do
 
   alias GroupherServer.{CMS, EventHub, Repo, Search, Subs}
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
+  alias CMS.Model.{ArticleEvent, PostPublication}
   alias Subs.Model.Match
   alias Subs.TopicRules
 
@@ -146,12 +147,43 @@ defmodule GroupherServer.Subs.TopicMatches do
       row.condition_start != saved.condition_start ->
         {:ok, :terminated}
 
-      status == :public ->
+      status == :public and uninterrupted_selection?(saved.occurrence_ref) ->
         recheck_match(saved, fact, row)
 
       true ->
         {:ok, :pending}
     end
+  end
+
+  @doc "按原 P1 的发布操作取得选版历史，缺原发布记录时不提供证明。"
+  def selection_history_query do
+    later_publishes =
+      from(e in ArticleEvent,
+        where:
+          e.article_id == parent_as(:origin_selection).article_id and e.type == :publish and
+            e.sequence > parent_as(:origin_selection).sequence
+      )
+
+    from(publication in PostPublication,
+      join: selection in ArticleEvent,
+      as: :origin_selection,
+      on:
+        selection.article_id == publication.target_ref and selection.type == :publish and
+          selection.operation_ref == publication.selection_operation_ref and
+          selection.after_snapshot_id == publication.selection_ref and
+          selection.source_community_id == publication.community_id,
+      select: %{occurrence_ref: publication.occurrence_ref, republished: exists(subquery(later_publishes))}
+    )
+  end
+
+  defp uninterrupted_selection?(occurrence_ref) do
+    history =
+      from(proof in subquery(selection_history_query()),
+        where: proof.occurrence_ref == ^occurrence_ref,
+        select: proof.republished
+      )
+
+    Repo.one(history) == false
   end
 
   defp recheck_match(saved, fact, row) do

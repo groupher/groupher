@@ -95,6 +95,18 @@ defmodule GroupherServer.Subs.TopicEvents do
     event.payload == Map.take(record, @payload) and event.meta == metadata(record)
   end
 
+  @doc "核对批量读出的原话题事件存储值及业务身份。"
+  def valid_stored_record?(event, record) do
+    payload = Map.new(@payload, &{Atom.to_string(&1), Map.fetch!(record, &1)})
+    meta = metadata(record)
+    keys = [:operation_ref, :suboperation_ref, :causation_id]
+
+    event.type == "subs_post_topic_matched" and event.payload_version == 1 and
+      event.payload == payload and event.business_key == Jason.encode!([record.match_ref]) and
+      Map.take(event, keys) == Map.take(meta, keys) and
+      DateTime.compare(event.occurred_at, meta.occurred_at) == :eq
+  end
+
   defp metadata(record) do
     %Meta{
       operation_ref: record.operation_ref,

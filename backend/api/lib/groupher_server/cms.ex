@@ -25,6 +25,11 @@ defmodule GroupherServer.CMS do
               to: __MODULE__.Comments.NoticeFact,
               as: :preference_closed_in_transaction
 
+  @doc "批量读取原 Post 首发与当前公开状态，不取得文章写锁。"
+  defdelegate read_post_publication_proofs(occurrence_refs),
+    to: __MODULE__.Articles.PostPublications,
+    as: :verify
+
   @doc "按原首发及受信收件人批量读取提及实例和终局。"
   defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
 
