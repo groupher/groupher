@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   """
 
   alias GroupherServer.{CMS, EventHub, Subs}
-  alias CMS.Articles.{PostPublicationEvents, PostPublications}
+  alias CMS.Articles.{PostDirectEvents, PostPublicationEvents, PostPublications}
   alias EventHub.Meta
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
@@ -76,8 +76,13 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   @doc "联合夹具装配 CMS 来源扫描及 Subs 站内交接路由。"
   def registry! do
     EventHub.assemble_isolated!(
-      [PostPublicationEvents, Subs.MatchEvents, Subs.MatchRechecks],
-      [subs_post_publication: :runner, isolated_subs_inbox: :runner, isolated_subs_recheck: :runner],
+      [PostPublicationEvents, PostDirectEvents, Subs.MatchEvents, Subs.MatchRechecks],
+      [
+        subs_post_publication: :runner,
+        isolated_post_direct: :runner,
+        isolated_subs_inbox: :runner,
+        isolated_subs_recheck: :runner
+      ],
       [],
       %{instance: "meh-07", build: "joint-v1"}
     )
@@ -142,7 +147,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
                1,
                Map.take(fact, @payload),
                meta(fact)
-             ) do
+             ),
+           {:ok, _} <- PostDirectEvents.register(event, receipts) do
         {:ok, %{fact: fact, source_event_id: event.id}}
       end
     end

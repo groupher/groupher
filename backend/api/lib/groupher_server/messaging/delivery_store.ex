@@ -11,6 +11,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   alias GroupherServer.{Messaging, Repo}
   alias Messaging.{DeliveryAttempt, DeliverySchedule, DeliveryWindow}
 
+  @lease_seconds 30
   @attempt_states %{"unknown" => :unknown, "confirmed" => :confirmed, "released" => :released}
   @outcomes %{
     nil => nil,
@@ -28,6 +29,16 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   @doc "以原 Notice 和范围分配或重排。重复修订拒绝，不能覆盖冻结归属。"
   def plan(notice_id, scope, revision, route, due) do
     transaction(fn ->
+      recipient =
+        Repo.one!(
+          from(n in "notice_facts",
+            prefix: "messaging",
+            where: n.id == ^notice_id,
+            select: n.recipient_id,
+            lock: "FOR NO KEY UPDATE"
+          )
+        )
+
       row =
         timestamps(%{
           notice_id: notice_id,
@@ -43,15 +54,6 @@ defmodule GroupherServer.Messaging.DeliveryStore do
              conflict_target: [:notice_id, :channel, :delivery_scope]
            ) do
         {1, [%{id: id}]} ->
-          recipient =
-            Repo.one!(
-              from(n in "notice_facts",
-                prefix: "messaging",
-                where: n.id == ^notice_id,
-                select: n.recipient_id
-              )
-            )
-
           save_plan(%DeliverySchedule{}, id, recipient, revision, route, due)
 
         {0, []} ->
@@ -66,7 +68,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
               )
             )
 
-          schedule = lock_items([id])
+          schedule = lock_items([id], [notice_id])
           item = Map.get(schedule.items, id) || Repo.rollback(:missing_schedule)
 
           schedule =
@@ -133,8 +135,75 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   defp save_plan(_, _, _, _, _, _), do: Repo.rollback(:invalid_route)
 
-  @doc "同一批按投递 ID 顺序加锁，重排使旧领取失效。"
-  def claim(ids, owner, now, enabled) when length(ids) in 1..100 and is_binary(owner) do
+  @doc "同一收件人的到期候选。候选不授予领取权限，调用方须按目标和窗口重新组包。"
+  def scan_due(recipient, now, limit)
+      when is_integer(recipient) and recipient > 0 and is_integer(now) and limit in 1..100 do
+    due_at = DateTime.from_unix!(now)
+    cutoff = DateTime.from_unix!(now - @lease_seconds)
+
+    ids =
+      Repo.all(
+        from(d in "notice_deliveries",
+          prefix: "messaging",
+          join: n in "notice_facts",
+          prefix: "messaging",
+          on: n.id == d.notice_id,
+          join: e in "email_deliveries",
+          prefix: "messaging",
+          on: e.delivery_id == d.id,
+          where:
+            n.recipient_id == ^recipient and is_nil(n.withdrawn_at) and d.state == "pending" and
+              e.eligibility == "planned",
+          where: is_nil(e.attempt_id) and e.due_at <= ^due_at,
+          where: is_nil(e.owner) or e.updated_at <= ^cutoff,
+          order_by: [e.due_at, d.id],
+          limit: ^limit,
+          select: d.id
+        )
+      )
+
+    {:ok, ids}
+  end
+
+  def scan_due(_, _, _), do: {:error, :invalid_scan}
+
+  @doc "按投递 ID 分页找待复核项目，重排须提供新修订及当前依据。"
+  def scan_deferred(recipient, after_id, limit)
+      when is_integer(recipient) and recipient > 0 and is_integer(after_id) and after_id >= 0 and
+             limit in 1..100 do
+    rows =
+      Repo.all(
+        from(d in "notice_deliveries",
+          prefix: "messaging",
+          join: n in "notice_facts",
+          prefix: "messaging",
+          on: n.id == d.notice_id,
+          join: e in "email_deliveries",
+          prefix: "messaging",
+          on: e.delivery_id == d.id,
+          where:
+            n.recipient_id == ^recipient and is_nil(n.withdrawn_at) and d.id > ^after_id and
+              d.state == "cancelled",
+          where: e.eligibility == "deferred" and is_nil(e.attempt_id),
+          order_by: d.id,
+          limit: ^limit,
+          select: %{
+            id: d.id,
+            notice_id: d.notice_id,
+            scope: d.delivery_scope,
+            revision: d.generation
+          }
+        )
+      )
+
+    {:ok, rows}
+  end
+
+  def scan_deferred(_, _, _), do: {:error, :invalid_scan}
+
+  @doc "同一批按投递 ID 顺序加锁。未冻结领取在 30 秒后过期，重排立即作废旧领取。"
+  def claim(ids, owner, now, enabled)
+      when length(ids) in 1..100 and is_binary(owner) and is_integer(now) do
     if Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,127}\z/, owner) do
       claim_due(ids, owner, now, enabled)
     else
@@ -147,10 +216,21 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   defp claim_due(ids, owner, now, enabled) do
     transaction(fn ->
       schedule = lock_items(ids)
-      {_, claim} = result(DeliverySchedule.claim(schedule, ids, owner, now, enabled))
 
-      update_items(ids, owner: owner)
-      claim
+      items =
+        Map.new(schedule.items, fn {id, item} ->
+          if is_nil(item.attempt) and item.claimed_at + @lease_seconds <= now do
+            {id, %{item | owner: nil}}
+          else
+            {id, item}
+          end
+        end)
+
+      {_, claim} =
+        result(DeliverySchedule.claim(%{schedule | items: items}, ids, owner, now, enabled))
+
+      update_items(ids, owner: owner, updated_at: DateTime.from_unix!(now))
+      Map.put(claim, :claimed_at, now)
     end)
   end
 
@@ -160,10 +240,12 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       if map_size(claim.revisions) not in 1..100, do: Repo.rollback(:stale_claim)
       schedule = lock_items(Map.keys(claim.revisions))
 
+      evidence = current.()
+      validate_lease(schedule, claim, evidence)
+      unless current_routes?(schedule, evidence[:routes]), do: Repo.rollback(:stale_claim)
+
       {_, frozen} =
-        result(
-          DeliverySchedule.freeze_checked(schedule, claim, identity, request_ref, current.())
-        )
+        result(DeliverySchedule.freeze_checked(schedule, claim, identity, request_ref, evidence))
 
       for status <- [:invalid, :deferred] do
         ids = for {id, {:error, ^status}} <- frozen.outcomes, do: id
@@ -178,6 +260,16 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       frozen
     end)
   end
+
+  defp validate_lease(schedule, %{claimed_at: start}, %{now: now})
+       when is_integer(start) and is_integer(now) and now >= start and
+              now < start + @lease_seconds do
+    unless Enum.all?(schedule.items, fn {_id, item} -> item.claimed_at == start end) do
+      Repo.rollback(:stale_claim)
+    end
+  end
+
+  defp validate_lease(_, _, _), do: Repo.rollback(:stale_claim)
 
   defp persist_attempt(%{attempt: attempt, outcomes: outcomes}, revisions) do
     {:email, account, key, generation} = attempt.identity
@@ -226,7 +318,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   defp update_items(ids, changes) do
     Repo.update_all(
       from(e in "email_deliveries", prefix: "messaging", where: e.delivery_id in ^ids),
-      set: [updated_at: now()] ++ changes
+      set: Keyword.put_new(changes, :updated_at, now())
     )
   end
 
@@ -236,6 +328,15 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     Repo.update_all(from(d in "notice_deliveries", prefix: "messaging", where: d.id in ^ids),
       set: [state: state, accepted_at: accepted_at, updated_at: now()]
     )
+  end
+
+  @doc "隔离对账读取稳定业务身份，按原尝试和整包锁序校验归属。"
+  def proof(identity) do
+    transaction(fn ->
+      {_, schedule, attempt} = lock_attempt(identity)
+      keys = Enum.map(attempt.items, &schedule.items[&1].business_key) |> Enum.sort()
+      %{identity: identity, keys: keys, state: attempt.state, started: attempt.started}
+    end)
   end
 
   @doc "首次领取独立提交。第二次复核后只调用同步内存替身，失联只允许原键对账。"
@@ -260,8 +361,19 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     end
   end
 
+  defp current_routes?(schedule, routes) when is_map(routes) do
+    Enum.all?(schedule.items, fn {id, item} ->
+      is_nil(item.withdrawn_at) and item.route == routes[id]
+    end)
+  end
+
+  defp current_routes?(_, _), do: false
+
   defp verify_request(schedule, attempt, evidence) do
-    if evidence[:message] != attempt.message, do: Repo.rollback(:reconcile_only)
+    if evidence[:message] != attempt.message or not current_routes?(schedule, evidence[:routes]) do
+      Repo.rollback(:reconcile_only)
+    end
+
     result(DeliverySchedule.start(schedule, attempt.identity, evidence))
   end
 
@@ -361,7 +473,31 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     end)
   end
 
+  # 尝试（如有）先锁，事实按自身 ID 去重排序，最后才是投递与排期。
+  # 同一事实可以跨多个投递范围，不能依赖 Delivery ID 的次序锁事实。
   defp lock_items(ids) do
+    notices =
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        where: d.id in ^ids,
+        select: d.notice_id
+      )
+
+    locked =
+      Repo.all(
+        from(n in "notice_facts",
+          prefix: "messaging",
+          where: n.id in subquery(notices),
+          order_by: n.id,
+          select: n.id,
+          lock: "FOR NO KEY UPDATE"
+        )
+      )
+
+    lock_items(ids, locked)
+  end
+
+  defp lock_items(ids, locked) do
     query =
       from(d in "notice_deliveries",
         prefix: "messaging",
@@ -371,21 +507,26 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         on: e.delivery_id == d.id,
         left_join: a in "email_attempts",
         on: a.id == e.attempt_id,
-        where: d.id in ^ids,
+        where: d.id in ^ids and d.notice_id in ^locked,
         order_by: d.id,
         lock: fragment("FOR UPDATE OF ?, ?", d, e),
         select:
           {d.id, d.generation, n.recipient_id, e.address_revision, e.disclosure, e.slot, e.owner,
-           e.eligibility, a.account, a.request_key, a.generation, d.state}
+           e.eligibility, a.account, a.request_key, a.generation, d.state, e.updated_at,
+           n.withdrawn_at, n.scope_type, n.scope_ref, n.occurrence_type, n.occurrence_ref,
+           d.delivery_scope}
       )
 
     items =
       Map.new(Repo.all(query, prefix: "messaging"), fn {id, revision, recipient, address,
                                                         disclosure, slot, owner, status, account,
-                                                        key, generation, state} ->
+                                                        key, generation, state, updated_at,
+                                                        withdrawn_at, scope_type, scope_ref,
+                                                        occurrence_type, occurrence_ref,
+                                                        delivery_scope} ->
         identity =
           case state do
-            "pending" ->
+            "pending" when is_nil(key) ->
               nil
 
             "cancelled" when is_nil(key) ->
@@ -401,9 +542,14 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         {id,
          %{
            revision: revision,
+           business_key:
+             {recipient, scope_type, scope_ref, occurrence_type, occurrence_ref, :email,
+              delivery_scope},
            route: {recipient, address, decode(@disclosures, disclosure)},
            slot: decode_slot(slot),
            owner: owner,
+           claimed_at: DateTime.to_unix(updated_at),
+           withdrawn_at: withdrawn_at,
            eligibility: decode(@eligibilities, status),
            attempt: identity
          }}

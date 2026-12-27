@@ -24,7 +24,14 @@ defmodule GroupherServer.EventHub.DSL do
   defmacro listen(types) do
     quote do
       if Enum.any?(Module.definitions_in(__MODULE__), fn {name, _} ->
-           name in [:handle, :handle_batch, :merge_key, :work_keys, :verify_handoff]
+           name in [
+             :handle,
+             :handle_batch,
+             :handle_source_batch,
+             :merge_key,
+             :work_keys,
+             :verify_handoff
+           ]
          end) do
         raise ArgumentError, "listen must precede callbacks"
       end
@@ -155,10 +162,24 @@ defmodule GroupherServer.EventHub.DSL do
   defp listener!(module, listens, options) do
     callbacks =
       for {name, _} = signature <- Module.definitions_in(module),
-          name in [:handle, :handle_batch, :merge_key, :work_keys, :verify_handoff],
+          name in [
+            :handle,
+            :handle_batch,
+            :handle_source_batch,
+            :merge_key,
+            :work_keys,
+            :verify_handoff
+          ],
           do: signature
 
-    allowed = [handle: 2, handle_batch: 1, merge_key: 1, work_keys: 1, verify_handoff: 2]
+    allowed = [
+      handle: 2,
+      handle_batch: 1,
+      handle_source_batch: 1,
+      merge_key: 1,
+      work_keys: 1,
+      verify_handoff: 2
+    ]
 
     validate!(
       callbacks -- allowed == [] and Enum.all?(callbacks, &Module.defines?(module, &1, :def)),
@@ -181,11 +202,17 @@ defmodule GroupherServer.EventHub.DSL do
         names!(types, "invalid or duplicate listen")
 
         mode =
-          case Keyword.take(callbacks, [:handle, :handle_batch]) do
+          case Keyword.take(callbacks, [:handle, :handle_batch, :handle_source_batch]) do
             [handle: 2] -> :each
             [handle_batch: 1] -> :batch
+            [handle_source_batch: 1] -> :source_batch
             _ -> raise ArgumentError, "expected one handler"
           end
+
+        validate!(
+          mode != :source_batch or length(callbacks) == 1,
+          "invalid source batch callbacks"
+        )
 
         work = if :merge_key in Keyword.keys(callbacks), do: :progress, else: :work_item
         expanded = :work_keys in Keyword.keys(callbacks)

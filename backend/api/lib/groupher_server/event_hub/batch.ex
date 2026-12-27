@@ -10,6 +10,7 @@ defmodule GroupherServer.EventHub.Batch do
   alias GroupherServer.{EventHub, Repo}
   alias EventHub.{Handoff, Model, Progress, WorkItems}
 
+  @test_build Application.compile_env(:groupher_server, :env) == :test
   @max_destinations 1024
   @max_evidence_bytes 262_144
 
@@ -36,9 +37,11 @@ defmodule GroupherServer.EventHub.Batch do
   def dispatch(_, _), do: {:error, :invalid_batch}
 
   defp transfer(registry, limit) do
+    events = dispatch_scope(registry)
+
     sources =
       Repo.all(
-        from(e in Model.Event,
+        from(e in events,
           where:
             e.dispatch_status == :pending and e.available_at <= fragment("statement_timestamp()"),
           order_by: [e.available_at, e.id],
@@ -59,6 +62,23 @@ defmodule GroupherServer.EventHub.Batch do
           confirm(receipts, now)
         end
     end
+  end
+
+  # 同库显式多装配仅避开其他装配声明的类型，未知事件仍走原失败处理。
+  if @test_build do
+    defp dispatch_scope(%{event_names: own}) do
+      assemblies = Application.get_env(:groupher_server, :event_hub_test_assemblies, [])
+
+      if own in assemblies and length(assemblies) > 1 do
+        declared = assemblies |> Enum.flat_map(&Map.keys/1) |> Enum.uniq()
+        foreign = declared -- Map.keys(own)
+        from(e in Model.Event, where: e.type not in ^foreign)
+      else
+        Model.Event
+      end
+    end
+  else
+    defp dispatch_scope(_), do: Model.Event
   end
 
   defp plans(sources, registry) do

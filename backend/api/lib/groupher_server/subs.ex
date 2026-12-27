@@ -52,6 +52,11 @@ defmodule GroupherServer.Subs do
     end
   end
 
+  @doc "隔离任务复查直接提及及同次订阅，使用原来源和原收件人。"
+  defdelegate project_isolated_post_direct_in_transaction(root, data, type),
+    to: Subs.MatchEvents,
+    as: :project_direct_in_transaction
+
   @doc "连续绑定关闭时，在原事务内登记隔离站内重查。"
   defdelegate recheck_closed_post_bindings_in_transaction(instances, operation_ref),
     to: Subs.MatchRechecks,
