@@ -48,6 +48,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
       assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
       assert {:ok, _} = Effects.run(:achievement)
       assert {:ok, _} = Effects.run(:ticket)
+      assert %{status: :done} = Repo.get_by!(ConsumerTodo, target_ref: post.id, consumer: "ticket")
       flush_publications(:ticket_repair, post.id)
       flush_publications(:cache, post.id)
 
