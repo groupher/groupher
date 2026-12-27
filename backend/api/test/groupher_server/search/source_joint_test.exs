@@ -81,6 +81,74 @@ defmodule GroupherServer.Search.SourceJointTest do
     assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
   end
 
+  test "评论通知与搜索共用原事务，回滚时双方均不留事实" do
+    for key <- [:direct_preferences, :post_comment_joint] do
+      previous = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, true)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+    end
+
+    {site, article, _, owner} = mock_article(:post)
+    {:ok, reader} = db_insert(:user)
+
+    assert {:ok, _} =
+             GroupherServer.Messaging.update_direct_preferences(
+               owner,
+               Ecto.UUID.generate(),
+               %{enabled: true, generation: 0}
+             )
+
+    command = Ecto.UUID.generate()
+
+    create = fn ->
+      CMS.Comments.create_comment(
+        site,
+        :post,
+        article.inner_id,
+        mock_comment("共同写入"),
+        reader,
+        command
+      )
+    end
+
+    assert {:error, {:rollback, operation}} =
+             Repo.transact_result(fn ->
+               assert {:ok, comment} = create.()
+
+               operation =
+                 Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+               assert Repo.get_by!(Event, operation_ref: operation, type: "post_comment_noticed").payload[
+                        "comment_id"
+                      ] == comment.id
+
+               assert Repo.get_by!(Event, operation_ref: operation, type: "post_search_source").payload[
+                        "resource_ref"
+                      ] == Integer.to_string(comment.id)
+
+               {:error, {:rollback, operation}}
+             end)
+
+    refute Repo.exists?(from(e in Event, where: e.operation_ref == ^operation))
+    assert {:ok, comment} = create.()
+    assert {:ok, %{id: id}} = create.()
+    assert id == comment.id
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+    for type <- ["post_comment_noticed", "post_search_source"] do
+      assert Repo.aggregate(
+               from(e in Event, where: e.operation_ref == ^operation and e.type == ^type),
+               :count
+             ) == 1
+    end
+  end
+
   test "父文再次发布由后台展开原实例，评论修订不随父文递增", %{registry: registry} do
     {site, article, _, actor} = mock_article(:post)
 

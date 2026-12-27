@@ -14,17 +14,28 @@ defmodule GroupherServer.EventHub.Retention do
   @doc false
   def admit(%{persistence: %{retention: :retain}}, _, _), do: {:ok, :current}
 
-  def admit(%{persistence: %{retention: :managed}} = contract, key, meta) do
-    case Authority.owner() do
-      {:ok, owner} ->
-        owner.admit(contract, key, meta)
+  # 受控生产清单尚无托管留存 owner。拒绝写入，不动态分派到任意配置模块。
+  if Application.compile_env(:groupher_server, :env) == :test do
+    def admit(%{persistence: %{retention: :managed}} = contract, key, meta) do
+      case Authority.owner() do
+        {:ok, owner} ->
+          owner.admit(contract, key, meta)
 
-      {:error, _} ->
-        if retired?(Atom.to_string(contract.type), key) do
-          {:error, :expired_fact}
-        else
-          {:error, :retention_authority_unavailable}
-        end
+        {:error, _} ->
+          if retired?(Atom.to_string(contract.type), key) do
+            {:error, :expired_fact}
+          else
+            {:error, :retention_authority_unavailable}
+          end
+      end
+    end
+  else
+    def admit(%{persistence: %{retention: :managed}} = contract, key, _meta) do
+      if retired?(Atom.to_string(contract.type), key) do
+        {:error, :expired_fact}
+      else
+        {:error, :retention_authority_unavailable}
+      end
     end
   end
 

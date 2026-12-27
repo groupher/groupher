@@ -106,6 +106,30 @@ defmodule GroupherServer.CMS.Mentions.Persist do
     end
   end
 
+  # 只沿用旧范围已有的规范目标，保留旧实例与原绑定，不从另一镜像补建。
+  def refresh_existing(prior, rows) do
+    fields = @identity -- [:source_binding_ref]
+    current = Map.new(rows, &{Map.take(&1, fields), &1})
+    now = DateTime.utc_now(:second)
+
+    {retained, removed} =
+      Enum.reduce(prior, {[], []}, fn old, {keep, drop} ->
+        case Map.get(current, Map.take(old, fields)) do
+          nil ->
+            {keep, [old.id | drop]}
+
+          selected ->
+            updated = struct!(old, Map.take(selected, @changes))
+            {[%{updated | updated_at: now} | keep], drop}
+        end
+      end)
+
+    with {:ok, _} <- revoke(removed, now),
+         {:ok, _} <- store(retained) do
+      {:ok, removed}
+    end
+  end
+
   defp identity(row), do: Enum.map(@identity, &Map.get(row, &1))
 
   defp source_fields(

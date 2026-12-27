@@ -1,13 +1,13 @@
 defmodule GroupherServer.CMS.Outbox.InteractionProtocol do
   @moduledoc """
-  仅供隔离装配验证的结构化互动来源。原表唯一保存事件，监听器只规划本批的专用待办。
+  受控启用的正式结构化互动来源。原表唯一保存事件，监听器只规划本批的专用待办。
 
       InteractionEvent -> EventHub 静态协议 -> InteractionRoutes -> 专用事务
 
   普通 EventHub 持久化和 Runner 均不接受此来源。原 Dispatcher 负责锁、待办、进度及确认。
   """
 
-  use GroupherServer.EventHub, key: :interaction_dispatch, test_only: true
+  use GroupherServer.EventHub, key: :interaction_dispatch
 
   event(:interaction_change,
     required: [
@@ -30,30 +30,10 @@ defmodule GroupherServer.CMS.Outbox.InteractionProtocol do
   alias CMS.Outbox.InteractionRoutes
   alias EventHub.{Event, Meta}
 
-  @test_build Application.compile_env(:groupher_server, :env) == :test
   @fields ~w(target_type stable_target_ref article_ref article_thread type emotion action fact_ref rule_version)a
 
-  @doc "仅测试构建可显式装配，默认清单和生产调度不登记此监听器。"
-  def registry do
-    if @test_build do
-      identity = %{
-        instance: to_string(node()),
-        build: Base.encode16(__MODULE__.module_info(:md5))
-      }
-
-      registry =
-        EventHub.assemble_isolated!(
-          [__MODULE__],
-          [interaction_dispatch: :interaction],
-          [],
-          identity
-        )
-
-      {:ok, registry}
-    else
-      {:error, :interaction_isolation_required}
-    end
-  end
+  @doc "只使用正式启动装配，不接受领域自建或测试专用声明。"
+  def registry, do: EventHub.live_registry(:interaction)
 
   @doc "按已锁定的源批次验证静态路由，保持逐源身份及失败隔离。"
   def plan(registry, sources) when is_list(sources) and length(sources) in 1..500 do

@@ -42,6 +42,32 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
+  @doc "隔离事务内按原 Ticket 发生写入或终止单条站内展示。"
+  def record_ticket_notice_in_transaction(%{source: {:ticket, _, _, _}} = fact) do
+    if ticket_enabled?() and Repo.in_transaction?() do
+      case fact.proof do
+        :confirmed ->
+          case create_batch([fact]) do
+            {:ok, [status]} -> {:ok, status}
+            {:error, _} = error -> error
+          end
+
+        :withdrawn ->
+          withdraw(fact)
+
+        _ ->
+          {:error, :invalid_fact}
+      end
+    else
+      {:error, :isolated_ticket_notice_disabled}
+    end
+  end
+
+  defp ticket_enabled? do
+    @test_build and
+      Application.get_env(:groupher_server, :ticket_notice_joint, false)
+  end
+
   @doc "校验原创建证据，并在原事务内写入或终止对应关系实例。"
   def record_follow_fact_in_transaction(
         %{
@@ -871,13 +897,27 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
-  defp identity({:comment, id, role, target, _}, scope, _)
-       when scope in [:binding, :shared] and id in 1..@max_id and target in 1..@max_id and
-              role in [:reply, :comment] do
-    target_type = if role == :reply, do: "comment", else: "article"
+  defp identity({:comment, id, :comment, target, _}, scope, _)
+       when scope in [:binding, :shared] and id in 1..@max_id and is_binary(target) and
+              byte_size(target) == 36 do
+    if Ecto.UUID.cast(target) == {:ok, target} do
+      {"comment", to_string(id),
+       %{group_type: "comment", target_type: "article", target_ref: target}}
+    end
+  end
 
+  defp identity({:comment, id, :reply, target, _}, scope, _)
+       when scope in [:binding, :shared] and id in 1..@max_id and target in 1..@max_id do
     {"comment", to_string(id),
-     %{group_type: to_string(role), target_type: target_type, target_ref: to_string(target)}}
+     %{group_type: "reply", target_type: "comment", target_ref: to_string(target)}}
+  end
+
+  defp identity({:ticket, type, ref, sequence}, :binding, _)
+       when type in [:published, :work_status_changed, :ticket_update] and is_binary(ref) and
+              sequence in 1..@max_id do
+    if ticket_enabled?() and byte_size(ref) == 36 and Ecto.UUID.cast(ref) == {:ok, ref} do
+      {"ticket", "#{type}:#{ref}", nil}
+    end
   end
 
   defp identity({:follow, id}, :none, recipient) when id in 1..@max_id do
@@ -904,6 +944,10 @@ defmodule GroupherServer.Messaging.NotificationStore do
       reason = Map.fetch!(evidence, {String.to_existing_atom(type), ref})
       {key, if(reason.revoked, do: nil, else: elem(reason.inbox, 0))}
     end)
+  end
+
+  defp generations({:ticket, _, _, sequence}, reasons) do
+    Map.new(reasons, &{&1, sequence})
   end
 
   defp generations(_, reasons), do: Map.new(reasons, &{&1, 1})
@@ -1175,7 +1219,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp verify_occurred_at(row, %{occurrence_type: type} = fact)
-       when type in ["follow", "publication", "edit", "comment"] do
+       when type in ["follow", "publication", "edit", "comment", "ticket"] do
     if DateTime.compare(row.occurred_at, fact.occurred_at) != :eq do
       Repo.rollback(:identity_conflict)
     end
@@ -1203,6 +1247,8 @@ defmodule GroupherServer.Messaging.NotificationStore do
     actual = if row.group_type, do: Map.take(row, [:group_type, :target_type, :target_ref])
 
     if actual != fact.group or row.actor_id != fact.actor_id or
+         (fact.occurrence_type == "ticket" and
+            row.inbox_generation != Map.fetch!(fact.generations, row.reason)) or
          Enum.map(
            Enum.filter(
              rows,

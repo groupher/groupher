@@ -1,0 +1,306 @@
+defmodule GroupherServer.CMS.Comments.NoticeDelivery do
+  @moduledoc """
+  在原评论和绑定的核验事务内合并直接角色与提及。原范围失效时停止旧发生。
+
+      EventHub -> NoticeDelivery -> Messaging
+  """
+  use GroupherServer.EventHub, key: :post_comment_notice, isolated: true, test_only: true
+  import Ecto.Query
+  alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo}
+  alias CMS.Articles.{BindingInstances, MutationLock}
+  alias CMS.Comments.NoticeFact
+  alias CMS.Gate.Context.Scope.Comment, as: CommentContext
+  alias CMS.Model.{ArticleBinding, BindingInstance, Comment, CommentBody, CommentLifecycle}
+  alias CMS.Model.Mentions.{Receipt, Relation}
+
+  listen([:post_comment_noticed, :post_comment_notice_rechecked])
+
+  @impl true
+  def work_keys(event), do: [{:target, {:user, [event.payload.recipient_id]}}]
+
+  @impl true
+  def handle(
+        %EventHub.Event{type: :post_comment_notice_rechecked, payload: data, meta: meta},
+        callback
+      ) do
+    with true <- data.change_ref == meta.operation_ref and data.origin_ref == meta.causation_id,
+         {:ok, event} <-
+           EventHub.source_event(
+             NoticeFact.registry!(),
+             data.origin_ref,
+             :post_comment_noticed,
+             1
+           ),
+         true <-
+           event.payload.comment_id == data.comment_id and
+             event.payload.recipient_id == data.recipient_id,
+         true <- event.meta.suboperation_ref == meta.suboperation_ref do
+      handle(event, callback)
+    else
+      _ -> {:error, {:failed, :invalid_source}}
+    end
+  end
+
+  def handle(%EventHub.Event{type: :post_comment_noticed, payload: data, meta: meta}, callback) do
+    with true <- callback.item_key == Jason.encode!([:target, :user, [data.recipient_id]]),
+         true <- meta.suboperation_ref == "#{data.scope_ref}:#{data.recipient_id}",
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+         true <-
+           instance.article_id == data.article_ref and
+             instance.community_ref == data.community_ref and
+             instance.physical_binding_id == data.physical_binding_id,
+         {:ok, :pass} <-
+           MutationLock.admit([instance.article_id], [instance.community_id], :exclusive),
+         {:ok, _} <- deliver(data, meta, instance) do
+      {:ok, :completed}
+    else
+      {:error, reason}
+      when reason in [:unknown_role, :unknown_channel, :temporarily_hidden, :recovery_required] ->
+        {:error, {:retry, reason}}
+
+      _ ->
+        {:error, {:failed, :invalid_source}}
+    end
+  end
+
+  defp deliver(data, meta, instance) do
+    role = if data.role == "reply", do: :reply, else: :comment
+
+    source =
+      if data.occurrence_ref == Integer.to_string(data.comment_id) do
+        {:comment, data.comment_id, role, data.target_ref, %{}}
+      else
+        {:edit, data.occurrence_ref, %{}}
+      end
+
+    input = %{
+      target_ref: data.article_ref,
+      recipient_id: data.recipient_id,
+      actor_id: data.actor_id,
+      scope: {:binding, data.scope_ref},
+      occurred_at: meta.occurred_at,
+      proof: :confirmed,
+      source: source
+    }
+
+    with {:ok, state} <- state(data, meta, instance) do
+      case state do
+        :closed ->
+          Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :withdrawn})
+
+        :hidden ->
+          case Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :hidden}) do
+            {:ok, :unavailable} -> {:error, :temporarily_hidden}
+            result -> result
+          end
+
+        :visible ->
+          with {:ok, evidence} <- evidence(data, meta, role) do
+            Messaging.reconcile_comment_notice_in_transaction(%{
+              input
+              | source: put_elem(source, tuple_size(source) - 1, evidence)
+            })
+          end
+      end
+    end
+  end
+
+  defp state(data, meta, instance) do
+    comment = Repo.get(Comment, data.comment_id)
+    ids = if data.role == "reply", do: [data.comment_id, data.target_ref], else: [data.comment_id]
+
+    states =
+      Repo.all(from(l in CommentLifecycle, where: l.comment_id in ^ids, select: l.state))
+
+    cond do
+      instance.closed_at || Enum.any?(states, &(&1 in [:deleted, :destroy])) ->
+        {:ok, :closed}
+
+      is_nil(comment) or length(states) != length(ids) ->
+        {:error, :invalid_source}
+
+      Enum.all?(states, &(&1 == :visible)) ->
+        verify_live(data, meta, instance, comment, ids)
+
+      true ->
+        {:ok, :hidden}
+    end
+  end
+
+  defp verify_live(data, meta, instance, comment, ids) do
+    with true <-
+           comment.thread == :post and comment.article_id == data.article_ref and
+             comment.author_id == data.actor_id and
+             DateTime.compare(comment.inserted_at, meta.occurred_at) != :gt,
+         true <- origin_valid?(data, meta),
+         {:ok, role} <- verify_role(comment),
+         true <- role == Map.take(data, [:role, :target_ref, :role_recipient]),
+         %CommentBody{} = body <- Repo.get_by(CommentBody, comment_id: comment.id),
+         true <-
+           body.version >= data.selection_ref and
+             (body.version > data.selection_ref or body.body_hash == data.body_hash),
+         %ArticleBinding{} = binding <- Repo.get(ArticleBinding, instance.physical_binding_id),
+         {:ok, [%BindingInstance{id: id}]} <-
+           BindingInstances.resolve_active_scopes_in_transaction([binding]),
+         true <- id == instance.id,
+         %Accounts.Model.User{} = recipient <- Repo.get(Accounts.Model.User, data.recipient_id),
+         %CMS.Model.Community{} = community <-
+           Repo.get(CMS.Model.Community, instance.community_id) do
+      query =
+        Comment
+        |> CMS.Gate.scope(
+          recipient,
+          :read,
+          CommentContext.for_thread(:post, community_id: instance.community_id)
+        )
+
+      public =
+        CMS.Gate.scope(
+          Comment,
+          nil,
+          :read,
+          CommentContext.for_thread(:post, community_id: instance.community_id)
+        )
+
+      visible =
+        Repo.all(
+          from(c in query,
+            where: c.id in ^ids and c.id in subquery(from(p in public, select: p.id)),
+            select: c.id
+          )
+        )
+
+      enabled = CMS.Communities.Enable.allow_thread(Repo.preload(community, :dashboard), :post)
+
+      if enabled == {:ok, :post} and Enum.sort(visible) == Enum.sort(ids) do
+        {:ok, :visible}
+      else
+        {:ok, :hidden}
+      end
+    else
+      {:error, :unknown_role} = error -> error
+      _ -> {:error, :invalid_source}
+    end
+  end
+
+  defp verify_role(comment) do
+    case NoticeFact.role(comment) do
+      {:error, :unverified_comment_source} -> {:error, :unknown_role}
+      result -> result
+    end
+  end
+
+  defp origin_valid?(data, meta) do
+    case Repo.get_by(EventHub.Model.Event,
+           type: "post_comment_opened",
+           business_key: Jason.encode!([data.comment_id])
+         ) do
+      nil ->
+        false
+
+      marker ->
+        marker.payload["scope_ref"] == data.scope_ref and
+          marker.payload["article_ref"] == data.article_ref and
+          marker.payload["actor_id"] == data.actor_id and
+          marker.payload["physical_binding_id"] == data.physical_binding_id and
+          valid_occurrence?(data, meta, marker)
+    end
+  end
+
+  defp valid_occurrence?(data, meta, marker) do
+    if occurrence_type(data) == :comment do
+      marker.operation_ref == meta.operation_ref and marker.occurred_at == meta.occurred_at and
+        marker.payload["selection_ref"] == data.selection_ref and
+        marker.payload["body_hash"] == data.body_hash
+    else
+      marker.payload["selection_ref"] < data.selection_ref and
+        DateTime.compare(marker.occurred_at, meta.occurred_at) != :gt
+    end
+  end
+
+  defp evidence(data, meta, role) do
+    direct =
+      if data.role_recipient == data.recipient_id and
+           data.occurrence_ref == Integer.to_string(data.comment_id) do
+        [{role, "comment:#{data.comment_id}"}]
+      else
+        []
+      end
+
+    with {:ok, mentions} <- mention(data, meta),
+         {:ok, channel} <- Messaging.comment_channel_in_transaction(data) do
+      Enum.reduce_while(direct ++ mentions, {:ok, %{}}, fn key, {:ok, acc} ->
+        case channel(data, key, channel) do
+          {:ok, proof} -> {:cont, {:ok, Map.put(acc, key, proof)}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp mention(%{relation_ref: ref} = data, meta) do
+    with %Receipt{} = receipt <-
+           Repo.get_by(Receipt, instance_id: ref, scope_type: :binding, scope_ref: data.scope_ref),
+         true <-
+           receipt.recipient_id == data.recipient_id and receipt.source_type == :comment and
+             receipt.source_ref == Integer.to_string(data.comment_id) and
+             receipt.occurrence_type == occurrence_type(data) and
+             receipt.occurrence_ref == data.occurrence_ref and
+             receipt.selection_ref == Integer.to_string(data.selection_ref) and
+             receipt.occurred_at == meta.occurred_at,
+         true <-
+           not is_nil(receipt.revoked_at) or not is_nil(receipt.withdrawn_at) or
+             live_relation?(data, ref) do
+      {:ok, [{:mention, ref}]}
+    else
+      _ -> {:error, :invalid_source}
+    end
+  end
+
+  defp mention(_, _), do: {:ok, []}
+
+  defp live_relation?(data, ref) do
+    Repo.exists?(
+      from(r in Relation,
+        join: b in CommentBody,
+        on: b.comment_id == r.source_comment_id and b.version == r.comment_version,
+        where:
+          r.id == ^ref and r.source_binding_ref == ^data.scope_ref and
+            r.source_comment_id == ^data.comment_id and r.target_user_id == ^data.recipient_id and
+            r.reference_type == :inline_mention
+      )
+    )
+  end
+
+  defp occurrence_type(data) do
+    if data.occurrence_ref == Integer.to_string(data.comment_id), do: :comment, else: :edit
+  end
+
+  defp channel(data, {:mention, ref}, channel) do
+    receipt =
+      Repo.get_by!(Receipt, instance_id: ref, scope_type: :binding, scope_ref: data.scope_ref)
+
+    if receipt.revoked_at || receipt.withdrawn_at do
+      authorized(:withdrawn)
+    else
+      authorized(channel)
+    end
+  end
+
+  defp channel(_, _, channel), do: authorized(channel)
+
+  defp authorized(:pending), do: {:error, :unknown_channel}
+
+  # 渠道关闭只取消新增资格，已确认依据按当前权限保留。
+  defp authorized(:terminated) do
+    {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: nil}}
+  end
+
+  defp authorized(:withdrawn) do
+    {:ok, %{role: :proven, authorized: false, revoked: true, inbox: nil, email: nil}}
+  end
+
+  defp authorized({:enabled, inbox}) do
+    {:ok, %{role: :proven, authorized: true, revoked: false, inbox: inbox, email: nil}}
+  end
+end
