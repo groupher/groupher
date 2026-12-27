@@ -831,6 +831,54 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end
   end
 
+  test "首页提交后同秒迟到的来源不会使合法续页失效", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+      operation = Ecto.UUID.generate()
+
+      sources =
+        for _ <- 1..51 do
+          {:ok, reply} =
+            CMS.Comments.reply_comment(parent, plain(), ctx.reader, Ecto.UUID.generate())
+
+          [source] = events(reply)
+          source.id
+        end
+
+      assert {:ok, _} =
+               Repo.transact_result(fn ->
+                 CMS.Comments.NoticeReview.request(ctx.post.id, parent.id, operation)
+               end)
+
+      first =
+        Repo.get_by!(Model.Event, operation_ref: operation, type: "post_comment_review_page")
+
+      hidden =
+        Repo.one!(
+          from(e in Model.Event, where: e.id in ^sources, order_by: e.business_key, limit: 1)
+        )
+
+      late = from(e in Model.Event, where: e.id == ^hidden.id)
+
+      assert {1, _} =
+               Repo.update_all(late, set: [occurred_at: DateTime.add(first.occurred_at, 1)])
+
+      consume_page(first)
+      assert {1, _} = Repo.update_all(late, set: [occurred_at: first.occurred_at])
+
+      assert drain_review(operation, 1) == 2
+
+      assert Repo.aggregate(
+               from(e in Model.Event,
+                 where:
+                   e.operation_ref == ^operation and e.type == "post_comment_notice_rechecked" and
+                     e.causation_id in ^sources
+               ),
+               :count
+             ) == 50
+    end)
+  end
+
   test "同次操作跨秒重复复核沿用原时间，拒绝错操作和跳页", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
@@ -989,21 +1037,25 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
         pages
 
       event ->
-        registry = CMS.Comments.NoticeFact.registry!()
-        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
-
-        work =
-          Repo.get_by!(Model.WorkItem, event_id: event.id, listener_key: "post_comment_review")
-
-        assert {:ok, claim} = WorkItems.claim(work.id)
-
-        assert {:ok, [%{status: :completed}]} =
-                 Runner.run(registry, :post_comment_review, [claim])
-
-        assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
-        assert {:error, :not_claimable} = WorkItems.claim(work.id)
+        consume_page(event)
         drain_review(operation, pages + 1)
     end
+  end
+
+  defp consume_page(event) do
+    registry = CMS.Comments.NoticeFact.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+    work =
+      Repo.get_by!(Model.WorkItem, event_id: event.id, listener_key: "post_comment_review")
+
+    assert {:ok, claim} = WorkItems.claim(work.id)
+
+    assert {:ok, [%{status: :completed}]} =
+             Runner.run(registry, :post_comment_review, [claim])
+
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    assert {:error, :not_claimable} = WorkItems.claim(work.id)
   end
 
   test "跨镜像保留连续提及，移除后原范围撤回且审核解除成功", ctx do

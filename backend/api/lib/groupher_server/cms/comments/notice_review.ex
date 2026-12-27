@@ -56,7 +56,7 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
     with true <- callback.item_key == "main",
          true <- meta.operation_ref == data.change_ref,
          true <- meta.suboperation_ref == to_string(data.target_ref),
-         {:ok, _} <- verify_parent(registry, data, meta),
+         {:ok, _} <- verify_parent(registry, event),
          {:ok, sources} <- page(data, meta.occurred_at),
          {:ok, _} <- enqueue(registry, sources, meta.operation_ref, meta.occurred_at),
          {:ok, _} <- continue(registry, event, sources) do
@@ -68,18 +68,20 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
     end
   end
 
-  defp verify_parent(_, %{cursor: "first"}, %{causation_id: nil}), do: {:ok, :first}
+  defp verify_parent(_, %{payload: %{cursor: "first"}, meta: %{causation_id: nil}}) do
+    {:ok, :first}
+  end
 
-  defp verify_parent(registry, data, meta) do
-    with {:ok, parent} <-
+  defp verify_parent(registry, %{id: id, payload: data, meta: meta} = event) do
+    # 父页事务同时写入派生事实和续页。以已持久化的续页核对末键，避免迟到来源改变父页。
+    with {:ok, ^event} <- EventHub.source_event(registry, id, :post_comment_review_page, 1),
+         {:ok, parent} <-
            EventHub.source_event(registry, meta.causation_id, :post_comment_review_page, 1),
          true <- Map.delete(parent.payload, :cursor) == Map.delete(data, :cursor),
          true <- parent.meta.operation_ref == meta.operation_ref,
          true <- parent.meta.suboperation_ref == meta.suboperation_ref,
          true <- parent.meta.occurred_at == meta.occurred_at,
-         {:ok, rows} <- page(parent.payload, parent.meta.occurred_at),
-         true <- length(rows) == @page_size,
-         true <- List.last(rows).business_key == data.cursor do
+         true <- data.cursor != "first" do
       {:ok, :continuation}
     else
       _ -> {:error, :invalid_source}
