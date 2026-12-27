@@ -63,6 +63,8 @@ GraphQL mailbox
 
 共同作者及社区管理员请求的隔离来源由 [CMS.RequestFacts](../../../backend/api/lib/groupher_server/cms/request_facts.ex) 在原命令事务固定请求、修订、动作、原收件人和发生时刻。启用隔离装配时替代旧 Outbox，只登记来源，消费与当前授权仍需联合验证。共同作者使用共享范围，管理员按社区 ID 与稳定 ref 核验原资源。过期或被替代的创建事实保留原身份并返回终止状态。
 
+[请求事件消费](../../../backend/api/lib/groupher_server/cms/request_delivery.ex)在隔离装配中使用原收件人工作项。收件人锁内核对原事件、动作、时间、原范围和当前请求权限，终局结果先收回旧创建。共同作者结果按文章当前权限校验，管理员结果缺少独立可见证明时只终止旧提醒。列表、摘要和标读均以同一原发生重新核验。
+
 [共同作者请求批量复核](../../../backend/api/lib/groupher_server/cms/articles/co_authors/query.ex)核对原请求 UUID、原文章 UUID、当前请求修订和事件，拒绝过期的待处理请求；同一篇文章复用一次详情所用的文章权限和管理 Gate。
 
 [共同作者请求终态](../../../backend/api/lib/groupher_server/cms/articles/co_authors/effects.ex)在原命令事务内推进原创建通知收件人的授权修订：邀请对应请求对象，申请对应文章所有者。文章锁之后按账号 ID 升序锁定收件人与其他参与者，再锁请求；更新请求后使旧扫描和标读引用失效，并在同一事务内登记结果通知。回滚时三者一并恢复。重新申请使用新 UUID，旧结果任务重放不会再次推进授权修订。未决请求在回读时按当前时间核对有效期；持久化过期终态时才推进修订。

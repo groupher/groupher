@@ -23,12 +23,12 @@ defmodule GroupherServer.CMS.RequestFacts do
     retention: :retain
   )
 
-  @doc "隔离来源联验只持久化原事件，等待消息侧独立装配。"
+  @doc "隔离来源与收件人消费共用同一事件注册表。"
   def registry! do
     EventHub.assemble_isolated!(
-      [__MODULE__],
+      [__MODULE__, GroupherServer.CMS.RequestDelivery],
+      [cms_request_notice: :runner],
       [],
-      [cms_request_recorded: "隔离来源核验"],
       %{instance: "meh-07", build: "request-v1"}
     )
   end
@@ -69,6 +69,7 @@ defmodule GroupherServer.CMS.RequestFacts do
   defp positive?(id), do: is_integer(id) and id in 1..9_223_372_036_854_775_807
 
   if @test_build do
+    import Ecto.Query
     alias GroupherServer.{CMS, Repo}
     alias CMS.Model.{ArticleCoAuthorRequest, Community, CommunityAdminRequest}
     alias EventHub.Meta
@@ -152,6 +153,67 @@ defmodule GroupherServer.CMS.RequestFacts do
 
     defp transition(_, _), do: {:error, :invalid_request_fact}
 
+    @doc "隔离消息读取须匹配原收件人、原业务时间、动作和原范围。"
+    def verify_inbox(recipient, rows) do
+      with true <- enabled?() and Repo.in_transaction?(),
+           {:ok, keyed} <- request_keys(recipient, rows) do
+        keys = Map.keys(keyed)
+        registry = registry!()
+
+        records =
+          Repo.all(
+            from(e in EventHub.Model.Event,
+              where: e.type == "cms_request_recorded" and e.business_key in ^keys
+            )
+          )
+
+        if length(records) == length(rows) and
+             Enum.all?(records, &matches?(registry, &1, keyed)) do
+          {:ok, :checked}
+        else
+          {:error, :invalid_request_fact}
+        end
+      else
+        _ -> {:error, :invalid_request_fact}
+      end
+    end
+
+    defp request_keys(recipient, rows) do
+      Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, keys} ->
+        with {"request", ref} <- row.occurrence,
+             [type, id, revision, event] <- String.split(ref, ":"),
+             {number, ""} <- Integer.parse(revision),
+             key = Jason.encode!([type, id, number, event, recipient]),
+             false <- Map.has_key?(keys, key) do
+          {:cont, {:ok, Map.put(keys, key, row)}}
+        else
+          _ -> {:halt, {:error, :invalid_request_fact}}
+        end
+      end)
+    end
+
+    defp matches?(registry, record, keyed) do
+      row = Map.fetch!(keyed, record.business_key)
+
+      with {:ok, event} <- EventHub.verify_source(registry, record),
+           data = event.payload,
+           true <- event.meta.operation_ref == data.operation_ref,
+           true <-
+             event.meta.suboperation_ref ==
+               "#{data.request_id}:#{data.revision}:#{data.recipient_id}",
+           true <- DateTime.compare(event.meta.occurred_at, row.occurred_at) == :eq,
+           original = fact(data, event.meta.occurred_at),
+           {scope, id} = original.scope,
+           true <- row.scope == {Atom.to_string(scope), id},
+           true <- row.actor_id == original.actor_id,
+           {:request, _, _, _, _, action} = original.source,
+           {"request", ref} = row.occurrence do
+        row.reason_ref == "#{ref}:#{action}"
+      else
+        _ -> false
+      end
+    end
+
     @doc "从已持久原事件恢复消息事实，保留旧修订的终止依据。"
     def source(event_id) do
       with true <- enabled?(),
@@ -232,6 +294,7 @@ defmodule GroupherServer.CMS.RequestFacts do
     end
   else
     def capture(_, _, _, _, _), do: {:error, :request_facts_disabled}
+    def verify_inbox(_, _), do: {:error, :request_facts_disabled}
     def source(_), do: {:error, :request_facts_disabled}
   end
 end

@@ -21,6 +21,21 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Comments.NoticeAccess,
     as: :visible
 
+  @doc """
+  在隔离请求装配内校验持久原发生和原收件人。
+
+  ## Examples
+
+      CMS.verify_request_inbox_sources(recipient_id, candidates)
+  """
+  def verify_request_inbox_sources(recipient, rows) do
+    if __MODULE__.RequestFacts.enabled?() do
+      __MODULE__.RequestFacts.verify_inbox(recipient, rows)
+    else
+      {:ok, :outside}
+    end
+  end
+
   @doc "收件人锁内按原 Ticket 发生和本人原角色核对当前授权。"
   defdelegate ticket_inbox_proofs(recipient, rows),
     to: __MODULE__.Tickets.NoticeAccess,

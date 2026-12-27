@@ -101,7 +101,10 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         join: message in "messages",
         on: message.id == m.message_id and message.recipient_id == n.recipient_id,
         where: n.recipient_id == ^recipient and n.id in ^ids and is_nil(n.withdrawn_at),
+        left_join: reason in "notice_reasons",
+        on: reason.notice_id == n.id and reason.type == "request" and is_nil(reason.revoked_at),
         select: %{
+          reason_ref: reason.instance_ref,
           group: {message.group_type, message.target_type, message.target_ref},
           stream: message.stream,
           shape: message.shape,
@@ -219,10 +222,48 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     NotificationSnapshot.authorized(recipient, {:scoped, Enum.map(rows, & &1.notice_id)})
   end
 
+  @doc "已核实来源的请求只在收件人锁内消费。终态结果无读权限时只收回旧发生。"
+  def record_request_fact_in_transaction(%{source: {:request, _, _, _, _, _}} = fact, state)
+      when state in [:current, :superseded] do
+    if Repo.in_transaction?() do
+      deliver_request(fact, state)
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  defp deliver_request(fact, :superseded) do
+    NotificationStore.withdraw(Map.put(fact, :proof, :withdrawn))
+  end
+
+  defp deliver_request(fact, :current) do
+    {:request, type, id, revision, event, action} = fact.source
+    {scope, scope_ref} = fact.scope
+    ref = "#{type}:#{id}:#{revision}:#{event}"
+
+    row = %{
+      notice_id: ref,
+      scope: {Atom.to_string(scope), scope_ref},
+      occurrence: {"request", ref},
+      actor_id: fact.actor_id,
+      occurred_at: fact.occurred_at,
+      reason_ref: "#{ref}:#{action}"
+    }
+
+    with {:ok, visible, _} <- request_access(fact.recipient_id, [row]) do
+      if MapSet.member?(visible, ref) do
+        NotificationStore.create_batch([Map.put(fact, :proof, :confirmed)])
+      else
+        {:ok, :suppressed}
+      end
+    end
+  end
+
   defp request_access(_, []), do: {:ok, MapSet.new(), %{}}
 
   defp request_access(recipient, rows) do
     with {:ok, groups} <- group_requests(rows),
+         {:ok, _} <- CMS.verify_request_inbox_sources(recipient, rows),
          %User{} = actor <- Repo.get(User, recipient),
          {:ok, article} <- request_proofs(actor, groups, :article_co_author),
          {:ok, community} <- request_proofs(actor, groups, :community_admin) do

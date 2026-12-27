@@ -73,6 +73,15 @@ defmodule GroupherServer.Messaging do
   defdelegate comment_history_in_transaction(recipient, sources), to: Messaging.DirectPreferences
 
   @doc """
+  按原请求来源和锁内授权消费一个收件人的事实。
+
+  ## Examples
+
+      Messaging.record_request_fact_in_transaction(fact, :current)
+  """
+  defdelegate record_request_fact_in_transaction(fact, state), to: Messaging.NotificationAccess
+
+  @doc """
   隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
 
   ## Examples
