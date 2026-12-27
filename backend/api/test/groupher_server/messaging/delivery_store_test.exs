@@ -218,7 +218,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
              end)
 
     assert {:ok, event} = Provider.issue(provider, original.identity, "early-event", :accepted)
-    assert {:ok, :isolated} = Provider.isolate(provider, [])
+    assert {:ok, %{keys: keys}} = run(fn -> Store.proof(original.identity) end)
+    assert {:ok, :isolated} = Provider.isolate(provider, keys)
     # 仅恢复本例创建的投递记录，账本和原发生身份保留在回档域外。
     run(fn -> cleanup(ctx.recipient, notices, ctx.account) end)
     assert {:error, :attempt_mismatch} = run(fn -> Provider.callback(provider, event) end)
@@ -258,6 +259,39 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert %{calls: 1, accepted: 1} = Agent.get(provider, & &1)
   end
 
+  test "回档后相同账户和请求键不能换代发给独立业务身份", ctx do
+    {:ok, provider} = Provider.start_link()
+    original_notice = fact(ctx)
+    original = package_for(ctx, [original_notice])
+
+    assert {:ok, {:accepted, _}} =
+             run(fn ->
+               Provider.submit(
+                 provider,
+                 original.identity,
+                 fn -> evidence(ctx, original) end,
+                 :accept
+               )
+             end)
+
+    {:email, account, key, generation} = original.identity
+    run(fn -> cleanup(ctx.recipient, [original_notice], ctx.account) end)
+    replacement = {:email, account, key, generation + 1}
+    candidate = package_for(Map.put(ctx, :identity, replacement), [fact(ctx)])
+    assert candidate.identity == replacement
+    assert {:ok, %{keys: keys}} = run(fn -> Store.proof(replacement) end)
+    assert {:ok, :isolated} = Provider.isolate(provider, keys)
+    assert {:error, :missing_evidence} = run(fn -> Provider.recovery(provider, replacement) end)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(provider, replacement, fn -> evidence(ctx, candidate) end, :accept)
+             end)
+
+    assert {:ok, %{state: :unknown, started: false}} = run(fn -> Store.proof(replacement) end)
+    assert %{calls: 1, accepted: 1} = Agent.get(provider, & &1)
+  end
+
   test "回档恢复永久未知与已撤权事实，缺证范围保持隔离", ctx do
     {:ok, provider} = Provider.start_link()
     occurrence = Ecto.UUID.generate()
@@ -276,7 +310,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
     healthy_ref = Ecto.UUID.generate()
     healthy_keys = [{ctx.recipient, "shared", 0, "publication", healthy_ref, :email, "shared"}]
-    assert {:ok, :isolated} = Provider.isolate(provider, healthy_keys)
+    assert {:ok, %{keys: keys}} = run(fn -> Store.proof(attempt.identity) end)
+    assert {:ok, :isolated} = Provider.isolate(provider, healthy_keys ++ keys)
     run(fn -> cleanup(ctx.recipient, [notice], ctx.account) end)
     restored = fact(ctx, occurrence)
     candidate = package_for(ctx, [restored])
@@ -825,7 +860,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   defp freeze(ctx, claim, now \\ 10, on_lock \\ fn -> :ready end) do
-    identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
+    identity =
+      ctx[:identity] || {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
 
     proofs =
       Map.new(claim.revisions, fn {id, revision} ->

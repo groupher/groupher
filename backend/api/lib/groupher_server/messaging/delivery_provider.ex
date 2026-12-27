@@ -12,7 +12,15 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   @doc "建立隔离账本。测试进程可跨应用重启或回档保留同一账本。"
   def start_link do
     Agent.start_link(fn ->
-      %{requests: %{}, items: %{}, events: %{}, calls: 0, accepted: 0, recovery: nil}
+      %{
+        requests: %{},
+        request_keys: MapSet.new(),
+        items: %{},
+        events: %{},
+        calls: 0,
+        accepted: 0,
+        recovery: nil
+      }
     end)
   end
 
@@ -48,9 +56,11 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   defp blocked?(state, proof) do
     (state.recovery != nil and not MapSet.subset?(MapSet.new(proof.keys), state.recovery)) or
-      Map.has_key?(state.requests, proof.identity) or
+      MapSet.member?(state.request_keys, request_key(proof.identity)) or
       Enum.any?(proof.keys, &Map.has_key?(state.items, &1))
   end
+
+  defp request_key({:email, account, key, _generation}), do: {account, key}
 
   defp record(ledger, proof, reply) do
     Agent.get_and_update(ledger, fn state ->
@@ -65,6 +75,7 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
         next = %{
           state
           | requests: Map.put(state.requests, proof.identity, request),
+            request_keys: MapSet.put(state.request_keys, request_key(proof.identity)),
             items: entries,
             calls: state.calls + 1,
             accepted: state.accepted + count
