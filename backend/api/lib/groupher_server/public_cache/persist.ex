@@ -141,7 +141,7 @@ defmodule GroupherServer.PublicCache.Persist do
              is_integer(retry_after_seconds) and retry_after_seconds >= 0 do
     now = DateTime.utc_now(:second)
     status = if dead?, do: :dead, else: :pending
-    available_at = if dead?, do: now, else: DateTime.add(now, retry_after_seconds, :second)
+    available_at = DateTime.add(now, retry_after_seconds, :second)
 
     {updated, _} =
       Repo.update_all(

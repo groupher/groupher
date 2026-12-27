@@ -6,9 +6,9 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
   """
   use GroupherServer.EventHub, key: :post_comment_notice, isolated: true, test_only: true
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo}
+  alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo, Subs}
   alias CMS.Articles.{BindingInstances, MutationLock}
-  alias CMS.Comments.NoticeFact
+  alias CMS.Comments.{NoticeFact, ResourceSubscription}
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
   alias CMS.Model.{ArticleBinding, BindingInstance, Comment, CommentBody, CommentLifecycle}
   alias CMS.Model.Mentions.{Receipt, Relation}
@@ -49,6 +49,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
            instance.article_id == data.article_ref and
              instance.community_ref == data.community_ref and
              instance.physical_binding_id == data.physical_binding_id,
+         {:ok, _} <- ResourceSubscription.prepare(instance.article_id, instance.community_id),
          {:ok, :pass} <-
            MutationLock.admit([instance.article_id], [instance.community_id], :exclusive),
          {:ok, _} <- deliver(data, meta, instance) do
@@ -95,13 +96,95 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
           end
 
         :visible ->
-          with {:ok, evidence} <- evidence(data, meta, role) do
+          with {:ok, direct} <- evidence(data, meta, role),
+               {:ok, subscriptions} <- Subs.resource_evidence_in_transaction(data, meta) do
+            combined = Map.merge(direct, subscriptions)
+
             Messaging.reconcile_comment_notice_in_transaction(%{
               input
-              | source: put_elem(source, tuple_size(source) - 1, evidence)
+              | source: put_elem(source, tuple_size(source) - 1, combined)
             })
           end
       end
+    end
+  end
+
+  @doc "只在原评论来源和绑定已锁定时复核当前可见性。"
+  def subscription_state(data, meta, instance), do: state(data, meta, instance)
+
+  @doc "订阅和直接通知使用同一发生。终止时只撤回订阅依据。"
+  def reconcile_subscription(fact, match, state, eligibility) do
+    opened = fact.opened
+    source = {:comment, opened.payload.comment_id, :comment, fact.target_ref, %{}}
+
+    input = %{
+      target_ref: fact.target_ref,
+      recipient_id: match.recipient_id,
+      actor_id: opened.payload.actor_id,
+      scope: {:binding, fact.scope_ref},
+      occurred_at: fact.occurred_at,
+      proof: :confirmed,
+      source: source
+    }
+
+    cond do
+      state == :closed ->
+        Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :withdrawn})
+
+      eligibility == :terminated ->
+        Messaging.withdraw_isolated_post_subscription_in_transaction(
+          %{input | proof: :subscription_withdrawn},
+          match.match_ref
+        )
+
+      state == :hidden ->
+        with {:ok, _} <-
+               Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :hidden}) do
+          {:error, :temporarily_hidden}
+        end
+
+      state == :public and eligibility == :eligible ->
+        with {:ok, direct} <- ResourceSubscription.direct_source(fact, match.recipient_id),
+             {:ok, reasons} <- original_direct(fact, direct, match.recipient_id) do
+          evidence = Map.merge(reasons, Subs.resource_proof(match, eligibility))
+
+          Messaging.reconcile_comment_notice_in_transaction(%{
+            input
+            | source: put_elem(source, 4, evidence)
+          })
+        end
+
+      true ->
+        {:error, :invalid_source}
+    end
+  end
+
+  defp original_direct(fact, nil, recipient) do
+    opened = fact.opened
+    comment = Repo.get!(Comment, opened.payload.comment_id)
+
+    with {:ok, role} <- NoticeFact.role(comment),
+         true <- role.role_recipient != recipient,
+         data = Map.merge(opened.payload, role),
+         data =
+           Map.merge(data, %{
+             recipient_id: recipient,
+             occurrence_ref: fact.resource_occurrence,
+             community_ref: fact.community_ref
+           }),
+         {:ok, :visible} <- state(data, opened.meta, fact.instance) do
+      {:ok, %{}}
+    else
+      _ -> {:error, :resource_unverified}
+    end
+  end
+
+  defp original_direct(fact, direct, recipient) do
+    with true <- direct.payload.recipient_id == recipient,
+         {:ok, :visible} <- state(direct.payload, direct.meta, fact.instance) do
+      evidence(direct.payload, direct.meta, :comment)
+    else
+      _ -> {:error, :resource_unverified}
     end
   end
 

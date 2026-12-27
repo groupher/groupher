@@ -491,6 +491,16 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :read_post
 
+  @doc "按原评论发生锁定域和原绑定，核对当前公开状态。"
+  defdelegate locked_post_comment_subscription(source),
+    to: __MODULE__.Comments.ResourceSubscription,
+    as: :locked
+
+  @doc "复用原评论的站内发生和授权证据。"
+  defdelegate reconcile_post_comment_subscription(fact, match, state, eligibility),
+    to: __MODULE__.Comments.ResourceSubscription,
+    as: :reconcile
+
   @doc "在本人订阅命令中同步社区人数。"
   defdelegate project_community_subscribers_in_transaction(community, count),
     to: __MODULE__.Communities.Subscriptions.Policy,
@@ -894,6 +904,21 @@ defmodule GroupherServer.CMS do
   defdelegate resolve_article_for_insights(article_path, viewer, opts),
     to: Insights,
     as: :resolve
+
+  @doc "在管理事务内复核定向工作的受控操作者。"
+  defdelegate authorize_directed_management(owner, action, principal),
+    to: __MODULE__.Outbox.DirectedAuthority,
+    as: :authorize
+
+  @doc "在调用方事务中查询原领域的脱敏失败状态。"
+  defdelegate directed_recovery_state(owner, event_id, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :directed_state
+
+  @doc "隔离管理入口只重投可确认的失败代次，冻结结果保留原尝试。"
+  defdelegate retry_directed_event(request, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :retry_directed
 
   @doc "Delivers one committed CMS outbox event through its owning workflow."
   @spec deliver_outbox(atom(), Oban.Job.t()) :: Oban.Worker.result()

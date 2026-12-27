@@ -5,6 +5,13 @@ defmodule GroupherServer.Subs.Config do
       Subs -> Config -> 隔离开关
   """
 
+  @doc "仅在显式联合测试中允许公开 Post 的资源发生和站内匹配。"
+  def resource_enabled? do
+    enabled?() and Application.get_env(:groupher_server, :post_resource_joint, false) and
+      Application.get_env(:groupher_server, :post_publication_joint, false) and
+      Application.get_env(:groupher_server, :post_comment_joint, false)
+  end
+
   @doc "仅在显式隔离测试中启用。"
   def enabled? do
     Application.get_env(:groupher_server, :env) == :test and

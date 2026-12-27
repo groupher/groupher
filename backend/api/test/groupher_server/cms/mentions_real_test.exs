@@ -21,6 +21,95 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     {:ok, community: community, post: post, attrs: attrs, bag: bag, actor: actor, bob: bob}
   end
 
+  test "停写副本按当前选版试算，保留连续实例且不登记新通知", ctx do
+    assert {:ok, %{article: article}} =
+             CMS.Articles.create_and_publish_article(ctx.community, :post, ctx.attrs, ctx.actor,
+               command_id: Ecto.UUID.generate()
+             )
+
+    binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: ctx.community.id)
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               ctx.community,
+               :post,
+               binding.inner_id,
+               ctx.bag,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    public = Repo.get!(ArticlePublic, article.id) |> Repo.preload(snapshot: :body)
+    assert {:ok, current} = CMS.Comments.Persist.preload_full_body(comment)
+
+    evidence = fn ->
+      {Repo.all(CMS.Model.Mentions.Receipt), Repo.aggregate(CMS.Outbox.Event, :count),
+       Repo.aggregate(GroupherServer.EventHub.Model.Event, :count),
+       Repo.aggregate(Oban.Job, :count)}
+    end
+
+    before = evidence.()
+    post_edge = Repo.get_by!(Relation, source_article_id: article.id)
+    comment_edge = Repo.get_by!(Relation, source_comment_id: comment.id)
+
+    assert {:error, :dry_run} =
+             Repo.transact_result(fn ->
+               assert {:ok, scope} = Mentions.Query.active_scope(binding)
+               operation = Ecto.UUID.generate()
+
+               assert {:ok, post} =
+                        Mentions.Projection.article(public, public.snapshot, scope, operation)
+
+               assert {:ok, reply} = Mentions.Projection.comment(current, scope, operation)
+               assert {:ok, [^post_edge]} = Mentions.Query.current(post.selection_key)
+               assert {:ok, [^comment_edge]} = Mentions.Query.current(reply.selection_key)
+
+               {thread, id, origin, _} = post.selection_key
+
+               assert {:error, :stale_mention_selection} =
+                        Mentions.Query.lock_selection({thread, id, origin, Ecto.UUID.generate()})
+
+               {type, id, origin, version} = reply.selection_key
+
+               assert {:error, :stale_mention_selection} =
+                        Mentions.Query.lock_selection({type, id, origin, version + 1})
+
+               assert {:error, :stale_mention_selection} =
+                        Mentions.Query.lock_selection(
+                          {type, id, %{origin | instance_id: origin.instance_id + 1}, version}
+                        )
+
+               for {selection, edge} <- [{post, post_edge}, {reply, comment_edge}] do
+                 assert {:ok, _} = Mentions.Query.lock_selection(selection.selection_key)
+                 assert {:ok, targets} = Mentions.Query.targets(selection)
+
+                 assert {:ok, %{removed: [], current: [^edge]}} =
+                          Mentions.Persist.sync(selection, [edge], targets)
+
+                 # 模拟空目标图，仅试算结构和位置，禁止将新标识认领为历史实例。
+                 Repo.delete!(edge)
+
+                 assert {:ok, %{removed: [], current: [rebuilt]}} =
+                          Mentions.Persist.sync(selection, [], targets)
+
+                 refute rebuilt.id == edge.id
+                 assert rebuilt.positions == edge.positions
+                 assert rebuilt.target_user_id == edge.target_user_id
+                 assert rebuilt.source_binding_ref == edge.source_binding_ref
+                 assert rebuilt.snapshot_id == edge.snapshot_id
+                 assert rebuilt.comment_version == edge.comment_version
+                 assert rebuilt.comment_body_hash == edge.comment_body_hash
+               end
+
+               assert evidence.() == before
+               {:error, :dry_run}
+             end)
+
+    assert Repo.get_by!(Relation, source_article_id: article.id) == post_edge
+    assert Repo.get_by!(Relation, source_comment_id: comment.id) == comment_edge
+    assert evidence.() == before
+  end
+
   test "文章创建并发布后立即可反查，命令重放不重写，回滚撤销选版与边", ctx do
     command_id = Ecto.UUID.generate()
 
