@@ -76,6 +76,15 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
 
   @doc "在文章物理删除前冻结外部文档键并登记可靠删除。"
   def register_permanent_deletion(%Article{} = article, operation_ref) do
+    case GroupherServer.Search.legacy_intent(fn ->
+           register_deletion(article, operation_ref)
+         end) do
+      {:ok, :suppressed} -> {:ok, :suppressed}
+      result -> result
+    end
+  end
+
+  defp register_deletion(article, operation_ref) do
     alias CMS.SearchArtiments.Model.{DocumentKey, DeletionDelivery}
     alias CMS.Interactions.Model.ConsumerProgress
     provider = Atom.to_string(SearchArtiments.platform())
@@ -334,7 +343,14 @@ defmodule GroupherServer.CMS.SearchArtiments.Indexer do
     end)
   end
 
-  defp enqueue(action, thread, ref), do: SearchArtiments.queue().enqueue({action, thread, ref})
+  defp enqueue(action, thread, ref) do
+    case GroupherServer.Search.legacy_intent(fn ->
+           SearchArtiments.queue().enqueue({action, thread, ref})
+         end) do
+      {:ok, :suppressed} -> {:ok, :pass}
+      result -> result
+    end
+  end
 
   defp enqueue({__MODULE__, :upsert_article, [thread, article_id]}) do
     enqueue(:upsert_article, thread, article_id)

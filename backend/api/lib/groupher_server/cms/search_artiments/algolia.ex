@@ -262,6 +262,12 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
   end
 
   defp admin_request(method, path, body, opts) do
+    with {:ok, :pass} <- GroupherServer.Search.legacy_delivery() do
+      submit_admin_request(method, path, body, opts)
+    end
+  end
+
+  defp submit_admin_request(method, path, body, opts) do
     result =
       case request(method, path, body, :admin_api_key, false) do
         {:ok, response} when is_map(response) ->

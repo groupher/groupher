@@ -14,7 +14,8 @@ defmodule GroupherServer.Search.Rebuild do
   def run(batch_size \\ 100) when batch_size in 1..100 do
     Repo.transact(
       fn ->
-        with {:ok, state} <- begin_rebuild(),
+        with {:ok, _} <- Search.IndexOwnership.admit_projection(),
+             {:ok, state} <- begin_rebuild(),
              active = from(d in Document, where: d.state == :active),
              {_, _} <- Repo.delete_all(active),
              {:ok, count} <- scopes(0, batch_size, 0),

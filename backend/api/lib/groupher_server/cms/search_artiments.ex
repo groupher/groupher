@@ -27,22 +27,32 @@ defmodule GroupherServer.CMS.SearchArtiments do
   @doc "Upserts canonical Article or Comment search projections through the configured adapter."
   @spec upsert([Artiment.t()], keyword()) :: T.done()
   def upsert(artiments, opts \\ []) when is_list(artiments) do
-    platform().upsert(artiments, opts)
+    with {:ok, :pass} <- GroupherServer.Search.legacy_delivery() do
+      platform().upsert(artiments, opts)
+    end
   end
 
   @doc "Deletes search objects by their stable platform references."
   @spec delete([String.t()]) :: T.done()
-  def delete(refs) when is_list(refs), do: platform().delete(refs)
+  def delete(refs) when is_list(refs) do
+    with {:ok, :pass} <- GroupherServer.Search.legacy_delivery() do
+      platform().delete(refs)
+    end
+  end
 
   @doc "Partially updates ranking metrics for existing search objects without creating them."
   @spec update_metrics([{String.t(), map()}]) :: T.done()
-  def update_metrics(updates) when is_list(updates), do: platform().update_metrics(updates)
+  def update_metrics(updates) when is_list(updates) do
+    with {:ok, :pass} <- GroupherServer.Search.legacy_delivery() do
+      platform().update_metrics(updates)
+    end
+  end
 
   @doc "执行外部指标刷新并等待支持异步任务的提供方确认。"
   def update_metrics_confirmed(updates) do
     case platform() do
       __MODULE__.Algolia -> __MODULE__.Algolia.update_metrics(updates, wait_for_task: true)
-      adapter -> adapter.update_metrics(updates)
+      _adapter -> update_metrics(updates)
     end
   end
 
@@ -50,7 +60,7 @@ defmodule GroupherServer.CMS.SearchArtiments do
   def delete_confirmed(refs) do
     case platform() do
       __MODULE__.Algolia -> __MODULE__.Algolia.delete(refs, wait_for_task: true)
-      adapter -> adapter.delete(refs)
+      _adapter -> delete(refs)
     end
   end
 

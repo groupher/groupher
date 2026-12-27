@@ -5,7 +5,7 @@ defmodule GroupherServer.Search do
       产品入口 -> Search.prepare_pagination -> Pagi -> 领域查询或索引候选
   """
 
-  alias __MODULE__.{Direct, Documents, Execution, Match, Pagination, Query, Registry}
+  alias __MODULE__.{Direct, Documents, Execution, IndexOwnership, Match, Pagination, Query, Registry}
 
   @doc "在领域已授权、已选列的查询上执行直接检索。"
   defdelegate direct(base, branch, ctx, paging, spec), to: Direct, as: :run
@@ -24,6 +24,12 @@ defmodule GroupherServer.Search do
 
   @doc "按资源和持久化字段名核对直接匹配资格，只有显式永久下线可终止旧条件。"
   defdelegate match_field_status(resource, field), to: Match, as: :field_status
+
+  @doc "持有索引写权共享锁时登记旧工作，冻结期跳过登记。"
+  defdelegate legacy_intent(register), to: IndexOwnership
+
+  @doc "仅初始旧索引可执行没有独立请求凭据的交付。"
+  defdelegate legacy_delivery(), to: IndexOwnership
 
   @doc "写入已核对来源的索引文档，供内部投影使用。"
   defdelegate persist_documents(inputs), to: Documents, as: :persist

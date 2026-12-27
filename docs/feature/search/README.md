@@ -72,6 +72,10 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 [旧写入探针](../../../backend/api/test/groupher_server/search/legacy_cutover_test.exs)使用隔离平台记录实际旧 Outbox 写入。待处理工作阻止交接，排空并封闭平台后拒绝迟到的旧写入，随后由正式搜索监听器在隔离环境交付新文档。周期对账可重新登记已确认的统计交付，外部结果未决时拒绝封闭。隔离用例通过真实 Algolia 任务轮询路径和本地 Tesla 替身验证已受理但未发布的请求，旧侧进度与文档修订保持未确认。另用 51 篇 Post 复验社区模块停流后 50 加 1 的分页恢复和原事件重放。正式切换仍需冻结生产者、确认旧工作及外部结果、验证无旧任务再生，并完成 B4。
 
+[索引写权](../../../backend/api/lib/groupher_server/search/index_ownership.ex)使用 `search.writer_state` 和 `search.external_attempts`。初始 `legacy` 明确登记旧入口。显式绑定供应商、账户、环境、索引与代次后，无原请求凭据的旧平台写入被拒绝。请求保留操作号、子操作号、动作及摘要，任务号按供应商、账户、远端索引唯一。发送前独立提交 `unknown`，没有受理或完成凭据时不可重发或换代确认。
+
+冻结按写权、索引状态顺序加锁，阻断旧意图与周期再生。原代已登记工作可继续确认。接管要求 `:search` 已装配，并逐项核对旧任务、外部请求、未派发来源和未完成监听工作。暂停时投影、重建与查询版本读取均拒绝。见[隔离写权用例](../../../backend/api/test/groupher_server/search/index_ownership_test.exs)。真实供应商和正式切换仍待联合验收。
+
 显式注册 [Search.ArticleIndex](../../../backend/api/lib/groupher_server/search/article_index.ex) 可在隔离入口使用 [PG 文章召回](../../../backend/api/lib/groupher_server/search/pg_articles.ex)。候选仅提供完整键与公开选版，按相关性降序和稳定键升序续取。CMS 确认在公开范围内批量回读当次点赞和评论数。缺少统计来源或维修中拒绝交付，不能把缺证当零。全文排序不受计数变化影响，热门列表维持领域 SQL。
 
 [Post 探针](../../../backend/api/test/groupher_server/search/stale_index_test.exs)复用真实发布、评论、点赞及统计发布，核对分页、建议、旧选版、撤权和统计缺证。此候选保留现役刷新及生产注册表。真实来源写入权、旧工作排空、周期对账和 B4 固定负载仍待联合验收。

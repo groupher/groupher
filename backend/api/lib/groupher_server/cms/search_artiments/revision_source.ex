@@ -6,8 +6,8 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionSource do
   """
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo}
-  alias GroupherServer.Activity.Model.DocLog
+  alias GroupherServer.{Activity, CMS, Repo}
+  alias Activity.Model.DocLog
 
   alias CMS.Model.{
     ArticleEvent,
