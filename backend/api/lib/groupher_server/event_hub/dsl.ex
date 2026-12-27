@@ -152,7 +152,17 @@ defmodule GroupherServer.EventHub.DSL do
     listener = listener!(module, listens, options)
     contract = %{module: module, events: events, listener: listener, test_only: test_only}
 
+    validators =
+      for %{type: type, persistence: %{validator: validator}} <- events do
+        quote do
+          def __event_hub_validate__(unquote(type), payload), do: unquote(validator)(payload)
+        end
+      end
+
     quote do
+      @doc false
+      unquote_splicing(validators)
+      def __event_hub_validate__(_, _), do: false
       unquote(if listener, do: quote(do: @behaviour(GroupherServer.EventHub.Listener)))
       @doc "返回当前构建的声明。"
       def __event_hub__, do: unquote(Macro.escape(contract))
