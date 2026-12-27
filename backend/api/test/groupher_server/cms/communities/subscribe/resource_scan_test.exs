@@ -63,7 +63,7 @@ defmodule GroupherServer.Test.Subs.ResourceScanTest do
     assert Enum.all?(items, &(&1.dispatch_status == :pending))
     assert Enum.sort(Enum.map(items, &Jason.decode!(&1.payload["key"]))) == Enum.sort(keys)
 
-    for item <- Enum.reverse(items) do
+    for item <- Enum.sort_by(items, &Jason.decode!(&1.payload["key"]), :desc) do
       assert {:ok, _} = run(registry, claim(registry, item))
       assert work(item).status == :completed
     end

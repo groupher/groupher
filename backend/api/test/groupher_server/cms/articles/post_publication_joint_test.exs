@@ -1450,6 +1450,24 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert %{status: :unavailable} = Map.fetch!(proofs, fact.occurrence_ref)
   end
 
+  test "恢复后迁出原绑定，生命周期版本相同也终结原扫描", f do
+    {fact, root} = scan_source(f)
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    recovered = restore_with_scan(f, item, root)
+    assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+    lifecycle = Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: fact.target_ref)
+    assert lifecycle.version == recovered.payload.lifecycle_version
+
+    assert {:ok, proofs} = CMS.Articles.PostPublications.verify([fact.occurrence_ref])
+    assert proofs[fact.occurrence_ref].status == :terminated
+
+    assert {:ok, _} = EventHub.handoff(PostRecovery.registry!(), recovered.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = run_recovery(recovered)
+    assert matches(fact) == []
+    refute Repo.get_by(Event, type: "isolated_post_recovered", causation_id: recovered.id)
+  end
+
   test "末页完成后按恢复回执新扫描，旧恢复迟到不展开，隐藏期间新订阅不补收", f do
     registry = PostPublicationJoint.registry!()
     for _ <- 1..8, do: choose_reader(f)
@@ -2159,6 +2177,13 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   defp clear_scan_events(fact, root) do
     Repo.delete_all(from(m in Match, where: m.occurrence_ref == ^fact.occurrence_ref))
 
+    # 双连接迁移另有操作身份，只清理这个原绑定产生的撤权意图。
+    close =
+      from(i in BindingInstance,
+        where: i.id == ^fact.scope_ref and not is_nil(i.close_operation_ref),
+        select: i.close_operation_ref
+      )
+
     events =
       from(e in Event,
         where: e.operation_ref == ^root.operation_ref,
@@ -2168,7 +2193,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
             "subs_match_created",
             "subs_post_scan_page",
             "post_direct_requested"
-          ]
+          ],
+        or_where:
+          e.type == "subs_match_recheck_scope" and e.operation_ref in subquery(close)
       )
 
     Repo.delete_all(
