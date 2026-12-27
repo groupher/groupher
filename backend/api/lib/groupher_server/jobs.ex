@@ -119,6 +119,24 @@ defmodule GroupherServer.Jobs do
   defdelegate public_cache_purge_job(arg1), to: GroupherServer.Jobs.Workflow
 
   @doc """
+  使用原领域 Worker 登记必须可发现的唤醒。
+
+  ## Examples
+
+      Jobs.require_directed_delivery(Jobs.CMSOutboxAsset, event_id)
+  """
+  defdelegate require_directed_delivery(worker, event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  核对原队列中尚可执行的任务。
+
+  ## Examples
+
+      Jobs.directed_registered?(Jobs.CMSArtimentReview, event_id)
+  """
+  defdelegate directed_registered?(worker, event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   登记同一 Press 失效意图的不可跳过唤醒。
 
   ## Examples

@@ -45,6 +45,10 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Asset do
     end
   end
 
+  defp delete_provider_object(%{data: %{"directed" => "v1"}} = event) do
+    normalize_delete_result(CMS.Assets.Deletion.deliver_directed(event))
+  end
+
   defp delete_provider_object(event) do
     with {:ok, target} <- CMS.Assets.Deletion.provider_delete_target(event) do
       normalize_delete_result(Effects.deliver_provider_delete(target))
