@@ -1,0 +1,337 @@
+defmodule GroupherServer.Test.Subs.TopicCommandsTest do
+  @moduledoc "真实本人命令、原表约束与边界验证。"
+  use GroupherServer.TestMate, async: false
+
+  alias GroupherServer.{CMS, EventHub, Performance, Subs}
+  alias CMS.Model.CommandReceipt
+  alias Performance.SqlCapture
+  alias Subs.Model.{Condition, Match, RuleDomain, Subscription}
+
+  setup do
+    for key <- [:subs_community_commands, :isolated_topic_commands, :post_publication_joint] do
+      old = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, true)
+
+      on_exit(fn ->
+        case old do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+    end
+
+    {:ok, owner} = db_insert(:user)
+    {:ok, actor} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+    %{site: site, actor: actor, owner: owner}
+  end
+
+  test "话题条件同容器独立修订，撤销末项结束关系，重放只返回当前选择", f do
+    request = topic_request(f.site, "a")
+    command = Ecto.UUID.generate()
+
+    {{:ok, %{current: [first], receipt: receipt}}, capture} =
+      SqlCapture.capture(f.site.ref, "S4 本人话题", fn ->
+        Subs.update_topic(f.site, f.actor, command, request)
+      end)
+
+    counts = SqlCapture.counts(capture.queries)
+    IO.inspect({counts["sql-count"], counts["query-us"]}, label: "S4 本人命令")
+    assert first.revision == 1
+    assert first.condition_id == receipt["condition_id"]
+
+    assert {:ok, %{current: [^first], receipt: ^receipt}} =
+             Subs.update_topic(f.site, f.actor, command, request)
+
+    assert {:error, _} = Subs.update_topic(f.site, f.actor, command, topic_request(f.site, "b"))
+    assert {:error, _} = change(f, topic_request(f.site, "b"))
+    assert {:error, _} = change(f, topic_request(f.site, "a", first))
+    assert {:ok, %{current: [a, b]}} = change(f, topic_request(f.site, "b", first))
+    assert a.subscription_id == b.subscription_id
+    assert a.condition_id != b.condition_id
+    assert a.revision == 2 and b.revision == 2
+
+    assert {:ok, %{current: [^a, ^b], receipt: ^receipt}} =
+             Subs.update_topic(f.site, f.actor, command, request)
+
+    assert {:ok, nil} = Subs.current_community(f.site, f.actor)
+    assert {:ok, 0} = Subs.Query.count(f.site.ref)
+    assert {:ok, subscribers} = Subs.community_subscribers(f.site.ref)
+    assert Repo.all(subscribers) == []
+    assert {:ok, refs} = Subs.community_memberships([f.site.ref], f.actor.id)
+    assert refs == MapSet.new()
+    assert {:ok, %{current: [paused, active]}} = change(f, action(:pause, a))
+    assert paused.paused and not active.paused
+    assert {:ok, %{current: [resumed, _]}} = change(f, action(:resume, paused))
+    assert resumed.active_period == 2
+    assert {:ok, %{current: [remaining]}} = change(f, action(:cancel, resumed))
+    assert remaining.condition_id == b.condition_id
+    assert {:ok, %{current: []}} = change(f, action(:cancel, remaining))
+    assert Repo.get!(Subscription, first.subscription_id).cancelled_at_boundary
+    assert {:ok, %{current: [latest]}} = change(f, request)
+    assert latest.subscription_id != first.subscription_id
+    assert latest.condition_id != first.condition_id
+    assert {:error, _} = change(f, action(:resume, first))
+    assert Repo.get!(RuleDomain, f.site.ref).boundary == 7
+  end
+
+  test "单社区 AND、本人身份、暂停名额和上限均在真实命令中生效", f do
+    request = topic_request(f.site, "x")
+
+    assert {:error, _} =
+             change(f, %{request | query: %{request.query | "communities" => ["fake"]}})
+
+    assert {:error, _} = change(f, Map.put(request, :recipient, f.actor.id))
+    assert {:error, _} = change(f, %{request | query: %{"version" => 1, "sources" => []}})
+    assert {:ok, %{current: [first]}} = change(f, request)
+    assert {:ok, %{current: [paused]}} = change(f, action(:pause, first))
+
+    last =
+      Enum.reduce(2..20, paused, fn index, previous ->
+        assert {:ok, %{current: rows}} =
+                 change(f, topic_request(f.site, "tag-#{index}", previous))
+
+        List.last(rows)
+      end)
+
+    assert {:error, _} = change(f, topic_request(f.site, "overflow", last))
+    assert {:ok, rows} = Subs.current_topics(f.site, f.actor)
+    assert length(rows) == 20 and hd(rows).paused
+    assert {:ok, %{current: remaining}} = change(f, action(:cancel, hd(rows)))
+    assert {:ok, %{current: rows}} = change(f, topic_request(f.site, "overflow", hd(remaining)))
+    assert length(rows) == 20
+
+    assert Repo.aggregate(
+             from(c in Condition, where: c.subscription_id == ^last.subscription_id),
+             :count
+           ) == 21
+
+    assert Repo.aggregate(
+             from(r in CommandReceipt,
+               where:
+                 r.command == "subs.topic_update" and
+                   r.resource_id == ^to_string(f.site.id)
+             ),
+             :count
+           ) == 23
+  end
+
+  test "隔离开关关闭时拒绝命令和读取", f do
+    Application.put_env(:groupher_server, :isolated_topic_commands, false)
+    assert {:error, :subs_disabled} = change(f, topic_request(f.site, "tag"))
+    assert {:error, :subs_disabled} = Subs.current_topics(f.site, f.actor)
+  end
+
+  test "同一真实首发两个条件各认领一次，目标不同独立，撤销后旧任务不重放", f do
+    Application.put_env(:groupher_server, :post_publication_joint, true)
+    assert {:ok, %{current: [one]}} = change(f, title(f.site, "prefix", "Topic"))
+    assert {:ok, %{current: [one, two]}} = change(f, title(f.site, "contains", "evidence", one))
+
+    for suffix <- ["one", "two"] do
+      command = Ecto.UUID.generate()
+      attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+      attrs = Map.put(attrs, :title, "Topic evidence #{suffix}")
+
+      assert {:ok, post} =
+               create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+
+      receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+      root =
+        Repo.get_by!(EventHub.Model.Event,
+          type: "post_first_visible",
+          operation_ref: receipt.operation_ref
+        )
+
+      registry = Subs.TopicEvents.registry!()
+
+      claim = fn ->
+        EventHub.transact(fn -> Subs.claim_topic_page_in_transaction(registry, root.id, 0) end)
+      end
+
+      {{:ok, %{claims: claims, next: nil} = page}, capture} =
+        SqlCapture.capture(post.id, "S4 首发话题", claim)
+
+      counts = SqlCapture.counts(capture.queries)
+      IO.inspect({counts["sql-count"], counts["query-us"]}, label: "S4 首发")
+      assert {:ok, ^page} = claim.()
+      assert map_size(claims) == 2
+      assert %Match{} = a = claims[one.condition_id]
+      assert %Match{} = b = claims[two.condition_id]
+      assert a.match_ref != b.match_ref
+      assert a.target_ref == post.id and b.target_ref == post.id
+      assert a.occurrence_ref == b.occurrence_ref and a.scope_ref == b.scope_ref
+      assert a.topic_snapshot_id == a.selection_ref
+      assert a.topic_revision == 1
+      assert a.condition_option_type == :post_topic
+      refute Map.has_key?(a.topic_evidence, "title")
+
+      assert Repo.aggregate(
+               from(e in EventHub.Model.Event,
+                 where: e.type == "subs_post_topic_matched" and e.causation_id == ^root.id
+               ),
+               :count
+             ) == 2
+
+      duplicate = %{a | match_ref: Ecto.UUID.generate(), occurrence_ref: Ecto.UUID.generate()}
+      attrs = Map.drop(Map.from_struct(duplicate), [:__meta__])
+      assert {0, _} = Repo.insert_all(Match, [attrs], on_conflict: :nothing)
+    end
+
+    assert Repo.aggregate(
+             from(m in Match, where: m.subscription_id == ^one.subscription_id),
+             :count
+           ) == 4
+
+    assert {:ok, %{current: [remaining]}} = change(f, action(:cancel, one))
+    assert remaining.condition_id == two.condition_id
+    assert {:ok, %{current: []}} = change(f, action(:cancel, remaining))
+    assert {:ok, %{current: [_]}} = change(f, title(f.site, "prefix", "Topic"))
+
+    for match <- Repo.all(from(m in Match, where: m.subscription_id == ^one.subscription_id)) do
+      assert {:ok, %{claims: %{}, next: nil}} =
+               EventHub.transact(fn ->
+                 Subs.claim_topic_page_in_transaction(
+                   Subs.TopicEvents.registry!(),
+                   match.source_event_id,
+                   0
+                 )
+               end)
+    end
+  end
+
+  test "可变标签缺完整覆盖时保持待查，作者本人不产生首次命中", f do
+    Application.put_env(:groupher_server, :post_publication_joint, true)
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               f.site,
+               :post,
+               mock_attrs(:community_tag),
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{current: [topic]}} = change(f, topic_request(f.site, tag.slug))
+
+    assert {:ok, %{current: [self]}} =
+             change(%{f | actor: f.owner}, title(f.site, "prefix", "Topic"))
+
+    command = Ecto.UUID.generate()
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+    attrs = Map.merge(attrs, %{title: "Topic with tag", community_tags: [tag.id]})
+    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
+    assert {:ok, %{claims: claims, next: nil}} =
+             EventHub.transact(fn ->
+               Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+             end)
+
+    assert claims == %{topic.condition_id => :pending, self.condition_id => :skip}
+    refute Repo.exists?(from(m in Match, where: m.source_event_id == ^root.id))
+
+    refute Repo.exists?(
+             from(e in EventHub.Model.Event,
+               where:
+                 e.causation_id == ^root.id and
+                   e.type == "subs_post_topic_matched"
+             )
+           )
+  end
+
+  test "同一首发按本人授权分组，作者和另一收件人不借用首项身份", f do
+    Application.put_env(:groupher_server, :post_publication_joint, true)
+    {:ok, other} = db_insert(:user)
+
+    [mine, first, second] =
+      for actor <- [f.owner, f.actor, other] do
+        assert {:ok, %{current: [condition]}} =
+                 change(%{f | actor: actor}, title(f.site, "prefix", "Topic"))
+
+        condition
+      end
+
+    command = Ecto.UUID.generate()
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+    attrs = Map.put(attrs, :title, "Topic with separate recipients")
+
+    assert {:ok, post} =
+             create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
+    {{:ok, %{claims: claims}}, capture} =
+      SqlCapture.capture(post.id, "S4 多收件人", fn ->
+        EventHub.transact(fn ->
+          Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+        end)
+      end)
+
+    assert claims[mine.condition_id] == :skip
+    assert claims[first.condition_id].recipient_id == f.actor.id
+    assert claims[second.condition_id].recipient_id == other.id
+    assert claims[first.condition_id].match_ref != claims[second.condition_id].match_ref
+    assert Enum.count(capture.queries, &(&1.verb == "SELECT" and &1.source == "articles")) >= 3
+
+    assert Repo.all(
+             from(m in Match,
+               where: m.source_event_id == ^root.id,
+               order_by: m.recipient_id,
+               select: m.recipient_id
+             )
+           ) == Enum.sort([f.actor.id, other.id])
+  end
+
+  defp title(site, op, value, previous \\ %{subscription_id: 0, revision: 0}) do
+    request = topic_request(site, value, previous)
+    filter = %{"field" => "title", "op" => op, "value" => value}
+
+    %{
+      request
+      | query: %{request.query | "sources" => [%{"resource" => "artiment", "filter" => filter}]}
+    }
+  end
+
+  defp change(f, request), do: Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), request)
+
+  defp topic_request(site, slug, previous \\ %{subscription_id: 0, revision: 0}) do
+    filter = %{"field" => "tag", "op" => "eq", "value" => slug}
+
+    query = %{
+      "version" => 1,
+      "communities" => [site.ref],
+      "sources" => [%{"resource" => "artiment", "filter" => filter}]
+    }
+
+    %{
+      action: :select,
+      subscription_id: previous.subscription_id,
+      revision: previous.revision,
+      condition_id: 0,
+      query: query
+    }
+  end
+
+  defp action(action, current) do
+    %{
+      action: action,
+      subscription_id: current.subscription_id,
+      revision: current.revision,
+      condition_id: current.condition_id,
+      query: nil
+    }
+  end
+end

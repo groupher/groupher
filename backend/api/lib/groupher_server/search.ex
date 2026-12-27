@@ -16,6 +16,9 @@ defmodule GroupherServer.Search do
   @doc "返回领域授权查询上的各个条件真值。"
   defdelegate project_conditions(query, conditions, fields, ctx), to: Direct
 
+  @doc "验证并规范化本人可用的单社区直接匹配条件。"
+  defdelegate validate_topic(input, community, recipient), to: Match
+
   @doc "按指定公开版本和可信订阅者上下文匹配同一资源。"
   defdelegate match(resource_ref, query, ctx), to: Match
 

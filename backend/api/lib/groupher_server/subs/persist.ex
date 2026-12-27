@@ -43,6 +43,108 @@ defmodule GroupherServer.Subs.Persist do
     change_choice(ref, user_id, resource, params)
   end
 
+  @doc "同一域锁下核验本人的话题关系、修订、限额与独立条件。"
+  def change_topic(ref, user_id, params) do
+    with true <- Subs.Config.topics_enabled?(),
+         {:ok, domain} <- lock_domain(ref),
+         {:ok, rows} <- Query.topics(ref, user_id),
+         {:ok, current} <- topic_current(rows, params),
+         boundary = domain.boundary + 1,
+         {:ok, identity} <- topic_selection(domain, user_id, rows, current, params, boundary),
+         {:ok, _} <- Repo.update(Ecto.Changeset.change(domain, boundary: boundary)) do
+      {:ok, Map.put(identity, :boundary, boundary)}
+    else
+      false -> {:error, :subs_disabled}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp topic_current([], %{action: :select, subscription_id: 0, revision: 0}), do: {:ok, nil}
+
+  defp topic_current(
+         [%{subscription_id: id, revision: rev} | _] = rows,
+         %{subscription_id: id, revision: rev, action: action, condition_id: condition}
+       ) do
+    case {action, Enum.find(rows, &(&1.condition_id == condition))} do
+      {:select, _} -> {:ok, hd(rows)}
+      {_, nil} -> {:error, :stale_subscription}
+      {_, current} -> {:ok, current}
+    end
+  end
+
+  defp topic_current(_, _), do: {:error, :stale_subscription}
+
+  defp topic_selection(%{post_enabled_from_boundary: nil}, _, _, _, %{action: action}, _)
+       when action in [:select, :resume] do
+    {:error, :post_disabled}
+  end
+
+  defp topic_selection(domain, user_id, rows, current, %{action: :select, query: query}, boundary) do
+    with true <- Subs.TopicRules.room?(rows, domain.community_ref, user_id),
+         {:ok, canonical} <- Subs.TopicRules.validate(query, domain.community_ref, user_id),
+         digest = :crypto.hash(:sha256, canonical),
+         false <- Enum.any?(rows, &(&1.topic_digest == digest)),
+         {:ok, subscription} <- topic_subscription(domain, user_id, current, boundary),
+         {:ok, condition} <-
+           Repo.insert(%Condition{
+             subscription_id: subscription.id,
+             community_ref: domain.community_ref,
+             option_type: :post_topic,
+             resource_scope_ref: 0,
+             started_at_boundary: boundary,
+             active_period: 1,
+             active_from_boundary: boundary,
+             topic_query: Jason.decode!(canonical),
+             topic_digest: digest,
+             topic_semantics: "post-direct:1"
+           }),
+         {:ok, _} <- insert_channel(condition, boundary) do
+      {:ok,
+       %{
+         subscription_id: subscription.id,
+         revision: subscription.revision,
+         condition_id: condition.id
+       }}
+    else
+      false -> {:error, :topic_limit}
+      true -> {:error, :duplicate_topic}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp topic_selection(_, _, rows, current, %{action: action}, boundary) do
+    parent_action = if action == :cancel and length(rows) > 1, do: :retain, else: action
+
+    with {:ok, attrs} <- interval(current, action, boundary),
+         {:ok, _} <- update_condition(current, attrs),
+         {:ok, _} <- update_channel(current, action),
+         {:ok, _} <- advance_subscription(current, parent_action, boundary) do
+      {:ok,
+       %{
+         subscription_id: current.subscription_id,
+         revision: current.revision + 1,
+         condition_id: current.condition_id
+       }}
+    end
+  end
+
+  defp topic_subscription(domain, user_id, nil, boundary) do
+    Repo.insert(%Subscription{
+      community_ref: domain.community_ref,
+      user_id: user_id,
+      resource_scope_ref: 0,
+      option_type: :post_topic,
+      revision: 1,
+      started_at_boundary: boundary
+    })
+  end
+
+  defp topic_subscription(_, _, current, boundary) do
+    with {:ok, _} <- advance_subscription(current, :retain, boundary) do
+      {:ok, %{id: current.subscription_id, revision: current.revision + 1}}
+    end
+  end
+
   defp change_choice(ref, user_id, resource, params) do
     with {:ok, domain} <- lock_domain(ref),
          {:ok, current} <- Query.current(ref, user_id, resource.scope, resource.option),
@@ -156,13 +258,7 @@ defmodule GroupherServer.Subs.Persist do
              active_period: 1,
              active_from_boundary: boundary
            }),
-         {:ok, _} <-
-           Repo.insert(%ConditionChannel{
-             condition_id: condition.id,
-             channel_type: :inbox,
-             generation: 1,
-             enabled_from_boundary: boundary
-           }) do
+         {:ok, _} <- insert_channel(condition, boundary) do
       {:ok, %{subscription_id: subscription.id, revision: subscription.revision}}
     end
   end
@@ -174,6 +270,15 @@ defmodule GroupherServer.Subs.Persist do
          {:ok, _} <- advance_subscription(current, action, boundary) do
       {:ok, %{subscription_id: current.subscription_id, revision: current.revision + 1}}
     end
+  end
+
+  defp insert_channel(condition, boundary) do
+    Repo.insert(%ConditionChannel{
+      condition_id: condition.id,
+      channel_type: :inbox,
+      generation: 1,
+      enabled_from_boundary: boundary
+    })
   end
 
   defp interval(%{condition_start: start}, :pause, _) when is_integer(start) do

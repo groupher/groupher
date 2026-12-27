@@ -12,7 +12,17 @@ defmodule GroupherServer.Subs.Model.Match do
   @primary_key {:match_ref, :binary_id, autogenerate: false}
 
   schema "matches" do
-    field(:authorization_type, Ecto.Enum, values: [:public_post, :public_post_resource])
+    field(:authorization_type, Ecto.Enum,
+      values: [:public_post, :public_post_resource, :public_post_topic]
+    )
+
+    field(:condition_option_type, Ecto.Enum,
+      values: [:post_publication, :post_comment, :post_solution, :post_topic]
+    )
+
+    field(:topic_snapshot_id, :binary_id)
+    field(:topic_revision, :integer)
+    field(:topic_evidence, :map)
     field(:community_ref, :string)
     field(:resource_scope_ref, :integer, default: 0)
     field(:recipient_id, :integer)

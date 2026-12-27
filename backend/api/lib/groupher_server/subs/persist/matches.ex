@@ -107,6 +107,7 @@ defmodule GroupherServer.Subs.Persist.Matches do
       |> Map.take(@origin_fields)
       |> Map.merge(%{
         source_event_id: source_id,
+        condition_option_type: :post_publication,
         authorization_type: :public_post,
         post_enabled_from_boundary: fact.post_enabled_from_boundary
       })
@@ -156,6 +157,7 @@ defmodule GroupherServer.Subs.Persist.Matches do
         )
         |> Map.merge(%{
           match_ref: Ecto.UUID.generate(),
+          condition_option_type: :post_publication,
           authorization_type: :public_post,
           post_enabled_from_boundary: current.module_start,
           subscription_revision: current.revision

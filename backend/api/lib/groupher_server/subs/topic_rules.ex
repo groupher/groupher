@@ -1,15 +1,17 @@
-defmodule GroupherServer.Test.Subs.TopicRules do
+defmodule GroupherServer.Subs.TopicRules do
   @moduledoc """
-  S4 隔离规则。只消费给定的权威匹配结果，不推断未提供的版本、授权或连续证明。
+  S4 隔离规则与直接条件验证。只消费给定的权威匹配结果，不推断未提供的版本、授权或连续证明。
 
       规范条件 -> 当前输入与连续后缀 -> 首次归属 -> 站内展示键
   """
 
-  alias GroupherServer.{CMS, Search}
-  alias Search.{Filter, Query}
+  alias GroupherServer.Search
 
   @rule_limit 20
   @batch_limit 32
+
+  def rule_limit, do: @rule_limit
+  def batch_limit, do: @batch_limit
 
   def room?(conditions, community, recipient) do
     count =
@@ -33,31 +35,7 @@ defmodule GroupherServer.Test.Subs.TopicRules do
     {:ok, %{items: page, next: next}}
   end
 
-  def validate(input, community, recipient)
-      when is_binary(community) and byte_size(community) > 0 and is_integer(recipient) and
-             recipient > 0 do
-    with {:ok, query} <- Query.decode(input),
-         %Query{
-           communities: [^community],
-           text: "",
-           sort: [],
-           sources: [%{"resource" => "artiment", "filter" => filter}]
-         } <- query,
-         true <- conjunction?(filter),
-         {:ok, _} <- Filter.bind(filter, CMS.direct_match_fields(), recipient),
-         {:ok, canonical} <- Query.encode(query) do
-      {:ok, canonical}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :unsupported_match_condition}
-    end
-  end
-
-  def validate(_, _, _), do: {:error, :invalid_match_context}
-
-  defp conjunction?(%{"and" => [_ | _] = children}), do: Enum.all?(children, &conjunction?/1)
-  defp conjunction?(%{"field" => _}), do: true
-  defp conjunction?(_), do: false
+  defdelegate validate(input, community, recipient), to: Search, as: :validate_topic
 
   def decide(%{authorization: :revoked}, _, _), do: {:ok, :terminated}
   def decide(%{field_status: :retired}, _, _), do: {:ok, :terminated}

@@ -1,10 +1,8 @@
-Code.require_file("../../../../support/topic_rules.exs", __DIR__)
-
 defmodule GroupherServer.Test.Subs.TopicRulesTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.Test
-  alias Test.Subs.TopicRules
+  alias GroupherServer.Subs
+  alias Subs.TopicRules
 
   @rule %{
     community: "site",
