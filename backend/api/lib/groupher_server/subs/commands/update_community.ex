@@ -62,7 +62,7 @@ defmodule GroupherServer.Subs.Commands.UpdateCommunity do
       CMS.authorize_community_subscription_in_transaction(actor, candidate)
     end)
 
-    change(fn canonical, _operation_ref -> change(canonical, actor, params) end)
+    change(fn canonical, operation_ref -> change(canonical, actor, params, operation_ref) end)
     confirm(fn result -> {:ok, %Confirmation{data: result}} end)
 
     present(fn confirmation ->
@@ -72,9 +72,10 @@ defmodule GroupherServer.Subs.Commands.UpdateCommunity do
     end)
   end
 
-  defp change(site, actor, params) do
+  defp change(site, actor, params, operation_ref) do
     with {:ok, result} <- Subs.Persist.change(site.ref, actor.id, params),
-         {:ok, _} <- project_count(site, params.action) do
+         {:ok, _} <- project_count(site, params.action),
+         {:ok, _} <- Subs.MatchRechecks.choice_changed(params, operation_ref) do
       {:ok,
        %{
          "community_id" => site.id,

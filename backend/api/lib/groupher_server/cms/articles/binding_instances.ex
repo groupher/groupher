@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, Repo, Subs}
   alias CMS.Model.{ArticleBinding, BindingInstance, Community}
 
   @doc "为刚创建或迁入的物理行登记实例。相同操作只返回原活动实例。"
@@ -262,7 +262,8 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
     with {:ok, :verified} <- verify_active(instances),
          {:ok, :verified} <- verify_closure_operation(instances, operation_ref),
          {:ok, :closed} <- close(instances, operation_ref, reason),
-         {:ok, closed} <- current_instances(instances) do
+         {:ok, closed} <- current_instances(instances),
+         {:ok, _} <- Subs.recheck_closed_post_bindings_in_transaction(closed, operation_ref) do
       {:ok, {:closed, closed}}
     end
   end

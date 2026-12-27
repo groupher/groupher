@@ -49,6 +49,25 @@ defmodule GroupherServer.Messaging do
     as: :evidence_in_transaction
 
   @doc """
+  仅在隔离发布事务内投影已由来源核验的 Post 站内订阅事实。
+
+  ## Examples
+
+      Messaging.reconcile_isolated_post_subscription_in_transaction(verified_fact)
+  """
+  defdelegate reconcile_isolated_post_subscription_in_transaction(fact), to: NotificationStore
+
+  @doc """
+  隔离事务内仅撤销原 Match 对应的站内依据。
+
+  ## Examples
+
+      Messaging.withdraw_isolated_post_subscription_in_transaction(verified_fact, match_ref)
+  """
+  defdelegate withdraw_isolated_post_subscription_in_transaction(fact, match_ref),
+    to: NotificationStore
+
+  @doc """
   在原调用方事务内认领已核准的关注事实。调用方先按账户 ID 升序锁定双方，
   核实原关系、创建与删除证据，再传入原创建事件的稳定载荷。
 
