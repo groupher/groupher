@@ -211,11 +211,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   @doc "原命中、原来源和范围权限均在同一事务核验。"
-  def deliver(%Match{} = match) do
+  def deliver(%Match{authorization_type: :public_post_resource} = match) do
     with {:ok, state, fact, eligibility} <- verified(match) do
       CMS.reconcile_post_comment_subscription(fact, match, state, eligibility)
     end
   end
+
+  def deliver(%Match{}), do: {:error, :match_conflict}
 
   defp verified(match) do
     with {:ok, source} <-
@@ -227,7 +229,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   @doc "仅在本页事务中登记首次命中，重放复用同一条凭据。"
-  def publish(%Match{} = match) do
+  def publish(%Match{authorization_type: :public_post_resource} = match) do
     payload = %{match_ref: match.match_ref, source_ref: match.source_event_id}
     EventHub.persist(registry!(), :subs_post_resource_matched, 1, payload, match_meta(match))
   end

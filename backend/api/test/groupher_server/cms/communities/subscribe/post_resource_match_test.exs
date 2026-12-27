@@ -69,6 +69,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
 
       consume(source, Subs.ResourceEvents.registry!(), :isolated_subs_resource)
       match = Repo.get_by!(Match, source_event_id: source.id, recipient_id: f.author.id)
+      assert match.condition_option_type == :post_comment
       assert match.resource_occurrence == Integer.to_string(comment.id)
       assert match.occurrence_ref == source.causation_id
       event = Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)

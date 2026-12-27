@@ -35,6 +35,19 @@ defmodule GroupherServer.Subs do
     to: Subs.Commands.UpdateCommunity,
     as: :execute
 
+  @doc "本人隔离话题选择，按社区及条件修订写入。"
+  defdelegate update_topic(site, actor, command_id, request),
+    to: Subs.Commands.UpdateTopic,
+    as: :execute
+
+  @doc "仅隔离事务中按原首发证据认领一页可证明的话题。"
+  defdelegate claim_topic_page_in_transaction(registry, source_id, cursor),
+    to: Subs.TopicMatches,
+    as: :claim_page
+
+  @doc "在当前社区 Gate 下读取本人话题。"
+  defdelegate current_topics(site, actor), to: Subs.Query
+
   @doc "在当前 Gate 下读取本人选择。"
   defdelegate current_community(community, actor), to: Subs.Query, as: :current_for_actor
 
