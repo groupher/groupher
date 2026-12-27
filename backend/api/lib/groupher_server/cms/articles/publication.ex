@@ -83,12 +83,12 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, _edited_article} <- mark_edited_on_republish(locked_article, public, snapshot),
          {:ok, _linked_tickets} <-
            revalidate_linked_tickets(locked_article, snapshot, operation_ref),
-         {:ok, _mentions} <-
-           Mentions.capture_article_in_transaction(selected, snapshot, binding, operation_ref),
          {:ok, _stats} <- maybe_initialize_stats(locked_article, first_publish?),
          {:ok, lifecycle} <- transition_lifecycle(lifecycle),
          {:ok, _review} <-
            register_review(locked_article, snapshot, lifecycle, first_publish?, operation_ref),
+         {:ok, _mentions} <-
+           capture_mentions(selected, snapshot, binding, user, first_publish?, operation_ref),
          {:ok, _activity} <-
            record_publication_changes(
              locked_article,
@@ -384,6 +384,20 @@ defmodule GroupherServer.CMS.Articles.Publication do
 
   defp transition_lifecycle(%ArticleLifecycle{} = lifecycle) do
     Lifecycle.transition(lifecycle, :published)
+  end
+
+  defp capture_mentions(public, snapshot, binding, user, first_publish?, operation) do
+    if not first_publish? and CMS.Articles.EditMention.enabled?() do
+      Mentions.Workflow.capture_article_in_transaction(
+        public,
+        snapshot,
+        binding,
+        operation,
+        {:edit, user.id}
+      )
+    else
+      Mentions.capture_article_in_transaction(public, snapshot, binding, operation)
+    end
   end
 
   defp register_review(article, snapshot, lifecycle, first_publish?, operation_ref) do

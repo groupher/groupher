@@ -175,7 +175,63 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   defp comment_access(_, []), do: {:ok, MapSet.new(), %{}}
 
   defp comment_access(recipient, rows) do
-    CMS.comment_inbox_proofs(recipient, with_confirmed_reasons(rows))
+    {edits, comments} =
+      rows
+      |> with_confirmed_reasons()
+      |> Enum.split_with(&match?(%{occurrence: {"edit", _}}, &1))
+
+    with {:ok, {article_edits, comment_edits}} <- article_edit_rows(recipient, edits),
+         {:ok, comment_ids, comment_versions} <-
+           direct_comment_access(recipient, comments ++ comment_edits),
+         {:ok, {edit_ids, edit_versions, _}} <- article_edit_access(recipient, article_edits) do
+      {:ok, MapSet.union(comment_ids, edit_ids), Map.merge(comment_versions, edit_versions)}
+    end
+  end
+
+  defp direct_comment_access(_, []), do: {:ok, MapSet.new(), %{}}
+
+  defp direct_comment_access(recipient, rows), do: CMS.comment_inbox_proofs(recipient, rows)
+
+  defp article_edit_rows(_, []), do: {:ok, {[], []}}
+
+  defp article_edit_rows(recipient, rows) do
+    with {:ok, ids} <- CMS.article_edit_inbox_notice_ids(recipient, rows) do
+      {:ok, Enum.split_with(rows, &MapSet.member?(ids, &1.notice_id))}
+    end
+  end
+
+  defp article_edit_access(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
+
+  defp article_edit_access(recipient, rows) do
+    with {:ok, {visible, versions, locations}} <- CMS.article_edit_inbox_proofs(recipient, rows) do
+      initial = Map.new(rows, &{&1.notice_id, %{}})
+      {:ok, {visible, Map.merge(initial, versions), locations}}
+    end
+  end
+
+  @doc "区分文章编辑与评论编辑，并返回同一原资格许可的文章定位。"
+  def edit_location(recipient, id) do
+    with [row] <- facts(recipient, [id]) |> with_confirmed_reasons(),
+         {:ok, {edits, comments}} <- article_edit_rows(recipient, [row]),
+         {:ok, {visible, versions, locations}} <- article_edit_access(recipient, edits) do
+      case comments do
+        [_] ->
+          {:ok, :comment}
+
+        [] ->
+          with true <- MapSet.member?(visible, id),
+               {:ok, version} <- Map.fetch(versions, id),
+               authorize = scoped_authorizer(recipient),
+               {:ok, :current} <- authorize.(:versions, version),
+               {:ok, location} <- Map.fetch(locations, id) do
+            {:ok, location}
+          else
+            _ -> {:error, :unavailable}
+          end
+      end
+    else
+      _ -> {:error, :unavailable}
+    end
   end
 
   @doc "同一原 P1 授权器提供收件人锁内的已获准公开定位。"

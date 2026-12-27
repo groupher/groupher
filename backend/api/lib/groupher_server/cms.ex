@@ -26,6 +26,24 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.PostInboxAccess,
     as: :proofs
 
+  @doc "按原编辑 R 的持久事件确定文章编辑候选。"
+  defdelegate article_edit_inbox_notice_ids(recipient, rows),
+    to: __MODULE__.Articles.EditMention,
+    as: :inbox_notice_ids
+
+  @doc "在收件人锁内复核原编辑证据和所在范围。"
+  def article_edit_inbox_proofs(recipient, rows) do
+    if __MODULE__.Articles.EditMention.enabled?() do
+      __MODULE__.Articles.EditMention.proofs(
+        recipient,
+        rows,
+        __MODULE__.Articles.EditMention.registry!()
+      )
+    else
+      {:error, :unavailable}
+    end
+  end
+
   @doc "在收件人锁内核对原解答范围的社区版本。"
   defdelegate solution_inbox_scope_versions(candidates),
     to: __MODULE__.Comments.SolutionInboxAccess,

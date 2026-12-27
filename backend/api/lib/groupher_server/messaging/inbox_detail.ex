@@ -238,8 +238,22 @@ defmodule GroupherServer.Messaging.InboxDetail do
     end
   end
 
+  defp target(viewer, _, %{source: "edit", notice_id: id} = fact) do
+    case NotificationAccess.edit_location(viewer.id, id) do
+      {:ok, :comment} ->
+        CMS.inbox_target(viewer, fact)
+
+      {:ok, %{thread: thread, community: slug, inner_id: inner, title: title}} ->
+        url = CMS.front_desk_article_url(%{community_slug: slug, thread: thread, inner_id: inner})
+        {:ok, %{title: title, url: url}}
+
+      _ ->
+        unavailable()
+    end
+  end
+
   defp target(viewer, _, %{source: source} = fact)
-       when source in ["comment", "edit", "ticket", "interaction"] do
+       when source in ["comment", "ticket", "interaction"] do
     CMS.inbox_target(viewer, fact)
   end
 

@@ -101,6 +101,8 @@ GraphQL mailbox
 
 [Post 首发授权](../../../backend/api/lib/groupher_server/cms/articles/post_inbox_access.ex)核对原 P1、直接提及 R 与订阅 Match，列表、摘要、标读和定位使用同一证明。公开范围、原收件人或有效理由无法证明时拒绝披露。独立管理员首发继续按社区首发凭据读取。
 
+[普通文章编辑提及](../../../backend/api/lib/groupher_server/cms/articles/edit_mention.ex)按原 R、收件人与逻辑绑定识别文章编辑来源，独立于评论编辑。只有原发生与当前权限均核准时提供原资源定位。原已证提及撤回后，旧阅读引用与详情立即失效。
+
 [解答发生](../../../backend/api/lib/groupher_server/cms/comments/resource_solution.ex)沿用原 Activity、命令 Receipt 和逻辑绑定，使用独立的站内订阅理由。读取在收件人锁内核对原 Match 和社区版本及 Post 当前公开 Gate，直接渠道与站外投递不参与。退订后仅当前公开的已确认阅读历史仍可见，范围终结立即拒绝访问。
 
 [Post 联合归因](../../../backend/api/lib/groupher_server/messaging/post_inbox.ex)只在测试构建、隔离发布开关及来源事务中使用。调用方先核验当前权限、原 P1、完整提及实例和 Match，传入同一收件人的全部依据。未知返回 `:direct_evidence_pending`，由原工作保留并有界退避。已证直接提及和订阅共用一行，终止提及后按有效订阅回落。[夹具回归](../../../backend/api/test/groupher_server/messaging/post_inbox_test.exs)使用实际消息写入和阅读确认，渠道、来源与授权由夹具提供。正式读取权限仍待验收。

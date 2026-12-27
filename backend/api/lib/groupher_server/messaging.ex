@@ -27,6 +27,17 @@ defmodule GroupherServer.Messaging do
     as: :deliver_in_transaction
 
   @doc """
+  在原来源回读事务中同步一次已核实的文章编辑站内依据。
+
+  ## Examples
+
+      Messaging.reconcile_article_edit_mention_in_transaction(verified_edit_fact)
+  """
+  defdelegate reconcile_article_edit_mention_in_transaction(fact),
+    to: Messaging.EditInbox,
+    as: :reconcile_in_transaction
+
+  @doc """
   按 CMS 已核实的原评论、回复或编辑发生更新展示。
 
   ## Examples

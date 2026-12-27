@@ -77,3 +77,9 @@ Mentions.mentions_graph(community_slug, {:article, article_id}) 与评论焦点�
 ### 当前选版重建演练
 
 [独立演练](../../../backend/api/test/groupher_server/cms/mentions_real_test.exs)在隔离库通过真实命令创建文章及评论。停写复核须锁定原逻辑实例，读取 ArticlePublic 指向的 Snapshot 和完整正文。评论通过 `Comments.Persist.preload_full_body` 强制回读，按版本、正文 hash 与原绑定核验。拒绝错误快照、旧版本和错实例。通过 Projection 和 Query 确认规范目标后，只调用 Persist 试算关系。已有关系保留连续实例。空目标图按当前正文生成新实例，只核对结构、位置和选版，禁止继承旧收件凭据。演练事务回退，核对原边、凭据及 Outbox、EventHub、Oban 计数。生产启用仍需逐来源核验实际权限、原消费退出及停写水位。
+
+## 普通文章编辑提及
+
+隔离装配的 [EditMention](../../../backend/api/lib/groupher_server/cms/articles/edit_mention.ex)覆盖 Post、Blog、Changelog 的公开编辑，原发生引用取编辑命令的操作 UUID。一次编辑只认领新关系实例，持续关系沿用原发生，审计缺证的历史关系保持原状。首发仍按原 P1 归因。Ticket 仅捕获引用关系，Doc 的共享正文与多文档发布批次仍按原入口处理。
+
+可见编辑在选版事务冻结原收件人偏好并登记定向工作。审核阻断期间先持久化待公开证据，解除时按原实例与当前选版核验并冻结资格。消费者沿用原编辑者、选版和收件人证据，检查当前 Gate、连续绑定、选版及原实例。读取独立批量核验，只有已获准的事实返回普通文章定位。移除引用或关闭原逻辑绑定时登记一次撤回，保留终局证据。旧渠道关闭取消新增资格。已确认历史继续按现时授权读取，保留原阅读事实。
