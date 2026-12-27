@@ -5,30 +5,102 @@ defmodule GroupherServer.EventHub.Registry do
       静态装配 -> 类型与监听键索引 -> 查询
   """
 
-  @modules []
-  @execution []
-  @unused []
-  @derived []
-  @test_build Application.compile_env(:groupher_server, :env) == :test
+  @scopes %{
+    interaction: %{
+      modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
+      execution: [interaction_dispatch: :interaction],
+      unused: [],
+      derived: []
+    }
+  }
 
-  @doc "启动时仅检查静态装配。"
-  def current! do
+  @modules Enum.flat_map(@scopes, fn {_, scope} -> scope.modules end)
+  @test_build Application.compile_env(:groupher_server, :env) == :test
+  @release_build Application.compile_env(:groupher_server, :env) == :prod
+  @snapshot {__MODULE__, :registry}
+
+  @doc "启动时固定正式装配，禁止运行中由领域模块各自重建。"
+  def install! do
+    registry = build!()
+    :persistent_term.put(@snapshot, registry)
+    registry
+  end
+
+  @doc "只读取启动快照，离线检查命令须先执行静态装配。"
+  def current!, do: :persistent_term.get(@snapshot)
+
+  @doc "只返回当前构建已启用的完整装配，并区分已关闭与错误范围。"
+  def live(scope) do
+    registry = :persistent_term.get(@snapshot, nil)
+
+    cond do
+      not Map.has_key?(@scopes, scope) -> {:error, :unknown_event_hub_scope}
+      is_nil(registry) -> {:error, :event_hub_not_started}
+      scope not in registry.scopes -> {:error, :event_hub_disabled}
+      true -> {:ok, registry}
+    end
+  end
+
+  @doc false
+  def validate(%{module: module, type: type}, payload) when module in @modules do
+    validate_declared(module, type, payload)
+  end
+
+  if @test_build do
+    def validate(%{module: module, persistence: policy}, payload) do
+      apply(module, policy.validator, [payload])
+    end
+  else
+    def validate(_, _), do: false
+  end
+
+  for module <- @modules do
+    defp validate_declared(unquote(module), type, payload) do
+      unquote(module).__event_hub_validate__(type, payload)
+    end
+  end
+
+  if @release_build do
+    defp check_release!(scopes) do
+      check!(scopes == [], "production EventHub activation forbidden")
+    end
+  else
+    defp check_release!(_), do: {:ok, :valid}
+  end
+
+  defp build! do
+    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+    check!(is_list(scopes) and Enum.uniq(scopes) == scopes, "invalid live scopes")
+    check!(scopes -- Map.keys(@scopes) == [], "unknown live scope")
+    check_release!(scopes)
+
     check!(
       Enum.all?(@modules, &(not &1.__event_hub__().test_only)),
       "test-only default declaration"
     )
 
     version = Application.spec(:groupher_server, :vsn)
+    modules = [__MODULE__ | @modules]
+    hashes = Enum.map(modules, & &1.module_info(:md5))
+    fingerprint = :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes}))
 
-    fingerprint =
-      [__MODULE__ | @modules]
-      |> Enum.map(& &1.module_info(:md5))
-      |> then(&:crypto.hash(:sha256, &1))
-      |> Base.encode16(case: :lower)
+    identity = %{
+      instance: to_string(node()),
+      build: "#{version}-#{Base.encode16(fingerprint, case: :lower)}"
+    }
 
-    build = "#{version}-#{fingerprint}"
-    identity = %{instance: to_string(node()), build: build}
-    assemble!(@modules, @execution, @unused, @derived, identity)
+    full = assemble_scopes!(Map.keys(@scopes), identity)
+    active = if scopes == Map.keys(@scopes), do: full, else: assemble_scopes!(scopes, identity)
+    Map.put(active, :scopes, scopes)
+  end
+
+  defp assemble_scopes!(scopes, identity) do
+    selected = Enum.map(scopes, &Map.fetch!(@scopes, &1))
+    modules = Enum.flat_map(selected, & &1.modules)
+    execution = Enum.flat_map(selected, & &1.execution)
+    unused = Enum.flat_map(selected, & &1.unused)
+    derived = Enum.flat_map(selected, & &1.derived)
+    assemble!(modules, execution, unused, derived, identity)
   end
 
   @doc "检查命令和 CI 独立核对应用模块清单。"
@@ -51,10 +123,17 @@ defmodule GroupherServer.EventHub.Registry do
     {:ok, :checked}
   end
 
-  @doc "显式装配隔离声明；不会加入应用默认路由。"
-  def assemble_isolated!(modules, execution, unused, identity) do
-    check!(Enum.all?(modules, & &1.__event_hub__().test_only), "non-test declaration")
-    assemble!(modules, execution, unused, [], identity)
+  if @test_build do
+    @doc "显式装配隔离声明；不会加入应用默认路由。"
+    def assemble_isolated!(modules, execution, unused, identity) do
+      check!(Enum.all?(modules, & &1.__event_hub__().test_only), "non-test declaration")
+      assemble!(modules, execution, unused, [], identity)
+    end
+  else
+    @doc "非测试构建拒绝独立装配。"
+    def assemble_isolated!(_, _, _, _) do
+      raise ArgumentError, "test-only assembly requires a test build"
+    end
   end
 
   @doc "核对装配、执行责任及已知派生关系。"

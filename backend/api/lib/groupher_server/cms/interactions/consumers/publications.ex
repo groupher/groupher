@@ -55,6 +55,15 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
     end
   end
 
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc "仅处理指定文章本次搜索交付，不领取或恢复其他目标。"
+    def run_search_target(target_ref) when is_binary(target_ref) do
+      with {:ok, claims} <- InteractionProgress.claim_search_target(target_ref) do
+        {:ok, deliver(:search, claims)}
+      end
+    end
+  end
+
   defp deliver(:cache, claims) do
     claims
     |> Enum.group_by(&{&1.target_type, &1.target_ref})

@@ -21,6 +21,7 @@ defmodule Mix.Tasks.EventHub.Check do
     Mix.Task.run("loadpaths")
     Application.load(:groupher_server)
     EventHub.check_declarations!()
+    EventHub.install_registry!()
 
     filters =
       OptionParser.parse!(args,
