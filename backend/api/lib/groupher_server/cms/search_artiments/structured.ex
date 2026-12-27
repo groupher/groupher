@@ -58,8 +58,23 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   @article @common ++ [:title, :tag, :upvotes]
   @comment @common ++ [:inserted_at]
 
+  # 仅显式登记的永久下线记录可终止既有条件。缺少记录时保留未知状态。
+  @direct_status %{
+    type: :available,
+    thread: :available,
+    state: :available,
+    title: :available,
+    tag: :available,
+    upvotes: :not_admitted,
+    inserted_at: :not_admitted
+  }
+  @direct_keys for {field, :available} <- @direct_status, do: field
+
+  @doc "Post 直接匹配字段的权威状态，包含尚未准入的已知字段。"
+  def direct_match_statuses, do: @direct_status
+
   @doc "只开放已可同键复核的权威 Post 条件。"
-  def direct_match_fields, do: Map.take(@fields, @common ++ [:title, :tag])
+  def direct_match_fields, do: Map.take(@fields, @direct_keys)
 
   @doc "结构检索独立于索引接管。"
   def specification, do: @specification

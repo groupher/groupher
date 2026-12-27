@@ -423,18 +423,6 @@ defmodule GroupherServer.CMS.Mentions.Query do
     end
   end
 
-  def publication_receipt?(occurrence_ref, scope_ref, recipient_id) do
-    query =
-      from(r in Receipt,
-        where:
-          r.occurrence_type == :publication and r.occurrence_ref == ^occurrence_ref and
-            r.scope_type == :binding and r.scope_ref == ^scope_ref and
-            r.recipient_id == ^recipient_id
-      )
-
-    {:ok, Repo.exists?(query)}
-  end
-
   def receipts([]), do: {:ok, []}
 
   def receipts(ids) do
