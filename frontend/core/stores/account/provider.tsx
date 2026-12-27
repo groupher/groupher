@@ -18,6 +18,7 @@ import EVENT from '~/const/event'
 import useEvent from '~/hooks/useEvent'
 import { localDraftRepository } from '~/lib/localDraftHistory'
 import { Q } from '~/query'
+import { clearInboxOperations } from '~/query/inboxOperation'
 import { viewerQueryKeys } from '~/query/key'
 import { clearArticleUpvoteReceipts } from '~/query/mutation/articleReceipt'
 import { clearPendingCommentRows } from '~/query/mutation/comment/cache'
@@ -89,6 +90,7 @@ export default function Provider({ children, initData }: TProps) {
   }, [query.refetch])
 
   const clearSession = useCallback(() => {
+    clearInboxOperations(accountScope)
     clearArticleUpvoteReceipts(accountScope)
     clearCommentFeedReceipts(accountScope)
     clearCommentReactionReceipts(accountScope)
@@ -126,6 +128,7 @@ export default function Provider({ children, initData }: TProps) {
       clearPendingCommentRows(queryClient)
       if (previous) {
         void resetTicketSession(queryClient)
+        clearInboxOperations(previous)
         clearArticleUpvoteReceipts(previous)
         clearCommentFeedReceipts(previous)
         clearCommentReactionReceipts(previous)

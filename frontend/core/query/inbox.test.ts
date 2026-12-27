@@ -77,6 +77,16 @@ describe('Viewer inbox', () => {
     }
   })
 
+  it('rejects an incomplete scan without a continuation instead of treating it as empty', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    vi.mocked(browserGraphQLRequest).mockResolvedValueOnce({
+      pagedMentions: { entries: [], pending: true, continuation: null },
+    })
+    await expect(client.fetchInfiniteQuery(inboxPage('viewer-a', 'MENTION', 20))).rejects.toThrow(
+      'Inbox unavailable',
+    )
+  })
+
   it('does not substitute an empty inbox for a missing authorized summary', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     vi.mocked(browserGraphQLRequest).mockResolvedValueOnce({ me: null })

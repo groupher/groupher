@@ -2,7 +2,14 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useId, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import { confirmInbox, confirmInboxStream, inboxPage, inboxSummary } from '~/query/inbox'
+import {
+  confirmInbox,
+  confirmInboxStream,
+  inboxPage,
+  inboxSummary,
+  resetInbox,
+} from '~/query/inbox'
+import { inboxOperationKey } from '~/query/inboxOperation'
 import type { TTransKey } from '~/spec'
 import useAccountRequest from '~/stores/account/useAccountRequest'
 import Modal from '~/ui/Modal'
@@ -27,14 +34,19 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [partial, setPartial] = useState<number | null>(null)
   const summary = useQuery({ ...inboxSummary(scope), enabled: !!scope })
   const list = useInfiniteQuery(inboxPage(scope, stream, 20))
+  const visible = list.isSuccess && (!list.isFetching || list.isFetchingNextPage)
   const entries = new Map(
-    list.data?.pages.flatMap((page) => page.entries.map((entry) => [entry.id, entry] as const)),
+    (visible ? list.data.pages : []).flatMap((page) =>
+      page.entries.map((entry) => [entry.id, entry] as const),
+    ),
   )
-  const operationKey = JSON.stringify(['inbox', scope, stream])
+  const operationKey = inboxOperationKey(scope, stream)
   useEffect(() => {
     setFailed(false)
+    setPartial(null)
     try {
       setPending(!!sessionStorage.getItem(operationKey))
     } catch {
@@ -45,6 +57,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   const read = async (reference?: string) => {
     setBusy(true)
     setFailed(false)
+    setPartial(null)
     try {
       const account = accountRequest()
       if (account.accountScope !== scope) return
@@ -55,14 +68,22 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
         sessionStorage.setItem(operationKey, operation)
         setPending(true)
         const result = await confirmInboxStream(client, scope, stream, operation, account.signal)
-        setPending(result.state !== 'COMPLETE')
-        if (result.state === 'COMPLETE') sessionStorage.removeItem(operationKey)
+        if (account.signal.aborted) return
+        setPending(result.state === 'PENDING')
+        if (result.state !== 'PENDING') sessionStorage.removeItem(operationKey)
+        if (result.state === 'PARTIAL') setPartial(result.affectedCount)
       }
     } catch {
       setFailed(true)
+      await resetInbox(client, scope)
     } finally {
       setBusy(false)
     }
+  }
+
+  const retry = async () => {
+    setFailed(false)
+    await resetInbox(client, scope)
   }
 
   return (
@@ -74,9 +95,12 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
         <div className={s.actions}>
           {(['NOTIFICATION', 'MENTION'] as const).map((type) => {
             const notification = type === 'NOTIFICATION'
-            const count = notification
-              ? summary.data?.unreadNotificationsCount
-              : summary.data?.unreadMentionsCount
+            const count =
+              summary.isSuccess && !summary.isFetching
+                ? notification
+                  ? summary.data.unreadNotificationsCount
+                  : summary.data.unreadMentionsCount
+                : null
             return (
               <button
                 key={type}
@@ -91,22 +115,32 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
             )
           })}
         </div>
-        <button type='button' className={s.button} disabled={busy} onClick={() => read()}>
+        <button
+          type='button'
+          className={s.button}
+          disabled={busy || list.isError || list.isFetching}
+          onClick={() => read()}
+        >
           {t(pending ? 'inbox.resume' : 'inbox.all')}
         </button>
         {(failed || list.isError || summary.isError) && (
-          <p role='alert' className={s.error}>
+          <div role='alert' className={s.error}>
             {t('inbox.error')}
-          </p>
+            <button type='button' className={s.button} onClick={retry}>
+              {t('inbox.retry')}
+            </button>
+          </div>
         )}
         <div role='status' className={s.status}>
           {busy || list.isFetching
             ? t('inbox.loading')
-            : list.hasNextPage && !entries.size
-              ? t('inbox.scanning')
-              : list.isSuccess && !entries.size
-                ? t('inbox.empty')
-                : null}
+            : partial !== null
+              ? t('inbox.partial', { count: partial })
+              : visible && list.hasNextPage && !entries.size
+                ? t('inbox.scanning')
+                : visible && !entries.size
+                  ? t('inbox.empty')
+                  : null}
         </div>
         <ul className={s.list} aria-busy={list.isFetching} tabIndex={0} aria-labelledby={title}>
           {Array.from(entries.values(), (entry) => {
@@ -143,7 +177,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
             )
           })}
         </ul>
-        {list.hasNextPage && (
+        {visible && list.hasNextPage && (
           <button
             type='button'
             className={s.button}

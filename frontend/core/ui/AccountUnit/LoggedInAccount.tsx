@@ -46,6 +46,7 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
   }, [])
   const { accountScope } = useAccount()
   const [inboxScope, setInboxScope] = useState<string | null>(null)
+  useEffect(() => setInboxScope(null), [accountScope])
   const mailbox = useQuery({ ...inboxSummary(accountScope ?? ''), enabled: !!accountScope })
   const [showReports, setShowReports] = useState(false)
 
@@ -96,7 +97,7 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
                 onClick={() => setInboxScope(accountScope)}
               >
                 {t('inbox.title')}
-                {!!mailbox.data?.unreadTotalCount && (
+                {mailbox.isSuccess && !mailbox.isFetching && !!mailbox.data.unreadTotalCount && (
                   <span aria-live='polite'>{mailbox.data.unreadTotalCount}</span>
                 )}
               </button>

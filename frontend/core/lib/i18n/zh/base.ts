@@ -278,6 +278,8 @@ export default {
   'inbox.resume': '继续标读',
   'inbox.all': '全部标为已读',
   'inbox.error': '操作失败，请重试',
+  'inbox.partial': '已标读 {count} 条，剩余消息请重新标读',
+  'inbox.retry': '重新加载',
   'inbox.empty': '暂无消息',
   'inbox.read': '已读',
   'inbox.mark': '标为已读',
