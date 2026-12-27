@@ -74,9 +74,9 @@ defmodule GroupherServer.Search.IndexOwnershipTest do
     assert row.state == :unknown
     assert row.generation == 1
     assert is_nil(row.task_ref)
-    assert {:ok, _} = IndexOwnership.freeze(@target, 1, Ecto.UUID.generate())
+    assert {:error, :legacy_pending} = IndexOwnership.freeze(@target, 1, Ecto.UUID.generate())
 
-    assert {:error, :legacy_pending} =
+    assert {:error, :search_writer_state_mismatch} =
              IndexOwnership.resume_legacy(@target, 1, Ecto.UUID.generate())
 
     assert {:error, :stale_search_attempt} = IndexOwnership.start(@target, row)
@@ -139,9 +139,32 @@ defmodule GroupherServer.Search.IndexOwnershipTest do
              IndexOwnership.freeze(@target, 1, Ecto.UUID.generate())
   end
 
+  test "未装配来源时旧生产者返回原错误" do
+    key = {EventHub.Registry, :registry}
+    registry = :persistent_term.get(key)
+    :persistent_term.erase(key)
+    on_exit(fn -> :persistent_term.put(key, registry) end)
+
+    assert {:error, :event_hub_not_started} =
+             Search.legacy_intent(fn -> flunk("未装配时不可登记旧请求") end)
+  end
+
   test "冻结阻止周期再生、旧任务和平台入口，仍保留统计发布" do
     {_, article, _, actor} = mock_article(:post)
     assert {:ok, _} = IndexOwnership.freeze(@target, 1, Ecto.UUID.generate())
+
+    assert {:error, :missing_search_sources} =
+             CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
+
+    previous = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:search])
+    EventHub.install_registry!()
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :event_hub_live_scopes, previous)
+      EventHub.install_registry!()
+    end)
+
     assert {:ok, 0} = CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
     assert {:ok, :pass} = CMS.SearchArtiments.Indexer.enqueue_upsert(article)
 

@@ -6,7 +6,7 @@ defmodule GroupherServer.Search.IndexOwnership do
   """
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo, Search}
+  alias GroupherServer.{CMS, EventHub, Repo, Search}
   alias Search.Model.{ExternalAttempt, IndexState, WriterState}
   alias CMS.Interactions.Model.ConsumerProgress
   alias CMS.SearchArtiments.Model.{DeletionDelivery, DocumentKey}
@@ -36,7 +36,8 @@ defmodule GroupherServer.Search.IndexOwnership do
       Repo.transact_result(fn ->
         with {:ok, state} <- lock(:exclusive),
              true <-
-               state.index_name == @legacy and state.mode == :legacy and state.generation == 1 do
+               state.index_name == @legacy and state.mode == :legacy and state.generation == 1,
+             {:ok, :clear} <- attempts_drained(state) do
           write_state(state, Map.merge(target, %{operation_ref: operation}))
         else
           false -> {:error, :writer_already_bound}
@@ -52,11 +53,12 @@ defmodule GroupherServer.Search.IndexOwnership do
   @doc "源事务先锁写权再登记旧意图，停流期继续业务事实但不新增旧工作。"
   def legacy_intent(register) when is_function(register, 0) do
     transaction = fn ->
-      with {:ok, state} <- current(:shared) do
-        if state.mode == :legacy and not shadow?() do
-          register.()
-        else
-          {:ok, :suppressed}
+      with {:ok, state} <- current(:shared),
+           {:ok, active?} <- source_active() do
+        case {state.mode, active?} do
+          {:legacy, false} -> register.()
+          {_, true} -> {:ok, :suppressed}
+          _ -> {:error, :missing_search_sources}
         end
       end
     end
@@ -68,25 +70,101 @@ defmodule GroupherServer.Search.IndexOwnership do
     end
   end
 
-  @doc "无原始请求凭据的旧写入只在初始 legacy 装配中允许。"
-  def legacy_delivery do
-    Repo.transact_result(fn ->
+  @doc "外部调用前独立登记未知结果，提交后才可发出请求。"
+  def begin_legacy_delivery(identity, action, request)
+      when action in [:upsert, :delete, :metrics, :settings] do
+    independent(fn ->
       with {:ok, state} <- current(:shared),
-           true <- state.mode == :legacy and state.index_name == @legacy,
-           true <- not shadow?() do
-        {:ok, :pass}
+           true <- state.mode == :legacy,
+           namespace <- digest(identity),
+           true <- state.index_name == @legacy or state.task_namespace == namespace,
+           {:ok, false} <- source_active() do
+        now = DateTime.utc_now(:second)
+
+        %ExternalAttempt{
+          index_name: state.index_name,
+          task_namespace: namespace,
+          generation: state.generation,
+          operation_ref: Ecto.UUID.generate(),
+          suboperation_ref: "direct",
+          action: action,
+          request_digest: digest(request),
+          state: :unknown,
+          inserted_at: now,
+          updated_at: now
+        }
+        |> Ecto.Changeset.change()
+        |> Ecto.Changeset.unique_constraint(:request_digest,
+          name: :external_attempts_pending_direct_index
+        )
+        |> insert_direct_attempt()
       else
         false -> {:error, :legacy_frozen}
+        {:ok, true} -> {:error, :legacy_frozen}
         error -> error
       end
     end)
   end
 
-  defp shadow? do
-    case GroupherServer.EventHub.live_registry(:search) do
-      {:ok, _} -> true
-      {:error, :event_hub_disabled} -> false
-      _ -> true
+  defp insert_direct_attempt(changeset) do
+    case Repo.insert(changeset) do
+      {:error, %Ecto.Changeset{errors: [request_digest: {_, _}]}} ->
+        {:error, :legacy_pending}
+
+      result ->
+        result
+    end
+  end
+
+  @doc "记录供应商原任务号。"
+  def legacy_submitted(attempt, task_ref) when is_binary(task_ref) do
+    submitted(:current_legacy, attempt, task_ref)
+  end
+
+  @doc "同步适配器返回完成后，以原请求号记下本地回执。"
+  def legacy_sync_completed(["synchronous", _] = identity, %ExternalAttempt{} = attempt) do
+    if digest(identity) == attempt.task_namespace do
+      change_attempt(:current_legacy, attempt, :unknown, :confirmed, attempt.operation_ref)
+    else
+      {:error, :stale_search_attempt}
+    end
+  end
+
+  @doc "在供应商确认原任务已完成后关闭请求。"
+  def legacy_confirmed(attempt, task_ref) when is_binary(task_ref) do
+    confirmed(:current_legacy, attempt, task_ref)
+  end
+
+  @doc "按原供应商命名空间读取已登记且未完成的任务号。"
+  def legacy_task(identity, %ExternalAttempt{} = attempt) do
+    independent(fn ->
+      with {:ok, _} <- attempt_writer(:current_legacy, attempt),
+           {:ok, current} <- lock_attempt(attempt),
+           true <- current.state == :submitted and current.task_namespace == digest(identity),
+           true <- same_request?(attempt, current) do
+        {:ok, current}
+      else
+        false -> {:error, :stale_search_attempt}
+        error -> error
+      end
+    end)
+  end
+
+  def legacy_task(_, _), do: {:error, :stale_search_attempt}
+
+  defp source_active do
+    case EventHub.live_registry(:search) do
+      {:ok, _} -> {:ok, true}
+      {:error, :event_hub_disabled} -> {:ok, false}
+      error -> error
+    end
+  end
+
+  defp independent(fun) do
+    if Repo.in_transaction?() do
+      {:error, :independent_transaction_required}
+    else
+      Repo.transact_result(fun)
     end
   end
 
@@ -241,26 +319,44 @@ defmodule GroupherServer.Search.IndexOwnership do
   end
 
   defp change_attempt(config, attempt, expected, next, task_ref) do
-    if Repo.in_transaction?() do
-      {:error, :independent_transaction_required}
+    independent(fn ->
+      with {:ok, state} <- attempt_writer(config, attempt),
+           true <- state.mode in [:legacy, :draining],
+           {:ok, current} <- lock_attempt(attempt),
+           true <- same_request?(attempt, current) and current.state == expected,
+           true <- current.task_ref == attempt.task_ref do
+        current
+        |> Ecto.Changeset.change(state: next, task_ref: task_ref)
+        |> Ecto.Changeset.unique_constraint(:task_ref,
+          name: :external_attempts_task_namespace_task_ref_index
+        )
+        |> Repo.update()
+      else
+        false -> {:error, :stale_search_attempt}
+        error -> error
+      end
+    end)
+  end
+
+  defp attempt_writer(:current_legacy, %{index_name: index_name, generation: generation}) do
+    with {:ok, state} <- current(:shared),
+         true <- state.index_name == index_name and state.generation == generation do
+      {:ok, state}
     else
-      Repo.transact_result(fn ->
-        with {:ok, state} <- verify(config, attempt.generation, :shared),
-             true <- state.mode in [:legacy, :draining],
-             {:ok, current} <- lock_attempt(attempt),
-             true <- same_request?(attempt, current) and current.state == expected,
-             true <- current.task_ref == attempt.task_ref do
-          current
-          |> Ecto.Changeset.change(state: next, task_ref: task_ref)
-          |> Ecto.Changeset.unique_constraint(:task_ref,
-            name: :external_attempts_task_namespace_task_ref_index
-          )
-          |> Repo.update()
-        else
-          false -> {:error, :stale_search_attempt}
-          error -> error
-        end
-      end)
+      false -> {:error, :search_writer_mismatch}
+      error -> error
+    end
+  end
+
+  defp attempt_writer(config, attempt) do
+    with {:ok, state} <- verify(config, attempt.generation, :shared),
+         true <-
+           state.index_name == attempt.index_name and
+             state.task_namespace == attempt.task_namespace do
+      {:ok, state}
+    else
+      false -> {:error, :search_writer_mismatch}
+      error -> error
     end
   end
 
@@ -327,20 +423,25 @@ defmodule GroupherServer.Search.IndexOwnership do
     end
   end
 
-  defp ready(_, :legacy, :draining), do: {:ok, :clear}
+  defp ready(state, :legacy, :draining), do: attempts_drained(state, [:submitted, :unknown])
 
   defp ready(state, old, new) do
-    attempts =
-      from(a in ExternalAttempt,
-        where: a.index_name == ^state.index_name and a.state in [:prepared, :submitted, :unknown]
-      )
-
-    if Repo.exists?(attempts) or
-         (old == :draining and new == :owned and (legacy_pending?() or projection_pending?())) do
-      {:error, :legacy_pending}
-    else
-      {:ok, :clear}
+    with {:ok, :clear} <- attempts_drained(state) do
+      if old == :draining and new == :owned and (legacy_pending?() or projection_pending?()) do
+        {:error, :legacy_pending}
+      else
+        {:ok, :clear}
+      end
     end
+  end
+
+  defp attempts_drained(state), do: attempts_drained(state, [:prepared, :submitted, :unknown])
+
+  defp attempts_drained(state, pending) do
+    attempts =
+      from(a in ExternalAttempt, where: a.index_name == ^state.index_name and a.state in ^pending)
+
+    if Repo.exists?(attempts), do: {:error, :legacy_pending}, else: {:ok, :clear}
   end
 
   defp projection_pending? do

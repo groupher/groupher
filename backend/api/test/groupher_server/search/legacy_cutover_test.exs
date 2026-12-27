@@ -114,7 +114,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert {:ok, :sealed} = Platform.seal()
     writes = Platform.writes()
     assert {:error, :legacy_write_closed} = Indexer.upsert_article(:post, article.id)
-    assert {:error, :legacy_write_closed} = Indexer.sync_binding(:post, article.id, site.id)
+    assert {:error, :legacy_pending} = Indexer.sync_binding(:post, article.id, site.id)
     assert {:error, :legacy_write_closed} = Indexer.delete_article(:post, article.id)
     assert {:error, :legacy_write_closed} = CMS.SearchArtiments.update_metrics_confirmed([])
     assert {:error, :legacy_write_closed} = CMS.SearchArtiments.delete_confirmed([])
@@ -249,6 +249,14 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert_receive {:submitted, [_]}
     assert_receive {:poll, url}
     assert String.ends_with?(url, "/task/71")
+
+    target = %{provider: "algolia", account: "isolated", environment: "test", index: "isolated"}
+    assert {:ok, %{task_namespace: namespace}} = Search.IndexOwnership.target(target)
+
+    assert %{state: :submitted, index_name: "legacy", generation: 1} =
+             Repo.get_by!(Search.Model.ExternalAttempt, task_namespace: namespace, task_ref: "71")
+
+    assert {:error, :legacy_pending} = Search.IndexOwnership.bind(target, Ecto.UUID.generate())
 
     assert %{requested: requested, applied: applied, failure_generation: 1} =
              Repo.get!(ConsumerProgress, fixture.id)
