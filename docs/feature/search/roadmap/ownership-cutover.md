@@ -4,6 +4,14 @@
 
 ## 隔离验收
 
+接管和重建会检查整库待办及来源。普通 `mix test --exclude skip_ci` 会排除此切换用例。本机全套验收还须在 `backend/api` 对单独的新测试库执行下面的命令。先按照[验收指南](../../../infra/tooling/validation.md)准备隔离环境，并将 `TEST_DB_NAME` 指向该次演练的专用库。CI 分区 2 使用自己的专用库，并核对实际通过一项。
+
+```bash
+export MIX_ENV=test
+mix run --no-start -e 'true = Mix.env() == :test; cfg = GroupherServer.Repo.config(); true = cfg[:hostname] in ["localhost", "127.0.0.1"]; 5432 = cfg[:port]; expected = System.fetch_env!("TEST_DB_NAME"); true = String.ends_with?(expected, "_test"); ^expected = cfg[:database]'
+mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover --exclude skip_ci --max-cases 1
+```
+
 [联合用例](../../../../backend/api/test/groupher_server/search/switch_proof_test.exs)使用发布命令、正式注册表、搜索 runner 和审核 handoff。对固定语料逐键核对四线程的公开选版、正文和绑定实例，比较增量投影与离线重建。切换前排查旧任务和新来源待办，切换后核对索引写入、全文查询、建议、统计回读及暂停恢复。旧供应商请求的绑定、冻结和失联恢复由[写权与旧端验收](../../../../backend/api/test/groupher_server/search/legacy_cutover_test.exs)补充。
 
 当前 GraphQL [artiment 搜索入口](../../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex)继续走原平台。可信调用方用 [Search.OwnedArticles](../../../../backend/api/lib/groupher_server/search/owned_articles.ex) 显式执行文章全文查询及建议。该入口固定文章 provider，只接收全局搜索的服务端授权上下文。每次请求校验正式来源、已接管代次及可读重建版本，执行后复核同一版本。游标绑定代次和重建版本。评论正文参加来源和存储对账，评论的全文入口仍需单独完成产品、权限及查询验收。

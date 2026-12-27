@@ -3,6 +3,9 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
   use GroupherServer.TestMate, async: false
 
+  # 接管与重建检查整库，演练只能在独立新库启用。
+  @moduletag :search_cutover
+
   alias GroupherServer.{CMS, EventHub, Performance, Repo, Search}
   alias CMS.Interactions.Model.ConsumerProgress
   alias CMS.Model.{BindingInstance, CommandReceipt, CommunityAdmin}
