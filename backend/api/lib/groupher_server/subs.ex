@@ -20,7 +20,7 @@ defmodule GroupherServer.Subs do
     as: :register
 
   @doc "解答变化事务内冻结原 Activity、绑定、域和行为人。"
-  defdelegate register_post_solution_in_transaction(log, instance, domain, actor_id),
+  defdelegate register_post_solution_in_transaction(log, instance, domain, actor_id, comment_id),
     to: Subs.ResourceEvents,
     as: :register_solution
 

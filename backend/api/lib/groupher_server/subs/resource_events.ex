@@ -30,9 +30,9 @@ defmodule GroupherServer.Subs.ResourceEvents do
   )
 
   event(:subs_post_solution_scan,
-    required: @scope ++ [:cursor, :actor_id],
+    required: @scope ++ [:cursor, :actor_id, :comment_id, :comment_ref, :action],
     identity: [:origin_ref, :cursor],
-    compare: (@scope -- [:origin_ref]) ++ [:actor_id],
+    compare: (@scope -- [:origin_ref]) ++ [:actor_id, :comment_id, :comment_ref, :action],
     validator: :valid_solution?,
     require_suboperation: true
   )
@@ -64,8 +64,15 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   @doc "原解答 Activity 是业务发生，扫描保留原操作和原作者。"
-  def register_solution(log, instance, domain, actor_id) do
-    payload = Map.put(scope(log.event_ref, instance, domain), :actor_id, actor_id)
+  def register_solution(log, instance, domain, actor_id, comment_id) do
+    payload =
+      Map.merge(scope(log.event_ref, instance, domain), %{
+        actor_id: actor_id,
+        comment_id: comment_id,
+        comment_ref: log.target_ref,
+        action: Atom.to_string(log.action)
+      })
+
     scan(:subs_post_solution_scan, payload, log, nil)
   end
 
@@ -84,7 +91,11 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   @doc false
   def valid_solution?(payload) do
-    is_integer(payload.actor_id) and payload.actor_id > 0 and valid_scan?(payload)
+    is_integer(payload.actor_id) and payload.actor_id > 0 and
+      is_integer(payload.comment_id) and payload.comment_id > 0 and
+      is_binary(payload.comment_ref) and payload.comment_ref != "" and
+      payload.action in ["solution_accepted", "solution_replaced", "solution_revoked"] and
+      valid_scan?(payload)
   end
 
   @doc false

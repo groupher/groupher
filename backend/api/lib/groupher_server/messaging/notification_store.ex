@@ -691,7 +691,11 @@ defmodule GroupherServer.Messaging.NotificationStore do
   @doc "原订阅依据先撤也保存终局。最后一份依据失效时同步撤下展示与未读。"
   def withdraw_subscription(%{source: {:comment, id, role, target, _}} = event, instance)
       when is_binary(instance) do
-    withdraw_match(%{event | source: {:comment, id, role, target, %{}}}, instance)
+    withdraw_match(
+      %{event | source: {:comment, id, role, target, %{}}},
+      instance,
+      Map.get(event, :history_visible)
+    )
   end
 
   def withdraw_subscription(%{source: {type, id, _}} = event, instance)
@@ -1359,7 +1363,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
          [row | _],
          %{occurrence_type: type, scope_type: "binding"} = fact
        )
-       when type in ["publication", "edit"] do
+       when type in ["publication", "edit", "resource_change"] do
     verify_occurred_at(row, fact)
     if row.actor_id && row.actor_id != fact.actor_id, do: Repo.rollback(:identity_conflict)
   end

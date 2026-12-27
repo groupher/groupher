@@ -19,7 +19,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
 
   alias Accounts.Model.User
   alias CMS.FrontDesk
-  alias CMS.Comments.{Lifecycle, ErrorCat, Persist, Solution}
+
+  alias CMS.Comments.{
+    Lifecycle,
+    ErrorCat,
+    Persist,
+    ResourceSolution,
+    ResourceSubscription,
+    Solution
+  }
+
   alias CMS.Comments.Commands.CommentConfirmation, as: Confirmation
   alias CMS.Comments.Effects
   alias CMS.Model.{Article, Comment, Community, PinnedComment}
@@ -50,16 +59,28 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
 
   receipt_pipeline execute_pipeline(comment, actor, command_id, community) do
     gate(fn candidate ->
-      CMS.Gate.check_comment_in_transaction(actor, :delete, candidate, community)
+      with {:ok, _} <- prepare_resource(candidate, community) do
+        CMS.Gate.check_comment_in_transaction(actor, :delete, candidate, community)
+      end
     end)
 
     change(fn {canonical, article}, operation_ref ->
-      delete_new(canonical, article, actor, command_id, operation_ref)
+      with {:ok, result} <- delete_new(canonical, article, actor, command_id, operation_ref),
+           {:ok, _} <-
+             ResourceSolution.capture(article, canonical, actor, community, operation_ref) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result -> {:ok, confirmation(result)} end)
     present(fn confirmation -> delete_result(confirmation, comment.id, community) end)
   end
+
+  defp prepare_resource(%Comment{thread: :post} = comment, community) do
+    ResourceSubscription.prepare(comment.article_id, community.id)
+  end
+
+  defp prepare_resource(_, _), do: {:ok, :outside}
 
   defp delete_result(%Confirmation{data: data}, comment_id, community) do
     delete_result(%{command_id: data["command_id"]}, comment_id, community)
