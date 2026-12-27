@@ -31,6 +31,7 @@ export type TCommunity = {
   locale?: string
   homepage?: string
   subscribersCount?: number
+  subscriptionChoicesEnabled?: boolean
   articlesCount?: number
   viewerHasSubscribed?: boolean
   contributesDigest?: readonly number[]

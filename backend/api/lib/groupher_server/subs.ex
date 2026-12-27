@@ -19,6 +19,18 @@ defmodule GroupherServer.Subs do
   @doc "在当前 Gate 下读取本人选择。"
   defdelegate current_community(community, actor), to: Subs.Query, as: :current_for_actor
 
+  @doc "读取隔离社区的可用选项和本人状态。"
+  defdelegate community_choice(community, actor), to: Subs.Query, as: :choice
+
+  @doc "按本人和可读范围列出社区选择。"
+  defdelegate page_own_communities(actor, pagi), to: Subs.Query, as: :page_own
+
+  @doc "按原社区引用提供隔离关系的成员范围。"
+  defdelegate community_subscribers(ref), to: Subs.Query, as: :subscribers
+
+  @doc "批量读取本人仍保留的社区关系。"
+  defdelegate community_memberships(refs, user_id), to: Subs.Query, as: :memberships
+
   @doc "社区创建命令在同一事务内建立域。"
   def initialize_community_in_transaction(ref, post_enabled) do
     if enabled?() do

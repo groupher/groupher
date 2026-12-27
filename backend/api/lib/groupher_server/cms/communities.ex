@@ -24,7 +24,7 @@ defmodule GroupherServer.CMS.Communities do
     Workflow
   }
 
-  alias GroupherServer.{Accounts, CMS, ErrorCat}
+  alias GroupherServer.{Accounts, CMS, ErrorCat, Subs}
   alias Accounts.Model.User
   alias CMS.FrontDesk
   alias CMS.Communities.ErrorCat, as: CommunityErrorCat
@@ -115,14 +115,26 @@ defmodule GroupherServer.CMS.Communities do
   defp add_viewer_states(community, %User{id: user_id}) do
     meta = community.meta || %{}
 
-    {:ok,
-     Map.merge(community, %{
-       viewer_has_subscribed: user_id in Map.get(meta, :subscribed_user_ids, []),
-       viewer_is_admin: user_id in Map.get(meta, :admins_ids, [])
-     })}
+    with {:ok, subscribed} <- subscribed?(community, user_id, meta) do
+      {:ok,
+       Map.merge(community, %{
+         viewer_has_subscribed: subscribed,
+         viewer_is_admin: user_id in Map.get(meta, :admins_ids, [])
+       })}
+    end
   end
 
   defp add_viewer_states(community, _actor), do: {:ok, community}
+
+  defp subscribed?(community, user_id, meta) do
+    if Subs.enabled?() do
+      with {:ok, refs} <- Subs.community_memberships([community.ref], user_id) do
+        {:ok, MapSet.member?(refs, community.ref)}
+      end
+    else
+      {:ok, user_id in Map.get(meta, :subscribed_user_ids, [])}
+    end
+  end
 
   defp normalize_fetch_error(%ErrorCat.Error{
          reason: :custom,

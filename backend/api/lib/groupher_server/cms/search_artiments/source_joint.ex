@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
   if @test_build do
     import Ecto.Query
     alias GroupherServer.{CMS, EventHub, Repo}
-    alias CMS.Model.BindingInstance
+    alias CMS.Model.{Article, BindingInstance, Comment}
     alias CMS.SearchArtiments.{Revisions, RevisionHistory, SourceEvents}
 
     @doc "只在受控测试事务中启用，不接管默认生产装配。"
@@ -40,6 +40,86 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
     end
 
     def comment(_, _, _, _), do: {:ok, :disabled}
+
+    @doc "模块切换仅登记站点级事件，后台分批处理。"
+    def module_change(:enable, community, before, after_update, operation) do
+      if enabled?() do
+        previous = CMS.Communities.Enable.thread?(%{dashboard: before}, :post) == {:ok, :post}
+
+        current =
+          CMS.Communities.Enable.thread?(%{dashboard: after_update}, :post) == {:ok, :post}
+
+        if previous == current do
+          {:ok, :unchanged}
+        else
+          payload = %{
+            community_id: community.id,
+            operation_ref: operation,
+            enabled: current,
+            after_scope: "0"
+          }
+
+          meta = %EventHub.Meta{
+            operation_ref: operation,
+            occurred_at: DateTime.utc_now(:second),
+            suboperation_ref: "0"
+          }
+
+          EventHub.persist(SourceEvents.registry!(), :post_search_module, 1, payload, meta)
+        end
+      else
+        {:ok, :disabled}
+      end
+    end
+
+    def module_change(_, _, _, _, _), do: {:ok, :disabled}
+
+    @doc "审核最终状态按平台、站点或评论分别推进。"
+    def review(%{target: %{thread: :post} = target, scope_key: scope}, operation) do
+      if enabled?() do
+        review_target(target, scope, operation)
+      else
+        {:ok, :disabled}
+      end
+    end
+
+    def review(_, _), do: {:ok, :disabled}
+
+    defp review_target(%Comment{article_id: id} = comment, _, operation) do
+      comment(Repo.get!(Article, id), comment, operation, :review)
+    end
+
+    defp review_target(%Article{} = article, "platform", operation) do
+      article(article, operation, :review)
+    end
+
+    defp review_target(%Article{} = article, "community:" <> id, operation) do
+      with {community_id, ""} <- Integer.parse(id),
+           %BindingInstance{} = instance <-
+             Repo.one(
+               from(i in BindingInstance,
+                 where:
+                   i.article_id == ^article.id and i.community_id == ^community_id and
+                     is_nil(i.closed_at)
+               )
+             ),
+           {:ok, _} <-
+             Revisions.record_in_transaction(operation, [
+               %{
+                 target_type: :binding,
+                 article_id: article.id,
+                 thread: :post,
+                 action: :review,
+                 scope_ref: instance.id
+               }
+             ]),
+           {:ok, rows} <- scope_keys(article, [instance], :active) do
+        persist(rows, operation)
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :invalid_search_scope}
+      end
+    end
 
     @doc "仅从本次操作登记的实例开闭事实生成范围工作。"
     def binding(%{thread: :post} = article, operation, cause) do
@@ -165,6 +245,27 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
     defp key(article, nil, scope), do: {:article, :post, article.id, scope}
     defp key(_, id, scope), do: {:comment, :post, Integer.to_string(id), scope}
 
+    @doc "按已锁定的实际绑定批量推进资格变化。"
+    def recheck_module(instances, operation) do
+      changes =
+        Enum.map(instances, fn row ->
+          %{
+            target_type: :binding,
+            article_id: row.article_id,
+            thread: :post,
+            action: :review,
+            scope_ref: row.id
+          }
+        end)
+
+      keys = Enum.map(instances, &{:article, :post, &1.article_id, &1.id})
+
+      with {:ok, _} <- Revisions.record_in_transaction(operation, changes),
+           {:ok, rows} <- RevisionHistory.current_in_transaction(keys) do
+        persist(rows, operation)
+      end
+    end
+
     defp persist(rows, operation) do
       registry = SourceEvents.registry!()
       time = DateTime.utc_now(:second)
@@ -185,6 +286,9 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
       end)
     end
   else
+    def recheck_module(_, _), do: {:error, :disabled}
+    def module_change(_, _, _, _, _), do: {:ok, :disabled}
+    def review(_, _), do: {:ok, :disabled}
     def article(_, _, _), do: {:ok, :disabled}
     def comment(_, _, _, _), do: {:ok, :disabled}
     def binding(_, _, _), do: {:ok, :disabled}
