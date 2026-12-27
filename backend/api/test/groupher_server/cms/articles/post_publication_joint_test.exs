@@ -463,6 +463,100 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
              )
   end
 
+  test "已入箱的旧区间在暂停恢复或取消重订后只撤销原依据", f do
+    reader = subscription_only_reader(f)
+
+    for action <- [:pause, :cancel] do
+      {:ok, rule} = Subs.current_community(f.community, reader)
+      {registry, fact, _} = inbox_work(f)
+      assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+      assert {:ok, %{notification: 1}} = NotificationRead.summary(reader.id)
+      id = Ecto.UUID.generate()
+      params = %{action: action, subscription_id: rule.subscription_id, revision: rule.revision}
+      assert {:ok, %{current: stopped}} = Subs.update_community(f.community, reader, id, params)
+
+      if action == :pause do
+        assert {:ok, _} = change_choice(f.community, reader, stopped, :resume)
+      else
+        choose_reader(f, reader)
+      end
+
+      assert {:ok, _} = Subs.update_community(f.community, reader, id, params)
+      assert_recheck(registry, fact, reader)
+    end
+  end
+
+  test "模块重开和原绑定终止均撤销已入箱旧资格", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, _} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+    for enabled <- [false, true] do
+      assert {:ok, _} =
+               CMS.Dashboard.update_for_operations(
+                 f.community,
+                 :enable,
+                 %{post: enabled},
+                 Ecto.UUID.generate()
+               )
+    end
+
+    assert_recheck(registry, fact, reader)
+    {registry, fact, _} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+    assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+    assert_recheck(registry, fact, reader)
+  end
+
+  test "撤权回滚不留事件，先撤后投不能复活原站内资格", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, _} = inbox_work(f)
+    {:ok, rule} = Subs.current_community(f.community, reader)
+    [match] = matches(fact)
+
+    assert {:error, :forced} =
+             Repo.transact_result(fn ->
+               assert {:ok, _} = change_choice(f.community, reader, rule, :pause)
+               {:error, :forced}
+             end)
+
+    assert {:ok, ^rule} = Subs.current_community(f.community, reader)
+    refute Repo.get_by(Event, type: "subs_match_recheck", suboperation_ref: match.match_ref)
+    assert {:ok, %{current: paused}} = change_choice(f.community, reader, rule, :pause)
+    assert {:ok, _} = change_choice(f.community, reader, paused, :resume)
+    assert_recheck(registry, fact, reader)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(reader.id)
+  end
+
+  test "已读历史在撤销原订阅后继续按原范围授权读取", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, event} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+    page = fn access ->
+      NotificationRead.page(reader.id, "notification", 10, nil, fact.scope_ref, access)
+    end
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             with_inbox_access(registry, event, reader, page)
+
+    assert {:ok, 1} =
+             with_inbox_access(
+               registry,
+               event,
+               reader,
+               &NotificationRead.confirm(reader.id, ref, &1)
+             )
+
+    {:ok, rule} = Subs.current_community(f.community, reader)
+    assert {:ok, _} = change_choice(f.community, reader, rule, :cancel)
+    assert_recheck(registry, fact, reader)
+
+    assert {:ok, %{entries: [%{unread: false}]}} =
+             with_inbox_access(registry, event, reader, page)
+  end
+
   test "有真实直接提及但其独立渠道依据未接入时保留待核验", f do
     {registry, _, _} = inbox_work(f)
 
@@ -989,6 +1083,25 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert event.causation_id == root.id
     assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
     {registry, fact, event}
+  end
+
+  defp assert_recheck(registry, fact, reader) do
+    [match] = matches(fact)
+    event = Repo.get_by!(Event, type: "subs_match_recheck", suboperation_ref: match.match_ref)
+    assert event.causation_id == match.source_event_id
+    assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
+
+    {result, sample} =
+      SqlCapture.capture("recheck", "subs_match_recheck", fn ->
+        EventHub.consume(registry, :isolated_subs_recheck, 0, 1)
+      end)
+
+    assert {:ok, [%WorkItem{status: :completed}]} = result
+    report_inbox_sql(:recheck, sample)
+    assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(reader.id)
+    assert [^match] = matches(fact)
+    assert Repo.get!(PostPublication, fact.occurrence_ref) == fact
   end
 
   defp inbox_next(registry), do: EventHub.consume(registry, :isolated_subs_inbox, 0, 1)

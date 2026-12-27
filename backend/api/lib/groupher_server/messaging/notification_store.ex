@@ -32,6 +32,16 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
+  @doc "只在已核验的隔离来源事务内撤销单条订阅依据。"
+  def withdraw_isolated_post_subscription_in_transaction(fact, match_ref) do
+    if @test_build and Repo.in_transaction?() and
+         Application.get_env(:groupher_server, :post_publication_joint, false) do
+      withdraw_subscription(fact, match_ref)
+    else
+      {:error, :isolated_post_subscription_disabled}
+    end
+  end
+
   @doc "校验原创建证据，并在原事务内写入或终止对应关系实例。"
   def record_follow_fact_in_transaction(
         %{

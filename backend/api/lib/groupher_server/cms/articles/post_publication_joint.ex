@@ -39,8 +39,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   @doc "联合夹具装配 CMS 来源扫描及 Subs 站内交接路由。"
   def registry! do
     EventHub.assemble_isolated!(
-      [PostPublicationEvents, Subs.MatchEvents],
-      [subs_post_publication: :runner, isolated_subs_inbox: :runner],
+      [PostPublicationEvents, Subs.MatchEvents, Subs.MatchRechecks],
+      [subs_post_publication: :runner, isolated_subs_inbox: :runner, isolated_subs_recheck: :runner],
       [],
       %{instance: "meh-07", build: "joint-v1"}
     )

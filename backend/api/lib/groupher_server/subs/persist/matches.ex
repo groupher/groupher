@@ -32,14 +32,22 @@ defmodule GroupherServer.Subs.Persist.Matches do
     end
   end
 
-  @doc "在已锁定的 CMS 原范围及规则域内复核本人原站内资格。"
-  def verify_delivery(%Match{} = match, fact, domain) do
+  @doc "核对原发生与 Match 的不可变字段，终止时也必须通过。"
+  def verify_origin(%Match{} = match, fact) do
     original_fields = @origin_fields -- [:recipient_id, :condition_id, :source_event_id]
 
     with true <- Map.take(match, original_fields) == Map.take(fact, original_fields),
          true <- match.post_enabled_from_boundary == fact.post_enabled_from_boundary do
-      {:ok, current} = Subs.Query.current(match.community_ref, match.recipient_id)
+      {:ok, :verified}
+    else
+      false -> {:error, :match_conflict}
+    end
+  end
 
+  @doc "在已锁定的 CMS 原范围及规则域内复核本人原站内资格。"
+  def verify_delivery(%Match{} = match, fact, domain) do
+    with {:ok, :verified} <- verify_origin(match, fact),
+         {:ok, current} <- Subs.Query.current(match.community_ref, match.recipient_id) do
       if current_domain?(fact, domain) and is_map(current) and
            Map.take(match, @delivery_fields) == Map.take(current, @delivery_fields) and
            Repo.exists?(from(user in User, where: user.id == ^match.recipient_id)) do
@@ -47,8 +55,6 @@ defmodule GroupherServer.Subs.Persist.Matches do
       else
         {:ok, :terminated}
       end
-    else
-      false -> {:error, :match_conflict}
     end
   end
 
