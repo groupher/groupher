@@ -69,13 +69,14 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
         updated_at: timestamp
       }
 
-      Repo.insert_all("email_route_proofs", [row],
-        prefix: "messaging",
-        conflict_target: [:recipient_id],
-        on_conflict: {:replace, Map.keys(row) -- [:recipient_id]}
-      )
-
-      {:ok, version(row)}
+      case Repo.insert_all("email_route_proofs", [row],
+             prefix: "messaging",
+             conflict_target: [:recipient_id],
+             on_conflict: {:replace, Map.keys(row) -- [:recipient_id]}
+           ) do
+        {1, nil} -> {:ok, version(row)}
+        _ -> {:error, :route_write_incomplete}
+      end
     else
       {:error, :stale_route}
     end
@@ -139,7 +140,12 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
   @doc "仅隔离夹具的原提及证据。缺失原始渠道、资格或连续版本时整包回滚。"
   def freeze_authority(id, recipient, route, schedule, attempt) do
     rows = authority_rows(id, recipient, route, schedule, attempt)
-    Repo.insert_all("email_attempt_authority", rows, prefix: "messaging")
+    expected = length(attempt.items)
+
+    case Repo.insert_all("email_attempt_authority", rows, prefix: "messaging") do
+      {^expected, nil} -> {:ok, expected}
+      _ -> {:error, :authority_write_incomplete}
+    end
   end
 
   @doc "复核冻结证明。普通夹具不能绕过已登记证明，受控调用不能补造缺失记录。"

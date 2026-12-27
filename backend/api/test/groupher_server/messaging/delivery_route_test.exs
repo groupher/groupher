@@ -163,6 +163,29 @@ defmodule GroupherServer.Test.Messaging.DeliveryRouteTest do
     assert {:error, :attempt_mismatch} = Store.proof(identity)
   end
 
+  test "两项中一项缺少原渠道，整包回滚且原领取可以重新复核", ctx do
+    assert {:ok, _} = Route.register(ctx.id, 0, @first, true, ctx.operation)
+    {first, identity, proof} = candidate(ctx.id, 1)
+    {second, _, missing} = candidate(ctx.id, nil)
+    claim = %{first | revisions: Map.merge(first.revisions, second.revisions)}
+
+    combined = %{
+      proof
+      | proofs: Map.merge(proof.proofs, missing.proofs),
+        routes: Map.merge(proof.routes, missing.routes)
+    }
+
+    assert {:error, :reconcile_only} =
+             Store.freeze_verified(ctx.id, claim, identity, "request", fn -> combined end)
+
+    assert {:error, :attempt_mismatch} = Store.proof(identity)
+
+    assert {:ok, %{attempt: attempt}} =
+             Store.freeze_verified(ctx.id, first, identity, "request", fn -> proof end)
+
+    assert attempt.items == Map.keys(first.revisions)
+  end
+
   test "冻结证明随原归属提交，换址再换回和旧调用均拒绝，保留原键对账", ctx do
     attempt = authorized(ctx)
     proof = evidence(ctx.id, attempt)

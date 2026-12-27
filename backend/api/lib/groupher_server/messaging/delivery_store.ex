@@ -123,12 +123,14 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       conflict_target: [:delivery_id],
       on_conflict: {:replace, fields}
     )
+    |> ensure_written(1)
 
     state = if slot, do: "pending", else: "cancelled"
 
     Repo.update_all(from(d in "notice_deliveries", prefix: "messaging", where: d.id == ^id),
       set: [generation: revision, state: state, updated_at: now()]
     )
+    |> ensure_written(1)
 
     id
   end
@@ -271,7 +273,9 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         attempt_id = persist_attempt(frozen, claim.revisions)
 
         if route do
-          DeliveryRoute.freeze_authority(attempt_id, recipient, route, schedule, frozen.attempt)
+          result(
+            DeliveryRoute.freeze_authority(attempt_id, recipient, route, schedule, frozen.attempt)
+          )
         end
       end
 
@@ -328,6 +332,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       end
 
     Repo.insert_all("email_attempt_items", rows, prefix: "messaging")
+    |> ensure_written(length(attempt.items))
 
     update_items(attempt.items, attempt_id: id)
     update_state(attempt.items, "unknown")
@@ -339,6 +344,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       from(e in "email_deliveries", prefix: "messaging", where: e.delivery_id in ^ids),
       set: Keyword.put_new(changes, :updated_at, now())
     )
+    |> ensure_written(length(ids))
   end
 
   defp update_state(ids, state) do
@@ -347,6 +353,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     Repo.update_all(from(d in "notice_deliveries", prefix: "messaging", where: d.id in ^ids),
       set: [state: state, accepted_at: accepted_at, updated_at: now()]
     )
+    |> ensure_written(length(ids))
   end
 
   @doc "隔离对账读取稳定业务身份，按原尝试和整包锁序校验归属。"
@@ -439,6 +446,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     Repo.update_all(from(a in "email_attempts", prefix: "messaging", where: a.id == ^id),
       set: [updated_at: now()] ++ changes
     )
+    |> ensure_written(1)
   end
 
   defp lock_route(nil), do: nil
@@ -671,6 +679,9 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   defp transaction(fun) do
     if Repo.in_transaction?(), do: {:error, :nested_transaction}, else: Repo.transaction(fun)
   end
+
+  defp ensure_written({count, nil}, count), do: {:ok, count}
+  defp ensure_written(_, _), do: Repo.rollback(:delivery_write_incomplete)
 
   defp result({:ok, value}), do: value
   defp result({:error, reason}), do: Repo.rollback(reason)
