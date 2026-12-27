@@ -137,6 +137,15 @@ defmodule GroupherServer.Messaging do
   defdelegate record_follow_fact_in_transaction(fact, original), to: NotificationStore
 
   @doc """
+  按已核实的 Ticket 业务发生写入或终止单条站内展示。
+
+  ## Examples
+
+      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
+  """
+  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
+
+  @doc """
   Stores mention messages derived from an artiment and its parsed mentions.
 
   ## Examples
