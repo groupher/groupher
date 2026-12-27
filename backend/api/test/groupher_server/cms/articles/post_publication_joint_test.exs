@@ -6,7 +6,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{EventHub, Messaging, Performance, ReviewBot, Subs}
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
-  alias CMS.Model.{ArticleEvent, CommandReceipt, PostPublication}
+  alias CMS.Model.{ArticleEvent, BindingInstance, CommandReceipt, PostPublication}
   alias CMS.Model.Mentions.{Receipt, Relation}
   alias EventHub.Model.{Event, WorkItem}
   alias EventHub.{Runner, WorkItems}
@@ -316,10 +316,10 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {late_reader, _} = choose_reader(f)
 
     # 页事务提交后没有手动唤醒或交接；补扫从持久游标恢复。
-    assert {:ok, _} = EventHub.sweep(registry)
+    page = sweep_scan_page(registry, root)
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     assert length(matches(fact)) == 8
-    assert {:ok, _} = EventHub.sweep(registry)
+    sweep_scan_page(registry, page)
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     assert {:ok, _} = EventHub.sweep(registry)
     assert {:ok, []} = scan_next(registry)
@@ -368,7 +368,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, _} = EventHub.sweep(registry)
+    sweep_scan_page(registry, root)
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     assert matches(fact) == first
   end
@@ -463,6 +463,79 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
              )
   end
 
+  test "模块关闭只登记原代次，三页撤权与续页同进退，重开不扫描新资格", f do
+    registry = PostPublicationJoint.registry!()
+    for _ <- 1..8, do: choose_reader(f)
+    old = scan_nine(f, registry)
+    operation = Ecto.UUID.generate()
+
+    {result, write} =
+      SqlCapture.capture("recheck", "scope", fn ->
+        CMS.Dashboard.update_for_operations(f.community, :enable, %{post: false}, operation)
+      end)
+
+    assert {:ok, _} = result
+    refute Enum.any?(write.queries, &(&1.source == "matches"))
+    root = Repo.get_by!(Event, type: "subs_match_recheck_scope", operation_ref: operation)
+    assert root.payload["generation"] == hd(old).post_generation
+
+    assert {:ok, _} =
+             CMS.Dashboard.update_for_operations(
+               f.community,
+               :enable,
+               %{post: true},
+               Ecto.UUID.generate()
+             )
+
+    fresh = scan_nine(f, registry)
+    refute hd(fresh).post_generation == hd(old).post_generation
+
+    assert {:ok, runtime} = EventHub.source_event(registry, root.id, :subs_match_recheck_scope, 1)
+
+    assert {:error, :forced} =
+             Repo.transact_result(fn ->
+               assert {:ok, :completed} = Subs.MatchRechecks.handle(runtime, %{})
+               assert length(recheck_children(root)) == 5
+               {:error, :forced}
+             end)
+
+    assert recheck_children(root) == []
+    report_inbox_sql(:recheck_scope, write)
+    refs = Enum.sort(Enum.map(old, & &1.match_ref))
+
+    Enum.reduce([4, 4, 1], {root, refs}, fn size, {page, pending} ->
+      {_, sample} =
+        SqlCapture.capture("recheck", "page", fn -> consume_recheck(registry, page) end)
+
+      assert Enum.count(sample.queries, &(&1.source == "matches" and &1.verb == "SELECT")) == 1
+      report_inbox_sql(:recheck_page, sample)
+      children = recheck_children(page)
+      {items, next} = Enum.split_with(children, &(&1.type == "subs_match_recheck"))
+      {expected, remaining} = Enum.split(pending, size)
+      assert Enum.sort(Enum.map(items, & &1.suboperation_ref)) == expected
+      assert Enum.all?(items, &(&1.payload["source_event_id"] == hd(old).source_event_id))
+
+      case remaining do
+        [] ->
+          assert next == []
+
+        _ ->
+          assert [continuation] = next
+          assert continuation.type == "subs_match_recheck_page"
+          assert continuation.payload["after_match_ref"] == List.last(expected)
+          assert continuation.payload["scope_event_id"] == root.id
+          {continuation, remaining}
+      end
+    end)
+
+    before_replay = recheck_children(root)
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn -> Subs.MatchRechecks.handle(runtime, %{}) end)
+
+    assert Enum.sort(recheck_children(root)) == Enum.sort(before_replay)
+  end
+
   test "已入箱的旧区间在暂停恢复或取消重订后只撤销原依据", f do
     reader = subscription_only_reader(f)
 
@@ -482,7 +555,13 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       end
 
       assert {:ok, _} = Subs.update_community(f.community, reader, id, params)
-      assert_recheck(registry, fact, reader)
+
+      assert_recheck(
+        registry,
+        fact,
+        reader,
+        Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+      )
     end
   end
 
@@ -491,40 +570,63 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {registry, fact, _} = inbox_work(f)
     assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
 
+    close_id = Ecto.UUID.generate()
+
     for enabled <- [false, true] do
       assert {:ok, _} =
                CMS.Dashboard.update_for_operations(
                  f.community,
                  :enable,
                  %{post: enabled},
-                 Ecto.UUID.generate()
+                 if(enabled, do: Ecto.UUID.generate(), else: close_id)
                )
     end
 
-    assert_recheck(registry, fact, reader)
+    assert_recheck(registry, fact, reader, close_id)
     {registry, fact, _} = inbox_work(f)
     assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
     assert {:ok, _} = move(f, community_without_domain(f.author), fact)
-    assert_recheck(registry, fact, reader)
+
+    assert_recheck(
+      registry,
+      fact,
+      reader,
+      Repo.get!(BindingInstance, fact.scope_ref).close_operation_ref
+    )
   end
 
   test "撤权回滚不留事件，先撤后投不能复活原站内资格", f do
     reader = subscription_only_reader(f)
     {registry, fact, _} = inbox_work(f)
     {:ok, rule} = Subs.current_community(f.community, reader)
-    [match] = matches(fact)
+    id = Ecto.UUID.generate()
 
-    assert {:error, :forced} =
+    assert {:error, {:forced, operation}} =
              Repo.transact_result(fn ->
-               assert {:ok, _} = change_choice(f.community, reader, rule, :pause)
-               {:error, :forced}
+               assert {:ok, _} = change_choice(f.community, reader, rule, :pause, id)
+               operation = Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+
+               assert Repo.get_by!(Event,
+                        type: "subs_match_recheck_scope",
+                        operation_ref: operation
+                      )
+
+               {:error, {:forced, operation}}
              end)
 
     assert {:ok, ^rule} = Subs.current_community(f.community, reader)
-    refute Repo.get_by(Event, type: "subs_match_recheck", suboperation_ref: match.match_ref)
-    assert {:ok, %{current: paused}} = change_choice(f.community, reader, rule, :pause)
+    refute Repo.get_by(CommandReceipt, command_id: id)
+    refute Repo.get_by(Event, type: "subs_match_recheck_scope", operation_ref: operation)
+    assert {:ok, %{current: paused}} = change_choice(f.community, reader, rule, :pause, id)
     assert {:ok, _} = change_choice(f.community, reader, paused, :resume)
-    assert_recheck(registry, fact, reader)
+
+    assert_recheck(
+      registry,
+      fact,
+      reader,
+      Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+    )
+
     assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
     assert {:ok, %{notification: 0}} = NotificationRead.summary(reader.id)
   end
@@ -550,8 +652,15 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
              )
 
     {:ok, rule} = Subs.current_community(f.community, reader)
-    assert {:ok, _} = change_choice(f.community, reader, rule, :cancel)
-    assert_recheck(registry, fact, reader)
+    id = Ecto.UUID.generate()
+    assert {:ok, _} = change_choice(f.community, reader, rule, :cancel, id)
+
+    assert_recheck(
+      registry,
+      fact,
+      reader,
+      Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+    )
 
     assert {:ok, %{entries: [%{unread: false}]}} =
              with_inbox_access(registry, event, reader, page)
@@ -643,7 +752,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert {:ok, handoff} = EventHub.handoff(registry, root.id, %{})
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     assert length(matches(fact)) == 4
-    assert {:ok, _} = EventHub.sweep(registry)
+    sweep_scan_page(registry, root)
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     assert {:ok, ^handoff} = EventHub.handoff(registry, root.id, %{})
     assert {:ok, []} = scan_next(registry)
@@ -1007,8 +1116,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {reader, current}
   end
 
-  defp change_choice(community, reader, rule, action) do
-    Subs.update_community(community, reader, Ecto.UUID.generate(), %{
+  defp change_choice(community, reader, rule, action, id \\ Ecto.UUID.generate()) do
+    Subs.update_community(community, reader, id, %{
       action: action,
       subscription_id: rule.subscription_id,
       revision: rule.revision
@@ -1085,10 +1194,40 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {registry, fact, event}
   end
 
-  defp assert_recheck(registry, fact, reader) do
+  defp recheck_children(event) do
+    Repo.all(from(e in Event, where: e.causation_id == ^event.id))
+  end
+
+  defp scan_nine(f, registry) do
+    {fact, root} = scan_source(f)
+
+    Enum.reduce(1..3, root, fn _, page ->
+      assert {:ok, _} = EventHub.handoff(registry, page.id, %{})
+      assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+      Repo.get_by(Event, type: "subs_post_scan_page", causation_id: page.id)
+    end)
+
+    found = matches(fact)
+    assert length(found) == 9
+    found
+  end
+
+  defp consume_recheck(registry, event) do
+    assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
+
+    assert {:ok, [%WorkItem{status: :completed}]} =
+             EventHub.consume(registry, :isolated_subs_recheck, 0, 1)
+
+    assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+  end
+
+  defp assert_recheck(registry, fact, reader, operation) do
+    scope = Repo.get_by!(Event, type: "subs_match_recheck_scope", operation_ref: operation)
+    consume_recheck(registry, scope)
     [match] = matches(fact)
     event = Repo.get_by!(Event, type: "subs_match_recheck", suboperation_ref: match.match_ref)
-    assert event.causation_id == match.source_event_id
+    assert event.causation_id == scope.id
+    assert event.payload["source_event_id"] == match.source_event_id
     assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
 
     {result, sample} =
@@ -1105,6 +1244,19 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   end
 
   defp inbox_next(registry), do: EventHub.consume(registry, :isolated_subs_inbox, 0, 1)
+
+  defp sweep_scan_page(registry, parent) do
+    page = Repo.get_by!(Event, type: "subs_post_scan_page", causation_id: parent.id)
+
+    assert Enum.any?(1..20, fn _ ->
+             assert {:ok, _} = EventHub.sweep(registry)
+
+             Repo.get_by(WorkItem, event_id: page.id, listener_key: "subs_post_publication") !=
+               nil
+           end)
+
+    page
+  end
 
   defp scan_next(registry), do: EventHub.consume(registry, :subs_post_publication, 0, 1)
 

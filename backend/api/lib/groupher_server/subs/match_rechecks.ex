@@ -15,20 +15,38 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
 
-  event(:subs_match_recheck,
-    required: [:match_ref, :change_ref],
-    identity: [:match_ref, :change_ref],
+  @page_size 4
+
+  event(:subs_match_recheck_scope,
+    required: [:change_ref, :scope_type, :scope_ref, :generation],
+    identity: [:change_ref, :scope_type, :scope_ref],
+    compare: [:generation],
+    validator: :valid_scope?,
+    require_suboperation: true
+  )
+
+  event(:subs_match_recheck_page,
+    required: [:scope_event_id, :after_match_ref],
+    identity: [:scope_event_id, :after_match_ref],
     compare: [],
+    validator: :valid_page?,
+    require_suboperation: true
+  )
+
+  event(:subs_match_recheck,
+    required: [:match_ref, :change_ref, :source_event_id],
+    identity: [:match_ref, :change_ref],
+    compare: [:source_event_id],
     validator: :valid?,
     require_suboperation: true
   )
 
-  listen([:subs_match_recheck])
+  listen([:subs_match_recheck_scope, :subs_match_recheck_page, :subs_match_recheck])
 
   @doc "暂停和取消终止原关系的未结资格，恢复不补发。"
-  def choice_changed(%{action: action, subscription_id: id}, operation_ref)
+  def choice_changed(%{action: action, subscription_id: id, revision: revision}, operation_ref)
       when action in [:pause, :cancel] do
-    enqueue(from(m in Match, where: m.subscription_id == ^id), operation_ref)
+    enqueue("subscription", id, revision, operation_ref)
   end
 
   def choice_changed(_, _), do: {:ok, :unchanged}
@@ -40,83 +58,191 @@ defmodule GroupherServer.Subs.MatchRechecks do
         operation_ref
       )
       when is_integer(start) do
-    query =
-      from(m in Match,
-        where:
-          m.community_ref == ^original.community_ref and
-            m.post_generation == ^original.post_generation
-      )
-
-    enqueue(query, operation_ref)
+    enqueue("module", original.community_ref, original.post_generation, operation_ref)
   end
 
   def module_changed(_, _, _), do: {:ok, :unchanged}
 
   @doc "只按本次关闭的逻辑实例定位，迁回不沿用物理行。"
-  def closed_bindings(instances, operation_ref) do
-    ids = Enum.map(instances, & &1.id)
-    enqueue(from(m in Match, where: m.scope_ref in ^ids), operation_ref)
+  def closed_bindings([], _), do: {:ok, :unchanged}
+
+  def closed_bindings([first | _], operation_ref) do
+    enqueue("binding", operation_ref, 0, operation_ref, first.closed_at)
   end
 
   defp enabled? do
     @test_build and Application.get_env(:groupher_server, :post_publication_joint, false)
   end
 
-  defp enqueue(query, operation_ref) do
+  defp enqueue(type, ref, generation, operation_ref, time \\ DateTime.utc_now(:second)) do
     if enabled?() do
-      registry = PostPublicationJoint.registry!()
-      time = DateTime.utc_now(:second)
+      payload = %{
+        scope_type: type,
+        scope_ref: ref,
+        generation: generation,
+        change_ref: operation_ref
+      }
 
-      query
-      |> order_by([m], m.match_ref)
-      |> select([m], {m.match_ref, m.source_event_id})
-      |> Repo.all()
-      |> Enum.reduce_while({:ok, :registered}, fn {ref, source_id}, result ->
-        meta = %EventHub.Meta{
-          operation_ref: operation_ref,
-          suboperation_ref: ref,
-          causation_id: source_id,
-          occurred_at: time
-        }
+      meta = %EventHub.Meta{
+        operation_ref: operation_ref,
+        suboperation_ref: type,
+        occurred_at: time
+      }
 
-        case EventHub.persist(
-               registry,
-               :subs_match_recheck,
-               1,
-               %{match_ref: ref, change_ref: operation_ref},
-               meta
-             ) do
-          {:ok, _} -> {:cont, result}
-          {:error, _} = error -> {:halt, error}
-        end
-      end)
+      EventHub.persist(
+        PostPublicationJoint.registry!(),
+        :subs_match_recheck_scope,
+        1,
+        payload,
+        meta
+      )
     else
       {:ok, :disabled}
     end
   end
 
   @doc false
-  def valid?(payload) do
-    Enum.all?([payload.match_ref, payload.change_ref], fn ref ->
-      is_binary(ref) and Ecto.UUID.cast(ref) == {:ok, ref}
-    end)
+  def valid_scope?(%{
+        change_ref: change,
+        scope_type: type,
+        scope_ref: ref,
+        generation: generation
+      }) do
+    uuid?(change) and is_integer(generation) and generation >= 0 and
+      case type do
+        "subscription" -> is_integer(ref) and ref > 0
+        "module" -> is_binary(ref) and ref != ""
+        "binding" -> ref == change and generation == 0
+        _ -> false
+      end
   end
+
+  @doc false
+  def valid_page?(payload), do: uuid?(payload.scope_event_id) and uuid?(payload.after_match_ref)
+
+  @doc false
+  def valid?(payload) do
+    uuid?(payload.match_ref) and uuid?(payload.change_ref) and uuid?(payload.source_event_id)
+  end
+
+  defp uuid?(ref), do: is_binary(ref) and Ecto.UUID.cast(ref) == {:ok, ref}
 
   @doc false
   @impl true
   def handle(event, _) do
     if enabled?() and Repo.in_transaction?() do
-      recheck(event)
+      dispatch(event)
     else
       {:error, {:failed, :subs_recheck_disabled}}
     end
+  end
+
+  defp dispatch(%{type: :subs_match_recheck} = event), do: recheck(event)
+
+  defp dispatch(event) do
+    registry = PostPublicationJoint.registry!()
+
+    with {:ok, root, cursor} <- original(registry, event),
+         true <- root.meta.suboperation_ref == root.payload.scope_type,
+         true <- root.meta.operation_ref == root.payload.change_ref,
+         rows <- page(root.payload, cursor),
+         {:ok, _} <- persist_page(registry, root, event.id, rows) do
+      {:ok, :completed}
+    else
+      false ->
+        {:error, {:failed, :subs_recheck_scope_conflict}}
+
+      {:error, reason} when reason in [:event_conflict, :subs_recheck_scope_conflict] ->
+        {:error, {:failed, reason}}
+
+      {:error, reason} ->
+        {:error, {:retry, reason}}
+    end
+  end
+
+  defp original(_, %{type: :subs_match_recheck_scope} = event), do: {:ok, event, nil}
+
+  defp original(registry, %{payload: payload, meta: meta}) do
+    with {:ok, root} <-
+           EventHub.source_event(registry, payload.scope_event_id, :subs_match_recheck_scope, 1),
+         true <- root.meta.operation_ref == meta.operation_ref,
+         true <- root.meta.occurred_at == meta.occurred_at,
+         true <- meta.suboperation_ref == payload.after_match_ref do
+      {:ok, root, payload.after_match_ref}
+    else
+      false -> {:error, :subs_recheck_scope_conflict}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp page(scope, cursor) do
+    scope
+    |> scoped()
+    |> after_ref(cursor)
+    |> order_by([m], m.match_ref)
+    |> limit(^(@page_size + 1))
+    |> select([m], {m.match_ref, m.source_event_id})
+    |> Repo.all()
+  end
+
+  defp scoped(%{scope_type: "subscription", scope_ref: id, generation: revision}) do
+    from(m in Match, where: m.subscription_id == ^id and m.subscription_revision <= ^revision)
+  end
+
+  defp scoped(%{scope_type: "module", scope_ref: ref, generation: generation}) do
+    from(m in Match, where: m.community_ref == ^ref and m.post_generation == ^generation)
+  end
+
+  defp scoped(%{scope_type: "binding", scope_ref: operation}) do
+    from(m in Match,
+      join: instance in CMS.Model.BindingInstance,
+      on: instance.id == m.scope_ref,
+      where: instance.close_operation_ref == ^operation
+    )
+  end
+
+  defp after_ref(query, nil), do: query
+  defp after_ref(query, cursor), do: where(query, [m], m.match_ref > ^cursor)
+
+  defp persist_page(registry, root, parent, rows) do
+    {items, remaining} = Enum.split(rows, @page_size)
+
+    result =
+      Enum.reduce_while(items, {:ok, :registered}, fn {ref, source}, _ ->
+        payload = %{match_ref: ref, change_ref: root.payload.change_ref, source_event_id: source}
+
+        case persist(registry, root, parent, ref, :subs_match_recheck, payload) do
+          {:ok, _} = result -> {:cont, result}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+
+    with {:ok, _} <- result, [_ | _] <- remaining do
+      {cursor, _} = List.last(items)
+      payload = %{scope_event_id: root.id, after_match_ref: cursor}
+      persist(registry, root, parent, cursor, :subs_match_recheck_page, payload)
+    else
+      [] -> result
+      {:error, _} = error -> error
+    end
+  end
+
+  defp persist(registry, root, parent, ref, type, payload) do
+    meta = %EventHub.Meta{
+      operation_ref: root.meta.operation_ref,
+      suboperation_ref: ref,
+      causation_id: parent,
+      occurred_at: root.meta.occurred_at
+    }
+
+    EventHub.persist(registry, type, 1, payload, meta)
   end
 
   defp recheck(%{payload: payload, meta: meta}) do
     with %Match{} = match <- Repo.get(Match, payload.match_ref),
          true <-
            meta.operation_ref == payload.change_ref and meta.suboperation_ref == match.match_ref and
-             meta.causation_id == match.source_event_id,
+             payload.source_event_id == match.source_event_id,
          {:ok, root} <-
            EventHub.source_event(
              PostPublicationJoint.registry!(),
