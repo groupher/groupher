@@ -1,7 +1,7 @@
 defmodule GroupherServer.Test.Subs.PostResourceMatch do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, EventHub, Messaging, Repo, Subs}
+  alias GroupherServer.{CMS, EventHub, Messaging, Passport, Repo, Subs}
   alias CMS.Articles.PostPublicationJoint
   alias CMS.Comments.NoticeFact
   alias CMS.Model.{CommandReceipt, PostPublication}
@@ -201,6 +201,83 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     end
 
     assert matches(root) == original
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(f.reader.id)
+  end
+
+  test "纯订阅者审核隐藏与恢复，保留同一已读历史和原 Match", f do
+    choose(f, f.reader)
+    {comment, source} = create(f, mock_comment("review"))
+    registry = Subs.ResourceEvents.registry!()
+    consume(source, registry, :isolated_subs_resource)
+    event = Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
+    consume(event, registry, :isolated_subs_resource)
+    [match] = matches(source)
+    assert reasons(comment, f.reader) == ["subscription"]
+
+    {:ok, reviewer} = db_insert(:user)
+
+    %Passport.Model.GlobalPassport{}
+    |> Passport.Model.GlobalPassport.changeset(%{
+      user_id: reviewer.id,
+      permissions: %{"review.platform.decide" => true}
+    })
+    |> Repo.insert!()
+
+    authorize = fn ids ->
+      query =
+        CMS.Gate.scope(
+          CMS.Model.Comment,
+          f.reader,
+          :read,
+          CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: f.site.id)
+        )
+
+      visible =
+        if Repo.exists?(from(c in query, where: c.id == ^comment.id)) do
+          Repo.all(
+            from(n in "notice_facts",
+              where: n.id in ^ids and n.scope_ref == ^f.fact.scope_ref,
+              where:
+                n.recipient_id == ^f.reader.id and
+                  n.occurrence_ref == ^Integer.to_string(comment.id),
+              select: n.id
+            ),
+            prefix: "messaging"
+          )
+        else
+          []
+        end
+
+      {:ok, 1, MapSet.new(visible)}
+    end
+
+    read = fn -> NotificationRead.page(f.reader.id, "notification", 10, nil, 1, authorize) end
+    assert {:ok, %{entries: [%{id: id, read_ref: ref}]}} = read.()
+    assert {:ok, 1} = NotificationRead.confirm(f.reader.id, ref, authorize)
+
+    for action <- [:reject, :approve] do
+      command = Ecto.UUID.generate()
+
+      assert {:ok, _} =
+               CMS.decide_review_target(
+                 "comment:#{comment.id}",
+                 "platform",
+                 action,
+                 reviewer,
+                 command
+               )
+
+      if action == :reject, do: assert({:error, :unavailable} = read.())
+      recheck(command)
+
+      if action == :reject do
+        assert {:ok, %{entries: []}} = read.()
+      else
+        assert {:ok, %{entries: [%{id: ^id, unread: false}]}} = read.()
+      end
+    end
+
+    assert [^match] = matches(source)
     assert {:ok, %{notification: 0}} = NotificationRead.summary(f.reader.id)
   end
 

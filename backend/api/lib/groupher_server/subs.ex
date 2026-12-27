@@ -24,6 +24,11 @@ defmodule GroupherServer.Subs do
     to: Subs.MatchRechecks,
     as: :comment_changed
 
+  @doc "在真实审核事务内登记按目标分页的原资源复核。"
+  defdelegate recheck_post_review_in_transaction(article_id, comment_id, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :review_changed
+
   @doc "原评论直接通知核验中合并已有订阅依据。"
   defdelegate resource_evidence_in_transaction(data, meta), to: Subs.ResourceEvents, as: :evidence
 
