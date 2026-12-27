@@ -6,7 +6,7 @@ import { assertCleanWorkspace, digest, workingRevision } from './select.mjs'
 import { root } from './validate.mjs'
 
 /** 只回收固定计划中的受管执行键，复核本地工作区及原始运行归属。 */
-export async function recoverScenario(plan, key, run) {
+export async function recoverScenario(plan, key, run, recover = recoverLocalCase) {
   const { id, ...payload } = plan
   if (plan.version !== 1 || digest(payload) !== id) throw new Error('System 恢复计划摘要不符')
   const unit = plan.selected?.system?.[key]
@@ -19,7 +19,7 @@ export async function recoverScenario(plan, key, run) {
     throw new Error('System 恢复目标不符')
   if (plan.revision === plan.candidate) assertCleanWorkspace()
   else if (workingRevision() !== plan.revision) throw new Error('System 恢复工作区不符')
-  await recoverLocalCase(root, plan, unit, run)
+  await recover(root, plan, unit, run)
 }
 
 if (import.meta.main) {

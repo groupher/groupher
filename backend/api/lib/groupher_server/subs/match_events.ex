@@ -118,6 +118,7 @@ defmodule GroupherServer.Subs.MatchEvents do
     matches =
       Repo.all(
         from(m in Match,
+          where: m.authorization_type == :public_post,
           where: m.occurrence_ref == ^fact.occurrence_ref and m.recipient_id == ^recipient
         )
       )

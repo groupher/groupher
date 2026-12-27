@@ -45,8 +45,11 @@ import {
   isAllowedInstanceMutation,
 } from './request-guards.ts'
 import { serviceEnvironmentRoutes } from './service-environment-routes.ts'
+import { scenarioControlRoutes } from './scenario-control-routes.ts'
+import { ScenarioRunControl } from './scenario-run-control.ts'
 import { ServiceEnvironmentStore } from './service-environment.ts'
 import { REPO_ROOT, SERVICE_DEFINITIONS, SERVICE_RELATIONS } from './services.ts'
+import { scenarioReports } from './scenario-reports.ts'
 import { registryRoot, userDataRoot } from './storage-paths.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
@@ -207,6 +210,20 @@ app.get('/api/identity', (context) =>
   context.json(managedIdentity || { repoRoot: REPO_ROOT, apiOrigin: origin }),
 )
 
+const scenarioInstance =
+  managedIdentity?.role === 'secondary' ? managedIdentity.instanceId : undefined
+const scenarioControl = scenarioInstance
+  ? new ScenarioRunControl(
+      (await import('../../../../scripts/scenarios/hub-control.mjs')).hubScenarioRunner(
+        scenarioInstance,
+      ),
+    )
+  : undefined
+app.route(
+  '/api/scenarios/control',
+  scenarioControlRoutes(scenarioInstance, hubOrigins, scenarioControl),
+)
+
 app.post('/api/environment/ensure', async (context) => {
   try {
     await portless.ensure()
@@ -241,6 +258,11 @@ app.post('/api/browser-metrics', async (context) => {
       400,
     )
   }
+})
+
+app.get('/api/scenarios', async (context) => {
+  context.header('Cache-Control', 'no-store')
+  return context.json(await scenarioReports(REPO_ROOT))
 })
 
 app.get('/api/services', (context) => {
@@ -424,6 +446,7 @@ const prepareShutdown = (): Promise<void> => {
   shutdownPreparation = (async () => {
     processMetricsMonitor.close()
     gitMonitor.close()
+    await scenarioControl?.close()
     await manager.shutdown()
     await metricsStore.close()
   })()

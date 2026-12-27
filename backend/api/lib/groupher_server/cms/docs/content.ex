@@ -46,7 +46,8 @@ defmodule GroupherServer.CMS.Docs.Content do
              version: 1,
              changed_at: DateTime.utc_now(:second)
            })
-           |> Repo.insert() do
+           |> Repo.insert(),
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.article(article, operation_ref, :create) do
       {:ok, %{article: article, working_copy: work, lifecycle: lifecycle}}
     else
       :error -> {:error, :invalid_doc_identity}

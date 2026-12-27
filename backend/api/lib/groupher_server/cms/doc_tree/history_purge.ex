@@ -84,6 +84,11 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
       {:error, reason} -> Repo.rollback(reason)
     end
 
+    case CMS.SearchArtiments.SourceJoint.close_docs(article_ids, operation_ref) do
+      {:ok, _} -> nil
+      {:error, reason} -> Repo.rollback(reason)
+    end
+
     case AlertWall.mark_articles_deleted_in_transaction(article_ids, operation_ref) do
       {:ok, :pass} -> {:ok, :pass}
       {:error, reason} -> Repo.rollback(reason)

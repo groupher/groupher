@@ -375,6 +375,15 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     invoke_with_route(identity, current, provider, recipient)
   end
 
+  @doc "只读复核冻结记录和原始资格，不领取、不调用供应商。"
+  def check_verified(recipient, identity, evidence) when is_integer(recipient) do
+    transaction(fn ->
+      {_, schedule, attempt} = lock_attempt(identity, {:invoke, recipient})
+      verify_request(schedule, attempt, evidence)
+      :verified
+    end)
+  end
+
   defp invoke_with_route(identity, current, provider, recipient) do
     with {:ok, :claimed} <-
            transaction(fn ->

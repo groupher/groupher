@@ -37,6 +37,33 @@ defmodule GroupherServer.Search.Match do
     end
   end
 
+  @doc "验证单社区和单来源的话题条件，只接受直接匹配字段与 AND。"
+  def validate_topic(input, community, recipient)
+      when is_binary(community) and byte_size(community) > 0 and is_integer(recipient) and
+             recipient > 0 do
+    with {:ok, query} <- Query.decode(input),
+         %Query{
+           communities: [^community],
+           text: "",
+           sort: [],
+           sources: [%{"resource" => "artiment", "filter" => filter}]
+         } <- query,
+         true <- conjunction?(filter),
+         {:ok, _} <- Filter.bind(filter, CMS.direct_match_fields(), recipient),
+         {:ok, canonical} <- Query.encode(query) do
+      {:ok, canonical}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :unsupported_match_condition}
+    end
+  end
+
+  def validate_topic(_, _, _), do: {:error, :invalid_match_context}
+
+  defp conjunction?(%{"and" => [_ | _] = children}), do: Enum.all?(children, &conjunction?/1)
+  defp conjunction?(%{"field" => _}), do: true
+  defp conjunction?(_), do: false
+
   @doc "单项匹配复用批量执行路径。"
   def match(resource, query, %Ctx{} = ctx) do
     with {:ok, %{"single" => result}} <-

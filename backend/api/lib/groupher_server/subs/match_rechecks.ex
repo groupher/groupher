@@ -204,11 +204,14 @@ defmodule GroupherServer.Subs.MatchRechecks do
   end
 
   defp scope_types(query) do
-    if Subs.Config.resource_enabled?() do
-      query
-    else
-      where(query, [m], m.authorization_type == :public_post)
-    end
+    supported =
+      if Subs.Config.resource_enabled?() do
+        [:public_post, :public_post_resource]
+      else
+        [:public_post]
+      end
+
+    where(query, [m], m.authorization_type in ^supported)
   end
 
   defp scoped(%{scope_type: "comment", scope_ref: id, generation: scope}) do
@@ -309,6 +312,8 @@ defmodule GroupherServer.Subs.MatchRechecks do
       withdraw(match, evidence.fact)
     end
   end
+
+  defp recheck_match(%Match{}), do: {:error, :match_conflict}
 
   defp verify(match, %{fact: fact, status: :terminated}) do
     with {:ok, :verified} <- Matches.verify_origin(match, fact), do: {:ok, :terminated}

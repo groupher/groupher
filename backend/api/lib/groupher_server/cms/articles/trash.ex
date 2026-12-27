@@ -275,7 +275,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
            CMS.Mentions.remove_in_transaction({:article, canonical.id}),
          {:ok, :pass} <-
            CMS.Articles.RetainedHistory.ensure_unprotected(canonical, item.community_id),
-         {:ok, :registered} <-
+         {:ok, disposition} when disposition in [:registered, :suppressed] <-
            CMS.SearchArtiments.Indexer.register_permanent_deletion(
              canonical,
              Keyword.fetch!(opts, :operation_ref)

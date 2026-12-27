@@ -358,6 +358,13 @@ defmodule GroupherServer.Jobs.Workflow do
   """
   @spec search_index(atom(), atom(), term()) :: {:ok, Oban.Job.t() | :pass} | {:error, term()}
   def search_index(action, thread, ref) when is_atom(action) and is_atom(thread) do
+    case GroupherServer.Search.legacy_intent(fn -> enqueue_search(action, thread, ref) end) do
+      {:ok, :suppressed} -> {:ok, :pass}
+      result -> result
+    end
+  end
+
+  defp enqueue_search(action, thread, ref) do
     if Config.skip_enqueue?() do
       {:ok, :pass}
     else

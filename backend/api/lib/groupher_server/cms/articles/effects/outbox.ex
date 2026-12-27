@@ -296,9 +296,15 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
                dedupe_key: DedupeKey.encode([event.id]),
                data: %{}
              }),
-           {:ok, search} <- child(event, "article.search_sync", Jobs.CMSOutboxSearch),
+           {:ok, search} <-
+             GroupherServer.Search.legacy_intent(fn ->
+               child(event, "article.search_sync", Jobs.CMSOutboxSearch)
+             end),
            {:ok, cdn} <- child(event, "article.cdn_purge", Jobs.CMSOutboxCDN) do
-        children = %{press: press, search: search, cdn: cdn}
+        children = %{press: press, cdn: cdn}
+
+        children =
+          if search == :suppressed, do: children, else: Map.put(children, :search, search)
 
         {:ok,
          %{

@@ -12,9 +12,21 @@ defmodule GroupherServer.EventHub.Registry do
       unused: [],
       derived: []
     },
+    search: %{
+      modules: [GroupherServer.CMS.SearchArtiments.SourceEvents],
+      execution: [artiment_search: :runner],
+      unused: [],
+      derived: [artiment_search: :artiment_search_page, artiment_search: :artiment_search_module]
+    },
     interaction: %{
       modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
       execution: [interaction_dispatch: :interaction],
+      unused: [],
+      derived: []
+    },
+    review: %{
+      modules: [GroupherServer.CMS.Review.Source],
+      execution: [review_handoff: :handoff],
       unused: [],
       derived: []
     }

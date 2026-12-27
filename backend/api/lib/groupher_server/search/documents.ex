@@ -15,7 +15,8 @@ defmodule GroupherServer.Search.Documents do
   def persist(inputs) when is_list(inputs) and length(inputs) in 1..@max_batch do
     with {:ok, rows} <- prepare(inputs) do
       Repo.transact_result(fn ->
-        with {:ok, _} <- ready(),
+        with {:ok, _} <- Search.IndexOwnership.admit_projection(),
+             {:ok, _} <- ready(),
              {:ok, outcomes} <- write(rows) do
           {:ok, outcomes}
         end
