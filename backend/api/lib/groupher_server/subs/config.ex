@@ -17,4 +17,9 @@ defmodule GroupherServer.Subs.Config do
     Application.get_env(:groupher_server, :env) == :test and
       Application.get_env(:groupher_server, :subs_community_commands, false) == true
   end
+
+  @doc "必须额外显式开启的话题隔离入口。"
+  def topics_enabled? do
+    enabled?() and Application.get_env(:groupher_server, :isolated_topic_commands, false) == true
+  end
 end
