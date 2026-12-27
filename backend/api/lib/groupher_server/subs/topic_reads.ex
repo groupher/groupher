@@ -13,7 +13,7 @@ defmodule GroupherServer.Subs.TopicReads do
   alias Subs.Model.{Condition, ConditionChannel, Match, RuleDomain, Subscription}
 
   @origin_keys ~w(community_ref scope_ref target_ref occurrence_ref selection_ref operation_ref
-                  occurred_at rule_boundary post_generation post_enabled_from_boundary)a
+                  rule_boundary post_generation post_enabled_from_boundary)a
   @p1_payload ~w(occurrence_ref target_ref scope_ref selection_ref community_ref)a
 
   @doc "读取单个收件人的原话题凭据，整批校验，使用普通 SELECT。"
@@ -143,7 +143,9 @@ defmodule GroupherServer.Subs.TopicReads do
     Map.take(match, @origin_keys) == Map.take(fact, @origin_keys) and
       anchor.scope_ref == match.scope_ref and anchor.occurrence_ref == match.occurrence_ref and
       anchor.actor_id == fact.author_id and match.recipient_id != fact.author_id and
-      anchor.occurred_at == match.occurred_at and anchor.generation == match.channel_generation and
+      DateTime.compare(anchor.occurred_at, match.occurred_at) == :eq and
+      DateTime.compare(match.occurred_at, fact.occurred_at) == :eq and
+      anchor.generation == match.channel_generation and
       match.topic_snapshot_id == fact.selection_ref and match.topic_revision == 1 and
       match.topic_evidence["scope_ref"] == fact.scope_ref and
       match.topic_evidence["authority"] == "public_post" and
@@ -156,7 +158,7 @@ defmodule GroupherServer.Subs.TopicReads do
 
     event.payload == payload and event.business_key == Jason.encode!([fact.occurrence_ref]) and
       event.operation_ref == fact.operation_ref and event.suboperation_ref == fact.suboperation_ref and
-      event.occurred_at == fact.occurred_at and is_nil(event.causation_id)
+      DateTime.compare(event.occurred_at, fact.occurred_at) == :eq and is_nil(event.causation_id)
   end
 
   defp eligibility(_, _, %{status: :terminated}), do: :terminated

@@ -679,7 +679,14 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
       refute Enum.any?(capture.queries, &(&1.verb in ["INSERT", "UPDATE", "DELETE"]))
     end
 
+    same_instant = %{first.occurred_at | microsecond: {0, 6}}
+    refute first.occurred_at == same_instant
+
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :eligible}}} =
+             read.(f.actor.id, [%{first | occurred_at: same_instant}])
+
     for forged <- [
+          %{first | occurred_at: DateTime.add(same_instant, 1, :microsecond)},
           %{first | scope_ref: first.scope_ref + 1},
           %{first | occurrence_ref: Ecto.UUID.generate()},
           %{first | actor_id: f.actor.id},
