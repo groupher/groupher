@@ -53,6 +53,14 @@ mix test test/groupher_server/event_hub_test.exs
 
 [E2.2 演练记录](../../migrations/evidence/event-hub-e2-2.md)记录锁等待复验和单次 SQL 采样。
 
+## Interaction 隔离交接
+
+[InteractionProtocol](../../../backend/api/lib/groupher_server/cms/outbox/interaction_protocol.ex) 在测试构建中显式装配 interaction_change。source_batch 只能绑定唯一 interaction 监听器，禁止普通持久化和普通 Runner。专用 Dispatcher 在原事务锁住最多 500 条来源，按原版本、操作和子操作核对目标、动作与事实。监听器仅规划去向。随后由原 SQL 批量登记待办、推进统计与预览并确认来源。无效来源单独保留失败工作，默认装配与生产调度未启用该路径。
+
+[InteractionRoutes](../../../backend/api/lib/groupher_server/cms/outbox/interaction_routes.ex) 沿用有界 Ticket 来源查询。Post 与评论的点赞和表情直接登记 Ticket，其他文章须已登记来源。收藏增撤均交给成就和通知，文章点赞仅新增时交给这两者，评论点赞和表情仅新增时登记通知。全部有效变化进入统计及预览，文章另交分析。这里的去向表示待办，实际可见性由对应消费者核验。
+
+在独立测试库运行 `mix test test/groupher_server/cms/interactions/interaction_protocol_test.exs`，核对原命令、撤销、来源校验、静态装配和派发。隔离入口与现役入口不得处理同一批来源。
+
 ## 普通批量交接
 
 [Batch](../../../backend/api/lib/groupher_server/event_hub/batch.ex)的 `dispatch(registry, limit)` 自管事务，按到期时间和 ID 锁定最多 100 条待派发来源，跳过已锁行。固定工作使用 main，已知目标或范围由监听器的纯函数 `work_keys(event)` 返回 1 至 64 个键。范围表示后续待展开的工作。声明快照保存 expanded 标记，和 merge_key 互斥。批量与单条复核均从已锁事实推导，调用方不能覆盖已声明的目标。每批最多登记 1024 个去向，预估凭据不超过 256 KiB。超限时只交接此前完整来源，余项留待下一轮。上限为夹具候选值。
