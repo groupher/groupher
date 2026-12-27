@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, EventHub, Messaging, Performance, Repo}
+  alias GroupherServer.{CMS, EventHub, Messaging, Passport, Performance, Repo}
   alias CMS.Model.{ArticleBinding, BindingInstance, PostPublication}
   alias CMS.Model.Mentions.Receipt
   alias EventHub.{Model, Runner, WorkItems}
@@ -397,6 +397,90 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert work.attempts == 1
       assert work.last_error_code == "unknown_channel"
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
+    end)
+  end
+
+  test "审核父评论同时复核直属回复，隐藏和恢复保留已读，撤权后不复活", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      reviewer = ctx.other
+
+      %Passport.Model.GlobalPassport{}
+      |> Passport.Model.GlobalPassport.changeset(%{
+        user_id: reviewer.id,
+        permissions: %{"review.platform.decide" => true}
+      })
+      |> Repo.insert!()
+
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      {:ok, child} =
+        CMS.Comments.reply_comment(parent, body([ctx.owner]), ctx.reader, Ecto.UUID.generate())
+
+      [event] = events(child)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      authorize = authorize(ctx, child, event)
+
+      assert {:ok, %{entries: [%{id: original, read_ref: ref}]}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      assert {:ok, 1} = NotificationRead.confirm(ctx.owner.id, ref, authorize)
+
+      review = fn action ->
+        command = Ecto.UUID.generate()
+
+        {result, sample} =
+          SqlCapture.capture("parent", "reply", fn ->
+            CMS.decide_review_target(
+              "comment:#{parent.id}",
+              "platform",
+              action,
+              reviewer,
+              command
+            )
+          end)
+
+        assert {:ok, _} = result
+
+        IO.inspect({action, SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+          label: "parent reply SQL"
+        )
+
+        operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+        [check] =
+          Repo.all(
+            from(e in Model.Event,
+              where: e.causation_id == ^event.id and e.operation_ref == ^operation
+            )
+          )
+
+        assert {:ok, [%{status: :completed}]} = consume(check)
+      end
+
+      review.(:reject)
+
+      assert {:ok, %{entries: []}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      review.(:approve)
+
+      assert {:ok, %{entries: [%{id: ^original, unread: false}]}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      review.(:reject)
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
+                 enabled: false,
+                 generation: 1
+               })
+
+      review.(:approve)
+
+      assert {:ok, %{entries: []}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
     end)
   end
 
