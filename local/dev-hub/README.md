@@ -6,6 +6,14 @@ Groupher Dev Hub 是 Groupher monorepo 的本地开发控制台。它把分散�
 
 ![Groupher Dev Hub 服务列表](./docs/dev-hub-overview.png)
 
+## Scenarios 本地历史
+
+从页头进入 Scenarios，查看当前 checkout 的默认输出 `.playwright/scenarios/runs/<计划前缀>-<时间戳>` 或直接导入的 `.playwright/scenarios/<运行目录>`。只读接口 `GET /api/scenarios` 复用 Hub 访问校验，[报告读取器](./src/server/scenario-reports.ts)核对计划摘要、候选版本、执行键和验收步骤。将托管产物的 `plan.json`、`summary.json` 和 `system` 目录复制到同一新目录即可浏览。浏览无需启动业务服务或连接业务库。
+
+Overview 按执行键计数，并预览原计划的执行范围。Cases 按业务 ID 筛选，Runs 查看尝试号、分片耗时、来源和未完成步骤。缺失、错版或含外部链接的报告计入不可用数。接口只返回展示字段，隐藏原始诊断、凭据和受管实例标识。
+
+通过状态要求计划、样本摘要、运行身份、必要步骤和清理结果一致。原始汇总与分片冲突时拒绝展示。摘要校验用于识别内容不一致，导入时仍须确认产物来源。运行 [报告回归](./src/server/scenario-reports.test.ts) 验证共享键、错版、空样本伪通过和链接拒绝。当前预览只读，实际执行与回收仍使用[场景命令](../../docs/infra/tooling/acceptance/scenarios.md)。
+
 图中是列表视图：顶部汇总当前分支、代码改动和服务数量；中间按 Frontend / Backend 分组展示服务及技术栈；每个可运行服务都可以直接启动，运行后还能展开终端、查看指标或重启进程。右上角可以在列表视图和依赖关系图之间切换。
 
 ## 为什么需要 Dev Hub

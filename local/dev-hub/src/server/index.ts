@@ -47,6 +47,7 @@ import {
 import { serviceEnvironmentRoutes } from './service-environment-routes.ts'
 import { ServiceEnvironmentStore } from './service-environment.ts'
 import { REPO_ROOT, SERVICE_DEFINITIONS, SERVICE_RELATIONS } from './services.ts'
+import { scenarioReports } from './scenario-reports.ts'
 import { registryRoot, userDataRoot } from './storage-paths.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
@@ -241,6 +242,11 @@ app.post('/api/browser-metrics', async (context) => {
       400,
     )
   }
+})
+
+app.get('/api/scenarios', async (context) => {
+  context.header('Cache-Control', 'no-store')
+  return context.json(await scenarioReports(REPO_ROOT))
 })
 
 app.get('/api/services', (context) => {

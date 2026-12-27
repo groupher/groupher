@@ -87,6 +87,10 @@ EventHub 监听按事件类型静态登记，用户订阅动态保存在 Subs。
 
 夹具用真实设撤标签命令，在同一事务中登记隔离事实与原成员发生边界。边界冲突回滚标签和事实。退出再加入后，原实例终止，新实例不能承接旧发生。撤订重选产生新的社区条件，话题条件仍由夹具提供。当前公开匹配可以恢复，权威来源未完整覆盖的区间保持 pending。
 
+**S4 隔离持久化。** `13000` 在原表内扩展话题容器、条件及证据。本人命令 `Subs.update_topic` 仅在测试环境且同时开启 `subs_community_commands` 和 `isolated_topic_commands` 时可用。每人每社区最多 20 条未结束条件，暂停仍计入。命令按原社区 Gate、域锁、容器修订和条件身份校验，停用末项关闭容器。社区人数和列表仅计 `post_publication`。只允许单社区、单来源和 AND，字段与预算复用 Search。
+
+隔离首发试验以 `Subs.claim_topic_page_in_transaction` 从原 P1 事件核验当前公开授权和原边界，按条件 ID 每批最多 32 条调用 Search。当前仅原快照可证明的固定字段参与认领，可变字段缺连续证据时保持待核实。首次身份按条件、绑定、目标唯一。每条命中单独交接 `subs_post_topic_matched`，仅保存原事实和必要摘要，消息消费、未覆盖来源及生产接管仍待联验。待查页不能据游标视为全部成功。
+
 ### 已有 Match 的复核
 
 首次 Match 和轻量事件同事务提交，EventHub 可靠交接给 Messaging。Subs 不读收件箱或等待投递回执。Messaging 不复制完整资格状态机。按 Match 和渠道批量调用 `Subs.verify_many`，返回结果、原因与核验证据。Search 只提供[匹配证据](../../search/roadmap/query-contract.md#单资源匹配)，最终资格归 Subs。

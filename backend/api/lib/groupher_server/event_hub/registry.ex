@@ -11,6 +11,12 @@ defmodule GroupherServer.EventHub.Registry do
       execution: [interaction_dispatch: :interaction],
       unused: [],
       derived: []
+    },
+    review: %{
+      modules: [GroupherServer.CMS.Review.Source],
+      execution: [review_handoff: :handoff],
+      unused: [],
+      derived: []
     }
   }
 
