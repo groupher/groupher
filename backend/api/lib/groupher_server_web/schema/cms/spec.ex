@@ -22,7 +22,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
   import Absinthe.Resolution.Helpers, only: [dataloader: 2]
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Subs}
 
   alias CMS.Model.CoverBackground
 
@@ -3348,6 +3348,34 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     end
   end
 
+  enum :community_subscription_action do
+    value(:select)
+    value(:pause)
+    value(:resume)
+    value(:cancel)
+  end
+
+  object :community_subscription do
+    field(:subscription_id, non_null(:id))
+    field(:revision, non_null(:integer))
+    field(:paused, non_null(:boolean))
+  end
+
+  object :community_subscription_choice do
+    field(:post_available, non_null(:boolean))
+    field(:current, :community_subscription)
+  end
+
+  object :community_subscription_receipt do
+    field(:subscription_id, non_null(:id))
+    field(:revision, non_null(:integer))
+  end
+
+  object :community_subscription_update do
+    field(:receipt, non_null(:community_subscription_receipt))
+    field(:current, :community_subscription)
+  end
+
   object :community do
     meta(:cache, max_age: 30)
     @desc "Stable, immutable Community identity."
@@ -3386,6 +3414,11 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:articles_count, :integer)
     @desc "Number of community subscribers."
     field(:subscribers_count, :integer)
+    @desc "当前环境是否提供隔离社区选择。"
+    field(:subscription_choices_enabled, non_null(:boolean),
+      resolve: fn _, _, _ -> {:ok, Subs.enabled?()} end
+    )
+
     field(:admins_count, :integer)
 
     @desc "Total number of tags configured for the community."

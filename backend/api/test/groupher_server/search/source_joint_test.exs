@@ -412,8 +412,10 @@ defmodule GroupherServer.Search.SourceJointTest do
 
     deliver(registry, latest)
     deliver(registry, old)
-    assert [_, source] = events(article.id)
-    assert source.operation_ref == latest.operation_ref
+    registered = events(article.id)
+    assert length(registered) == 2
+    refute Enum.any?(registered, &(&1.operation_ref == old.operation_ref))
+    assert [source] = Enum.filter(registered, &(&1.operation_ref == latest.operation_ref))
     deliver(registry, source)
     assert %{state: :active, binding_revision: 2, article_revision: 1} = document(article, :article)
   end

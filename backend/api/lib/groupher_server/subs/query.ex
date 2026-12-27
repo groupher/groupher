@@ -9,6 +9,9 @@ defmodule GroupherServer.Subs.Query do
 
   alias GroupherServer.{Accounts, CMS, Repo, Subs}
   alias Accounts.Model.User
+  alias CMS.Model.Community
+  alias Helper.ORM
+  alias Helper.ORM.Pagi.Order
   alias Subs.Model.{Condition, ConditionChannel, RuleDomain, Subscription}
 
   @doc "始终在当前 Gate 下核验本人读权限，重放也经此入口。"
@@ -23,6 +26,84 @@ defmodule GroupherServer.Subs.Query do
   end
 
   def current_for_actor(_, _), do: {:error, :invalid_subscription_request}
+
+  @doc "只提供当前可读社区中已建域的站内选项。"
+  def choice(community, %User{id: id} = actor) do
+    with true <- Subs.Config.enabled?(),
+         {:ok, canonical} <- CMS.check_resource_access(actor, :read, community),
+         {:ok, domain} <- domain(canonical.ref),
+         {:ok, selected} <- current(canonical.ref, id) do
+      {:ok, %{post_available: not is_nil(domain.post_enabled_from_boundary), current: selected}}
+    else
+      false -> {:ok, nil}
+      {:error, :subs_domain_unavailable} -> {:ok, nil}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "分页仅返回本人仍有权查看的社区，暂停保留关系。"
+  def page_own(%User{id: id}, pagi) do
+    if Subs.Config.enabled?() do
+      query =
+        from(c in CMS.communities_public_query(),
+          where: c.ref in subquery(from(r in subquery(own_refs(id)), select: r.community_ref))
+        )
+
+      ORM.pagi(query, pagi,
+        for: Community,
+        order: %Order{
+          fields: [:inserted_at, :id],
+          directions: [:desc, :desc],
+          cursor_fields: [:inserted_at, :id]
+        },
+        surface: "subs.own_communities",
+        query_fingerprint: Base.encode64(:erlang.term_to_binary(id))
+      )
+    else
+      {:error, :subs_disabled}
+    end
+  end
+
+  @doc "只在隔离域按稳定引用读取未取消关系。"
+  def subscribers(ref) do
+    with true <- Subs.Config.enabled?(),
+         {:ok, _} <- domain(ref) do
+      {:ok,
+       from(s in Subscription,
+         where: s.community_ref == ^ref and is_nil(s.cancelled_at_boundary),
+         select: s.user_id
+       )}
+    else
+      false -> {:error, :subs_disabled}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "批量读回本人关系，不向公开缓存写入。"
+  def memberships(refs, id) do
+    if Subs.Config.enabled?() do
+      query = from(ref in subquery(own_refs(id)), where: ref.community_ref in ^refs)
+      {:ok, MapSet.new(Repo.all(query), & &1.community_ref)}
+    else
+      {:error, :subs_disabled}
+    end
+  end
+
+  defp own_refs(id) do
+    from(s in Subscription,
+      join: d in RuleDomain,
+      on: d.community_ref == s.community_ref,
+      where: s.user_id == ^id and is_nil(s.cancelled_at_boundary) and is_nil(d.retired_at),
+      select: %{community_ref: s.community_ref}
+    )
+  end
+
+  defp domain(ref) do
+    case Repo.get(RuleDomain, ref) do
+      %RuleDomain{retired_at: nil} = domain -> {:ok, domain}
+      _ -> {:error, :subs_domain_unavailable}
+    end
+  end
 
   @doc "返回本人当前条件，未选择时返回 nil。"
   def current(community_ref, user_id) do

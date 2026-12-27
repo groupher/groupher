@@ -5,6 +5,7 @@ import useViewingThread from '~/hooks/useViewingThread'
 import useCommunity from '~/stores/community/hooks'
 import TabBar from '~/ui/TabBar'
 import ViewportTracker from '~/ui/ViewportTracker'
+import CommunitySubscription from '~/unit/CommunitySubscription'
 import CustomHeaderLinks from '~/unit/HeaderLinks'
 
 import useSalon from '../salon/hero_layout'
@@ -27,6 +28,7 @@ export default function HeroLayout() {
       <div className={s.inner}>
         <CommunityBrief />
         <div className={s.tabs}>
+          <CommunitySubscription />
           <TabBar
             source={publicThreads}
             onChange={(path) => void navigate({ to: `/${community.slug}/${path}` as never })}

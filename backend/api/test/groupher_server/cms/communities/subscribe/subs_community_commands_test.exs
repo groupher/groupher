@@ -2,11 +2,56 @@ defmodule GroupherServer.Test.Subs.CommunityCommandsTest do
   @moduledoc "S2.1 的本人选择命令、原回执、域代次及现役关系隔离。"
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.Subs
+  alias GroupherServer.{Performance, Subs}
+  alias Performance.SqlCapture
   alias CMS.Model.{CommandReceipt, Community, CommunityLifecycle, CommunitySubscriber}
   alias Subs.Model.{Condition, ConditionChannel, RuleDomain, Subscription}
 
   @option %{action: :select, subscription_id: 0, revision: 0}
+
+  @detail """
+  query Community($slug: String!) {
+    community(slug: $slug) { viewerHasSubscribed subscribersCount subscriptionChoicesEnabled }
+  }
+  """
+
+  @choice """
+  query CommunitySubscriptionChoice($community: String!) {
+    communitySubscriptionChoice(community: $community) {
+      postAvailable
+      current { subscriptionId revision paused }
+    }
+  }
+  """
+
+  @update """
+  mutation UpdateCommunitySubscription($community: String!, $commandId: ID!,
+      $action: CommunitySubscriptionAction!, $subscriptionId: ID!, $revision: Int!) {
+    updateCommunitySubscription(community: $community, commandId: $commandId,
+      action: $action, subscriptionId: $subscriptionId, revision: $revision) {
+      receipt { subscriptionId revision }
+      current { subscriptionId revision paused }
+    }
+  }
+  """
+
+  @mine """
+  query PagedOwnCommunitySubscriptions($pagi: PagiInput) {
+    pagedOwnCommunitySubscriptions(pagi: $pagi) {
+      entries { slug }
+      pageInfo { ... on OffsetPageInfo { totalCount } }
+    }
+  }
+  """
+
+  @subscribers """
+  query PagedCommunitySubscribers($community: String!, $pagi: PagiInput) {
+    pagedCommunitySubscribers(community: $community, pagi: $pagi) {
+      entries { login }
+      pageInfo { ... on OffsetPageInfo { totalCount } }
+    }
+  }
+  """
 
   setup do
     key = :subs_community_commands
@@ -25,6 +70,166 @@ defmodule GroupherServer.Test.Subs.CommunityCommandsTest do
     Application.put_env(:groupher_server, key, true)
     {:ok, community} = mock_community(owner)
     %{community: community, owner: owner, reader: reader}
+  end
+
+  test "GraphQL 本人选择、原回执、跨账号读回与两侧分页", f do
+    conn = simu_conn(:user, f.reader)
+    owner = simu_conn(:user, f.owner)
+    args = %{community: f.community.slug}
+    assert query_error?(simu_conn(:guest), @choice, args)
+    assert %{"postAvailable" => true, "current" => nil} = gq_query(conn, @choice, args)
+
+    request =
+      Map.merge(args, %{
+        commandId: Ecto.UUID.generate(),
+        action: "SELECT",
+        subscriptionId: "0",
+        revision: 0
+      })
+
+    assert %{"receipt" => receipt, "current" => %{"subscriptionId" => id, "paused" => false}} =
+             gq_mutation(conn, @update, request)
+
+    assert %{"current" => nil} = gq_query(owner, @choice, args)
+
+    pause = %{
+      request
+      | commandId: Ecto.UUID.generate(),
+        action: "PAUSE",
+        subscriptionId: id,
+        revision: 1
+    }
+
+    assert mutation_error?(owner, @update, pause)
+
+    assert %{"current" => %{"paused" => true, "revision" => 2}} =
+             gq_mutation(conn, @update, pause)
+
+    assert %{"receipt" => ^receipt, "current" => %{"paused" => true}} =
+             gq_mutation(conn, @update, request)
+
+    assert mutation_error?(conn, @update, %{pause | commandId: Ecto.UUID.generate()})
+
+    {:ok, other} = mock_community(f.owner)
+    assert {:ok, _} = Subs.update_community(other, f.reader, Ecto.UUID.generate(), @option)
+    assert {:ok, _} = Subs.update_community(f.community, f.owner, Ecto.UUID.generate(), @option)
+
+    assert %{
+             "viewerHasSubscribed" => true,
+             "subscribersCount" => 2,
+             "subscriptionChoicesEnabled" => true
+           } =
+             gq_query(
+               conn,
+               @detail,
+               %{slug: f.community.slug}
+             )
+
+    pages = fn viewer, query, variables ->
+      for page <- 1..2 do
+        result =
+          gq_query(viewer, query, Map.put(variables, :pagi, %{offset: %{page: page, size: 1}}))
+
+        assert %{"pageInfo" => %{"totalCount" => 2}, "entries" => [entry]} = result
+        entry
+      end
+    end
+
+    for {label, query, variables} <- [{:mine, @mine, %{}}, {:subscribers, @subscribers, args}] do
+      {result, sample} =
+        SqlCapture.capture("community-subscriptions", to_string(label), fn ->
+          gq_query(conn, query, Map.put(variables, :pagi, %{offset: %{page: 1, size: 20}}))
+        end)
+
+      assert length(result["entries"]) == 2
+
+      IO.inspect({label, SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+        label: "Subs paging"
+      )
+    end
+
+    assert Enum.sort(pages.(conn, @mine, %{})) ==
+             Enum.sort([%{"slug" => f.community.slug}, %{"slug" => other.slug}])
+
+    assert Enum.sort(pages.(owner, @subscribers, args)) ==
+             Enum.sort([%{"login" => f.reader.login}, %{"login" => f.owner.login}])
+
+    assert %{"entries" => [%{"slug" => slug}]} = gq_query(owner, @mine, %{})
+    assert slug == f.community.slug
+
+    assert %{"current" => %{"paused" => false, "revision" => 3}} =
+             gq_mutation(conn, @update, %{
+               pause
+               | action: "RESUME",
+                 revision: 2,
+                 commandId: Ecto.UUID.generate()
+             })
+
+    assert %{"current" => nil} =
+             gq_mutation(conn, @update, %{
+               pause
+               | action: "CANCEL",
+                 revision: 3,
+                 commandId: Ecto.UUID.generate()
+             })
+
+    assert %{"entries" => [%{"slug" => remaining}]} = gq_query(conn, @mine, %{})
+    assert remaining == other.slug
+  end
+
+  test "批量读取按社区集合核验本人关系，模块关闭保留本人管理入口", f do
+    {:ok, other} = mock_community(f.owner)
+    assert {:ok, %{current: selected}} = change(f, @option)
+    conn = simu_conn(:user, f.reader)
+
+    assert {:ok, _} =
+             CMS.Dashboard.update_for_operations(
+               f.community,
+               :enable,
+               %{post: false},
+               Ecto.UUID.generate()
+             )
+
+    assert %{"postAvailable" => false, "current" => %{"paused" => false}} =
+             gq_query(conn, @choice, %{community: f.community.slug})
+
+    for refs <- [[f.community.ref], [f.community.ref, other.ref]] do
+      {result, sample} =
+        SqlCapture.capture("community-subscriptions", "batch", fn ->
+          Subs.community_memberships(refs, f.reader.id)
+        end)
+
+      assert result == {:ok, MapSet.new([f.community.ref])}
+      assert [%{verb: "SELECT"}] = sample.queries
+      IO.inspect({length(refs), sample.elapsedUs}, label: "Subs memberships")
+    end
+
+    assert {:ok, _} = change(f, intent(:cancel, selected))
+    assert %{"current" => nil} = gq_query(conn, @choice, %{community: f.community.slug})
+  end
+
+  test "GraphQL 开关关闭时无选项且拒绝本人写入", f do
+    conn = simu_conn(:user, f.reader)
+    args = %{community: f.community.slug}
+    Application.put_env(:groupher_server, :subs_community_commands, false)
+
+    assert %{"subscriptionChoicesEnabled" => false} =
+             gq_query(conn, @detail, %{slug: f.community.slug})
+
+    assert is_nil(gq_query(conn, @choice, args))
+
+    assert mutation_error?(
+             conn,
+             @update,
+             Map.merge(args, %{
+               commandId: Ecto.UUID.generate(),
+               action: "SELECT",
+               subscriptionId: "0",
+               revision: 0
+             })
+           )
+
+    assert query_error?(conn, @mine, %{})
   end
 
   test "首次选择、暂停、恢复、取消与重订均按原关系和修订判断", f do

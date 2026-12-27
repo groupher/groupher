@@ -70,6 +70,40 @@ defmodule GroupherServer.EventHubBatchTest do
     def handle(_, _), do: {:ok, :completed}
   end
 
+  defmodule FirstIsolated do
+    use GroupherServer.EventHub, key: :first_isolated, isolated: true, test_only: true
+
+    event(:first_source,
+      required: [:article],
+      identity: [:article],
+      compare: [],
+      validator: :valid?
+    )
+
+    listen([:first_source])
+    def valid?(payload), do: is_binary(payload.article)
+
+    @impl true
+    def handle(_, _), do: {:ok, :completed}
+  end
+
+  defmodule SecondIsolated do
+    use GroupherServer.EventHub, key: :second_isolated, isolated: true, test_only: true
+
+    event(:second_source,
+      required: [:article],
+      identity: [:article],
+      compare: [],
+      validator: :valid?
+    )
+
+    listen([:second_source])
+    def valid?(payload), do: is_binary(payload.article)
+
+    @impl true
+    def handle(_, _), do: {:ok, :completed}
+  end
+
   defp registry(listeners) do
     execution = Enum.map(listeners, &{&1.__event_hub__().listener.key, :runner})
     unused = if listeners == [], do: [published: "fixture"], else: []
@@ -106,6 +140,76 @@ defmodule GroupherServer.EventHubBatchTest do
   defp progress(context, binding \\ 1) do
     target = Jason.encode!([:target, :article, [context.payload.article, binding]])
     Repo.get_by(Model.Progress, listener_key: "search", target_key: target)
+  end
+
+  test "普通补扫对未声明的来源仍记录失败", context do
+    id = publish(context)
+    Repo.update_all(from(e in Model.Event, where: e.id == ^id), set: [type: "unknown_source"])
+
+    assert {:ok, %{dispatched: [], isolated: [{^id, "unknown_event"}]}} =
+             Batch.dispatch(context.registry, 1)
+
+    assert %{dispatch_status: :failed, failure_generation: 1} = Repo.get!(Model.Event, id)
+  end
+
+  test "同库多装配只跳过其他已声明来源，未知来源仍须隔离", context do
+    identity = %{build: "test", instance: "multi"}
+    first = Registry.assemble_isolated!([FirstIsolated], [first_isolated: :runner], [], identity)
+
+    second =
+      Registry.assemble_isolated!([SecondIsolated], [second_isolated: :runner], [], identity)
+
+    key = :event_hub_test_assemblies
+    old = Application.fetch_env(:groupher_server, key)
+
+    on_exit(fn ->
+      case old do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+    end)
+
+    Application.put_env(:groupher_server, key, [
+      context.registry.event_names,
+      first.event_names,
+      second.event_names
+    ])
+
+    ids =
+      for {registry, type} <- [{first, :first_source}, {second, :second_source}] do
+        assert {:ok, event} =
+                 Repo.transact_result(fn ->
+                   EventHub.persist(
+                     registry,
+                     type,
+                     1,
+                     %{article: context.payload.article},
+                     context.meta
+                   )
+                 end)
+
+        event.id
+      end
+
+    [a, b] = ids
+    unknown = publish(context)
+
+    Repo.update_all(from(e in Model.Event, where: e.id in ^ids),
+      set: [available_at: ~U[2000-01-01 00:00:00Z]]
+    )
+
+    Repo.update_all(from(e in Model.Event, where: e.id == ^unknown),
+      set: [type: "unknown_source"]
+    )
+
+    assert {:ok, %{isolated: [{^unknown, "unknown_event"}]}} =
+             Batch.dispatch(context.registry, 10)
+
+    assert Enum.all?(ids, &(Repo.get!(Model.Event, &1).dispatch_status == :pending))
+    assert {:ok, %{dispatched: [^a], isolated: []}} = Batch.dispatch(first, 10)
+    assert Repo.get!(Model.Event, b).dispatch_status == :pending
+    assert {:ok, %{dispatched: [^b], isolated: []}} = Batch.dispatch(second, 10)
+    assert Repo.get!(Model.Event, unknown).dispatch_status == :failed
   end
 
   test "同目标按来源顺序分配代次，独立目标分开，丢确认后重扫不重复", context do
