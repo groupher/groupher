@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{CMS, EventHub, Messaging, Performance, Repo}
+  alias GroupherServer.{CMS, EventHub, Messaging, Passport, Performance, Repo}
   alias CMS.Model.{ArticleBinding, BindingInstance, PostPublication}
   alias CMS.Model.Mentions.Receipt
   alias EventHub.{Model, Runner, WorkItems}
@@ -73,7 +73,11 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
           Repo.delete_all(checks)
           Repo.delete_all(events)
           Repo.delete_all(from(p in PostPublication, where: p.target_ref == ^post.id))
-          Repo.delete_all(from(b in CMS.Model.ArticleReviewBlock, where: b.article_id == ^post.id))
+
+          Repo.delete_all(
+            from(b in CMS.Model.ArticleReviewBlock, where: b.article_id == ^post.id)
+          )
+
           assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(site.slug)
           Repo.delete_all(from(i in BindingInstance, where: i.community_ref == ^site.ref))
         end)
@@ -401,6 +405,90 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
+  test "审核父评论同时复核直属回复，隐藏和恢复保留已读，撤权后不复活", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      reviewer = ctx.other
+
+      %Passport.Model.GlobalPassport{}
+      |> Passport.Model.GlobalPassport.changeset(%{
+        user_id: reviewer.id,
+        permissions: %{"review.platform.decide" => true}
+      })
+      |> Repo.insert!()
+
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      {:ok, child} =
+        CMS.Comments.reply_comment(parent, body([ctx.owner]), ctx.reader, Ecto.UUID.generate())
+
+      [event] = events(child)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      authorize = authorize(ctx, child, event)
+
+      assert {:ok, %{entries: [%{id: original, read_ref: ref}]}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      assert {:ok, 1} = NotificationRead.confirm(ctx.owner.id, ref, authorize)
+
+      review = fn action ->
+        command = Ecto.UUID.generate()
+
+        {result, sample} =
+          SqlCapture.capture("parent", "reply", fn ->
+            CMS.decide_review_target(
+              "comment:#{parent.id}",
+              "platform",
+              action,
+              reviewer,
+              command
+            )
+          end)
+
+        assert {:ok, _} = result
+
+        IO.inspect({action, SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+          label: "parent reply SQL"
+        )
+
+        operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+        [check] =
+          Repo.all(
+            from(e in Model.Event,
+              where: e.causation_id == ^event.id and e.operation_ref == ^operation
+            )
+          )
+
+        assert {:ok, [%{status: :completed}]} = consume(check)
+      end
+
+      review.(:reject)
+
+      assert {:ok, %{entries: []}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      review.(:approve)
+
+      assert {:ok, %{entries: [%{id: ^original, unread: false}]}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      review.(:reject)
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
+                 enabled: false,
+                 generation: 1
+               })
+
+      review.(:approve)
+
+      assert {:ok, %{entries: []}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
+
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
   test "关闭直接渠道主动撤回已展示的通知，重开不恢复", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
@@ -626,6 +714,72 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
       assert {:ok, %{notification: 0, mention: 1}} =
                NotificationRead.summary(ctx.reader.id)
+    end)
+  end
+
+  test "父评论审核跨页复核 51 条直属回复，恢复重放保持原绑定和原事件", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      %Passport.Model.GlobalPassport{}
+      |> Passport.Model.GlobalPassport.changeset(%{
+        user_id: ctx.other.id,
+        permissions: %{"review.platform.decide" => true}
+      })
+      |> Repo.insert!()
+
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      instance =
+        Repo.one!(
+          from(i in BindingInstance,
+            where: i.physical_binding_id == ^ctx.binding.id and is_nil(i.closed_at)
+          )
+        )
+
+      sources =
+        for _ <- 1..51 do
+          {:ok, child} =
+            CMS.Comments.reply_comment(parent, plain(), ctx.reader, Ecto.UUID.generate())
+
+          [source] = events(child)
+          assert source.payload["scope_ref"] == instance.id
+          assert source.payload["physical_binding_id"] == ctx.binding.id
+          assert source.payload["target_ref"] == parent.id
+          source
+        end
+
+      {:ok, other} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+      {:ok, _} = CMS.Comments.reply_comment(other, plain(), ctx.reader, Ecto.UUID.generate())
+      expected = Map.new(sources, &{&1.id, &1.suboperation_ref})
+      assert map_size(expected) == 51
+
+      for action <- [:reject, :approve] do
+        command = Ecto.UUID.generate()
+
+        review = fn ->
+          CMS.decide_review_target("comment:#{parent.id}", "platform", action, ctx.other, command)
+        end
+
+        {result, sample} = SqlCapture.capture("parent", "reply-page", review)
+        assert {:ok, _} = result
+        assert {:ok, _} = review.()
+        operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+        checks =
+          Repo.all(
+            from(e in Model.Event,
+              where: e.operation_ref == ^operation and e.type == "post_comment_notice_rechecked"
+            )
+          )
+
+        assert length(checks) == 51
+        assert Map.new(checks, &{&1.causation_id, &1.suboperation_ref}) == expected
+        assert Enum.all?(checks, &(&1.payload["origin_ref"] == &1.causation_id))
+        counts = SqlCapture.counts(sample.queries)
+
+        IO.inspect({action, counts["sql-count"], counts["select-count"], sample.elapsedUs},
+          label: "parent reply 51 SQL"
+        )
+      end
     end)
   end
 

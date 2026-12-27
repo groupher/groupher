@@ -151,7 +151,22 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
           CommentContext.for_thread(:post, community_id: instance.community_id)
         )
 
-      visible = Repo.all(from(c in query, where: c.id in ^ids, select: c.id))
+      public =
+        CMS.Gate.scope(
+          Comment,
+          nil,
+          :read,
+          CommentContext.for_thread(:post, community_id: instance.community_id)
+        )
+
+      visible =
+        Repo.all(
+          from(c in query,
+            where: c.id in ^ids and c.id in subquery(from(p in public, select: p.id)),
+            select: c.id
+          )
+        )
+
       enabled = CMS.Communities.Enable.allow_thread(Repo.preload(community, :dashboard), :post)
 
       if enabled == {:ok, :post} and Enum.sort(visible) == Enum.sort(ids) do

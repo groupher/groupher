@@ -47,3 +47,7 @@ Mentions.mentions_graph(community_slug, {:article, article_id}) 与评论焦点�
 [NoticeFact](../../../backend/api/lib/groupher_server/cms/comments/notice_fact.ex)冻结原评论或直属回复角色、原绑定和收件人设置。隔离消费者 [NoticeDelivery](../../../backend/api/lib/groupher_server/cms/comments/notice_delivery.ex)按原事件重验角色、父级、当前权限与关系终局。原角色证据暂缺时，工作项保留 unknown_role 并按 Runner 有界退避。已证明身份与原事件冲突时拒绝处理。恢复后可直接领取原工作，耗尽重试进入失败核对。
 
 [评论恢复用例](../../../backend/api/test/groupher_server/cms/comments/notice_delivery_test.exs)通过真实命令与隔离 Registry 验证撤下后重加、反序消费、临时失权与恢复原阅读状态、永久删除及超期。超期样本由测试明确传入等待项截止时间，生产期限另行裁决。已读历史按当前权限重验。本文的评论试验要求 test 构建并启用 post_comment_joint 与 direct_preferences。
+
+父评论审核按原文章和直属回复目标复核，按事件业务键每页 50 条。同次审核以原事件和操作引用去重，沿用原绑定实例及子操作引用。文章审核逐条处理各评论自身的事件。隔离路由每轮复核装配一次。
+
+2026-12-27 独立测试库，真实命令各执行一次拒绝与解除，再重放同一命令。51 条直属回复分两页，另有一条无关回复。两次审核各登记 51 条复核，重放无新增。拒绝 170 次 SQL、其中 111 次查询、38.991 毫秒。解除 158 次 SQL、其中 100 次查询、33.459 毫秒。单条样本分别为 71 和 59 次 SQL。分页限制单批读量，逐条持久化与终局核验仍随数量线性增长。样本只用于核对访问形态，高扇出同步预算待验证。

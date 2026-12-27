@@ -183,25 +183,57 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       end
     end
 
+    @recheck_page 50
+
     defp recheck(comment, operation, changed) do
+      id = Integer.to_string(comment.id)
+      own = dynamic([e], fragment("?->>'comment_id' = ?", e.payload, ^id))
+
+      affected =
+        case changed do
+          :all ->
+            dynamic(
+              [e],
+              ^own or
+                (fragment("?->>'role' = 'reply'", e.payload) and
+                   fragment("?->>'target_ref' = ?", e.payload, ^id))
+            )
+
+          :self ->
+            own
+
+          refs ->
+            dynamic(
+              [e],
+              ^own and
+                fragment("?->>'relation_ref' = ANY(?)", e.payload, type(^refs, {:array, :string}))
+            )
+        end
+
       query =
         from(e in EventHub.Model.Event,
           where:
             e.type == "post_comment_noticed" and
-              fragment("?->>'comment_id' = ?", e.payload, ^Integer.to_string(comment.id)),
-          order_by: [asc: e.business_key]
+              fragment("?->>'article_ref' = ?", e.payload, ^comment.article_id),
+          where: ^affected,
+          order_by: [asc: e.business_key],
+          limit: @recheck_page
         )
 
-      sources = Repo.all(query)
+      recheck_page(query, operation, registry!())
+    end
 
-      affected =
-        if changed == :all do
-          sources
+    defp recheck_page(query, operation, registry, cursor \\ "") do
+      sources = Repo.all(from(e in query, where: e.business_key > ^cursor))
+
+      with {:ok, _} <- recheck_sources(sources, operation, registry) do
+        if length(sources) == @recheck_page do
+          last = List.last(sources).business_key
+          recheck_page(query, operation, registry, last)
         else
-          Enum.filter(sources, &(&1.payload["relation_ref"] in changed))
+          {:ok, :checked}
         end
-
-      recheck_sources(affected, operation)
+      end
     end
 
     @doc "本人关闭直接站内渠道时，仅复核已冻结的原去向。"
@@ -223,13 +255,13 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
             )
           )
 
-        recheck_sources(sources, operation)
+        recheck_sources(sources, operation, registry!())
       else
         {:ok, :outside}
       end
     end
 
-    defp recheck_sources(affected, operation) do
+    defp recheck_sources(affected, operation, registry) do
       Enum.reduce_while(affected, {:ok, []}, fn source, {:ok, events} ->
         recipient = source.payload["recipient_id"]
 
@@ -248,7 +280,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
         }
 
         case EventHub.persist(
-               registry!(),
+               registry,
                :post_comment_notice_rechecked,
                1,
                payload,
@@ -272,12 +304,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     @doc "审核事务完成后只复核原命令已登记的绑定，不按现存范围补开。"
     def finish_review(%{target: %Comment{} = comment}, operation) do
       if enabled?(comment) do
-        with {:ok, _} <- recheck_in_transaction(comment, operation, :all) do
-          case source(comment.id, "post_comment_started") do
-            nil -> {:ok, :outside}
-            anchor -> release(comment, anchor, operation)
-          end
-        end
+        review_comment(comment, operation, :all)
       else
         {:ok, :outside}
       end
@@ -298,7 +325,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           )
 
         Enum.reduce_while(comments, {:ok, :checked}, fn comment, _ ->
-          case finish_review(%{target: comment}, operation) do
+          case review_comment(comment, operation, :self) do
             {:ok, _} -> {:cont, {:ok, :checked}}
             {:error, _} = error -> {:halt, error}
           end
@@ -309,6 +336,15 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
 
     def finish_review(_, _), do: {:ok, :outside}
+
+    defp review_comment(comment, operation, scope) do
+      with {:ok, _} <- recheck_in_transaction(comment, operation, scope) do
+        case source(comment.id, "post_comment_started") do
+          nil -> {:ok, :outside}
+          anchor -> release(comment, anchor, operation)
+        end
+      end
+    end
 
     defp release(comment, anchor, operation) do
       case Repo.get(BindingInstance, anchor.payload["scope_ref"]) do
