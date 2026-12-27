@@ -35,6 +35,49 @@ defmodule GroupherServer.Search.MatchDirectTest do
     %{site: site, article: article, owner: owner, ctx: ctx, resource: resource, binding: binding}
   end
 
+  test "Post 字段权威声明与实际准入一致，未知字段和其他资源不推断下线" do
+    fields = CMS.direct_match_fields()
+    assert Map.keys(fields) |> Enum.sort() == [:state, :tag, :thread, :title, :type]
+
+    for field <- Map.keys(fields) do
+      assert {:ok, :available} =
+               Search.match_field_status({:article, :post}, Atom.to_string(field))
+    end
+
+    for field <- ["upvotes", "inserted_at"] do
+      assert {:ok, :not_admitted} = Search.match_field_status({:article, :post}, field)
+    end
+
+    assert {:ok, :unknown} = Search.match_field_status({:article, :post}, "missing")
+    assert {:ok, :unknown} = Search.match_field_status({:comment, :post}, "title")
+    assert {:ok, :unknown} = Search.match_field_status({:article, :doc}, "tag")
+  end
+
+  test "仅明确的永久下线终止旧条件，缺失声明和临时缺少实现保持独立" do
+    fields = CMS.direct_match_fields()
+    statuses = CMS.direct_match_statuses()
+
+    assert {:ok, :unknown} =
+             Search.Match.resolve_status("tag", Map.delete(statuses, :tag), fields)
+
+    assert {:ok, :temporarily_unavailable} =
+             Search.Match.resolve_status("tag", statuses, Map.delete(fields, :tag))
+
+    assert {:ok, :temporarily_unavailable} =
+             Search.Match.resolve_status(
+               "tag",
+               %{statuses | tag: :temporarily_unavailable},
+               fields
+             )
+
+    assert {:ok, :retired} =
+             Search.Match.resolve_status(
+               "tag",
+               %{statuses | tag: :retired},
+               Map.delete(fields, :tag)
+             )
+  end
+
   test "同一资源的 1、10、32 条条件共享读取，反序和单项匹配按键等价", fixture do
     %{resource: resource, ctx: ctx, article: article} = fixture
 
