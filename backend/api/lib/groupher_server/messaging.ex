@@ -16,6 +16,17 @@ defmodule GroupherServer.Messaging do
   alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
 
   @doc """
+  隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
+
+  ## Examples
+
+      Messaging.reconcile_isolated_post_in_transaction(fact, recipient, direct, subscriptions)
+  """
+  defdelegate reconcile_isolated_post_in_transaction(fact, recipient, direct, subscriptions),
+    to: Messaging.PostInbox,
+    as: :reconcile_in_transaction
+
+  @doc """
   受信本人设置直接提及站内偏好。
 
   ## Examples
