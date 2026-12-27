@@ -4,6 +4,10 @@
 
 本页记录当前代码入口。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。现役入口仍使用原存储，隔离实现按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)验收。
 
+## 隔离邮件投递
+
+[MSG5.a 投递合同](roadmap/msg5-a-delivery-contract.md#隔离持久化)记录从规范 Notice 分配投递、领取、冻结到原键对账的测试入口。夹具只允许同步内存替身，现役消息消费与供应商接入仍待联验。
+
 ## 当前路径
 
 隔离验证的 `Messaging.DirectPreferences` 根据原 Post 首发和直接提及凭据核对站内渠道。只有发生时与当前属于同一启用代次、设置操作一致且原提及未终止，才返回可用的渠道证据。缺证待查，停用、代次中断和提及撤销终止该依据。资源权限仍由 CMS 复核。

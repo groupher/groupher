@@ -1,0 +1,491 @@
+defmodule GroupherServer.Messaging.DeliveryStore do
+  @moduledoc """
+  MSG5.a 隔离写入。原 Notice 分配投递身份，排期及冻结服从同一行锁。
+  仅允许同步内存替身。调用前重新读取夹具证据，禁止在事务中执行网络请求。
+
+      Notice -> Delivery -> frozen Attempt -> isolated provider -> reconciliation
+  """
+
+  import Ecto.Query
+
+  alias GroupherServer.{Messaging, Repo}
+  alias Messaging.{DeliveryAttempt, DeliverySchedule, DeliveryWindow}
+
+  @attempt_states %{"unknown" => :unknown, "confirmed" => :confirmed, "released" => :released}
+  @outcomes %{
+    nil => nil,
+    "accepted" => :accepted,
+    "key_permanently_closed" => :key_permanently_closed,
+    "permanent_rejection" => :permanent_rejection,
+    "credentials_expired" => :credentials_expired,
+    "response_lost" => :response_lost,
+    "unclassified" => :unclassified
+  }
+  @disclosures %{"private" => :private, "public" => :public}
+  @eligibilities %{"planned" => :planned, "invalid" => :invalid, "deferred" => :deferred}
+  @frequencies %{"immediate" => :immediate, "daily" => :daily, "weekly" => :weekly}
+
+  @doc "以原 Notice 和范围分配或重排。重复修订拒绝，不能覆盖冻结归属。"
+  def plan(notice_id, scope, revision, route, due) do
+    transaction(fn ->
+      row =
+        timestamps(%{
+          notice_id: notice_id,
+          channel: "email",
+          delivery_scope: scope,
+          state: "pending"
+        })
+
+      case Repo.insert_all("notice_deliveries", [row],
+             prefix: "messaging",
+             returning: [:id],
+             on_conflict: :nothing,
+             conflict_target: [:notice_id, :channel, :delivery_scope]
+           ) do
+        {1, [%{id: id}]} ->
+          recipient =
+            Repo.one!(
+              from(n in "notice_facts",
+                prefix: "messaging",
+                where: n.id == ^notice_id,
+                select: n.recipient_id
+              )
+            )
+
+          save_plan(%DeliverySchedule{}, id, recipient, revision, route, due)
+
+        {0, []} ->
+          id =
+            Repo.one!(
+              from(d in "notice_deliveries",
+                prefix: "messaging",
+                where:
+                  d.notice_id == ^notice_id and d.channel == "email" and
+                    d.delivery_scope == ^scope,
+                select: d.id
+              )
+            )
+
+          schedule = lock_items([id])
+          item = Map.get(schedule.items, id) || Repo.rollback(:missing_schedule)
+
+          schedule =
+            if item.attempt && released?(id),
+              do: put_in(schedule.items[id].attempt, nil),
+              else: schedule
+
+          save_plan(schedule, id, elem(item.route, 0), revision, route, due)
+      end
+    end)
+  end
+
+  defp released?(id) do
+    Repo.exists?(
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        where: d.id == ^id and d.state == "cancelled"
+      )
+    )
+  end
+
+  defp save_plan(schedule, id, recipient, revision, {recipient, address, disclosure} = route, due) do
+    planned = result(DeliverySchedule.plan(schedule, id, revision, route, due))
+    slot = planned.items[id].slot
+    {encoded, due_at} = encode_slot(slot)
+
+    row =
+      timestamps(%{
+        delivery_id: id,
+        address_revision: address,
+        disclosure: to_string(disclosure),
+        slot: encoded,
+        due_at: due_at,
+        eligibility: "planned",
+        owner: nil,
+        attempt_id: nil
+      })
+
+    fields = [
+      :address_revision,
+      :disclosure,
+      :slot,
+      :due_at,
+      :eligibility,
+      :owner,
+      :attempt_id,
+      :updated_at
+    ]
+
+    Repo.insert_all("email_deliveries", [row],
+      prefix: "messaging",
+      conflict_target: [:delivery_id],
+      on_conflict: {:replace, fields}
+    )
+
+    state = if slot, do: "pending", else: "cancelled"
+
+    Repo.update_all(from(d in "notice_deliveries", prefix: "messaging", where: d.id == ^id),
+      set: [generation: revision, state: state, updated_at: now()]
+    )
+
+    id
+  end
+
+  defp save_plan(_, _, _, _, _, _), do: Repo.rollback(:invalid_route)
+
+  @doc "同一批按投递 ID 顺序加锁，重排使旧领取失效。"
+  def claim(ids, owner, now, enabled) when length(ids) in 1..100 and is_binary(owner) do
+    if Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,127}\z/, owner) do
+      claim_due(ids, owner, now, enabled)
+    else
+      {:error, :not_claimable}
+    end
+  end
+
+  def claim(_, _, _, _), do: {:error, :not_claimable}
+
+  defp claim_due(ids, owner, now, enabled) do
+    transaction(fn ->
+      schedule = lock_items(ids)
+      {_, claim} = result(DeliverySchedule.claim(schedule, ids, owner, now, enabled))
+
+      update_items(ids, owner: owner)
+      claim
+    end)
+  end
+
+  @doc "从锁内读取当前证据，原子提交逐项分流、请求及归属。"
+  def freeze(claim, identity, request_ref, current) do
+    transaction(fn ->
+      if map_size(claim.revisions) not in 1..100, do: Repo.rollback(:stale_claim)
+      schedule = lock_items(Map.keys(claim.revisions))
+
+      {_, frozen} =
+        result(
+          DeliverySchedule.freeze_checked(schedule, claim, identity, request_ref, current.())
+        )
+
+      for status <- [:invalid, :deferred] do
+        ids = for {id, {:error, ^status}} <- frozen.outcomes, do: id
+
+        if ids != [] do
+          update_items(ids, owner: nil, slot: nil, due_at: nil, eligibility: to_string(status))
+          update_state(ids, "cancelled")
+        end
+      end
+
+      if frozen.attempt, do: persist_attempt(frozen, claim.revisions)
+      frozen
+    end)
+  end
+
+  defp persist_attempt(%{attempt: attempt, outcomes: outcomes}, revisions) do
+    {:email, account, key, generation} = attempt.identity
+
+    row =
+      timestamps(%{
+        account: account,
+        request_key: key,
+        generation: generation,
+        owner: attempt.owner,
+        request_ref: attempt.request_ref,
+        message: attempt.message,
+        item_count: length(attempt.items)
+      })
+
+    id =
+      case Repo.insert_all("email_attempts", [row],
+             prefix: "messaging",
+             returning: [:id],
+             on_conflict: :nothing,
+             conflict_target: [:account, :request_key]
+           ) do
+        {0, []} -> Repo.rollback(:stale_claim)
+        {1, [%{id: id}]} -> id
+      end
+
+    rows =
+      for delivery <- attempt.items do
+        {:ok, reason} = outcomes[delivery]
+
+        %{
+          attempt_id: id,
+          delivery_id: delivery,
+          revision: revisions[delivery],
+          continuity: attempt.continuity[delivery],
+          reason: to_string(reason)
+        }
+      end
+
+    Repo.insert_all("email_attempt_items", rows, prefix: "messaging")
+
+    update_items(attempt.items, attempt_id: id)
+    update_state(attempt.items, "unknown")
+  end
+
+  defp update_items(ids, changes) do
+    Repo.update_all(
+      from(e in "email_deliveries", prefix: "messaging", where: e.delivery_id in ^ids),
+      set: [updated_at: now()] ++ changes
+    )
+  end
+
+  defp update_state(ids, state) do
+    accepted_at = if state == "accepted", do: DateTime.utc_now(:second)
+
+    Repo.update_all(from(d in "notice_deliveries", prefix: "messaging", where: d.id in ^ids),
+      set: [state: state, accepted_at: accepted_at, updated_at: now()]
+    )
+  end
+
+  @doc "首次领取独立提交。第二次复核后只调用同步内存替身，失联只允许原键对账。"
+  def invoke(identity, current, provider) do
+    with {:ok, :claimed} <-
+           transaction(fn ->
+             {id, schedule, attempt} = lock_attempt(identity)
+             verify_request(schedule, attempt, current.())
+
+             update_attempt(id, started: true)
+             :claimed
+           end) do
+      transaction(fn ->
+        {_, schedule, attempt} = lock_attempt(identity)
+        if not attempt.started, do: Repo.rollback(:reconcile_only)
+        # 仅复核刚提交的领取，不持久化第二次许可。
+        {_, account, key, _} = identity
+        checking = put_in(schedule.attempts[{account, key}], %{attempt | started: false})
+        verify_request(checking, attempt, current.())
+        provider.(attempt.message)
+      end)
+    end
+  end
+
+  defp verify_request(schedule, attempt, evidence) do
+    if evidence[:message] != attempt.message, do: Repo.rollback(:reconcile_only)
+    result(DeliverySchedule.start(schedule, attempt.identity, evidence))
+  end
+
+  @doc "原身份对账。终局重放不写；封键后仍需更高修订才能重新排期。"
+  def observe({identity, _} = event) do
+    transaction(fn ->
+      {id, _, attempt} = lock_attempt(identity)
+      updated = result(DeliveryAttempt.observe(attempt, event))
+
+      if updated != attempt do
+        {outcome, delay} =
+          case updated.outcome do
+            {:rate_limited, seconds} -> {"rate_limited", seconds}
+            other -> {to_string(other), nil}
+          end
+
+        update_attempt(id,
+          state: to_string(updated.state),
+          outcome: outcome,
+          retry_after_seconds: delay
+        )
+
+        case updated.state do
+          :confirmed -> update_state(updated.items, "accepted")
+          :released -> update_state(updated.items, "cancelled")
+          :unknown -> {:ok, :unchanged}
+        end
+      end
+
+      updated
+    end)
+  end
+
+  defp update_attempt(id, changes) do
+    Repo.update_all(from(a in "email_attempts", prefix: "messaging", where: a.id == ^id),
+      set: [updated_at: now()] ++ changes
+    )
+  end
+
+  defp lock_attempt({:email, account, key, generation} = identity) do
+    query =
+      from(a in "email_attempts",
+        prefix: "messaging",
+        where: a.account == ^account and a.request_key == ^key and a.generation == ^generation,
+        lock: "FOR UPDATE",
+        select:
+          {a.id, a.owner, a.request_ref, a.message, a.item_count, a.state, a.started, a.outcome,
+           a.retry_after_seconds}
+      )
+
+    case Repo.one(query) do
+      nil ->
+        Repo.rollback(:attempt_mismatch)
+
+      {id, owner, ref, message, count, state, started, outcome, delay} ->
+        rows =
+          Repo.all(
+            from(i in "email_attempt_items",
+              prefix: "messaging",
+              where: i.attempt_id == ^id,
+              order_by: i.delivery_id,
+              select: {i.delivery_id, i.revision, i.continuity}
+            )
+          )
+
+        ids = Enum.map(rows, &elem(&1, 0))
+        schedule = lock_items(ids)
+
+        if length(rows) != count or
+             (state != "released" and not owned?(schedule, rows, identity, owner)) do
+          Repo.rollback(:ownership_lost)
+        end
+
+        continuity = Map.new(rows, fn {delivery, _, epoch} -> {delivery, epoch} end)
+
+        attempt = %DeliveryAttempt{
+          identity: identity,
+          items: ids,
+          owner: owner,
+          request_ref: ref,
+          message: decode_message(message, key),
+          continuity: continuity,
+          state: decode(@attempt_states, state),
+          started: started,
+          outcome: decode_outcome(outcome, delay)
+        }
+
+        {id, %{schedule | attempts: %{{account, key} => attempt}}, attempt}
+    end
+  end
+
+  defp lock_attempt(_identity), do: Repo.rollback(:attempt_mismatch)
+
+  defp owned?(schedule, rows, identity, owner) do
+    Enum.all?(rows, fn {delivery, revision, _} ->
+      match?(%{attempt: ^identity, revision: ^revision, owner: ^owner}, schedule.items[delivery])
+    end)
+  end
+
+  defp lock_items(ids) do
+    query =
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        join: n in "notice_facts",
+        on: n.id == d.notice_id,
+        join: e in "email_deliveries",
+        on: e.delivery_id == d.id,
+        left_join: a in "email_attempts",
+        on: a.id == e.attempt_id,
+        where: d.id in ^ids,
+        order_by: d.id,
+        lock: fragment("FOR UPDATE OF ?, ?", d, e),
+        select:
+          {d.id, d.generation, n.recipient_id, e.address_revision, e.disclosure, e.slot, e.owner,
+           e.eligibility, a.account, a.request_key, a.generation, d.state}
+      )
+
+    items =
+      Map.new(Repo.all(query, prefix: "messaging"), fn {id, revision, recipient, address,
+                                                        disclosure, slot, owner, status, account,
+                                                        key, generation, state} ->
+        identity =
+          case state do
+            "pending" ->
+              nil
+
+            "cancelled" when is_nil(key) ->
+              nil
+
+            state when state in ["unknown", "accepted", "cancelled"] and not is_nil(key) ->
+              {:email, account, key, generation}
+
+            _ ->
+              Repo.rollback(:invalid_persisted_delivery)
+          end
+
+        {id,
+         %{
+           revision: revision,
+           route: {recipient, address, decode(@disclosures, disclosure)},
+           slot: decode_slot(slot),
+           owner: owner,
+           eligibility: decode(@eligibilities, status),
+           attempt: identity
+         }}
+      end)
+
+    %DeliverySchedule{items: items}
+  end
+
+  defp encode_slot(nil), do: {nil, nil}
+
+  defp encode_slot({frequency, %DeliveryWindow{} = window}) do
+    {Map.put(Map.from_struct(window), :frequency, frequency), DateTime.from_unix!(window.due_at)}
+  end
+
+  defp encode_slot({frequency, second}) do
+    {%{frequency: frequency, due_at: second}, DateTime.from_unix!(second)}
+  end
+
+  defp decode_message(
+         %{
+           "request_key" => key,
+           "subject" => subject,
+           "body" => body,
+           "reauthorize_path" => path
+         } = message,
+         key
+       )
+       when map_size(message) == 4 and is_binary(subject) and is_binary(body) and is_binary(path) do
+    %{request_key: key, subject: subject, body: body, reauthorize_path: path}
+  end
+
+  defp decode_message(_, _), do: Repo.rollback(:invalid_persisted_delivery)
+
+  defp decode_outcome("rate_limited", delay) when is_integer(delay) and delay >= 0 do
+    {:rate_limited, delay}
+  end
+
+  defp decode_outcome(outcome, nil), do: decode(@outcomes, outcome)
+  defp decode_outcome(_, _), do: Repo.rollback(:invalid_persisted_delivery)
+
+  defp decode_slot(nil), do: nil
+
+  defp decode_slot(
+         %{
+           "frequency" => frequency,
+           "opens_at" => first,
+           "closes_at" => last,
+           "due_at" => due
+         } = slot
+       )
+       when map_size(slot) == 4 and frequency in ["daily", "weekly"] and
+              is_integer(first) and is_integer(last) and is_integer(due) and first < last and
+              last <= due do
+    {decode(@frequencies, frequency),
+     %DeliveryWindow{opens_at: first, closes_at: last, due_at: due}}
+  end
+
+  defp decode_slot(%{"frequency" => frequency, "due_at" => due} = slot)
+       when map_size(slot) == 2 and is_integer(due) do
+    {decode(@frequencies, frequency), due}
+  end
+
+  defp decode_slot(_), do: Repo.rollback(:invalid_persisted_delivery)
+
+  defp decode(allowed, value) do
+    case Map.fetch(allowed, value) do
+      {:ok, decoded} -> decoded
+      :error -> Repo.rollback(:invalid_persisted_delivery)
+    end
+  end
+
+  defp transaction(fun) do
+    if Repo.in_transaction?(), do: {:error, :nested_transaction}, else: Repo.transaction(fun)
+  end
+
+  defp result({:ok, value}), do: value
+  defp result({:error, reason}), do: Repo.rollback(reason)
+
+  defp timestamps(row) do
+    timestamp = now()
+    Map.merge(row, %{inserted_at: timestamp, updated_at: timestamp})
+  end
+
+  defp now, do: DateTime.utc_now(:second)
+end
