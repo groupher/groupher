@@ -5,13 +5,22 @@ defmodule GroupherServer.Search do
       产品入口 -> Search.prepare_pagination -> Pagi -> 领域查询或索引候选
   """
 
-  alias __MODULE__.{Direct, Documents, Execution, Pagination, Query, Registry}
+  alias __MODULE__.{Direct, Documents, Execution, Match, Pagination, Query, Registry}
 
   @doc "在领域已授权、已选列的查询上执行直接检索。"
   defdelegate direct(base, branch, ctx, paging, spec), to: Direct, as: :run
 
   @doc "在领域授权查询上应用显式结构条件，沿用检索限制和时间锚点。"
   defdelegate filter_authorized(query, tree, fields, ctx), to: Direct, as: :filter
+
+  @doc "返回领域授权查询上的各个条件真值。"
+  defdelegate project_conditions(query, conditions, fields, ctx), to: Direct
+
+  @doc "按指定公开版本和可信订阅者上下文匹配同一资源。"
+  defdelegate match(resource_ref, query, ctx), to: Match
+
+  @doc "有界评估同一资源版本的候选，按独立候选键返回结果。"
+  defdelegate match_many(resource_ref, candidates, ctx), to: Match
 
   @doc "写入已核对来源的索引文档，供内部投影使用。"
   defdelegate persist_documents(inputs), to: Documents, as: :persist
