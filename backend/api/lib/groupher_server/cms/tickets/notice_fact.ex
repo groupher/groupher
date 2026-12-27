@@ -10,13 +10,32 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
   @identity [:scope_ref, :action, :occurrence_ref, :recipient_id]
-  @proof [:ticket_ref, :community_ref, :actor_id, :activity_ref, :sequence, :basis]
+  @page_size 96
+  @proof [
+    :ticket_ref,
+    :community_ref,
+    :actor_id,
+    :activity_ref,
+    :sequence,
+    :basis,
+    :basis_count,
+    :basis_digest
+  ]
 
   event(:ticket_noticed,
     required: @identity ++ @proof,
     identity: @identity,
     compare: @proof,
     validator: :valid?,
+    require_suboperation: true,
+    retention: :retain
+  )
+
+  event(:ticket_notice_basis,
+    required: [:origin_ref, :page, :recipient_id, :basis],
+    identity: [:origin_ref, :page],
+    compare: [:recipient_id, :basis],
+    validator: :valid_page?,
     require_suboperation: true,
     retention: :retain
   )
@@ -35,8 +54,8 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
     EventHub.assemble_isolated!(
       [__MODULE__, CMS.Tickets.NoticeDelivery],
       [ticket_notice: :runner],
-      [],
-      %{instance: "meh-07", build: "ticket-v1"}
+      [ticket_notice_basis: "原收件人的角色凭据分页"],
+      %{instance: "meh-07", build: "ticket-v2"}
     )
   end
 
@@ -51,7 +70,15 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
       data.actor_id != data.recipient_id and
       data.action in ["published", "work_status_changed", "ticket_update"] and
       Enum.all?([data.ticket_ref, data.occurrence_ref, data.activity_ref], &uuid?/1) and
-      is_binary(data.community_ref) and data.community_ref != "" and valid_basis?(data.basis)
+      is_binary(data.community_ref) and data.community_ref != "" and
+      positive?(data.basis_count) and is_binary(data.basis_digest) and
+      byte_size(data.basis_digest) == 64 and valid_basis?(data.basis)
+  end
+
+  @doc false
+  def valid_page?(data) do
+    uuid?(data.origin_ref) and positive?(data.page) and data.page > 1 and
+      positive?(data.recipient_id) and valid_basis?(data.basis)
   end
 
   @doc false
@@ -65,7 +92,8 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
   defp valid_basis?(value) do
     case Jason.decode(value) do
       {:ok, [_ | _] = roles} ->
-        roles == Enum.sort(Enum.uniq(roles)) and value == Jason.encode!(roles) and
+        length(roles) <= @page_size and roles == Enum.sort(Enum.uniq(roles)) and
+          value == Jason.encode!(roles) and
           Enum.all?(roles, &valid_role?/1)
 
       _ ->
@@ -82,6 +110,22 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
   end
 
   defp valid_role?(_), do: false
+
+  @doc "按冻结顺序完整分页，单页在 EventHub 字节上限内。"
+  def pages(roles) when is_list(roles) and roles != [] do
+    sorted = Enum.sort(Enum.uniq(roles))
+    pages = Enum.chunk_every(sorted, @page_size) |> Enum.map(&Jason.encode!/1)
+
+    if Enum.all?(pages, &valid_basis?/1) do
+      {:ok, %{pages: pages, count: length(sorted), digest: digest(sorted)}}
+    else
+      {:error, :invalid_ticket_notice}
+    end
+  end
+
+  defp digest(roles) do
+    :crypto.hash(:sha256, Jason.encode!(roles)) |> Base.encode16(case: :lower)
+  end
 
   if @test_build do
     import Ecto.Query
@@ -113,27 +157,126 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
         recipients = roles |> Map.keys() |> Enum.reject(&(&1 == original.actor_id)) |> Enum.sort()
 
         Enum.reduce_while(recipients, {:ok, :pass}, fn recipient, _ ->
-          payload =
-            original
-            |> Map.delete(:occurred_at)
-            |> Map.merge(%{
-              recipient_id: recipient,
-              scope_ref: scope.id,
-              community_ref: scope.community_ref,
-              basis: Jason.encode!(Enum.sort(Enum.uniq(roles[recipient])))
-            })
-
-          meta = %Meta{
-            operation_ref: operation,
-            occurred_at: original.occurred_at,
-            suboperation_ref: "#{scope.id}:#{recipient}"
-          }
-
-          case EventHub.persist(registry!(), :ticket_noticed, 1, payload, meta) do
-            {:ok, _} -> {:cont, {:ok, :pass}}
+          with {:ok, %{pages: [first | rest], count: count, digest: digest}} <-
+                 pages(roles[recipient]),
+               payload =
+                 original
+                 |> Map.delete(:occurred_at)
+                 |> Map.merge(%{
+                   recipient_id: recipient,
+                   scope_ref: scope.id,
+                   community_ref: scope.community_ref,
+                   basis: first,
+                   basis_count: count,
+                   basis_digest: digest
+                 }),
+               meta = %Meta{
+                 operation_ref: operation,
+                 occurred_at: original.occurred_at,
+                 suboperation_ref: "#{scope.id}:#{recipient}"
+               },
+               {:ok, event} <- EventHub.persist(registry!(), :ticket_noticed, 1, payload, meta),
+               {:ok, _} <- persist_pages(event, rest) do
+            {:cont, {:ok, :pass}}
+          else
             {:error, _} = error -> {:halt, error}
           end
         end)
+      end
+    end
+
+    defp persist_pages(source, pages) do
+      pages
+      |> Enum.with_index(2)
+      |> Enum.reduce_while({:ok, :pass}, fn {basis, page}, _ ->
+        payload = %{
+          origin_ref: source.id,
+          page: page,
+          recipient_id: source.payload.recipient_id,
+          basis: basis
+        }
+
+        meta = %{source.meta | causation_id: source.id}
+
+        case EventHub.persist(registry!(), :ticket_notice_basis, 1, payload, meta) do
+          {:ok, _} -> {:cont, {:ok, :pass}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
+
+    @doc "按真实来源键读取全量角色，缺页待查，冲突拒绝。"
+    def audience(data, meta) do
+      key = Jason.encode!(Enum.map(@identity, &Map.fetch!(data, &1)))
+
+      with true <- enabled?(),
+           %EventHub.Model.Event{} = stored <-
+             Repo.get_by(EventHub.Model.Event, type: "ticket_noticed", business_key: key),
+           {:ok, original} <- EventHub.source_event(registry!(), stored.id, :ticket_noticed, 1),
+           true <- original.payload == data and original.meta == meta,
+           {:ok, roles} <- read_pages(original) do
+        {:ok, roles}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :invalid_ticket_notice}
+      end
+    end
+
+    defp read_pages(original) do
+      data = original.payload
+      first = Jason.decode!(data.basis)
+
+      if data.basis_count <= @page_size do
+        finish_roles(data, first)
+      else
+        records =
+          Repo.all(
+            from(e in EventHub.Model.Event,
+              where: e.type == "ticket_notice_basis" and e.causation_id == ^original.id,
+              order_by: [asc: e.business_key]
+            )
+          )
+
+        count = div(data.basis_count - 1, @page_size)
+
+        if length(records) == count do
+          with {:ok, rest} <- verified_pages(records, original) do
+            finish_roles(data, first ++ rest)
+          end
+        else
+          {:error, :ticket_notice_pending}
+        end
+      end
+    end
+
+    defp verified_pages(records, original) do
+      records
+      |> Enum.sort_by(& &1.payload["page"])
+      |> Enum.with_index(2)
+      |> Enum.reduce_while({:ok, []}, fn {record, page}, {:ok, chunks} ->
+        with {:ok, event} <-
+               EventHub.source_event(registry!(), record.id, :ticket_notice_basis, 1),
+             true <-
+               event.payload.page == page and event.payload.origin_ref == original.id and
+                 event.payload.recipient_id == original.payload.recipient_id and
+                 event.meta == %{original.meta | causation_id: original.id} do
+          {:cont, {:ok, [Jason.decode!(event.payload.basis) | chunks]}}
+        else
+          _ -> {:halt, {:error, :invalid_ticket_notice}}
+        end
+      end)
+      |> case do
+        {:ok, chunks} -> {:ok, Enum.concat(Enum.reverse(chunks))}
+        error -> error
+      end
+    end
+
+    defp finish_roles(data, roles) do
+      if length(roles) == data.basis_count and roles == Enum.sort(Enum.uniq(roles)) and
+           digest(roles) == data.basis_digest do
+        {:ok, roles}
+      else
+        {:error, :invalid_ticket_notice}
       end
     end
 
@@ -218,6 +361,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
       end
     end
   else
+    def audience(_, _), do: {:error, :invalid_ticket_notice}
     def capture(_, _, _, _, _), do: {:ok, :outside}
     def participant_changed(_, _, _), do: {:ok, :outside}
     def recheck(_, _), do: {:ok, :outside}

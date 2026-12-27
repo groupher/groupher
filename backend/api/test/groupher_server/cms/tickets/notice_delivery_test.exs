@@ -146,7 +146,7 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
 
     assert {:ok, :confirmed} = CMS.Tickets.NoticeAuthority.current(event.payload, event.meta)
 
-    assert {:ok, :withdrawn} =
+    assert {:error, :invalid_ticket_notice} =
              CMS.Tickets.NoticeAuthority.current(
                %{event.payload | recipient_id: ctx.late.id},
                event.meta
@@ -163,6 +163,124 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
                %{event.payload | sequence: event.payload.sequence + 1},
                event.meta
              )
+  end
+
+  test "多角色超过 16 KB 时完整分页，源页缺失拒绝认领", ctx do
+    post_id = ctx.post.id
+    link = Repo.get_by!(CMS.Tickets.Model.Source, ticket_id: ctx.ticket.id)
+    scope = Repo.get_by!(BindingInstance, article_id: post_id)
+    roles = for id <- 1..205, do: [post_id, link.id, scope.id, "comment", id]
+    assert byte_size(Jason.encode!(roles)) > 16_384
+    assert {:ok, %{pages: pages, count: 205, digest: digest}} = NoticeFact.pages(roles)
+    assert length(pages) == 3
+    assert Enum.all?(pages, &(byte_size(Jason.encode!(%{basis: &1})) < 16_384))
+    assert Enum.flat_map(pages, &Jason.decode!/1) == roles
+    assert {:ok, %{pages: ^pages}} = NoticeFact.pages(Enum.reverse(roles))
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(ctx, command)
+    [record] = events(command)
+
+    assert {:ok, event} =
+             EventHub.source_event(NoticeFact.registry!(), record.id, :ticket_noticed, 1)
+
+    assert {:ok, canonical} = NoticeFact.audience(event.payload, event.meta)
+    assert length(canonical) == 1
+
+    # 独立序列化夹具仅验证存储，真实授权仍要求活动与名单一致。
+    registry = NoticeFact.registry!()
+
+    payload = %{
+      event.payload
+      | occurrence_ref: Ecto.UUID.generate(),
+        basis: hd(pages),
+        basis_count: 205,
+        basis_digest: digest
+    }
+
+    assert {:ok, ^roles} =
+             Repo.transact_result(fn ->
+               assert {:ok, root} =
+                        EventHub.persist(registry, :ticket_noticed, 1, payload, event.meta)
+
+               assert {:error, :ticket_notice_pending} =
+                        NoticeFact.audience(root.payload, root.meta)
+
+               for {basis, number} <- Enum.with_index(tl(pages), 2) do
+                 data = %{
+                   origin_ref: root.id,
+                   page: number,
+                   recipient_id: root.payload.recipient_id,
+                   basis: basis
+                 }
+
+                 assert {:ok, _} =
+                          EventHub.persist(registry, :ticket_notice_basis, 1, data, %{
+                            root.meta
+                            | causation_id: root.id
+                          })
+               end
+
+               NoticeFact.audience(root.payload, root.meta)
+             end)
+
+    assert {:error, :invalid_ticket_notice} =
+             NoticeFact.audience(%{event.payload | basis_count: 205}, event.meta)
+  end
+
+  test "多收件人按原名单逐人投递，重放不重复", ctx do
+    participants =
+      for _ <- 1..12 do
+        {:ok, user} =
+          db_insert(:user, login: "reader_" <> String.slice(Ecto.UUID.generate(), 0, 12))
+
+        {:ok, _} = comment(ctx, user)
+        user.id
+      end
+
+    command = Ecto.UUID.generate()
+    publish_once = publication(ctx, command)
+    {result, sql} = SqlCapture.capture("ticket", "publish", publish_once)
+    assert {:ok, _} = result
+
+    IO.inspect({SqlCapture.counts(sql.queries)["sql-count"], sql.elapsedUs},
+      label: "ticket audience SQL"
+    )
+
+    records = events(command)
+
+    assert Enum.map(records, & &1.payload["recipient_id"]) |> Enum.sort() ==
+             Enum.sort([ctx.owner.id | participants])
+
+    assert {:ok, _} = publish_once.()
+    assert events(command) == records
+
+    for event <- records do
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 1}} = NotificationRead.summary(event.payload["recipient_id"])
+    end
+  end
+
+  test "停流后过期领取失效，恢复时按原资格重验", ctx do
+    {:ok, comment} = comment(ctx, ctx.reader)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(ctx, command)
+    [_owner, reader] = events(command)
+    registry = NoticeFact.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, reader.id, %{})
+    work = Repo.get_by!(Model.WorkItem, event_id: reader.id)
+    assert {:ok, first} = WorkItems.claim(work.id)
+    assert {:ok, _} = CMS.Comments.delete_comment(comment, ctx.reader, Ecto.UUID.generate())
+
+    Repo.update!(
+      Ecto.Changeset.change(first, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    assert {:ok, recovered} = WorkItems.claim(work.id)
+    assert recovered.claim_generation == first.claim_generation + 1
+    assert {:error, :stale_claim} = Runner.run(registry, :ticket_notice, [first])
+    assert {:ok, [%{status: :completed}]} = Runner.run(registry, :ticket_notice, [recovered])
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.reader.id)
   end
 
   test "进展修正终止原更新，迟到投递不复活，内部进展无公开来源", ctx do

@@ -9,10 +9,11 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias Accounts.Model.User
   alias Activity.Model.TicketLog
+  alias CMS.Articles.MutationLock
   alias CMS.Gate.Context.Scope
   alias CMS.Model.{Article, ArticleBinding, ArticleReviewBlock, Author, BindingInstance}
   alias CMS.Model.{Comment, CommandReceipt, Community, TicketState, TicketUpdate}
-  alias CMS.Tickets.{Model.Source, PublicPosts}
+  alias CMS.Tickets.{Model.Source, NoticeFact, PublicPosts}
 
   @doc "只允许受信用户命令产生的公开 Ticket 事实。"
   def original(%TicketLog{} = activity, %User{} = actor, operation)
@@ -214,6 +215,25 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
 
   @doc "仅使用原收件人和原绑定，禁止按后来加入的角色补发。"
   def current(data, meta) do
+    with {:ok, original} <- NoticeFact.audience(data, meta) do
+      revalidate(data, meta, original)
+    end
+  end
+
+  @doc "消费事务按原来源声明的全部文章加锁后重验。"
+  def current_in_transaction(data, meta) do
+    with {:ok, original} <- NoticeFact.audience(data, meta),
+         %BindingInstance{} = scope <- Repo.get(BindingInstance, data.scope_ref),
+         ids = [data.ticket_ref | Enum.map(original, &hd/1)],
+         {:ok, :pass} <- MutationLock.admit(ids, [scope.community_id], :exclusive) do
+      revalidate(data, meta, original)
+    else
+      nil -> {:error, :invalid_ticket_notice}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp revalidate(data, meta, original) do
     with {:ok, state} <- verify(data, meta),
          %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
          true <-
@@ -222,7 +242,6 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
          %Community{} = community <- Repo.get(Community, instance.community_id),
          {:ok, scope} <- ticket_scope(data.ticket_ref, community, viewer),
          {:ok, roles} <- roles(data.ticket_ref, community, viewer) do
-      original = Jason.decode!(data.basis)
       live = MapSet.new(Map.get(roles, data.recipient_id, []))
 
       if state == :current and is_nil(viewer.interaction_detached_at) and scope == instance and
@@ -232,6 +251,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
         {:ok, :withdrawn}
       end
     else
+      {:error, _} = error -> error
       _ -> {:error, :invalid_ticket_notice}
     end
   end
