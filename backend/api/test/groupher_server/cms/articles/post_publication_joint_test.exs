@@ -27,7 +27,11 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
           event_hub_test_assemblies: [
             EventHub.registry!().event_names,
             PostPublicationJoint.registry!().event_names,
-            PostRecovery.registry!().event_names
+            PostRecovery.registry!().event_names,
+            CMS.Comments.NoticeFact.registry!().event_names,
+            CMS.Tickets.NoticeFact.registry!().event_names,
+            CMS.RequestFacts.registry!().event_names,
+            Subs.ResourceEvents.registry!().event_names
           ]
         ] do
       old = Application.fetch_env(:groupher_server, key)
@@ -92,16 +96,18 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       event = Repo.get_by!(Event, type: "post_direct_requested", causation_id: root.id)
       assert event.dispatch_status == :pending
       assert {:ok, _} = Jobs.EventHubWake.wake(registry)
-      assert {:ok, 0} = Jobs.EventHubWake.wake(registry)
 
-      job =
-        Repo.one!(
-          from(j in Oban.Job,
-            where:
-              j.worker == "GroupherServer.Jobs.EventHubConsume" and
-                j.queue == "event_hub_isolated" and j.args["listener"] == "isolated_post_direct"
-          )
+      jobs =
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.EventHubConsume" and
+              j.queue == "event_hub_isolated" and j.args["listener"] == "isolated_post_direct" and
+              j.args["partition"] == 0
         )
+
+      job = Repo.one!(jobs)
+      assert {:ok, _} = Jobs.EventHubWake.wake(registry)
+      assert Repo.one!(jobs).id == job.id
 
       assert %{"partition" => 0, "isolated" => true} = job.args
 
@@ -1182,8 +1188,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
            ) == 11
 
     registry = EventHub.registry!()
-    assert registry.events == %{}
-    assert registry.listeners == %{}
+    refute Map.has_key?(registry.events, :subs_match_created)
+    refute Map.has_key?(registry.listeners, :isolated_subs_match)
   end
 
   test "后续页不会在原连续绑定被撤销后使用新社区的公开权限", f do
@@ -2197,8 +2203,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
             "subs_post_scan_page",
             "post_direct_requested"
           ],
-        or_where:
-          e.type == "subs_match_recheck_scope" and e.operation_ref in subquery(close)
+        or_where: e.type == "subs_match_recheck_scope" and e.operation_ref in subquery(close)
       )
 
     Repo.delete_all(

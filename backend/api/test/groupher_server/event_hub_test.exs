@@ -251,8 +251,10 @@ defmodule GroupherServer.EventHubTest do
   test "启动和按事件读取仅访问静态装配，独立检查核对实际应用" do
     assert {:ok, :checked} = Registry.check_declarations!()
     registry = Registry.current!()
-    assert registry.events == %{}
-    assert registry.listeners == %{}
+    assert registry.scopes == [:follow]
+    assert Map.keys(registry.events) |> Enum.sort() == [:user_followed, :user_unfollowed]
+    assert Map.keys(registry.listeners) == [:follow_notice]
+    assert {:ok, ^registry} = EventHub.live_registry(:follow)
     assert {:error, :unknown_event} = Registry.event(registry(), "unknown", 1)
   end
 

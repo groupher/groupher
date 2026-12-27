@@ -74,6 +74,15 @@ defmodule GroupherServer.Jobs do
   defdelegate ticket_feedback(community_id, change_id), to: GroupherServer.Jobs.Workflow
 
   @doc """
+  Enqueues one typed Accounts event.
+
+  ## Examples
+
+      Jobs.account_event(:follow, user_id, follower_id)
+  """
+  defdelegate account_event(type, user_id, from_user_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   Enqueues one typed contribution-cache rebuild.
 
   ## Examples
