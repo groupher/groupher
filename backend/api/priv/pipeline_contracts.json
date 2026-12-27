@@ -511,7 +511,7 @@
     },
     {
       "access": "user",
-      "arity": 5,
+      "arity": 6,
       "confirmation": "GroupherServer.CMS.Comments.Commands.CommentConfirmation",
       "module": "GroupherServer.CMS.Comments.Commands.Create",
       "name": "run_reply",

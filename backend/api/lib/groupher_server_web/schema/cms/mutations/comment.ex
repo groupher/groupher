@@ -22,7 +22,6 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Comment do
       middleware(M.BodyBagTrust, scope: "content:comment:write")
       middleware(M.FrontDesk, :comment_create_article)
       resolve(&R.CMS.Comments.create_comment/3)
-      middleware(M.Analysis.MakeContribution, for: :user, except_thread: :post)
     end
 
     @desc "update a comment"
@@ -60,7 +59,6 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Comment do
       middleware(M.BodyBagTrust, scope: "content:comment:write")
       middleware(M.FrontDesk, :comment)
       resolve(&R.CMS.Comments.reply_comment/3)
-      middleware(M.Analysis.MakeContribution, for: :user)
     end
 
     @desc "upvote to a comment"
