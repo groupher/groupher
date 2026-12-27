@@ -16,6 +16,9 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "按原首发及受信收件人批量读取提及实例和终局。"
+  defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
+
   @doc "从已授权的选定版本提取指定字段。"
   defdelegate project(source, fields), to: __MODULE__.FrontDesk
 

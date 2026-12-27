@@ -173,6 +173,7 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
     community_article_hide: {:fields, %{"community_id" => :raw}},
     community_article_restore:
       {:fields, %{"community_id" => :raw, "trash_id" => :raw, "revision" => :raw}},
+    messaging_direct_preferences_update: {:fields, %{"enabled" => :raw, "generation" => :raw}},
     subs_community_update:
       {:fields, %{"action" => :raw, "subscription_id" => :raw, "revision" => :raw}},
     community_subscribe: {:fields, %{"community_id" => :raw}},
