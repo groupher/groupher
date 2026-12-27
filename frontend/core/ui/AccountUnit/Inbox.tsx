@@ -1,16 +1,31 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 import { confirmInbox, confirmInboxStream, inboxPage, inboxSummary } from '~/query/inbox'
+import type { TTransKey } from '~/spec'
+import useAccountRequest from '~/stores/account/useAccountRequest'
 import Modal from '~/ui/Modal'
 
+import useSalon from './salon/inbox'
+
+const activities: ReadonlyMap<string, TTransKey> = new Map([
+  ['comment', 'inbox.comment'],
+  ['reply', 'inbox.reply'],
+  ['follow', 'inbox.follow'],
+  ['upvote', 'inbox.upvote'],
+  ['collect', 'inbox.collect'],
+])
+
 export default function Inbox({ scope, onClose }: { scope: string; onClose: () => void }) {
-  const { t } = useTrans()
+  const { t, locale } = useTrans()
+  const s = useSalon()
+  const title = useId()
+  const accountRequest = useAccountRequest()
   const client = useQueryClient()
   const [stream, setStream] = useState<'MENTION' | 'NOTIFICATION'>('NOTIFICATION')
   const [busy, setBusy] = useState(false)
-  const [pending, setPending] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const summary = useQuery({ ...inboxSummary(scope), enabled: !!scope })
   const list = useInfiniteQuery(inboxPage(scope, stream, 20))
@@ -18,17 +33,29 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
     list.data?.pages.flatMap((page) => page.entries.map((entry) => [entry.id, entry] as const)),
   )
   const operationKey = JSON.stringify(['inbox', scope, stream])
+  useEffect(() => {
+    setFailed(false)
+    try {
+      setPending(!!sessionStorage.getItem(operationKey))
+    } catch {
+      setFailed(true)
+    }
+  }, [operationKey])
+
   const read = async (reference?: string) => {
     setBusy(true)
     setFailed(false)
     try {
+      const account = accountRequest()
+      if (account.accountScope !== scope) return
       if (reference) {
-        await confirmInbox(client, scope, reference)
+        await confirmInbox(client, scope, reference, account.signal)
       } else {
         const operation = sessionStorage.getItem(operationKey) ?? crypto.randomUUID()
         sessionStorage.setItem(operationKey, operation)
-        const result = await confirmInboxStream(client, scope, stream, operation)
-        setPending(result.state === 'COMPLETE' ? null : stream)
+        setPending(true)
+        const result = await confirmInboxStream(client, scope, stream, operation, account.signal)
+        setPending(result.state !== 'COMPLETE')
         if (result.state === 'COMPLETE') sessionStorage.removeItem(operationKey)
       }
     } catch {
@@ -40,56 +67,93 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
 
   return (
     <Modal show onClose={onClose} width='min(28rem, calc(100vw - 2rem))' showCloseBtn>
-      <div className='column gap-4 px-6 py-8'>
-        <h2 className='text-xl'>{t('inbox.title')}</h2>
-        <div className='row gap-4'>
-          <button
-            type='button'
-            aria-pressed={stream === 'NOTIFICATION'}
-            disabled={busy}
-            onClick={() => setStream('NOTIFICATION')}
-          >
-            {t('inbox.notifications')} {summary.data?.unreadNotificationsCount}
-          </button>
-          <button
-            type='button'
-            aria-pressed={stream === 'MENTION'}
-            disabled={busy}
-            onClick={() => setStream('MENTION')}
-          >
-            {t('inbox.mentions')} {summary.data?.unreadMentionsCount}
-          </button>
+      <section className={s.panel} aria-labelledby={title}>
+        <h2 id={title} className={s.title}>
+          {t('inbox.title')}
+        </h2>
+        <div className={s.actions}>
+          {(['NOTIFICATION', 'MENTION'] as const).map((type) => {
+            const notification = type === 'NOTIFICATION'
+            const count = notification
+              ? summary.data?.unreadNotificationsCount
+              : summary.data?.unreadMentionsCount
+            return (
+              <button
+                key={type}
+                type='button'
+                aria-pressed={stream === type}
+                className={stream === type ? s.button + ' ' + s.active : s.button}
+                disabled={busy}
+                onClick={() => setStream(type)}
+              >
+                {t(notification ? 'inbox.notifications' : 'inbox.mentions')} {count}
+              </button>
+            )
+          })}
         </div>
-        <button type='button' disabled={busy} onClick={() => read()}>
-          {t(pending === stream ? 'inbox.resume' : 'inbox.all')}
+        <button type='button' className={s.button} disabled={busy} onClick={() => read()}>
+          {t(pending ? 'inbox.resume' : 'inbox.all')}
         </button>
-        {(failed || list.isError || summary.isError) && <p role='alert'>{t('inbox.error')}</p>}
-        {list.isSuccess && !entries.size && !list.hasNextPage && <p>{t('inbox.empty')}</p>}
-        {Array.from(entries.values(), (entry) => (
-          <div key={entry.id} className='row justify-between gap-3'>
-            <span>
-              {entry.activityType || t('inbox.mentions')} · {entry.actorCount} ·{' '}
-              {new Date(entry.activityAt).toLocaleString()}
-            </span>
-            {entry.read
-              ? t('inbox.read')
-              : entry.readRef && (
-                  <button
-                    type='button'
-                    disabled={busy}
-                    onClick={() => read(entry.readRef ?? undefined)}
-                  >
-                    {t('inbox.mark')}
-                  </button>
-                )}
-          </div>
-        ))}
+        {(failed || list.isError || summary.isError) && (
+          <p role='alert' className={s.error}>
+            {t('inbox.error')}
+          </p>
+        )}
+        <div role='status' className={s.status}>
+          {busy || list.isFetching
+            ? t('inbox.loading')
+            : list.hasNextPage && !entries.size
+              ? t('inbox.scanning')
+              : list.isSuccess && !entries.size
+                ? t('inbox.empty')
+                : null}
+        </div>
+        <ul className={s.list} aria-busy={list.isFetching} tabIndex={0} aria-labelledby={title}>
+          {Array.from(entries.values(), (entry) => {
+            const label = t(
+              activities.get(entry.activityType ?? '') ??
+                (stream === 'MENTION' ? 'inbox.mentions' : 'inbox.notification'),
+            )
+            const time = new Date(entry.activityAt).toLocaleString(locale)
+            const reference = entry.readRef
+            return (
+              <li key={entry.id} className={s.row}>
+                <div className={s.label}>
+                  <span>
+                    {label} · {entry.actorCount} {t('inbox.actors')}
+                  </span>
+                  <time className={s.time} dateTime={entry.activityAt}>
+                    {time}
+                  </time>
+                </div>
+                {entry.read
+                  ? t('inbox.read')
+                  : reference && (
+                      <button
+                        type='button'
+                        className={s.button}
+                        disabled={busy}
+                        aria-label={t('inbox.mark') + ' ' + label + ' ' + time}
+                        onClick={() => read(reference)}
+                      >
+                        {t('inbox.mark')}
+                      </button>
+                    )}
+              </li>
+            )
+          })}
+        </ul>
         {list.hasNextPage && (
-          <button type='button' disabled={list.isFetching} onClick={() => list.fetchNextPage()}>
+          <button
+            type='button'
+            className={s.button}
+            disabled={list.isFetching || busy}
+            onClick={() => list.fetchNextPage()}
+          >
             {t('inbox.more')}
           </button>
         )}
-      </div>
+      </section>
     </Modal>
   )
 }

@@ -6,6 +6,10 @@ import { browserGraphQLRequest } from '~/graphql/client'
 
 import Inbox from './Inbox'
 
+vi.mock('./salon/inbox', () => ({ default: () => ({}) }))
+vi.mock('~/stores/account/useAccountRequest', () => ({
+  default: () => () => ({ accountScope: 'a', signal: new AbortController().signal }),
+}))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 vi.mock('~/ui/Modal', () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
@@ -33,10 +37,13 @@ it('continues an empty pending page, replays the original read and isolates the 
       return { markReadAll: { state: ['PENDING', 'PARTIAL', 'COMPLETE'][count - 1] } }
     }
     const after = (variables as { pagi: { cursor: { after: string | null } } }).pagi.cursor.after
+    if (name.includes('PagedMentions')) {
+      return { pagedMentions: { entries: [], pending: false, continuation: null } }
+    }
     const next = options?.accountScope === 'a' && !after
     return {
       pagedNotifications: {
-        entries: after ? [entry] : [],
+        entries: after ? [entry, { ...entry, id: 'b', activityType: null, readRef: null }] : [],
         pending: next,
         continuation: next ? 'opaque' : null,
       },
@@ -48,7 +55,10 @@ it('continues an empty pending page, replays the original read and isolates the 
     </QueryClientProvider>
   )
   const ui = render(view('a'))
+  await screen.findByText('inbox.scanning')
   fireEvent.click(await screen.findByText('inbox.more'))
+  await screen.findByText(/inbox.reply/)
+  expect(screen.getByText(/inbox.notification ·/)).toBeTruthy()
   fireEvent.click(await screen.findByText('inbox.mark'))
   await waitFor(() =>
     expect(
@@ -62,8 +72,15 @@ it('continues an empty pending page, replays the original read and isolates the 
   await waitFor(() => expect(button).not.toBeDisabled())
   fireEvent.click(button)
   await waitFor(() => expect(button).not.toBeDisabled())
-  fireEvent.click(button)
-  await waitFor(() => expect(button).not.toBeDisabled())
+  ui.rerender(<></>)
+  ui.rerender(view('a'))
+  const resume = await screen.findByText('inbox.resume')
+  fireEvent.click(screen.getByText('inbox.mentions'))
+  await screen.findByText('inbox.all')
+  fireEvent.click(screen.getByText('inbox.notifications'))
+  await screen.findByText('inbox.resume')
+  fireEvent.click(resume)
+  await waitFor(() => expect(resume).not.toBeDisabled())
   const reads = request.mock.calls.filter(([doc]) => String(doc).includes('MarkReadAll'))
   expect(reads).toHaveLength(3)
   expect(reads[2][1]).toEqual(reads[0][1])

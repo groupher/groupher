@@ -113,8 +113,9 @@ export const confirmInbox = async (
   client: QueryClient,
   accountScope: string,
   reference: string,
+  signal?: AbortSignal,
 ) => {
-  const result = await browserGraphQLRequest(markRead, { reference }, { accountScope })
+  const result = await browserGraphQLRequest(markRead, { reference }, { accountScope, signal })
   if (!result.markRead) throw new Error('Inbox confirmation unavailable')
   await invalidatePrefix(client, inboxKey(accountScope))
   return result.markRead
@@ -126,8 +127,13 @@ export const confirmInboxStream = async (
   accountScope: string,
   type: Stream,
   operationRef: string,
+  signal?: AbortSignal,
 ) => {
-  const result = await browserGraphQLRequest(markReadAll, { type, operationRef }, { accountScope })
+  const result = await browserGraphQLRequest(
+    markReadAll,
+    { type, operationRef },
+    { accountScope, signal },
+  )
   if (!result.markReadAll) throw new Error('Inbox confirmation unavailable')
 
   if (result.markReadAll.state === 'PARTIAL') {
