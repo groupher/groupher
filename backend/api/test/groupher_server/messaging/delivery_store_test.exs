@@ -266,6 +266,55 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert outcomes[invalid] == {:error, :invalid}
     assert outcomes[waiting] == {:error, :deferred}
     assert {:error, :not_claimable} = run(fn -> Store.claim([waiting], "worker", 10, true) end)
+
+    assert {:ok, [%{id: ^waiting, notice_id: notice, scope: scope, revision: 1}]} =
+             run(fn -> Store.scan_deferred(ctx.recipient, 0, 1) end)
+
+    assert {:ok, []} = run(fn -> Store.scan_deferred(ctx.recipient, waiting, 1) end)
+    assert {:ok, ^waiting} = run(fn -> Store.plan(notice, scope, 2, ctx.route, %{daily: 20}) end)
+    assert {:ok, []} = run(fn -> Store.scan_deferred(ctx.recipient, 0, 100) end)
+    assert {:ok, [^waiting]} = run(fn -> Store.scan_due(ctx.recipient, 20, 100) end)
+  end
+
+  test "领取进程退出后补扫，原执行者同名接管仍拒绝旧凭据", ctx do
+    notice = fact(ctx)
+    {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{weekly: 10}) end)
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 9, 1) end)
+    assert {:ok, [^id]} = run(fn -> Store.scan_due(ctx.recipient, 10, 1) end)
+    task = Task.async(fn -> run(fn -> Store.claim([id], "worker", 10, true) end) end)
+    assert {:ok, old} = Task.await(task)
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 39, 1) end)
+    assert {:error, :not_claimable} = run(fn -> Store.claim([id], "worker", 39, true) end)
+    assert {:ok, [^id]} = run(fn -> Store.scan_due(ctx.recipient, 40, 1) end)
+    assert {:error, :stale_claim} = run(fn -> freeze(ctx, old, 40) end)
+    [next] = race(fn -> Store.claim([id], "worker", 40, true) end)
+    assert {:error, :stale_claim} = run(fn -> freeze(ctx, old, 10) end)
+    assert {:ok, %{attempt: attempt}} = run(fn -> freeze(ctx, next, 40) end)
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient, 100, 1) end)
+    assert {:error, :not_claimable} = run(fn -> Store.claim([id], "worker", 100, true) end)
+
+    assert {:ok, %{state: :unknown, started: false}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+  end
+
+  test "补扫按到期点和 ID 限量，不跨收件人或提前领取", ctx do
+    ids =
+      for due <- [30, 10, 10] do
+        notice = fact(ctx)
+        {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: due}) end)
+        id
+      end
+
+    [future, first, second] = ids
+    assert {:ok, [^first]} = run(fn -> Store.scan_due(ctx.recipient, 10, 1) end)
+    assert {:ok, [^first, ^second]} = run(fn -> Store.scan_due(ctx.recipient, 10, 100) end)
+
+    assert {:ok, [^first, ^second, ^future]} =
+             run(fn -> Store.scan_due(ctx.recipient, 30, 100) end)
+
+    assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient + 1, 30, 100) end)
+    assert {:error, :invalid_scan} = run(fn -> Store.scan_due(ctx.recipient, 30, 101) end)
+    assert {:error, :not_claimable} = run(fn -> Store.claim([first], "worker", 10, false) end)
   end
 
   test "持久化字段未知时拒绝领取和对账，保留原冻结归属", ctx do
@@ -330,7 +379,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     attempt
   end
 
-  defp freeze(ctx, claim) do
+  defp freeze(ctx, claim, now \\ 10) do
     identity = {:email, ctx.account, String.replace(Ecto.UUID.generate(), "-", ""), 1}
 
     proofs =
@@ -339,7 +388,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
       end)
 
     Store.freeze(claim, identity, "request", fn ->
-      %{channel_enabled: true, now: 10, proofs: proofs}
+      %{channel_enabled: true, now: now, proofs: proofs}
     end)
   end
 
