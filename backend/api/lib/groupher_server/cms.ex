@@ -26,6 +26,15 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Interactions.InboxAccess,
     as: :visible
 
+  @doc "按本人关闭操作复核原评论及回复来源。"
+  defdelegate direct_comment_preference_closed_in_transaction(
+                recipient,
+                operation,
+                previous_generation
+              ),
+              to: __MODULE__.Comments.NoticeFact,
+              as: :preference_closed_in_transaction
+
   @doc "按原首发及受信收件人批量读取提及实例和终局。"
   defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
 

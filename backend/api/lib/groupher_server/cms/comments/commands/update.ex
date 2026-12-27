@@ -151,7 +151,17 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
              operation_ref,
              prepared.review
            ),
-         {:ok, _} <- CMS.Mentions.capture_in_transaction(prepared.selection),
+         mode = Comments.NoticeFact.capture_mode(updated, :direct),
+         {:ok, captured} <- CMS.Mentions.capture_in_transaction(prepared.selection, mode),
+         {:ok, _} <-
+           Comments.NoticeFact.register_in_transaction(
+             updated,
+             prepared.selection,
+             operation_ref,
+             :edit
+           ),
+         {:ok, _} <-
+           Comments.NoticeFact.recheck_in_transaction(updated, operation_ref, captured.removed),
          {:ok, _} <-
            enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref),
          {:ok, _} <-

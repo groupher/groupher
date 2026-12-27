@@ -116,6 +116,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
          {:ok, :terminated} <- CMS.Interactions.terminate("comment", [comment.id]),
          {:ok, deleted} <- Persist.tombstone(comment, @delete_hint),
          {:ok, _} <- CMS.Mentions.remove_in_transaction({:comment, comment.id}),
+         {:ok, _} <- CMS.Comments.NoticeFact.recheck_in_transaction(comment, operation_ref, :all),
          {:ok, _} <- record_article_metric(article, operation_ref, :comment_deleted),
          {:ok, _} <- enqueue_delete_effects(comment, article, actor, operation_ref),
          {:ok, _} <-

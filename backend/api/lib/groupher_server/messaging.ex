@@ -27,6 +27,43 @@ defmodule GroupherServer.Messaging do
     as: :deliver_in_transaction
 
   @doc """
+  按 CMS 已核实的原评论、回复或编辑发生更新展示。
+
+  ## Examples
+
+      Messaging.reconcile_comment_notice_in_transaction(confirmed_fact)
+  """
+  def reconcile_comment_notice_in_transaction(%{proof: :withdrawn} = fact) do
+    NotificationStore.withdraw(fact)
+  end
+
+  def reconcile_comment_notice_in_transaction(%{proof: :hidden} = fact) do
+    NotificationStore.visibility(fact)
+  end
+
+  def reconcile_comment_notice_in_transaction(%{proof: :confirmed} = fact) do
+    NotificationStore.reconcile(fact)
+  end
+
+  @doc """
+  评论原事务批量冻结直接站内设置。
+
+  ## Examples
+
+      Messaging.comment_channels_in_transaction([recipient.id])
+  """
+  defdelegate comment_channels_in_transaction(ids), to: Messaging.DirectPreferences
+
+  @doc """
+  在原评论权限核验事务中复核已登记的站内设置。
+
+  ## Examples
+
+      Messaging.comment_channel_in_transaction(event.payload)
+  """
+  defdelegate comment_channel_in_transaction(data), to: Messaging.DirectPreferences
+
+  @doc """
   隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
 
   ## Examples
