@@ -57,7 +57,19 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
     end
   end
 
-  defp locked_source(%Event{payload: %{community_ref: community_ref} = payload, meta: meta}) do
+  @doc "在来源事务内锁定原范围及规则域，复核首发身份与公开状态。"
+  def locked_source(event) do
+    with {:ok, %{fact: fact, status: status, domain: domain_result}} <- locked_evidence(event),
+         {:ok, :public} <- public_status(status),
+         ref = fact.community_ref,
+         {:ok, %{^ref => domain}} <- domain_result do
+      {:ok, fact, domain}
+    end
+  end
+
+  @doc "同锁序读取原发生、范围状态与域结果，供站内复核区分终局与缺证。"
+  def locked_evidence(%Event{type: :post_first_visible, payload: payload, meta: meta}) do
+    community_ref = payload.community_ref
     ids = [payload.target_ref]
 
     # Lock the original rule domain before the article. A closed binding can
@@ -70,10 +82,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
          {:ok, proofs} <- PostPublications.verify([payload.occurrence_ref]),
          %{fact: fact, status: status} <- proofs[payload.occurrence_ref],
          true <- payload == Map.take(fact, @identity),
-         true <- meta == original_meta(fact),
-         {:ok, :public} <- public_status(status),
-         {:ok, %{^community_ref => domain}} <- domain_result do
-      {:ok, fact, domain}
+         true <- meta == original_meta(fact) do
+      {:ok, %{fact: fact, status: status, domain: domain_result}}
     else
       false -> {:error, :post_scan_conflict}
       nil -> {:error, :post_scan_source_unavailable}

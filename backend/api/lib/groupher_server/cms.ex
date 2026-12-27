@@ -16,6 +16,9 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "按原首发及受信收件人批量读取提及实例和终局。"
+  defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
+
   @doc "从已授权的选定版本提取指定字段。"
   defdelegate project(source, fields), to: __MODULE__.FrontDesk
 
@@ -1640,6 +1643,11 @@ defmodule GroupherServer.CMS do
   defdelegate mention_page(community, direction, locator, after_cursor, first),
     to: GroupherServer.CMS.Mentions.Public,
     as: :page
+
+  @doc "核对指定收件人是否持有同首发、同连续范围的直接提及凭据。"
+  defdelegate publication_mention_receipt?(occurrence_ref, scope_ref, recipient_id),
+    to: GroupherServer.CMS.Mentions.Query,
+    as: :publication_receipt?
 
   @doc "Reads Artiment status independently of graph relationships."
   defdelegate artiment_status(community, locator),

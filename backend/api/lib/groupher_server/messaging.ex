@@ -16,6 +16,58 @@ defmodule GroupherServer.Messaging do
   alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
 
   @doc """
+  受信本人设置直接提及站内偏好。
+
+  ## Examples
+
+      Messaging.update_direct_preferences(actor, command_id, %{enabled: true, generation: 0})
+  """
+  defdelegate update_direct_preferences(actor, command_id, params),
+    to: Commands.UpdateDirectPreferences,
+    as: :execute
+
+  @doc """
+  首发事务冻结原提及的站内渠道证明。
+
+  ## Examples
+
+      Messaging.capture_direct_mention_proofs_in_transaction(fact, receipts)
+  """
+  defdelegate capture_direct_mention_proofs_in_transaction(fact, receipts),
+    to: Messaging.DirectPreferences,
+    as: :capture_in_transaction
+
+  @doc """
+  批量验证原提及站内资格。
+
+  ## Examples
+
+      Messaging.direct_mention_evidence_in_transaction([{fact, receipt}])
+  """
+  defdelegate direct_mention_evidence_in_transaction(pairs),
+    to: Messaging.DirectPreferences,
+    as: :evidence_in_transaction
+
+  @doc """
+  仅在隔离发布事务内投影已由来源核验的 Post 站内订阅事实。
+
+  ## Examples
+
+      Messaging.reconcile_isolated_post_subscription_in_transaction(verified_fact)
+  """
+  defdelegate reconcile_isolated_post_subscription_in_transaction(fact), to: NotificationStore
+
+  @doc """
+  隔离事务内仅撤销原 Match 对应的站内依据。
+
+  ## Examples
+
+      Messaging.withdraw_isolated_post_subscription_in_transaction(verified_fact, match_ref)
+  """
+  defdelegate withdraw_isolated_post_subscription_in_transaction(fact, match_ref),
+    to: NotificationStore
+
+  @doc """
   在原调用方事务内认领已核准的关注事实。调用方先按账户 ID 升序锁定双方，
   核实原关系、创建与删除证据，再传入原创建事件的稳定载荷。
 
