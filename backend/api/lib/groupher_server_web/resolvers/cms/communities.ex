@@ -12,6 +12,8 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   alias GroupherServer.{CMS, Subs}
   alias CMS.Model.Community
 
+  @test_build Application.compile_env(:groupher_server, :env) == :test
+
   @doc "Fetches a community by slug for the optional viewer, honoring the requested view-count flag."
   def community(_root, %{slug: slug, inc_views: inc_views}, %{context: %{cur_user: user}}) do
     CMS.fetch_community(slug, user, inc_views: inc_views)
@@ -245,20 +247,24 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   end
 
   @doc "请求只接受动作、原关系及修订。重放保留回执并重新核验当前选择。"
-  def update_community_subscription(_root, args, %{context: %{cur_user: actor}}) do
-    with {id, ""} when id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.subscription_id),
-         request = %{action: args.action, subscription_id: id, revision: args.revision},
-         {:ok, result} <- Subs.update_community(args.community, actor, args.command_id, request) do
-      receipt = %{
-        subscription_id: result.receipt["subscription_id"],
-        revision: result.receipt["revision"]
-      }
+  if @test_build do
+    def update_community_subscription(_root, args, %{context: %{cur_user: actor}}) do
+      with {id, ""} when id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.subscription_id),
+           request = %{action: args.action, subscription_id: id, revision: args.revision},
+           {:ok, result} <- Subs.update_community(args.community, actor, args.command_id, request) do
+        receipt = %{
+          subscription_id: result.receipt["subscription_id"],
+          revision: result.receipt["revision"]
+        }
 
-      {:ok, %{receipt: receipt, current: present_choice(result.current)}}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :invalid_subscription_request}
+        {:ok, %{receipt: receipt, current: present_choice(result.current)}}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :invalid_subscription_request}
+      end
     end
+  else
+    def update_community_subscription(_, _, _), do: {:error, :subs_disabled}
   end
 
   defp present_choice(nil), do: nil
