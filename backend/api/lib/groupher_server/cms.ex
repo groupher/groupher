@@ -905,6 +905,21 @@ defmodule GroupherServer.CMS do
     to: Insights,
     as: :resolve
 
+  @doc "在管理事务内复核定向工作的受控操作者。"
+  defdelegate authorize_directed_management(owner, action, principal),
+    to: __MODULE__.Outbox.DirectedAuthority,
+    as: :authorize
+
+  @doc "在调用方事务中查询原领域的脱敏失败状态。"
+  defdelegate directed_recovery_state(owner, event_id, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :directed_state
+
+  @doc "隔离管理入口只重投可确认的失败代次，冻结结果保留原尝试。"
+  defdelegate retry_directed_event(request, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :retry_directed
+
   @doc "Delivers one committed CMS outbox event through its owning workflow."
   @spec deliver_outbox(atom(), Oban.Job.t()) :: Oban.Worker.result()
   def deliver_outbox(type, job), do: GroupherServer.CMS.Outbox.Workflow.perform(type, job)
