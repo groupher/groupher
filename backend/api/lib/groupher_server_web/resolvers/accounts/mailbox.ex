@@ -11,6 +11,10 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Mailbox do
     Accounts.inbox_summary(viewer)
   end
 
+  def mailbox_detail(_root, %{id: id}, %{context: %{cur_user: viewer}}) do
+    Accounts.inbox_detail(viewer, id)
+  end
+
   def mark_read(_root, %{reference: reference}, %{context: %{cur_user: viewer}}) do
     Accounts.confirm_inbox(viewer, reference)
   end

@@ -196,6 +196,9 @@ defmodule GroupherServer.Messaging do
     to: Messaging.NotificationScan,
     as: :invalidate_access_in_transaction
 
+  @doc "在本人锁内复验单条展示的当前授权。"
+  defdelegate inbox_detail(recipient, id), to: Messaging.InboxDetail, as: :read
+
   @doc """
   按分类读取本人授权的展示及续查游标。
 

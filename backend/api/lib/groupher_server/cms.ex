@@ -3017,6 +3017,9 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.FrontDesk,
     as: :comment
 
+  @doc "从已经授权的文章和社区定位生成前台链接。"
+  defdelegate front_desk_article_url(target), to: __MODULE__.FrontDesk, as: :article_url
+
   @doc "读取与 ArticleLite 列表一致的发布摘要。"
   defdelegate front_desk_article_lite(ref), to: GroupherServer.CMS.FrontDesk, as: :article_lite
 

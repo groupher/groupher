@@ -125,6 +125,7 @@ defmodule GroupherServer.Accounts do
     as: :visible
 
   defdelegate inbox_summary(viewer), to: __MODULE__.Inbox, as: :summary
+  defdelegate inbox_detail(viewer, id), to: __MODULE__.Inbox, as: :detail
   defdelegate inbox_page(viewer, stream, position), to: __MODULE__.Inbox, as: :page
   defdelegate confirm_inbox(viewer, reference), to: __MODULE__.Inbox, as: :confirm
   defdelegate confirm_all_inbox(viewer, stream, operation), to: __MODULE__.Inbox, as: :all

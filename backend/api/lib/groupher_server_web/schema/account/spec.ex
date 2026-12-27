@@ -193,6 +193,28 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
     field(:read_ref, :string)
   end
 
+  object :mailbox_detail do
+    field(:id, non_null(:id))
+    field(:activity_at, non_null(:datetime))
+    field(:activity_type, :string)
+    field(:actor_count, non_null(:integer))
+    field(:read, non_null(:boolean))
+    @desc "Public profile of the latest authorized actor."
+    field(:actor, :mailbox_actor)
+    @desc "Current status of a request visible to this viewer."
+    field(:request_status, :string)
+    @desc "Authorized publication title when available."
+    field(:title, :string)
+    @desc "Canonical authorized destination when available."
+    field(:url, :string)
+  end
+
+  object :mailbox_actor do
+    field(:login, non_null(:string))
+    field(:nickname, non_null(:string))
+    field(:avatar, :string)
+  end
+
   object :mailbox_read_result do
     @desc "Number of confirmed displays so far for this operation."
     field(:affected_count, non_null(:integer))
@@ -203,7 +225,7 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
   enum :mailbox_read_state do
     @desc "The same operation needs another bounded call."
     value(:pending)
-    @desc "The operation stopped after committing only the reported count."
+    @desc "Terminal partial result. Replaying this operation returns the same committed count."
     value(:partial)
     @desc "The original operation finished."
     value(:complete)

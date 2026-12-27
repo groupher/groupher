@@ -98,6 +98,13 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
       resolve(&R.Accounts.Profiles.default_community_suggestions/3)
     end
 
+    @desc "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
+    field :mailbox_detail, :mailbox_detail do
+      arg(:id, non_null(:id))
+      middleware(M.Authorize, :login)
+      resolve(&R.Accounts.Mailbox.mailbox_detail/3)
+    end
+
     @desc "Read the signed-in viewer’s mentions. Continue a pending scan with the returned cursor."
     field :paged_mentions, :mailbox_page do
       pagi()

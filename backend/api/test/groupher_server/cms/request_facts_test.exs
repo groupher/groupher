@@ -54,9 +54,13 @@ defmodule GroupherServer.Test.CMS.RequestFactsTest do
       label: "request inbox SQL"
     )
 
-    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+    assert {:ok, %{entries: [%{id: id, read_ref: ref}]}} =
              Messaging.inbox_page(ctx.subject.id, :notification, 10, nil)
 
+    assert {:ok, %{request_status: "pending"}} =
+             Messaging.inbox_detail(ctx.subject.id, Integer.to_string(id))
+
+    assert {:error, _} = Messaging.inbox_detail(ctx.owner.id, Integer.to_string(id))
     assert {:error, _} = Messaging.confirm_inbox(ctx.owner.id, ref)
     assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.subject.id)
     assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.subject.id, ref)
@@ -77,6 +81,7 @@ defmodule GroupherServer.Test.CMS.RequestFactsTest do
     [%{id: original_id}, decision] = events(request.id)
     assert original_id == created.id
     assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.subject.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.inbox_detail(ctx.subject.id, Integer.to_string(id))
     assert {:ok, [%{status: :completed}]} = consume(decision)
     assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.subject.id)
     assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.owner.id)

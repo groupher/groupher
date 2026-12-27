@@ -57,6 +57,9 @@ type RootQueryType {
   "Suggest a limited set of communities for discovery, including Home when visible."
   defaultCommunitySuggestions: [Community!]!
 
+  "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
+  mailboxDetail(id: ID!): MailboxDetail
+
   "Read the signed-in viewer’s mentions. Continue a pending scan with the returned cursor."
   pagedMentions(pagi: PagiInput): MailboxPage
 
@@ -12216,6 +12219,36 @@ type MailboxEntry {
   readRef: String
 }
 
+type MailboxDetail {
+  id: ID!
+
+  activityAt: DateTime!
+
+  activityType: String
+
+  actorCount: Int!
+
+  read: Boolean!
+
+  "Public profile of the latest authorized actor."
+  actor: MailboxActor
+
+  "Current status of a request visible to this viewer."
+  requestStatus: String
+
+  "Authorized publication title when available."
+  title: String
+
+  "Canonical authorized destination when available."
+  url: String
+}
+
+type MailboxActor {
+  login: String!
+  nickname: String!
+  avatar: String
+}
+
 type MailboxReadResult {
   "Number of confirmed displays so far for this operation."
   affectedCount: Int!
@@ -12228,7 +12261,7 @@ enum MailboxReadState {
   "The same operation needs another bounded call."
   PENDING
 
-  "The operation stopped after committing only the reported count."
+  "Terminal partial result. Replaying this operation returns the same committed count."
   PARTIAL
 
   "The original operation finished."

@@ -18,6 +18,9 @@ defmodule GroupherServer.Accounts.Inbox do
   """
   def summary(%User{id: id}), do: Messaging.inbox_summary(id)
 
+  @doc "读取本人展示的当前授权详情。"
+  def detail(%User{id: id}, display), do: Messaging.inbox_detail(id, display)
+
   @doc """
   按分类和服务端游标读取本人消息。
 
