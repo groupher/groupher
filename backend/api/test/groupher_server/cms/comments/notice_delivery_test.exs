@@ -783,6 +783,60 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
+  test "跨镜像保留连续提及，移除后原范围撤回且审核解除成功", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, other} = mock_community(ctx.owner)
+
+      assert {:ok, _} =
+               CMS.Articles.mirror(
+                 other,
+                 ctx.post.id,
+                 [],
+                 ctx.owner,
+                 ctx.site,
+                 Ecto.UUID.generate()
+               )
+
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
+      [origin] = events(comment)
+      assert {:ok, [%{status: :completed}]} = consume(origin)
+      ref = origin.payload["relation_ref"]
+      scope = origin.payload["scope_ref"]
+
+      edit = fn version, content ->
+        CMS.Comments.update_comment_result(
+          comment,
+          content,
+          version,
+          ctx.reader,
+          Ecto.UUID.generate(),
+          other.slug
+        )
+      end
+
+      assert {:ok, _} = edit.(1, body([ctx.owner, ctx.owner]))
+
+      assert %{comment_version: 2, occurrences_count: 2, source_binding_ref: ^scope} =
+               Repo.get!(CMS.Model.Mentions.Relation, ref)
+
+      assert [event] = events(comment)
+      assert event.id == origin.id
+
+      assert {:ok, _} = edit.(2, plain())
+      refute Repo.get(CMS.Model.Mentions.Relation, ref)
+      assert Repo.get_by!(Receipt, instance_id: ref, scope_ref: scope).revoked_at
+      change = Repo.get_by!(Model.Event, causation_id: origin.id)
+      assert {:ok, [%{status: :completed}]} = consume(change)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+
+      decide = reviewer(ctx)
+      assert {:ok, _} = decide.(:reject, Ecto.UUID.generate())
+      assert {:ok, _} = decide.(:approve, Ecto.UUID.generate())
+      assert [%{id: id}] = events(comment)
+      assert id == origin.id
+    end)
+  end
+
   test "镜像 Y 编辑不改原 X 发生，X 解绑后仍可编辑且不补开通知", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, other} = mock_community(ctx.owner)

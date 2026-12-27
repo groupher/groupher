@@ -77,7 +77,15 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
       with {:ok, dashboard} <- dashboard_for_update(community, key),
            {:ok, community} <- maybe_update_identity(community, key, params.value),
            {:ok, updated} <- update_dashboard(dashboard, key, params.value),
-           {:ok, _event} <- enqueue_effect(community, key, operation_ref) do
+           {:ok, _event} <- enqueue_effect(community, key, operation_ref),
+           {:ok, _} <-
+             CMS.SearchArtiments.SourceJoint.module_change(
+               key,
+               community,
+               dashboard,
+               updated,
+               operation_ref
+             ) do
         {:ok, updated}
       end
     end

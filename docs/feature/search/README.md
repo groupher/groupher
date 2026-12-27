@@ -68,7 +68,9 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 [Post 来源联验](../../../backend/api/test/groupher_server/search/source_joint_test.exs)仅在测试构建显式启用。创建和发布、评论创建编辑删除、镜像与迁移、撤回恢复及物理删除在原命令事务登记修订和来源事件。父文事件按原绑定分批展开评论，单页最多 100 键，后续页核对原事件及操作。关闭范围按历史键写终局。领取前暂停不改变索引，恢复后以当前证据交付。
 
-[旧写入探针](../../../backend/api/test/groupher_server/search/legacy_cutover_test.exs)使用隔离平台记录实际旧 Outbox 写入。待处理工作阻止交接，排空并封闭平台后拒绝迟到的旧写入，随后由隔离监听器交付新文档。旧平台封闭仅在测试内执行。正式切换仍需冻结生产者、确认旧工作及外部结果、验证无旧任务再生，并完成 B4。
+审核决定和结果完成后登记最终状态。平台阻断推进父文，社区阻断仅推进对应绑定，评论审核推进评论修订。Post 模块开关只登记社区事件，[模块扫描](../../../backend/api/lib/groupher_server/cms/search_artiments/module_scan.ex)按原实例键每页最多处理 50 个绑定。领取时重验当前模块和实例，已被相反状态替代的旧页停止，最新事件重新覆盖范围。
+
+[旧写入探针](../../../backend/api/test/groupher_server/search/legacy_cutover_test.exs)使用隔离平台记录实际旧 Outbox 写入。待处理工作阻止交接，排空并封闭平台后拒绝迟到的旧写入，随后由隔离监听器交付新文档。周期对账可重新登记已确认的统计交付，外部结果未决时拒绝封闭。旧平台封闭和未决状态仅在测试平台中模拟。正式切换仍需冻结生产者、确认旧工作及外部结果、验证无旧任务再生，并完成 B4。
 
 显式注册 [Search.ArticleIndex](../../../backend/api/lib/groupher_server/search/article_index.ex) 可在隔离入口使用 [PG 文章召回](../../../backend/api/lib/groupher_server/search/pg_articles.ex)。候选仅提供完整键与公开选版，按相关性降序和稳定键升序续取。CMS 确认在公开范围内批量回读当次点赞和评论数。缺少统计来源或维修中拒绝交付，不能把缺证当零。全文排序不受计数变化影响，热门列表维持领域 SQL。
 

@@ -8,7 +8,8 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
   alias CMS.Model.BindingInstance
   alias CMS.Outbox.Event
   alias CMS.Interactions.Model.ConsumerProgress
-  alias CMS.SearchArtiments.Model.DeletionDelivery
+  alias CMS.Interactions.Consumers.Publications
+  alias CMS.SearchArtiments.Model.{DeletionDelivery, DocumentKey}
   alias Search.Model.Document
 
   defmodule Platform do
@@ -19,11 +20,22 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     def child_spec(_) do
       %{
         id: __MODULE__,
-        start: {Agent, :start_link, [fn -> %{sealed: false, writes: []} end, [name: __MODULE__]]}
+        start:
+          {Agent, :start_link,
+           [fn -> %{sealed: false, writes: [], unknown: false} end, [name: __MODULE__]]}
       }
     end
 
-    def seal, do: Agent.update(__MODULE__, &%{&1 | sealed: true})
+    def mark_unknown, do: Agent.update(__MODULE__, &%{&1 | unknown: true})
+    def unknown?, do: Agent.get(__MODULE__, & &1.unknown)
+
+    def seal do
+      Agent.get_and_update(__MODULE__, fn
+        %{unknown: true} = state -> {{:error, :delivery_unknown}, state}
+        state -> {{:ok, :sealed}, %{state | sealed: true}}
+      end)
+    end
+
     def writes, do: Agent.get(__MODULE__, & &1.writes)
 
     @impl true
@@ -38,6 +50,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     defp write(action, targets) do
       Agent.get_and_update(__MODULE__, fn
         %{sealed: true} = state -> {{:error, :legacy_write_closed}, state}
+        %{unknown: true} = state -> {{:error, :delivery_unknown}, state}
         state -> {{:ok, :pass}, %{state | writes: [{action, targets} | state.writes]}}
       end)
     end
@@ -95,7 +108,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
 
     assert {:ok, :pass} = drained(article.id)
     assert [{:upsert, [_]} | _] = Platform.writes()
-    Platform.seal()
+    assert {:ok, :sealed} = Platform.seal()
     writes = Platform.writes()
     assert {:error, :legacy_write_closed} = Indexer.upsert_article(:post, article.id)
     assert {:error, :legacy_write_closed} = Indexer.sync_binding(:post, article.id, site.id)
@@ -119,6 +132,53 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
 
     assert %{state: :active, scope_ref: ^scope} = Repo.get_by!(Document, article_id: article.id)
     assert writes == Platform.writes()
+  end
+
+  test "周期重放重新打开已排空的统计交付，外部未决阻止封闭" do
+    {_, article, _, owner} = mock_article(:post)
+    root = Repo.get_by!(Event, resource_id: article.id, event: "article.published")
+    assert {:ok, :pass} = perform(root)
+
+    for event <-
+          Repo.all(
+            from(e in Event,
+              where: e.resource_id == ^article.id and e.event == "article.search_sync"
+            )
+          ) do
+      assert {:ok, :pass} = perform(event)
+    end
+
+    assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
+    GroupherServer.Test.PostUpvoteFixture.project!(article)
+    assert {:ok, [_ | _]} = Publications.run(:search)
+    assert {:ok, :pass} = drained(article.id)
+    keys = from(k in DocumentKey, where: k.resource_identity == ^article.id)
+
+    {count, _} =
+      Repo.update_all(keys,
+        set: [updated_at: DateTime.add(DateTime.utc_now(:second), -301, :second)]
+      )
+
+    assert count > 0
+    assert {:ok, n} = Publications.enqueue_due_reconciliations()
+    assert n > 0
+    assert {:error, :legacy_pending} = drained(article.id)
+    assert {:ok, [_ | _]} = Publications.run(:search)
+    assert {:ok, :pass} = drained(article.id)
+
+    Platform.mark_unknown()
+    assert {:error, :delivery_unknown} = Indexer.upsert_article(:post, article.id)
+    assert {:error, :legacy_pending} = drained(article.id)
+    assert {:error, :delivery_unknown} = Platform.seal()
+    refute Repo.exists?(from(d in Document, where: d.article_id == ^article.id))
+  end
+
+  defp perform(event) do
+    CMS.Outbox.Workflow.Article.perform(%Oban.Job{
+      args: %{"event_id" => event.id},
+      attempt: 1,
+      max_attempts: 3
+    })
   end
 
   defp drained(id) do
@@ -152,7 +212,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
             j.state not in ["completed", "cancelled"]
       )
 
-    if Enum.any?([outbox, progress, deletions, jobs], &Repo.exists?/1) do
+    if Platform.unknown?() or Enum.any?([outbox, progress, deletions, jobs], &Repo.exists?/1) do
       {:error, :legacy_pending}
     else
       {:ok, :pass}
