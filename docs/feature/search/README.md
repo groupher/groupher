@@ -64,6 +64,12 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 活动修订接收先取 CMS 来源锁，再尝试共享索引状态锁；离线重建独占索引状态，按停写约定校验来源，不获取逐资源事务锁。隔离用例用实际 SQL 核对接收锁序，并确认已被替代的修订不写索引。
 
+## S4.2 文章联合候选
+
+显式注册 [Search.ArticleIndex](../../../backend/api/lib/groupher_server/search/article_index.ex) 可在隔离入口使用 [PG 文章召回](../../../backend/api/lib/groupher_server/search/pg_articles.ex)。候选仅提供完整键与公开选版，按相关性降序和稳定键升序续取。CMS 确认在公开范围内批量回读当次点赞和评论数。缺少统计来源或维修中拒绝交付，不能把缺证当零。全文排序不受计数变化影响，热门列表维持领域 SQL。
+
+[Post 探针](../../../backend/api/test/groupher_server/search/stale_index_test.exs)复用真实发布、评论、点赞及统计发布，核对分页、建议、旧选版、撤权和统计缺证。此候选保留现役刷新及生产注册表。真实来源写入权、旧工作排空、周期对账和 B4 固定负载仍待联合验收。
+
 ## M1 Post 直接匹配
 
 [`Search.match/3` 和 `Search.match_many/3`](../../../backend/api/lib/groupher_server/search/match.ex)对一个明确的公开 Post 匹配。资源引用包含 `type: :article`、`thread: :post`、`article_id`、`community_ref`、逻辑 `scope_ref` 和期望的 `snapshot_id`。调用方使用可信 `%Search.Ctx{entry: :match, purpose: :subscription_match, communities: [community_ref]}`，绑定真实收件人 `actor` 和业务触发的 UTC `anchor`。批量最多 32 条，每项为 `%{key: key, query: query}`，也可提供各自可信的 `actor`、`anchor`。结果按唯一候选键返回；非法条件不连带其他条目。
