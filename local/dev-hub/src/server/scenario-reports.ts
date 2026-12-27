@@ -224,22 +224,26 @@ async function readRun(root: string, directory: string) {
   }
 }
 
-/** Only the current checkout's direct scenario outputs are eligible. */
+/** Inspect direct imports and one level of runner outputs, never arbitrary descendants. */
 export async function scenarioReports(checkout: string) {
   const root = await pathWithin(checkout, '.playwright', 'scenarios').catch(() => null)
   if (!root) return { runs: [], unavailable: 0 }
-  const entries = await readdir(root, { withFileTypes: true })
   const runs = []
   let unavailable = 0
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !safeName.test(entry.name)) continue
-    const directory = join(root, entry.name)
-    const plan = await lstat(join(directory, 'plan.json')).catch(() => null)
-    if (!plan) continue
-    try {
-      runs.push({ ...(await readRun(root, entry.name)), updated: plan.mtimeMs })
-    } catch {
-      unavailable++
+  for (const prefix of ['', 'runs']) {
+    const parent = prefix ? await pathWithin(root, prefix).catch(() => null) : root
+    if (!parent) continue
+    const entries = await readdir(parent, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !safeName.test(entry.name)) continue
+      const plan = await lstat(join(parent, entry.name, 'plan.json')).catch(() => null)
+      if (!plan) continue
+      try {
+        const run = await readRun(parent, entry.name)
+        runs.push({ ...run, directory: join(prefix, entry.name), updated: plan.mtimeMs })
+      } catch {
+        unavailable++
+      }
     }
   }
   return { runs: runs.sort((a, b) => b.updated - a.updated), unavailable }

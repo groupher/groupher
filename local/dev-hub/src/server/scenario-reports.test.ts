@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -83,6 +83,22 @@ test('共享执行键只计一次，拒绝错版本和外部链接，不转发�
   }
   await writeFile(file, JSON.stringify(complete))
   assert.equal((await scenarioReports(root)).runs[0].passed, true)
+  const runs = join(root, '.playwright/scenarios/runs')
+  const name = plan.slice(0, 12) + '-1798283602000'
+  await mkdir(runs)
+  await cp(directory, join(runs, name), { recursive: true })
+  await cp(directory, join(runs, 'nested', name), { recursive: true })
+  await symlink(directory, join(runs, 'linked'))
+  const discovered = await scenarioReports(root)
+  assert.deepEqual(discovered.runs.map((item) => item.directory).sort(), ['run', 'runs/' + name])
+  assert.ok(discovered.runs.every((item) => item.passed))
+  const outside = join(root, 'outside')
+  await rename(runs, outside)
+  await symlink(outside, runs)
+  assert.deepEqual(
+    (await scenarioReports(root)).runs.map((item) => item.directory),
+    ['run'],
+  )
   for (const change of [
     { attempt: [1] },
     { commit: 'b'.repeat(40) },
