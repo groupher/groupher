@@ -51,7 +51,8 @@ defmodule GroupherServer.Test.Messaging.NotificationAttributionTest do
         @subscription => channel(mask, 4)
       }
 
-      event = %{ctx.event | source: {:comment, id, role, id, evidence}}
+      target = if role == :comment, do: Ecto.UUID.generate(), else: id
+      event = %{ctx.event | source: {:comment, id, role, target, evidence}}
 
       expected =
         cond do
@@ -66,7 +67,10 @@ defmodule GroupherServer.Test.Messaging.NotificationAttributionTest do
         reasons = if source == :subscription, do: evidence, else: reasons
 
         assert {:ok, _} =
-                 NotificationStore.reconcile(%{event | source: {:comment, id, role, id, reasons}})
+                 NotificationStore.reconcile(%{
+                   event
+                   | source: {:comment, id, role, target, reasons}
+                 })
 
         reasons
       end)

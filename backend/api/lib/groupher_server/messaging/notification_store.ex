@@ -850,13 +850,19 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
-  defp identity({:comment, id, role, target, _}, scope, _)
-       when scope in [:binding, :shared] and id in 1..@max_id and target in 1..@max_id and
-              role in [:reply, :comment] do
-    target_type = if role == :reply, do: "comment", else: "article"
+  defp identity({:comment, id, :comment, target, _}, scope, _)
+       when scope in [:binding, :shared] and id in 1..@max_id and is_binary(target) and
+              byte_size(target) == 36 do
+    if Ecto.UUID.cast(target) == {:ok, target} do
+      {"comment", to_string(id),
+       %{group_type: "comment", target_type: "article", target_ref: target}}
+    end
+  end
 
+  defp identity({:comment, id, :reply, target, _}, scope, _)
+       when scope in [:binding, :shared] and id in 1..@max_id and target in 1..@max_id do
     {"comment", to_string(id),
-     %{group_type: to_string(role), target_type: target_type, target_ref: to_string(target)}}
+     %{group_type: "reply", target_type: "comment", target_ref: to_string(target)}}
   end
 
   defp identity({:follow, id}, :none, recipient) when id in 1..@max_id do
