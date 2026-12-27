@@ -11,6 +11,7 @@ defmodule GroupherServer.Search do
     Execution,
     IndexOwnership,
     Match,
+    OwnedArticles,
     Pagination,
     Query,
     Registry
@@ -69,6 +70,12 @@ defmodule GroupherServer.Search do
 
   @doc "发现当前身份允许的资源和组合。"
   defdelegate capabilities(ctx), to: Execution
+
+  @doc "以服务端授权上下文查询已接管文章索引。"
+  defdelegate run_owned_articles(input, ctx, pagi), to: OwnedArticles, as: :run
+
+  @doc "以服务端授权上下文查询已接管文章索引的建议。"
+  defdelegate suggest_owned_articles(input, ctx), to: OwnedArticles, as: :suggest_public
 
   @doc "执行单来源检索。"
   defdelegate run(query, ctx, pagi), to: Execution

@@ -62,7 +62,8 @@ defmodule GroupherServer.Search.Execution do
     end
   end
 
-  defp ready(ctx) do
+  @doc false
+  def ready(ctx) do
     if System.monotonic_time(:millisecond) < ctx.deadline do
       {:ok, ctx}
     else

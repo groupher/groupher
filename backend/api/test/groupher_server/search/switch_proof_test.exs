@@ -74,6 +74,11 @@ defmodule GroupherServer.Search.SwitchProofTest do
     settle_legacy_roots(unrelated_ids)
     settle_search_sources(registry, unrelated_ids)
 
+    assert {:ok, registry_for_query} = Search.registry([Search.ArticleIndex])
+    ctx = query_ctx(post.site, registry_for_query)
+    input = query(:post)
+    assert {:error, :source_unavailable} = Search.run_owned_articles(input, ctx, nil)
+
     assert {:ok, %{mode: :owned, generation: 2}} =
              IndexOwnership.take_over(@target, 1, operation())
 
@@ -97,9 +102,29 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert documents(ids) == incremental
     assert documents(unrelated_ids) == unrelated_documents
 
-    assert {:ok, registry_for_query} = Search.registry([Search.ArticleIndex])
-    ctx = query_ctx(post.site, registry_for_query)
-    input = query(:post)
+    page = %{cursor: %{first: 1}}
+    assert {:ok, %{end_cursor: shadow_cursor}} = Search.run(input, ctx, page)
+
+    assert {:error, :cursor_query_mismatch} =
+             Search.run_owned_articles(input, ctx, %{cursor: %{first: 1, after: shadow_cursor}})
+
+    configure_writer(1)
+    assert {:error, :source_unavailable} = Search.suggest_owned_articles(input, ctx)
+    configure_writer(2)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:review])
+    EventHub.install_registry!()
+    assert {:error, :source_unavailable} = Search.run_owned_articles(input, ctx, nil)
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:search, :review])
+    EventHub.install_registry!()
+
+    assert {:error, :capability_unavailable} =
+             Search.run_owned_articles(input, %{ctx | purpose: :index}, nil)
+
+    expired = %{ctx | deadline: System.monotonic_time(:millisecond) - 1}
+    assert {:error, :budget_exceeded} = Search.run_owned_articles(input, expired, nil)
+
+    assert {:ok, %{end_cursor: owned_cursor}} = Search.run_owned_articles(input, ctx, page)
     assert_live_result(input, ctx, post.article.id, 0, 0)
 
     assert {:ok, comment} =
@@ -132,8 +157,8 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert {:ok, %{mode: :paused, generation: 3}} = IndexOwnership.pause(@target, 2, operation())
     configure_writer(3)
     assert is_nil(Search.PgArticles.version())
-    assert {:error, :source_unavailable} = Search.run(input, ctx, nil)
-    assert {:ok, [%{error: :source_unavailable}]} = Search.suggest(input, ctx)
+    assert {:error, :source_unavailable} = Search.run_owned_articles(input, ctx, nil)
+    assert {:error, :source_unavailable} = Search.suggest_owned_articles(input, ctx)
     assert {:error, :projection_paused} = Search.Rebuild.run(2)
 
     assert {:ok, _} =
@@ -145,6 +170,10 @@ defmodule GroupherServer.Search.SwitchProofTest do
              IndexOwnership.resume_projection(@target, 3, operation())
 
     configure_writer(4)
+
+    assert {:error, :cursor_query_mismatch} =
+             Search.run_owned_articles(input, ctx, %{cursor: %{first: 1, after: owned_cursor}})
+
     settle_search_sources(registry, ids)
     assert_live_result(input, ctx, post.article.id, 1, 0)
 
@@ -318,8 +347,8 @@ defmodule GroupherServer.Search.SwitchProofTest do
   end
 
   defp assert_live_result(input, ctx, id, votes, comments) do
-    assert {:ok, %{entries: [result]}} = Search.run(input, ctx, nil)
-    assert {:ok, [%{hits: [suggestion]}]} = Search.suggest(input, ctx)
+    assert {:ok, %{entries: [result]}} = Search.run_owned_articles(input, ctx, nil)
+    assert {:ok, [%{hits: [suggestion]}]} = Search.suggest_owned_articles(input, ctx)
 
     for hit <- [result, suggestion] do
       assert %{key: {:article, :post, ^id, _}, upvotes_count: ^votes, comments_count: ^comments} =
