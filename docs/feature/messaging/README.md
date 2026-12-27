@@ -45,7 +45,7 @@ GraphQL mailbox
 
 [首发快照](../../../backend/api/lib/groupher_server/messaging/notification_snapshot.ex)使用 CMS 明确提供的原始业务发生与时间，冻结捕获名单和原作者。管理员首发与绑定首次公开 P1 分立。回读复核本人有效成员及原社区 Gate。[请求详情](../../../backend/api/lib/groupher_server/messaging/notification_request.ex)经 CMS 领域门面核验原资源、当前权限与请求身份。
 
-共同作者请求的隔离来源由 [CMS.RequestFacts](../../../backend/api/lib/groupher_server/cms/request_facts.ex) 在原命令事务固定请求、修订、动作、原收件人和发生时刻。启用隔离装配时替代旧 Outbox，只登记来源，消费与当前授权仍需联合验证。过期或被替代的创建事实保留原身份并返回终止状态。
+共同作者及社区管理员请求的隔离来源由 [CMS.RequestFacts](../../../backend/api/lib/groupher_server/cms/request_facts.ex) 在原命令事务固定请求、修订、动作、原收件人和发生时刻。启用隔离装配时替代旧 Outbox，只登记来源，消费与当前授权仍需联合验证。共同作者使用共享范围，管理员按社区 ID 与稳定 ref 核验原资源。过期或被替代的创建事实保留原身份并返回终止状态。
 
 [Post 联合归因](../../../backend/api/lib/groupher_server/messaging/post_inbox.ex)只在测试构建、隔离发布开关及来源事务中使用。调用方先核验当前权限、原 P1、完整提及实例和 Match，传入同一收件人的全部依据。未知返回 `:direct_evidence_pending`，由原工作保留并有界退避。已证直接提及和订阅共用一行，终止提及后按有效订阅回落。[夹具回归](../../../backend/api/test/groupher_server/messaging/post_inbox_test.exs)使用实际消息写入和阅读确认，渠道、来源与授权由夹具提供。正式读取权限仍待验收。
 

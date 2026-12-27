@@ -48,6 +48,10 @@ defmodule GroupherServer.CMS.RequestFacts do
     uuid?(id)
   end
 
+  defp valid_scope?(%{request_type: "community_admin", scope_ref: id, target_ref: ref}) do
+    positive?(id) and is_binary(ref) and ref != ""
+  end
+
   defp valid_scope?(_), do: false
 
   defp valid_transition?(%{event_type: "expired", revision: 2} = data) do
@@ -66,13 +70,14 @@ defmodule GroupherServer.CMS.RequestFacts do
 
   if @test_build do
     alias GroupherServer.{CMS, Repo}
-    alias CMS.Model.ArticleCoAuthorRequest
+    alias CMS.Model.{ArticleCoAuthorRequest, Community, CommunityAdminRequest}
     alias EventHub.Meta
 
     @doc "按已锁定请求、原动作和收件人登记单一发生。"
-    def capture(%ArticleCoAuthorRequest{} = request, event, actor, recipients, operation) do
+    def capture(%schema{} = request, event, actor, recipients, operation)
+        when schema in [ArticleCoAuthorRequest, CommunityAdminRequest] do
       with true <- enabled?() and Repo.in_transaction?(),
-           true <- Repo.get(ArticleCoAuthorRequest, request.id) == request,
+           true <- Repo.get(schema, request.id) == request,
            {:ok, scope} <- scope(request),
            {:ok, {actor_id, occurred_at}} <- transition(request, event),
            true <- Map.get(actor, :user_id) == actor_id do
@@ -119,6 +124,16 @@ defmodule GroupherServer.CMS.RequestFacts do
       {:ok, %{request_type: "article_co_author", scope_ref: 0, target_ref: id}}
     end
 
+    defp scope(%CommunityAdminRequest{community_id: id}) do
+      case Repo.get(Community, id) do
+        %Community{ref: ref} ->
+          {:ok, %{request_type: "community_admin", scope_ref: id, target_ref: ref}}
+
+        nil ->
+          {:error, :request_source_unavailable}
+      end
+    end
+
     defp transition(%{status: :pending, revision: 1} = request, :created) do
       {:ok, {request.created_by_id, request.inserted_at}}
     end
@@ -160,7 +175,12 @@ defmodule GroupherServer.CMS.RequestFacts do
     end
 
     defp request(data) do
-      case Repo.get(ArticleCoAuthorRequest, data.request_id) do
+      schema =
+        if data.request_type == "article_co_author",
+          do: ArticleCoAuthorRequest,
+          else: CommunityAdminRequest
+
+      case Repo.get(schema, data.request_id) do
         nil -> {:error, :request_source_unavailable}
         request -> {:ok, request}
       end
@@ -191,15 +211,21 @@ defmodule GroupherServer.CMS.RequestFacts do
     end
 
     defp fact(data, time) do
+      {type, scope} =
+        case data.request_type do
+          "article_co_author" -> {:article_co_author, {:shared, 0}}
+          "community_admin" -> {:community_admin, {:community, data.scope_ref}}
+        end
+
       action =
         if data.event_type == "created", do: String.to_existing_atom(data.action), else: :result
 
       %{
         recipient_id: data.recipient_id,
         actor_id: Map.get(data, :actor_id),
-        scope: {:shared, 0},
+        scope: scope,
         source:
-          {:request, :article_co_author, data.request_id, data.revision,
+          {:request, type, data.request_id, data.revision,
            String.to_existing_atom(data.event_type), action},
         occurred_at: time
       }
