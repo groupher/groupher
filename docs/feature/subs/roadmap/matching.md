@@ -95,6 +95,8 @@ EventHub 监听按事件类型静态登记，用户订阅动态保存在 Subs。
 
 独立话题复核从原站内交接定位 Match，再核对公开范围、本人活动期、渠道代次及当前固定输入。暂停返回 suspended，恢复后的旧活动期、模块代次中断或原绑定关闭返回 terminated。暂不可读且旧资格未明确终止时返回 pending。该入口由隔离调用方显式调用，旧资源重查不能代替该核验。
 
+隔离本人暂停、恢复与退订在原事务登记 `subs_post_topic_choice_changed`。重查按原收件人、容器、条件和变更边界分页，每页至多 32 条，仅交接原话题 Match。原交接缺失时仍保留条目，调用方须延后重查。验收监听器使用 EventHub 领取代次，过期领取不能确认。实际站内投影和后续页调度需要接入方登记，生产监听未启用。
+
 ### 已有 Match 的复核
 
 首次 Match 和轻量事件同事务提交，EventHub 可靠交接给 Messaging。Subs 不读收件箱或等待投递回执。Messaging 不复制完整资格状态机。按 Match 和渠道批量调用 `Subs.verify_many`，返回结果、原因与核验证据。Search 只提供[匹配证据](../../search/roadmap/query-contract.md#单资源匹配)，最终资格归 Subs。

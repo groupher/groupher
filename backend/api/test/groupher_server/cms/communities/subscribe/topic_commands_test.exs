@@ -1,3 +1,5 @@
+Code.require_file("../../../../support/topic_recheck_probe.exs", __DIR__)
+
 defmodule GroupherServer.Test.Subs.TopicCommandsTest do
   @moduledoc "真实本人命令、原表约束与边界验证。"
   use GroupherServer.TestMate, async: false
@@ -540,6 +542,96 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
              EventHub.transact(fn ->
                Subs.verify_topic_in_transaction(topic_registry, scope.id)
              end)
+  end
+
+  test "退订重查只登记旧条件，租约重领后拒绝旧领取写回", f do
+    assert {:ok, %{current: [one]}} = change(f, title(f.site, "prefix", "Topic"))
+    assert {:ok, %{current: [one, two]}} = change(f, title(f.site, "contains", "evidence", one))
+
+    command = Ecto.UUID.generate()
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+    attrs = Map.put(attrs, :title, "Topic recheck evidence")
+    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
+    registry = GroupherServer.Test.Subs.TopicRecheckProbe.registry!()
+    registry_key = :isolated_topic_recheck_registry
+    Application.put_env(:groupher_server, registry_key, registry)
+    on_exit(fn -> Application.delete_env(:groupher_server, registry_key) end)
+
+    assert {:ok, %{claims: claims}} =
+             EventHub.transact(fn ->
+               Subs.claim_topic_page_in_transaction(registry, root.id, 0)
+             end)
+
+    cancel_id = Ecto.UUID.generate()
+
+    assert {:ok, %{current: [kept]}} =
+             Subs.update_topic(
+               f.site,
+               f.actor,
+               cancel_id,
+               action(:cancel, %{two | condition_id: one.condition_id})
+             )
+
+    assert kept.condition_id == two.condition_id
+    cancel_receipt = Repo.get_by!(CommandReceipt, command_id: cancel_id)
+
+    request =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_choice_changed",
+        operation_ref: cancel_receipt.operation_ref
+      )
+
+    original_match = claims[one.condition_id]
+
+    original =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: original_match.match_ref
+      )
+
+    expected = %{match_ref: original_match.match_ref, event_id: original.id}
+
+    assert {:ok, %{items: [^expected], next: nil}} =
+             EventHub.transact(fn -> Subs.topic_recheck_page_in_transaction(registry, request.id, nil) end)
+
+    kept_event =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: claims[two.condition_id].match_ref
+      )
+
+    assert {:ok, :eligible} =
+             EventHub.transact(fn -> Subs.verify_topic_in_transaction(registry, kept_event.id) end)
+
+    assert {:ok, _} = EventHub.handoff(registry, request.id, %{})
+    key = :isolated_topic_recheck_probe
+
+    item =
+      Repo.get_by!(EventHub.Model.WorkItem, event_id: request.id, listener_key: to_string(key))
+
+    assert {:ok, old} = EventHub.WorkItems.claim(item.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(old, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    assert {:error, :stale_claim} = EventHub.Runner.run(registry, key, [old])
+    assert {:ok, roles} = EventHub.sweep(registry)
+    assert %{listener: to_string(key), partition: 0, isolated: true} in roles
+
+    assert {:ok, [%{status: :completed, claim_generation: generation}]} =
+             EventHub.consume(registry, key, 0, 1)
+
+    assert generation == old.claim_generation + 1
+    assert {:error, :stale_claim} = EventHub.Runner.run(registry, key, [old])
   end
 
   defp title(site, op, value, previous \\ %{subscription_id: 0, revision: 0}) do

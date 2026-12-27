@@ -10,6 +10,7 @@ defmodule GroupherServer.Subs.TopicEvents do
   alias EventHub.Meta
   alias Subs.Model.Match
 
+  @test_build Application.compile_env(:groupher_server, :env) == :test
   @payload [:match_ref, :recipient_id, :scope_ref, :occurrence_ref, :target_ref]
 
   event(:subs_post_topic_matched,
@@ -20,14 +21,59 @@ defmodule GroupherServer.Subs.TopicEvents do
     require_suboperation: true
   )
 
+  event(:subs_post_topic_choice_changed,
+    required: [:community_ref, :recipient_id, :subscription_id, :condition_id, :boundary, :action],
+    identity: [:condition_id, :boundary],
+    compare: [:community_ref, :recipient_id, :subscription_id, :action],
+    validator: :valid_choice?,
+    require_suboperation: true
+  )
+
   @doc "仅隔离验收，消息消费须另行接入。"
   def registry! do
     EventHub.assemble_isolated!(
       [__MODULE__],
       [],
-      [subs_post_topic_matched: "isolated topic evidence only"],
+      [
+        subs_post_topic_matched: "isolated topic evidence only",
+        subs_post_topic_choice_changed: "isolated topic recheck evidence only"
+      ],
       %{instance: "meh-09", build: "topic-v1"}
     )
+  end
+
+  @doc "本人变更与原话题重查范围在同一事务登记。"
+  def choice_changed(action, community, recipient, result, operation)
+
+  if @test_build do
+    def choice_changed(action, community, recipient, result, operation)
+        when action in [:pause, :resume, :cancel] do
+      payload =
+        result
+        |> Map.take([:subscription_id, :condition_id, :boundary])
+        |> Map.merge(%{community_ref: community, recipient_id: recipient, action: to_string(action)})
+
+      meta = %Meta{
+        operation_ref: operation,
+        suboperation_ref: to_string(payload.condition_id),
+        occurred_at: DateTime.utc_now(:second)
+      }
+
+      registry = Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+      EventHub.persist(registry, :subs_post_topic_choice_changed, 1, payload, meta)
+    end
+  end
+
+  def choice_changed(_, _, _, _, _), do: {:ok, :unchanged}
+
+  @doc false
+  def valid_choice?(payload) do
+    is_binary(payload.community_ref) and payload.community_ref != "" and
+      payload.action in ["pause", "resume", "cancel"] and
+      Enum.all?(
+        [payload.recipient_id, payload.subscription_id, payload.condition_id, payload.boundary],
+        &(is_integer(&1) and &1 > 0)
+      )
   end
 
   @doc "同事务登记本次首次命中的不可变交接身份。"
