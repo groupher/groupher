@@ -97,17 +97,16 @@ defmodule GroupherServer.Messaging.NotificationRead do
     NotificationStore.projected_rows(recipient, limit, stream, anchor)
   end
 
-  @doc "分流核对授权。已完成的覆盖证明可复用投影，缺证时只能在预算内核实事实。"
+  @doc "分流核对授权及阅读边界。已完成时使用核准的扫描，缺证时按预算核实成员。"
   def checked_summary(recipient, scan_limit, authorize)
       when scan_limit in 1..500 and supported?(authorize) do
     locked(recipient, fn _ ->
       with {:ok, revision} <- verify([], authorize),
            checked = same_revision(authorize, revision),
-           {:ok, counts} <- summary(recipient),
            {:ok, mention} <-
-             checked_count(recipient, "mention", counts.mention, scan_limit, checked),
+             checked_count(recipient, "mention", scan_limit, checked),
            {:ok, notification} <-
-             checked_count(recipient, "notification", counts.notification, scan_limit, checked),
+             checked_count(recipient, "notification", scan_limit, checked),
            {:ok, ^revision} <- verify([], authorize) do
         {:ok, %{mention: mention, notification: notification}}
       else
@@ -138,15 +137,10 @@ defmodule GroupherServer.Messaging.NotificationRead do
     end
   end
 
-  defp checked_count(recipient, stream, count, limit, authorize) do
+  defp checked_count(recipient, stream, limit, authorize) do
     case NotificationScan.coverage(recipient, stream, authorize) do
-      {:ok, %{full_coverage: true} = scan} ->
-        with {:ok, _} <- verify_covered_unread(scan, authorize, limit) do
-          {:ok, count}
-        end
-
-      _ ->
-        direct_count(recipient, stream, limit, authorize)
+      {:ok, %{full_coverage: true} = scan} -> count_covered_unread(scan, authorize, limit)
+      _ -> direct_count(recipient, stream, limit, authorize)
     end
   end
 
@@ -584,20 +578,27 @@ defmodule GroupherServer.Messaging.NotificationRead do
       )
   end
 
-  defp verify_covered_unread(scan, authorize, limit) do
-    query =
+  defp count_covered_unread(scan, authorize, limit) do
+    unread =
       from(e in "inbox_scan_entries",
-        where: e.scan_id == ^scan.id and e.eligible and e.unread,
-        order_by: e.message_id,
-        limit: ^limit,
-        select: %{notice_id: e.notice_id}
+        where: e.scan_id == ^scan.id and e.eligible and e.unread
       )
 
-    rows = Repo.all(query, prefix: @prefix)
+    sample =
+      from(e in unread, order_by: e.message_id, limit: ^limit, select: %{notice_id: e.notice_id})
+
+    rows = Repo.all(sample, prefix: @prefix)
 
     with {:ok, revision} <- verify(rows, authorize),
          true <- revision == scan.revision do
-      {:ok, revision}
+      count =
+        if length(rows) < limit do
+          length(rows)
+        else
+          Repo.aggregate(unread, :count, prefix: @prefix)
+        end
+
+      {:ok, count}
     else
       _ -> {:error, :unavailable}
     end

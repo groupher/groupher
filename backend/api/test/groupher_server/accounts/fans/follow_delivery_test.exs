@@ -2,10 +2,11 @@ defmodule GroupherServer.Test.Accounts.FollowDeliveryOrderTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, Messaging}
+  alias GroupherServer.{Accounts, Messaging, Pagi}
   alias Accounts.Fans.{Delivery, Fact}
   alias Accounts.Model.UserFollower
   alias Messaging.{NotificationAccess, NotificationRead, NotificationStore}
+  alias Pagi.Params.Cursor
 
   for order <- ~w(AUB ABU UAB UBA BAU BUA) do
     test "INT-07 #{order} 只保留 B，迟到撤销与重放不改变已读" do
@@ -51,6 +52,21 @@ defmodule GroupherServer.Test.Accounts.FollowDeliveryOrderTest do
       assert {:ok, [%{id: ^message, actor_count: 1}]} = NotificationStore.page(recipient.id, 10)
       assert_member(message, actor.id, second.id)
       assert {:ok, %{notification: 0}} = NotificationRead.summary(recipient.id)
+      assert {:ok, %{unread_total_count: 0}} = Accounts.Inbox.summary(recipient)
+      # 模拟旧投影与已读成员不一致，收件箱以实时授权及成员边界为准。
+      summary =
+        from(s in "unread_summaries",
+          where: s.recipient_id == ^recipient.id and s.stream == "notification"
+        )
+
+      assert {1, _} =
+               Repo.update_all(summary, [set: [visible_unread_count: 1]], prefix: "messaging")
+
+      assert {:ok, %{notification: 1}} = NotificationRead.summary(recipient.id)
+
+      assert {:ok, %{entries: [%{id: ^message, read: true}]}} =
+               Accounts.Inbox.page(recipient, :notification, %Cursor{first: 10})
+
       assert {:ok, %{unread_total_count: 0}} = Accounts.Inbox.summary(recipient)
       assert relationship(actor, recipient).id == second.id
     end

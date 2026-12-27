@@ -162,6 +162,17 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
     assert {:ok, _} = Accounts.follow_user(actor, recipient)
     second = relationship(actor, recipient)
     assert second.id > first.id
+    operation_b = Ecto.UUID.generate()
+    assert {:ok, rebuilt} = Fact.capture(:user_followed, second, operation_b)
+    assert rebuilt.meta.operation_ref == operation_b
+
+    assert rebuilt.payload == %{
+             created.payload
+             | relation_ref: second.id,
+               created: DateTime.to_unix(second.inserted_at)
+           }
+
+    refute removed.payload.relation_ref == rebuilt.payload.relation_ref
     assert_projection(actor, recipient, 1)
   end
 
