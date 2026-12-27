@@ -567,6 +567,125 @@ defmodule GroupherServer.Search.MatchDirectTest do
              Test.BindingMatchFacts.interval([], 1, 4, :unverified)
   end
 
+  test "MEH-09：维护命令按真实操作引用采集，绕行的设撤仍缺连续证明", fixture do
+    %{site: site, article: article, owner: owner, resource: resource} = fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, 1} =
+             Test.BindingMatchFacts.record(resource, "baseline", Ecto.UUID.generate(), 0, fn ->
+               {:ok, article}
+             end)
+
+    rule = query(leaf("tag", tag.slug))
+    assert {:not_matched, before} = topic_match(fixture, resource, rule)
+
+    for {action, revision, outcome} <- [{:add, 2, :matched}, {:remove, 3, :not_matched}] do
+      operation = Ecto.UUID.generate()
+
+      assert {:ok, ^revision} =
+               Test.BindingMatchFacts.record(resource, "tags", operation, 0, fn ->
+                 case action do
+                   :add -> CMS.Communities.Tags.Maintenance.add(article, tag.id, operation)
+                   :remove -> CMS.Communities.Tags.Maintenance.remove(article, tag.id, operation)
+                 end
+               end)
+
+      assert {^outcome, _} = topic_match(fixture, resource, rule)
+
+      fact =
+        Repo.get_by!(Test.BindingMatchFacts, instance_id: resource.scope_ref, revision: revision)
+
+      assert fact.operation_ref == operation
+      assert fact.snapshot_id == resource.snapshot_id
+      event = Repo.get_by!(Event, operation_ref: operation, event: "community.taxonomy_changed")
+      assert event.resource_id == to_string(site.id)
+      assert event.data["thread"] == "post"
+    end
+
+    rows =
+      Repo.all(
+        from(f in Test.BindingMatchFacts,
+          where: f.instance_id == ^resource.scope_ref,
+          order_by: [asc: f.revision]
+        )
+      )
+
+    assert {:ok, ^rows} = Test.BindingMatchFacts.interval(rows, 1, 3, :isolated)
+    assert {:ok, _} = CMS.Communities.Tags.Maintenance.add(article, tag.id, Ecto.UUID.generate())
+    assert {:matched, _} = topic_match(fixture, resource, rule)
+
+    assert {:ok, _} =
+             CMS.Communities.Tags.Maintenance.remove(article, tag.id, Ecto.UUID.generate())
+
+    assert {:not_matched, ^before} = topic_match(fixture, resource, rule)
+
+    assert {:pending, :coverage_unverified} =
+             Test.BindingMatchFacts.interval(rows, 1, 3, :unverified)
+  end
+
+  test "MEH-09：创建时的批量标签只作为基线，之前的区间无法追溯", fixture do
+    %{site: site, owner: owner, resource: resource} = fixture
+
+    tags =
+      for _ <- 1..2 do
+        assert {:ok, tag} =
+                 CMS.Communities.create_tag(
+                   site,
+                   :post,
+                   mock_attrs(:community_tag),
+                   owner,
+                   Ecto.UUID.generate()
+                 )
+
+        tag
+      end
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+    attrs = Map.put(attrs, :community_tags, Enum.map(tags, & &1.id))
+    command = Ecto.UUID.generate()
+
+    assert {:ok, post} =
+             create_published_article(site, :post, attrs, owner, command_id: command)
+
+    instance = Repo.get_by!(BindingInstance, article_id: post.id, community_id: site.id)
+    public = Repo.get!(ArticlePublic, post.id)
+
+    target = %{
+      resource
+      | article_id: post.id,
+        scope_ref: instance.id,
+        snapshot_id: public.snapshot_id
+    }
+
+    assert {:pending, :history_gap} = Test.BindingMatchFacts.interval([], 1, 1, :isolated)
+
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
+
+    assert {:ok, 1} =
+             Test.BindingMatchFacts.record(target, "baseline", receipt.operation_ref, 0, fn ->
+               {:ok, post}
+             end)
+
+    row = Repo.get_by!(Test.BindingMatchFacts, instance_id: target.scope_ref, revision: 1)
+    assert row.snapshot_id == public.snapshot_id
+    assert row.tags == Enum.map(Enum.sort_by(tags, & &1.id), &%{"id" => &1.id, "slug" => &1.slug})
+    assert {:ok, [^row]} = Test.BindingMatchFacts.interval([row], 1, 1, :isolated)
+    assert {:pending, :history_gap} = Test.BindingMatchFacts.interval([row], 0, 1, :isolated)
+
+    for tag <- tags do
+      assert {:ok, {:matched, _}} =
+               Search.match(target, query(leaf("tag", tag.slug)), fixture.ctx)
+    end
+  end
+
   @tag committed: true
   test "MEH-09：两个连接竞争同一实例，迟到写入从最新修订继续" do
     alias Ecto.Adapters.SQL.Sandbox
