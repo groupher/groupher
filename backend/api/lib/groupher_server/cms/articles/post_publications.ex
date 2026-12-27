@@ -249,11 +249,11 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
   end
 
   defp first_selection(instance, operation_ref) do
-    prior_publish =
-      from(prior in ArticleEvent,
+    other_publish =
+      from(other in ArticleEvent,
         where:
-          prior.article_id == parent_as(:selection).article_id and prior.type == :publish and
-            prior.sequence < parent_as(:selection).sequence
+          other.article_id == parent_as(:selection).article_id and other.type == :publish and
+            other.sequence != parent_as(:selection).sequence
       )
 
     from(event in ArticleEvent,
@@ -269,7 +269,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
       where:
         event.article_id == ^instance.article_id and event.operation_ref == ^operation_ref and
           event.source_community_id == ^instance.community_id and event.type == :publish and
-          is_nil(event.before_snapshot_id) and not exists(subquery(prior_publish)),
+          is_nil(event.before_snapshot_id) and not exists(subquery(other_publish)),
       select: %{
         author_id: public.author_id,
         selection_ref: event.after_snapshot_id,

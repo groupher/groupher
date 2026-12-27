@@ -443,7 +443,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     refute Repo.get_by(PostPublication, target_ref: post.id)
   end
 
-  test "审核中重新选版不补发原选版或替代选版的 P1", f do
+  test "审核中 A → B → A 不恢复原首发资格，回滚及重放不改变选版历史", f do
     require_review(f.community)
 
     assert {:ok, %{article: article, public: original}} =
@@ -465,27 +465,53 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, _} =
-             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
-               :last_publish_time,
-               f.author,
-               minutes: -CMS.Gate.RateLimit.Publish.Config.publish_throttle().interval_minutes
-             )
+    command_b = Ecto.UUID.generate()
+    command_a = Ecto.UUID.generate()
 
-    assert {:ok, %{public: replacement}} =
-             CMS.Articles.publish_article(
-               article,
-               f.community,
-               %{working_copy_id: saved.id, revision: saved.revision},
-               original.snapshot_id,
-               f.author,
-               Ecto.UUID.generate()
-             )
+    reselect = fn source, previous, command ->
+      CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
+        :last_publish_time,
+        f.author,
+        minutes: -CMS.Gate.RateLimit.Publish.Config.publish_throttle().interval_minutes
+      )
+
+      CMS.Articles.publish_article(article, f.community, source, previous, f.author, command)
+    end
+
+    b = %{working_copy_id: saved.id, revision: saved.revision}
+
+    assert {:error, :abort_selection} =
+             Repo.transact_result(fn ->
+               assert {:ok, _} = reselect.(b, original.snapshot_id, command_b)
+               {:error, :abort_selection}
+             end)
+
+    assert Repo.get!(CMS.Model.ArticlePublic, article.id).snapshot_id == original.snapshot_id
+    refute Repo.get_by(CommandReceipt, command_id: command_b)
+
+    assert {:ok, %{public: replacement}} = reselect.(b, original.snapshot_id, command_b)
 
     refute replacement.snapshot_id == original.snapshot_id
+    assert {:ok, %{snapshot: %{id: snapshot_b}}} = reselect.(b, original.snapshot_id, command_b)
+    assert snapshot_b == replacement.snapshot_id
+    a = %{snapshot_id: original.snapshot_id}
+    assert {:ok, %{public: returned}} = reselect.(a, snapshot_b, command_a)
+    assert returned.snapshot_id == original.snapshot_id
+
     assert {:ok, _} = clear_initial_review(f.community, article.id)
     refute Repo.get(CMS.Articles.PostPublications.Pending, article.id)
     refute Repo.get_by(PostPublication, target_ref: article.id)
+    assert {:ok, %{snapshot: %{id: snapshot_a}}} = reselect.(a, snapshot_b, command_a)
+    assert snapshot_a == original.snapshot_id
+    refute Repo.get_by(PostPublication, target_ref: article.id)
+    refute Repo.get_by(Receipt, source_ref: article.id)
+    refute Repo.get_by(Match, target_ref: article.id)
+
+    refute Repo.exists?(
+             from(e in Event,
+               where: e.type == "post_first_visible" and e.payload["target_ref"] == ^article.id
+             )
+           )
   end
 
   defp require_review(community) do
