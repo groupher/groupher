@@ -19,7 +19,7 @@ defmodule GroupherServer.Test.BindingMatchFacts do
     field(:operation_ref, Ecto.UUID)
     field(:operation_index, :integer)
     field(:type, :string)
-    field(:occurred_at, :utc_datetime_usec)
+    field(:occurred_at, :utc_datetime)
     field(:snapshot_id, Ecto.UUID)
     field(:tags, {:array, :map})
   end
@@ -58,7 +58,7 @@ defmodule GroupherServer.Test.BindingMatchFacts do
           operation_ref: operation_ref,
           operation_index: operation_index,
           type: type,
-          occurred_at: DateTime.utc_now(),
+          occurred_at: DateTime.utc_now(:second),
           snapshot_id: snapshot,
           tags: Enum.map(tags, fn {id, slug} -> %{"id" => id, "slug" => slug} end)
         }
