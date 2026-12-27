@@ -6,17 +6,17 @@ defmodule GroupherServer.EventHub.Registry do
   """
 
   @scopes %{
-    interaction: %{
-      modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
-      execution: [interaction_dispatch: :interaction],
-      unused: [],
-      derived: []
-    },
     search: %{
       modules: [GroupherServer.CMS.SearchArtiments.SourceEvents],
       execution: [artiment_search: :runner],
       unused: [],
       derived: [artiment_search: :artiment_search_page, artiment_search: :artiment_search_module]
+    },
+    interaction: %{
+      modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
+      execution: [interaction_dispatch: :interaction],
+      unused: [],
+      derived: []
     }
   }
 

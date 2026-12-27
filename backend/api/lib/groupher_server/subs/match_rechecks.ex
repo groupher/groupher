@@ -63,6 +63,15 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
   def module_changed(_, _, _), do: {:ok, :unchanged}
 
+  @doc "评论隐去或删除只按原评论与逻辑范围登记重查。"
+  def comment_changed(id, scope, operation_ref) do
+    if Subs.Config.resource_enabled?() do
+      enqueue("comment", id, scope, operation_ref)
+    else
+      {:ok, :disabled}
+    end
+  end
+
   @doc "只按本次关闭的逻辑实例定位，迁回不沿用物理行。"
   def closed_bindings([], _), do: {:ok, :unchanged}
 
@@ -117,6 +126,7 @@ defmodule GroupherServer.Subs.MatchRechecks do
       }) do
     uuid?(change) and is_integer(generation) and generation >= 0 and
       case type do
+        "comment" -> is_integer(ref) and ref > 0 and generation > 0
         "subscription" -> is_integer(ref) and ref > 0
         "module" -> is_binary(ref) and ref != ""
         "binding" -> ref == change and generation == 0
@@ -187,9 +197,24 @@ defmodule GroupherServer.Subs.MatchRechecks do
     |> scoped()
     |> after_ref(cursor)
     |> order_by([m], m.match_ref)
+    |> scope_types()
     |> limit(^(@page_size + 1))
     |> select([m], {m.match_ref, m.source_event_id})
     |> Repo.all()
+  end
+
+  defp scope_types(query) do
+    if Subs.Config.resource_enabled?() do
+      query
+    else
+      where(query, [m], m.authorization_type == :public_post)
+    end
+  end
+
+  defp scoped(%{scope_type: "comment", scope_ref: id, generation: scope}) do
+    from(m in Match,
+      where: m.resource_scope_ref == ^scope and m.resource_occurrence == ^Integer.to_string(id)
+    )
   end
 
   defp scoped(%{scope_type: "subscription", scope_ref: id, generation: revision}) do
@@ -250,16 +275,7 @@ defmodule GroupherServer.Subs.MatchRechecks do
          true <-
            meta.operation_ref == payload.change_ref and meta.suboperation_ref == match.match_ref and
              payload.source_event_id == match.source_event_id,
-         {:ok, root} <-
-           EventHub.source_event(
-             PostPublicationJoint.registry!(),
-             match.source_event_id,
-             :post_first_visible,
-             1
-           ),
-         {:ok, evidence} <- PostPublicationScan.locked_evidence(root),
-         {:ok, :terminated} <- verify(match, evidence),
-         {:ok, _} <- withdraw(match, evidence.fact) do
+         {:ok, _} <- recheck_match(match) do
       {:ok, :completed}
     else
       false ->
@@ -273,6 +289,24 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
       _ ->
         {:error, {:retry, :subs_recheck_source_unavailable}}
+    end
+  end
+
+  defp recheck_match(%Match{authorization_type: :public_post_resource} = match) do
+    Subs.ResourceEvents.deliver(match)
+  end
+
+  defp recheck_match(%Match{authorization_type: :public_post} = match) do
+    with {:ok, root} <-
+           EventHub.source_event(
+             PostPublicationJoint.registry!(),
+             match.source_event_id,
+             :post_first_visible,
+             1
+           ),
+         {:ok, evidence} <- PostPublicationScan.locked_evidence(root),
+         {:ok, :terminated} <- verify(match, evidence) do
+      withdraw(match, evidence.fact)
     end
   end
 

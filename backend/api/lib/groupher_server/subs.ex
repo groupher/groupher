@@ -11,6 +11,25 @@ defmodule GroupherServer.Subs do
   @doc "只在显式隔离测试中开启新命令。"
   defdelegate enabled?(), to: Subs.Config
 
+  @doc "只在联合测试中打开公开 Post 资源扫描。"
+  defdelegate resource_enabled?(), to: Subs.Config
+
+  @doc "在 CMS 首次可见事务中冻结原规则域和扫描来源。"
+  defdelegate register_post_resource_in_transaction(source, instance, domain),
+    to: Subs.ResourceEvents,
+    as: :register
+
+  @doc "在评论状态变化事务中登记原范围重查。"
+  defdelegate recheck_post_comment_in_transaction(id, scope, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :comment_changed
+
+  @doc "原评论直接通知核验中合并已有订阅依据。"
+  defdelegate resource_evidence_in_transaction(data, meta), to: Subs.ResourceEvents, as: :evidence
+
+  @doc "将原命中的资格结果交给站内统一裁决。"
+  defdelegate resource_proof(match, eligibility), to: Subs.ResourceEvents, as: :proof
+
   @doc "通过本人命令创建、暂停、恢复或取消社区选择。"
   defdelegate update_community(community, actor, command_id, request),
     to: Subs.Commands.UpdateCommunity,
@@ -30,6 +49,9 @@ defmodule GroupherServer.Subs do
 
   @doc "批量读取本人仍保留的社区关系。"
   defdelegate community_memberships(refs, user_id), to: Subs.Query, as: :memberships
+
+  @doc "按本人 Post 选择命令的 Gate 阶段取得排他域锁。"
+  defdelegate lock_post_domain_in_transaction(ref), to: Subs.Persist, as: :lock_post_domain
 
   @doc "社区创建命令在同一事务内建立域。"
   def initialize_community_in_transaction(ref, post_enabled) do

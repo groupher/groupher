@@ -14,7 +14,14 @@ defmodule GroupherServer.Subs.Model.Subscription do
 
   schema "subscriptions" do
     field(:community_ref, :string)
+    field(:resource_scope_ref, :integer, default: 0)
     field(:user_id, :integer)
+
+    field(:option_type, Ecto.Enum,
+      values: [:post_publication, :post_comment, :post_solution],
+      default: :post_publication
+    )
+
     field(:revision, :integer)
     field(:started_at_boundary, :integer)
     field(:cancelled_at_boundary, :integer)

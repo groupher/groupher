@@ -11,28 +11,200 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   @doc "建立隔离账本。测试进程可跨应用重启或回档保留同一账本。"
   def start_link do
-    Agent.start_link(fn ->
-      %{
-        requests: %{},
-        request_keys: MapSet.new(),
-        items: %{},
-        events: %{},
-        calls: 0,
-        accepted: 0,
-        recovery: nil
-      }
+    Agent.start_link(fn -> empty(nil) end)
+  end
+
+  @doc "文件账本以独占目录约束单写者。正常关闭须使用 close/1。"
+  def start_link(mode, path) when mode in [:new, :restore] and is_binary(path) do
+    path = Path.expand(path)
+
+    case File.mkdir(path <> ".lock") do
+      :ok -> start_locked(mode, path)
+      {:error, :eexist} -> {:error, :ledger_busy}
+      {:error, _} -> {:error, :ledger_unavailable}
+    end
+  end
+
+  defp start_locked(mode, path) do
+    {:ok, ledger} = start_link()
+
+    case Agent.get_and_update(ledger, fn state ->
+           case open_ledger(mode, path) do
+             {:ok, snapshot} -> {:opened, snapshot}
+             {:error, reason} -> {{:error, reason}, state}
+           end
+         end) do
+      :opened ->
+        {:ok, ledger}
+
+      {:error, reason} ->
+        Agent.stop(ledger)
+        File.rmdir!(path <> ".lock")
+        {:error, reason}
+    end
+  end
+
+  @doc "停止新操作，等待在途调用结束后同步并关闭文件。异常退出保留标记。"
+  def close(ledger) do
+    ref = make_ref()
+    caller = self()
+
+    with {:ok, path} <- begin_close(ledger, caller, ref) do
+      receive do
+        {^ref, :drained} -> finish_close(ledger, path)
+      end
+    end
+  end
+
+  defp begin_close(ledger, caller, ref) do
+    Agent.get_and_update(ledger, fn
+      %{closing: nil, storage: path} = state when is_binary(path) ->
+        next = %{state | closing: {caller, ref}}
+        notify_drained(next)
+        {{:ok, path}, next}
+
+      state ->
+        {{:error, :ledger_closed}, state}
+    end)
+  end
+
+  defp finish_close(ledger, path) do
+    result =
+      Agent.get(ledger, fn state ->
+        with false <- state.failed,
+             true <- :dets.sync(table(path)) == :ok,
+             true <- :dets.close(table(path)) == :ok do
+          {:ok, :closed}
+        else
+          _ -> {:error, :ledger_unavailable}
+        end
+      end)
+
+    Agent.stop(ledger)
+    if result == {:ok, :closed}, do: File.rmdir!(path <> ".lock")
+    result
+  end
+
+  defp notify_drained(%{active: 0, closing: {caller, ref}}), do: send(caller, {ref, :drained})
+  defp notify_drained(_), do: nil
+
+  defp with_ledger(ledger, fun) do
+    with {:ok, :admitted} <- admit(ledger) do
+      try do
+        fun.()
+      after
+        Agent.update(ledger, fn state ->
+          next = %{state | active: state.active - 1}
+          notify_drained(next)
+          next
+        end)
+      end
+    end
+  end
+
+  defp admit(ledger) do
+    Agent.get_and_update(ledger, fn
+      %{closing: nil, failed: false} = state ->
+        {{:ok, :admitted}, %{state | active: state.active + 1}}
+
+      state ->
+        {{:error, :ledger_closed}, state}
+    end)
+  catch
+    :exit, {reason, _} when reason in [:noproc, :normal] -> {:error, :ledger_closed}
+  end
+
+  defp empty(storage) do
+    %{
+      requests: %{},
+      request_keys: MapSet.new(),
+      items: %{},
+      events: %{},
+      calls: 0,
+      accepted: 0,
+      recovery: nil,
+      storage: storage,
+      active: 0,
+      closing: nil,
+      failed: false
+    }
+  end
+
+  defp open_ledger(mode, path) do
+    with true <- File.exists?(path) == (mode == :restore),
+         {:ok, table} <-
+           :dets.open_file(table(path), file: String.to_charlist(path), repair: false) do
+      case load_snapshot(mode, path, :dets.lookup(table, :ledger)) do
+        {:ok, state} ->
+          {:ok, state}
+
+        {:error, reason} ->
+          :ok = :dets.close(table)
+          {:error, reason}
+      end
+    else
+      _ -> {:error, :ledger_unavailable}
+    end
+  end
+
+  defp table(path), do: {__MODULE__, path}
+
+  defp load_snapshot(:new, path, []), do: persist(empty(path))
+
+  defp load_snapshot(:restore, path, [
+         {:ledger, %{storage: path, request_keys: %MapSet{}} = state, digest}
+       ]) do
+    if checksum(state) == digest do
+      {:ok, Map.merge(state, %{active: 0, closing: nil, failed: false})}
+    else
+      {:error, :ledger_unavailable}
+    end
+  end
+
+  defp load_snapshot(_, _, _), do: {:error, :ledger_unavailable}
+
+  defp checksum(state), do: :crypto.hash(:sha256, :erlang.term_to_binary(state, [:deterministic]))
+
+  defp persist(%{storage: nil} = state), do: {:ok, state}
+
+  defp persist(%{storage: path} = state) when is_binary(path) do
+    snapshot = Map.drop(state, [:active, :closing, :failed])
+
+    with true <- :dets.insert(table(path), {:ledger, snapshot, checksum(snapshot)}) == :ok,
+         true <- :dets.sync(table(path)) == :ok do
+      {:ok, state}
+    else
+      _ -> {:error, :ledger_unavailable}
+    end
+  end
+
+  defp update(ledger, fun) do
+    Agent.get_and_update(ledger, fn state ->
+      {result, updated} = fun.(state)
+
+      case persist(updated) do
+        {:ok, saved} -> {result, saved}
+        {:error, reason} -> {{:error, reason}, %{state | failed: true}}
+      end
     end)
   end
 
   @doc "回档前启用隔离，仅允许独立证据覆盖的健康业务身份。空集合禁止所有提交。"
   def isolate(ledger, healthy_keys) when is_list(healthy_keys) do
-    Agent.update(ledger, &%{&1 | recovery: MapSet.new(healthy_keys)})
-    {:ok, :isolated}
+    with_ledger(ledger, fn ->
+      update(ledger, &{{:ok, :isolated}, %{&1 | recovery: MapSet.new(healthy_keys)}})
+    end)
   end
 
   @doc "仅提交一次。调用和本地确认分离，允许先处理回调，或丢失响应。"
   def submit(ledger, identity, current, reply)
       when reply in [:accept, :disconnect, :unknown, :permanent_rejection, :credentials_expired] do
+    with_ledger(ledger, fn -> submit_locked(ledger, identity, current, reply) end)
+  end
+
+  def submit(_, _, _, _), do: {:error, :unsupported_result}
+
+  defp submit_locked(ledger, identity, current, reply) do
     with {:ok, proof} <- DeliveryStore.proof(identity),
          {:ok, :ready} <- check_available(ledger, proof) do
       case DeliveryStore.invoke(identity, current, fn _message -> record(ledger, proof, reply) end) do
@@ -41,8 +213,6 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
       end
     end
   end
-
-  def submit(_, _, _, _), do: {:error, :unsupported_result}
 
   defp check_available(ledger, proof) do
     Agent.get(ledger, fn state ->
@@ -63,7 +233,7 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   defp request_key({:email, account, key, _generation}), do: {account, key}
 
   defp record(ledger, proof, reply) do
-    Agent.get_and_update(ledger, fn state ->
+    update(ledger, fn state ->
       if blocked?(state, proof) do
         {{:error, :reconcile_only}, state}
       else
@@ -97,6 +267,10 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   @doc "同步响应只接受本账本实际返回的值，未知结果不释放归属。"
   def response(ledger, identity, response) do
+    with_ledger(ledger, fn -> response_locked(ledger, identity, response) end)
+  end
+
+  defp response_locked(ledger, identity, response) do
     with {:ok, request} <- request(ledger, identity),
          true <- response == request.response do
       DeliveryStore.observe({identity, response})
@@ -108,6 +282,10 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   @doc "按原账户、键、代次和稳定业务身份对账。缺少原尝试时保持隔离。"
   def reconcile(ledger, identity) do
+    with_ledger(ledger, fn -> reconcile_locked(ledger, identity) end)
+  end
+
+  defp reconcile_locked(ledger, identity) do
     with {:ok, request} <- request(ledger, identity) do
       DeliveryStore.observe({identity, request.result})
     end
@@ -126,6 +304,10 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   @doc "回档后按稳定身份只读核查原归属，缺证或跨包必须人工核对。"
   def recovery(ledger, identity) do
+    with_ledger(ledger, fn -> recovery_locked(ledger, identity) end)
+  end
+
+  defp recovery_locked(ledger, identity) do
     with {:ok, proof} <- DeliveryStore.proof(identity) do
       Agent.get(ledger, &recover(&1, proof.keys))
     end
@@ -151,7 +333,13 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   def issue(ledger, {:email, account, _, _} = identity, event_id, type)
       when is_binary(event_id) and byte_size(event_id) in 1..128 and
              type in [:accepted, :failed, :bounced] do
-    Agent.get_and_update(ledger, fn state ->
+    with_ledger(ledger, fn -> issue_locked(ledger, identity, account, event_id, type) end)
+  end
+
+  def issue(_, _, _, _), do: {:error, :event_mismatch}
+
+  defp issue_locked(ledger, identity, account, event_id, type) do
+    update(ledger, fn state ->
       key = {account, event_id}
 
       case {state.events[key], state.requests[identity]} do
@@ -168,10 +356,14 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
     end)
   end
 
-  def issue(_, _, _, _), do: {:error, :event_mismatch}
-
   @doc "按账户和事件去重。退信独立记录，不重开已受理项目。"
   def callback(ledger, %{identity: {:email, account, _, _} = identity, event_id: id} = event) do
+    with_ledger(ledger, fn -> callback_locked(ledger, identity, account, id, event) end)
+  end
+
+  def callback(_, _), do: {:error, :event_mismatch}
+
+  defp callback_locked(ledger, identity, account, id, event) do
     with true <- Agent.get(ledger, &(&1.events[{account, id}] == event)),
          {:ok, request} <- request(ledger, identity) do
       apply_event(ledger, identity, event.type, request)
@@ -181,8 +373,6 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
     end
   end
 
-  def callback(_, _), do: {:error, :event_mismatch}
-
   defp apply_event(_, identity, :accepted, request) do
     DeliveryStore.observe({identity, request.result})
   end
@@ -191,8 +381,7 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   defp apply_event(ledger, identity, :bounced, request) do
     with {:ok, attempt} <- DeliveryStore.observe({identity, request.result}) do
-      Agent.update(ledger, &put_in(&1.requests[identity].bounced, true))
-      {:ok, attempt}
+      update(ledger, &{{:ok, attempt}, put_in(&1.requests[identity].bounced, true)})
     end
   end
 end
