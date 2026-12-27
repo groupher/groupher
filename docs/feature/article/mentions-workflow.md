@@ -41,3 +41,9 @@ Mentions.mentions_graph(community_slug, {:article, article_id}) 与评论焦点�
 [Core 查询](../../../frontend/core/query/mentionsGraph.ts)按账号、社区、焦点和用途缓存。挂载、重新聚焦和写入后重新核验。请求中或失败时隐藏未经复验的结果。缺页的评论深链通过[普通评论读取](../../../frontend/core/unit/Comments/List/useCommentDeepLink.ts)获取，父级不可访问时不再尝试专用图入口。正式切换需要同步替换写端与旧任务。
 
 切换前暂停旧生产者和消费者，排空或逐项核定旧 `mention.notify`、含旧通知载荷的 `comment.post_created` 及其失败和重试项。不能向新消费者重投旧载荷。上线时同时启用当前关系写入和公开查询；回退须从同一检查点恢复应用和数据库。
+
+## MG3 评论停流恢复
+
+[NoticeFact](../../../backend/api/lib/groupher_server/cms/comments/notice_fact.ex)冻结原评论或直属回复角色、原绑定和收件人设置。隔离消费者 [NoticeDelivery](../../../backend/api/lib/groupher_server/cms/comments/notice_delivery.ex)按原事件重验角色、父级、当前权限与关系终局。原角色证据暂缺时，工作项保留 unknown_role 并按 Runner 有界退避。已证明身份与原事件冲突时拒绝处理。恢复后可直接领取原工作，耗尽重试进入失败核对。
+
+[评论恢复用例](../../../backend/api/test/groupher_server/cms/comments/notice_delivery_test.exs)通过真实命令与隔离 Registry 验证撤下后重加、反序消费、临时失权与恢复原阅读状态、永久删除及超期。超期样本由测试明确传入等待项截止时间，生产期限另行裁决。已读历史按当前权限重验。本文的评论试验要求 test 构建并启用 post_comment_joint 与 direct_preferences。

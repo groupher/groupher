@@ -73,6 +73,7 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
           Repo.delete_all(checks)
           Repo.delete_all(events)
           Repo.delete_all(from(p in PostPublication, where: p.target_ref == ^post.id))
+          Repo.delete_all(from(b in CMS.Model.ArticleReviewBlock, where: b.article_id == ^post.id))
           assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(site.slug)
           Repo.delete_all(from(i in BindingInstance, where: i.community_ref == ^site.ref))
         end)
@@ -461,6 +462,170 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, _} = CMS.Comments.delete_comment(comment, ctx.reader, Ecto.UUID.generate())
       assert {:ok, [%{status: :completed}]} = consume(event)
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "停流期间撤下 R1 再加入 R2，反序消费只展示 R2 和原回复", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      {:ok, reply} =
+        CMS.Comments.reply_comment(parent, body([ctx.owner]), ctx.reader, Ecto.UUID.generate())
+
+      [first] = events(reply)
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(reply, plain(), 1, ctx.reader, Ecto.UUID.generate())
+
+      assert {:ok, %{entries: []}} = CMS.Mentions.mentions(ctx.site.slug, {:comment, reply.id})
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(
+                 reply,
+                 body([ctx.owner]),
+                 2,
+                 ctx.reader,
+                 Ecto.UUID.generate()
+               )
+
+      [second] = Enum.reject(events(reply), &(&1.id == first.id))
+      refute second.payload["relation_ref"] == first.payload["relation_ref"]
+
+      assert {:ok, %{entries: [%{id: current}]}} =
+               CMS.Mentions.mentions(ctx.site.slug, {:comment, reply.id})
+
+      assert current == second.payload["relation_ref"]
+      check = Repo.get_by!(Model.Event, causation_id: first.id)
+
+      for event <- [second, check, first] do
+        assert {:ok, [%{status: :completed}]} = consume(event)
+      end
+
+      assert {:ok, %{notification: 1, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+      assert {:ok, _} = CMS.Comments.delete_comment(reply, ctx.reader, Ecto.UUID.generate())
+
+      for event <- [first, second] do
+        change =
+          Repo.one!(
+            from(e in Model.Event,
+              where: e.causation_id == ^event.id and e.operation_ref != ^check.operation_ref
+            )
+          )
+
+        assert {:ok, [%{status: :completed}]} = consume(change)
+      end
+
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "临时失权隐藏已读行，原范围恢复后沿用行和阅读结果", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
+      [event] = events(comment)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      verify = authorize(ctx, comment, event)
+
+      assert {:ok, %{entries: [%{id: id, read_ref: ref}]}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, verify)
+
+      assert {:ok, 1} = NotificationRead.confirm(ctx.owner.id, ref, verify)
+      assert {:ok, item} = CMS.Articles.trash(ctx.post, ctx.owner)
+
+      assert {:error, :unavailable} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, verify)
+
+      assert {:ok, _} = CMS.Articles.restore_trashed(item.hash_id, ctx.owner)
+
+      assert {:ok, %{entries: [%{id: ^id}]}} =
+               NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, verify)
+
+      assert {:ok, %{notification: 0, mention: 0}} =
+               NotificationRead.checked_summary(ctx.owner.id, 50, verify)
+    end)
+  end
+
+  test "直属回复证据暂缺时保留工作，恢复后无新事件也能补查", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      {:ok, reply} =
+        CMS.Comments.reply_comment(parent, body([ctx.owner]), ctx.reader, Ecto.UUID.generate())
+
+      [event] = events(reply)
+      link = Repo.get_by!(CMS.Model.CommentReply, comment_id: reply.id)
+      Repo.delete!(link)
+      assert {:ok, [%{status: :pending}]} = consume(event)
+      work = Repo.get_by!(Model.WorkItem, event_id: event.id)
+      assert work.last_error_code == "unknown_role"
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+      Repo.insert!(Ecto.put_meta(link, state: :built))
+
+      Repo.update_all(from(w in Model.WorkItem, where: w.id == ^work.id),
+        set: [available_at: DateTime.utc_now(:second)]
+      )
+
+      assert [%{id: event_id}] = events(reply)
+      assert event_id == event.id
+      {outcome, sample} = SqlCapture.capture("comment", "recovery", fn -> consume(event) end)
+      assert {:ok, [%{status: :completed}]} = outcome
+
+      IO.inspect({SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+        label: "comment recovery SQL"
+      )
+
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "超过明确给定的等待期限后隔离，迟到工作不补送", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, body([ctx.owner]), Ecto.UUID.generate())
+      [event] = events(comment)
+
+      assert {:ok, wait} =
+               Messaging.NotificationWait.defer(%{
+                 recipient_id: ctx.owner.id,
+                 scope: {:binding, event.payload["scope_ref"]},
+                 occurrence: {:comment, comment.id},
+                 occurred_at: event.occurred_at,
+                 generation: event.payload["generation"],
+                 state: :suspended,
+                 due_at: nil,
+                 expires_at: DateTime.add(event.occurred_at, 1, :microsecond)
+               })
+
+      assert {:ok, :isolated} =
+               Messaging.NotificationWait.recover(ctx.owner.id, wait, fn _ -> flunk("expired") end)
+
+      assert {:ok, [%{status: :pending}]} = consume(event)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "审核解除复用同版编辑发生，隔离路由只核验原事件", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      decide = reviewer(ctx)
+      {:ok, comment} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(
+                 comment,
+                 body([ctx.reader]),
+                 1,
+                 ctx.owner,
+                 Ecto.UUID.generate()
+               )
+
+      [edit] = events(comment)
+      assert {:ok, _} = decide.(:reject, Ecto.UUID.generate())
+      assert {:ok, _} = decide.(:approve, Ecto.UUID.generate())
+      assert [%{id: id}] = events(comment)
+      assert id == edit.id
+      assert {:ok, [%{status: :completed}]} = consume(edit)
+
+      assert {:ok, %{notification: 0, mention: 1}} =
+               NotificationRead.summary(ctx.reader.id)
     end)
   end
 

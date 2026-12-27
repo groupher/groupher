@@ -55,7 +55,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
       {:ok, :completed}
     else
       {:error, reason}
-      when reason in [:unknown_channel, :temporarily_hidden, :recovery_required] ->
+      when reason in [:unknown_role, :unknown_channel, :temporarily_hidden, :recovery_required] ->
         {:error, {:retry, reason}}
 
       _ ->
@@ -127,7 +127,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
              comment.author_id == data.actor_id and
              DateTime.compare(comment.inserted_at, meta.occurred_at) != :gt,
          true <- origin_valid?(data, meta),
-         {:ok, role} <- NoticeFact.role(comment),
+         {:ok, role} <- verify_role(comment),
          true <- role == Map.take(data, [:role, :target_ref, :role_recipient]),
          %CommentBody{} = body <- Repo.get_by(CommentBody, comment_id: comment.id),
          true <-
@@ -160,7 +160,15 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
         {:ok, :hidden}
       end
     else
+      {:error, :unknown_role} = error -> error
       _ -> {:error, :invalid_source}
+    end
+  end
+
+  defp verify_role(comment) do
+    case NoticeFact.role(comment) do
+      {:error, :unverified_comment_source} -> {:error, :unknown_role}
+      result -> result
     end
   end
 
