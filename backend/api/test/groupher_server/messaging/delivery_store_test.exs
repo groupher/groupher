@@ -1,10 +1,12 @@
 defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   use ExUnit.Case, async: false
 
+  import Ecto.Query
   import GroupherServer.Support.Factory
+
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.Repo
-  alias GroupherServer.Messaging.DeliveryStore, as: Store
+  alias GroupherServer.{Messaging, Repo}
+  alias Messaging.DeliveryStore, as: Store
 
   setup do
     {:ok, user} =
@@ -17,19 +19,32 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     on_exit(fn ->
       run(fn ->
         Repo.transaction(fn ->
-          for {table, condition} <- [
-                {"email_attempt_items", "delivery_id IN"},
-                {"email_deliveries", "delivery_id IN"},
-                {"notice_deliveries", "id IN"}
-              ] do
-            sql(
-              "DELETE FROM messaging.#{table} WHERE #{condition} (SELECT d.id FROM messaging.notice_deliveries d JOIN messaging.notice_facts n ON n.id=d.notice_id WHERE n.recipient_id=$1)",
-              [user.id]
+          facts =
+            from(n in "notice_facts", prefix: "messaging", where: n.recipient_id == ^user.id)
+
+          deliveries =
+            from(d in "notice_deliveries",
+              prefix: "messaging",
+              where: d.notice_id in subquery(from(n in facts, select: n.id))
+            )
+
+          ids = from(d in deliveries, select: d.id)
+
+          for table <- ~w(email_attempt_items email_deliveries) do
+            Repo.delete_all(
+              from(d in table, prefix: "messaging", where: d.delivery_id in subquery(ids))
             )
           end
 
-          sql("DELETE FROM messaging.notice_facts WHERE recipient_id=$1", [user.id])
-          sql("DELETE FROM messaging.email_attempts WHERE account=$1", [account(user.id)])
+          Repo.delete_all(deliveries)
+          Repo.delete_all(facts)
+
+          Repo.delete_all(
+            from(a in "email_attempts",
+              prefix: "messaging",
+              where: a.account == ^account(user.id)
+            )
+          )
         end)
       end)
     end)
@@ -49,6 +64,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     [claim] = race(fn -> Store.claim([id], "worker", 10, true) end)
     [%{attempt: attempt}] = race(fn -> freeze(ctx, claim) end)
     assert attempt.items == [id]
+    assert [{"unknown", 2, due_at}] = delivery_state([id])
+    assert DateTime.to_unix(due_at) == 10
 
     assert {:error, :frozen} =
              run(fn -> Store.plan(notice, "shared", 3, ctx.route, %{daily: 20}) end)
@@ -61,7 +78,11 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
                Store.observe({attempt.identity, {:never_accepted, :key_permanently_closed}})
              end)
 
+    assert [{"cancelled", 2, _}] = delivery_state([id])
     assert {:ok, ^id} = run(fn -> Store.plan(notice, "shared", 3, ctx.route, %{daily: 20}) end)
+
+    assert {:error, :stale_plan} =
+             run(fn -> Store.plan(notice, "shared", 3, ctx.route, %{daily: 30}) end)
 
     assert {:ok, %{state: :released}} =
              run(fn -> Store.observe({attempt.identity, {:accepted, "late"}}) end)
@@ -84,12 +105,21 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert {:ok, %{state: :confirmed}} =
              run(fn -> Store.observe({attempt.identity, :response_lost}) end)
 
-    assert [["accepted", 2]] =
+    assert {:error, :frozen} =
              run(fn ->
-               sql(
-                 "SELECT state,count(*) FROM messaging.notice_deliveries WHERE id=ANY($1) AND accepted_at IS NOT NULL GROUP BY state",
-                 [attempt.items]
-               ).rows
+               Store.plan(fact_id(hd(attempt.items)), "shared", 2, ctx.route, %{daily: 20})
+             end)
+
+    assert [{"accepted", 2}] =
+             run(fn ->
+               Repo.all(
+                 from(d in "notice_deliveries",
+                   prefix: "messaging",
+                   where: d.id in ^attempt.items and not is_nil(d.accepted_at),
+                   group_by: d.state,
+                   select: {d.state, count()}
+                 )
+               )
              end)
   end
 
@@ -210,6 +240,27 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert {:error, :not_claimable} = run(fn -> Store.claim([waiting], "worker", 10, true) end)
   end
 
+  defp fact_id(id) do
+    Repo.one!(
+      from(d in "notice_deliveries", prefix: "messaging", where: d.id == ^id, select: d.notice_id)
+    )
+  end
+
+  defp delivery_state(ids) do
+    run(fn ->
+      Repo.all(
+        from(d in "notice_deliveries",
+          prefix: "messaging",
+          join: e in "email_deliveries",
+          prefix: "messaging",
+          on: e.delivery_id == d.id,
+          where: d.id in ^ids,
+          select: {d.state, d.generation, e.due_at}
+        )
+      )
+    end)
+  end
+
   defp package(ctx, size) do
     ids =
       for _ <- 1..size do
@@ -257,19 +308,25 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   defp fact(ctx) do
-    [[id]] =
-      run(fn ->
-        sql(
-          """
-          INSERT INTO messaging.notice_facts
-            (recipient_id,scope_type,scope_ref,occurrence_type,occurrence_ref,occurred_at,inserted_at,updated_at)
-          VALUES ($1,'shared',0,'publication',$2,now(),now(),now()) RETURNING id
-          """,
-          [ctx.recipient, Ecto.UUID.generate()]
-        ).rows
-      end)
+    run(fn ->
+      timestamp = DateTime.utc_now(:second)
 
-    id
+      row = %{
+        recipient_id: ctx.recipient,
+        scope_type: "shared",
+        scope_ref: 0,
+        occurrence_type: "publication",
+        occurrence_ref: Ecto.UUID.generate(),
+        occurred_at: timestamp,
+        inserted_at: timestamp,
+        updated_at: timestamp
+      }
+
+      {1, [%{id: id}]} =
+        Repo.insert_all("notice_facts", [row], prefix: "messaging", returning: [:id])
+
+      id
+    end)
   end
 
   defp race(fun) do
@@ -284,5 +341,4 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
   defp account(id), do: "fixture_#{id}"
   defp run(fun), do: Sandbox.unboxed_run(Repo, fun)
-  defp sql(query, params), do: Ecto.Adapters.SQL.query!(Repo, query, params)
 end

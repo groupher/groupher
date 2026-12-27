@@ -6,40 +6,51 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       Notice -> Delivery -> frozen Attempt -> isolated provider -> reconciliation
   """
 
-  alias GroupherServer.Repo
-  alias GroupherServer.Messaging.{DeliveryAttempt, DeliverySchedule, DeliveryWindow}
+  import Ecto.Query
+
+  alias GroupherServer.{Messaging, Repo}
+  alias Messaging.{DeliveryAttempt, DeliverySchedule, DeliveryWindow}
 
   @doc "以原 Notice 和范围分配或重排。重复修订拒绝，不能覆盖冻结归属。"
   def plan(notice_id, scope, revision, route, due) do
     transaction(fn ->
-      case query(
-             """
-             INSERT INTO messaging.notice_deliveries
-               (notice_id,channel,delivery_scope,state,inserted_at,updated_at)
-             VALUES ($1,'email',$2,'pending',now(),now())
-             ON CONFLICT (notice_id,channel,delivery_scope) DO NOTHING RETURNING id
-             """,
-             [notice_id, scope]
-           ).rows do
-        [[id]] ->
-          [[recipient]] =
-            query(
-              "SELECT recipient_id FROM messaging.notice_facts WHERE id=$1",
-              [notice_id]
-            ).rows
+      row =
+        timestamps(%{
+          notice_id: notice_id,
+          channel: "email",
+          delivery_scope: scope,
+          state: "pending"
+        })
 
-          schedule = %DeliverySchedule{}
-          save_plan(schedule, id, recipient, revision, route, due)
+      case Repo.insert_all("notice_deliveries", [row],
+             prefix: "messaging",
+             returning: [:id],
+             on_conflict: :nothing,
+             conflict_target: [:notice_id, :channel, :delivery_scope]
+           ) do
+        {1, [%{id: id}]} ->
+          recipient =
+            Repo.one!(
+              from(n in "notice_facts",
+                prefix: "messaging",
+                where: n.id == ^notice_id,
+                select: n.recipient_id
+              )
+            )
 
-        [] ->
-          [[id]] =
-            query(
-              """
-              SELECT id FROM messaging.notice_deliveries
-              WHERE notice_id=$1 AND channel='email' AND delivery_scope=$2
-              """,
-              [notice_id, scope]
-            ).rows
+          save_plan(%DeliverySchedule{}, id, recipient, revision, route, due)
+
+        {0, []} ->
+          id =
+            Repo.one!(
+              from(d in "notice_deliveries",
+                prefix: "messaging",
+                where:
+                  d.notice_id == ^notice_id and d.channel == "email" and
+                    d.delivery_scope == ^scope,
+                select: d.id
+              )
+            )
 
           schedule = lock_items([id])
           item = Map.get(schedule.items, id) || Repo.rollback(:missing_schedule)
@@ -55,9 +66,12 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   end
 
   defp released?(id) do
-    query("SELECT state FROM messaging.notice_deliveries WHERE id=$1", [id]).rows == [
-      ["cancelled"]
-    ]
+    Repo.exists?(
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        where: d.id == ^id and d.state == "cancelled"
+      )
+    )
   end
 
   defp save_plan(schedule, id, recipient, revision, {recipient, address, disclosure} = route, due) do
@@ -65,26 +79,39 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     slot = planned.items[id].slot
     {encoded, due_at} = encode_slot(slot)
 
-    query(
-      """
-      INSERT INTO messaging.email_deliveries
-        (delivery_id,address_revision,disclosure,slot,due_at,eligibility,inserted_at,updated_at)
-      VALUES ($1,$2,$3,$4,$5,'planned',now(),now())
-      ON CONFLICT (delivery_id) DO UPDATE SET address_revision=EXCLUDED.address_revision,
-        disclosure=EXCLUDED.disclosure,slot=EXCLUDED.slot,due_at=EXCLUDED.due_at,
-        eligibility='planned',owner=NULL,attempt_id=NULL,updated_at=now()
-      """,
-      [id, address, to_string(disclosure), encoded, due_at]
+    row =
+      timestamps(%{
+        delivery_id: id,
+        address_revision: address,
+        disclosure: to_string(disclosure),
+        slot: encoded,
+        due_at: due_at,
+        eligibility: "planned",
+        owner: nil,
+        attempt_id: nil
+      })
+
+    fields = [
+      :address_revision,
+      :disclosure,
+      :slot,
+      :due_at,
+      :eligibility,
+      :owner,
+      :attempt_id,
+      :updated_at
+    ]
+
+    Repo.insert_all("email_deliveries", [row],
+      prefix: "messaging",
+      conflict_target: [:delivery_id],
+      on_conflict: {:replace, fields}
     )
 
     state = if slot, do: "pending", else: "cancelled"
 
-    query(
-      """
-      UPDATE messaging.notice_deliveries SET generation=$2,state=$3,updated_at=now()
-      WHERE id=$1
-      """,
-      [id, revision, state]
+    Repo.update_all(from(d in "notice_deliveries", prefix: "messaging", where: d.id == ^id),
+      set: [generation: revision, state: state, updated_at: now()]
     )
 
     id
@@ -108,11 +135,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       schedule = lock_items(ids)
       {_, claim} = result(DeliverySchedule.claim(schedule, ids, owner, now, enabled))
 
-      query(
-        "UPDATE messaging.email_deliveries SET owner=$2,updated_at=now() WHERE delivery_id=ANY($1)",
-        [ids, owner]
-      )
-
+      update_items(ids, owner: owner)
       claim
     end)
   end
@@ -132,14 +155,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         ids = for {id, {:error, ^status}} <- frozen.outcomes, do: id
 
         if ids != [] do
-          query(
-            """
-            UPDATE messaging.email_deliveries SET owner=NULL,slot=NULL,due_at=NULL,
-              eligibility=$2,updated_at=now() WHERE delivery_id=ANY($1)
-            """,
-            [ids, to_string(status)]
-          )
-
+          update_items(ids, owner: nil, slot: nil, due_at: nil, eligibility: to_string(status))
           update_state(ids, "cancelled")
         end
       end
@@ -152,26 +168,26 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   defp persist_attempt(%{attempt: attempt, outcomes: outcomes}, revisions) do
     {:email, account, key, generation} = attempt.identity
 
-    [[id]] =
-      case query(
-             """
-             INSERT INTO messaging.email_attempts
-               (account,request_key,generation,owner,request_ref,message,item_count,inserted_at,updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,now(),now())
-             ON CONFLICT (account,request_key) DO NOTHING RETURNING id
-             """,
-             [
-               account,
-               key,
-               generation,
-               attempt.owner,
-               attempt.request_ref,
-               attempt.message,
-               length(attempt.items)
-             ]
-           ).rows do
-        [] -> Repo.rollback(:stale_claim)
-        rows -> rows
+    row =
+      timestamps(%{
+        account: account,
+        request_key: key,
+        generation: generation,
+        owner: attempt.owner,
+        request_ref: attempt.request_ref,
+        message: attempt.message,
+        item_count: length(attempt.items)
+      })
+
+    id =
+      case Repo.insert_all("email_attempts", [row],
+             prefix: "messaging",
+             returning: [:id],
+             on_conflict: :nothing,
+             conflict_target: [:account, :request_key]
+           ) do
+        {0, []} -> Repo.rollback(:stale_claim)
+        {1, [%{id: id}]} -> id
       end
 
     rows =
@@ -189,22 +205,22 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
     Repo.insert_all("email_attempt_items", rows, prefix: "messaging")
 
-    query(
-      "UPDATE messaging.email_deliveries SET attempt_id=$2,updated_at=now() WHERE delivery_id=ANY($1)",
-      [attempt.items, id]
-    )
-
+    update_items(attempt.items, attempt_id: id)
     update_state(attempt.items, "unknown")
   end
 
+  defp update_items(ids, changes) do
+    Repo.update_all(
+      from(e in "email_deliveries", prefix: "messaging", where: e.delivery_id in ^ids),
+      set: [updated_at: now()] ++ changes
+    )
+  end
+
   defp update_state(ids, state) do
-    query(
-      """
-      UPDATE messaging.notice_deliveries SET state=$2,updated_at=now(),
-        accepted_at=CASE WHEN $2::varchar='accepted' THEN now() ELSE NULL END
-      WHERE id=ANY($1)
-      """,
-      [ids, state]
+    accepted_at = if state == "accepted", do: DateTime.utc_now(:second)
+
+    Repo.update_all(from(d in "notice_deliveries", prefix: "messaging", where: d.id in ^ids),
+      set: [state: state, accepted_at: accepted_at, updated_at: now()]
     )
   end
 
@@ -215,11 +231,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
              {id, schedule, attempt} = lock_attempt(identity)
              verify_request(schedule, attempt, current.())
 
-             query(
-               "UPDATE messaging.email_attempts SET started=true,updated_at=now() WHERE id=$1",
-               [id]
-             )
-
+             update_attempt(id, started: true)
              :claimed
            end) do
       transaction(fn ->
@@ -252,12 +264,10 @@ defmodule GroupherServer.Messaging.DeliveryStore do
             other -> {to_string(other), nil}
           end
 
-        query(
-          """
-          UPDATE messaging.email_attempts SET state=$2,outcome=$3,retry_after_seconds=$4,
-            updated_at=now() WHERE id=$1
-          """,
-          [id, to_string(updated.state), outcome, delay]
+        update_attempt(id,
+          state: to_string(updated.state),
+          outcome: outcome,
+          retry_after_seconds: delay
         )
 
         case updated.state do
@@ -271,28 +281,39 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     end)
   end
 
+  defp update_attempt(id, changes) do
+    Repo.update_all(from(a in "email_attempts", prefix: "messaging", where: a.id == ^id),
+      set: [updated_at: now()] ++ changes
+    )
+  end
+
   defp lock_attempt({:email, account, key, generation} = identity) do
-    case query(
-           """
-           SELECT id,owner,request_ref,message,item_count,state,started,outcome,retry_after_seconds
-           FROM messaging.email_attempts WHERE account=$1 AND request_key=$2 AND generation=$3 FOR UPDATE
-           """,
-           [account, key, generation]
-         ).rows do
-      [] ->
+    query =
+      from(a in "email_attempts",
+        prefix: "messaging",
+        where: a.account == ^account and a.request_key == ^key and a.generation == ^generation,
+        lock: "FOR UPDATE",
+        select:
+          {a.id, a.owner, a.request_ref, a.message, a.item_count, a.state, a.started, a.outcome,
+           a.retry_after_seconds}
+      )
+
+    case Repo.one(query) do
+      nil ->
         Repo.rollback(:attempt_mismatch)
 
-      [[id, owner, ref, message, count, state, started, outcome, delay]] ->
+      {id, owner, ref, message, count, state, started, outcome, delay} ->
         rows =
-          query(
-            """
-            SELECT delivery_id,revision,continuity FROM messaging.email_attempt_items
-            WHERE attempt_id=$1 ORDER BY delivery_id
-            """,
-            [id]
-          ).rows
+          Repo.all(
+            from(i in "email_attempt_items",
+              prefix: "messaging",
+              where: i.attempt_id == ^id,
+              order_by: i.delivery_id,
+              select: {i.delivery_id, i.revision, i.continuity}
+            )
+          )
 
-        ids = Enum.map(rows, &hd/1)
+        ids = Enum.map(rows, &elem(&1, 0))
         schedule = lock_items(ids)
 
         if length(rows) != count or
@@ -300,7 +321,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
           Repo.rollback(:ownership_lost)
         end
 
-        continuity = Map.new(rows, fn [delivery, _, epoch] -> {delivery, epoch} end)
+        continuity = Map.new(rows, fn {delivery, _, epoch} -> {delivery, epoch} end)
 
         attempt = %DeliveryAttempt{
           identity: identity,
@@ -321,41 +342,33 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   defp lock_attempt(_identity), do: Repo.rollback(:attempt_mismatch)
 
   defp owned?(schedule, rows, identity, owner) do
-    Enum.all?(rows, fn [delivery, revision, _] ->
+    Enum.all?(rows, fn {delivery, revision, _} ->
       match?(%{attempt: ^identity, revision: ^revision, owner: ^owner}, schedule.items[delivery])
     end)
   end
 
   defp lock_items(ids) do
-    rows =
-      query(
-        """
-        SELECT d.id,d.generation,n.recipient_id,e.address_revision,e.disclosure,e.slot,
-          e.owner,e.eligibility,a.account,a.request_key,a.generation,d.state
-        FROM messaging.notice_deliveries d
-        JOIN messaging.notice_facts n ON n.id=d.notice_id
-        JOIN messaging.email_deliveries e ON e.delivery_id=d.id
-        LEFT JOIN messaging.email_attempts a ON a.id=e.attempt_id
-        WHERE d.id=ANY($1) ORDER BY d.id FOR UPDATE OF d,e
-        """,
-        [ids]
-      ).rows
+    query =
+      from(d in "notice_deliveries",
+        prefix: "messaging",
+        join: n in "notice_facts",
+        on: n.id == d.notice_id,
+        join: e in "email_deliveries",
+        on: e.delivery_id == d.id,
+        left_join: a in "email_attempts",
+        on: a.id == e.attempt_id,
+        where: d.id in ^ids,
+        order_by: d.id,
+        lock: fragment("FOR UPDATE OF ?, ?", d, e),
+        select:
+          {d.id, d.generation, n.recipient_id, e.address_revision, e.disclosure, e.slot, e.owner,
+           e.eligibility, a.account, a.request_key, a.generation, d.state}
+      )
 
     items =
-      Map.new(rows, fn [
-                         id,
-                         revision,
-                         recipient,
-                         address,
-                         disclosure,
-                         slot,
-                         owner,
-                         status,
-                         account,
-                         key,
-                         generation,
-                         state
-                       ] ->
+      Map.new(Repo.all(query, prefix: "messaging"), fn {id, revision, recipient, address,
+                                                        disclosure, slot, owner, status, account,
+                                                        key, generation, state} ->
         identity =
           if state in ["unknown", "accepted"] or (state == "cancelled" and not is_nil(key)),
             do: {:email, account, key, generation}
@@ -406,5 +419,11 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   defp result({:ok, value}), do: value
   defp result({:error, reason}), do: Repo.rollback(reason)
-  defp query(sql, binds), do: Ecto.Adapters.SQL.query!(Repo, sql, binds)
+
+  defp timestamps(row) do
+    timestamp = now()
+    Map.merge(row, %{inserted_at: timestamp, updated_at: timestamp})
+  end
+
+  defp now, do: DateTime.utc_now(:second)
 end
