@@ -197,6 +197,148 @@ defmodule GroupherServer.Search.SourceJointTest do
              Repo.all(from(d in Document, where: d.scope_ref == ^fresh.id and d.state == :active))
   end
 
+  test "撤回、恢复和物理删除逐次收敛父文及评论", %{registry: registry} do
+    {site, article, _, actor} = mock_article(:post)
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article.inner_id,
+               mock_comment("随父文变化"),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    for event <- events(article.id), do: handoff(registry, event)
+    assert {:ok, [_, _]} = EventHub.consume(registry, :isolated_post_search, 0, 2)
+
+    assert {:ok, item} = CMS.Articles.trash(article, actor)
+    assert [_, _, withdrawn] = events(article.id)
+    handoff(registry, withdrawn)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 1)
+
+    assert %{state: :withdrawn, article_revision: 2} = document(article, :article)
+    assert %{state: :withdrawn, article_revision: 2} = document(article, :comment)
+
+    assert {:ok, _} = CMS.Articles.restore_trashed(item.hash_id, actor)
+    assert [_, _, _, restored] = events(article.id)
+    handoff(registry, restored)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 1)
+
+    assert %{state: :active, article_revision: 3} = document(article, :comment)
+
+    assert {:ok, item} = CMS.Articles.trash(article, actor)
+    assert {:ok, %{done: true}} = CMS.Articles.permanently_delete_trashed(item.hash_id, actor)
+    assert [_, _, _, _, late, closed] = events(article.id)
+    assert closed.payload["phase"] == "closed"
+    refute Repo.get(CMS.Model.Article, article.id)
+    for event <- [closed, late], do: handoff(registry, event)
+
+    assert {:ok, [%{status: :completed}, %{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 2)
+
+    assert %{state: :deleted, article_revision: 5, plain_text: nil} = document(article, :article)
+    assert %{state: :deleted, article_revision: 5, plain_text: nil} = document(article, :comment)
+  end
+
+  test "父文每页最多 100 键，第二页沿原事件续取", %{registry: registry} do
+    {site, article, _, actor} = mock_article(:post)
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article.inner_id,
+               mock_comment("分页评论"),
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, :done} =
+             Repo.transact_result(fn ->
+               first = Repo.get!(CMS.Model.Comment, comment.id)
+
+               fields = [
+                 :article_id,
+                 :author_id,
+                 :thread,
+                 :inserted_at,
+                 :updated_at,
+                 :meta,
+                 :emotions
+               ]
+
+               rows =
+                 for n <- 1..99 do
+                   Map.merge(Map.take(first, fields), %{
+                     inner_id: first.inner_id + n,
+                     floor: first.floor + n
+                   })
+                 end
+
+               {99, comments} = Repo.insert_all(CMS.Model.Comment, rows, returning: [:id])
+
+               for model <- [CMS.Model.CommentBody, CMS.Model.CommentLifecycle] do
+                 row = Repo.get_by!(model, comment_id: first.id)
+                 fields = model.__schema__(:fields) -- [:id, :comment_id]
+
+                 rows =
+                   for item <- comments, do: Map.put(Map.take(row, fields), :comment_id, item.id)
+
+                 {99, _} = Repo.insert_all(model, rows)
+               end
+
+               changes =
+                 for item <- comments do
+                   %{
+                     target_type: :comment,
+                     article_id: article.id,
+                     thread: :post,
+                     action: :create,
+                     comment_id: item.id
+                   }
+                 end
+
+               assert {:ok, _} =
+                        CMS.SearchArtiments.Revisions.record_in_transaction(
+                          Ecto.UUID.generate(),
+                          changes
+                        )
+
+               {:ok, :done}
+             end)
+
+    assert [root, _] = events(article.id)
+    handoff(registry, root)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 1)
+
+    assert 100 == Repo.aggregate(from(d in Document, where: d.article_id == ^article.id), :count)
+
+    page =
+      Repo.one!(
+        from(e in Event,
+          where: e.type == "post_search_page" and e.payload["source_event_id"] == ^root.id
+        )
+      )
+
+    assert page.causation_id == root.id
+    assert page.operation_ref == root.operation_ref
+    handoff(registry, page)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_post_search, 0, 1)
+
+    assert 101 == Repo.aggregate(from(d in Document, where: d.article_id == ^article.id), :count)
+    assert {:ok, []} = EventHub.consume(registry, :isolated_post_search, 0, 1)
+  end
+
   test "来源事务回滚时绑定、修订和事件均不可见" do
     assert {:error, :forced} =
              Repo.transact_result(fn ->

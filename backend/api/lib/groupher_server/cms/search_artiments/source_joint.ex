@@ -7,6 +7,9 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
 
+  @doc "记录本次实例变化。"
+  def binding(article, operation), do: binding(article, operation, :binding)
+
   if @test_build do
     import Ecto.Query
     alias GroupherServer.{CMS, EventHub, Repo}
@@ -39,7 +42,7 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
     def comment(_, _, _, _), do: {:ok, :disabled}
 
     @doc "仅从本次操作登记的实例开闭事实生成范围工作。"
-    def binding(%{thread: :post} = article, operation) do
+    def binding(%{thread: :post} = article, operation, cause) do
       if enabled?() do
         instances =
           Repo.all(
@@ -65,6 +68,16 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
             }
           end)
 
+        changes =
+          if cause == :destroy do
+            [
+              %{target_type: :article, article_id: article.id, thread: :post, action: :destroy}
+              | changes
+            ]
+          else
+            changes
+          end
+
         with {:ok, _} <- Revisions.record_in_transaction(operation, changes),
              {:ok, rows} <- scope_rows(article, instances) do
           persist(rows, operation)
@@ -74,7 +87,7 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
       end
     end
 
-    def binding(_, _), do: {:ok, :disabled}
+    def binding(_, _, _), do: {:ok, :disabled}
 
     defp scope_rows(article, instances) do
       {active, closed} = Enum.split_with(instances, &is_nil(&1.closed_at))
@@ -174,6 +187,6 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
   else
     def article(_, _, _), do: {:ok, :disabled}
     def comment(_, _, _, _), do: {:ok, :disabled}
-    def binding(_, _), do: {:ok, :disabled}
+    def binding(_, _, _), do: {:ok, :disabled}
   end
 end
