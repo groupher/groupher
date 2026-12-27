@@ -153,6 +153,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
            ),
          mode = Comments.NoticeFact.capture_mode(updated, :direct),
          {:ok, captured} <- CMS.Mentions.capture_in_transaction(prepared.selection, mode),
+         {:ok, removed} <- Comments.NoticeFact.refresh_origin_in_transaction(updated, captured),
          {:ok, _} <-
            Comments.NoticeFact.register_in_transaction(
              updated,
@@ -161,7 +162,11 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
              :edit
            ),
          {:ok, _} <-
-           Comments.NoticeFact.recheck_in_transaction(updated, operation_ref, captured.removed),
+           Comments.NoticeFact.recheck_in_transaction(
+             updated,
+             operation_ref,
+             captured.removed ++ removed
+           ),
          {:ok, _} <-
            enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref),
          {:ok, _} <-

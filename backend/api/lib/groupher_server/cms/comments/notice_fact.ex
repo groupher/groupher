@@ -292,6 +292,44 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       end)
     end
 
+    @doc "受权镜像编辑后复核原逻辑实例。关闭范围不重新认领。"
+    def refresh_origin_in_transaction(comment, capture) do
+      if enabled?(comment) do
+        case source(comment.id, "post_comment_started") do
+          nil -> {:ok, []}
+          anchor -> refresh_origin(comment, capture, anchor.payload)
+        end
+      else
+        {:ok, []}
+      end
+    end
+
+    defp refresh_origin(comment, capture, anchor) do
+      {:comment, _, scope, _} = capture.selection_key
+
+      physical_id = anchor["physical_binding_id"]
+
+      case Repo.get(BindingInstance, anchor["scope_ref"]) do
+        %BindingInstance{} = instance
+        when instance.article_id == comment.article_id and
+               instance.physical_binding_id == physical_id ->
+          if instance.closed_at || instance.id == scope.instance_id do
+            {:ok, []}
+          else
+            original = %{
+              instance_id: instance.id,
+              community_id: instance.community_id,
+              binding_id: instance.physical_binding_id
+            }
+
+            CMS.Mentions.refresh_comment_scope_in_transaction(capture, original)
+          end
+
+        _ ->
+          {:error, :unverified_comment_source}
+      end
+    end
+
     @doc "在真实创建、回复或编辑命令中记住原范围，仅在公开时认领。"
     def register_in_transaction(comment, selection, operation_ref, type) do
       if enabled?(comment) do
@@ -349,22 +387,22 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           on:
             anchor.type == "post_comment_started" and
               fragment("?->>'comment_id' = CAST(? AS text)", anchor.payload, child.id),
-          join: relation in CMS.Model.Mentions.Relation,
+          join: edge in CMS.Model.Mentions.Relation,
           on:
-            relation.source_comment_id == child.id and
+            edge.source_comment_id == child.id and
               fragment(
                 "?->>'scope_ref' = CAST(? AS text)",
                 anchor.payload,
-                relation.source_binding_ref
+                edge.source_binding_ref
               ),
           join: body in CommentBody,
-          on: body.comment_id == child.id and body.version == relation.comment_version,
+          on: body.comment_id == child.id and body.version == edge.comment_version,
           left_join: receipt in CMS.Model.Mentions.Receipt,
-          on: receipt.instance_id == relation.id,
+          on: receipt.instance_id == edge.id,
           where:
             link.reply_to_comment_id == ^parent.id and child.article_id == ^parent.article_id and
-              relation.reference_type == :inline_mention and not is_nil(relation.target_user_id) and
-              relation.target_user_id != child.author_id and is_nil(receipt.instance_id),
+              edge.reference_type == :inline_mention and not is_nil(edge.target_user_id) and
+              edge.target_user_id != child.author_id and is_nil(receipt.instance_id),
           distinct: true,
           order_by: [asc: child.id],
           select: {child, anchor}
@@ -613,6 +651,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   else
     def recheck_in_transaction(_, _, _), do: {:ok, :outside}
     def preference_closed_in_transaction(_, _, _), do: {:ok, :outside}
+    def refresh_origin_in_transaction(_, _), do: {:ok, []}
     def register_in_transaction(_, _, _, _), do: {:ok, :outside}
     def finish_review(_, _), do: {:ok, :outside}
   end

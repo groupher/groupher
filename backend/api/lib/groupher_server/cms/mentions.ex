@@ -41,6 +41,9 @@ defmodule GroupherServer.CMS.Mentions do
   @doc "在正文事务中复核选版并写入当前关系差量。"
   defdelegate capture_in_transaction(selection, mode \\ :direct), to: Workflow
 
+  @doc "镜像编辑后只同步另一原范围已有的连续实例，返回撤下的旧实例。"
+  defdelegate refresh_comment_scope_in_transaction(capture, scope), to: Workflow
+
   @doc "将来源已认领的发生关联到仍连续的直接提及。"
   defdelegate attach_occurrence_in_transaction(selection_key, fact), to: Workflow
 
