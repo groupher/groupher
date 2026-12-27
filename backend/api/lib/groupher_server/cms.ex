@@ -1592,6 +1592,11 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Mentions.Public,
     as: :page
 
+  @doc "核对指定收件人是否持有同首发、同连续范围的直接提及凭据。"
+  defdelegate publication_mention_receipt?(occurrence_ref, scope_ref, recipient_id),
+    to: GroupherServer.CMS.Mentions.Query,
+    as: :publication_receipt?
+
   @doc "Reads Artiment status independently of graph relationships."
   defdelegate artiment_status(community, locator),
     to: GroupherServer.CMS.FrontDesk,

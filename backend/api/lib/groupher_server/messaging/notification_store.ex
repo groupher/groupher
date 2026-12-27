@@ -21,6 +21,17 @@ defmodule GroupherServer.Messaging.NotificationStore do
   @scope [:recipient_id, :scope_type, :scope_ref]
   @article_occurrences [:publication, :edit]
 
+  @test_build Application.compile_env(:groupher_server, :env) == :test
+
+  @doc "在测试构建的现有来源事务中使用统一通知写入；其他环境拒绝隔离投影。"
+  def reconcile_isolated_post_subscription_in_transaction(fact) do
+    if @test_build and Repo.in_transaction?() do
+      reconcile(fact)
+    else
+      {:error, :isolated_post_subscription_disabled}
+    end
+  end
+
   @doc "校验原创建证据，并在原事务内写入或终止对应关系实例。"
   def record_follow_fact_in_transaction(
         %{

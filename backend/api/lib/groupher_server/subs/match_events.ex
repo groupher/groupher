@@ -4,7 +4,7 @@ defmodule GroupherServer.Subs.MatchEvents do
 
       Match -> EventHub -> 原公开来源和本人站内资格复核
 
-  统一站内入口接入前，有效交接不得提交为已确认投影。
+  仅联验已证明没有同次直接提及的订阅；生产站内入口不接入此监听器。
   """
   use GroupherServer.EventHub, key: :isolated_subs_inbox, isolated: true, test_only: true
 
@@ -18,7 +18,7 @@ defmodule GroupherServer.Subs.MatchEvents do
 
   listen([:subs_match_created])
 
-  alias GroupherServer.{CMS, EventHub, Repo, Subs}
+  alias GroupherServer.{CMS, EventHub, Messaging, Repo, Subs}
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias Subs.Persist.Matches
 
@@ -46,8 +46,9 @@ defmodule GroupherServer.Subs.MatchEvents do
            ),
          true <- root.payload == Map.take(match, Map.keys(root.payload)),
          {:ok, fact, domain} <- PostPublicationScan.locked_source(root),
-         {:ok, :eligible} <- Matches.verify_delivery(match, fact, domain) do
-      {:error, {:retry, :subs_match_messaging_prerequisite}}
+         {:ok, :eligible} <- Matches.verify_delivery(match, fact, domain),
+         {:ok, _} <- project_subscription(match, fact) do
+      {:ok, :completed}
     else
       false ->
         {:error, {:failed, :match_conflict}}
@@ -61,8 +62,42 @@ defmodule GroupherServer.Subs.MatchEvents do
       {:error, reason} when reason in [:match_conflict, :post_scan_conflict] ->
         {:error, {:failed, reason}}
 
+      {:error, {:retry, _}} = error ->
+        error
+
       {:error, _} ->
         {:error, {:retry, :subs_match_source_unavailable}}
+    end
+  end
+
+  defp project_subscription(match, fact) do
+    occurrence = fact.occurrence_ref
+    recipient = match.recipient_id
+
+    {:ok, direct?} = CMS.publication_mention_receipt?(occurrence, fact.scope_ref, recipient)
+
+    if direct? do
+      {:error, {:retry, :subs_match_direct_evidence_pending}}
+    else
+      evidence = %{
+        {:subscription, match.match_ref} => %{
+          role: :proven,
+          authorized: true,
+          revoked: false,
+          inbox: {match.channel_generation, match.channel_generation},
+          email: nil
+        }
+      }
+
+      Messaging.reconcile_isolated_post_subscription_in_transaction(%{
+        recipient_id: recipient,
+        actor_id: fact.author_id,
+        scope: {:binding, fact.scope_ref},
+        occurred_at: fact.occurred_at,
+        target_ref: fact.target_ref,
+        source: {:publication, occurrence, evidence},
+        proof: :confirmed
+      })
     end
   end
 

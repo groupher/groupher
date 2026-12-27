@@ -4,12 +4,13 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   use GroupherServer.TestMate, async: false
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{EventHub, Performance, ReviewBot, Subs}
-  alias CMS.Articles.PostPublicationJoint
+  alias GroupherServer.{EventHub, Messaging, Performance, ReviewBot, Subs}
+  alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias CMS.Model.{ArticleEvent, CommandReceipt, PostPublication}
   alias CMS.Model.Mentions.{Receipt, Relation}
   alias EventHub.Model.{Event, WorkItem}
   alias EventHub.{Runner, WorkItems}
+  alias Messaging.NotificationRead
   alias Performance.SqlCapture
   alias ReviewBot.Model.ReviewBotConfig
   alias Subs.Model.{Match, RuleDomain}
@@ -372,29 +373,108 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert matches(fact) == first
   end
 
-  test "真实 Match 交接核验原发生；统一站内入口就绪前不写通知", f do
+  test "真实订阅 Match 只投影一行，重复交接不重复增加未读", f do
+    reader = subscription_only_reader(f)
     {registry, fact, event} = inbox_work(f)
     assert {:ok, handoff} = EventHub.handoff(registry, event.id, %{})
-    assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
 
     {result, sample} =
-      SqlCapture.capture("pre_delivery", "subs_match_inbox", fn -> inbox_next(registry) end)
+      SqlCapture.capture("delivery", "subs_match_inbox", fn -> inbox_next(registry) end)
 
-    assert {:ok,
-            [%WorkItem{status: :pending, last_error_code: "subs_match_messaging_prerequisite"}]} =
-             result
-
-    assert [%Match{match_ref: ref}] = matches(fact)
+    assert {:ok, [%WorkItem{status: :completed}]} = result
+    assert {:ok, ^handoff} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, []} = inbox_next(registry)
+    assert [%Match{match_ref: ref, channel_generation: generation}] = matches(fact)
     assert ref == event.payload["match_ref"]
+
+    assert [{^ref, ^generation, nil, %DateTime{}}] =
+             Repo.all(
+               from(n in "notice_facts",
+                 join: r in "notice_reasons",
+                 on: r.notice_id == n.id,
+                 where: n.recipient_id == ^reader.id and n.occurrence_ref == ^fact.occurrence_ref,
+                 select: {r.instance_ref, r.inbox_generation, r.email_generation, r.confirmed_at}
+               ),
+               prefix: "messaging"
+             )
+
     assert [domain_lock, rule_check] = Enum.filter(sample.queries, &(&1.source == "rule_domains"))
     assert [article_lock] = Enum.filter(sample.queries, &(&1.source == "articles"))
     assert domain_lock.sequence < article_lock.sequence
     assert article_lock.sequence < rule_check.sequence
-    refute Enum.any?(sample.queries, &(&1.verb == "INSERT"))
+    report_inbox_sql(:delivery, sample)
 
-    IO.inspect({SqlCapture.counts(sample.queries), sample.elapsedUs},
-      label: "Subs inbox pre-delivery SQL"
-    )
+    assert {:ok, %{notification: 1, mention: 0}} =
+             with_inbox_access(
+               registry,
+               event,
+               reader,
+               &NotificationRead.checked_summary(reader.id, 10, &1)
+             )
+
+    assert {:ok, %{entries: [%{shape: "single", unread: true, read_ref: reference}]}} =
+             with_inbox_access(registry, event, reader, fn access ->
+               NotificationRead.page(reader.id, "notification", 10, nil, fact.scope_ref, access)
+             end)
+
+    assert {:ok, _} =
+             with_inbox_access(
+               registry,
+               event,
+               reader,
+               &NotificationRead.confirm(reader.id, reference, &1)
+             )
+
+    assert {:ok, %{notification: 0, mention: 0}} =
+             with_inbox_access(
+               registry,
+               event,
+               reader,
+               &NotificationRead.checked_summary(reader.id, 10, &1)
+             )
+  end
+
+  test "已投影但原范围撤权时拒绝旧阅读引用并隐藏未读", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, event} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+    assert {:ok, %{entries: [%{read_ref: reference}]}} =
+             with_inbox_access(registry, event, reader, fn access ->
+               NotificationRead.page(reader.id, "notification", 10, nil, fact.scope_ref, access)
+             end)
+
+    assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+
+    assert {:ok, %{notification: 0, mention: 0}} =
+             with_inbox_access(
+               registry,
+               event,
+               reader,
+               &NotificationRead.checked_summary(reader.id, 10, &1)
+             )
+
+    assert {:error, :unavailable} =
+             with_inbox_access(
+               registry,
+               event,
+               reader,
+               &NotificationRead.confirm(reader.id, reference, &1)
+             )
+  end
+
+  test "有真实直接提及但其独立渠道依据未接入时保留待核验", f do
+    {registry, _, _} = inbox_work(f)
+
+    {result, sample} =
+      SqlCapture.capture("pending", "subs_match_inbox", fn -> inbox_next(registry) end)
+
+    assert {:ok,
+            [%WorkItem{status: :pending, last_error_code: "subs_match_direct_evidence_pending"}]} =
+             result
+
+    refute Enum.any?(sample.queries, &(&1.verb == "INSERT"))
+    report_inbox_sql(:direct_pending, sample)
   end
 
   test "Match 领取之后移动原绑定会终止旧站内工作", f do
@@ -402,6 +482,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert {:ok, _} = move(f, community_without_domain(f.author), fact)
     assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
     assert [%Match{}] = matches(fact)
+    assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
   end
 
   test "Match 领取之后暂停恢复或取消重订均不追认原发生", f do
@@ -414,6 +495,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert {:ok, _} = change_choice(f.community, f.reader, resumed, :cancel)
     choose_reader(f, f.reader)
     assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+    assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
   end
 
   test "Match 交接篡改原发生身份时终止", f do
@@ -844,6 +926,57 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert {:ok, post} = publish(f, command)
     {fact, root, _, _} = evidence(f, post.id, command)
     {fact, root}
+  end
+
+  defp subscription_only_reader(f) do
+    assert {:ok, _} = change_choice(f.community, f.reader, f.rule, :cancel)
+    {reader, _} = choose_reader(f)
+    reader
+  end
+
+  # 独立验收仅覆盖这一个 P1。先锁真实来源，再进入 NotificationRead 的收件人锁。
+  defp with_inbox_access(registry, event, reader, read) do
+    Repo.transact_result(fn ->
+      with {:ok, root} <-
+             EventHub.source_event(registry, event.causation_id, :post_first_visible, 1) do
+        source = PostPublicationScan.locked_source(root)
+        read.(fn ids -> inbox_visibility(source, root.payload, ids, reader.id) end)
+      end
+    end)
+  end
+
+  defp inbox_visibility({:ok, fact, _}, _payload, ids, recipient) do
+    visible =
+      Repo.all(
+        from(n in "notice_facts",
+          where:
+            n.id in ^ids and n.recipient_id == ^recipient and n.scope_type == "binding" and
+              n.scope_ref == ^fact.scope_ref and n.occurrence_type == "publication" and
+              n.occurrence_ref == ^fact.occurrence_ref,
+          select: n.id
+        ),
+        prefix: "messaging"
+      )
+
+    {:ok, fact.scope_ref, MapSet.new(visible)}
+  end
+
+  defp inbox_visibility({:error, :post_scan_terminated}, payload, _ids, _recipient) do
+    {:ok, payload.scope_ref, MapSet.new()}
+  end
+
+  defp inbox_visibility({:error, _}, _payload, _ids, _recipient), do: {:error, :unavailable}
+
+  defp report_inbox_sql(path, sample) do
+    slowest =
+      sample.queries
+      |> Enum.sort_by(& &1.queryUs, :desc)
+      |> Enum.take(3)
+      |> Enum.map(&Map.take(&1, [:source, :caller, :fingerprint, :queryUs]))
+
+    IO.inspect({path, SqlCapture.counts(sample.queries), sample.elapsedUs, slowest},
+      label: "Subs inbox SQL"
+    )
   end
 
   defp inbox_work(f) do
