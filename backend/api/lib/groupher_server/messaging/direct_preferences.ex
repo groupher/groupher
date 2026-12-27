@@ -2,9 +2,234 @@ defmodule GroupherServer.Messaging.DirectPreferences do
   @moduledoc """
   直接提及的站内渠道证明。来源事务冻结原设置，读取时只接受同一连续启用区间。
   CMS 负责原发生、提及实例及终止，当前资源权限由调用者另行核验。
+
+  业务位置：
+
+      CMS -> DirectPreferences -> Messaging
   """
 
-  alias GroupherServer.CMS.Model.{Mentions.Receipt, PostPublication}
+  import Ecto.Query
+  alias GroupherServer.{Accounts, CMS, Repo}
+  alias Accounts.Model.User
+  alias CMS.Model.{Mentions.Receipt, PostPublication}
+
+  defmodule Preference do
+    @moduledoc """
+    本人当前直接提及站内设置。
+
+    业务位置：
+
+        本人设置 -> Preference -> 当前代次
+    """
+    use Ecto.Schema
+    @schema_prefix "messaging"
+    @primary_key {:recipient_id, :integer, autogenerate: false}
+    schema "direct_preferences" do
+      field(:generation, :integer)
+      field(:enabled, :boolean)
+      field(:operation_ref, Ecto.UUID)
+      field(:changed_at, :utc_datetime)
+    end
+  end
+
+  defmodule Proof do
+    @moduledoc """
+    原 R 首次确认时的不可变渠道证据。
+
+    业务位置：
+
+        首发事务 -> Proof -> 渠道核验
+    """
+    use Ecto.Schema
+    @schema_prefix "messaging"
+    @primary_key false
+    schema "direct_mention_proofs" do
+      field(:instance_id, Ecto.UUID, primary_key: true)
+      field(:scope_ref, :integer, primary_key: true)
+      field(:recipient_id, :integer)
+      field(:occurrence_ref, Ecto.UUID)
+      field(:occurred_at, :utc_datetime)
+      field(:generation, :integer)
+      field(:enabled, :boolean)
+      field(:operation_ref, Ecto.UUID)
+    end
+  end
+
+  @doc "仅在测试构建显式开启。"
+  def enabled? do
+    Application.get_env(:groupher_server, :env) == :test and
+      Application.get_env(:groupher_server, :direct_preferences, false) == true
+  end
+
+  @doc "本人 Gate，锁定现行账户后再读取设置。"
+  def authorize_in_transaction(%User{id: id}, {:direct_preferences, id}) do
+    with true <- enabled?(),
+         {:ok, _} <- lock_recipients([id]) do
+      {:ok, id}
+    else
+      _ -> {:error, :direct_preference_denied}
+    end
+  end
+
+  def authorize_in_transaction(_, _), do: {:error, :direct_preference_denied}
+
+  @doc "在本人命令锁内按预期代次更新，同值保留原连续区间。"
+  def change_in_transaction(id, params, operation_ref) do
+    with true <- enabled?(),
+         {:ok, _} <- lock_recipients([id]),
+         {:ok, row} <- change(Repo.get(Preference, id), id, params, operation_ref) do
+      {:ok,
+       %{
+         "recipient_id" => id,
+         "generation" => row.generation,
+         "enabled" => row.enabled,
+         "operation_ref" => row.operation_ref
+       }}
+    else
+      false -> {:error, :direct_preferences_disabled}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp change(nil, id, %{generation: 0, enabled: enabled}, operation) do
+    Repo.insert(%Preference{
+      recipient_id: id,
+      generation: 1,
+      enabled: enabled,
+      operation_ref: operation,
+      changed_at: DateTime.utc_now(:second)
+    })
+  end
+
+  defp change(
+         %Preference{generation: generation, enabled: enabled} = row,
+         _,
+         %{generation: generation, enabled: enabled},
+         _
+       ) do
+    {:ok, row}
+  end
+
+  defp change(
+         %Preference{generation: generation} = row,
+         _,
+         %{generation: generation, enabled: enabled},
+         operation
+       )
+       when generation < 9_223_372_036_854_775_807 do
+    row
+    |> Ecto.Changeset.change(
+      enabled: enabled,
+      generation: generation + 1,
+      operation_ref: operation,
+      changed_at: DateTime.utc_now(:second)
+    )
+    |> Repo.update()
+  end
+
+  defp change(_, _, _, _), do: {:error, :stale_direct_preference}
+
+  @doc "新 P1 的原事务只冻结实际新 R，缺行保留未知。"
+  def capture_in_transaction(fact, receipts) do
+    if enabled?() and receipts != [] do
+      with {:ok, preferences} <- lock_recipients(Enum.map(receipts, & &1.recipient_id)),
+           {:ok, rows} <- frozen_rows(fact, receipts, preferences) do
+        {count, _} = Repo.insert_all(Proof, rows)
+        {:ok, count}
+      end
+    else
+      {:ok, 0}
+    end
+  end
+
+  defp frozen_rows(fact, receipts, preferences) do
+    Enum.reduce_while(receipts, {:ok, []}, fn receipt, {:ok, rows} ->
+      case freeze(fact, receipt, preferences[receipt.recipient_id]) do
+        {:ok, proof} ->
+          row =
+            proof.identity
+            |> Map.put(:occurred_at, receipt.occurred_at)
+            |> Map.merge(proof.original || %{})
+
+          {:cont, {:ok, [row | rows]}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
+  end
+
+  @doc "批量核验原 P1/R 与当前渠道。待查结果由调用方保留，禁止无界轮询。"
+  def evidence_in_transaction(pairs) when is_list(pairs) and length(pairs) <= 500 do
+    with true <- enabled?(),
+         {:ok, preferences} <- lock_recipients(Enum.map(pairs, fn {_, r} -> r.recipient_id end)) do
+      instances = Enum.map(pairs, fn {_, r} -> r.instance_id end)
+      scopes = Enum.map(pairs, fn {_, r} -> r.scope_ref end)
+
+      proofs =
+        Repo.all(from(p in Proof, where: p.instance_id in ^instances and p.scope_ref in ^scopes))
+        |> Map.new(&{{&1.instance_id, &1.scope_ref}, &1})
+
+      receipts =
+        Repo.all(
+          from(r in Receipt,
+            where:
+              r.instance_id in ^instances and r.scope_ref in ^scopes and r.scope_type == :binding
+          )
+        )
+        |> Map.new(&{{&1.instance_id, &1.scope_ref}, &1})
+
+      Enum.reduce_while(pairs, {:ok, %{}}, fn {fact, supplied}, {:ok, results} ->
+        key = {supplied.instance_id, supplied.scope_ref}
+
+        with %Receipt{} = actual <- receipts[key],
+             true <- identity(actual) == identity(supplied) and same_source?(fact, actual),
+             {:ok, result} <-
+               evaluate(actual, restore(proofs[key]), preferences[actual.recipient_id]) do
+          id = {actual.occurrence_ref, actual.scope_ref, actual.instance_id, actual.recipient_id}
+          {:cont, {:ok, Map.put(results, id, result)}}
+        else
+          {:error, _} = error -> {:halt, error}
+          _ -> {:halt, {:error, :inconsistent_direct_source}}
+        end
+      end)
+    else
+      false -> {:error, :direct_preferences_disabled}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp restore(nil), do: nil
+
+  defp restore(row) do
+    original = if row.generation, do: Map.take(row, [:generation, :enabled, :operation_ref])
+    %{identity: identity(row), original: original}
+  end
+
+  defp lock_recipients(ids) do
+    if Repo.in_transaction?() do
+      ids = Enum.sort(Enum.uniq(ids))
+
+      locked =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^ids,
+            order_by: u.id,
+            lock: "FOR NO KEY UPDATE",
+            select: u.id
+          )
+        )
+
+      if locked == ids do
+        rows = Repo.all(from(p in Preference, where: p.recipient_id in ^ids))
+        {:ok, Map.new(rows, &{&1.recipient_id, &1})}
+      else
+        {:error, :direct_preference_denied}
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
 
   @doc "按已确认的原 P1 与 R 构造冻结值，缺失设置保留未知。"
   def freeze(%PostPublication{} = fact, %Receipt{} = receipt, preference) do

@@ -1,8 +1,9 @@
 defmodule GroupherServer.Test.Messaging.DirectPreferencesTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.CMS.Model.{Mentions.Receipt, PostPublication}
-  alias GroupherServer.Messaging.DirectPreferences
+  alias GroupherServer.{CMS, Messaging}
+  alias CMS.Model.{Mentions.Receipt, PostPublication}
+  alias Messaging.DirectPreferences
 
   setup do
     fact = %PostPublication{
