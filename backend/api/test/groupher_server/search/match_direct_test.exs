@@ -1,3 +1,5 @@
+Code.require_file("../../support/binding_match_facts.exs", __DIR__)
+
 defmodule GroupherServer.Search.MatchDirectTest do
   @moduledoc "用原生 Post、绑定、标签和 Gate 对照指定资源的直接匹配。"
   use GroupherServer.TestMate, async: false
@@ -336,6 +338,112 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert {:not_ready, pending} = topic_match(fixture, unknown, rule)
     assert pending.snapshot_id == current.snapshot_id
     assert pending.requested_snapshot_id == unknown.snapshot_id
+  end
+
+  test "MEH-09：实例锁内采集设撤标签，按步骤去重并拒绝缺口", fixture do
+    %{site: site, article: article, owner: owner, resource: resource} = fixture
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    record = fn type, operation, step, callback ->
+      {result, capture} =
+        SqlCapture.capture(article.id, "MEH-09 标签事实", fn ->
+          Test.BindingMatchFacts.record(resource, type, operation, step, callback)
+        end)
+
+      counts = SqlCapture.counts(capture.queries)
+      IO.inspect({type, counts["sql-count"], counts["query-us"]}, label: "MEH-09 采集")
+      result
+    end
+
+    operation = Ecto.UUID.generate()
+    set = fn -> CMS.Communities.set_tag(article, tag.id, owner, Ecto.UUID.generate()) end
+    unset = fn -> CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate()) end
+    assert {:error, :baseline_missing} = record.("tags", operation, 0, set)
+    assert {:ok, 1} = record.("baseline", Ecto.UUID.generate(), 0, fn -> {:ok, article} end)
+    assert {:ok, 2} = record.("tags", operation, 0, set)
+    rule = query(leaf("tag", tag.slug))
+    assert {:matched, first} = topic_match(fixture, resource, rule)
+    assert {:ok, 3} = record.("tags", operation, 1, unset)
+    assert {:not_matched, _} = topic_match(fixture, resource, rule)
+    assert {:error, :duplicate_step} = record.("tags", operation, 0, set)
+    assert {:not_matched, _} = topic_match(fixture, resource, rule)
+    assert {:ok, 4} = record.("tags", Ecto.UUID.generate(), 0, set)
+    assert {:matched, ^first} = topic_match(fixture, resource, rule)
+
+    assert {:ok, 5} =
+             record.("publish", Ecto.UUID.generate(), 0, fn ->
+               {:ok, publish_title(fixture, resource, "标签恢复后发布")}
+             end)
+
+    rows =
+      Repo.all(
+        from(f in Test.BindingMatchFacts,
+          where: f.instance_id == ^resource.scope_ref,
+          order_by: [asc: f.revision],
+          select: [f.revision, f.type, f.tags, f.snapshot_id, f.occurred_at]
+        )
+      )
+
+    tags = [%{"id" => tag.id, "slug" => tag.slug}]
+
+    assert [
+             [1, "baseline", [], _, _],
+             [2, "tags", ^tags, _, _],
+             [3, "tags", [], _, _],
+             [4, "tags", ^tags, _, _],
+             [5, "publish", ^tags, snapshot, _]
+           ] = rows
+
+    assert snapshot == Repo.get!(ArticlePublic, article.id).snapshot_id
+    assert Enum.all?(rows, fn [_, _, _, _, time] -> time.utc_offset == 0 end)
+    assert {:ok, ^rows} = Test.BindingMatchFacts.interval(rows, 1, 5, :isolated)
+
+    assert {:pending, :history_gap} =
+             Test.BindingMatchFacts.interval(List.delete_at(rows, 2), 1, 5, :isolated)
+
+    assert {:pending, :history_gap} = Test.BindingMatchFacts.interval(tl(rows), 1, 5, :isolated)
+    assert {:pending, :history_gap} = Test.BindingMatchFacts.interval(rows, 1, 6, :isolated)
+
+    assert {:ok, ^rows} =
+             Test.BindingMatchFacts.interval(Enum.reverse([hd(rows) | rows]), 1, 5, :isolated)
+
+    assert {:pending, :history_gap} = Test.BindingMatchFacts.interval([], 1, 1, :isolated)
+
+    head = Repo.get!(ArticlePublic, article.id)
+    target = %{resource | snapshot_id: head.snapshot_id}
+    assert {:matched, _} = topic_match(fixture, target, rule)
+
+    assert {:ok, renamed} =
+             CMS.Communities.update_tag(
+               tag.id,
+               %{slug: "renamed-topic"},
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert renamed.slug == "renamed-topic"
+    assert {:not_matched, _} = topic_match(fixture, target, rule)
+    assert {:matched, _} = topic_match(fixture, target, query(leaf("tag", renamed.slug)))
+    assert {:ok, _} = CMS.Communities.delete_tag(tag.id, owner, Ecto.UUID.generate())
+    assert {:not_matched, _} = topic_match(fixture, target, query(leaf("tag", renamed.slug)))
+
+    assert 5 ==
+             Repo.aggregate(
+               from(f in Test.BindingMatchFacts, where: f.instance_id == ^resource.scope_ref),
+               :max,
+               :revision
+             )
+
+    assert {:pending, :coverage_unverified} =
+             Test.BindingMatchFacts.interval(rows, 1, 5, :unverified)
   end
 
   test "MEH-09：旧条件按权威字段状态暂停、恢复或终止", fixture do
