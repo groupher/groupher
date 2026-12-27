@@ -2159,6 +2159,13 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   defp clear_scan_events(fact, root) do
     Repo.delete_all(from(m in Match, where: m.occurrence_ref == ^fact.occurrence_ref))
 
+    # 双连接迁移另有操作身份，只清理这个原绑定产生的撤权意图。
+    close =
+      from(i in BindingInstance,
+        where: i.id == ^fact.scope_ref and not is_nil(i.close_operation_ref),
+        select: i.close_operation_ref
+      )
+
     events =
       from(e in Event,
         where: e.operation_ref == ^root.operation_ref,
@@ -2168,7 +2175,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
             "subs_match_created",
             "subs_post_scan_page",
             "post_direct_requested"
-          ]
+          ],
+        or_where:
+          e.type == "subs_match_recheck_scope" and e.operation_ref in subquery(close)
       )
 
     Repo.delete_all(
