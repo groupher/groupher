@@ -177,7 +177,9 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     @doc "内容撤下或删除时只唤醒原创建事件已有的去向，不重建发生。"
     def recheck_in_transaction(comment, operation, changed) do
       if enabled?(comment) and changed != [] do
-        recheck(comment, operation, changed)
+        with {:ok, _} <- CMS.Comments.ResourceSubscription.recheck(comment, operation, changed) do
+          recheck(comment, operation, changed)
+        end
       else
         {:ok, :outside}
       end
@@ -563,13 +565,14 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
               DateTime.utc_now(:second)
             end
 
-          with {:ok, _} <-
+          with {:ok, opened} <-
                  marker(
                    :post_comment_opened,
                    Map.take(data, @anchor ++ [:selection_ref, :body_hash]),
                    operation,
                    time
-                 ) do
+                 ),
+               {:ok, _} <- CMS.Comments.ResourceSubscription.register(opened, data) do
             attach(data, key, operation, :comment, Integer.to_string(data.comment_id), time)
           end
 

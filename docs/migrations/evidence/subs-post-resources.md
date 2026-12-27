@@ -21,3 +21,11 @@
 [范围夹具](../../../backend/api/test/groupher_server/cms/communities/subscribe/resource_scan_test.exs)一项通过，0.5 秒。七个子项按条件、代次、目标类型、目标和必要范围分四页。首批强制回滚后没有残留子项或续页，旧领取权拒绝，重领及重复交接稳定。最后一页完成后七项仍待交接，反序执行后全部完成。夹具使用有界编码样本，仅证实游标与工作身份，真实来源扫描仍须按索引分页。
 
 首次可见、直接提及合并、真实资源 Match 与投递，以及私有成员原实例仍需联合验收。
+
+## 首次可见与站内依据
+
+基线 b27c52561，接入 #732 与 #743。显式开启 `post_resource_joint`、`post_comment_joint`、`post_publication_joint` 和 `subs_community_commands` 后，真实顶层评论创建或审核放行在首次可见事务内登记原扫描。范围锁和原规则域在文章准入前获取。原事件 ID 固定 Match 的 UUID 身份，十进制评论 ID 作为资源发生并传给 Messaging。原评论、直接角色、提及和订阅保留同一原时间及逻辑绑定，单项终止只撤回订阅理由。站内读、提及撤销与评论删除仍遵守原授权。其余来源保持关闭。
+
+[真实资源回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/post_resource_match_test.exs)在独立库迁至 12900 后，种子 24 运行 5 项通过，4.2 秒。直接角色先到和原订阅先到各确认一次。直接提及撤销后回落订阅，评论删除撤回。九名订阅者按 4、4、1 分页，后选不补收，撤销重订不复活旧资格。
+
+[隔离成员资格](../../../backend/api/test/groupher_server/cms/communities/subscribe/private_membership_test.exs)按 #743 的成员实例和真实本人规则验证原发生与重入，1 项通过，1.0 秒。原 M1 终止，M2 只对新发生有效，当前成员查询单独取证。此证据未接入私有 Post 发生和历史消息读取。

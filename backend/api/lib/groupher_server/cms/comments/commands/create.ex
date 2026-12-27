@@ -243,7 +243,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          %Community{} = community,
          _info
        ) do
-    CMS.Gate.post_comment(user, id, community)
+    with {:ok, _} <- CMS.Comments.ResourceSubscription.prepare(id, community.id) do
+      CMS.Gate.post_comment(user, id, community)
+    end
   end
 
   defp authorize_create(_thread, article, user, community, info) do
