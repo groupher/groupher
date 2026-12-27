@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, EventHub, Repo}
+  alias GroupherServer.{Accounts, EventHub, Jobs, Repo}
   alias Accounts.Fans.Fact
   alias Accounts.Model.{Achievement, User, UserFollower, UserFollowing}
 
@@ -50,6 +50,79 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
     login = "follow_" <> String.slice(Ecto.UUID.generate(), 0, 16)
     {:ok, user} = db_insert(:user, login: login)
     user
+  end
+
+  test "关注提交后合并待执行唤醒，已经扫描的任务不吞掉后续变更", ctx do
+    enable_jobs()
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+
+    assert {:ok, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
+    first = relationship(ctx.actor, ctx.recipient)
+    source = Fact.source("user_followed", Jason.encode!([first.id]))
+    wake = claim_job()
+    assert wake.worker == "GroupherServer.Jobs.EventHubWake"
+    assert wake.args["operation_ref"] == source.meta.operation_ref
+    assert {:ok, 1} = Jobs.EventHubWake.perform(wake)
+    consumer = claim_job()
+    assert {:ok, 1} = Jobs.EventHubConsume.perform(consumer)
+
+    # 两个 Job 均已完成扫描，尚未由 Oban 写入完成状态。
+    assert {:ok, _} = Accounts.unfollow_user(ctx.actor, ctx.recipient)
+    assert {:ok, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
+    assert {:error, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
+    next = claim_job()
+    assert next.worker == wake.worker and next.id != wake.id
+    assert {:ok, 1} = Jobs.EventHubWake.perform(next)
+    successor = claim_job()
+    assert successor.worker == consumer.worker and successor.id != consumer.id
+    assert {:ok, 2} = Jobs.EventHubConsume.perform(successor)
+
+    assert {:ok, %{notification: 1}} =
+             GroupherServer.Messaging.NotificationRead.summary(ctx.recipient.id)
+
+    for job <- [wake, consumer, next, successor] do
+      assert :ok = Oban.Engines.Basic.complete_job(Oban.config(), job)
+    end
+
+    assert Repo.get!(EventHub.Model.Event, source.id).dispatch_status == :dispatched
+    assert_projection(ctx.actor, ctx.recipient, 1)
+  end
+
+  test "外层回滚不留提示，唤醒不可用仍保留已提交事实", ctx do
+    enable_jobs()
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+
+    assert {:error, :aborted} =
+             Repo.transact_result(fn ->
+               assert {:ok, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
+               row = relationship(ctx.actor, ctx.recipient)
+               source = Fact.source("user_followed", Jason.encode!([row.id]))
+               ref = source.meta.operation_ref
+               refute Repo.exists?(from(j in Oban.Job, where: j.args["operation_ref"] == ^ref))
+               {:error, :aborted}
+             end)
+
+    refute Repo.get_by(UserFollower, follower_id: ctx.actor.id, user_id: ctx.recipient.id)
+    assert :ok = stop_supervised(Oban)
+    assert is_nil(Oban.whereis(Oban))
+    assert {:ok, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
+    row = relationship(ctx.actor, ctx.recipient)
+    source = Fact.source("user_followed", Jason.encode!([row.id]))
+    assert Repo.get!(EventHub.Model.Event, source.id).dispatch_status == :pending
+    assert_projection(ctx.actor, ctx.recipient, 1)
+  end
+
+  defp enable_jobs do
+    previous = Application.fetch_env!(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+    on_exit(fn -> Application.put_env(:groupher_server, :env, previous) end)
+  end
+
+  defp claim_job do
+    config = Oban.config()
+    {:ok, meta} = Oban.Engines.Basic.init(config, queue: "cms_outbox", limit: 1)
+    assert {:ok, {_, [job]}} = Oban.Engines.Basic.fetch_jobs(config, meta, %{})
+    job
   end
 
   test "真实关注、取消、重建分配独立实例并且只保留一次成就", context do

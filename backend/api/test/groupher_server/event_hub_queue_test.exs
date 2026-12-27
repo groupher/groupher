@@ -523,6 +523,36 @@ defmodule GroupherServer.EventHubQueueTest do
     assert {:ok, 0} = Jobs.EventHubConsume.consume(context.registry, slow)
   end
 
+  test "来源批次未尽只登记一个补扫后继，空扫不再续发", context do
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+    context = %{context | registry: registry([Notices])}
+    ids = for revision <- 1..101, do: publish(context, %{revision: revision})
+    assert {:ok, 1} = Jobs.EventHubWake.wake(context.registry)
+
+    successor =
+      Repo.get_by!(Oban.Job, worker: "GroupherServer.Jobs.EventHubWake", state: "available")
+
+    assert Repo.aggregate(
+             from(e in Model.Event, where: e.id in ^ids and e.dispatch_status == :pending),
+             :count
+           ) == 1
+
+    assert {:ok, 0} = Jobs.EventHubWake.wake(context.registry)
+
+    assert Repo.aggregate(
+             from(e in Model.Event, where: e.id in ^ids and e.dispatch_status == :dispatched),
+             :count
+           ) == 101
+
+    assert {:ok, {_, false}} = EventHub.sweep_batch(context.registry)
+    assert Repo.get!(Oban.Job, successor.id).state == "available"
+
+    assert {:ok, {[], false}} =
+             EventHub.sweep_batch(
+               Registry.assemble!([], [], [], [], %{instance: "test", build: "empty"})
+             )
+  end
+
   test "慢监听器持锁仍可让健康角色处理相同来源", context do
     context = %{context | registry: grouped([Slow, Search])}
     on_exit(fn -> cleanup(context) end)
