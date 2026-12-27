@@ -50,6 +50,11 @@ defmodule GroupherServer.Subs do
     to: Subs.TopicMatches,
     as: :recheck_page
 
+  @doc "批量核验原话题站内锚点，分别返回公开访问和原依据资格。"
+  defdelegate verify_post_topic_reads_in_transaction(recipient_id, anchors),
+    to: Subs.TopicReads,
+    as: :verify
+
   @doc "在隔离事务中复核原话题交接与当前资格。"
   defdelegate verify_topic_in_transaction(registry, event_id), to: Subs.TopicMatches, as: :verify
 

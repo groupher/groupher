@@ -634,6 +634,143 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
     assert {:error, :stale_claim} = EventHub.Runner.run(registry, key, [old])
   end
 
+  test "批量只读核验原话题锚点，区分公开历史与旧资格", f do
+    assert {:ok, %{current: [one]}} = change(f, title(f.site, "prefix", "Topic"))
+    assert {:ok, %{current: [one, two]}} = change(f, title(f.site, "contains", "evidence", one))
+
+    command = Ecto.UUID.generate()
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+    attrs = Map.put(attrs, :title, "Topic read evidence")
+    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
+    assert {:ok, %{claims: claims}} =
+             EventHub.transact(fn ->
+               Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+             end)
+
+    first = read_anchor(claims[one.condition_id], f.owner.id)
+    second = read_anchor(claims[two.condition_id], f.owner.id)
+    first_ref = first.match_ref
+    second_ref = second.match_ref
+    read = fn recipient, anchors ->
+      EventHub.transact(fn -> Subs.verify_post_topic_reads_in_transaction(recipient, anchors) end)
+    end
+
+    assert {{:ok, %{^first_ref => %{access: :public, eligibility: :eligible}}}, single} =
+             SqlCapture.capture(f.site.ref, "S4 话题单依据读证", fn -> read.(f.actor.id, [first]) end)
+
+    assert {{:ok, proofs}, batch} =
+             SqlCapture.capture(f.site.ref, "S4 话题批量读证", fn ->
+               read.(f.actor.id, [first, second])
+             end)
+
+    assert %{^first_ref => %{access: :public, eligibility: :eligible}} = proofs
+    assert %{^second_ref => %{access: :public, eligibility: :eligible}} = proofs
+
+    for capture <- [single, batch] do
+      assert Enum.count(capture.queries, &(&1.verb == "SELECT")) == 2
+      refute Enum.any?(capture.queries, &(&1.verb in ["INSERT", "UPDATE", "DELETE"]))
+    end
+
+    for forged <- [
+          %{first | scope_ref: first.scope_ref + 1},
+          %{first | occurrence_ref: Ecto.UUID.generate()},
+          %{first | actor_id: f.actor.id},
+          %{first | generation: first.generation + 1}
+        ] do
+      assert {:error, :topic_unverified} = read.(f.actor.id, [second, forged])
+    end
+
+    assert {:error, :topic_unverified} = read.(f.owner.id, [first])
+    assert {:error, :topic_unverified} = read.(f.actor.id, [first, first])
+
+    assert {:ok, %{current: [paused, _]}} = change(f, action(:pause, one))
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :suspended}}} =
+             read.(f.actor.id, [first])
+
+    assert {:ok, %{current: [resumed, _]}} = change(f, action(:resume, paused))
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :terminated}}} =
+             read.(f.actor.id, [first])
+
+    assert {:ok, %{current: [_]}} = change(f, action(:cancel, resumed))
+    assert {:ok, %{^first_ref => %{access: :public, eligibility: :terminated}}} =
+             read.(f.actor.id, [first])
+
+    initial = claims[two.condition_id].topic_snapshot_id
+    article = Repo.get!(CMS.Model.Article, claims[two.condition_id].target_ref)
+    work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               f.site,
+               work.id,
+               %{title: "Topic replacement evidence"},
+               work.revision,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{public: replacement}} =
+             CMS.Articles.publish_article(
+               article,
+               f.site,
+               %{working_copy_id: saved.id, revision: saved.revision},
+               initial,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{^second_ref => %{access: :public, eligibility: :pending}}} =
+             read.(f.actor.id, [second])
+
+    assert {:ok, %{public: %{snapshot_id: ^initial}}} =
+             CMS.Articles.publish_article(
+               article,
+               f.site,
+               %{snapshot_id: initial},
+               replacement.snapshot_id,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{^second_ref => %{access: :public, eligibility: :pending}}} =
+             read.(f.actor.id, [second])
+
+    stored =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: first_ref
+      )
+
+    forged =
+      stored
+      |> Ecto.Changeset.change(payload: Map.put(stored.payload, "recipient_id", f.owner.id))
+      |> Repo.update!()
+
+    assert {:error, :topic_unverified} = read.(f.actor.id, [first, second])
+    Repo.delete!(forged)
+    assert {:error, :topic_unverified} = read.(f.actor.id, [first, second])
+  end
+
+  defp read_anchor(match, actor_id) do
+    %{
+      match_ref: match.match_ref,
+      scope_ref: match.scope_ref,
+      occurrence_ref: match.occurrence_ref,
+      actor_id: actor_id,
+      occurred_at: match.occurred_at,
+      generation: match.channel_generation
+    }
+  end
+
   defp title(site, op, value, previous \\ %{subscription_id: 0, revision: 0}) do
     request = topic_request(site, value, previous)
     filter = %{"field" => "title", "op" => op, "value" => value}
