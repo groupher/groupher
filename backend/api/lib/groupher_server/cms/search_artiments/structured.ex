@@ -140,17 +140,21 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
         select: fragment("jsonb_agg(jsonb_build_array(?, ?))", tag.id, tag.slug)
       )
 
+    public = Pagination.public_binding_ids(:post, nil)
+
     previous =
       from(e in ArticleEvent,
-        where:
-          e.article_id == ^id and e.after_snapshot_id == ^wanted and e.type in [:create, :publish],
+        where: e.article_id == ^id and e.after_snapshot_id == ^wanted and e.type == :publish,
         select: 1
       )
 
     with {:ok, base, spec} <- article_source(:post, [community], nil, nil, reader(actor)),
          query =
-           from([article: a, instance: i, lifecycle: l, dashboard: d] in instance_source(base),
-             where: a.id == ^id and i.id == ^scope,
+           from(
+             [article: a, article_binding: b, instance: i, lifecycle: l, dashboard: d] in instance_source(
+               base
+             ),
+             where: a.id == ^id and i.id == ^scope and b.id in subquery(public),
              select_merge: %{
                enable: d.enable,
                state: l.state,

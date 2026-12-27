@@ -2,6 +2,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
   @moduledoc "用原生 Post、绑定、标签和 Gate 对照指定资源的直接匹配。"
   use GroupherServer.TestMate, async: false
 
+  require Ecto.Query
   alias GroupherServer.{CMS, Performance, Repo, Search, Test}
   alias CMS.Model.{ArticleLifecycle, ArticlePublic, ArticleWorkingCopy, BindingInstance}
   alias Performance.SqlCapture
@@ -197,6 +198,44 @@ defmodule GroupherServer.Search.MatchDirectTest do
              Search.match_many(resource, List.duplicate(hd(candidates), 2), ctx)
   end
 
+  test "草稿创建快照未公开，编辑后首发不能证明草稿曾公开", fixture do
+    %{site: site, owner: owner, ctx: ctx, resource: resource} = fixture
+    attrs = %{title: "草稿", body_bag: mock_body_bag(mock_comment("草稿正文").json)}
+
+    assert {:ok, %{article: article, working_copy: work}} =
+             CMS.Articles.create_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    created = Repo.get_by!(CMS.Model.ArticleEvent, article_id: article.id, type: :create)
+
+    public = publish_edit(article, site, work, owner, nil, "公开标题")
+    refute created.after_snapshot_id == public.snapshot_id
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: site.id)
+
+    target = %{
+      resource
+      | article_id: article.id,
+        scope_ref: binding.id,
+        snapshot_id: created.after_snapshot_id
+    }
+
+    rule = query(leaf("state", "published"))
+    assert {:ok, {:not_ready, _}} = Search.match(target, rule, ctx)
+
+    assert {:ok, {:matched, _}} =
+             Search.match(%{target | snapshot_id: public.snapshot_id}, rule, ctx)
+
+    copy = Repo.get!(ArticleWorkingCopy, work.id)
+    current = publish_edit(article, site, copy, owner, public.snapshot_id, "再次发布")
+
+    assert {:ok, {:superseded, proof}} =
+             Search.match(%{target | snapshot_id: public.snapshot_id}, rule, ctx)
+
+    assert proof.snapshot_id == current.snapshot_id
+    assert {:ok, {:not_ready, _}} = Search.match(target, rule, ctx)
+  end
+
   test "未知版本未就绪，已知旧发布被替代，缺失绑定不披露凭据", fixture do
     %{site: site, article: article, owner: owner, ctx: ctx, resource: resource} = fixture
     rule = query(leaf("state", "published"))
@@ -213,33 +252,14 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
 
-    assert {:ok, saved} =
-             CMS.Articles.save_working_copy(
-               article,
-               site,
-               copy.id,
-               %{title: "另一个公开版本"},
-               copy.revision,
-               owner,
-               Ecto.UUID.generate()
-             )
+    assert %{operation_ref: operation} =
+             Repo.get_by!(CMS.Model.ArticleEvent, article_id: article.id, type: :create)
 
-    assert {:ok, _} =
-             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(:last_publish_time, owner,
-               minutes: -60
-             )
+    assert %{operation_ref: ^operation, after_snapshot_id: snapshot} =
+             Repo.get_by!(CMS.Model.ArticleEvent, article_id: article.id, type: :publish)
 
-    assert {:ok, _} =
-             CMS.Articles.publish_article(
-               article,
-               site,
-               %{working_copy_id: saved.id, revision: saved.revision},
-               resource.snapshot_id,
-               owner,
-               Ecto.UUID.generate()
-             )
-
-    head = Repo.get!(ArticlePublic, article.id)
+    assert snapshot == resource.snapshot_id
+    head = publish_edit(article, site, copy, owner, resource.snapshot_id, "另一个公开版本")
     assert {:ok, {:superseded, proof}} = Search.match(resource, rule, ctx)
     assert proof.requested_snapshot_id == resource.snapshot_id
     assert proof.snapshot_id == head.snapshot_id
@@ -272,6 +292,45 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert {:error, :unsupported_match_condition} =
              Search.match(resource, Map.put(rule, "communities", [other.ref]), ctx)
 
+    other_ctx = %{ctx | communities: [other.ref]}
+    old = %{resource | scope_ref: mirror.id, community_ref: other.ref}
+    assert {:ok, {:matched, _}} = Search.match(old, rule, other_ctx)
+    assert {:ok, _} = CMS.unmirror_article(other, article.id, owner, Ecto.UUID.generate())
+    assert {:ok, :inaccessible} = Search.match(old, rule, other_ctx)
+    assert {:ok, _} = CMS.mirror_article(other, article.id, [], owner, site, Ecto.UUID.generate())
+
+    fresh =
+      Repo.one!(
+        Ecto.Query.from(i in BindingInstance,
+          where:
+            i.article_id == ^article.id and i.community_id == ^other.id and is_nil(i.closed_at)
+        )
+      )
+
+    refute fresh.id == mirror.id
+    assert {:ok, :inaccessible} = Search.match(old, rule, other_ctx)
+    assert {:ok, {:matched, _}} = Search.match(%{old | scope_ref: fresh.id}, rule, other_ctx)
+
+    {:ok, reviewer} = db_insert(:user)
+
+    assert {:ok, _} =
+             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => true})
+
+    candidates = [
+      %{key: "owner", query: rule},
+      %{key: "reviewer", query: rule, actor: reviewer.id}
+    ]
+
+    assert {:ok,
+            %{
+              "owner" => {:ok, {:matched, owner_proof}},
+              "reviewer" => {:ok, {:matched, reviewer_proof}}
+            }} =
+             Search.match_many(resource, candidates, ctx)
+
+    assert owner_proof.recipient_id == owner.id
+    assert reviewer_proof.recipient_id == reviewer.id
+
     lifecycle = Repo.get_by!(ArticleLifecycle, article_id: article.id)
 
     assert {:ok, _} =
@@ -287,23 +346,15 @@ defmodule GroupherServer.Search.MatchDirectTest do
                })
              end)
 
-    {:ok, reviewer} = db_insert(:user)
+    assert_direct_key(rule, %{fixture | ctx: %{ctx | actor: nil}}, false)
 
-    assert {:ok, _} =
-             Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => true})
-
-    candidates = [
-      %{key: "owner", query: rule},
-      %{key: "reviewer", query: rule, actor: reviewer.id}
-    ]
-
-    assert {:ok, %{"reviewer" => {:ok, {:matched, _}}}} =
+    assert {:ok, %{"reviewer" => {:ok, :inaccessible}, "owner" => {:ok, :inaccessible}}} =
              Search.match_many(resource, candidates, ctx)
 
     assert {:ok, _} =
              Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => false})
 
-    assert {{:ok, %{"owner" => {:ok, {:matched, _}}, "reviewer" => {:ok, :inaccessible}}},
+    assert {{:ok, %{"owner" => {:ok, :inaccessible}, "reviewer" => {:ok, :inaccessible}}},
             capture} =
              SqlCapture.capture(article.id, "Post match 分读者", fn ->
                Search.match_many(resource, candidates, ctx)
@@ -333,14 +384,38 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert map_size(results) == 32
 
     for entry <- batch do
-      if entry.actor == reviewer.id do
-        assert results[entry.key] == {:ok, :inaccessible}
-      else
-        assert {:ok, {:matched, proof}} = results[entry.key]
-        assert proof.recipient_id == owner.id
-        assert proof.candidate_key == entry.key
-      end
+      assert results[entry.key] == {:ok, :inaccessible}
     end
+  end
+
+  defp publish_edit(article, site, work, owner, previous, title) do
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               site,
+               work.id,
+               %{title: title},
+               work.revision,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(:last_publish_time, owner,
+               minutes: -60
+             )
+
+    assert {:ok, %{public: public}} =
+             CMS.Articles.publish_article(
+               article,
+               site,
+               %{working_copy_id: work.id, revision: saved.revision},
+               previous,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    public
   end
 
   defp assert_direct_key(rule, fixture, expected?) do
