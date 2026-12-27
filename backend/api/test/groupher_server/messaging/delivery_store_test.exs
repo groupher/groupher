@@ -122,6 +122,19 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
                )
              end)
 
+    fresh = package(ctx, 1)
+    {:email, account, key, _} = fresh.identity
+    assert {:ok, %{keys: [business_key]}} = run(fn -> Store.proof(fresh.identity) end)
+    ledger = Agent.get(restored, & &1)
+    refute MapSet.member?(ledger.request_keys, {account, key})
+    refute Map.has_key?(ledger.items, business_key)
+
+    assert {:error, :reconcile_only} =
+             run(fn ->
+               Provider.submit(restored, fresh.identity, fn -> evidence(ctx, fresh) end, :accept)
+             end)
+
+    assert {:ok, %{state: :unknown, started: false}} = run(fn -> Store.proof(fresh.identity) end)
     assert %{calls: 2, accepted: 1} = Agent.get(restored, & &1)
     assert {:ok, :closed} = Provider.close(restored)
   end
