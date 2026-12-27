@@ -26,6 +26,18 @@ defmodule GroupherServer.EventHub.Persist do
     end
   end
 
+  @doc "按事件 UUID 读取已登记的原事实，并按调用方预期类型校验。"
+  def source_event(registry, id, type, version) do
+    with {:ok, id} <- uuid(id),
+         {:ok, contract} <- Registry.event(registry, type, version),
+         %{type: stored_type, payload_version: ^version} = record <- Repo.get(Model.Event, id),
+         true <- stored_type == Atom.to_string(contract.type) do
+      runtime_event(contract, record)
+    else
+      _ -> {:error, :unknown_event}
+    end
+  end
+
   defp policy(%{persistence: nil}), do: {:error, :missing_persistence_policy}
   defp policy(%{persistence: policy}), do: {:ok, policy}
 
