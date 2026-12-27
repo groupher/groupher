@@ -98,13 +98,19 @@ export function bindSystem(entry, units, errors) {
   }
 }
 
-async function runManaged(plan, unit, file) {
+async function runManaged(plan, unit, file, control) {
   const { executeLocal } = await import('../../scenarios/support/environment/runner.ts')
-  return executeLocal(root, plan, unit, file)
+  return executeLocal(root, plan, unit, file, control)
 }
 
 /** 每个执行键只启动一次，只有显式声明 local 的用例接入受管环境。 */
-export async function runSystem(plan, out, units = discoverSystem(), managed = runManaged) {
+export async function runSystem(
+  plan,
+  out,
+  units = discoverSystem(),
+  managed = runManaged,
+  control,
+) {
   const tasks = Object.entries(plan.selected.system ?? {})
   const shards = []
   for (const [key, task] of tasks) {
@@ -119,6 +125,7 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
       JSON.stringify(unit.steps) !== JSON.stringify(task.steps)
     ) {
       shards.push({ shard: key, status: 1, reason: 'System 声明与计划不符', samples: [] })
+      control?.progress?.(shards.length)
       continue
     }
     const directory = join(out, key)
@@ -126,9 +133,11 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
     const file = join(directory, 'sample.json')
     const start = performance.now()
     let result
-    if (unit.environment) {
+    if (control?.signal.aborted) {
+      result = { status: 1, blocked: true, reason: 'System 已取消' }
+    } else if (unit.environment) {
       try {
-        result = await managed(plan, unit, file)
+        result = await managed(plan, unit, file, control)
       } catch {
         result = { status: 1, stage: 'supervisor', reason: 'System 受管执行或清理失败' }
       }
@@ -202,6 +211,7 @@ export async function runSystem(plan, out, units = discoverSystem(), managed = r
           : {}),
       durationMs: Math.round(performance.now() - start),
     })
+    control?.progress?.(shards.length)
   }
   return {
     shards,

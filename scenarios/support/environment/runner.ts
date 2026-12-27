@@ -36,12 +36,20 @@ function cleanup(environment: LocalEnvironment, unit: Unit, interrupted = false)
 }
 
 /** 父进程只在受管环境通过核验且无未结记录时分配新的 Seed run。 */
-export async function executeLocal(root: string, plan: Plan, unit: Unit, file: string) {
+export async function executeLocal(
+  root: string,
+  plan: Plan,
+  unit: Unit,
+  file: string,
+  control?: { signal: AbortSignal; instance: string },
+) {
   let environment: LocalEnvironment
   try {
     environment = await (
       unit.environment === 'github' ? openGithubEnvironment : openLocalEnvironment
     )(root, plan.candidate)
+    if (control && (unit.environment !== 'local' || environment.instanceId !== control.instance))
+      throw new Error('System 受管实例不匹配')
     await assertNoResidualRuns(environment)
   } catch {
     return {
@@ -51,6 +59,7 @@ export async function executeLocal(root: string, plan: Plan, unit: Unit, file: s
       reason: 'System 环境未就绪或存在未结记录',
     }
   }
+  if (control?.signal.aborted) return { status: 1, blocked: true, reason: 'System 已取消' }
   const result = await superviseSystem(
     environment,
     plan.id,
@@ -58,6 +67,7 @@ export async function executeLocal(root: string, plan: Plan, unit: Unit, file: s
     file,
     cleanup(environment, unit),
     180_000,
+    control && { signal: control.signal, cleanup: cleanup(environment, unit, true) },
   )
   return { ...result, instanceId: environment.instanceId }
 }

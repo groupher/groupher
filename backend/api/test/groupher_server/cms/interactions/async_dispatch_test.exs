@@ -188,8 +188,21 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
 
     assert {:ok, :pending} = InteractionQueue.fail(renewed, :induced_failure)
 
-    assert %{attempts: 1, failure_reason: "induced_failure", status: :pending} =
-             Repo.get!(ConsumerTodo, renewed.id)
+    assert %{
+             attempts: 1,
+             failure_reason: "induced_failure",
+             status: :pending,
+             available_at: available_at,
+             updated_at: updated_at
+           } = Repo.get!(ConsumerTodo, renewed.id)
+
+    assert DateTime.diff(available_at, updated_at, :second) == 1
+
+    # 固定本例的退避窗口，避免跨秒调度把旧任务变成可领取。
+    assert {1, _} =
+             Repo.update_all(from(t in ConsumerTodo, where: t.id == ^renewed.id),
+               set: [available_at: DateTime.add(DateTime.utc_now(:second), 60, :second)]
+             )
 
     assert {:ok, [other]} = InteractionQueue.claim(consumer, 1)
     refute other.id == renewed.id

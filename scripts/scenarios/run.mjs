@@ -259,7 +259,8 @@ export async function runPlan(plan, values, systemUnits) {
     const start = performance.now()
     let result
     try {
-      if (check === 'system') result = await run(plan, directory, systemUnits)
+      if (check === 'system')
+        result = await run(plan, directory, systemUnits, undefined, values.control)
       else if (['bundle', 'load'].includes(check)) result = run(plan, directory, values.side)
       else result = run(plan, directory, values['full-e2e'], values.list)
       verifyWorkspace()
@@ -338,7 +339,8 @@ export async function runPlan(plan, values, systemUnits) {
       artifact: digest(result.samples),
     }
     if (check === 'system') {
-      if (result.status || plan.systemGaps?.length || !result.shards?.length) process.exitCode = 1
+      if (!values.control && (result.status || plan.systemGaps?.length || !result.shards?.length))
+        process.exitCode = 1
       writeSystemReports(directory, report, result.shards ?? [])
       continue
     }

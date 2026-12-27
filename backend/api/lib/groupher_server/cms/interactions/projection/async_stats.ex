@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   }
 
   alias CMS.Interactions.Projection.AsyncFacts
-  alias CMS.Outbox.{InteractionProgress, InteractionQueue}
+  alias CMS.Outbox.{InteractionProgress, InteractionQueue, InteractionWork}
 
   @consumer "stats"
   @publication_batch_size 8
@@ -298,7 +298,7 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
             t.available_at <= ^now,
         order_by: t.id,
         limit: 500,
-        select: %{id: t.id, event_id: t.event_id},
+        select: %{id: t.id, event_id: t.event_id, generation: t.generation},
         lock: "FOR UPDATE"
       )
 
@@ -309,7 +309,13 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
         on: true,
         join: e in InteractionEvent,
         on: e.id == t.event_id,
-        select: %{target_ref: v.target_ref, id: t.id, event_id: t.event_id, actor: e.identity_ref}
+        select: %{
+          target_ref: v.target_ref,
+          id: t.id,
+          event_id: t.event_id,
+          generation: t.generation,
+          actor: e.identity_ref
+        }
       )
     )
   end
@@ -514,9 +520,15 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
 
   defp register_downstreams(rows, dim, now) do
     consumers =
-      if dim.target_type == "article" and dim.type == "upvote",
-        do: ["cache", "search"],
-        else: ["cache"]
+      if dim.target_type == "article" and dim.type == "upvote" do
+        case GroupherServer.Search.legacy_intent(fn -> {:ok, :register} end) do
+          {:ok, :register} -> ["cache", "search"]
+          {:ok, :suppressed} -> ["cache"]
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      else
+        ["cache"]
+      end
 
     attrs =
       for row <- rows,
@@ -550,15 +562,24 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   defp repair_consumers(consumers, _row, _dim), do: consumers
 
   defp confirm_todos(rows, now) do
-    ids = Enum.flat_map(rows, &Enum.map(&1.events, fn event -> event.id end))
+    todos = Enum.flat_map(rows, & &1.events)
+    ids = Enum.map(todos, & &1.id)
 
     {count, returned} =
       Repo.update_all(
-        from(t in ConsumerTodo, where: t.id in ^ids and t.status == :pending, select: t.id),
+        from(t in ConsumerTodo,
+          where: t.id in ^ids and t.status == :pending,
+          select: %{id: t.id, generation: t.generation}
+        ),
         set: [status: :done, completed_at: now, updated_at: now]
       )
 
-    verify(ids, returned, count)
+    verify(ids, Enum.map(returned, & &1.id), count)
+
+    case InteractionWork.check_stats_results(todos, returned) do
+      {:ok, _} -> {:ok, count}
+      {:error, reason} -> Repo.rollback(reason)
+    end
   end
 
   defp confirm_progress(progress, now) do

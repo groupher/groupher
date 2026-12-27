@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
-  alias GroupherServer.{CMS, EventHub, Performance, Repo}
+  alias GroupherServer.{Analysis, CMS, EventHub, Performance, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Outbox.{InteractionDispatcher, InteractionQueue, InteractionWork}
   alias Performance.SqlCapture
@@ -26,6 +26,32 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
     assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
     assert {:ok, 2} = InteractionDispatcher.dispatch()
     %{article: article, actor: actor}
+  end
+
+  test "正式 Analysis 领取只交付一次，重复派发和消费不增加原动作", %{article: article} do
+    alias Analysis.Model.{InteractionAction, InteractionHour}
+    assert {:ok, count} = CMS.Interactions.Consumers.run(:analysis)
+    assert count >= 2
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+
+    assert 2 ==
+             Repo.aggregate(
+               from(t in ConsumerTodo,
+                 where:
+                   t.target_ref == ^article.id and
+                     t.consumer == "analysis" and t.status == :done
+               ),
+               :count
+             )
+
+    assert 2 ==
+             Repo.aggregate(
+               from(a in InteractionAction, where: a.article_id == ^article.id),
+               :count
+             )
+
+    assert %{adds: 1, removes: 1, net: 0} = Repo.get_by!(InteractionHour, article_id: article.id)
   end
 
   test "领取身份、结果与代次严格一一对应，拒绝混入迟到、缺失或重复结果" do

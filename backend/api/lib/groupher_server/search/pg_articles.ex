@@ -7,12 +7,12 @@ defmodule GroupherServer.Search.PgArticles do
 
   import Ecto.Query
   alias GroupherServer.{Repo, Search}
-  alias Search.Model.{Document, IndexState}
+  alias Search.Model.Document
 
   @doc "重建时拒绝普通读取，版本用于游标校验。"
   def version do
-    case Repo.get(IndexState, "artiments") do
-      %{state: :ready, rebuild_id: id} -> id
+    case Search.IndexOwnership.index_version() do
+      {:ok, id} -> id
       _ -> nil
     end
   end

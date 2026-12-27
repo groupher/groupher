@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Interactions.Projection.AsyncFacts
   alias CMS.Interactions.Model.{ConsumerProgress, MemberPreview}
-  alias CMS.Outbox.InteractionProgress
+  alias CMS.Outbox.{InteractionProgress, InteractionWork}
 
   @consumer "preview"
   @publication_batch_size 8
@@ -66,8 +66,7 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
 
   @doc "恢复过期领取，并按同一互动维度集合发布，失败拆批隔离。"
   def run do
-    with {:ok, _} <- InteractionProgress.recover(@consumer),
-         {:ok, claims} <- InteractionProgress.claim(@consumer) do
+    with {:ok, claims} <- InteractionWork.take(:progress, @consumer, 25, 25) do
       outcomes =
         claims
         |> Enum.sort_by(fn p ->
@@ -89,7 +88,8 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
         Repo.transact_result(fn ->
           now = DateTime.utc_now(:second)
 
-          with {:ok, current} <- lock_batch(claims, now) do
+          with {:ok, current} <- lock_batch(claims, now),
+               {:ok, _} <- InteractionWork.check_progress(covered(claims, current)) do
             publish(current, key, now)
           end
         end)
@@ -109,6 +109,11 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
         {left, right} = Enum.split(claims, div(length(claims), 2))
         consume(left, key) ++ consume(right, key)
     end
+  end
+
+  defp covered(claims, current) do
+    by_id = Map.new(claims, &{&1.id, &1})
+    Enum.map(current, &{Map.fetch!(by_id, &1.id), &1})
   end
 
   defp lock_batch(claims, now) do

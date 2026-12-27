@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { scenarioReports } from '../../server/scenario-reports.ts'
+import { ScenarioRunPanel } from './ScenarioRunPanel'
 
 type History = Awaited<ReturnType<typeof scenarioReports>>
 const tabs = ['Overview', 'Cases', 'Runs'] as const
@@ -28,6 +29,7 @@ export function ScenarioHistory() {
     <main className='app-shell scenario-history'>
       <a href='./'>← Dev Hub</a>
       <h1>Scenarios</h1>
+      <ScenarioRunPanel />
       {error && <p role='alert'>无法读取本地报告</p>}
       {!data && !error && <p>读取中…</p>}
       {data?.unavailable ? <p role='alert'>{data.unavailable} 份报告不完整或无法核验</p> : null}

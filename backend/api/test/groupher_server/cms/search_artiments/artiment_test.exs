@@ -11,6 +11,8 @@ defmodule GroupherServer.CMS.SearchArtiments.ArtimentTest do
   alias Helper.TestFakes.SearchArtimentsQueue
 
   setup do
+    owner = Ecto.Adapters.SQL.Sandbox.start_owner!(GroupherServer.Repo, shared: false)
+    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
     SearchPlatform.reset()
     SearchArtimentsQueue.reset()
     :ok

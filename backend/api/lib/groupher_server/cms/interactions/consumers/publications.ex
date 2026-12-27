@@ -8,12 +8,19 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   import Ecto.Query
   alias GroupherServer.{CMS, PublicCache, Repo}
   alias CMS.Interactions.Model.ConsumerProgress
-  alias CMS.Outbox.InteractionProgress
+  alias CMS.Outbox.{InteractionProgress, InteractionWork}
   alias CMS.SearchArtiments
   alias SearchArtiments.{Config, Indexer, Model.DocumentKey, Model.DeletionDelivery}
 
   @doc "定期重放有确认记录的远端文档期望，修复迟到的无条件外部写入。"
   def enqueue_due_reconciliations do
+    case GroupherServer.Search.legacy_intent(&enqueue_due/0) do
+      {:ok, :suppressed} -> {:ok, 0}
+      result -> result
+    end
+  end
+
+  defp enqueue_due do
     now = DateTime.utc_now(:second)
     cutoff = DateTime.add(now, -300, :second)
 
@@ -47,13 +54,18 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
 
   @doc "运行一批已发布统计衍生的搜索、缓存或 Ticket 修复工作。"
   def run(role) when role in [:search, :cache, :ticket_repair] do
-    consumer = Atom.to_string(role)
-
-    with {:ok, _} <- InteractionProgress.recover(consumer),
-         {:ok, claims} <- InteractionProgress.claim(consumer) do
+    with {:ok, claims} <- take(role) do
       {:ok, deliver(role, claims)}
     end
   end
+
+  defp take(:search) do
+    with {:ok, _} <- InteractionProgress.recover("search") do
+      InteractionProgress.claim("search")
+    end
+  end
+
+  defp take(role), do: InteractionWork.take(:progress, Atom.to_string(role), 25, 25)
 
   if Application.compile_env(:groupher_server, :env) == :test do
     @doc "仅处理指定文章本次搜索交付，不领取或恢复其他目标。"
@@ -232,6 +244,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   defp ticket_repair(claim) do
     Repo.transact_result(fn ->
       with {:ok, current} <- InteractionProgress.lock(claim),
+           {:ok, _} <- InteractionWork.check_progress([{claim, current}]),
            {:ok, _} <- refresh_ticket_source(current),
            {:ok, :confirmed} <- InteractionProgress.confirm(claim, current.requested) do
         {:ok, :delivered}
@@ -280,7 +293,7 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
     Enum.map(claims, fn claim ->
       result =
         case delivery do
-          {:ok, _} -> safely(fn -> confirm(claim, claim.requested) end)
+          {:ok, _} -> safely(fn -> confirm_cache(claim) end)
           error -> error
         end
 
@@ -354,6 +367,12 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   end
 
   defp purge_ticket_sources(_claim, _parent), do: {:ok, :pass}
+
+  defp confirm_cache(claim) do
+    with {:ok, _} <- InteractionWork.check_progress([{claim, claim}]) do
+      confirm(claim, claim.requested)
+    end
+  end
 
   defp confirm(claim, generation) do
     InteractionProgress.confirm(claim, generation)
