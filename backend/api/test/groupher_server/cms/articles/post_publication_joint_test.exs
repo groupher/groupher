@@ -60,6 +60,190 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     %{author: author, reader: reader, community: community, attrs: attrs, rule: rule}
   end
 
+  describe "直接提及站内原始证明" do
+    setup do
+      key = :direct_preferences
+      previous = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, true)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+
+      :ok
+    end
+
+    test "本人设置与真实首发、重复提及、终止及连续代次", f do
+      command = Ecto.UUID.generate()
+      assert {:ok, first} = set_direct(f.reader, command, true, 0)
+      assert {:ok, ^first} = set_direct(f.reader, command, true, 0)
+      assert {:error, _} = set_direct(f.reader, command, false, 0)
+      assert {:error, _} = set_direct(f.reader, Ecto.UUID.generate(), false, 0)
+
+      assert {:error, _} =
+               GroupherServer.Messaging.DirectPreferences.authorize_in_transaction(
+                 f.reader,
+                 {:direct_preferences, f.author.id}
+               )
+
+      id = Ecto.UUID.generate()
+      assert {:ok, post} = publish(f, id)
+      {fact, _, edge, receipt} = evidence(f, post.id, id)
+      assert edge.occurrences_count == 2
+      post_id = {fact.occurrence_ref, fact.scope_ref, f.reader.id}
+
+      assert {:ok, %{^post_id => [^receipt]}} =
+               CMS.publication_mention_receipts([{fact, f.reader.id}])
+
+      key = {fact.occurrence_ref, fact.scope_ref, receipt.instance_id, f.reader.id}
+      assert {:ok, %{^key => {:enabled, {1, 1}}}} = direct([{fact, receipt}])
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), false, 1)
+      assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 2)
+      assert {:ok, ^first} = set_direct(f.reader, command, true, 0)
+      assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
+      assert {:ok, _} = publish(f, id)
+      assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
+    end
+
+    test "同一收件人多个原 R 批量读取与事务回滚", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+
+      create = fn ->
+        {:ok, author} = scan_user()
+        {:ok, community} = scan_community(author)
+        attrs = Map.merge(f.attrs, %{community_id: community.id, author: %{user: author}})
+        source = %{f | author: author, community: community, attrs: attrs}
+        command = Ecto.UUID.generate()
+        assert {:ok, post} = publish(source, command)
+        {fact, _, _, receipt} = evidence(source, post.id, command)
+        {fact, receipt}
+      end
+
+      pairs = Enum.map(1..3, fn _ -> create.() end)
+
+      counts =
+        for batch <- [Enum.take(pairs, 1), pairs] do
+          {{:ok, results}, sql} = SqlCapture.capture("direct", "batch", fn -> direct(batch) end)
+          assert map_size(results) == length(batch)
+          assert Enum.all?(Map.values(results), &(&1 == {:enabled, {1, 1}}))
+          count = SqlCapture.counts(sql.queries)["sql-count"]
+          IO.inspect({length(batch), count, sql.elapsedUs}, label: "direct batch")
+          count
+        end
+
+      assert [count, count] = counts
+      assert {:error, {fact, receipt}} = Repo.transact_result(fn -> {:error, create.()} end)
+      refute Repo.get_by(PostPublication, occurrence_ref: fact.occurrence_ref)
+      refute Repo.get_by(Receipt, instance_id: receipt.instance_id)
+
+      refute Repo.get_by(GroupherServer.Messaging.DirectPreferences.Proof,
+               occurrence_ref: fact.occurrence_ref
+             )
+    end
+
+    for first <- [:settings, :publication] do
+      @tag committed: true
+      test "设置与发布按收件人串行，先提交 #{first}" do
+        Sandbox.unboxed_run(Repo, fn ->
+          f = fixture()
+          parent = self()
+          command = Ecto.UUID.generate()
+          settings = fn -> set_direct(f.reader, Ecto.UUID.generate(), true, 0) end
+          publication = fn -> publish(f, command) end
+
+          {before, later} =
+            if unquote(first) == :settings,
+              do: {settings, publication},
+              else: {publication, settings}
+
+          holder =
+            connection_task(:holder, fn ->
+              Repo.transact_result(fn ->
+                result = before.()
+                hold(parent, :locked)
+                result
+              end)
+            end)
+
+          assert_receive {:holder, holder_db}, 5000
+          assert_receive {:locked, pid}, 5000
+          waiter = connection_task(:waiter, later)
+          assert_receive {:waiter, waiter_db}, 5000
+
+          try do
+            assert blocked_by?(waiter_db, holder_db)
+          after
+            send(pid, :commit)
+          end
+
+          assert {:ok, _} = Task.await(holder, 10000)
+          assert {:ok, _} = Task.await(waiter, 10000)
+          operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+          post = Repo.get_by!(PostPublication, operation_ref: operation)
+          {fact, root, _, receipt} = evidence(f, post.target_ref, command)
+
+          try do
+            assert {:ok, results} = direct([{fact, receipt}])
+            expected = if unquote(first) == :settings, do: {:enabled, {1, 1}}, else: :pending
+            assert Map.values(results) == [expected]
+          after
+            Repo.delete_all(
+              from(p in GroupherServer.Messaging.DirectPreferences.Proof,
+                where: p.occurrence_ref == ^fact.occurrence_ref
+              )
+            )
+
+            Repo.delete_all(
+              from(p in GroupherServer.Messaging.DirectPreferences.Preference,
+                where: p.recipient_id == ^f.reader.id
+              )
+            )
+
+            clear_scan_events(fact, root)
+          end
+        end)
+      end
+    end
+
+    test "旧用户缺设置时保留原 R，之后开启不补发", f do
+      command = Ecto.UUID.generate()
+      assert {:ok, post} = publish(f, command)
+      {fact, _, _, receipt} = evidence(f, post.id, command)
+      key = {fact.occurrence_ref, fact.scope_ref, receipt.instance_id, f.reader.id}
+      assert {:ok, %{^key => :pending}} = direct([{fact, receipt}])
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      assert {:ok, %{^key => :pending}} = direct([{fact, receipt}])
+
+      assert {:ok, _} =
+               Repo.transact_result(fn ->
+                 CMS.Mentions.remove_source_in_transaction({:article, post.id})
+               end)
+
+      assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
+      assert {:ok, rows} = CMS.publication_mention_receipts([{fact, f.reader.id}])
+
+      assert [%Receipt{revoked_at: %DateTime{}}] =
+               rows[{fact.occurrence_ref, fact.scope_ref, f.reader.id}]
+    end
+  end
+
+  defp direct(pairs) do
+    Repo.transact_result(fn ->
+      GroupherServer.Messaging.direct_mention_evidence_in_transaction(pairs)
+    end)
+  end
+
+  defp set_direct(user, id, enabled, generation) do
+    GroupherServer.Messaging.update_direct_preferences(user, id, %{
+      enabled: enabled,
+      generation: generation
+    })
+  end
+
   test "真实快速首发只捕获一次，P1、R、定向来源及 Match 共用原身份", f do
     command = Ecto.UUID.generate()
 
