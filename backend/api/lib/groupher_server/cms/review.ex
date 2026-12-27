@@ -9,6 +9,12 @@ defmodule GroupherServer.CMS.Review do
   alias GroupherServer.CMS
   alias CMS.Review.{Notice, Target}
 
+  @doc "在原请求事务内交接审核意图和任务。"
+  defdelegate handoff_review(request), to: CMS.Review.Effects, as: :handoff
+
+  @doc "确认前复核审核请求和任务。"
+  defdelegate verify_review(request), to: CMS.Review.Effects, as: :verify_handoff
+
   @doc "Applies a trusted worker opinion through the internal transaction-owning Command."
   defdelegate apply_result_internal(request_id, opinion),
     to: CMS.Review.Commands.ApplyResult,

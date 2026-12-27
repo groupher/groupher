@@ -86,6 +86,7 @@ defmodule GroupherServer.CMS.Assets.Deletion do
 
   defp target_matches?(event, target, id_field) do
     event.worker == "GroupherServer.Jobs.CMSOutboxAsset" and
+      target_available?(event, target) and
       Enum.all?([id_field, "public_ref", "storage", "storage_key"], &Map.has_key?(event.data, &1)) and
       event.data[id_field] == target.id and event.data["public_ref"] == target.public_ref and
       event.data["storage"] == target.storage and event.data["storage_key"] == target.storage_key and
@@ -95,10 +96,38 @@ defmodule GroupherServer.CMS.Assets.Deletion do
       is_binary(target.storage_key) and target.storage_key != ""
   end
 
+  defp target_available?(
+         %{data: %{"directed" => "v1", "endpoint" => digest}},
+         %CommunityAsset{storage: "r2"} = target
+       ) do
+    endpoint_digest() == {:ok, digest} and
+      not Repo.exists?(
+        from(a in CommunityAsset,
+          where:
+            a.id != ^target.id and a.storage == ^target.storage and
+              a.storage_key == ^target.storage_key and a.status != :deleted
+        )
+      )
+  end
+
+  defp target_available?(%{data: %{"directed" => _}}, _), do: false
+  defp target_available?(_, _), do: true
+
+  @doc "冻结删除服务的目标摘要，不保存地址或凭据。"
+  def endpoint_digest do
+    case endpoint() do
+      {:ok, endpoint} -> {:ok, digest(endpoint)}
+      error -> error
+    end
+  end
+
+  defp digest(endpoint), do: :crypto.hash(:sha256, endpoint) |> Base.encode16(case: :lower)
+
   defp load_provider_target(schema, resource_id) do
     case Ecto.Type.cast(:id, resource_id) do
       {:ok, id} ->
         query = from(row in schema, where: row.id == ^id)
+        query = if Repo.in_transaction?(), do: Ecto.Query.lock(query, "FOR SHARE"), else: query
         Repo.one(query)
 
       :error ->
@@ -288,6 +317,19 @@ defmodule GroupherServer.CMS.Assets.Deletion do
   @doc "Queues provider deletion for an asset through the best-effort deletion outbox path."
   def deliver(%CommunityAsset{} = asset), do: safe_enqueue(asset)
 
+  @doc "定向删除使用已验证的地址。只有请求发起前的准备失败可按原原因恢复。"
+  def deliver_directed(event) do
+    with {:ok, asset} <- provider_delete_target(event),
+         {:ok, endpoint} <- endpoint(),
+         true <- digest(endpoint) == event.data["endpoint"],
+         {:ok, service_token} <- delete_token() do
+      request(endpoint, service_token, asset)
+    else
+      false -> {:error, {:pre_dispatch, ErrorCat.provider_delete_target_invalid()}}
+      {:error, reason} -> {:error, {:pre_dispatch, reason}}
+    end
+  end
+
   @doc "Queues provider deletion for an application-upload payload through the best-effort outbox path."
   def deliver_application_upload(data) when is_map(data) do
     case safe_enqueue(%CommunityAsset{
@@ -315,16 +357,19 @@ defmodule GroupherServer.CMS.Assets.Deletion do
   defp do_enqueue(%CommunityAsset{storage: "r2", storage_key: storage_key} = asset)
        when is_binary(storage_key) do
     with {:ok, endpoint} <- endpoint(),
-         {:ok, service_token} <-
-           GroupherServer.ServiceAuth.client_token(
-             "https://assets.groupher.com/internal",
-             ["assets:object:delete"]
-           ) do
+         {:ok, service_token} <- delete_token() do
       request(endpoint, service_token, asset)
     end
   end
 
   defp do_enqueue(_asset), do: {:error, ErrorCat.skipped()}
+
+  defp delete_token do
+    GroupherServer.ServiceAuth.client_token(
+      "https://assets.groupher.com/internal",
+      ["assets:object:delete"]
+    )
+  end
 
   defp request(endpoint, service_token, asset) do
     body = %{
