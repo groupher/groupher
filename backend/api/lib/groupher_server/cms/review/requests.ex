@@ -57,7 +57,7 @@ defmodule GroupherServer.CMS.Review.Requests do
   end
 
   defp register_effect(request, opts) do
-    Effects.enqueue_artiment_review(request, Map.get(opts, :defer_wakeup, false))
+    CMS.Review.Source.register(request, Map.get(opts, :defer_wakeup, false))
   end
 
   @doc "Inserts a newly created Post Comment's frozen system and community requests in one statement."
