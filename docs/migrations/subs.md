@@ -57,7 +57,7 @@ Scenarios 见[S1.2 前置约定与 S2 首次联验](business-scenarios.md#订阅
 - [S2.1 隔离命令](../feature/subs/README.md#s21-隔离命令)已覆盖公开 Post 站内本人选择、暂停恢复、取消重订、回执与模块开关。正式切换前继续核对实例、批量授权读取、人数投影和历史关系处置。发布接线与匹配交接另验。
 - S2.1 实施本人订阅关系、原子选项、修订、生效区间、暂停、恢复、取消和批量读取。命令复用 Gate、Receipt 与当前命令协议。验证暂停恢复更换区间但保留社区选项身份，暂停前未发项、暂停期间内容和恢复后迟到的旧任务均不发送，同次发布重放不重复，恢复后的独立发布重新判断。移除再勾选更换条件，取消再订重建关系。切换前排演 DDL、关系与统计核对。
 - S2.2 发布 subscription_changed，CMS 和 Accounts 独立维护计数、预览和资料。Messaging 可靠接收影响未结项的设置变更，先验站内终止，S5 复验重排。Analytics 需求由 Analysis 按已登记事实处理。监听已选社区动态，首次 Match 与轻量 Event 同事务，经第二次 EventHub 批量交给 Messaging，核对每项身份及重复消费。每个来源通过 S5 前仅开放站内。
-- [S2.2 首批隔离验收](evidence/subs-matches.md)覆盖公开 Post 的 Match 存储和首次交接登记。真正的 P1 来源、原绑定及读权限批量复核、候选扫描和 Messaging 消费仍待接入。
+- [S2.2 首批隔离验收](evidence/subs-matches.md)覆盖公开 Post 的 Match 存储和首次交接登记；[CMS 联合验收](evidence/cms-post-publication-joint.md)覆盖原 P1、原范围公开复核和可恢复的站内候选扫描。Messaging 消费仍待接入。
 - S2.3 交付社区选择框和本人订阅管理，更新 GraphQL、生成类型、个人缓存和订阅者分页。登录与退出后重新读取验证。
 - S2.4 用私有社区 M1 被移出、M2 重入、旧任务迟到验证 M1 不复活。临时不可见时禁止披露，恢复后按当前权限读取已交付历史。暂停 Subs、排空 EventHub，核对独立扫描积压及最老年龄，恢复后无需新流量即可排空。
 

@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Articles.Commands.PublishArticle do
   alias Accounts.Model.User
   alias CMS.Articles.Commands.PublishArticleConfirmation, as: Confirmation
   alias CMS.Articles.WorkingCopy.Access, as: WorkingCopyAccess
-  alias CMS.Articles.{Publication, WorkingCopy.History}
+  alias CMS.Articles.{PostPublicationJoint, Publication, WorkingCopy.History}
   alias CMS.Model.{Article, ArticlePublic, ArticleSnapshot, Community}
 
   @pipeline operation: :article_publish_article,
@@ -31,10 +31,15 @@ defmodule GroupherServer.CMS.Articles.Commands.PublishArticle do
                      history_context
                    ) do
     gate(fn _article ->
-      WorkingCopyAccess.check_in_transaction(actor, :publish, article, community)
+      with {:ok, preparation} <-
+             PostPublicationJoint.prepare(article.thread, [article.id], community.id),
+           {:ok, canonical_article} <-
+             WorkingCopyAccess.check_in_transaction(actor, :publish, article, community) do
+        {:ok, {canonical_article, preparation}}
+      end
     end)
 
-    change(fn canonical_article, operation_ref ->
+    change(fn {canonical_article, preparation}, operation_ref ->
       history_context = Map.put(history_context, :causation_command_id, command_id)
 
       with {:ok, :pass} <- WorkingCopyAccess.generic_snapshot_mutation(canonical_article) do
@@ -54,16 +59,17 @@ defmodule GroupherServer.CMS.Articles.Commands.PublishArticle do
             event_attrs =
               History.event_attrs(actor, operation_ref, community.id, history_context, 0)
 
-            case History.record_publish_in_transaction(
-                   canonical_article,
-                   expected_public_snapshot_id,
-                   result.snapshot.id,
-                   actor,
-                   operation_ref,
-                   event_attrs
-                 ) do
-              {:ok, _event} -> {:ok, result}
-              {:error, _reason} = error -> error
+            with {:ok, _event} <-
+                   History.record_publish_in_transaction(
+                     canonical_article,
+                     expected_public_snapshot_id,
+                     result.snapshot.id,
+                     actor,
+                     operation_ref,
+                     event_attrs
+                   ),
+                 {:ok, _source} <- PostPublicationJoint.finish(preparation, result, operation_ref) do
+              {:ok, result}
             end
 
           {:error, _reason} = error ->
