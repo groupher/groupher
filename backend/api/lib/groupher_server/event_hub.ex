@@ -17,11 +17,18 @@ defmodule GroupherServer.EventHub do
   @doc "独立核对应用模块和静态清单。"
   defdelegate check_declarations!(), to: GroupherServer.EventHub.Registry
 
+  @doc "装配独立的隔离路由，不改变默认装配。"
+  defdelegate assemble_isolated!(modules, execution, unused, identity),
+    to: GroupherServer.EventHub.Registry
+
   @doc "按实例、构建和路由读取声明。"
   defdelegate describe(registry, filters), to: GroupherServer.EventHub.Registry
 
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
+
+  @doc "供受信消费端读取并校验指定类型与版本的原事件。"
+  defdelegate source_event(registry, id, type, version), to: GroupherServer.EventHub.Persist
 
   @doc "由事务所有者提交事实与事件，按实际新增记录发送发布信号。"
   defdelegate transact(callback), to: GroupherServer.EventHub.Publication

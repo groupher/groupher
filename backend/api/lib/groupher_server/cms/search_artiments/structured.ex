@@ -6,7 +6,8 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   """
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo, Search}
+  alias GroupherServer.{Accounts, CMS, Repo, Search}
+  alias Accounts.Model.User
   alias CMS.Articles.Pagination
   alias CMS.Communities.Enable
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
@@ -19,6 +20,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     ArticlePublic,
     ArticleStats,
     ArticleBindingTag,
+    BindingInstance,
     Community,
     CommunityTag,
     Comment
@@ -91,8 +93,73 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
 
   def run(_, _, _), do: {:error, :capability_unavailable}
 
-  defp source(:article, thread, refs, filter) do
-    visible = Pagination.public_binding_ids(thread)
+  @doc "在候选范围内批量重取当前公开选版；旧选版不返回任何内容。"
+  def confirm_search_articles(
+        query,
+        %Search.Ctx{purpose: :global_search, actor: actor} = ctx,
+        candidates
+      )
+      when (is_integer(actor) or is_nil(actor)) and is_list(candidates) and
+             length(candidates) <= 128 do
+    query.scopes
+    |> Enum.filter(&(&1.selectors.type == :article and &1.community in ctx.communities))
+    |> Enum.group_by(& &1.selectors.thread, & &1.community)
+    |> Enum.reduce_while({:ok, []}, fn {thread, refs}, {:ok, acc} ->
+      case confirm_articles(thread, refs, query.filter, ctx, candidates) do
+        {:ok, hits} -> {:cont, {:ok, hits ++ acc}}
+        error -> {:halt, error}
+      end
+    end)
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :source_unavailable}
+  end
+
+  def confirm_search_articles(_, _, _), do: {:error, :capability_unavailable}
+
+  defp confirm_articles(thread, refs, filter, ctx, candidates) do
+    revisions =
+      for %{key: {:article, ^thread, id, scope}, revision: snapshot} <- candidates,
+          into: %{},
+          do: {{id, scope}, snapshot}
+
+    if map_size(revisions) == 0 do
+      {:ok, []}
+    else
+      matches =
+        Enum.reduce(revisions, dynamic(false), fn {{id, scope}, snapshot}, acc ->
+          dynamic(
+            [article: a, instance: i, head: p],
+            ^acc or (a.id == ^id and i.id == ^scope and p.snapshot_id == ^snapshot)
+          )
+        end)
+
+      with {:ok, query, spec} <- article_source(thread, refs, filter, matches, reader(ctx.actor)),
+           {:ok, query} <- Search.filter_authorized(query, filter, spec.fields, ctx) do
+        rows =
+          Repo.all(
+            from([instance: i, dashboard: d] in query,
+              select_merge: %{scope_ref: i.id, enable: d.enable}
+            )
+          )
+
+        hits =
+          for row <- rows,
+              match?({:ok, _}, Enable.thread?(%{dashboard: %{enable: row.enable}}, thread)) do
+            row
+            |> Map.delete(:enable)
+            |> Map.put(:key, {:article, thread, row.id, row.scope_ref})
+          end
+
+        {:ok, hits}
+      end
+    end
+  end
+
+  defp reader(id) when is_integer(id), do: %User{id: id}
+  defp reader(nil), do: nil
+
+  defp article_source(thread, refs, filter, matches, actor) do
+    visible = Pagination.public_binding_ids(thread, actor)
 
     base =
       from(a in Article,
@@ -101,6 +168,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
         as: :article_binding,
         on: b.article_id == a.id,
         join: c in Community,
+        as: :community,
         on: c.id == b.community_id,
         join: p in ArticlePublic,
         as: :head,
@@ -120,6 +188,22 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
         }
       )
 
+    base =
+      if matches do
+        from([article_binding: b, article: a, community: c] in base,
+          join: i in BindingInstance,
+          as: :instance,
+          on:
+            i.physical_binding_id == b.id and i.article_id == a.id and
+              i.community_id == b.community_id and is_nil(i.closed_at),
+          left_join: d in assoc(c, :dashboard),
+          as: :dashboard,
+          where: ^matches
+        )
+      else
+        base
+      end
+
     fields =
       field_sources(:article, :article_binding, :lifecycle)
       |> Map.put(:title, source_field(:title, {:field, :head, :title}))
@@ -130,6 +214,8 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
        Map.merge(@specification, %{schema: Article, binding: :article_binding, fields: fields})}
     end
   end
+
+  defp source(:article, thread, refs, filter), do: article_source(thread, refs, filter, nil, nil)
 
   defp source(:comment, thread, refs, _) do
     query = CMS.Gate.scope(Comment, nil, :list, CommentContext.all_public())

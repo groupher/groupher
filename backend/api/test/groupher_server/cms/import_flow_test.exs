@@ -59,9 +59,8 @@ defmodule GroupherServer.CMS.ImportFlowTest do
 
     assert {:ok, imported} = Import.apply(community, job.job_ref)
 
-    refute Repo.get_by(CMS.Model.Mentions.Endpoint,
-             type: :doc,
-             article_id: imported.first_imported_doc_id
+    refute Repo.get_by(CMS.Model.Mentions.Relation,
+             source_article_id: imported.first_imported_doc_id
            )
 
     command_id = Ecto.UUID.generate()
@@ -79,29 +78,21 @@ defmodule GroupherServer.CMS.ImportFlowTest do
 
     assert {:ok, _} = ReleaseQueue.execute(community, queued.queue_revision, actor, command_id)
 
-    endpoint =
-      Repo.get_by!(CMS.Model.Mentions.Endpoint,
-        type: :doc,
-        article_id: imported.first_imported_doc_id
-      )
-
     assert [edge] =
              Repo.all(
-               from(edge in CMS.Model.Mentions.Edge,
-                 where: edge.source_endpoint_id == ^endpoint.id
+               from(e in CMS.Model.Mentions.Relation,
+                 where: e.source_article_id == ^imported.first_imported_doc_id
                )
              )
 
-    assert Repo.get!(CMS.Model.Mentions.Endpoint, edge.target_endpoint_id).article_id ==
-             target.id
-
+    assert edge.target_article_id == target.id
     event_count = Repo.aggregate(CMS.Outbox.Event, :count)
 
     assert {:ok, _} = ReleaseQueue.execute(community, queued.queue_revision, actor, command_id)
 
     assert Repo.aggregate(CMS.Outbox.Event, :count) == event_count
 
-    assert Repo.get!(CMS.Model.Mentions.Edge, edge.id).edge_key == edge.edge_key
+    assert Repo.get!(CMS.Model.Mentions.Relation, edge.id) == edge
 
     assert Repo.aggregate(GroupherServer.Messaging.Model.Mention, :count) == 0
   end

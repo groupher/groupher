@@ -17,6 +17,7 @@ Article 读取以资源身份、请求社区和版本为边界。编辑改动进
 - [`article-community.md`](./article-community.md)：Article 与 Community 的平级关系、Community-local 数据和当前实现偏差。
 - [`mentions-graph-sync-contract.md`](./mentions-graph-sync-contract.md)：简化后当前关系的工作区实现合同；尚未发布生产。
 - [连续绑定实例验收](../../migrations/evidence/cms-binding-instances.md)记录 MG1 与 S1.2 所需的逻辑范围、创建到清理的事务接线、回迁和重放验证。
+- [Post 首发证据与批量复核](../../migrations/evidence/cms-post-publication.md)定义隔离调用的 P1 合同和 Match 消费边界。
 - [CMS.Mentions 事务与查询](mentions-workflow.md)说明 MG1 独立接口、调用条件和验收。正文命令仍使用现役图，切换须与连续实例接线同步。
 - [`../../migrations/article-binding-naming-and-storage.md`](../../migrations/article-binding-naming-and-storage.md)：Article Binding 运行时命名、FrontDesk 路径边界和物理表重命名计划。
 

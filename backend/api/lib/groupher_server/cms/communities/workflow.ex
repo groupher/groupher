@@ -8,7 +8,6 @@ defmodule GroupherServer.CMS.Communities.Workflow do
   alias GroupherServer.CMS
 
   alias CMS.Communities.Persist
-  alias CMS.ArtimentMentions.MentionsGraph.Revision
   alias CMS.Dashboard.Effects
   alias CMS.Model.Community
 
@@ -28,7 +27,6 @@ defmodule GroupherServer.CMS.Communities.Workflow do
     with {:ok, canonical} <-
            CMS.Gate.check_community_workflow_in_transaction(:operations, :update, community),
          {:ok, updated} <- Persist.update_fields(canonical, %{contributes_digest: digest}),
-         {:ok, :pass} <- Revision.bump(),
          {:ok, _event} <- Effects.enqueue_presentation_changed(updated, operation_ref) do
       {:ok, updated}
     end

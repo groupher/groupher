@@ -61,11 +61,6 @@ defmodule GroupherServer.CMS.Comments do
     InteractionResponse.one(comment, viewer)
   end
 
-  @doc "Reads one Comment reached through a stored Mention, without reading its parent body."
-  def mentioned_comment(community, locator, viewer \\ nil) do
-    FrontDesk.mentioned_comment(community, locator, viewer)
-  end
-
   @doc "Returns one bounded Article-scoped Comment reconciliation batch."
   @spec reconcile_comments(atom(), struct(), [integer() | String.t()], User.t() | nil) ::
           T.domain_res([Comment.t()])

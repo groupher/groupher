@@ -424,9 +424,6 @@ type RootQueryType {
   "Reads only the Comment number, body and body revision for editing"
   commentBody(comment: CommentPathInput!): CommentEditorContent
 
-  "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-  mentionedComment(community: String!, locator: MentionsGraphLocatorInput!): MentionedCommentContent
-
   "Comment Lite page using the shared offset/cursor pagination contract"
   commentPage(article: ArticlePathInput!, mode: CommentsMode = REPLIES, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
 
@@ -437,10 +434,10 @@ type RootQueryType {
   commentReplyPage(comment: CommentPathInput!, filter: CommentPageFilter, pagi: PagiInput): CommentReplyPage!
 
   "mentions created by an artiment"
-  mentions(community: String!, source: MentionsGraphLocatorInput!, pagi: PagiInput): ArtimentMentionPage
+  mentions(community: String!, source: MentionsGraphLocatorInput!, after: String, first: Int = 20): ArtimentMentionPage!
 
   "artiments mentioning an internal target"
-  mentionedBy(community: String!, target: MentionTargetInput!, pagi: PagiInput): ArtimentMentionPage
+  mentionedBy(community: String!, target: MentionTargetInput!, after: String, first: Int = 20): ArtimentMentionPage!
 
   "Pages mention relationships around a focused resource in a community."
   mentionsGraph(community: String!, focus: MentionsGraphLocatorInput!, after: String, first: Int = 20): MentionsGraphPage!
@@ -448,11 +445,8 @@ type RootQueryType {
   "Reads Artiment title, URL and body status by stable resource identity"
   artimentStatus(community: String!, locator: ArtimentStatusInput!): ArtimentStatus
 
-  "Reads the revision of the mention graph around a focused resource."
-  mentionsGraphRevision(community: String!, focus: MentionsGraphLocatorInput!): ID!
-
   "Pages article comments associated with a focused mention graph resource."
-  mentionsGraphArticleComments(community: String!, focus: MentionsGraphLocatorInput!, after: ID, first: Int = 20): MentionsGraphArticleCommentsPage!
+  mentionsGraphArticleComments(community: String!, focus: MentionsGraphLocatorInput!, after: String, first: Int = 20): MentionsGraphArticleCommentsPage!
 
   "search communities by title"
   searchCommunities(title: String!, category: String): [Community!]!
@@ -5370,10 +5364,7 @@ input MentionsGraphLocatorInput {
   type: ArtimentType!
 
   "Community-local number of the article."
-  articleInnerId: ID
-
-  "Stable article ID, independent of the route."
-  articleId: ID
+  articleInnerId: ID!
 
   "Number of the comment within its article."
   commentInnerId: ID
@@ -5384,10 +5375,7 @@ type MentionsGraphLocator {
   type: ArtimentType!
 
   "Community-local number of the article."
-  articleInnerId: ID
-
-  "Stable article ID, independent of the route."
-  articleId: ID
+  articleInnerId: ID!
 
   "Number of the comment within its article."
   commentInnerId: ID
@@ -5445,9 +5433,6 @@ type MentionsGraphEdge {
 }
 
 type MentionsGraphPage {
-  "Revision of the returned mention graph."
-  revision: ID!
-
   "Content nodes in this graph page."
   nodes: [MentionsGraphNode!]!
 
@@ -5462,9 +5447,6 @@ type MentionsGraphPage {
 }
 
 type MentionsGraphArticleCommentsPage {
-  "Revision of the mention graph for this page."
-  revision: ID!
-
   "Locators of comments associated with the focused article."
   comments: [MentionsGraphLocator!]!
 
@@ -5472,7 +5454,7 @@ type MentionsGraphArticleCommentsPage {
   hasNextPage: Boolean!
 
   "Cursor for retrieving the next page of comments."
-  endCursor: ID
+  endCursor: String
 }
 
 type CommunityNameCheck {
@@ -10022,19 +10004,10 @@ type CommentEditorBody {
   json: String!
 }
 
-type MentionedCommentBody {
-  html: String!
-}
-
 type CommentEditorContent {
   innerId: ID
   body: CommentEditorBody!
   bodyVersion: Int!
-}
-
-type MentionedCommentContent {
-  innerId: ID
-  body: MentionedCommentBody!
 }
 
 type Comment {
@@ -10471,14 +10444,14 @@ type CommentPage {
 }
 
 type ArtimentMentionPage {
-  "Revision of the returned mention list."
-  revision: ID!
-
   "Stored mention relationships on this page."
   entries: [ArtimentMention!]!
 
-  "Pagination boundaries for the current result set."
-  pageInfo: PageInfo!
+  "Whether more visible relations are available."
+  hasNextPage: Boolean!
+
+  "Cursor for continuing the current relation query."
+  endCursor: String
 }
 
 type CommunityAssetPage {

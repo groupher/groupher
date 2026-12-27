@@ -1,0 +1,95 @@
+# MSG5.a：供应商故障与未知受理合同
+
+> MEH-10 隔离实现。覆盖 MSG5.2 故障分类、MSG5.1 / MSG5.3 重排与冻结、MSG5.4 / MSG5.7 逐项复核与披露、MSG5.5 冻结与恢复，以及 MSG5.6 日历与复扫反例；MSG5.a 整体验收仍未完成。
+
+见 [DeliveryMan 目标合同](inbox-and-delivery.md)、[MSG5](../../../migrations/messaging.md#msg5-deliveryman-与渠道) 和 [REL-04/05](../../../migrations/business-scenarios.md#联合故障与恢复反例)。
+
+## 隔离实现
+
+[DeliveryAttempt](../../../../backend/api/lib/groupher_server/messaging/delivery_attempt.ex) 从冻结后的 `unknown` 开始，只允许在串行化边界领取一次首次调用。调用方须核对全包归属、原执行者、原请求、当前渠道和连续资格，并证明首次执行窗口仍有效。领取必须先提交。429 保留脱敏的 Retry-After 秒数；永久拒绝、凭据过期、断连与未分类故障分别记录。以上结果及查无记录均不解除冻结。仅按原尝试唯一关联的受理证据可确认整包；确证从未受理且原键永久封闭才释放。已确认状态不因迟到失败重开。
+
+当前没有可信的供应商幂等、有效期及在途请求覆盖证明，原键重试一律关闭。429 不触发自动重试，Retry-After 也不构成发送授权。受理结果不代表送达。未分类故障不保存原始错误；生产适配器还须规范化供应商引用，并限制其长度和内容。
+
+首次调用的证明须匹配渠道、供应商账户、请求键和代次。首批只接受 Email，整包项目须为不重复的正整数 ID，所有引用须为非空不透明标识。回档或本地确认丢失后，即使记录没有首次领取标记，仍可应用独立核实且与原尝试匹配的受理或封键证明。无记录不授权接管或释放，未经规范化的回执不确认。确认后只保存受理状态；原始回执不进入尝试状态，后续查询仍按原尝试身份关联。
+
+[测试](../../../../backend/api/test/groupher_server/messaging/delivery_attempt_test.exs) 将应用尝试与供应商账本放在独立 Agent 中，单独计数调用及受理。供应商不替应用去重。测试覆盖受理后断连、本地确认丢失、并发首次领取、人工竞争、独立请求继续、跨身份拒绝、封键释放与迟到失败。串行化和资格证据是测试边界，尚未证明真实持久化及授权并发。
+
+从仓库根目录运行，无需启动应用、访问数据库或调用网络：
+
+```sh
+elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
+  -e 'ExUnit.start()' \
+  -r backend/api/test/groupher_server/messaging/delivery_attempt_test.exs
+```
+
+## 排期与组包
+
+[DeliverySchedule](../../../../backend/api/lib/groupher_server/messaging/delivery_schedule.ex) 以已分配的稳定 Delivery ID 为键。调用方传入已核验的有效依据、单调递增的修订、当前地址版本和 UTC 到期秒数。即时优先于每日，每日优先于每周；同一项目重排只更新原记录并作废旧领取。空依据取消排期。全局关闭不改动已有排期，但阻止领取、冻结及首次调用。
+
+领取归逐项目所有。冻结提交时重新核对整组当前修订、领取者、目标、披露类型和到期窗口；即时只能单项。提交结果一次性写入原归属与不可变 `DeliveryAttempt`。任一项目失权、缺证或地址版本变化时，冻结请求不能首次调用，也不能修改、拆包或换键。未知结果始终留在原尝试，独立项目可继续。此切片允许对账，但尚不实现释放后的重排。
+
+[排期测试](../../../../backend/api/test/groupher_server/messaging/delivery_schedule_test.exs) 在隔离状态中交错执行旧领取、迟到依据、关闭渠道、冻结、换址和未知结果。从仓库根目录运行：
+
+```sh
+elixir -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_message.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_window.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
+  -e 'ExUnit.start()' \
+  -r backend/api/test/groupher_server/messaging/delivery_schedule_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs \
+  -r backend/api/test/groupher_server/messaging/delivery_freeze_race_test.exs
+```
+
+## 冻结前复核与披露
+
+`DeliverySchedule.freeze_checked/5` 从当前领取逐项核对修订及理由。已核实的理由按提及、直接互动、订阅顺序只选一个；缺证或过期理由不参与文案。没有合法理由时，明确失效项退出排期，未决项留待补扫取得新证据；两者均不进入冻结包。没有有效项目时只提交分流结果，不创建 Attempt，也不占用外部请求键。
+
+[DeliveryMessage](../../../../backend/api/lib/groupher_server/messaging/delivery_message.ex) 将模板化文案与原请求键一同冻结；项目和理由归属留在本地。私有包的外发表示只有固定主题、通用正文、固定重新授权入口及不透明请求键，标题、预览、身份、原链接和供应商附加参数均不进入表示。路由留在独立的地址复核边界，未加入真实地址。键由调用方独立生成，隔离实现只校验 128 位十六进制表示，不能证明其熵或来源。`/inbox` 是夹具路径，真实入口的重新授权尚未验收。
+
+[披露测试](../../../../backend/api/test/groupher_server/messaging/delivery_disclosure_test.exs) 覆盖同窗混合资格、未决项独立补扫、已结项目不重开、多理由回落、关闭重开后 A/B/C 与仅 C，以及私有敏感字段不出现在冻结表示。
+
+## 冻结与恢复竞争
+
+`freeze_checked/5` 将逐项连续性修订与不可变尝试一同冻结。首次调用重新比较原尝试身份、执行者、候选请求引用、原整包归属、路由版本及连续性修订，并核验当前资格与调用窗口。连续性修订由权威调用方提供；退订、撤权或披露失效时必须推进，恢复后也不得回退。请求引用必须绑定实际不可变请求，不能在校验时拿冻结值替换执行者的候选值。全局关闭只限制当前调用。
+
+[竞争测试](../../../../backend/api/test/groupher_server/messaging/delivery_freeze_race_test.exs) 暂停执行者并改变权威证据，在同一串行边界执行重新核验与夹具调用；独立供应商账本用于模拟本地确认丢失。查无记录、超出首次执行窗口、人工核对或迟到的失败都不释放未知包。该夹具未证明真实网络在途请求的约束，也不提供原键重试；正式接入须核实数据库提交和实际调用之间的协调，不能缓存一次许可供恢复后使用。
+
+## 时区、静默与停机复扫
+
+[DeliveryWindow](../../../../backend/api/lib/groupher_server/messaging/delivery_window.ex) 以 UTC 秒接受业务发生与复扫时刻。按显式 IANA 时区、发送墙钟时间和 ISO 周起始日生成相邻半开 UTC 窗口，跳时取第一个有效时刻，回拨取第一次。已结窗口的终点用于定位下一可用窗口，迟到事实不重开已结窗口。时区或频率变化须重算同一 Delivery 并推进排期修订。不同窗口即使因停机或静默延到同一秒也不能组入同一个包。
+
+领取和首次调用前，以当前时刻和到期点中的较晚者复核静默与有效期。跨午夜静默结束时仅恢复仍有效的项目；已经冻结的尝试继续按原身份对账，不因复扫进入新窗口。[日历测试](../../../../backend/api/test/groupher_server/messaging/delivery_window_test.exs) 使用仓库现有 Bun/ICU 的 IANA 转换数据，通过夹具注入 `Calendar.TimeZoneDatabase`，无需宿主本地时钟或默认时区。用上面的排期测试命令追加 `-r backend/api/test/groupher_server/messaging/delivery_window_test.exs`；命令需能在 `PATH` 找到 `bun`。
+
+## 影响范围与共享 Doc
+
+[影响范围测试](../../../../backend/api/test/groupher_server/messaging/delivery_impact_test.exs) 各跑 10、50、100 项。重复、缺失和混入独立目标的项目不能冻结。冻结前撤权分别留下 9、49、99 项；冻结后单项撤权仍保留原 10、50、100 项，不拆发。模拟供应商只接收不透明键且不代为去重，用独立账本核对零调用、原包最多一次受理及独立项目继续。原包未知时，独立包的受理不会改变原归属，只有匹配原键的受理才结清原项目。
+
+共享 Doc 使用 [Attribution](../../../../backend/api/lib/groupher_server/messaging/attribution.ex) 的直接提及身份和邮件资格裁决生成候选，检查 X、Y、明确共享三种范围，覆盖到达顺序与重放。
+
+| 原触发范围 | 合法受理项目 | 每日汇总包 | 即时包 |
+| ---------- | -----------: | ---------: | -----: |
+| X          |            2 |          1 |      2 |
+| Y          |            2 |          1 |      2 |
+| 明确共享   |            3 |          1 |      3 |
+
+从仓库根目录跑完整隔离切片：
+
+```sh
+elixir -r backend/api/lib/groupher_server/messaging/attribution.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_attempt.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_message.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_window.ex \
+  -r backend/api/lib/groupher_server/messaging/delivery_schedule.ex \
+  -e 'ExUnit.start()' \
+  -r 'backend/api/test/groupher_server/messaging/delivery_*_test.exs'
+```
+
+后端 CI 测试分片在 `mix test` 前安装 `scenarios/.bun-version` 锁定的 Bun，时区夹具缺少 Bun 或转换失败会直接失败。
+
+## 正式接入缺口
+
+- 基准已具备站内持久化、防重、隔离事实和阅读路径，以及 Oban 依赖；现有 `notice_dedup` 只核对站内写入，不能作为外部受理证据。API 仅发现 Bamboo 测试配置，未发现可复用的正式邮件供应商接入。
+- 仍须逐来源联验稳定身份、站内切换和 MSG4.4b，再接入邮件目标、偏好、地址版本及权威连续资格。须实现 Delivery/Attempt/AttemptItem 的事务归属、可靠意图和补扫，核实提交后至实际调用以及暂停恢复的执行边界。
+- 须选定服务并核实账户范围、查询一致性、幂等窗口、最大在途时间、最终拒绝/封键能力和回调认证、事件去重与关联；然后验 Retry-After、预算、回调先到/重复/退信，以及自动与人工核对的生产串行化。证据不足的范围保持冻结。值守人员及升级路径尚未确定。
+- 真实事务、持久化归属、可靠重排和补扫仍待联验。API 尚未配置正式 IANA 时区数据库；须接入权威偏好、窗口封账及有效期证据。共享 Doc 仍须按真实来源联验。真实模板和地址路由、释放后重排、隐私清理及回档隔离尚待验收；生产放行另需回档域外的受理、未知请求和撤权/删除证据。未接入生产 Worker、路由、凭据或数据库。

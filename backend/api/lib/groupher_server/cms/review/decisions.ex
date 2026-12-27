@@ -13,7 +13,6 @@ defmodule GroupherServer.CMS.Review.Decisions do
   import Ecto.Query
 
   alias GroupherServer.{AlertWall, CMS, Repo}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Articles.WorkingCopy.History.Query, as: ArticleHistory
   alias CMS.Model.{ArticleCoAuthor, ArticlePublic, Author}
   alias CMS.Review.Const
@@ -43,8 +42,7 @@ defmodule GroupherServer.CMS.Review.Decisions do
          {:ok, :pass} <- ensure_ai_finished(requests, action),
          {:ok, :pass} <- update_restrictions(context, action, requests, actor, operation_ref),
          {:ok, :pass} <- update_wall(attrs, action, operation_ref),
-         {:ok, :pass} <- CMS.Review.Requests.supersede_scope_in_transaction(attrs, operation_ref),
-         {:ok, :pass} <- bump_graph(context) do
+         {:ok, :pass} <- CMS.Review.Requests.supersede_scope_in_transaction(attrs, operation_ref) do
       {:ok, :pass}
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
@@ -209,10 +207,6 @@ defmodule GroupherServer.CMS.Review.Decisions do
   end
 
   defp restriction_scope(context), do: context.scope_key
-
-  defp bump_graph(%{type: :comment}), do: Revision.bump()
-  defp bump_graph(%{target: %{id: _article_id}}), do: Revision.bump()
-  defp bump_graph(_), do: {:ok, :pass}
 
   defp wall_target(%{type: :article, article_id: id, community_id: community_id}) do
     %{owner: :cms, target_type: :article, target_id: id, community_id: community_id}

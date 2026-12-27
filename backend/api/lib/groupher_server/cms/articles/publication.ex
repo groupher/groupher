@@ -20,8 +20,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
     Public
   }
 
-  alias CMS.Artiment.PlateJSON
-  alias CMS.ArtimentMentions
+  alias CMS.Mentions
   alias CMS.Articles.WorkingCopy.Snapshotter
 
   alias CMS.Model.{
@@ -73,6 +72,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, previous_snapshot} <- previous_snapshot(public),
          {:ok, snapshot} <-
            materialize_source(locked_article, source_work, source_ref, user, causation_command_id),
+         snapshot = Repo.preload(snapshot, :body),
          first_publish? <- is_nil(lifecycle.first_published_at),
          {:ok, :pass} <- check_first_publish_rate_limit(user, first_publish?),
          {:ok, :pass} <- Publishable.validate(snapshot),
@@ -84,7 +84,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, _linked_tickets} <-
            revalidate_linked_tickets(locked_article, snapshot, operation_ref),
          {:ok, _mentions} <-
-           capture_mentions(locked_article, community, snapshot, selected, operation_ref),
+           Mentions.capture_article_in_transaction(selected, snapshot, binding, operation_ref),
          {:ok, _stats} <- maybe_initialize_stats(locked_article, first_publish?),
          {:ok, lifecycle} <- transition_lifecycle(lifecycle),
          {:ok, _review} <-
@@ -504,26 +504,5 @@ defmodule GroupherServer.CMS.Articles.Publication do
          _operation_ref
        ) do
     {:ok, :unchanged}
-  end
-
-  defp capture_mentions(article, community, snapshot, public, operation_ref) do
-    with {:ok, ast} <- PlateJSON.decode(CMS.Articles.Body.document(snapshot).json),
-         true <- match?(%DateTime{}, public.updated_at),
-         {:ok, captured} <-
-           ArtimentMentions.update(
-             %{type: article.thread, article_id: article.id},
-             %{
-               published_revision_identity: "article-snapshot:#{snapshot.id}",
-               ast: ast,
-               community_id: community.id,
-               mentioned_at: public.updated_at
-             },
-             operation_ref
-           ) do
-      {:ok, captured}
-    else
-      false -> {:error, :source_publication_time_missing}
-      {:error, _reason} = error -> error
-    end
   end
 end

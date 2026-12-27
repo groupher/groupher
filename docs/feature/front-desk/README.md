@@ -2,7 +2,7 @@
 
 > 状态：current
 
-F1 本地实施 · [FrontDesk.project/2 合同](roadmap/project.md) · [跨模块任务与验收](../../migrations/frontdesk-project-search.md)
+F1、F3、F4 已实施，F2 与 F5 待联合切换 · [FrontDesk.project/2 合同](roadmap/project.md) · [跨模块任务与验收](../../migrations/frontdesk-project-search.md)
 
 ### 已选版本的字段投影
 
@@ -10,7 +10,9 @@ F1 本地实施 · [FrontDesk.project/2 合同](roadmap/project.md) · [跨模�
 
 Article 详情沿用读取时选定的 Snapshot 和社区绑定。Lite 仅开放摘要字段，Doc 详情允许空 subtitle。Comment 的读取构造处标记正文选列，只有明确选取版本才能读取 version。裸局部 Struct 的默认 version 和 toc 不作为选列证据。评论定位要求已加载且匹配的父文章绑定。
 
-发布操作由正文所属领域持有选定正文及原始 JSON。Article 使用选定 Snapshot，Comment 使用本次 version 和 body_hash。后续接入方应在操作内共享一次投影结果，审核仍保留原始 JSON。跨事务重新选版。
+正文命令持有本次选版和原始 JSON。Press 从已授权详情读取公开格式和绑定标签。文章审核读取同一 Snapshot 的纯文本和图片关系，发布与绑定保留历史图片，Doc 发布与重审限定有效图片。WorkingCopy 在资源写入事务中保留结构候选的重复位置。
+
+F2 与 F5 的独立联验中，评论创建、回复和编辑一次投影 `version`、`body_hash`、`plain_text` 和 `written_references`。`CMS.Comments.Mentions.created/4` 和 `update/3` 返回 `%{selection: selection, review: review}`；命令使用 `review` 注册或冻结审核，并在同一事务内调用 `CMS.Mentions.capture_in_transaction(selection)` 再核验绑定与版本。审核保留原始 JSON 的 `original` 路径，异步审核以冻结的版本和哈希匹配正文。正式切换须与 05 的入口清理和通知切换协调，具体结果见[组合验收](../../migrations/frontdesk-project-search.md#f5-独立联验)。
 
 [投影实现](../../../backend/api/lib/groupher_server/cms/front_desk/project.ex) · [评论选列](../../../backend/api/lib/groupher_server/cms/front_desk/comment.ex) · [回归样例](../../../backend/api/test/groupher_server/cms/front_desk_project_test.exs)
 
@@ -67,10 +69,9 @@ GraphQL / application / cross-domain caller
 `article_lite` 仅接受 `:public`、`:admin`，字段与对应列表条目一致。
 有界批量读取保持下表合同，本轮单项 `view` 不扩展到批量输入。
 
-GraphQL 编辑框使用 `commentBody`，提及正文使用 `mentionedComment`；二者返回
-`CommentEditorContent`、`MentionedCommentContent`，分别只暴露编号、JSON 与版本，或编号与 HTML。提及读取保留 Mention 关系、请求社区和
-Comment Gate 校验；两者均不进入 `Comments.InteractionResponse`。
-评论深链接继续使用完整 `oneComment` 和 `CMS.comment_view`，保留互动组装。
+GraphQL 编辑框使用 `commentBody`，返回 `CommentEditorContent`，只暴露编号、JSON 与版本。
+包括提及图在内的评论深链接统一使用 `oneComment` 和 `CMS.comment_view`，按父资源路径校验
+请求社区及评论权限，并保留互动组装。
 草稿和历史版本仍分别使用 `article_working_copy`、`article_snapshot`。
 
 SQL 回归在 `cms/front_desk_test.exs`、`comments/comment_body_sql_test.exs` 和

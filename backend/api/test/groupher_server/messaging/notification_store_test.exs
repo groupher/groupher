@@ -4,7 +4,9 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Messaging}
+  alias GroupherServer.{Accounts, CMS, Messaging}
+  alias Accounts.Fans.Fact
+  alias Accounts.Model.UserFollower
   alias CMS.Articles.CoAuthors.Commands.CreateRequest
   alias CMS.Communities.Admins.Requests.Commands.{Create, Expire}
   alias CMS.Model.{Article, ArticleBinding, CommunityAdmin}
@@ -364,8 +366,8 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     fact = %{event | scope: {:binding, 1}, source: {:comment, 1, :reply, 9, evidence}}
     assert {:ok, [:created]} = NotificationStore.create_batch([fact])
     assert {:ok, [%{id: id}]} = NotificationStore.page(event.recipient_id, 10)
-    assert {:ok, token} = NotificationRead.reference(event.recipient_id, id)
-    assert {:ok, 1} = NotificationRead.confirm(event.recipient_id, token)
+    assert {:ok, token} = NotificationRead.reference(event.recipient_id, id, &access/1)
+    assert {:ok, 1} = NotificationRead.confirm(event.recipient_id, token, &access/1)
     revoke = %{fact | proof: :subscription_withdrawn}
     assert {:ok, :withdrawn} = NotificationStore.withdraw_subscription(revoke, "s1")
     assert {:ok, :unchanged} = NotificationStore.withdraw_subscription(revoke, "s1")
@@ -406,16 +408,19 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
 
       assert {:ok, [%{id: id, activity_at: time}]} = NotificationStore.page(owner, 10)
       assert DateTime.compare(time, c.occurred_at) == :eq
-      assert {:ok, ref} = NotificationRead.reference(owner, id)
-      assert {:error, :invalid_reference} = NotificationRead.confirm(event.actor_id, ref)
-      assert {:error, :invalid_reference} = NotificationRead.confirm(owner, "invalid")
+      assert {:ok, ref} = NotificationRead.reference(owner, id, &access/1)
+
+      assert {:error, :invalid_reference} =
+               NotificationRead.confirm(event.actor_id, ref, &access/1)
+
+      assert {:error, :invalid_reference} = NotificationRead.confirm(owner, "invalid", &access/1)
       operation = Ecto.UUID.generate()
 
       read = fn ->
         if mode == :single do
-          NotificationRead.confirm(owner, ref)
+          NotificationRead.confirm(owner, ref, &access/1)
         else
-          NotificationRead.all(owner, "notification", operation)
+          NotificationRead.all(owner, "notification", operation, &access/1)
         end
       end
 
@@ -425,7 +430,10 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
       assert {:ok, _} = read.()
 
       if mode == :all do
-        assert({:error, :operation_conflict} = NotificationRead.all(owner, "mention", operation))
+        assert(
+          {:error, :operation_conflict} =
+            NotificationRead.all(owner, "mention", operation, &access/1)
+        )
       end
 
       assert {:ok, :visible} = NotificationStore.visibility(%{b | proof: :visible})
@@ -450,7 +458,12 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     assert {:ok, []} = NotificationStore.page(event.recipient_id, 10)
 
     assert {:ok, 0} =
-             NotificationRead.all(event.recipient_id, "notification", Ecto.UUID.generate())
+             NotificationRead.all(
+               event.recipient_id,
+               "notification",
+               Ecto.UUID.generate(),
+               &access/1
+             )
 
     assert unread(event.recipient_id) == 0
     assert {:ok, :visible} = NotificationStore.visibility(%{event | proof: :visible})
@@ -478,14 +491,14 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
 
     assert {:ok, _} = NotificationStore.create_batch(Enum.take(facts, 98))
     assert {:ok, [%{id: id, actor_count: 2}]} = NotificationStore.page(owner, 10)
-    assert {:ok, older} = NotificationRead.reference(owner, id)
+    assert {:ok, older} = NotificationRead.reference(owner, id, &access/1)
     assert {:ok, _} = NotificationStore.create_batch(Enum.slice(facts, 98, 2))
-    assert {:ok, first} = NotificationRead.reference(owner, id)
+    assert {:ok, first} = NotificationRead.reference(owner, id, &access/1)
     assert {:ok, _} = NotificationStore.create_batch(Enum.drop(facts, 100))
     assert {:ok, [%{actor_count: 3}]} = NotificationStore.page(owner, 10)
-    assert {:ok, latest} = NotificationRead.reference(owner, id)
-    assert {:ok, 1} = NotificationRead.confirm(owner, first)
-    assert {:ok, 0} = NotificationRead.confirm(owner, older)
+    assert {:ok, latest} = NotificationRead.reference(owner, id, &access/1)
+    assert {:ok, 1} = NotificationRead.confirm(owner, first, &access/1)
+    assert {:ok, 0} = NotificationRead.confirm(owner, older, &access/1)
     assert {:ok, [%{actor_count: 1, unread: true}]} = NotificationStore.page(owner, 10)
 
     for idx <- [1, 103],
@@ -505,8 +518,8 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
              )
 
     assert unread(owner) == 1
-    assert {:ok, 1} = NotificationRead.confirm(owner, latest)
-    assert {:ok, 0} = NotificationRead.confirm(owner, first)
+    assert {:ok, 1} = NotificationRead.confirm(owner, latest, &access/1)
+    assert {:ok, 0} = NotificationRead.confirm(owner, first, &access/1)
     assert {:ok, [%{actor_count: 3, unread: false}]} = NotificationStore.page(owner, 10)
     assert unread(owner) == 0
     assert {:ok, [:created]} = NotificationStore.create_batch([%{event | source: {:follow, 106}}])
@@ -563,7 +576,7 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     assert {:ok, [%{id: id, shape: "single"}]} =
              NotificationStore.page(event.recipient_id, 10, "mention")
 
-    assert {:ok, reference} = NotificationRead.reference(event.recipient_id, id)
+    assert {:ok, reference} = NotificationRead.reference(event.recipient_id, id, &access/1)
 
     remove = %{
       fact
@@ -573,7 +586,7 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     assert {:ok, :notification} = NotificationStore.reconcile(remove)
     assert {:ok, [%{id: ^id, unread: true}]} = NotificationStore.page(event.recipient_id, 10)
     assert {:ok, []} = NotificationStore.page(event.recipient_id, 10, "mention")
-    assert {:ok, 1} = NotificationRead.confirm(event.recipient_id, reference)
+    assert {:ok, 1} = NotificationRead.confirm(event.recipient_id, reference, &access/1)
     assert {:ok, :notification} = NotificationStore.reconcile(fact)
     assert {:ok, [%{id: ^id, unread: false}]} = NotificationStore.page(event.recipient_id, 10)
     assert unread(event.recipient_id) == 0
@@ -595,7 +608,12 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     assert {:ok, [:created]} = NotificationStore.create_batch([fact])
 
     assert {:ok, 1} =
-             NotificationRead.all(event.recipient_id, "notification", Ecto.UUID.generate())
+             NotificationRead.all(
+               event.recipient_id,
+               "notification",
+               Ecto.UUID.generate(),
+               &access/1
+             )
 
     full = Map.put(evidence, {:mention, Ecto.UUID.generate()}, proof)
 
@@ -653,7 +671,7 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
         prefix: @prefix
       )
 
-    authorize = fn ids -> {:ok, MapSet.new(ids -- hidden)} end
+    authorize = fn ids -> {:ok, 1, MapSet.new(ids -- hidden)} end
 
     read = fn cursor ->
       NotificationScan.page(owner, "notification", 1, 2, 3, cursor, authorize)
@@ -667,7 +685,8 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     assert {:error, :unavailable} =
              NotificationScan.page(owner, "notification", 2, 2, 3, first, authorize)
 
-    assert {:ok, %{entries: [five, three], complete: false, continuation: next}} = read.(first)
+    assert {:ok, %{entries: [], complete: false, continuation: second}} = read.(first)
+    assert {:ok, %{entries: [five, three], complete: false, continuation: next}} = read.(second)
     assert {:ok, %{entries: [two, one], complete: true, continuation: nil}} = read.(next)
 
     assert Enum.map([five, three, two, one], &DateTime.diff(&1.activity_at, @time)) == [
@@ -678,8 +697,8 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
            ]
 
     assert {:ok, %{entries: [latest | _]}} =
-             NotificationScan.page(owner, "notification", 2, 2, 3, nil, fn ids ->
-               {:ok, MapSet.new(ids)}
+             NotificationScan.page(owner, "notification", 2, 2, 10, nil, fn ids ->
+               {:ok, 2, MapSet.new(ids)}
              end)
 
     assert latest.id == one.id
@@ -706,28 +725,74 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     assert {:ok, %{mention: 1, notification: 4}} = NotificationRead.summary(owner)
 
     assert {:ok, %{entries: [first, second], continuation: cursor}} =
-             NotificationRead.page(owner, "notification", 2, nil, 1)
+             NotificationRead.page(owner, "notification", 2, nil, 1, &access/1)
 
     assert first.shape == "group"
     refute Map.has_key?(first, :boundary)
     refute Map.has_key?(first, :notice_id)
-    assert {:error, :invalid_cursor} = NotificationRead.page(owner, "mention", 2, cursor, 1)
-    assert {:error, :invalid_cursor} = NotificationRead.page(other, "notification", 2, cursor, 1)
-    assert {:error, :invalid_cursor} = NotificationRead.page(owner, "notification", 2, cursor, 2)
+
+    assert {:error, :invalid_cursor} =
+             NotificationRead.page(owner, "mention", 2, cursor, 1, &access/1)
+
+    assert {:error, :invalid_cursor} =
+             NotificationRead.page(other, "notification", 2, cursor, 1, &access/1)
+
+    assert {:error, :invalid_cursor} =
+             NotificationRead.page(owner, "notification", 2, cursor, 2, &access/1)
 
     assert {:ok, %{entries: tail, continuation: nil}} =
-             NotificationRead.page(owner, "notification", 2, cursor, 1)
+             NotificationRead.page(owner, "notification", 2, cursor, 1, &access/1)
 
     assert length(Enum.uniq_by([first, second | tail], & &1.id)) == 4
     assert {:ok, [:created]} = NotificationStore.create_batch([%{group | source: {:follow, 43}}])
-    assert {:ok, 1} = NotificationRead.confirm(owner, first.read_ref)
-    assert {:ok, 1} = NotificationRead.confirm(owner, second.read_ref)
+    assert {:ok, 1} = NotificationRead.confirm(owner, first.read_ref, &access/1)
+    assert {:ok, 1} = NotificationRead.confirm(owner, second.read_ref, &access/1)
     assert {:ok, %{mention: 1, notification: 3}} = NotificationRead.summary(owner)
-    assert {:ok, 3} = NotificationRead.all(owner, "notification", Ecto.UUID.generate())
+    assert {:ok, 3} = NotificationRead.all(owner, "notification", Ecto.UUID.generate(), &access/1)
     assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(owner)
-    assert {:ok, %{entries: [entry]}} = NotificationRead.page(owner, "mention", 1, nil, 1)
-    assert {:ok, 1} = NotificationRead.confirm(owner, entry.read_ref)
+
+    assert {:ok, %{entries: [entry]}} =
+             NotificationRead.page(owner, "mention", 1, nil, 1, &access/1)
+
+    assert {:ok, 1} = NotificationRead.confirm(owner, entry.read_ref, &access/1)
     assert {:ok, %{mention: 0, notification: 0}} = NotificationRead.summary(owner)
+  end
+
+  test "E5 原生关注事实以 relation_ref 定位原关系，迟到取消不影响重建", %{event: event} do
+    actor = Repo.get!(Accounts.Model.User, event.actor_id)
+    recipient = Repo.get!(Accounts.Model.User, event.recipient_id)
+
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+    original = Repo.get_by!(UserFollower, follower_id: actor.id, user_id: recipient.id)
+    assert {:ok, created} = Fact.capture(:user_followed, original, Ecto.UUID.generate())
+    assert {:ok, _} = Accounts.unfollow_user(actor, recipient)
+    assert {:ok, removed} = Fact.capture(:user_unfollowed, original, Ecto.UUID.generate())
+    assert created.payload == removed.payload
+
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+    replacement = Repo.get_by!(UserFollower, follower_id: actor.id, user_id: recipient.id)
+    assert {:ok, newer} = Fact.capture(:user_followed, replacement, Ecto.UUID.generate())
+    refute created.payload.relation_ref == newer.payload.relation_ref
+
+    assert {:ok, _} =
+             Repo.transaction(fn ->
+               for {fact, proof, result} <- [
+                     {created, :confirmed, :created},
+                     {newer, :confirmed, :created},
+                     {removed, :withdrawn, :withdrawn},
+                     {created, :confirmed, :withdrawn},
+                     {newer, :confirmed, :replayed}
+                   ] do
+                 payload = fact.payload
+                 source = {:follow, payload.relation_ref}
+                 time = DateTime.from_unix!(payload.created)
+                 notice = %{event | source: source, occurred_at: time, proof: proof}
+                 assert {:ok, ^result} = Messaging.record_follow_fact_in_transaction(notice, payload)
+               end
+             end)
+
+    assert {:ok, [%{actor_count: 1}]} = NotificationStore.page(recipient.id, 10)
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(recipient.id)
   end
 
   test "E5 只接受原创建凭据，先撤后到与新关系隔离", %{event: event, other: other} do
@@ -883,6 +948,8 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
 
     assert unread(event.recipient_id) == 1
   end
+
+  defp access(ids), do: {:ok, 1, MapSet.new(ids)}
 
   defp unread(owner) do
     Repo.one!(

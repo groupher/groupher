@@ -126,18 +126,36 @@ defmodule GroupherServer.Test.Messaging.NotificationSnapshotTest do
     assert {:ok, :visible} = NotificationStore.visibility(Map.put(own, :proof, :visible))
     assert {:ok, %{"author" => ^original}} = NotificationSnapshot.publication(owner.id, intent.id)
     authorize = &NotificationSnapshot.authorized(owner.id, &1)
-    assert {:ok, %{notification: 1}} = NotificationRead.checked_summary(owner.id, 10, authorize)
+
+    verify = fn revision, ids ->
+      with {:ok, visible} <- authorize.(ids), do: {:ok, revision, visible}
+    end
+
+    assert {:ok, %{notification: 1}} =
+             NotificationRead.checked_summary(owner.id, 10, &verify.(1, &1))
 
     assert {:ok, %{entries: [_]}} =
-             NotificationScan.page(owner.id, "notification", 1, 10, 10, nil, authorize)
+             NotificationScan.page(owner.id, "notification", 1, 10, 10, nil, &verify.(1, &1))
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             NotificationRead.page(owner.id, "notification", 10, nil, 1, &verify.(1, &1))
 
     binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)
     Repo.delete!(binding)
     assert {:error, :unavailable} = NotificationSnapshot.publication(owner.id, intent.id)
-    assert {:ok, %{notification: 0}} = NotificationRead.checked_summary(owner.id, 10, authorize)
+    assert {:error, :unavailable} = NotificationRead.confirm(owner.id, ref, &verify.(1, &1))
+
+    assert {:error, :unavailable} =
+             NotificationRead.page(owner.id, "notification", 10, nil, 1, &verify.(1, &1))
+
+    assert {:error, :unavailable} =
+             NotificationRead.all(owner.id, "notification", Ecto.UUID.generate(), &verify.(1, &1))
+
+    assert {:ok, %{notification: 0}} =
+             NotificationRead.checked_summary(owner.id, 10, &verify.(2, &1))
 
     assert {:ok, %{entries: [], complete: true}} =
-             NotificationScan.page(owner.id, "notification", 2, 10, 10, nil, authorize)
+             NotificationScan.page(owner.id, "notification", 2, 10, 10, nil, &verify.(2, &1))
 
     assert {:ok, 1} = NotificationSnapshot.redact_author(owner.id)
     assert {:error, :redacted} = NotificationSnapshot.persist_publication(intent, source)

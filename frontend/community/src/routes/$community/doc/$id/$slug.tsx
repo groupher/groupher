@@ -1,4 +1,3 @@
-import RestrictedCommentFromHash from '@community/components/RestrictedCommentFromHash'
 import RestrictedResource from '@community/components/RestrictedResource'
 import { communityQueries, docTreeClientQuery } from '@community/query/queries'
 import { loadResourceWithStatus } from '@community/query/restrictedResource'
@@ -48,12 +47,7 @@ function DocArticle() {
   const { restricted } = Route.useLoaderData()
   const { community, id } = Route.useParams()
   if (restricted) {
-    return (
-      <>
-        <RestrictedResource node={restricted} />
-        <RestrictedCommentFromHash community={community} articleId={id} />
-      </>
-    )
+    return <RestrictedResource node={restricted} />
   }
   return (
     <ArticleQueryProvider community={community} innerId={id} thread={THREAD.DOC}>

@@ -3,7 +3,7 @@ defmodule GroupherServer.Search.StructuredTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo, Search, Performance, Test}
+  alias GroupherServer.{CMS, Pagi, Repo, Search, Performance, Test}
   alias CMS.Interactions.Model.{ReactionStats, StatsPublicationFence}
   alias CMS.Model.{Article, ArticleReviewBlock, Comment}
   alias CMS.Model.Interaction.RoaringBitmap
@@ -58,7 +58,9 @@ defmodule GroupherServer.Search.StructuredTest do
     assert {:ok, %{total_count: 2, entries: [^second]}} =
              Search.run(input, ctx, %{offset: %{page: 2, size: 1}})
 
-    assert {:error, _} = Search.run(input, ctx, %{offset: %{config_revision: 0}})
+    assert {:error, Pagi.invalid_config_context()} ==
+             Search.run(input, ctx, %{offset: %{config_revision: 0}})
+
     assert {:ok, [%{hits: [^first]}]} = Search.suggest(input, %{ctx | suggest_limit: 1})
 
     assert {:ok, %{total_count: 0, entries: []}} =
@@ -73,8 +75,11 @@ defmodule GroupherServer.Search.StructuredTest do
     assert {:ok, %{entries: [^second], has_next_page: false}} =
              Search.run(input, list, %{cursor: %{after: cursor, config_revision: 12}})
 
-    assert {:error, _} = Search.run(input, list, %{cursor: %{after: cursor, config_revision: 11}})
-    assert {:error, _} = Search.run(input, list, %{cursor: %{after: cursor}})
+    assert {:error, Pagi.config_mismatch(%{mismatch: :revision})} ==
+             Search.run(input, list, %{cursor: %{after: cursor, config_revision: 11}})
+
+    assert {:error, Pagi.invalid_config_context()} ==
+             Search.run(input, list, %{cursor: %{after: cursor}})
 
     {:ok, tag} =
       CMS.Communities.create_tag(
@@ -93,6 +98,33 @@ defmodule GroupherServer.Search.StructuredTest do
     assert tagged.community_ref == community.ref
   end
 
+  test "发现后禁用 Docs，两个入口均拒绝且不查询内容", %{ctx: ctx} do
+    {community, doc, _, owner} = mock_article(:doc)
+    ctx = %{ctx | communities: [community.ref], actor: owner.id}
+    input = query("article", leaf("state", "published"), "doc")
+
+    assert {:ok, %{artiment: scopes}} = Search.capabilities(ctx)
+    assert Enum.any?(scopes, &(&1.selectors == %{type: :article, thread: :doc}))
+
+    assert {:ok, %{entries: [%{id: id}]}} = Search.run(input, ctx, nil)
+    assert id == doc.id
+    assert {:ok, [%{hits: [%{id: ^id}]}]} = Search.suggest(input, ctx)
+
+    assert {:ok, _} =
+             CMS.Dashboard.update(community, :enable, %{doc: false}, owner, Ecto.UUID.generate())
+
+    for {entry, execute} <- [
+          {"run", fn -> Search.run(input, ctx, nil) end},
+          {"suggest", fn -> Search.suggest(input, ctx) end}
+        ] do
+      assert {{:error, :capability_unavailable}, capture} =
+               SqlCapture.capture(community.ref, entry, execute)
+
+      assert [%{source: "communities", verb: "SELECT"}] = capture.queries
+      IO.inspect(SqlCapture.counts(capture.queries)["query-us"], label: "Docs 撤权 #{entry} SQL µs")
+    end
+  end
+
   test "移动合并后只返回当前绑定，旧社区查询为空", fixture do
     %{ctx: ctx, article: article, community: source, other: destination, author: author} = fixture
     input = query("article", leaf("state", "published"))
@@ -103,9 +135,11 @@ defmodule GroupherServer.Search.StructuredTest do
              CMS.move_article(source, destination, article.id, [], author, Ecto.UUID.generate())
 
     assert {:ok, %{entries: [^target], total_count: 1}} = Search.run(input, ctx, nil)
+    assert {:ok, [%{hits: [^target]}]} = Search.suggest(input, ctx)
 
-    assert {:ok, %{entries: [], total_count: 0}} =
-             Search.run(Map.put(input, "communities", [source.ref]), ctx, nil)
+    old_scope = Map.put(input, "communities", [source.ref])
+    assert {:ok, %{entries: [], total_count: 0}} = Search.run(old_scope, ctx, nil)
+    assert {:ok, [%{hits: []}]} = Search.suggest(old_scope, ctx)
   end
 
   test "评论按活动父绑定与近七天过滤，撤权后重新确认", fixture do
@@ -204,6 +238,51 @@ defmodule GroupherServer.Search.StructuredTest do
              Search.run(query("article", leaf("state", "published")), ctx, nil)
   end
 
+  test "票数门槛先于分页，游标与建议按授权后的顺序交付", %{ctx: ctx} do
+    fixtures =
+      for _ <- 1..4 do
+        {community, article, _, _} = mock_article(:post)
+        {community.ref, article}
+      end
+
+    ranked = Enum.sort_by(fixtures, fn {_, article} -> article.id end, :desc)
+
+    for {{_, article}, votes} <- Enum.zip(ranked, [11, 9, 30, 10]) do
+      put_votes(article, votes)
+    end
+
+    [{_, a}, {_, _b}, {_, c}, {_, d}] = ranked
+    {a_id, c_id, d_id} = {a.id, c.id, d.id}
+    ctx = %{ctx | communities: Enum.map(ranked, &elem(&1, 0)), suggest_limit: 2}
+    input = query("article", leaf("upvotes", 10, "gte"))
+
+    assert {{:ok, %{total_count: 3, entries: [%{id: ^a_id}, %{id: ^c_id}]}}, offset} =
+             SqlCapture.capture(a_id, "threshold offset", fn ->
+               Search.run(input, ctx, %{offset: %{page: 1, size: 2}})
+             end)
+
+    config = %{Config.default() | api: :cursor, default_size: 2, revision: 12}
+    list = %{ctx | entry: {:list, config}}
+
+    assert {{:ok,
+             %{entries: [%{id: ^a_id}, %{id: ^c_id}], has_next_page: true, end_cursor: cursor}},
+            first} =
+             SqlCapture.capture(a_id, "threshold cursor", fn -> Search.run(input, list, nil) end)
+
+    assert {{:ok, %{entries: [%{id: ^d_id}], has_next_page: false}}, next} =
+             SqlCapture.capture(a_id, "threshold next cursor", fn ->
+               Search.run(input, list, %{cursor: %{after: cursor, config_revision: 12}})
+             end)
+
+    assert {{:ok, [%{hits: [%{id: ^a_id}, %{id: ^c_id}]}]}, suggest} =
+             SqlCapture.capture(a_id, "threshold suggest", fn -> Search.suggest(input, ctx) end)
+
+    for sample <- [offset, first, next, suggest] do
+      counts = SqlCapture.counts(sample.queries)
+      IO.inspect({counts["sql-count"], counts["query-us"]}, label: sample.operation)
+    end
+  end
+
   defp put_votes(article, count) do
     ids = Enum.to_list(1..count)
     now = DateTime.utc_now(:second)
@@ -234,10 +313,10 @@ defmodule GroupherServer.Search.StructuredTest do
     })
   end
 
-  defp query(type, filter) do
+  defp query(type, filter, thread \\ "post") do
     branch = %{
       "resource" => "artiment",
-      "filter" => %{"and" => [leaf("type", type), leaf("thread", "post"), filter]}
+      "filter" => %{"and" => [leaf("type", type), leaf("thread", thread), filter]}
     }
 
     %{"version" => 1, "sources" => [branch]}
