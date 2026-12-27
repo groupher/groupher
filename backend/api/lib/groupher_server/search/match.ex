@@ -12,6 +12,31 @@ defmodule GroupherServer.Search.Match do
   @max_id 9_223_372_036_854_775_807
   @semantics "post-direct:1"
 
+  @doc "查阅 CMS 权威声明，未知资源和字段不推断为已下线。"
+  def field_status({:article, :post}, field) when is_binary(field) do
+    resolve_status(field, CMS.direct_match_statuses(), CMS.direct_match_fields())
+  end
+
+  def field_status(_, _), do: {:ok, :unknown}
+
+  @doc false
+  def resolve_status(field, statuses, fields) do
+    case Enum.find(statuses, fn {name, _} -> Atom.to_string(name) == field end) do
+      {name, :available} ->
+        if Map.has_key?(fields, name) do
+          {:ok, :available}
+        else
+          {:ok, :temporarily_unavailable}
+        end
+
+      {_, status} when status in [:temporarily_unavailable, :retired, :not_admitted] ->
+        {:ok, status}
+
+      _ ->
+        {:ok, :unknown}
+    end
+  end
+
   @doc "单项匹配复用批量执行路径。"
   def match(resource, query, %Ctx{} = ctx) do
     with {:ok, %{"single" => result}} <-
