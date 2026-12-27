@@ -14,7 +14,9 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
   @actions [:solution_accepted, :solution_replaced, :solution_revoked]
 
   @doc "命令无变化时没有 Activity，因此没有第二次发生。"
-  def capture(%{thread: :post} = post, comment, actor, community, operation) do
+  def capture(post, comment, actor, community, operation, mode \\ :explicit)
+
+  def capture(%{thread: :post} = post, comment, actor, community, operation, mode) do
     if Subs.resource_enabled?() do
       case Repo.one(
              from(log in PostLog,
@@ -24,16 +26,16 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
              )
            ) do
         nil -> {:ok, :unchanged}
-        %PostLog{} = log -> register(log, comment, actor, community)
+        %PostLog{} = log -> register(log, comment, actor, community, mode)
       end
     else
       {:ok, :outside}
     end
   end
 
-  def capture(_, _, _, _, _), do: {:ok, :outside}
+  def capture(_, _, _, _, _, _), do: {:ok, :outside}
 
-  defp register(log, comment, actor, community) do
+  defp register(log, comment, actor, community, mode) do
     with true <- log.action in @actions and log.community_id == community.id,
          true <- log.actor_ref == actor.login and log.target_type == "comment",
          true <- log.target_ref == to_string(comment.inner_id || comment.id),
@@ -44,7 +46,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
                where: is_nil(i.closed_at)
              )
            ),
-         %PostPublication{} <- Repo.get_by(PostPublication, scope_ref: instance.id),
+         {:ok, %PostPublication{}} <- publication(instance.id, mode),
          {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]) do
       case Map.fetch!(domains, instance.community_ref) do
         %{post_enabled_from_boundary: nil} ->
@@ -54,7 +56,16 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
           Subs.register_post_solution_in_transaction(log, instance, domain, actor.id, comment.id)
       end
     else
+      {:ok, :outside} = result -> result
       _ -> {:error, :resource_unverified}
+    end
+  end
+
+  defp publication(scope, mode) do
+    case Repo.get_by(PostPublication, scope_ref: scope) do
+      %PostPublication{} = publication -> {:ok, publication}
+      nil when mode == :deletion -> {:ok, :outside}
+      nil -> {:error, :resource_unverified}
     end
   end
 

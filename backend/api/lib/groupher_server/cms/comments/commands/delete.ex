@@ -67,7 +67,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
     change(fn {canonical, article}, operation_ref ->
       with {:ok, result} <- delete_new(canonical, article, actor, command_id, operation_ref),
            {:ok, _} <-
-             ResourceSolution.capture(article, canonical, actor, community, operation_ref) do
+             ResourceSolution.capture(
+               article,
+               canonical,
+               actor,
+               community,
+               operation_ref,
+               :deletion
+             ) do
         {:ok, result}
       end
     end)
