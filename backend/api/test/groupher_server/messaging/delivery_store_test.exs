@@ -247,6 +247,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
       %{
         channel_enabled: true,
         now: 10,
+        routes: Map.new(ids, &{&1, ctx.route}),
         proofs: %{
           valid => proof.(%{mention: :eligible}),
           invalid => proof.(%{mention: :invalid, interaction: :invalid, subscription: :invalid}),
@@ -315,6 +316,96 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
     assert {:ok, []} = run(fn -> Store.scan_due(ctx.recipient + 1, 30, 100) end)
     assert {:error, :invalid_scan} = run(fn -> Store.scan_due(ctx.recipient, 30, 101) end)
     assert {:error, :not_claimable} = run(fn -> Store.claim([first], "worker", 10, false) end)
+  end
+
+  test "冻结前地址变化拒绝旧领取，原项目重排后保留新地址版本", ctx do
+    notice = fact(ctx)
+    {:ok, id} = run(fn -> Store.plan(notice, "shared", 1, ctx.route, %{daily: 10}) end)
+    {:ok, claim} = run(fn -> Store.claim([id], "worker", 10, true) end)
+    changed = %{ctx | route: {ctx.recipient, 2, :private}}
+    assert {:error, :stale_claim} = run(fn -> freeze(changed, claim) end)
+
+    assert {:ok, ^id} =
+             run(fn -> Store.plan(notice, "shared", 2, changed.route, %{daily: 10}) end)
+
+    assert {:error, :stale_claim} = run(fn -> freeze(ctx, claim) end)
+    {:ok, new_claim} = run(fn -> Store.claim([id], "worker", 10, true) end)
+    assert {:ok, %{attempt: attempt}} = run(fn -> freeze(changed, new_claim) end)
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+    assert {:ok, true} = run(fn -> invoke(changed, attempt) end)
+    assert [message] = Agent.get(ctx.ledger, & &1)
+    assert message == attempt.message
+  end
+
+  test "冻结后地址或披露改变，整包只对账，原请求不能转发", ctx do
+    attempt = package(ctx, 2)
+    [first, second] = attempt.items
+
+    for route <- [{ctx.recipient, 2, :private}, {ctx.recipient, 1, :public}] do
+      proof = evidence(ctx, attempt)
+      changed = %{proof | routes: Map.put(proof.routes, first, route)}
+
+      assert {:error, :reconcile_only} =
+               run(fn ->
+                 Store.invoke(attempt.identity, fn -> changed end, fn _ -> flunk("unexpected") end)
+               end)
+    end
+
+    assert {:error, :frozen} =
+             run(fn ->
+               Store.plan(fact_id(second), "shared", 2, ctx.route, %{weekly: 20})
+             end)
+
+    assert {:ok, %{state: :unknown, started: false, items: [^first, ^second]}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  test "冻结后事实撤销，当前证据滞后也不能发，原键仍可确认", ctx do
+    attempt = package(ctx, 2)
+    [first | _] = attempt.items
+
+    assert {1, nil} =
+             run(fn ->
+               notice = fact_id(first)
+
+               Repo.update_all(
+                 from(n in "notice_facts", prefix: "messaging", where: n.id == ^notice),
+                 set: [withdrawn_at: DateTime.utc_now(:second), revision: 2]
+               )
+             end)
+
+    assert {:error, :reconcile_only} = run(fn -> invoke(ctx, attempt) end)
+
+    assert {:ok, %{state: :unknown, started: false}} =
+             run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert {:ok, %{state: :confirmed}} =
+             run(fn -> Store.observe({attempt.identity, {:accepted, "receipt"}}) end)
+
+    assert [] == Agent.get(ctx.ledger, & &1)
+  end
+
+  test "冻结后全局关闭只限制当前调用，重开仍须匹配连续授权", ctx do
+    attempt = package(ctx, 2)
+    proof = evidence(ctx, attempt)
+
+    for changed <- [
+          %{proof | channel_enabled: false},
+          %{proof | continuous_eligibility: false},
+          %{proof | first_call_valid: false}
+        ] do
+      assert {:error, :reconcile_only} =
+               run(fn ->
+                 Store.invoke(attempt.identity, fn -> changed end, fn _ -> flunk("unexpected") end)
+               end)
+    end
+
+    assert [] == Agent.get(ctx.ledger, & &1)
+    assert {:ok, true} = run(fn -> invoke(ctx, attempt) end)
+    assert [message] = Agent.get(ctx.ledger, & &1)
+    assert message == attempt.message
   end
 
   test "持久化字段未知时拒绝领取和对账，保留原冻结归属", ctx do
@@ -388,7 +479,12 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
       end)
 
     Store.freeze(claim, identity, "request", fn ->
-      %{channel_enabled: true, now: now, proofs: proofs}
+      %{
+        channel_enabled: true,
+        now: now,
+        proofs: proofs,
+        routes: Map.new(proofs, fn {id, _} -> {id, ctx.route} end)
+      }
     end)
   end
 

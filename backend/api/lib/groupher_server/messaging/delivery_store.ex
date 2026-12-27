@@ -151,7 +151,8 @@ defmodule GroupherServer.Messaging.DeliveryStore do
           prefix: "messaging",
           on: e.delivery_id == d.id,
           where:
-            n.recipient_id == ^recipient and d.state == "pending" and e.eligibility == "planned",
+            n.recipient_id == ^recipient and is_nil(n.withdrawn_at) and d.state == "pending" and
+              e.eligibility == "planned",
           where: is_nil(e.attempt_id) and e.due_at <= ^due_at,
           where: is_nil(e.owner) or e.updated_at <= ^cutoff,
           order_by: [e.due_at, d.id],
@@ -179,7 +180,9 @@ defmodule GroupherServer.Messaging.DeliveryStore do
           join: e in "email_deliveries",
           prefix: "messaging",
           on: e.delivery_id == d.id,
-          where: n.recipient_id == ^recipient and d.id > ^after_id and d.state == "cancelled",
+          where:
+            n.recipient_id == ^recipient and is_nil(n.withdrawn_at) and d.id > ^after_id and
+              d.state == "cancelled",
           where: e.eligibility == "deferred" and is_nil(e.attempt_id),
           order_by: d.id,
           limit: ^limit,
@@ -238,6 +241,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
       evidence = current.()
       validate_lease(schedule, claim, evidence)
+      unless current_routes?(schedule, evidence[:routes]), do: Repo.rollback(:stale_claim)
 
       {_, frozen} =
         result(DeliverySchedule.freeze_checked(schedule, claim, identity, request_ref, evidence))
@@ -347,8 +351,19 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     end
   end
 
+  defp current_routes?(schedule, routes) when is_map(routes) do
+    Enum.all?(schedule.items, fn {id, item} ->
+      is_nil(item.withdrawn_at) and item.route == routes[id]
+    end)
+  end
+
+  defp current_routes?(_, _), do: false
+
   defp verify_request(schedule, attempt, evidence) do
-    if evidence[:message] != attempt.message, do: Repo.rollback(:reconcile_only)
+    if evidence[:message] != attempt.message or not current_routes?(schedule, evidence[:routes]) do
+      Repo.rollback(:reconcile_only)
+    end
+
     result(DeliverySchedule.start(schedule, attempt.identity, evidence))
   end
 
@@ -460,19 +475,21 @@ defmodule GroupherServer.Messaging.DeliveryStore do
         on: a.id == e.attempt_id,
         where: d.id in ^ids,
         order_by: d.id,
-        lock: fragment("FOR UPDATE OF ?, ?", d, e),
+        lock: fragment("FOR UPDATE OF ?, ?, ?", d, e, n),
         select:
           {d.id, d.generation, n.recipient_id, e.address_revision, e.disclosure, e.slot, e.owner,
-           e.eligibility, a.account, a.request_key, a.generation, d.state, e.updated_at}
+           e.eligibility, a.account, a.request_key, a.generation, d.state, e.updated_at,
+           n.withdrawn_at}
       )
 
     items =
       Map.new(Repo.all(query, prefix: "messaging"), fn {id, revision, recipient, address,
                                                         disclosure, slot, owner, status, account,
-                                                        key, generation, state, updated_at} ->
+                                                        key, generation, state, updated_at,
+                                                        withdrawn_at} ->
         identity =
           case state do
-            "pending" ->
+            "pending" when is_nil(key) ->
               nil
 
             "cancelled" when is_nil(key) ->
@@ -492,6 +509,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
            slot: decode_slot(slot),
            owner: owner,
            claimed_at: DateTime.to_unix(updated_at),
+           withdrawn_at: withdrawn_at,
            eligibility: decode(@eligibilities, status),
            attempt: identity
          }}
