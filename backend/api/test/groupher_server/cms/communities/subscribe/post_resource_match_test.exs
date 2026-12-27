@@ -124,6 +124,37 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert {:error, :resource_unverified} =
              verify.(f.reader.id, [%{anchor | actor_id: f.author.id}])
 
+    lifecycle = Repo.get_by!(CMS.Model.CommentLifecycle, comment_id: comment.id)
+
+    assert {:ok, block} =
+             Repo.transact_result(fn ->
+               CMS.Comments.Lifecycle.apply_review_block(lifecycle, %{
+                 operation_ref: Ecto.UUID.generate(),
+                 scope_key: "platform",
+                 type: :manual_hold,
+                 source_ref: "resource-proof",
+                 source: :human,
+                 applied_at: DateTime.utc_now(:second)
+               })
+             end)
+
+    assert Repo.reload!(lifecycle).state == :visible
+    assert {:ok, held} = verify.(f.reader.id, [anchor])
+    assert %{access: :unavailable, eligibility: :eligible} = held[match.match_ref]
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               CMS.Comments.Lifecycle.end_review_blocks(
+                 lifecycle,
+                 "platform",
+                 [block.id],
+                 Ecto.UUID.generate(),
+                 "approved"
+               )
+             end)
+
+    assert {:ok, ^proofs} = verify.(f.reader.id, [anchor])
+
     revoke(f, f.reader, selected)
     assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
     assert {:ok, _} = EventHub.handoff(Subs.ResourceEvents.registry!(), event.id, %{})
@@ -583,6 +614,27 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     end
 
     assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+  end
+
+  test "缺少原 Post 首发凭据仍可删除已采纳评论且不派发解答", f do
+    {:ok, _} =
+      CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
+
+    {solution, _} = create(f, mock_comment("legacy solution"))
+    assert {:ok, _} = CMS.Comments.accept_solution(solution, f.author, Ecto.UUID.generate())
+    Repo.delete!(f.fact)
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.delete_comment(solution, f.actor, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    assert Repo.get_by!(PostLog, operation_ref: receipt.operation_ref, action: :solution_revoked)
+
+    refute Repo.get_by(Event,
+             type: "subs_post_solution_scan",
+             operation_ref: receipt.operation_ref
+           )
+
+    assert Repo.get_by!(CMS.Model.CommentLifecycle, comment_id: solution.id).state == :deleted
   end
 
   defp matches(root) do

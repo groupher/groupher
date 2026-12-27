@@ -9,7 +9,16 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
   alias GroupherServer.{CMS, EventHub, Repo}
   alias CMS.Articles.PostPublications
   alias CMS.Comments.NoticeFact
-  alias CMS.Model.{BindingInstance, Comment, CommentBody, CommentLifecycle, PostPublication}
+
+  alias CMS.Model.{
+    BindingInstance,
+    Comment,
+    CommentBody,
+    CommentLifecycle,
+    CommentReviewBlock,
+    PostPublication
+  }
+
   alias EventHub.Model.Event
 
   @doc "批量核对原扫描与开放事件。调用者仍以收件人 Gate 判定披露。"
@@ -30,6 +39,7 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
           join: publication in PostPublication,
           on: publication.scope_ref == scope.id,
           join: comment in Comment,
+          as: :resource_comment,
           on:
             comment.id in ^comment_ids and
               fragment("?->>'comment_id' = CAST(? AS text)", opened.payload, comment.id),
@@ -40,16 +50,26 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
           where:
             s.id in ^sources and s.type == "subs_post_resource_scan" and s.payload_version == 1 and
               s.suboperation_ref == "first",
-          select: {s, opened, scope, publication, comment, lifecycle.state, body}
+          select:
+            {s, opened, scope, publication, comment, lifecycle.state, body,
+             exists(
+               from(block in CommentReviewBlock,
+                 where:
+                   block.comment_id == parent_as(:resource_comment).id and
+                     is_nil(block.community_id) and
+                     is_nil(block.resolved_at),
+                 select: 1
+               )
+             )}
         )
       )
 
-    refs = Enum.map(rows, fn {_, _, _, publication, _, _, _} -> publication.occurrence_ref end)
+    refs = Enum.map(rows, fn {_, _, _, publication, _, _, _, _} -> publication.occurrence_ref end)
 
     registry = NoticeFact.registry!()
 
     with {:ok, states} <- PostPublications.verify(refs) do
-      by_source = Map.new(rows, fn {source, _, _, _, _, _, _} = row -> {source.id, row} end)
+      by_source = Map.new(rows, fn {source, _, _, _, _, _, _, _} = row -> {source.id, row} end)
       proofs(matches, by_source, states, registry)
     end
   end
@@ -63,14 +83,14 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
 
   defp proofs(matches, rows, states, registry) do
     Enum.reduce_while(matches, {:ok, %{}}, fn match, {:ok, acc} ->
-      with {source, opened, scope, publication, comment, lifecycle, body} <-
+      with {source, opened, scope, publication, comment, lifecycle, body, held} <-
              rows[match.source_event_id],
            true <- opened.payload_version == 1,
            {:ok, event} <- EventHub.verify_source(registry, opened),
            true <- original?(match, source, event, scope, publication, comment, body),
            %{status: state} when state in [:public, :terminated, :unavailable] <-
              states[publication.occurrence_ref],
-           {:ok, access} <- access(state, lifecycle) do
+           {:ok, access} <- access(state, lifecycle, held) do
         proof = %{access: access, actor_id: event.payload.actor_id, match: match}
         {:cont, {:ok, Map.put(acc, match.match_ref, proof)}}
       else
@@ -94,7 +114,8 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
       match.resource_occurrence == Integer.to_string(comment.id) and
       match.operation_ref == event.meta.operation_ref and
       source.operation_ref == match.operation_ref and
-      match.occurred_at == event.meta.occurred_at and source.occurred_at == match.occurred_at and
+      DateTime.compare(match.occurred_at, event.meta.occurred_at) == :eq and
+      DateTime.compare(source.occurred_at, match.occurred_at) == :eq and
       scan["target_ref"] == scope.article_id and scan["community_ref"] == scope.community_ref and
       scan["boundary"] == match.rule_boundary and scan["generation"] == match.post_generation and
       scan["enabled_from"] == match.post_enabled_from_boundary and original_body?(body, data)
@@ -107,9 +128,9 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
 
   defp original_body?(_, _), do: false
 
-  defp access(:terminated, _), do: {:ok, :terminated}
-  defp access(_, state) when state in [:deleted, :destroy], do: {:ok, :terminated}
-  defp access(:public, :visible), do: {:ok, :public}
-  defp access(_, nil), do: {:error, :resource_unverified}
-  defp access(_, _), do: {:ok, :unavailable}
+  defp access(:terminated, _, _), do: {:ok, :terminated}
+  defp access(_, state, _) when state in [:deleted, :destroy], do: {:ok, :terminated}
+  defp access(:public, :visible, false), do: {:ok, :public}
+  defp access(_, nil, _), do: {:error, :resource_unverified}
+  defp access(_, _, _), do: {:ok, :unavailable}
 end
