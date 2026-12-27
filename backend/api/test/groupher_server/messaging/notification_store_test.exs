@@ -43,6 +43,54 @@ defmodule GroupherServer.Test.Messaging.NotificationStoreTest do
     }
   end
 
+  test "按原互动发生批量终止，先撤后的新动作独立入组", %{event: event, other: other} do
+    target = Ecto.UUID.generate()
+
+    first = %{
+      event
+      | scope: {:binding, 3},
+        source: {:upvote, "article_upvote/1", :article, target}
+    }
+
+    second = %{first | source: {:upvote, "article_upvote/2", :article, target}}
+
+    additional = %{
+      second
+      | actor_id: other,
+        source: {:upvote, "article_upvote/3", :article, target}
+    }
+
+    withdrawn = %{first | proof: :withdrawn}
+
+    assert {:ok, :delivered} =
+             Repo.transact_result(fn ->
+               NotificationStore.interaction_batch([first, withdrawn, second, additional])
+             end)
+
+    assert {:ok, [%{actor_count: 2, unread: true}]} =
+             NotificationStore.page(event.recipient_id, 10)
+
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(event.recipient_id)
+
+    assert {:ok, :delivered} =
+             Repo.transact_result(fn ->
+               NotificationStore.interaction_batch([withdrawn, first, second])
+             end)
+
+    assert {:ok, [%{actor_count: 2}]} = NotificationStore.page(event.recipient_id, 10)
+
+    assert {:ok, :delivered} =
+             Repo.transact_result(fn ->
+               NotificationStore.interaction_batch([
+                 %{additional | proof: :withdrawn},
+                 %{second | proof: :withdrawn}
+               ])
+             end)
+
+    assert {:ok, []} = NotificationStore.page(event.recipient_id, 10)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(event.recipient_id)
+  end
+
   test "互动身份退出清除原参与者与扫描引用，其他组员保留", %{event: event, other: other} do
     target = Ecto.UUID.generate()
     first = %{event | scope: {:binding, 17}, source: {:upvote, "u1", :article, target}}

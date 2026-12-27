@@ -92,6 +92,65 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
+  @doc "按原互动发生批量交接，先撤销再创建。只接受当前来源核验通过的完整批次。"
+  def interaction_batch(events) when is_list(events) and length(events) <= 200 do
+    with true <- Repo.in_transaction?(),
+         true <- Enum.all?(events, &match?(%{proof: _}, &1)),
+         {withdrawals, additions} = Enum.split_with(events, &(&1.proof == :withdrawn)),
+         {:ok, removed} <- normalize_batch(withdrawals, :withdrawn),
+         {:ok, added} <- normalize_batch(additions, :confirmed),
+         true <- length(removed) + length(added) == length(events),
+         true <- Enum.all?(removed ++ added, &interaction_fact?/1),
+         {:ok, result} <-
+           persist(removed ++ added, fn _, now ->
+             withdraw_interactions(removed, now)
+             create_batch_locked(added, now)
+             :delivered
+           end) do
+      {:ok, result}
+    else
+      false -> {:error, :invalid_fact}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp interaction_fact?(fact) do
+    fact.occurrence_type == "interaction" and fact.actor_id != fact.recipient_id
+  end
+
+  defp withdraw_interactions([], _), do: :unchanged
+
+  defp withdraw_interactions(facts, now) do
+    distinct = Enum.uniq_by(facts, &key/1)
+
+    attrs =
+      for fact <- distinct do
+        Map.take(fact, [:occurred_at | @identity])
+        |> Map.put(:withdrawn_at, now)
+        |> timestamps(now)
+      end
+
+    Repo.insert_all("notice_facts", attrs, prefix: @prefix, on_conflict: :nothing)
+    existing = load_existing(distinct)
+
+    affected =
+      for fact <- facts, [row | _] = rows <- [Map.fetch!(existing, key(fact))] do
+        verify_occurred_at(row, fact)
+        if is_nil(row.withdrawn_at), do: verify_occurrence(rows, fact)
+        {fact.recipient_id, row.notice_id, row.withdrawn_at}
+      end
+
+    active = Enum.uniq(for {recipient, id, nil} <- affected, do: {recipient, id})
+
+    if active != [] do
+      for recipient <- Enum.uniq(Enum.map(active, &elem(&1, 0))) do
+        NotificationScan.invalidate(recipient, now)
+      end
+
+      retire_notices(Enum.map(active, &elem(&1, 1)), now)
+    end
+  end
+
   @doc "在收件人锁内验证管理员请求创建事实；旧事件重放不再投递。"
   def create_admin_request_notice(
         %{
@@ -1237,7 +1296,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp verify_occurred_at(row, %{occurrence_type: type} = fact)
-       when type in ["follow", "publication", "edit", "comment"] do
+       when type in ["follow", "publication", "edit", "comment", "interaction"] do
     if DateTime.compare(row.occurred_at, fact.occurred_at) != :eq do
       Repo.rollback(:identity_conflict)
     end
@@ -1540,7 +1599,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
           from(m in "message_members",
             join: n in "notice_facts",
             on: n.id == m.notice_id,
-            where: m.actor_id == ^actor and n.occurrence_type == "interaction",
+            where:
+              (m.actor_id == ^actor or m.recipient_id == ^actor) and
+                n.occurrence_type == "interaction",
             select: {m.recipient_id, m.notice_id},
             order_by: [m.recipient_id, m.notice_id]
           ),
@@ -1587,7 +1648,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
       {_, messages} =
         Repo.update_all(
           from(m in "message_members",
-            where: m.notice_id in ^ids and m.actor_id == ^actor,
+            where: m.notice_id in ^ids and (m.actor_id == ^actor or m.recipient_id == ^actor),
             select: m.message_id
           ),
           [set: [actor_id: nil, updated_at: now]],
@@ -1596,7 +1657,9 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
       Repo.delete_all(
         from(a in "inbox_scan_actors",
-          where: a.actor_id == ^actor and a.message_id in ^messages
+          join: m in "messages",
+          on: m.id == a.message_id,
+          where: a.message_id in ^messages and (a.actor_id == ^actor or m.recipient_id == ^actor)
         ),
         prefix: @prefix
       )
