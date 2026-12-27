@@ -84,7 +84,8 @@ defmodule GroupherServer.CMS.Articles.Commands.Move do
                canonical.thread,
                operation_ref
              ),
-           {:ok, :pass} <- CMS.SearchArtiments.Indexer.enqueue_upsert(moved) do
+           {:ok, :pass} <- CMS.SearchArtiments.Indexer.enqueue_upsert(moved),
+           {:ok, _} <- CMS.SearchArtiments.SourceJoint.binding(canonical, operation_ref) do
         {:ok, canonical}
       end
     end)

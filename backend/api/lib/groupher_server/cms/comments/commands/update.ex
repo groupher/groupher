@@ -153,7 +153,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
            ),
          {:ok, _} <- CMS.Mentions.capture_in_transaction(prepared.selection),
          {:ok, _} <-
-           enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref) do
+           enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, updated, operation_ref, :edit) do
       {:ok, %{comment: updated, article: article, command_id: command_id}}
     end
   end

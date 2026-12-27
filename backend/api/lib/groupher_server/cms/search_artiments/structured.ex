@@ -239,7 +239,11 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
             |> Map.put(:key, {:article, thread, row.id, row.scope_ref})
           end
 
-        {:ok, hits}
+        if Enum.any?(hits, &is_nil(&1.upvotes_count)) do
+          {:error, :source_unavailable}
+        else
+          {:ok, hits}
+        end
       end
     end
   end
@@ -289,7 +293,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
       |> Map.put(:title, source_field(:title, {:field, :head, :title}))
       |> Map.put(:tag, source_field(:tag, {:predicate, &tag/2}))
 
-    with {:ok, base, fields} <- stats(base, fields, filter) do
+    with {:ok, base, fields} <- stats(base, fields, filter, not is_nil(matches)) do
       {:ok, base,
        Map.merge(@specification, %{schema: Article, binding: :article_binding, fields: fields})}
     end
@@ -368,8 +372,8 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     {:ok, dynamic(exists(subquery(query)))}
   end
 
-  defp stats(base, fields, filter) do
-    if votes?(filter) do
+  defp stats(base, fields, filter, display?) do
+    if display? or votes?(filter) do
       query =
         from([article: a] in base,
           left_join: s in ArticleStats,
@@ -392,17 +396,10 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
               (f.latest_revision > 0 and is_nil(r.id))
         )
 
-      if Repo.exists?(unavailable) do
+      if votes?(filter) and Repo.exists?(unavailable) do
         {:error, :source_unavailable}
       else
-        query =
-          from([stats: s, reaction: r, fence: f] in query,
-            where:
-              not is_nil(s.id) and
-                (is_nil(f.id) or
-                   (not f.deleted and not f.repair_required and
-                      (f.latest_revision == 0 or not is_nil(r.id))))
-          )
+        query = if display?, do: display_counts(query), else: ready_counts(query)
 
         count = dynamic([reaction: r], coalesce(r.count, 0))
         {:ok, query, Map.put(fields, :upvotes, source_field(:upvotes, {:value, count, :integer}))}
@@ -410,6 +407,34 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     else
       {:ok, base, fields}
     end
+  end
+
+  defp ready_counts(query) do
+    from([stats: s, reaction: r, fence: f] in query,
+      where:
+        not is_nil(s.id) and
+          (is_nil(f.id) or
+             (not f.deleted and not f.repair_required and
+                (f.latest_revision == 0 or not is_nil(r.id))))
+    )
+  end
+
+  defp display_counts(query) do
+    from([stats: s, reaction: r, fence: f] in query,
+      select_merge: %{
+        comments_count: s.comments_count,
+        upvotes_count:
+          fragment(
+            "CASE WHEN ? IS NULL OR ? OR ? OR (? > 0 AND ? IS NULL) THEN NULL ELSE COALESCE(?, 0) END",
+            s.id,
+            f.deleted,
+            f.repair_required,
+            f.latest_revision,
+            r.id,
+            r.count
+          )
+      }
+    )
   end
 
   defp votes?({_, :upvotes, _}), do: true

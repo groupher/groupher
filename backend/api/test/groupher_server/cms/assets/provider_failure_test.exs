@@ -42,6 +42,178 @@ defmodule GroupherServer.Test.CMS.Assets.ProviderFailureTest do
     %{community: community}
   end
 
+  test "删除与定向意图同事务，回滚无残留，提交后按原对象去重", ctx do
+    previous_endpoint = System.get_env("ASSETS_HUB_DELETE_ENDPOINT")
+    on_exit(fn -> restore_endpoint(previous_endpoint) end)
+    System.put_env("ASSETS_HUB_DELETE_ENDPOINT", "https://assets.invalid")
+    ref = Ecto.UUID.generate()
+
+    {:ok, asset} =
+      Repo.transact_result(fn ->
+        CMS.Assets.Persist.register(ctx.community, %{
+          url: "https://assets.test/#{ref}",
+          size_bytes: 1,
+          storage: "r2",
+          storage_key: "directed/#{ref}",
+          public_ref: "asset_#{ref}"
+        })
+      end)
+
+    assert {:ok, _} = CMS.Assets.backfill_usage(ctx.community)
+    operation = Ecto.UUID.generate()
+
+    change = fn ->
+      with {:ok, deleted} <- CMS.Assets.Persist.delete(ctx.community, asset.id),
+           {:ok, event} <- CMS.Assets.handoff_delete(deleted, operation) do
+        {:ok, {deleted, event}}
+      end
+    end
+
+    assert {:error, :rollback} =
+             Repo.transact_result(fn ->
+               {:ok, _} = change.()
+               {:error, :rollback}
+             end)
+
+    assert Repo.get!(CommunityAsset, asset.id).status == :active
+    refute Repo.exists?(from(e in Event, where: e.operation_ref == ^operation))
+    assert {:ok, {deleted, event}} = Repo.transact_result(change)
+
+    assert {:ok, ^event} =
+             Repo.transact_result(fn -> CMS.Assets.handoff_delete(deleted, operation) end)
+
+    jobs = from(j in Oban.Job, where: j.args["event_id"] == ^event.id)
+    assert Repo.aggregate(jobs, :count) == 1
+
+    assert {:error, :handoff_unverified} =
+             Repo.transact_result(fn ->
+               CMS.Assets.handoff_delete(deleted, Ecto.UUID.generate())
+             end)
+
+    Repo.delete_all(jobs)
+
+    assert {:error, :handoff_unverified} =
+             Repo.transact_result(fn -> CMS.Assets.verify_delete(deleted, operation) end)
+
+    Repo.update!(
+      Ecto.Changeset.change(event, available_at: DateTime.add(DateTime.utc_now(:second), -600))
+    )
+
+    previous = Application.get_env(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+
+    try do
+      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      assert {:ok, _} = CMS.reconcile_outbox_schedules()
+      assert Repo.aggregate(jobs, :count) == 1
+    after
+      Application.put_env(:groupher_server, :env, previous)
+    end
+
+    assert {:ok, :registered} =
+             Repo.transact_result(fn -> CMS.Assets.verify_delete(deleted, operation) end)
+
+    System.put_env("ASSETS_HUB_DELETE_ENDPOINT", "https://other.invalid")
+
+    assert {:error, :handoff_unverified} =
+             Repo.transact_result(fn -> CMS.Assets.verify_delete(deleted, operation) end)
+
+    System.put_env("ASSETS_HUB_DELETE_ENDPOINT", "https://assets.invalid")
+    Repo.update!(Ecto.Changeset.change(deleted, storage_key: "changed"))
+
+    assert {:error, :handoff_unverified} =
+             Repo.transact_result(fn -> CMS.Assets.verify_delete(deleted, operation) end)
+  end
+
+  test "已交接的供应商未知结果保留尝试凭据，禁止重复调用", ctx do
+    with_endpoint(fn ->
+      Application.put_env(:groupher_server, :provider_failure_test_status, 503)
+      {asset, old} = intent(ctx.community)
+      Repo.delete!(old)
+
+      {:ok, event} =
+        Repo.transact_result(fn -> CMS.Assets.handoff_delete(asset, old.operation_ref) end)
+
+      assert {:ok, :pass} = perform(event)
+      assert_receive {:provider_request, _}
+
+      assert %{
+               status: :failed,
+               last_error_code: "external_unknown",
+               locked_by: attempt,
+               attempts: 1
+             } =
+               Repo.get!(Event, event.id)
+
+      assert is_binary(attempt)
+      assert {:error, :outbox_event_failed} = perform(event)
+      refute_received {:provider_request, _}
+
+      previous = Application.get_env(:groupher_server, :env)
+      Application.put_env(:groupher_server, :env, :dev)
+
+      try do
+        assert {:error, :external_outcome_frozen} =
+                 CMS.Outbox.Recovery.requeue(
+                   event.id,
+                   1,
+                   Ecto.UUID.generate(),
+                   GroupherServer.Jobs.CMSOutboxAsset,
+                   %{initiator_type: "user", actor_id: 1, reason: "unknown outcome"}
+                 )
+
+        refute Repo.exists?(from(r in Retry, where: r.event_id == ^event.id))
+      after
+        Application.put_env(:groupher_server, :env, previous)
+      end
+    end)
+  end
+
+  test "定向删除发送前发现地址漂移，恢复原地址后方可重投", ctx do
+    with_endpoint(fn ->
+      Application.put_env(:groupher_server, :provider_failure_test_status, 200)
+      endpoint = System.fetch_env!("ASSETS_HUB_DELETE_ENDPOINT")
+      {asset, old} = intent(ctx.community)
+      Repo.delete!(old)
+
+      {:ok, event} =
+        Repo.transact_result(fn -> CMS.Assets.handoff_delete(asset, old.operation_ref) end)
+
+      System.put_env("ASSETS_HUB_DELETE_ENDPOINT", "http://127.0.0.1:1")
+      assert {:ok, :pass} = perform(event)
+      refute_received {:provider_request, _}
+
+      assert %{status: :failed, last_error_code: "5605", locked_by: nil, failure_generation: 1} =
+               Repo.get!(Event, event.id)
+
+      Repo.delete_all(from(j in Oban.Job, where: j.args["event_id"] == ^event.id))
+      previous = Application.get_env(:groupher_server, :env)
+      Application.put_env(:groupher_server, :env, :dev)
+
+      try do
+        recover = fn ->
+          CMS.Outbox.Recovery.requeue(
+            event.id,
+            1,
+            Ecto.UUID.generate(),
+            GroupherServer.Jobs.CMSOutboxAsset,
+            %{initiator_type: "user", actor_id: 1, reason: "corrected endpoint"}
+          )
+        end
+
+        assert {:error, %{code: 5605}} = recover.()
+        System.put_env("ASSETS_HUB_DELETE_ENDPOINT", endpoint)
+        assert {:ok, %{outcome: :requeued}} = recover.()
+        assert {:ok, :pass} = perform(event)
+        assert_receive {:provider_request, _}
+        assert {:ok, :pass} = perform(event)
+        refute_received {:provider_request, _}
+      after
+        Application.put_env(:groupher_server, :env, previous)
+      end
+    end)
+  end
+
   test "permanent HTTP rejection becomes dead on the first delivery and never means object absence",
        ctx do
     with_endpoint(fn ->

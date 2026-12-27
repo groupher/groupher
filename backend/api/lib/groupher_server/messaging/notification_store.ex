@@ -21,6 +21,27 @@ defmodule GroupherServer.Messaging.NotificationStore do
   @scope [:recipient_id, :scope_type, :scope_ref]
   @article_occurrences [:publication, :edit]
 
+  @test_build Application.compile_env(:groupher_server, :env) == :test
+
+  @doc "在测试构建的现有来源事务中使用统一通知写入；其他环境拒绝隔离投影。"
+  def reconcile_isolated_post_subscription_in_transaction(fact) do
+    if @test_build and Repo.in_transaction?() do
+      reconcile(fact)
+    else
+      {:error, :isolated_post_subscription_disabled}
+    end
+  end
+
+  @doc "只在已核验的隔离来源事务内撤销单条订阅依据。"
+  def withdraw_isolated_post_subscription_in_transaction(fact, match_ref) do
+    if @test_build and Repo.in_transaction?() and
+         Application.get_env(:groupher_server, :post_publication_joint, false) do
+      withdraw_subscription(fact, match_ref)
+    else
+      {:error, :isolated_post_subscription_disabled}
+    end
+  end
+
   @doc "隔离事务内按原 Ticket 发生写入或终止单条站内展示。"
   def record_ticket_notice_in_transaction(%{source: {:ticket, _, _, _}} = fact) do
     if ticket_enabled?() and Repo.in_transaction?() do
@@ -43,7 +64,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp ticket_enabled? do
-    Application.get_env(:groupher_server, :env) == :test and
+    @test_build and
       Application.get_env(:groupher_server, :ticket_notice_joint, false)
   end
 
