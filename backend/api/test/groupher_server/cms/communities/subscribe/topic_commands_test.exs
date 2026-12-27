@@ -8,7 +8,13 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
   alias Subs.Model.{Condition, Match, RuleDomain, Subscription}
 
   setup do
-    for key <- [:subs_community_commands, :isolated_topic_commands, :post_publication_joint] do
+    for key <- [
+          :subs_community_commands,
+          :isolated_topic_commands,
+          :post_publication_joint,
+          :post_resource_joint,
+          :post_comment_joint
+        ] do
       old = Application.fetch_env(:groupher_server, key)
       Application.put_env(:groupher_server, key, true)
 
@@ -293,6 +299,69 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
                select: m.recipient_id
              )
            ) == Enum.sort([f.actor.id, other.id])
+  end
+
+  test "话题与资源选项同时启用时，关闭 Post 的旧重查只登记支持的 Match", f do
+    assert Subs.Config.topics_enabled?()
+    assert Subs.Config.resource_enabled?()
+    assert {:ok, %{current: [_]}} = change(f, title(f.site, "prefix", "Topic"))
+
+    assert {:ok, _} =
+             Subs.update_community(f.site, f.actor, Ecto.UUID.generate(), %{
+               action: :select,
+               subscription_id: 0,
+               revision: 0
+             })
+
+    command = Ecto.UUID.generate()
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}})
+    attrs = Map.put(attrs, :title, "Topic before module disable")
+    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.owner, command_id: command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
+    assert {:ok, %{claims: claims}} =
+             EventHub.transact(fn ->
+               Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+             end)
+
+    [%Match{authorization_type: :public_post_topic} = topic] = Map.values(claims)
+    registry = CMS.Articles.PostPublicationJoint.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+    assert {:ok, [_]} = EventHub.consume(registry, :subs_post_publication, 0, 1)
+    community = Repo.get_by!(Match, source_event_id: root.id, authorization_type: :public_post)
+
+    operation = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Dashboard.update_for_operations(f.site, :enable, %{post: false}, operation)
+
+    scope =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_match_recheck_scope",
+        operation_ref: operation
+      )
+
+    assert {:ok, _} = EventHub.handoff(registry, scope.id, %{})
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :isolated_subs_recheck, 0, 1)
+
+    assert [ref] =
+             Repo.all(
+               from(e in EventHub.Model.Event,
+                 where: e.causation_id == ^scope.id and e.type == "subs_match_recheck",
+                 select: e.suboperation_ref
+               )
+             )
+
+    assert ref == community.match_ref
+    refute ref == topic.match_ref
   end
 
   defp title(site, op, value, previous \\ %{subscription_id: 0, revision: 0}) do

@@ -13,7 +13,11 @@ defmodule GroupherServer.Subs.Commands.UpdateTopic do
   alias CMS.Model.Community
 
   defmodule Confirmation do
-    @moduledoc "只保留话题条件与订阅的操作身份，不保存查询正文。"
+    @moduledoc """
+    只保留话题条件与订阅的操作身份，不保存查询正文。
+
+        话题变更 -> Confirmation -> 本人命令回执
+    """
     require GroupherServer.CMS
 
     GroupherServer.CMS.command_confirmation(

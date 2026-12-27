@@ -1,5 +1,9 @@
 defmodule GroupherServer.Subs.TopicEvents do
-  @moduledoc "隔离话题 Match 交接。只登记不可变身份，不启用消息投影。"
+  @moduledoc """
+  隔离话题 Match 交接。只登记不可变身份，不启用消息投影。
+
+      首次 Match -> TopicEvents -> 隔离 EventHub 交接
+  """
   use GroupherServer.EventHub, test_only: true
 
   alias GroupherServer.{EventHub, Subs}
