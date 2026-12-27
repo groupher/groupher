@@ -1,5 +1,7 @@
 Code.require_file("../../../support/subs_match_registry.exs", __DIR__)
 
+Code.require_file("../../../support/subs_post_recovery.exs", __DIR__)
+
 defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   use GroupherServer.TestMate, async: false
 
@@ -15,7 +17,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   alias ReviewBot.Model.ReviewBotConfig
   alias Subs.Model.{Match, RuleDomain}
   alias Subs.Persist.Matches
-  alias Test.Subs.MatchRegistry
+  alias Test.Subs.{MatchRegistry, PostRecovery}
 
   setup tags do
     for {key, value} <- [
@@ -24,7 +26,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
           event_hub_signals: false,
           event_hub_test_assemblies: [
             EventHub.registry!().event_names,
-            PostPublicationJoint.registry!().event_names
+            PostPublicationJoint.registry!().event_names,
+            PostRecovery.registry!().event_names
           ]
         ] do
       old = Application.fetch_env(:groupher_server, key)
@@ -260,6 +263,25 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
       assert {:ok, _} = publish(f, id)
       assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
+    end
+
+    test "隐藏期间直接提及偏好关开，恢复不复活原渠道代次", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      command = Ecto.UUID.generate()
+      assert {:ok, post} = publish(f, command)
+      {fact, root, _, receipt} = evidence(f, post.id, command)
+      key = {fact.occurrence_ref, fact.scope_ref, receipt.instance_id, f.reader.id}
+      assert {:ok, %{^key => {:enabled, {1, 1}}}} = direct([{fact, receipt}])
+      article = Repo.get!(CMS.Model.Article, post.id)
+      assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), false, 1)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 2)
+      recovered = restore_with_scan(f, item, root)
+      assert {:ok, _} = EventHub.handoff(PostRecovery.registry!(), recovered.id, %{})
+      assert {:ok, [%WorkItem{status: :completed}]} = run_recovery(recovered)
+      assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
+      assert [%Match{recipient_id: id}] = matches(fact)
+      assert id == f.reader.id
     end
 
     test "同一收件人多个原 R 批量读取与事务回滚", f do
@@ -1400,6 +1422,332 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert Enum.sort(recheck_children(root)) == Enum.sort(before_replay)
   end
 
+  test "恢复登记失败回滚，原回执与扫描队列都不留存", f do
+    {fact, root} = scan_source(f)
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    command = Ecto.UUID.generate()
+
+    assert {:error, {:forced, event_id}} =
+             Repo.transact_result(fn ->
+               assert {:ok, _} =
+                        CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+                          command_id: command,
+                          community_id: f.community.id,
+                          thread: :post
+                        )
+
+               receipt = Repo.get_by!(CommandReceipt, command_id: command)
+               lifecycle = Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: item.article_id)
+               assert {:ok, event} = PostRecovery.register(root, receipt, lifecycle.version)
+               {:error, {:forced, event.id}}
+             end)
+
+    refute Repo.get_by(CommandReceipt, command_id: command)
+    refute Repo.get(Event, event_id)
+    assert Repo.get_by!(CMS.Model.TrashedArticle, hash_id: item.hash_id)
+    assert {:ok, proofs} = CMS.Articles.PostPublications.verify([fact.occurrence_ref])
+    assert %{status: :unavailable} = Map.fetch!(proofs, fact.occurrence_ref)
+  end
+
+  test "恢复后迁出原绑定，生命周期版本相同也终结原扫描", f do
+    {fact, root} = scan_source(f)
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    recovered = restore_with_scan(f, item, root)
+    assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+    lifecycle = Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: fact.target_ref)
+    assert lifecycle.version == recovered.payload.lifecycle_version
+
+    assert {:ok, proofs} = CMS.Articles.PostPublications.verify([fact.occurrence_ref])
+    assert proofs[fact.occurrence_ref].status == :terminated
+
+    assert {:ok, _} = EventHub.handoff(PostRecovery.registry!(), recovered.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = run_recovery(recovered)
+    assert matches(fact) == []
+    refute Repo.get_by(Event, type: "isolated_post_recovered", causation_id: recovered.id)
+  end
+
+  test "末页完成后按恢复回执新扫描，旧恢复迟到不展开，隐藏期间新订阅不补收", f do
+    registry = PostPublicationJoint.registry!()
+    for _ <- 1..8, do: choose_reader(f)
+    {fact, root} = scan_source(f)
+
+    page =
+      Enum.reduce(1..3, root, fn _, source ->
+        assert {:ok, _} = EventHub.handoff(registry, source.id, %{})
+        work = scan_work(source)
+        assert {:ok, claim} = WorkItems.claim(work.id)
+
+        assert {:ok, [%WorkItem{status: :completed}]} =
+                 Runner.run(registry, :subs_post_publication, [claim])
+
+        Repo.get_by(Event, type: "subs_post_scan_page", causation_id: source.id)
+      end)
+
+    assert is_nil(page)
+    originals = matches(fact)
+    assert length(originals) == 9
+
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    {late, _} = choose_reader(f)
+    first = restore_with_scan(f, item, root)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    assert {:ok, _} = EventHub.handoff(PostRecovery.registry!(), first.id, %{})
+    assert {:ok, [%WorkItem{status: :completed}]} = run_recovery(first)
+    refute Repo.get_by(Event, type: "isolated_post_recovered", causation_id: first.id)
+
+    second = restore_with_scan(f, item, root)
+    refute first.id == second.id
+    assert {:ok, _} = EventHub.handoff(PostRecovery.registry!(), second.id, %{})
+    assert_replayed_handoff(PostRecovery.registry!(), second.id, %{})
+
+    last =
+      Enum.reduce(1..3, second, fn _, source ->
+        assert {:ok, _} = EventHub.handoff(PostRecovery.registry!(), source.id, %{})
+        assert {:ok, [%WorkItem{status: :completed}]} = run_recovery(source)
+        assert_replayed_handoff(PostRecovery.registry!(), source.id, %{})
+        Repo.get_by(Event, type: "isolated_post_recovered", causation_id: source.id)
+      end)
+
+    assert is_nil(last)
+    assert matches(fact) == originals
+    refute Enum.any?(originals, &(&1.recipient_id == late.id))
+
+    assert Repo.aggregate(
+             from(e in Event,
+               where: e.type == "subs_match_created" and e.causation_id == ^root.id
+             ),
+             :count
+           ) == 9
+  end
+
+  test "恢复与原工作反序消费，连续资格只确认一次", f do
+    for order <- [:recovery_first, :delivery_first] do
+      {reader, _} = choose_reader(f)
+      registry = PostPublicationJoint.registry!()
+      {fact, root} = scan_source(f)
+      assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+      work = scan_work(root)
+      assert {:ok, claim} = WorkItems.claim(work.id)
+
+      assert {:ok, [%WorkItem{status: :completed}]} =
+               Runner.run(registry, :subs_post_publication, [claim])
+
+      match = Enum.find(matches(fact), &(&1.recipient_id == reader.id))
+      event = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+      assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+      work = Repo.get_by!(WorkItem, event_id: event.id, listener_key: "isolated_subs_inbox")
+      article = Repo.get!(CMS.Model.Article, fact.target_ref)
+      assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+      assert {:ok, claim} = WorkItems.claim(work.id)
+
+      assert {:ok, [%WorkItem{status: :pending} = pending]} =
+               Runner.run(registry, :isolated_subs_inbox, [claim])
+
+      assert {:ok, %{notification: 0}} = NotificationRead.summary(reader.id)
+      recovered = restore_with_scan(f, item, root)
+      assert {:ok, _} = EventHub.handoff(PostRecovery.registry!(), recovered.id, %{})
+
+      run = fn
+        :recovery ->
+          assert {:ok, [%WorkItem{status: :completed}]} = run_recovery(recovered)
+
+        :delivery ->
+          Repo.update!(
+            Ecto.Changeset.change(pending,
+              available_at: DateTime.add(DateTime.utc_now(:second), -1)
+            )
+          )
+
+          assert {:ok, claim} = WorkItems.claim(work.id)
+
+          assert {:ok, [%WorkItem{status: :completed}]} =
+                   Runner.run(registry, :isolated_subs_inbox, [claim])
+      end
+
+      Enum.each(
+        if(order == :recovery_first, do: [:recovery, :delivery], else: [:delivery, :recovery]),
+        run
+      )
+
+      assert_replayed_handoff(PostRecovery.registry!(), recovered.id, %{})
+      assert_replayed_handoff(registry, event.id, %{})
+      assert {:error, :not_claimable} = WorkItems.claim(work.id)
+      assert {:ok, %{notification: 1}} = NotificationRead.summary(reader.id)
+      assert Repo.get!(Match, match.match_ref) == match
+
+      assert Repo.aggregate(
+               from(e in Event,
+                 where: e.type == "subs_match_created" and e.suboperation_ref == ^match.match_ref
+               ),
+               :count
+             ) == 1
+    end
+  end
+
+  test "停止首发后，独立扫描积压从原事件继续至末页", f do
+    registry = PostPublicationJoint.registry!()
+    for _ <- 1..8, do: choose_reader(f)
+    {fact, root} = scan_source(f)
+    assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+    assert_replayed_handoff(registry, root.id, %{})
+    assert matches(fact) == []
+    first = scan_work(root)
+    assert first.status == :pending
+    assert first.attempts == 0
+    assert Repo.get!(Event, root.id).dispatch_status == :dispatched
+
+    assert Repo.aggregate(
+             from(w in WorkItem, where: w.event_id == ^root.id and w.status == :pending),
+             :count
+           ) == 1
+
+    age = DateTime.diff(DateTime.utc_now(:second), first.inserted_at)
+    assert age >= 0
+
+    # 只恢复本次首发的工作，不抢占其他实例的扫描。
+    started = System.monotonic_time()
+
+    final =
+      Enum.reduce([4, 8, 9], root, fn expected, page ->
+        work = scan_work(page)
+        assert {:ok, claimed} = WorkItems.claim(work.id)
+
+        assert {:ok, [%WorkItem{status: :completed}]} =
+                 Runner.run(registry, :subs_post_publication, [claimed])
+
+        assert length(matches(fact)) == expected
+        assert {:error, :not_claimable} = WorkItems.claim(work.id)
+        assert_replayed_handoff(registry, page.id, %{})
+        next = Repo.get_by(Event, type: "subs_post_scan_page", causation_id: page.id)
+
+        if next do
+          assert {:ok, _} = EventHub.handoff(registry, next.id, %{})
+        end
+
+        next
+      end)
+
+    assert is_nil(final)
+    assert Enum.all?(matches(fact), &(&1.source_event_id == root.id))
+
+    source_ids =
+      Repo.all(
+        from(e in Event,
+          where:
+            e.id == ^root.id or
+              (e.type == "subs_post_scan_page" and e.payload["source_event_id"] == ^root.id),
+          select: e.id
+        )
+      )
+
+    assert length(source_ids) == 3
+
+    refute Repo.exists?(
+             from(w in WorkItem, where: w.event_id in ^source_ids and w.status != :completed)
+           )
+
+    assert Repo.aggregate(
+             from(e in Event,
+               where: e.type == "subs_match_created" and e.causation_id == ^root.id
+             ),
+             :count
+           ) == 9
+
+    elapsed = System.convert_time_unit(System.monotonic_time() - started, :native, :microsecond)
+    IO.inspect({1, age, elapsed}, label: "Subs scan backlog, oldest seconds, drain us")
+  end
+
+  test "真实回收和恢复期间拒绝旧阅读引用，恢复后只读回已确认历史", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, event} = inbox_work(f)
+    work = Repo.get_by!(WorkItem, event_id: event.id, listener_key: "isolated_subs_inbox")
+    assert {:ok, claimed} = WorkItems.claim(work.id)
+
+    assert {:ok, [%WorkItem{status: :completed}]} =
+             Runner.run(registry, :isolated_subs_inbox, [claimed])
+
+    page = fn access ->
+      NotificationRead.page(reader.id, "notification", 10, nil, fact.scope_ref, access)
+    end
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             with_inbox_access(registry, event, reader, page)
+
+    confirm = fn access -> NotificationRead.confirm(reader.id, ref, access) end
+    assert {:ok, 1} = with_inbox_access(registry, event, reader, confirm)
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    assert {:error, :unavailable} = with_inbox_access(registry, event, reader, page)
+    assert {:error, :unavailable} = with_inbox_access(registry, event, reader, confirm)
+    {late, _} = choose_reader(f)
+    id = Ecto.UUID.generate()
+
+    for _ <- 1..2 do
+      assert {:ok, _} =
+               CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+                 command_id: id,
+                 community_id: f.community.id,
+                 thread: :post
+               )
+    end
+
+    assert {:ok, %{entries: [%{unread: false}]}} =
+             with_inbox_access(registry, event, reader, page)
+
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(reader.id)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(late.id)
+    assert [%Match{recipient_id: recipient}] = matches(fact)
+    assert recipient == reader.id
+    assert Repo.reload!(fact) == fact
+    assert_replayed_handoff(registry, event.id, %{})
+  end
+
+  test "未确认 Match 隐藏后原关系暂停恢复，迟到工作不补发", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, event} = inbox_work(f)
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+    work = Repo.get_by!(WorkItem, event_id: event.id, listener_key: "isolated_subs_inbox")
+    assert {:ok, claimed} = WorkItems.claim(work.id)
+
+    assert {:ok,
+            [
+              %WorkItem{status: :pending, last_error_code: "subs_match_source_unavailable"} =
+                pending
+            ]} =
+             Runner.run(registry, :isolated_subs_inbox, [claimed])
+
+    assert {:ok, rule} = Subs.current_community(f.community, reader)
+    assert {:ok, %{current: paused}} = change_choice(f.community, reader, rule, :pause)
+    assert {:ok, _} = change_choice(f.community, reader, paused, :resume)
+
+    assert {:ok, _} =
+             CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+               command_id: Ecto.UUID.generate(),
+               community_id: f.community.id,
+               thread: :post
+             )
+
+    assert_replayed_handoff(registry, event.id, %{})
+    # 仅推进本次退避工作的到期时间，保留领取代次及原身份。
+    Repo.update!(
+      Ecto.Changeset.change(pending, available_at: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    assert {:ok, claimed} = WorkItems.claim(pending.id)
+
+    assert {:ok, [%WorkItem{status: :completed, event_id: event_id}]} =
+             Runner.run(registry, :isolated_subs_inbox, [claimed])
+
+    assert event_id == event.id
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(reader.id)
+    assert [%Match{active_period: period}] = matches(fact)
+    assert period == rule.active_period
+  end
+
   test "已入箱的旧区间在暂停恢复或取消重订后只撤销原依据", f do
     reader = subscription_only_reader(f)
 
@@ -1829,6 +2177,13 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   defp clear_scan_events(fact, root) do
     Repo.delete_all(from(m in Match, where: m.occurrence_ref == ^fact.occurrence_ref))
 
+    # 双连接迁移另有操作身份，只清理这个原绑定产生的撤权意图。
+    close =
+      from(i in BindingInstance,
+        where: i.id == ^fact.scope_ref and not is_nil(i.close_operation_ref),
+        select: i.close_operation_ref
+      )
+
     events =
       from(e in Event,
         where: e.operation_ref == ^root.operation_ref,
@@ -1838,7 +2193,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
             "subs_match_created",
             "subs_post_scan_page",
             "post_direct_requested"
-          ]
+          ],
+        or_where:
+          e.type == "subs_match_recheck_scope" and e.operation_ref in subquery(close)
       )
 
     Repo.delete_all(
@@ -2126,6 +2483,55 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
            end)
 
     page
+  end
+
+  defp restore_with_scan(f, item, root) do
+    id = Ecto.UUID.generate()
+
+    assert {:ok, recovery} =
+             Repo.transact_result(fn ->
+               assert {:ok, _} =
+                        CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+                          command_id: id,
+                          community_id: f.community.id,
+                          thread: :post
+                        )
+
+               receipt = Repo.get_by!(CommandReceipt, command_id: id)
+               lifecycle = Repo.get_by!(CMS.Model.ArticleLifecycle, article_id: item.article_id)
+               assert {:ok, recovery} = PostRecovery.register(root, receipt, lifecycle.version)
+               assert {:ok, ^recovery} = PostRecovery.register(root, receipt, lifecycle.version)
+               {:ok, recovery}
+             end)
+
+    assert {:ok, _} =
+             CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+               command_id: id,
+               community_id: f.community.id,
+               thread: :post
+             )
+
+    assert recovery.meta.operation_ref ==
+             Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+
+    recovery
+  end
+
+  defp assert_replayed_handoff(registry, id, items) do
+    record = Repo.get!(Event, id)
+    assert record.dispatch_status == :dispatched
+    assert EventHub.handoff(registry, id, items) == {:ok, record.handoff}
+    assert Repo.get!(Event, id) == record
+  end
+
+  defp run_recovery(source) do
+    work = Repo.get_by!(WorkItem, event_id: source.id, listener_key: "isolated_subs_recovery")
+    assert {:ok, claim} = WorkItems.claim(work.id)
+    Runner.run(PostRecovery.registry!(), :isolated_subs_recovery, [claim])
+  end
+
+  defp scan_work(page) do
+    Repo.get_by!(WorkItem, event_id: page.id, listener_key: "subs_post_publication")
   end
 
   defp scan_next(registry), do: EventHub.consume(registry, :subs_post_publication, 0, 1)
