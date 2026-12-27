@@ -61,7 +61,20 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     gate(fn _target -> authorize_create(thread, article, user, community, info) end)
 
     change(fn context, operation_ref ->
-      create_new(thread, context, body, user, command_id, operation_ref, record_contribution?)
+      with {:ok, result} <-
+             create_new(
+               thread,
+               context,
+               body,
+               user,
+               command_id,
+               operation_ref,
+               record_contribution?
+             ),
+           {:ok, _contribution} <-
+             record_inline_contribution(result, user, record_contribution? and thread != :post) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result -> created_confirmation(result, article) end)
@@ -72,7 +85,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
             confirmation: Confirmation,
             target: :target_comment,
             params: :body
-  receipt_pipeline run_reply(target_comment, body, user, command_id, community) do
+  receipt_pipeline run_reply(
+                     target_comment,
+                     body,
+                     user,
+                     command_id,
+                     community,
+                     record_contribution?
+                   ) do
     gate(fn _target ->
       with {:ok, {canonical, article}} <-
              CMS.Gate.check_comment_in_transaction(
@@ -86,7 +106,11 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end)
 
     change(fn %{comment: canonical, article: article}, operation_ref ->
-      reply_new_from_canonical(canonical, article, body, user, command_id, operation_ref)
+      with {:ok, result} <-
+             reply_new_from_canonical(canonical, article, body, user, command_id, operation_ref),
+           {:ok, _contribution} <- record_inline_contribution(result, user, record_contribution?) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result ->
@@ -121,7 +145,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   """
   @spec create(T.thread(), T.article(), String.t(), User.t(), String.t() | nil) ::
           T.domain_res(map())
-  def create(thread, %Article{} = article, body, %User{} = user, command_id) do
+  def create(thread, article, body, user, command_id, record_contribution? \\ false)
+
+  def create(thread, %Article{} = article, body, %User{} = user, command_id, record_contribution?) do
     with {:ok, info} <- CMS.Artiment.Matcher.match_interaction(article) do
       community =
         case Map.get(article, :community) do
@@ -136,12 +162,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         user,
         info,
         command_id,
-        community
+        community,
+        record_contribution? and thread != :post
       )
     end
   end
 
-  def create(:post, projection, body, %User{} = user, command_id) when is_map(projection) do
+  def create(:post, projection, body, %User{} = user, command_id, _record_contribution?)
+      when is_map(projection) do
     with {:ok, article_id} <- projection_article_id(projection) do
       article = %Article{id: article_id, thread: :post}
 
@@ -151,7 +179,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
-  def create(thread, projection, body, %User{} = user, command_id) when is_map(projection) do
+  def create(thread, projection, body, %User{} = user, command_id, record_contribution?)
+      when is_map(projection) do
     with {:ok, article_id} <- projection_article_id(projection),
          {:ok, %Article{thread: ^thread} = article} <-
            FrontDesk.article(article_id, mode: :internal),
@@ -163,7 +192,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         user,
         info,
         command_id,
-        Map.get(projection, :community)
+        Map.get(projection, :community),
+        record_contribution?
       )
     else
       {:error, _reason} = error -> error
@@ -217,6 +247,12 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
       |> normalize_comments_locked()
     end
   end
+
+  defp record_inline_contribution(%{comment: %Comment{inserted_at: occurred_at}}, user, true) do
+    Analysis.record_comment_in_transaction(user.id, DateTime.to_date(occurred_at))
+  end
+
+  defp record_inline_contribution(_result, _user, false), do: {:ok, :skipped}
 
   defp created_confirmation(
          %{comment: %Comment{id: comment_id}, command_id: command_id},
@@ -472,12 +508,13 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         body,
         %User{} = user,
         command_id,
-        %Community{} = community
+        %Community{} = community,
+        record_contribution? \\ false
       ) do
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
     else
-      run_reply(target_comment, body, user, command_id, community)
+      run_reply(target_comment, body, user, command_id, community, record_contribution?)
       |> normalize_comments_locked()
     end
   end

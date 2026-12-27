@@ -1873,6 +1873,14 @@ defmodule GroupherServer.CMS do
     to: Comments,
     as: :paged_comments_participants
 
+  @doc "Creates a comment with its non-Post contribution."
+  defdelegate create_contributing_comment(thread, article, body_bag, user, command_id),
+    to: Comments
+
+  @doc "Replies to a comment with its contribution."
+  defdelegate reply_with_contribution(comment, body_bag, user, command_id, community_slug),
+    to: Comments
+
   @doc "Delegates GroupherServer.CMS.Comments.create_comment_result/5 through the CMS Context boundary."
   defdelegate create_comment(thread, article, body_bag, user, command_id),
     to: GroupherServer.CMS.Comments,
