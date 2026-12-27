@@ -99,6 +99,31 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     consume(event, Subs.ResourceEvents.registry!(), :isolated_subs_resource)
     assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
     assert reasons(comment, f.reader) == ["subscription"]
+
+    anchor = %{
+      match_ref: match.match_ref,
+      scope_ref: match.scope_ref,
+      occurrence_ref: Integer.to_string(comment.id),
+      actor_id: f.actor.id,
+      occurred_at: match.occurred_at,
+      generation: match.channel_generation
+    }
+
+    verify = fn recipient, anchors ->
+      Repo.transact_result(fn ->
+        Subs.verify_post_comment_reads_in_transaction(recipient, anchors)
+      end)
+    end
+
+    assert {:ok, proofs} = verify.(f.reader.id, [anchor])
+    assert %{access: :public, eligibility: :eligible, match: ^match} = proofs[match.match_ref]
+    utc_anchor = %{anchor | occurred_at: %{anchor.occurred_at | time_zone: "UTC"}}
+    assert {:ok, ^proofs} = verify.(f.reader.id, [utc_anchor])
+    assert {:error, :resource_unverified} = verify.(f.actor.id, [anchor])
+
+    assert {:error, :resource_unverified} =
+             verify.(f.reader.id, [%{anchor | actor_id: f.author.id}])
+
     revoke(f, f.reader, selected)
     assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
     assert {:ok, _} = EventHub.handoff(Subs.ResourceEvents.registry!(), event.id, %{})

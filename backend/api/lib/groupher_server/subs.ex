@@ -34,6 +34,11 @@ defmodule GroupherServer.Subs do
     to: Subs.ResourceEvents,
     as: :verify_solution_reads
 
+  @doc "按同一收件人的原 Match 批量复核顶层评论，不获取 CMS 写锁。"
+  defdelegate verify_post_comment_reads_in_transaction(recipient_id, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_comment_reads
+
   @doc "在评论状态变化事务中登记原范围重查。"
   defdelegate recheck_post_comment_in_transaction(id, scope, operation_ref),
     to: Subs.MatchRechecks,

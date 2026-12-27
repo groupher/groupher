@@ -506,6 +506,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Comments.ResourceSolution,
     as: :read_proofs
 
+  @doc "在收件人事务中批量复核顶层评论的原来源和当前连续范围。"
+  defdelegate read_post_comment_proofs(matches),
+    to: __MODULE__.Comments.ResourceCommentProof,
+    as: :read
+
   @doc "在本人订阅命令中同步社区人数。"
   defdelegate project_community_subscribers_in_transaction(community, count),
     to: __MODULE__.Communities.Subscriptions.Policy,

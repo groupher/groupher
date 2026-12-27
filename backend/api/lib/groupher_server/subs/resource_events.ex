@@ -307,39 +307,63 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   @doc "读侧分别返回原条件资格与当前资源可见性，不获取 CMS 写锁。"
-  def verify_solution_reads(recipient, anchors)
-      when is_integer(recipient) and recipient > 0 and is_list(anchors) and
-             length(anchors) in 1..100 do
+  def verify_solution_reads(recipient, anchors) do
+    verify_reads(recipient, anchors, :post_solution)
+  end
+
+  @doc "批量复核顶层评论订阅的原发生和现行资格，无 CMS 写锁。"
+  def verify_comment_reads(recipient, anchors) do
+    verify_reads(recipient, anchors, :post_comment)
+  end
+
+  defp verify_reads(recipient, anchors, option)
+       when is_integer(recipient) and recipient > 0 and is_list(anchors) and
+              length(anchors) in 1..100 do
     with true <- Subs.Config.resource_enabled?() and Repo.in_transaction?(),
-         true <- Enum.all?(anchors, &valid_read_anchor?/1),
+         true <- Enum.all?(anchors, &valid_read_anchor?(&1, option)),
          input = Map.new(anchors, &{&1.match_ref, &1}),
          true <- map_size(input) == length(anchors),
-         rows = solution_rows(recipient, Map.keys(input)),
+         rows = read_rows(recipient, Map.keys(input), option),
          true <- length(rows) == length(anchors),
-         {:ok, proofs} <- CMS.read_post_solution_proofs(Enum.map(rows, &elem(&1, 0))) do
+         {:ok, proofs} <- resource_proofs(option, Enum.map(rows, &elem(&1, 0))) do
       read_results(rows, input, proofs)
     else
       _ -> {:error, :resource_unverified}
     end
   end
 
-  def verify_solution_reads(_, _), do: {:error, :resource_unverified}
+  defp verify_reads(_, _, _), do: {:error, :resource_unverified}
 
-  defp valid_read_anchor?(%{
-         match_ref: match_ref,
-         scope_ref: scope_ref,
-         occurrence_ref: "solution:" <> origin_ref,
-         actor_id: actor_id,
-         occurred_at: %DateTime{},
-         generation: generation
-       }) do
-    uuid?(match_ref) and uuid?(origin_ref) and is_integer(scope_ref) and scope_ref > 0 and
+  defp resource_proofs(:post_solution, matches), do: CMS.read_post_solution_proofs(matches)
+  defp resource_proofs(:post_comment, matches), do: CMS.read_post_comment_proofs(matches)
+
+  defp valid_read_anchor?(
+         %{
+           match_ref: match_ref,
+           scope_ref: scope_ref,
+           occurrence_ref: origin_ref,
+           actor_id: actor_id,
+           occurred_at: %DateTime{},
+           generation: generation
+         },
+         option
+       ) do
+    uuid?(match_ref) and valid_occurrence?(origin_ref, option) and is_integer(scope_ref) and
+      scope_ref > 0 and
       is_integer(actor_id) and actor_id > 0 and is_integer(generation) and generation > 0
   end
 
-  defp valid_read_anchor?(_), do: false
+  defp valid_read_anchor?(_, _), do: false
 
-  defp solution_rows(recipient, refs) do
+  defp valid_occurrence?("solution:" <> ref, :post_solution), do: uuid?(ref)
+
+  defp valid_occurrence?(ref, :post_comment) when is_binary(ref) do
+    match?({:ok, id} when is_integer(id) and id > 0, cursor(ref))
+  end
+
+  defp valid_occurrence?(_, _), do: false
+
+  defp read_rows(recipient, refs, option) do
     Repo.all(
       from(m in Match,
         join: s in Subscription,
@@ -348,7 +372,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
             s.community_ref == m.community_ref,
         join: c in Condition,
         on:
-          c.id == m.condition_id and c.subscription_id == s.id and c.option_type == :post_solution and
+          c.id == m.condition_id and c.subscription_id == s.id and c.option_type == ^option and
             c.community_ref == m.community_ref and c.resource_scope_ref == m.scope_ref and
             c.target_ref == m.target_ref,
         join: ch in ConditionChannel,
@@ -357,7 +381,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
         on: d.community_ref == c.community_ref,
         where: m.match_ref in ^refs and m.recipient_id == ^recipient,
         where: m.authorization_type == :public_post_resource,
-        where: m.condition_option_type == :post_solution,
+        where: m.condition_option_type == ^option,
         select:
           {m,
            is_nil(s.cancelled_at_boundary) and is_nil(c.ended_at_boundary) and
@@ -376,7 +400,8 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
       if anchor.scope_ref == match.scope_ref and
            anchor.occurrence_ref == match.resource_occurrence and
-           anchor.actor_id == proof.actor_id and anchor.occurred_at == match.occurred_at and
+           anchor.actor_id == proof.actor_id and
+           DateTime.compare(anchor.occurred_at, match.occurred_at) == :eq and
            anchor.generation == match.channel_generation do
         status = if eligible, do: :eligible, else: :terminated
         result = Map.put(proof, :eligibility, status)
