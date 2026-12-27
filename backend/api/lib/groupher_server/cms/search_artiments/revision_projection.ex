@@ -12,6 +12,68 @@ defmodule GroupherServer.CMS.SearchArtiments.RevisionProjection do
   alias CMS.SearchArtiments.{Documents, RevisionHistory}
 
   @revision_fields [:article_revision, :binding_revision, :resource_revision]
+  @page_size 100
+
+  @doc "按原文章和实例修订校验每页，过期范围不写入或继续展开。"
+  def receive_scope_in_transaction({:article, :post, _, scope} = key, expected, cursor) do
+    with {:ok, ctx} <- context([scope], [key]),
+         {:ok, keys} <-
+           Documents.scan_keys(%{scope_ref: scope, limit: @page_size, after: cursor}, ctx),
+         {:ok, :pass} <- lock_comments(keys),
+         {:ok, [parent]} <- RevisionHistory.current_in_transaction([key]) do
+      current = Map.take(parent, @revision_fields)
+
+      cond do
+        current == expected -> receive_page(keys, ctx)
+        Enum.all?(@revision_fields, &(current[&1] >= Map.fetch!(expected, &1))) -> {:ok, nil}
+        true -> {:error, :revision_not_available}
+      end
+    else
+      {:error, :scope_mismatch} ->
+        with {:ok, [row]} <- closed_in_transaction([key]),
+             {:ok, :superseded} <- apply_revision(row, expected, :superseded_only) do
+          {:ok, nil}
+        end
+
+      error ->
+        error
+    end
+  end
+
+  @doc "仅按原关闭证据枚举终局，不使用新物理绑定或现役评论。"
+  def receive_closed_scope_in_transaction({:article, :post, _, scope} = key, expected, cursor) do
+    with {:ok, [parent]} <- RevisionHistory.history_in_transaction([key]),
+         true <- Map.take(parent, @revision_fields) == expected,
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, scope),
+         source = Map.take(instance, [:physical_binding_id, :community_ref, :article_id]),
+         ctx = %Search.Ctx{
+           registry: %{},
+           entry: :index,
+           purpose: :index,
+           actor: nil,
+           communities: [instance.community_ref],
+           index_scopes: %{scope => Map.put(source, :thread, :post)}
+         },
+         page = %{scope_ref: scope, limit: @page_size, after: cursor},
+         {:ok, keys} <- RevisionHistory.scan_closed_in_transaction(page, ctx) do
+      receive_page(keys, :closed)
+    else
+      false -> {:error, :revision_not_available}
+      nil -> {:error, :scope_mismatch}
+      error -> error
+    end
+  end
+
+  defp receive_page([], _), do: {:ok, nil}
+
+  defp receive_page(keys, ctx) do
+    result = if ctx == :closed, do: closed_in_transaction(keys), else: verify_current(keys, ctx)
+
+    with {:ok, rows} <- result,
+         {:ok, _} <- Search.persist_documents(rows) do
+      {:ok, if(length(keys) == @page_size, do: List.last(keys))}
+    end
+  end
 
   @doc "在领取事务中只确认事件所指修订；已被权威来源替代的事件不写索引。"
   def receive_in_transaction(key, :current, expected) do
