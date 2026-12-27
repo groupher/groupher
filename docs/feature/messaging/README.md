@@ -31,7 +31,7 @@ GraphQL mailbox
 ```
 
 - [Mailbox resolver](../../../backend/api/lib/groupher_server_web/resolvers/accounts/mailbox.ex)以登录用户作为收件人。分页、摘要和标读经 [Accounts.Inbox](../../../backend/api/lib/groupher_server/accounts/inbox.ex)进入 [ViewerInbox](../../../backend/api/lib/groupher_server/messaging/viewer_inbox.ex)。[混合入口回归](../../../backend/api/test/groupher_server_web/query/accounts/inbox_cutover_test.exs)覆盖旧引用失效与部分标读续作。
-- [Accounts.Mailbox](../../../backend/api/lib/groupher_server/accounts/mailbox.ex)仍被旧写入口用于维护账户摘要与缓存。统一收件箱按原事实核验可见未读，旧缓存及旧写入口待同窗退场。
+- [Accounts.Mailbox](../../../backend/api/lib/groupher_server/accounts/mailbox.ex)仅为旧写入口维护未读投影和缓存失效。用户摘要由统一收件箱按原事实及当前授权计算。旧缓存及旧写入口待同窗退场。关注切换前须停领并对账缺少原关系标识的旧关注和撤销任务。
 - [SendNotice](../../../backend/api/lib/groupher_server/messaging/commands/send_notice.ex)区分独立命令和调用方持有事务的批量操作。前者在事务中更新摘要，提交后失效缓存。后者返回受影响收件人，外层负责同事务同步摘要和提交后失效。[Notify](../../../backend/api/lib/groupher_server/messaging/notify.ex)包含请求和首发的专门路径，逐类核对实际落库，不能把返回成功直接当作送达。
 - [Mentions.Persist](../../../backend/api/lib/groupher_server/messaging/mentions/persist.ex)按目标、内容版本与收件人防重。文章过滤作者自身，评论分支在该函数中不做同样过滤。修改前核对上游过滤和[提及测试](../../../backend/api/test/groupher_server/messaging/mention_test.exs)。
 

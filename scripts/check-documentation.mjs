@@ -354,7 +354,6 @@ const checkElixirSharedFunctions = () => {
       'request_actor.ex',
     ].map((file) => `backend/api/lib/groupher_server/${file}`),
     ...[
-      'accounts/mailbox/query.ex',
       'accounts/mailbox/projection.ex',
       'accounts/mailbox/effects.ex',
       'accounts/mailbox/workflow.ex',

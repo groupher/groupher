@@ -280,9 +280,6 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Mailbox,
     as: :invalidate_users
 
-  @doc "Delegates GroupherServer.Accounts.Mailbox.status/1 through the Accounts Context boundary."
-  defdelegate mailbox_status(arg1), to: GroupherServer.Accounts.Mailbox, as: :status
-
   @doc "Delegates GroupherServer.Accounts.Mailbox.update_status_many_in_transaction/1 through the Accounts Context boundary."
   defdelegate mailbox_update_status_many_in_transaction(arg1),
     to: GroupherServer.Accounts.Mailbox,
