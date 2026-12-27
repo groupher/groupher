@@ -48,9 +48,9 @@ defmodule GroupherServer.CMS.Tickets.Effects do
 
   ## Examples
 
-      Effects.enqueue_activity(community, ticket_state, activity, command_id)
+      Effects.enqueue_activity(community, ticket_state, activity, actor, command_id)
   """
-  defdelegate enqueue_activity(community, state, activity, command_id),
+  defdelegate enqueue_activity(community, state, activity, actor, command_id),
     to: Notifications
 
   @doc """
@@ -58,9 +58,9 @@ defmodule GroupherServer.CMS.Tickets.Effects do
 
   ## Examples
 
-      Effects.enqueue_update(community, ticket_state, update, command_id)
+      Effects.enqueue_update(community, ticket_state, update, actor, command_id)
   """
-  defdelegate enqueue_update(community, state, update, command_id), to: Notifications
+  defdelegate enqueue_update(community, state, update, actor, command_id), to: Notifications
 
   @doc """
   Delivers one Ticket notification Outbox event.

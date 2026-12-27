@@ -48,6 +48,16 @@ defmodule GroupherServer.Messaging do
     to: Messaging.PostInbox,
     as: :withdraw_in_transaction
 
+
+  @doc """
+  按已核实的 Ticket 业务发生写入或终止单条站内展示。
+
+  ## Examples
+
+      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
+  """
+  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
+
   @doc """
   受信本人设置直接提及站内偏好。
 

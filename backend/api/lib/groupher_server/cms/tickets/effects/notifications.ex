@@ -35,13 +35,16 @@ defmodule GroupherServer.CMS.Tickets.Effects.Notifications do
   alias Activity.Model.TicketLog
   alias CMS.Outbox.DedupeKey
 
-  alias CMS.Tickets.{PublicPosts, Model.Source}
+  alias CMS.Tickets.{NoticeFact, PublicPosts, Model.Source}
 
   @doc "Enqueues an eligible public Ticket Activity in the caller transaction."
-  def enqueue_activity(_community, state, %TicketLog{} = activity, operation_ref) do
+  def enqueue_activity(community, state, %TicketLog{} = activity, actor, operation_ref) do
     cond do
       state.type != :user ->
         {:ok, :pass}
+
+      activity.action in [:work_status_changed, :published] and NoticeFact.enabled?() ->
+        NoticeFact.capture(community, state, activity, actor, operation_ref)
 
       activity.action in [:work_status_changed, :published] and
           eligible_public_ticket?(state.article_id) ->
@@ -52,23 +55,32 @@ defmodule GroupherServer.CMS.Tickets.Effects.Notifications do
     end
   end
 
-  def enqueue_activity(_community, _state, _activity, _command_id), do: {:ok, :pass}
+  def enqueue_activity(_community, _state, _activity, _actor, _command_id), do: {:ok, :pass}
 
   @doc "Enqueues a public User Ticket update in the caller transaction."
   def enqueue_update(
-        _community,
+        community,
         state,
         %TicketUpdate{visibility: :public} = update,
+        actor,
         operation_ref
       ) do
-    if state.type == :user and eligible_public_ticket?(state.article_id) do
-      enqueue(state, "ticket_update", update.id, operation_ref)
-    else
-      {:ok, :pass}
+    cond do
+      state.type != :user ->
+        {:ok, :pass}
+
+      NoticeFact.enabled?() ->
+        NoticeFact.capture(community, state, update, actor, operation_ref)
+
+      eligible_public_ticket?(state.article_id) ->
+        enqueue(state, "ticket_update", update.id, operation_ref)
+
+      true ->
+        {:ok, :pass}
     end
   end
 
-  def enqueue_update(_community, _state, _update, _command_id), do: {:ok, :pass}
+  def enqueue_update(_community, _state, _update, _actor, _command_id), do: {:ok, :pass}
 
   @doc "Delivers one Outbox notification intent with per-recipient idempotency."
   def deliver(%{event: "ticket.notification", data: data}) do

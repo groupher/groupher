@@ -9,11 +9,11 @@ defmodule GroupherServer.CMS.Tickets.Notifications do
   alias CMS.Tickets.Effects
 
   @doc "Queues a Ticket Activity notification under the supplied command identity."
-  defdelegate enqueue_activity(community, state, activity, command_id),
+  defdelegate enqueue_activity(community, state, activity, actor, command_id),
     to: Effects
 
   @doc "Queues a Ticket update notification under the supplied command identity."
-  defdelegate enqueue_update(community, state, update, command_id), to: Effects
+  defdelegate enqueue_update(community, state, update, actor, command_id), to: Effects
 
   @doc "Delivers a queued Ticket notification event."
   defdelegate deliver(event), to: Effects, as: :deliver_notification
