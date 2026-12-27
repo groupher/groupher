@@ -339,7 +339,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
          _ticket_sources
        )
        when type in [:upvote, :emotion] do
-    notify? = action == :add or (type == :upvote and InboxOrigin.enabled?())
+    notify? = type == :upvote and (action == :add or InboxOrigin.enabled?())
     {:ok, if(notify?, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
   end
 

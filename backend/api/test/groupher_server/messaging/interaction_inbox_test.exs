@@ -150,6 +150,7 @@ defmodule GroupherServer.Test.Messaging.InteractionInboxTest do
              Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
 
     deliver()
+
     assert {:ok, %{entries: [%{actor_count: 1, read_ref: current}]}} =
              Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
 
@@ -243,8 +244,47 @@ defmodule GroupherServer.Test.Messaging.InteractionInboxTest do
   test "无社区上下文收藏由真实 Gate 拒绝，不能直接降级为共享范围", ctx do
     assert {:error, %{reason: :scope_context_missing}} =
              Interactions.collect(%{ctx.post | community: nil}, ctx.actor, Ecto.UUID.generate())
+
     assert [] = current_facts(ctx.owner.id)
     refute Repo.exists?(from(o in NoticeOrigin, where: o.recipient_id == ^ctx.owner.id))
+  end
+
+  test "表情和真实点赞互不影响，旧表情任务只终止不投递", ctx do
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = Interactions.emotion(ctx.post, :beer, ctx.actor, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    event = Repo.get_by!(InteractionEvent, operation_ref: receipt.operation_ref)
+    first = change(ctx.post, ctx.actor, :upvote)
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    refute notification_task(event)
+    assert Repo.get_by(ConsumerTodo, event_id: event.id, consumer: "stats")
+    assert notification_task(first)
+    # 只构造遗留待办，其他事实均由真实命令产生。
+    stats = Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "stats")
+
+    old =
+      stats
+      |> Map.from_struct()
+      |> Map.drop([:id, :__meta__])
+      |> Map.put(:consumer, "notification")
+
+    Repo.insert!(struct!(ConsumerTodo, old))
+    assert {:ok, [_ | _]} = Consumers.run(:notification)
+    assert %{status: :terminated} = notification_task(event)
+    assert [%{occurrence_ref: ref}] = current_facts(ctx.owner.id)
+    assert ref == first.fact_ref
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.owner.id)
+
+    assert {:ok, _} = Interactions.undo_emotion(ctx.post, :beer, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, []} = Consumers.run(:notification)
+    assert [%{occurrence_ref: ^ref}] = current_facts(ctx.owner.id)
+    assert {:ok, _} = Interactions.emotion(ctx.post, :beer, ctx.actor, Ecto.UUID.generate())
+    change(ctx.post, ctx.actor, :undo_upvote)
+    deliver()
+    assert [] = current_facts(ctx.owner.id)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.owner.id)
+    assert %{viewer_has_upvoted: false} = Interactions.viewer_state(ctx.post, ctx.actor)
   end
 
   test "自操作不创建站内事实", ctx do

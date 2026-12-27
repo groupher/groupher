@@ -61,10 +61,6 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
           {:upvote, event.target_type, event.stable_target_ref, event.author_user_ref,
            event.binding_ref, event.community_ref}
 
-        %InteractionEvent{type: :emotion, action: :add} = event ->
-          {event.target_type, event.stable_target_ref, event.type, event.identity_ref,
-           event.author_user_ref, event.binding_ref, event.community_ref}
-
         _ ->
           {:individual, claim.id}
       end
@@ -276,6 +272,11 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     deliver_upvote_achievements(events)
   end
 
+  # 旧任务只确认终局，不再用表情冒充点赞。
+  defp deliver_event_group(:notification, [%InteractionEvent{type: :emotion}]) do
+    notice_result(:terminated)
+  end
+
   defp deliver_event_group(:notification, [%InteractionEvent{type: type} | _] = events)
        when type in [:upvote, :collect] do
     if InboxOrigin.enabled?() do
@@ -382,11 +383,17 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
     deliver_collect_notifications([event])
   end
 
-  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :article} = event) do
+  defp deliver(
+         :notification,
+         %InteractionEvent{type: :upvote, action: :add, target_type: :article} = event
+       ) do
     with {:ok, context} <- notification_context(event), do: notify(context, event)
   end
 
-  defp deliver(:notification, %InteractionEvent{action: :add, target_type: :comment} = event) do
+  defp deliver(
+         :notification,
+         %InteractionEvent{type: :upvote, action: :add, target_type: :comment} = event
+       ) do
     with {:ok, {article, actor}} <- notification_context(event),
          %Comment{} = comment <-
            Repo.one(
@@ -586,10 +593,6 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Effects do
   end
 
   defp apply_collect_credit(_credit, :add), do: {:ok, :terminated}
-
-  defp comment_notice(%InteractionEvent{type: :emotion}, _article, _comment, _actor) do
-    notice_result(:pass)
-  end
 
   defp comment_notice(event, article, comment, actor) do
     Messaging.record_notice_in_transaction(

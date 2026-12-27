@@ -52,8 +52,13 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
       assert {:ok, _} = Consumers.run(:notification)
       assert {:ok, []} = Consumers.run(:notification)
 
-      assert %{status: :done} =
-               Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+      if @reaction == :upvote do
+        assert %{status: :done} =
+                 Repo.get_by!(ConsumerTodo, event_id: event.id, consumer: "notification")
+      else
+        refute Repo.get_by(ConsumerTodo, event_id: event.id, consumer: "notification")
+        assert Repo.get_by(ConsumerTodo, event_id: event.id, consumer: "stats")
+      end
 
       refute Repo.get_by(CommunitySubscriber, community_id: mirror.id, user_id: actor.id)
       refute Repo.get_by(CommunitySubscriber, community_id: source.id, user_id: actor.id)
@@ -63,7 +68,7 @@ defmodule GroupherServer.Test.CMS.Interactions.CommentOutboxContext do
   test "a removed request Community does not redirect a delayed reaction", context do
     ~m(source mirror actor comment)a = context
     command_id = Ecto.UUID.generate()
-    assert {:ok, _} = react(:emotion, comment, actor, command_id)
+    assert {:ok, _} = react(:upvote, comment, actor, command_id)
     event = Repo.get_by!(InteractionEvent, operation_ref: receipt_operation(actor, command_id))
 
     Repo.delete_all(
