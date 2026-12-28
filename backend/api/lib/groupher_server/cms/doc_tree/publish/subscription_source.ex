@@ -67,7 +67,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
 
   @doc "仅在本人和匿名均可读取当前连续绑定时开放 Doc 选项。"
   def scope(site, article, actor) do
-    with {:ok, _} <- CMS.Gate.access_check(actor, :read, %{id: article.id, thread: :doc, community: site}),
+    with {:ok, _} <-
+           CMS.Gate.access_check(actor, :read, %{id: article.id, thread: :doc, community: site}),
          true <- MapSet.member?(public_articles(site.id, [article.id]), article.id),
          %BindingInstance{} = instance <-
            Repo.one(
@@ -108,11 +109,37 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
          %Article{} = article <- Repo.get(Article, data.target_ref) do
       access =
         if state == :current and
-             match?({:ok, _}, CMS.Gate.access_check(viewer, :read, %{id: article.id, thread: :doc, community: site})),
+             match?(
+               {:ok, _},
+               CMS.Gate.access_check(viewer, :read, %{
+                 id: article.id,
+                 thread: :doc,
+                 community: site
+               })
+             ),
            do: :public,
            else: :terminated
 
-      {:ok, %{access: access, actor_id: data.actor_id, versions: %{}}}
+      previous? =
+        Repo.exists?(
+          from(member in DocsReleaseArticle,
+            join: release in DocsRelease,
+            on: release.id == member.release_id,
+            where:
+              release.sealed and release.community_id == ^site.id and
+                release.id < ^data.release_id,
+            where: member.article_id == ^data.target_ref and member.action == :publish
+          )
+        )
+
+      {:ok,
+       %{
+         access: access,
+         actor_id: data.actor_id,
+         target_ref: data.target_ref,
+         occurrence_type: if(previous?, do: :edit, else: :publication),
+         versions: %{}
+       }}
     else
       _ -> {:error, :doc_subscription_unverified}
     end

@@ -140,7 +140,8 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
           match_ref: match.match_ref,
           scope_ref: scope,
           actor_id: f.actor.id,
-          occurrence_ref: match.resource_occurrence,
+          occurrence_ref: match.selection_ref,
+          occurrence_type: :edit,
           occurred_at: match.occurred_at,
           generation: match.channel_generation
         }
@@ -150,7 +151,21 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
                    Subs.verify_doc_reads_in_transaction(reader.id, [anchor])
                  end)
 
-        assert %{access: :public, eligibility: :eligible} = proofs[match.match_ref]
+        assert %{access: :public, eligibility: :eligible, target_ref: target} =
+                 proofs[match.match_ref]
+
+        assert target == f.article.id
+
+        assert {:ok, {:ok, evidence}} =
+                 Repo.transaction(fn ->
+                   Subs.doc_subscription_evidence_in_transaction(
+                     match.selection_ref,
+                     scope,
+                     reader.id
+                   )
+                 end)
+
+        assert %{inbox: {1, 1}} = evidence[{:subscription, match.match_ref}]
       end
 
       invalid = %{event | payload: %{event.payload | snapshot_ref: Ecto.UUID.generate()}}

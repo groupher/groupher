@@ -474,6 +474,28 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end)
   end
 
+  @doc "按原选版冻结的 Match 逐项复核，不能用当前选项补造理由。"
+  def doc_evidence(snapshot_id, scope_ref, recipient_id) do
+    if Repo.in_transaction?() do
+      matches =
+        Repo.all(
+          from(m in Match,
+            where: m.condition_option_type == :doc_release and m.occurrence_ref == ^snapshot_id,
+            where: m.scope_ref == ^scope_ref and m.recipient_id == ^recipient_id
+          )
+        )
+
+      Enum.reduce_while(matches, {:ok, %{}}, fn match, {:ok, result} ->
+        case evidence_for(match) do
+          {:ok, proof} -> {:cont, {:ok, Map.merge(result, proof)}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   @doc "读取原 Doc 发布的订阅依据。"
   def verify_doc_reads(recipient, anchors), do: verify_reads(recipient, anchors, :doc_release)
 
@@ -532,12 +554,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp valid_read_anchor?(_, _), do: false
 
-  defp valid_occurrence?("doc:" <> value, :doc_release) do
-    case String.split(value, ":", parts: 2) do
-      [release, id] -> match?({:ok, n} when n > 0, cursor(release)) and uuid?(id)
-      _ -> false
-    end
-  end
+  defp valid_occurrence?(ref, :doc_release), do: uuid?(ref)
 
   defp valid_occurrence?(ref, :ticket_activity) when is_binary(ref) do
     case String.split(ref, ":", parts: 2) do
@@ -590,7 +607,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
       proof = Map.fetch!(proofs, match.match_ref)
 
       if anchor.scope_ref == match.scope_ref and
-           anchor.occurrence_ref == match.resource_occurrence and
+           occurrence_matches?(match, anchor, proof) and
            anchor.actor_id == proof.actor_id and
            DateTime.compare(anchor.occurred_at, match.occurred_at) == :eq and
            anchor.generation == match.channel_generation do
@@ -602,6 +619,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
       end
     end)
   end
+
+  defp occurrence_matches?(%Match{condition_option_type: :doc_release} = match, anchor, proof) do
+    anchor.occurrence_ref == match.selection_ref and
+      Map.get(anchor, :occurrence_type) == proof.occurrence_type
+  end
+
+  defp occurrence_matches?(match, anchor, _),
+    do: anchor.occurrence_ref == match.resource_occurrence
 
   @doc "仅在本页事务中登记首次命中，重放复用同一条凭据。"
   def publish(%Match{authorization_type: :public_post_resource} = match) do

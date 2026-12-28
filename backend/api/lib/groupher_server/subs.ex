@@ -58,6 +58,11 @@ defmodule GroupherServer.Subs do
   @doc "只在联合测试中打开公开 Post 资源扫描。"
   defdelegate resource_enabled?(), to: Subs.Config
 
+  @doc "按原 Doc 选版和绑定复核同一收件人的全部订阅理由。"
+  defdelegate doc_subscription_evidence_in_transaction(snapshot_id, scope_ref, recipient_id),
+    to: Subs.ResourceEvents,
+    as: :doc_evidence
+
   @doc "按本人原 Doc 发布读取订阅依据。"
   defdelegate verify_doc_reads_in_transaction(recipient, anchors),
     to: Subs.ResourceEvents,
