@@ -7,6 +7,7 @@ import {
   GROUPHER_AUTH_CSRF_VALUE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
+import { inboxEvidence } from '../../ci/inbox-evidence'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
@@ -154,9 +155,11 @@ async function publishDockerEdit(
     mutation,
     variables,
   )
+  const publishedAt = performance.now()
   expect(edited.publishArticle.snapshotId).not.toBe(snapshotId)
   expect(edited.publishArticle.plainText).toContain('Docker')
   expect(await data(owner, mutation, variables)).toEqual(edited)
+  return publishedAt
 }
 
 async function session(page: Page) {
@@ -270,9 +273,10 @@ test(
       thread: 'POST' as const,
       innerId: href!.split('/').pop()!,
     }
+    const mentionCommand = randomUUID()
     await publish(owner, {
       action: 'comment.create',
-      commandId: randomUUID(),
+      commandId: mentionCommand,
       target: { article },
       payload: {
         content: {
@@ -309,9 +313,20 @@ test(
 
     const references: Array<{ id: string; reference: string }> = []
     const streams = ['mentions', 'notifications'] as const
-    const fixtures = await Promise.all(
+    const results = await Promise.allSettled(
       streams.map((stream) => settledEntries(recipient, stream, 1)),
     )
+    const fixtures = results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    )
+    if (fixtures.length !== streams.length) {
+      const states = await inboxEvidence(users.community, mentionCommand, reply.commandId)
+      await test.info().attach('inbox.delivery', {
+        contentType: 'application/json',
+        body: JSON.stringify({ streams: results.map((result) => result.status), states }),
+      })
+      for (const result of results) if (result.status === 'rejected') throw result.reason
+    }
     await expectUnread(recipient, 1, 1)
     await openAccountMenu(recipient)
     await recipient.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
@@ -492,9 +507,13 @@ test(
 
     const { snapshot } = await publishPost(owner, community)
     const topic = await updateDockerTopic(recipient, community)
-    await publishDockerEdit(owner, community, snapshot, reader!.login)
+    const publishedAt = await publishDockerEdit(owner, community, snapshot, reader!.login)
     // A minute sweep can dispatch the edit, then the next sweep dispatches the derived topic match.
     const [mention] = await settledEntries(recipient, 'mentions', 1, 135_000)
+    await test.info().attach('inbox.private-arrival', {
+      contentType: 'application/json',
+      body: JSON.stringify({ firstVisibleMs: Math.round(performance.now() - publishedAt) }),
+    })
     expect(mention.readRef).toBeTruthy()
     await expectUnread(recipient, 1, 0)
     const paused = await updateDockerTopic(recipient, community, topic)
