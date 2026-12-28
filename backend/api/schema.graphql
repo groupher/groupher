@@ -857,6 +857,11 @@ type RootMutationType {
   "Confirm one mailbox stream, resuming with the same operation until complete."
   markReadAll(type: MailboxType!, operationRef: String!): MailboxReadResult
 
+  "社区所有者按当前边界建立私有社区、授予或撤销成员实例。"
+  updatePrivateMembership(
+    community: String!, commandId: ID!, action: PrivateMembershipAction!, userId: ID!, memberId: ID!, boundary: Int!
+  ): PrivateMembershipUpdate
+
   "Create an Application-scoped Community Logo upload intent"
   createCommunityApplicationLogoUploadIntent(input: ApplicationLogoUploadInput!): ApplicationLogoUploadIntent!
 
@@ -9585,6 +9590,18 @@ type Dsb {
 
   "Enabled analytics configurations that passed provider validation."
   enabledThirdPartyAnalytics: [DsbThirdPartyAnalytics]
+}
+
+enum PrivateMembershipAction {
+  PRIVATE
+  GRANT
+  REVOKE
+}
+
+type PrivateMembershipUpdate {
+  memberId: ID!
+  boundary: Int!
+  currentBoundary: Int!
 }
 
 enum PostSubscriptionOption {

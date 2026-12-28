@@ -229,6 +229,32 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
     end
   end
 
+  @doc "仅由社区所有者按原成员实例和授权边界变更。"
+  def update_private_membership(_, args, %{context: %{cur_user: actor}}) do
+    with true <- Subs.publication_live?(),
+         {user_id, ""} when user_id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.user_id),
+         {member_id, ""} when member_id in 0..9_223_372_036_854_775_807 <-
+           Integer.parse(args.member_id),
+         params = %{
+           user_id: user_id,
+           member_id: member_id,
+           action: args.action,
+           boundary: args.boundary
+         },
+         {:ok, result} <-
+           CMS.update_private_membership(args.community, actor, args.command_id, params) do
+      {:ok,
+       %{
+         member_id: result.receipt["member_id"],
+         boundary: result.receipt["boundary"],
+         current_boundary: result.boundary
+       }}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_private_membership}
+    end
+  end
+
   @doc "仅返回本人当前社区选择，缺少有效规则域时不提供入口。"
   def community_subscription_choice(_root, %{community: community}, %{context: %{cur_user: actor}}) do
     case Subs.community_choice(community, actor) do

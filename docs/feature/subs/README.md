@@ -12,6 +12,10 @@
 
 邮件默认关闭。本人在现有关系上执行 ENABLE_EMAIL 或 DISABLE_EMAIL，独立维护渠道起点和代次。撤回后重新开启只覆盖新发生。原 Match 需通过 [邮件资格复核](../../../backend/api/lib/groupher_server/subs/email_authorization.ex)，投递还需账户验证、原账户代次和当前资源授权。部署默认关闭，跨模块投递、私有成员及其他资源仍待联验。
 
+## 私有成员实例
+
+社区所有者在受控写权启用时，通过 updatePrivateMembership 对空社区启用私有范围。首次边界为 1。授予或撤销都要提交当前边界，撤销须指定原成员实例。重放返回原回执和当前边界。再次加入会建立新实例，旧发生不能复用新授权。成员关系由 [CMS 成员权威](../../../backend/api/lib/groupher_server/cms/communities/private_members.ex) 管理。社区、文章、评论的公开读取路径核对当前成员和社区所有者。现有 Post 首发证明依赖匿名可见，私有发布、订阅及其撤权投递仍需独立来源证据和联合验收。
+
 ## 当前可用路径
 
 ```text

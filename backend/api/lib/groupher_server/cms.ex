@@ -609,6 +609,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "由社区所有者管理私有成员实例。"
+  defdelegate update_private_membership(site, actor, command_id, params),
+    to: __MODULE__.Communities.PrivateMembership,
+    as: :execute
+
+  @doc "核验原发生时有效且连续的成员实例。"
+  defdelegate verify_private_membership(site_id, user_id, boundary, member_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :verify
+
   @doc "在本人订阅命令内锁定社区并核验当前读权限。"
   defdelegate authorize_community_subscription_in_transaction(actor, community),
     to: __MODULE__.Communities.Subscriptions.Policy,

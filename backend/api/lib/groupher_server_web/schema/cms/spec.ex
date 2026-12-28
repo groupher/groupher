@@ -3348,6 +3348,18 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     end
   end
 
+  enum :private_membership_action do
+    value(:private)
+    value(:grant)
+    value(:revoke)
+  end
+
+  object :private_membership_update do
+    field(:member_id, non_null(:id))
+    field(:boundary, non_null(:integer))
+    field(:current_boundary, non_null(:integer))
+  end
+
   enum :post_subscription_option do
     value(:post_comment)
     value(:post_solution)
