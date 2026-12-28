@@ -12,9 +12,30 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   alias Messaging.NotificationRead
   alias Performance.SqlCapture
 
-  @moduletag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  if System.get_env("TEST_REF_ISOLATED") != "1" do
+    @moduletag :skip
+  end
 
-  setup do
+  setup context do
+    if context[:subscription_source] do
+      for key <- [
+            :subs_community_commands,
+            :post_publication_joint,
+            :post_resource_joint,
+            :post_comment_joint
+          ] do
+        old = Application.fetch_env(:groupher_server, key)
+        Application.put_env(:groupher_server, key, true)
+
+        on_exit(fn ->
+          case old do
+            {:ok, value} -> Application.put_env(:groupher_server, key, value)
+            :error -> Application.delete_env(:groupher_server, key)
+          end
+        end)
+      end
+    end
+
     key = :ticket_notice_joint
     previous = Application.fetch_env(:groupher_server, key)
     Application.put_env(:groupher_server, key, true)
@@ -70,6 +91,92 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     }
 
     ctx
+  end
+
+  @tag :subscription_source
+  test "真实 Ticket 发布只冻结一个订阅来源，重放沿用原活动及连续绑定", ctx do
+    command = Ecto.UUID.generate()
+    run = publication(ctx, command)
+    assert {:ok, _} = run.()
+    assert {:ok, _} = run.()
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    record = Repo.get_by!(Model.Event, type: "subs_ticket_scan", operation_ref: operation)
+    assert record.payload["action"] == "published"
+    assert record.payload["target_ref"] == ctx.ticket.id
+    assert record.payload["community_ref"] == ctx.site.ref
+    registry = GroupherServer.Subs.ResourceEvents.registry!()
+    assert {:ok, source} = EventHub.source_event(registry, record.id, :subs_ticket_scan, 1)
+
+    assert {:ok, {:ok, :current}} =
+             Repo.transaction(fn -> CMS.verify_ticket_subscription_in_transaction(source) end)
+
+    altered = %{source | payload: %{source.payload | sequence: source.payload.sequence + 1}}
+
+    assert {:ok, {:error, :invalid_ticket_notice}} =
+             Repo.transaction(fn -> CMS.verify_ticket_subscription_in_transaction(altered) end)
+  end
+
+  @tag :subscription_source
+  test "普通用户选择 Ticket 后只认领新公开进展，取消后原依据失效", ctx do
+    assert {:ok, _} = publish(ctx, Ecto.UUID.generate())
+    article = %CMS.Model.Article{id: ctx.ticket.id, thread: :ticket, community: ctx.site}
+    alias GroupherServer.Subs
+
+    assert {:ok, %{scope_ref: scope, current: nil}} =
+             Subs.post_choice(article, ctx.late, :ticket_activity)
+
+    input = %{
+      action: :select,
+      option: :ticket_activity,
+      scope_ref: scope,
+      subscription_id: 0,
+      revision: 0
+    }
+
+    assert {:ok, %{current: selected}} =
+             Subs.update_post(article, ctx.late, Ecto.UUID.generate(), input)
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = update(ctx, :public, nil, command)
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    record = Repo.get_by!(Model.Event, type: "subs_ticket_scan", operation_ref: operation)
+    registry = Subs.ResourceEvents.registry!()
+    assert {:ok, source} = EventHub.source_event(registry, record.id, :subs_ticket_scan, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(source, nil) end)
+
+    match = Repo.get_by!(Subs.Model.Match, recipient_id: ctx.late.id, source_event_id: record.id)
+    assert match.condition_option_type == :ticket_activity
+
+    anchor = %{
+      match_ref: match.match_ref,
+      scope_ref: scope,
+      actor_id: ctx.actor.id,
+      occurrence_ref: match.resource_occurrence,
+      occurred_at: match.occurred_at,
+      generation: match.channel_generation
+    }
+
+    check = fn ->
+      Repo.transaction(fn -> Subs.verify_ticket_reads_in_transaction(ctx.late.id, [anchor]) end)
+    end
+
+    assert {:ok, {:ok, proofs}} = check.()
+    assert %{access: :public, eligibility: :eligible} = proofs[match.match_ref]
+
+    cancel = %{
+      input
+      | action: :cancel,
+        subscription_id: selected.subscription_id,
+        revision: selected.revision
+    }
+
+    assert {:ok, %{current: nil}} =
+             Subs.update_post(article, ctx.late, Ecto.UUID.generate(), cancel)
+
+    assert {:ok, {:ok, proofs}} = check.()
+    assert %{access: :public, eligibility: :terminated} = proofs[match.match_ref]
   end
 
   test "关闭 Ticket 范围时原 Outbox 交付冻结名单到统一收件箱", ctx do

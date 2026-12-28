@@ -13,7 +13,6 @@ defmodule GroupherServer.Subs.MatchRechecks do
   alias Subs.Model.Match
   alias Subs.Persist.Matches
 
-
   @page_size 4
 
   event(:subs_match_recheck_scope,
@@ -41,6 +40,9 @@ defmodule GroupherServer.Subs.MatchRechecks do
   )
 
   listen([:subs_match_recheck_scope, :subs_match_recheck_page, :subs_match_recheck])
+
+  @doc "成员实例关闭时按原实例重查，重新加入不会恢复旧资格。"
+  def member_revoked(id, operation_ref), do: enqueue("member", id, 0, operation_ref)
 
   @doc "暂停和取消终止原关系的未结资格，恢复不补发。"
   def choice_changed(%{action: action, subscription_id: id, revision: revision}, operation_ref)
@@ -131,6 +133,7 @@ defmodule GroupherServer.Subs.MatchRechecks do
       case type do
         "resource_review" -> uuid?(ref)
         "comment" -> is_integer(ref) and ref > 0 and generation > 0
+        "member" -> is_integer(ref) and ref > 0 and generation == 0
         "subscription" -> is_integer(ref) and ref > 0
         "module" -> is_binary(ref) and ref != ""
         "binding" -> ref == change and generation == 0
@@ -235,6 +238,10 @@ defmodule GroupherServer.Subs.MatchRechecks do
     from(m in Match,
       where: m.resource_scope_ref == ^scope and m.resource_occurrence == ^Integer.to_string(id)
     )
+  end
+
+  defp scoped(%{scope_type: "member", scope_ref: id}) do
+    from(m in Match, where: m.member_id == ^id)
   end
 
   defp scoped(%{scope_type: "subscription", scope_ref: id, generation: revision}) do

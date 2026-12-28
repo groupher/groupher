@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   alias Activity.Model.TicketLog
   alias CMS.Gate.Context.Scope
   alias CMS.Model.{Article, ArticleBinding, ArticleReviewBlock, Author, BindingInstance}
-  alias CMS.Model.{Comment, CommandReceipt, TicketState, TicketUpdate}
+  alias CMS.Model.{Comment, CommandReceipt, TicketState, TicketUpdate, Community}
   alias CMS.Tickets.{Model.Source, PublicPosts}
 
   @doc "只允许受信用户命令产生的公开 Ticket 事实。"
@@ -59,6 +59,56 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   end
 
   defp matches_update?(_, _), do: false
+
+  @doc "校验原 Ticket 活动及连续绑定，角色名单不作为订阅授权。"
+  def verify_subscription(%{type: :subs_ticket_scan, payload: data, meta: meta}) do
+    original = Map.merge(data, %{ticket_ref: data.target_ref, occurrence_ref: data.origin_ref})
+
+    with true <- Repo.in_transaction?(),
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+         true <-
+           instance.article_id == data.target_ref and instance.community_ref == data.community_ref,
+         {:ok, :pass} <-
+           CMS.Articles.MutationLock.admit([data.target_ref], [instance.community_id], :exclusive),
+         {:ok, state} <- verify(original, meta),
+         %Community{} = community <- Repo.get(Community, instance.community_id),
+         {:ok, current} <- ticket_scope(data.target_ref, community, nil) do
+      if state == :current and current == instance do
+        {:ok, :current}
+      else
+        {:ok, :terminated}
+      end
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_ticket_notice}
+    end
+  end
+
+  @doc "读取原 Ticket 活动、当前 Gate 和连续绑定，不获取写锁。"
+  def subscription_proof(%{type: :subs_ticket_scan, payload: data, meta: meta}, match) do
+    original = Map.merge(data, %{ticket_ref: data.target_ref, occurrence_ref: data.origin_ref})
+
+    with true <- match.target_ref == data.target_ref and match.scope_ref == data.scope_ref,
+         true <-
+           match.operation_ref == meta.operation_ref and match.occurred_at == meta.occurred_at,
+         true <-
+           match.selection_ref == data.activity_ref and match.occurrence_ref == data.origin_ref,
+         true <-
+           match.community_ref == data.community_ref and match.rule_boundary == data.boundary,
+         true <-
+           match.post_generation == data.generation and
+             match.post_enabled_from_boundary == data.enabled_from,
+         {:ok, state} <- verify(original, meta),
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+         %Community{} = site <- Repo.get(Community, instance.community_id),
+         %User{} = viewer <- Repo.get(User, match.recipient_id),
+         {:ok, current} <- ticket_scope(data.target_ref, site, viewer) do
+      access = if state == :current and current == instance, do: :public, else: :terminated
+      {:ok, %{access: access, actor_id: data.actor_id, versions: %{}}}
+    else
+      _ -> {:error, :invalid_ticket_notice}
+    end
+  end
 
   @doc "核对受信命令主体、原活动、原公开更新和终止记录。"
   def verify(data, meta) do
@@ -245,7 +295,6 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   end
 
   alias CMS.Articles.MutationLock
-  alias CMS.Model.Community
   alias CMS.Tickets.NoticeFact
 
   @doc "一批原事件只加载一次活动、回执和公开更新，每社区复用同一 Gate 与角色集合。"

@@ -76,6 +76,37 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     :ok
   end
 
+  test "两个真实 Doc 发布保留独立订阅来源与原选版" do
+    key = :event_hub_live_scopes
+    old = Application.fetch_env(:groupher_server, key)
+    Application.put_env(:groupher_server, key, [:direct_mentions, :post_subscriptions])
+    on_exit(fn ->
+      case old do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+      EventHub.install_registry!()
+    end)
+
+    registry = EventHub.install_registry!()
+    f = prepare_release(:publication)
+    first = publish_pending(f)
+    second = publish_title(f, "New public version")
+    refute first.release_id == second.release_id
+    for release <- [first, second] do
+      operation = Repo.get_by!(CommandReceipt, command_id: release.command_id).operation_ref
+      source = Repo.get_by!(EventHub.Model.Event, type: "subs_doc_release_scan", operation_ref: operation)
+      assert source.payload["release_id"] == release.release_id
+      assert source.payload["snapshot_ref"] == release.snapshot_id
+      assert {:ok, event} = EventHub.source_event(registry, source.id, :subs_doc_release_scan, 1)
+      assert {:ok, {:ok, :current}} =
+               Repo.transaction(fn -> CMS.verify_doc_subscription_in_transaction(event) end)
+      invalid = %{event | payload: %{event.payload | snapshot_ref: Ecto.UUID.generate()}}
+      assert {:ok, {:error, :doc_subscription_unverified}} =
+               Repo.transaction(fn -> CMS.verify_doc_subscription_in_transaction(invalid) end)
+    end
+  end
+
   test "Docs directory release and Outbox intent roll back together under one operation" do
     {:ok, actor} =
       db_insert(:user, %{

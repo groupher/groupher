@@ -23,6 +23,14 @@ defmodule GroupherServer.Subs do
     to: Subs.MatchEvents,
     as: :edit_evidence
 
+  @doc "成员授权终止时原子结束本人关系，并返回社区当前人数。"
+  defdelegate revoke_private_member_in_transaction(ref, user_id, member_id, operation_ref),
+    to: Subs.Persist,
+    as: :revoke_member
+
+  @doc "复核原私有成员实例及发生边界。"
+  defdelegate verify_membership(match, fact), to: Subs.Membership, as: :verify
+
   @doc "读取公开 Post 订阅的受控装配状态。"
   defdelegate publication_enabled?(), to: Subs.Config
 
@@ -49,6 +57,21 @@ defmodule GroupherServer.Subs do
 
   @doc "只在联合测试中打开公开 Post 资源扫描。"
   defdelegate resource_enabled?(), to: Subs.Config
+
+  @doc "从封存的 Docs Release 登记新发布的文章来源。"
+  defdelegate register_doc_resource_in_transaction(release, member, instance, domain, operation),
+    to: Subs.ResourceEvents,
+    as: :register_doc
+
+  @doc "按收件人和原 Ticket 发生复核订阅依据。"
+  defdelegate verify_ticket_reads_in_transaction(recipient, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_ticket_reads
+
+  @doc "在原 Ticket 活动事务中冻结订阅扫描来源。"
+  defdelegate register_ticket_resource_in_transaction(original, instance, operation),
+    to: Subs.ResourceEvents,
+    as: :register_ticket
 
   @doc "在 CMS 首次可见事务中冻结原规则域和扫描来源。"
   defdelegate register_post_resource_in_transaction(source, instance, domain),

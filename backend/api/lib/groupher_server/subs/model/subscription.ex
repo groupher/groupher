@@ -18,7 +18,7 @@ defmodule GroupherServer.Subs.Model.Subscription do
     field(:user_id, :integer)
 
     field(:option_type, Ecto.Enum,
-      values: [:post_publication, :post_comment, :post_solution, :post_topic],
+      values: [:post_publication, :post_comment, :post_solution, :post_topic, :ticket_activity],
       default: :post_publication
     )
 

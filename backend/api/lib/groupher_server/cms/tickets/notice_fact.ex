@@ -161,7 +161,13 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
           {:ok, :suppressed}
 
         %BindingInstance{} ->
-          with {:ok, _} <- freeze(community, scope, original, operation) do
+          with {:ok, _} <-
+                 GroupherServer.Subs.register_ticket_resource_in_transaction(
+                   original,
+                   scope,
+                   operation
+                 ),
+               {:ok, _} <- freeze(community, scope, original, operation) do
             wake_live(operation)
           end
       end

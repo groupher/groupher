@@ -624,6 +624,31 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.PrivateMembership,
     as: :execute
 
+  @doc "读取当前成员实例或公开范围。"
+  defdelegate private_membership_context(site_id, user_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :context
+
+  @doc "按稳定社区引用读取当前成员身份。"
+  defdelegate private_membership_context_by_ref(ref, user_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :context_by_ref
+
+  @doc "读取当前私有边界。"
+  defdelegate private_membership_boundary(site_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :boundary
+
+  @doc "在原发生事务中冻结私有边界。"
+  defdelegate private_membership_boundary_in_transaction(site_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :boundary_in_transaction
+
+  @doc "使用原私有边界筛选仍连续的成员。"
+  defdelegate private_membership_candidates(site_id, boundary),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :candidates
+
   @doc "核验原发生时有效且连续的成员实例。"
   defdelegate verify_private_membership(site_id, user_id, boundary, member_id),
     to: __MODULE__.Communities.PrivateMembers,
@@ -648,6 +673,21 @@ defmodule GroupherServer.CMS do
   defdelegate read_post_subscription_scope(article, actor, scope),
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :read_post
+
+  @doc "复核封存发布的原文章、选版及连续绑定。"
+  defdelegate verify_doc_subscription_in_transaction(source),
+    to: __MODULE__.DocTree.Publish.SubscriptionSource,
+    as: :verify
+
+  @doc "读取原 Ticket 活动与当前可见性。"
+  defdelegate read_ticket_subscription_proof(source, match),
+    to: __MODULE__.Tickets.NoticeAuthority,
+    as: :subscription_proof
+
+  @doc "在原 Ticket 订阅扫描事务中核对活动与连续绑定。"
+  defdelegate verify_ticket_subscription_in_transaction(source),
+    to: __MODULE__.Tickets.NoticeAuthority,
+    as: :verify_subscription
 
   @doc "按原资源发生锁定域和原绑定，核对当前公开状态。"
   defdelegate locked_post_resource_subscription(source),

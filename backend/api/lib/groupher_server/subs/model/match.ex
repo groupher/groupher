@@ -17,13 +17,15 @@ defmodule GroupherServer.Subs.Model.Match do
     )
 
     field(:condition_option_type, Ecto.Enum,
-      values: [:post_publication, :post_comment, :post_solution, :post_topic]
+      values: [:post_publication, :post_comment, :post_solution, :post_topic, :ticket_activity]
     )
 
     field(:topic_snapshot_id, :binary_id)
     field(:topic_revision, :integer)
     field(:topic_evidence, :map)
     field(:community_ref, :string)
+    field(:member_id, :integer)
+    field(:private_boundary, :integer)
     field(:resource_scope_ref, :integer, default: 0)
     field(:recipient_id, :integer)
     field(:subscription_id, :integer)
