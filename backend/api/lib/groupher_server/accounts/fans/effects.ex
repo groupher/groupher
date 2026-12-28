@@ -10,9 +10,9 @@ defmodule GroupherServer.Accounts.Fans.Effects do
   """
 
   alias GroupherServer.{Accounts, EventHub, FrontDesk, Jobs, Messaging, Repo}
-  alias Accounts.{Events, Model}
+  alias Accounts.Model
   alias Accounts.Achievements.Commands.Achieve
-  alias Accounts.Fans.Fact
+  alias Accounts.Fans.{Delivery, Fact}
   alias Helper.ORM.AdvisoryLock
   alias Model.User
 
@@ -47,28 +47,46 @@ defmodule GroupherServer.Accounts.Fans.Effects do
         end
 
       {:error, :event_hub_disabled} ->
-        type = if fact.type == :user_followed, do: :follow, else: :undo_follow
-        Jobs.account_event(type, fact.payload.recipient, fact.payload.actor)
+        deliver_local(fact)
 
       {:error, _} = error ->
         error
     end
   end
 
+  defp deliver_local(%Fact{type: :user_unfollowed, payload: data} = fact) do
+    case Fact.source("user_followed", Jason.encode!([data.relation_ref])) do
+      nil -> {:ok, :no_original_notice}
+      _ -> persist_local(fact)
+    end
+  end
+
+  defp deliver_local(fact), do: persist_local(fact)
+
+  defp persist_local(fact) do
+    {registry, _} = EventHub.follow_basis!()
+
+    with {:ok, :verified} <- Fact.verify_origin(fact),
+         {:ok, _} <- Messaging.follow_access_changed_in_transaction(fact.type, fact.payload),
+         {:ok, event} <- EventHub.persist(registry, fact.type, 1, fact.payload, fact.meta),
+         {:ok, _} <-
+           Delivery.handle(event, %{item_key: Delivery.target_key(fact.payload.recipient)}),
+         {:ok, _} <- EventHub.handoff(registry, event.id, %{}) do
+      {:ok, event}
+    end
+  end
+
   @doc """
-  只在明确停用正式范围时，允许按旧入口处置在途关注任务。
+  旧任务只带双方身份，保留明确失败供核对原关系。
 
   ## Examples
 
       Effects.deliver_event(:follow, recipient_id, actor_id)
   """
-  def deliver_event(type, user_id, from_user_id) when type in [:follow, :undo_follow] do
-    with {:error, :event_hub_disabled} <- EventHub.live_registry(:follow),
-         {:ok, user} <- FrontDesk.fresh_user(user_id),
-         {:ok, from_user} <- FrontDesk.fresh_user(from_user_id) do
-      Events.emit(type, %{user: user, from_user: from_user})
-    else
+  def deliver_event(type, _recipient, _actor) when type in [:follow, :undo_follow] do
+    case EventHub.live_registry(:follow) do
       {:ok, _} -> {:error, :follow_legacy_disabled}
+      {:error, :event_hub_disabled} -> {:error, :follow_origin_unverified}
       {:error, _} = error -> error
     end
   end

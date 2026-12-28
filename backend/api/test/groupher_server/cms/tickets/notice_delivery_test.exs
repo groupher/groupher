@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Activity, CMS, EventHub, Messaging, Performance, Repo}
+  alias GroupherServer.{Activity, CMS, EventHub, Jobs, Messaging, Performance, Repo}
   alias Activity.Model.TicketLog
   alias CMS.Model.{BindingInstance, CommandReceipt, CommunityAdmin, TicketUpdate}
   alias CMS.Tickets.NoticeFact
@@ -70,6 +70,103 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     }
 
     ctx
+  end
+
+  test "关闭 Ticket 范围时原 Outbox 交付冻结名单到统一收件箱", ctx do
+    Application.put_env(:groupher_server, :ticket_notice_joint, false)
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:ticket_notice)
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+
+    assert {:ok, _} = comment(ctx, ctx.reader)
+    command = Ecto.UUID.generate()
+    previous = Application.fetch_env!(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+
+    try do
+      assert {:ok, _} = publish(ctx, command)
+    after
+      Application.put_env(:groupher_server, :env, previous)
+    end
+
+    [_owner, reader] = events(command)
+    assert NoticeFact.outbox_routes?(reader.expected_routes)
+    assert {:ok, _} = comment(ctx, ctx.late)
+
+    intent =
+      Repo.one!(
+        from(e in CMS.Outbox.Event,
+          where:
+            e.event == "ticket.inbox_delivery" and
+              fragment("?->>'origin_ref' = ?", e.data, ^reader.id)
+        )
+      )
+
+    job =
+      Repo.one!(
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.CMSOutboxTicket" and
+              fragment("?->>'event_id' = ?", j.args, ^intent.id)
+        )
+      )
+
+    assert {:ok, :pass} = Jobs.CMSOutboxTicket.perform(job)
+    assert {:ok, :pass} = Jobs.CMSOutboxTicket.perform(job)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.reader.id, ref)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.late.id, :notification, 10, nil)
+  end
+
+  test "候选正式装配由原命令唤醒并通过工作队列写统一收件箱", ctx do
+    scopes = Application.fetch_env!(:groupher_server, :event_hub_live_scopes)
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:ticket_notice])
+    EventHub.install_registry!()
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
+      EventHub.install_registry!()
+    end)
+
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+
+    assert {:ok, _} = comment(ctx, ctx.reader)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(ctx, command)
+    [_owner, reader] = events(command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    wake =
+      Repo.one!(
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.EventHubWake" and
+              fragment("?->>'operation_ref' = ?", j.args, ^receipt.operation_ref)
+        )
+      )
+
+    assert {:ok, _} = Jobs.EventHubWake.perform(wake)
+    item = Repo.get_by!(Model.WorkItem, event_id: reader.id, listener_key: "ticket_notice")
+
+    worker =
+      Repo.one!(
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.EventHubConsume" and
+              fragment("?->>'listener' = 'ticket_notice'", j.args) and
+              fragment("?->>'partition' = ?", j.args, ^to_string(item.partition))
+        )
+      )
+
+    assert {:ok, _} = Jobs.EventHubConsume.perform(worker)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.reader.id, ref)
+    assert {:ok, %{affected_count: 0}} = Messaging.confirm_inbox(ctx.reader.id, ref)
   end
 
   test "发布固定名单与角色，排除操作者和后来参与者", ctx do

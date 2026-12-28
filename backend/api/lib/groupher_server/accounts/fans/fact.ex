@@ -82,7 +82,12 @@ defmodule GroupherServer.Accounts.Fans.Fact do
   @doc "按静态合同重验原始事件和实际路由。"
   def verify(%Model.Event{type: type} = source)
       when type in ["user_followed", "user_unfollowed"] do
-    EventHub.verify_source(source)
+    {local, dispatched} = EventHub.follow_basis!()
+
+    case EventHub.verify_source(local, source) do
+      {:ok, _} = verified -> verified
+      {:error, :invalid_source} -> EventHub.verify_source(dispatched, source)
+    end
   end
 
   def verify(_), do: {:error, :invalid_source}

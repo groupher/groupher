@@ -11,66 +11,24 @@ defmodule GroupherServer.CMS.Interactions.InboxOrigin do
   alias Accounts.Model.User
   alias CMS.Interactions.Model.{InteractionEvent, NoticeOrigin}
   alias CMS.Model.BindingInstance
-  alias CMS.Outbox.InteractionProtocol
-
-  @test_build Application.compile_env(:groupher_server, :env) == :test
-  @release_build Application.compile_env(:groupher_server, :env) == :prod
-
-  @doc "区分正式受控装配、测试夹具和旧通知路径。"
-  if @release_build do
-    def mode, do: {:ok, :legacy}
-  else
-    def mode do
-      if Application.get_env(:groupher_server, :interaction_inbox_live, false) == true do
-        with {:ok, _} <- InteractionProtocol.registry(), do: {:ok, :live}
-      else
-        fixture_mode()
-      end
-    end
-
-    defp fixture_mode do
-      if @test_build and Application.get_env(:groupher_server, :interaction_inbox_joint, false) do
-        {:ok, :isolated}
-      else
-        {:ok, :legacy}
-      end
-    end
-  end
-
-  @doc "是否启用以原事实交接的互动通知合同。"
-  def enabled?, do: mode() in [{:ok, :live}, {:ok, :isolated}]
-
-  @doc "新事件走唯一拥有该通知的路径。错误装配使原事务回滚。"
-  def capture(event_id) do
-    case mode() do
-      {:ok, :legacy} ->
-        {:ok, event_id}
-
-      {:ok, _} ->
-        with {:ok, _} <- record_in_transaction(event_id), do: {:ok, event_id}
-
-      {:error, _} = error ->
-        error
-    end
-  end
-
   @doc "仅在原变化事务中登记原发生或不可逆撤销。"
-  def record_in_transaction(event_id) do
-    if enabled?() and Repo.in_transaction?() do
-      case Repo.get(InteractionEvent, event_id) do
-        %InteractionEvent{type: type} = event when type in [:upvote, :collect] ->
-          record(event)
-
-        %InteractionEvent{} ->
-          {:ok, :unrelated}
-
-        nil ->
-          {:error, :interaction_notice_source_missing}
-      end
+  def capture(event_id) do
+    with true <- Repo.in_transaction?(),
+         %InteractionEvent{} = event <- Repo.get(InteractionEvent, event_id),
+         {:ok, _} <- capture_event(event) do
+      {:ok, event_id}
     else
-      {:error, :interaction_inbox_disabled}
+      false -> {:error, :transaction_required}
+      nil -> {:error, :interaction_notice_source_missing}
+      {:error, _} = error -> error
     end
   end
+
+  defp capture_event(%InteractionEvent{type: type} = event) when type in [:upvote, :collect] do
+    record(event)
+  end
+
+  defp capture_event(%InteractionEvent{}), do: {:ok, :unrelated}
 
   defp record(%{identity_ref: actor, author_user_ref: recipient})
        when is_nil(actor) or is_nil(recipient) or actor == recipient do
@@ -126,25 +84,21 @@ defmodule GroupherServer.CMS.Interactions.InboxOrigin do
 
   @doc "原范围关闭时只失效对应互动的原作者。"
   def closed(instances) do
-    if enabled?() do
-      ids = Enum.map(instances, & &1.id)
+    ids = Enum.map(instances, & &1.id)
 
-      recipients =
-        Repo.all(
-          from(o in NoticeOrigin,
-            where:
-              o.scope_type == :binding and o.scope_ref in ^ids and is_nil(o.erased_at) and
-                is_nil(o.removed_at),
-            distinct: true,
-            select: o.recipient_id,
-            order_by: o.recipient_id
-          )
+    recipients =
+      Repo.all(
+        from(o in NoticeOrigin,
+          where:
+            o.scope_type == :binding and o.scope_ref in ^ids and is_nil(o.erased_at) and
+              is_nil(o.removed_at),
+          distinct: true,
+          select: o.recipient_id,
+          order_by: o.recipient_id
         )
+      )
 
-      invalidate(recipients)
-    else
-      {:ok, :disabled}
-    end
+    invalidate(recipients)
   end
 
   defp invalidate([]), do: {:ok, :unchanged}
@@ -169,14 +123,12 @@ defmodule GroupherServer.CMS.Interactions.InboxOrigin do
 
   @doc "身份脱离时清除两侧个人引用，原发生保留终局。"
   def erase_identity(user_id, now) do
-    if enabled?() do
-      Repo.update_all(
-        from(o in NoticeOrigin,
-          where: o.actor_id == ^user_id or o.recipient_id == ^user_id
-        ),
-        set: [actor_id: nil, recipient_id: nil, erased_at: now, updated_at: now]
-      )
-    end
+    Repo.update_all(
+      from(o in NoticeOrigin,
+        where: o.actor_id == ^user_id or o.recipient_id == ^user_id
+      ),
+      set: [actor_id: nil, recipient_id: nil, erased_at: now, updated_at: now]
+    )
 
     {:ok, :erased}
   end

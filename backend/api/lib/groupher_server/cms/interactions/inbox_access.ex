@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Interactions.InboxAccess do
   @moduledoc """
-  只处理隔离互动通知，核验原发生、当前原 Fact、原范围和作者。
+  处理统一互动通知，核验原发生、当前原 Fact、原范围和作者。
   不通过当前关注、物理绑定或同一演员的新互动重建旧事实。
 
       原事件或通知候选 -> 原发生 -> 当前 Gate -> 有效成员集合
@@ -24,12 +24,12 @@ defmodule GroupherServer.CMS.Interactions.InboxAccess do
 
   @doc "在专用领取事务内核验当前成员及原终局。"
   def deliver(events) when is_list(events) and length(events) <= 200 do
-    with true <- InboxOrigin.enabled?() and Repo.in_transaction?(),
+    with true <- Repo.in_transaction?(),
          {:ok, rows} <- origins(events),
          {:ok, visible, _versions} <- authorized(rows),
          {:ok, facts} <- notification_facts(rows, visible) do
       case facts do
-        [] -> {:ok, %{result: :terminated, user_ids: []}}
+        [] -> {:ok, :terminated}
         _ -> Messaging.deliver_isolated_interactions_in_transaction(facts)
       end
     else
@@ -48,7 +48,8 @@ defmodule GroupherServer.CMS.Interactions.InboxAccess do
       origin = originals[event.fact_ref]
 
       cond do
-        event.identity_erased_at || event.identity_ref == event.author_user_ref ->
+        event.identity_erased_at || is_nil(event.identity_ref) ||
+          is_nil(event.author_user_ref) || event.identity_ref == event.author_user_ref ->
           {:cont, {:ok, rows}}
 
         is_nil(origin) ->
@@ -85,7 +86,7 @@ defmodule GroupherServer.CMS.Interactions.InboxAccess do
   def visible(recipient, rows) when is_integer(recipient) and length(rows) <= 500 do
     refs = Enum.map(rows, &elem(&1.occurrence, 1))
 
-    with true <- InboxOrigin.enabled?() and Repo.in_transaction?(),
+    with true <- Repo.in_transaction?(),
          origins <- Repo.all(from(o in NoticeOrigin, where: o.fact_ref in ^refs)),
          by_ref = Map.new(origins, &{&1.fact_ref, &1}),
          true <- Enum.all?(rows, &matches?(&1, recipient, by_ref[elem(&1.occurrence, 1)])),

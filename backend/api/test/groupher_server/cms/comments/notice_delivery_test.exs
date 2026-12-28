@@ -191,6 +191,9 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, %{entries: [%{id: original, read_ref: ref}]}} =
                NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
 
+      assert {:ok, %{entries: [%{id: ^original}]}} =
+               GroupherServer.Messaging.inbox_page(ctx.owner.id, :mention, 10, nil)
+
       assert {:ok, 1} = NotificationRead.confirm(ctx.owner.id, ref, authorize)
 
       assert {:ok, _} =

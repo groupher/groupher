@@ -4,7 +4,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
       EventHub -> NoticeDelivery -> Messaging
   """
-  use GroupherServer.EventHub, key: :post_comment_notice, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :post_comment_notice
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo, Subs}
   alias CMS.Articles.{BindingInstances, MutationLock}

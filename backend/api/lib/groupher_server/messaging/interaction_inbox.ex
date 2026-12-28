@@ -1,22 +1,21 @@
 defmodule GroupherServer.Messaging.InteractionInbox do
   @moduledoc """
-  隔离装配的互动站内投影。只接收 CMS 已核验的原发生和本人范围。
+  统一互动站内投影。只接收 CMS 已核验的原发生和本人范围。
 
       互动原发生 -> 原收件人锁 -> 站内事实和聚合展示
   """
 
-  alias GroupherServer.{CMS, Messaging, Repo}
+  alias GroupherServer.{Messaging, Repo}
   alias Messaging.NotificationStore
 
   @doc "同一批内有撤销时，原事实终局优先于任何迟到的创建。"
   def deliver_in_transaction(rows) when is_list(rows) and length(rows) <= 200 do
-    if CMS.interaction_inbox_enabled?() and Repo.in_transaction?() do
-      with {:ok, entries} <- events(rows),
-           {:ok, result} <- NotificationStore.interaction_batch(entries) do
-        {:ok, %{result: result, user_ids: []}}
+    if Repo.in_transaction?() do
+      with {:ok, entries} <- events(rows) do
+        NotificationStore.interaction_batch(entries)
       end
     else
-      {:error, :interaction_inbox_disabled}
+      {:error, :transaction_required}
     end
   end
 

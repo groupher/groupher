@@ -7,7 +7,6 @@ defmodule GroupherServer.CMS.Outbox.InteractionRoutes do
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Interactions.InboxOrigin
 
   @doc "只对非 Post 文章的点赞和表情批量查询已登记的 Ticket 来源。"
   def ticket_sources(events) do
@@ -43,8 +42,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionRoutes do
       ) do
     roles = article_feedback_roles(event, ticket_sources)
     roles = if action == :add, do: ["achievement" | roles], else: roles
-    roles = if action == :add or InboxOrigin.enabled?(), do: ["notification" | roles], else: roles
-    {:ok, roles}
+    {:ok, ["notification" | roles]}
   end
 
   def consumers(%{target_type: :article, type: :emotion} = event, ticket_sources) do
@@ -56,12 +54,11 @@ defmodule GroupherServer.CMS.Outbox.InteractionRoutes do
   end
 
   def consumers(
-        %{target_type: :comment, type: type, action: action},
+        %{target_type: :comment, type: type},
         _ticket_sources
       )
       when type in [:upvote, :emotion] do
-    notify? = type == :upvote and (action == :add or InboxOrigin.enabled?())
-    {:ok, if(notify?, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
+    {:ok, if(type == :upvote, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
   end
 
   def consumers(event, _ticket_sources) do

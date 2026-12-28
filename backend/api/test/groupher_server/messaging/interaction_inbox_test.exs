@@ -16,17 +16,6 @@ defmodule GroupherServer.Test.Messaging.InteractionInboxTest do
   alias Performance.SqlCapture
 
   setup do
-    key = :interaction_inbox_joint
-    previous = Application.fetch_env(:groupher_server, key)
-    Application.put_env(:groupher_server, key, true)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, value} -> Application.put_env(:groupher_server, key, value)
-        :error -> Application.delete_env(:groupher_server, key)
-      end
-    end)
-
     {community, post, _, owner} = mock_article(:post)
     {:ok, actor} = db_insert(:user)
     {:ok, other} = db_insert(:user)

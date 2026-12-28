@@ -30,6 +30,34 @@ defmodule GroupherServer.EventHub do
   defdelegate assemble_isolated!(modules, execution, unused, identity),
     to: GroupherServer.EventHub.Registry
 
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc """
+    仅为测试夹具装配已经正式声明的来源，不替换应用启动快照。
+
+    ## Examples
+
+        EventHub.assemble_fixture!(modules, execution, unused, [], identity)
+    """
+    defdelegate assemble_fixture!(modules, execution, unused, derived, identity),
+      to: Registry,
+      as: :assemble!
+  end
+
+  @doc "事务内确认无监听原事实已直接交给原传输。"
+  defdelegate settle_source_only(registry, event_id), to: EventHub.Handoff
+
+  @doc "读取评论 Outbox 原事实的启动期装配。"
+  defdelegate comment_outbox!(), to: Registry
+
+  @doc "读取 Ticket 原 Outbox 取证装配。"
+  defdelegate ticket_outbox!(), to: Registry
+
+  @doc "读取关注原事实的两种已核验装配。"
+  defdelegate follow_basis!(), to: Registry
+
+  @doc "核对评论 Outbox 的原事实快照已经启动。"
+  defdelegate comment_outbox_ready?(), to: Registry
+
   @doc "按实例、构建和路由读取声明。"
   defdelegate describe(registry, filters), to: GroupherServer.EventHub.Registry
 

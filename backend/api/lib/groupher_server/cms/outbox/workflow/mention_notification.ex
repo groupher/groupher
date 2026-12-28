@@ -1,42 +1,29 @@
 defmodule GroupherServer.CMS.Outbox.Workflow.MentionNotification do
   @moduledoc """
-  Delivers User notifications for one published Mention revision.
+  隔离没有原发生和冻结渠道的旧提及载荷，与现行站内事实分开对账。
 
-      mention.notify Outbox event -> validate current revision -> User inbox delivery
+      旧 Oban 唤醒 -> 取消工作 -> 保留原 Outbox 行
   """
 
-  alias GroupherServer.{CMS, ErrorCat}
-  alias CMS.Mentions.Effects
-  alias CMS.Outbox
+  alias GroupherServer.CMS
+  alias CMS.Comments.NoticeOutbox
 
-  @doc "Processes one notification Outbox event with the configured retry policy."
+  @doc "取消旧通知工作，保留载荷和原状态供停写核对。"
   @spec perform(Oban.Job.t()) :: Oban.Worker.result()
-  def perform(%Oban.Job{args: %{"event_id" => event_id}} = job) do
-    case Outbox.execute(event_id, &notify/1,
-           on_error: if(job.attempt >= job.max_attempts, do: :fail, else: :classify)
-         ) do
-      {:ok, _value} ->
-        {:ok, :pass}
+  def perform(%Oban.Job{args: %{"event_id" => event_id}}) when is_binary(event_id) do
+    case GroupherServer.Repo.get(CMS.Outbox.Event, event_id) do
+      %{event: "comment.inbox_delivery", resource_type: "comment_notice"} ->
+        case CMS.Outbox.execute(event_id, &NoticeOutbox.deliver/1, on_error: :retry) do
+          {:ok, _} -> {:ok, :pass}
+          {:busy, seconds} -> {:snooze, seconds}
+          {:snooze, seconds} -> {:snooze, seconds}
+          {:error, reason} -> {:error, reason}
+        end
 
-      {:busy, seconds} ->
-        {:snooze, seconds}
-
-      {:snooze, seconds} ->
-        {:snooze, seconds}
-
-      {:error, %ErrorCat.Error{namespace: {:cms}, reason: :outbox_delivery_exhausted}} ->
-        {:ok, :pass}
-
-      {:error, reason} ->
-        {:error, reason}
+      _ ->
+        {:cancel, :mention_origin_unverified}
     end
   end
 
   def perform(_job), do: {:error, CMS.ErrorCat.invalid_mention_notification_event()}
-
-  defp notify(%{event: "mention.notify", resource_type: "mention_source"} = event) do
-    Effects.deliver(event)
-  end
-
-  defp notify(_event), do: {:error, CMS.ErrorCat.invalid_mention_notification_event()}
 end

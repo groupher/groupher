@@ -88,6 +88,17 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     )
   end
 
+  @doc "原 P1 接管时只捕获关系，省去旧提及传输。"
+  def mention_capture_mode(:post, true) do
+    if @test_build and Application.get_env(:groupher_server, :post_publication_joint, false) do
+      :deferred
+    else
+      :direct
+    end
+  end
+
+  def mention_capture_mode(_, _), do: :direct
+
   @doc "按来源事件校验原事实和匿名当前状态，返回 08 所需的因果身份。"
   def source(source_event_id) do
     with {:ok, event} <-

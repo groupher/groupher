@@ -21,12 +21,22 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
   alias CMS.Model.TicketCaseWorker
   alias Activity.Model.TicketLog
   alias Activity.Model.PostLog
-  alias Messaging.Model.Notice
   alias Messaging.Notices.Dedup
   alias CMS.Outbox.Event
   alias PublicCache.Tags
 
   setup do
+    key = :ticket_notice_joint
+    previous = Application.fetch_env(:groupher_server, key)
+    Application.put_env(:groupher_server, key, true)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+    end)
+
     {community, post, _attrs, actor} = mock_article(:post)
     actor = grant_community_permissions(community, actor, ticket_permissions())
 
@@ -1045,7 +1055,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
           event.data["source_id"] == queued_update.id
       end)
 
-    assert notification_event
+    refute notification_event
 
     assert {:ok, restriction} =
              Repo.transaction(fn ->
@@ -1107,7 +1117,11 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
       )
     end
 
-    assert {:ok, :pass} = CMS.Tickets.Notifications.deliver(notification_event)
+    assert {:error, %{reason: :ticket_notice_original_audience_missing, retryable: false}} =
+             CMS.Tickets.Notifications.deliver(%{
+               event: "ticket.notification",
+               data: %{"source_type" => "ticket_update", "source_id" => queued_update.id}
+             })
 
     refute Repo.get_by(Dedup,
              delivery_key: "ticket:#{queued_update.id}:#{commenter.id}:notification"
@@ -1648,7 +1662,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              :published
   end
 
-  test "ticket notifications deliver to linked Post participants and exclude unrelated subscribers",
+  test "Ticket update does not enqueue or replay legacy notifications",
        context do
     %{community: community, post: post, actor: actor, ticket: ticket} = context
     {:ok, commenter} = db_insert(:user)
@@ -1693,15 +1707,15 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
           event.data["source_id"] == update.id
       end)
 
-    assert event
+    refute event
 
-    assert {:ok, :pass} = CMS.Tickets.Notifications.deliver(event)
-    delivery_key = "ticket:#{update.id}:#{commenter.id}:notification"
+    assert {:error, %{reason: :ticket_notice_original_audience_missing, retryable: false}} =
+             CMS.Tickets.Notifications.deliver(%{
+               event: "ticket.notification",
+               data: %{"source_type" => "ticket_update", "source_id" => update.id}
+             })
 
-    assert %Dedup{notice_id: notice_id} =
-             Repo.get_by!(Dedup, delivery_key: delivery_key)
-
-    assert Repo.get!(Notice, notice_id).user_id == commenter.id
+    refute Repo.get_by(Dedup, delivery_key: "ticket:#{update.id}:#{commenter.id}:notification")
 
     refute Repo.get_by(Dedup,
              delivery_key: "ticket:#{update.id}:#{unrelated_subscriber.id}:notification"
@@ -1876,8 +1890,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
            ) == snapshot_count + 1
   end
 
-  test "publication notification uses a Messaging-supported action", context do
-    %{community: community, actor: actor, post: post, ticket: ticket} = context
+  test "publication does not enqueue legacy notifications", context do
+    %{community: community, post: post, ticket: ticket} = context
     {:ok, commenter} = db_insert(:user)
 
     {:ok, _} =
@@ -1897,10 +1911,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
         )
       )
 
-    assert events != []
-    for event <- events, do: assert({:ok, :pass} = CMS.Tickets.Notifications.deliver(event))
-    assert Repo.get_by!(Notice, user_id: commenter.id).type == :ticket_visibility
-    assert actor.id != commenter.id
+    assert events == []
   end
 
   test "public Update Activity records publication and supersede once per command", context do
@@ -1988,7 +1999,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                    event.operation_ref == ^operation_ref and event.event == "ticket.notification"
                ),
                :count
-             ) == 1
+             ) == 0
     end
 
     assert {:ok, history} = CMS.Tickets.activity_internal(community, ticket.id, actor)

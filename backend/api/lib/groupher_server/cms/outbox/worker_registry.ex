@@ -85,7 +85,8 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {"docs.approval_status", "GroupherServer.Jobs.CMSOutboxDocs"} ->
           true
 
-        {"mention.notify", "GroupherServer.Jobs.CMSMentionNotifier"} ->
+        {type, "GroupherServer.Jobs.CMSMentionNotifier"}
+        when type in ["mention.notify", "comment.inbox_delivery"] ->
           true
 
         {"cms.artiment_review", "GroupherServer.Jobs.CMSArtimentReview"} ->
@@ -98,6 +99,7 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {type, "GroupherServer.Jobs.CMSOutboxTicket"}
         when type in [
                "ticket.notification",
+               "ticket.inbox_delivery",
                "ticket.cache_invalidation"
              ] ->
           true

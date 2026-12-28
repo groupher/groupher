@@ -82,6 +82,9 @@ defmodule GroupherServer.Test.CMS.Articles.EditMentionTest do
       assert :completed = consume(ctx.registry, first)
       assert {:ok, %{mention: 1}} = Messaging.NotificationRead.summary(recipient.id)
 
+      assert {:ok, %{entries: [%{id: _, read_ref: _}]}} =
+               Messaging.inbox_page(recipient.id, :mention, 10, nil)
+
       conn = simu_conn(:user, recipient)
       cursor = %{pagi: %{cursor: %{first: 10}}}
 

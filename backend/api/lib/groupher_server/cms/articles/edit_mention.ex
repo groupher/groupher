@@ -5,7 +5,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       已公开编辑 -> Receipt 与冻结渠道 -> 隔离 EventHub 工作 -> 站内读取
   """
 
-  use GroupherServer.EventHub, key: :article_edit_mention, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :article_edit_mention, test_only: false
   import Ecto.Query
 
   alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo}
@@ -51,16 +51,29 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   @doc "留在隔离装配，默认发布仍由现役入口持有。"
   def enabled? do
-    @test_build and Application.get_env(:groupher_server, :article_edit_mention_joint, false)
+    match?({:ok, _}, EventHub.live_registry(:direct_mentions)) or
+      (@test_build and Application.get_env(:groupher_server, :article_edit_mention_joint, false))
   end
 
   def registry! do
-    EventHub.assemble_isolated!(
-      [__MODULE__],
-      [article_edit_mention: :runner],
-      [article_edit_mention_waiting: "等待原编辑范围首次合法公开"],
-      %{instance: "meh-05", build: "article-edit-v1"}
-    )
+    case EventHub.live_registry(:direct_mentions) do
+      {:ok, registry} -> registry
+      {:error, :event_hub_disabled} -> fixture_registry!()
+    end
+  end
+
+  if @test_build do
+    defp fixture_registry! do
+      EventHub.assemble_fixture!(
+        [__MODULE__],
+        [article_edit_mention: :runner],
+        [article_edit_mention_waiting: "等待原编辑范围首次合法公开"],
+        [],
+        %{instance: "meh-05", build: "article-edit-v1"}
+      )
+    end
+  else
+    defp fixture_registry!, do: raise(ArgumentError, "direct mention registry is disabled")
   end
 
   def valid?(data) do
@@ -85,268 +98,261 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   defp positive?(id), do: is_integer(id) and id > 0
   defp uuid?(id), do: is_binary(id) and Ecto.UUID.cast(id) == {:ok, id}
 
-  if @test_build do
-    alias CMS.Mentions.Persist
-    alias EventHub.Meta
+  alias CMS.Mentions.Persist
+  alias EventHub.Meta
 
-    @doc "只捕获本次差量，已存在且缺原凭据的关系留作历史对账。"
-    def capture(selection, source, prior, result, editor) do
-      {thread, id, scope, snapshot} = selection.selection_key
-      previous = MapSet.new(prior, & &1.id)
+  @doc "只捕获本次差量，已存在且缺原凭据的关系留作历史对账。"
+  def capture(selection, source, prior, result, editor) do
+    {thread, id, scope, snapshot} = selection.selection_key
+    previous = MapSet.new(prior, & &1.id)
 
-      new =
-        Enum.filter(result.current, fn edge ->
-          edge.reference_type == :inline_mention and is_integer(edge.target_user_id) and
-            edge.target_user_id not in [editor, source.author_id] and
-            not MapSet.member?(previous, edge.id)
-        end)
+    new =
+      Enum.filter(result.current, fn edge ->
+        edge.reference_type == :inline_mention and is_integer(edge.target_user_id) and
+          edge.target_user_id not in [editor, source.author_id] and
+          not MapSet.member?(previous, edge.id)
+      end)
 
-      fact = %{
-        target_type: thread,
-        target_ref: id,
-        scope_type: :binding,
-        scope_ref: scope.instance_id,
-        selection_ref: snapshot,
-        occurrence_type: :edit,
-        occurrence_ref: selection.operation_ref,
-        occurred_at: selection.mentioned_at
-      }
+    fact = %{
+      target_type: thread,
+      target_ref: id,
+      scope_type: :binding,
+      scope_ref: scope.instance_id,
+      selection_ref: snapshot,
+      occurrence_type: :edit,
+      occurrence_ref: selection.operation_ref,
+      occurred_at: selection.mentioned_at
+    }
 
-      with {:ok, _} <- retract(result.removed, selection.operation_ref),
-           {:ok, targets} <- locations(thread, nil, [scope.instance_id]) do
-        if targets[scope.instance_id] do
-          record(new, fact, editor)
-        else
-          wait_for_public(new, fact, editor)
-        end
+    with {:ok, _} <- retract(result.removed, selection.operation_ref),
+         {:ok, targets} <- locations(thread, nil, [scope.instance_id]) do
+      if targets[scope.instance_id] do
+        record(new, fact, editor)
+      else
+        wait_for_public(new, fact, editor)
       end
     end
+  end
 
-    defp wait_for_public([], _, _), do: {:ok, :unchanged}
+  defp wait_for_public([], _, _), do: {:ok, :unchanged}
 
-    defp wait_for_public(rows, fact, editor) do
+  defp wait_for_public(rows, fact, editor) do
+    registry = registry!()
+
+    each(rows, fn row ->
+      write(
+        registry,
+        :article_edit_mention_waiting,
+        fact,
+        row.id,
+        row.target_user_id,
+        editor,
+        %{}
+      )
+    end)
+  end
+
+  @doc "解除审核时只恢复仍连续、尚未认领且原范围已公开的编辑提及。"
+  def finish_review(%{type: :article, target: %Article{thread: thread, id: id}})
+      when thread in [:post, :blog, :changelog] do
+    if enabled?() do
+      release_waiting(id, thread, nil, DateTime.utc_now(:second))
+    else
+      {:ok, :disabled}
+    end
+  end
+
+  def finish_review(_), do: {:ok, :unchanged}
+
+  defp release_waiting(article, thread, cursor, time) do
+    query =
+      from(e in EventHub.Model.Event,
+        join: edge in Relation,
+        on:
+          edge.source_article_id == ^article and
+            fragment("?::text", edge.id) == e.suboperation_ref,
+        left_join: receipt in Receipt,
+        on: receipt.instance_id == edge.id and receipt.occurrence_type == :edit,
+        where: e.type == "article_edit_mention_waiting" and is_nil(receipt.instance_id),
+        order_by: [edge.target_user_id, e.id],
+        limit: 50,
+        select: {e, edge}
+      )
+
+    query = after_recipient(query, cursor)
+    rows = Repo.all(query)
+    scopes = Enum.map(rows, fn {e, _} -> e.payload["scope_ref"] end)
+    registry = registry!()
+
+    with {:ok, targets} <- locations(thread, nil, scopes),
+         {:ok, _} <- each(rows, &release_one(&1, targets, registry, time, thread)) do
+      case rows do
+        [] ->
+          {:ok, :released}
+
+        rows when length(rows) < 50 ->
+          {:ok, :released}
+
+        rows ->
+          {event, edge} = List.last(rows)
+          release_waiting(article, thread, {edge.target_user_id, event.id}, time)
+      end
+    end
+  end
+
+  defp after_recipient(query, nil), do: query
+
+  defp after_recipient(query, {recipient, id}) do
+    from([e, edge] in query,
+      where:
+        edge.target_user_id > ^recipient or (edge.target_user_id == ^recipient and e.id > ^id)
+    )
+  end
+
+  defp release_one({stored, edge}, targets, registry, time, thread) do
+    with {:ok, origin} <- EventHub.verify_source(registry, stored),
+         true <- valid_origin?(origin),
+         data = origin.payload,
+         true <- data.instance_ref == edge.id and to_string(thread) == data.thread do
+      case targets[data.scope_ref] do
+        %{article_id: id, snapshot_id: snapshot} when id == data.article_ref ->
+          if edge_valid?(edge, data, snapshot) do
+            record(
+              [edge],
+              %{
+                target_type: thread,
+                target_ref: id,
+                scope_type: :binding,
+                scope_ref: data.scope_ref,
+                selection_ref: snapshot,
+                occurrence_type: :edit,
+                occurrence_ref: data.occurrence_ref,
+                occurred_at: time
+              },
+              data.actor_id
+            )
+          else
+            {:error, :invalid_source}
+          end
+
+        _ ->
+          {:ok, :not_public}
+      end
+    else
+      _ -> {:error, :invalid_source}
+    end
+  end
+
+  defp record([], _, _), do: {:ok, :unchanged}
+
+  defp record(rows, fact, editor) do
+    with {:ok, receipts} <- Persist.attach(rows, [], fact),
+         {:ok, channels} <-
+           Messaging.comment_channels_in_transaction(Enum.map(receipts, & &1.recipient_id)) do
       registry = registry!()
 
-      each(rows, fn row ->
+      each(receipts, fn receipt ->
         write(
           registry,
-          :article_edit_mention_waiting,
+          :article_edit_mention_recorded,
           fact,
-          row.id,
-          row.target_user_id,
+          receipt.instance_id,
+          receipt.recipient_id,
           editor,
-          %{}
+          Map.fetch!(channels, receipt.recipient_id)
         )
       end)
     end
+  end
 
-    @doc "解除审核时只恢复仍连续、尚未认领且原范围已公开的编辑提及。"
-    def finish_review(%{type: :article, target: %Article{thread: thread, id: id}})
-        when thread in [:post, :blog, :changelog] do
-      if enabled?() do
-        release_waiting(id, thread, nil, DateTime.utc_now(:second))
-      else
-        {:ok, :disabled}
-      end
-    end
+  defp write(registry, type, fact, instance, recipient, editor, channel) do
+    data = %{
+      article_ref: fact.target_ref,
+      thread: Atom.to_string(fact.target_type),
+      selection_ref: fact.selection_ref,
+      instance_ref: instance,
+      scope_ref: fact.scope_ref,
+      recipient_id: recipient,
+      actor_id: editor,
+      occurrence_ref: fact.occurrence_ref
+    }
 
-    def finish_review(_), do: {:ok, :unchanged}
+    meta = %Meta{
+      operation_ref: fact.occurrence_ref,
+      occurred_at: fact.occurred_at,
+      suboperation_ref: instance
+    }
 
-    defp release_waiting(article, thread, cursor, time) do
+    EventHub.persist(registry, type, 1, Map.merge(data, channel), meta)
+  end
+
+  @doc "关闭原逻辑实例时，在同一事务登记一次编辑提及撤回。"
+  def closed(instances, operation) do
+    if enabled?() do
+      ids = Enum.map(instances, & &1.id)
+
       query =
         from(e in EventHub.Model.Event,
-          join: edge in Relation,
+          join: receipt in Receipt,
           on:
-            edge.source_article_id == ^article and
-              fragment("?::text", edge.id) == e.suboperation_ref,
-          left_join: receipt in Receipt,
-          on: receipt.instance_id == edge.id and receipt.occurrence_type == :edit,
-          where: e.type == "article_edit_mention_waiting" and is_nil(receipt.instance_id),
-          order_by: [edge.target_user_id, e.id],
-          limit: 50,
-          select: {e, edge}
+            receipt.occurrence_type == :edit and receipt.scope_type == :binding and
+              receipt.scope_ref in ^ids and
+              fragment("?::text", receipt.instance_id) == e.suboperation_ref
         )
 
-      query = after_recipient(query, cursor)
-      rows = Repo.all(query)
-      scopes = Enum.map(rows, fn {e, _} -> e.payload["scope_ref"] end)
-      registry = registry!()
-
-      with {:ok, targets} <- locations(thread, nil, scopes),
-           {:ok, _} <- each(rows, &release_one(&1, targets, registry, time, thread)) do
-        case rows do
-          [] ->
-            {:ok, :released}
-
-          rows when length(rows) < 50 ->
-            {:ok, :released}
-
-          rows ->
-            {event, edge} = List.last(rows)
-            release_waiting(article, thread, {edge.target_user_id, event.id}, time)
-        end
-      end
-    end
-
-    defp after_recipient(query, nil), do: query
-
-    defp after_recipient(query, {recipient, id}) do
-      from([e, edge] in query,
-        where:
-          edge.target_user_id > ^recipient or (edge.target_user_id == ^recipient and e.id > ^id)
-      )
-    end
-
-    defp release_one({stored, edge}, targets, registry, time, thread) do
-      with {:ok, origin} <- EventHub.verify_source(registry, stored),
-           true <- valid_origin?(origin),
-           data = origin.payload,
-           true <- data.instance_ref == edge.id and to_string(thread) == data.thread do
-        case targets[data.scope_ref] do
-          %{article_id: id, snapshot_id: snapshot} when id == data.article_ref ->
-            if edge_valid?(edge, data, snapshot) do
-              record(
-                [edge],
-                %{
-                  target_type: thread,
-                  target_ref: id,
-                  scope_type: :binding,
-                  scope_ref: data.scope_ref,
-                  selection_ref: snapshot,
-                  occurrence_type: :edit,
-                  occurrence_ref: data.occurrence_ref,
-                  occurred_at: time
-                },
-                data.actor_id
-              )
-            else
-              {:error, :invalid_source}
-            end
-
-          _ ->
-            {:ok, :not_public}
-        end
-      else
-        _ -> {:error, :invalid_source}
-      end
-    end
-
-    defp record([], _, _), do: {:ok, :unchanged}
-
-    defp record(rows, fact, editor) do
-      with {:ok, receipts} <- Persist.attach(rows, [], fact),
-           {:ok, channels} <-
-             Messaging.comment_channels_in_transaction(Enum.map(receipts, & &1.recipient_id)) do
-        registry = registry!()
-
-        each(receipts, fn receipt ->
-          write(
-            registry,
-            :article_edit_mention_recorded,
-            fact,
-            receipt.instance_id,
-            receipt.recipient_id,
-            editor,
-            Map.fetch!(channels, receipt.recipient_id)
-          )
-        end)
-      end
-    end
-
-    defp write(registry, type, fact, instance, recipient, editor, channel) do
-      data = %{
-        article_ref: fact.target_ref,
-        thread: Atom.to_string(fact.target_type),
-        selection_ref: fact.selection_ref,
-        instance_ref: instance,
-        scope_ref: fact.scope_ref,
-        recipient_id: recipient,
-        actor_id: editor,
-        occurrence_ref: fact.occurrence_ref
-      }
-
-      meta = %Meta{
-        operation_ref: fact.occurrence_ref,
-        occurred_at: fact.occurred_at,
-        suboperation_ref: instance
-      }
-
-      EventHub.persist(registry, type, 1, Map.merge(data, channel), meta)
-    end
-
-    @doc "关闭原逻辑实例时，在同一事务登记一次编辑提及撤回。"
-    def closed(instances, operation) do
-      if enabled?() do
-        ids = Enum.map(instances, & &1.id)
-
-        query =
-          from(e in EventHub.Model.Event,
-            join: receipt in Receipt,
-            on:
-              receipt.occurrence_type == :edit and receipt.scope_type == :binding and
-                receipt.scope_ref in ^ids and
-                fragment("?::text", receipt.instance_id) == e.suboperation_ref
-          )
-
-        retract_origins(query, operation)
-      else
-        {:ok, :disabled}
-      end
-    end
-
-    defp retract([], _), do: {:ok, :unchanged}
-
-    defp retract(ids, operation) do
-      query = from(e in EventHub.Model.Event, where: e.suboperation_ref in ^ids)
       retract_origins(query, operation)
+    else
+      {:ok, :disabled}
     end
+  end
 
-    defp retract_origins(query, operation) do
-      origins =
-        Repo.all(
-          from(e in query,
-            left_join: terminal in EventHub.Model.Event,
-            on:
-              terminal.type == "article_edit_mention_retracted" and terminal.causation_id == e.id,
-            where: e.type == "article_edit_mention_recorded" and is_nil(terminal.id)
-          )
+  defp retract([], _), do: {:ok, :unchanged}
+
+  defp retract(ids, operation) do
+    query = from(e in EventHub.Model.Event, where: e.suboperation_ref in ^ids)
+    retract_origins(query, operation)
+  end
+
+  defp retract_origins(query, operation) do
+    origins =
+      Repo.all(
+        from(e in query,
+          left_join: terminal in EventHub.Model.Event,
+          on: terminal.type == "article_edit_mention_retracted" and terminal.causation_id == e.id,
+          where: e.type == "article_edit_mention_recorded" and is_nil(terminal.id)
         )
+      )
 
-      registry = registry!()
-      time = DateTime.utc_now(:second)
+    registry = registry!()
+    time = DateTime.utc_now(:second)
 
-      each(origins, fn origin ->
-        EventHub.persist(
-          registry,
-          :article_edit_mention_retracted,
-          1,
-          %{
-            instance_ref: origin.suboperation_ref,
-            scope_ref: origin.payload["scope_ref"],
-            origin_ref: origin.id
-          },
-          %Meta{
-            operation_ref: operation,
-            occurred_at: time,
-            suboperation_ref: origin.suboperation_ref,
-            causation_id: origin.id
-          }
-        )
-      end)
-    end
+    each(origins, fn origin ->
+      EventHub.persist(
+        registry,
+        :article_edit_mention_retracted,
+        1,
+        %{
+          instance_ref: origin.suboperation_ref,
+          scope_ref: origin.payload["scope_ref"],
+          origin_ref: origin.id
+        },
+        %Meta{
+          operation_ref: operation,
+          occurred_at: time,
+          suboperation_ref: origin.suboperation_ref,
+          causation_id: origin.id
+        }
+      )
+    end)
+  end
 
-    defp each(rows, run) do
-      Enum.reduce_while(rows, {:ok, :recorded}, fn row, result ->
-        case run.(row) do
-          {:ok, _} -> {:cont, result}
-          {:error, _} = error -> {:halt, error}
-        end
-      end)
-    end
-  else
-    def capture(_, _, _, _, _), do: {:ok, :disabled}
-    def finish_review(_), do: {:ok, :disabled}
-    def closed(_, _), do: {:ok, :disabled}
+  defp each(rows, run) do
+    Enum.reduce_while(rows, {:ok, :recorded}, fn row, result ->
+      case run.(row) do
+        {:ok, _} -> {:cont, result}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   @doc "按原 R 与同一逻辑范围的持久事件确定文章编辑来源。"

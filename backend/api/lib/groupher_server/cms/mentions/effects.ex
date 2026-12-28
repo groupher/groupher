@@ -1,14 +1,13 @@
 defmodule GroupherServer.CMS.Mentions.Effects do
   @moduledoc """
-  已选正文的直接提及关系 -> 当前实例通知 -> 原邮箱交付。
+  保留尚无统一发生凭据的原提及载荷，供切换对账。
   首层 Post 评论先冻结通知，待评论投影完成后再入队。
+
+      当前选版 -> 提及候选 -> Outbox 对账
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Messaging, Repo}
-  alias CMS.Mentions.Query
-  alias Query.Visibility
-  alias CMS.Model.{Article, ArticlePublic, Comment, Community}
+  alias GroupherServer.{CMS, Repo}
   alias CMS.Outbox.{DedupeKey, Event}
 
   @types ~w(post blog changelog doc comment)a
@@ -139,97 +138,4 @@ defmodule GroupherServer.CMS.Mentions.Effects do
   defp positive?(id), do: is_integer(id) and id > 0
   defp uuid?(id), do: is_binary(id) and byte_size(id) == 36 and Ecto.UUID.cast(id) == {:ok, id}
   defp resource_id(data), do: "#{data["source_type"]}:#{data["source_ref"]}"
-
-  def deliver(event) do
-    if valid?(event.data) and event.resource_id == resource_id(event.data) do
-      case Repo.transact_result(fn -> record(event) end) do
-        {:ok, users} ->
-          _ = Accounts.mailbox_invalidate_users(users)
-          {:ok, :pass}
-
-        {:error, :stale_mention_selection} ->
-          {:ok, :stale_or_removed_source}
-
-        {:error, :content_not_public} ->
-          defer_or_expire(event)
-
-        {:error, reason} ->
-          {:error, reason}
-      end
-    else
-      {:error, :invalid_mention_notification_event}
-    end
-  end
-
-  # 仅沿用现役通知的受限交付窗口，关系与终局凭据独立保留。
-  defp defer_or_expire(event) do
-    remaining = 7 * 86_400 - DateTime.diff(DateTime.utc_now(), event.inserted_at)
-
-    if remaining > 0 do
-      {:defer, min(3600, remaining)}
-    else
-      {:ok, :expired_restricted_source}
-    end
-  end
-
-  defp record(%Event{data: data} = event) do
-    type = Enum.find(@types, &(to_string(&1) == data["source_type"]))
-
-    scope = %{
-      binding_id: data["binding_id"],
-      community_id: data["community_id"],
-      instance_id: data["binding_ref"]
-    }
-
-    key = {type, data["source_ref"], scope, data["selection_ref"]}
-
-    with {:ok, source} <- Query.lock_selection(key),
-         true <- Map.get(source, :body_hash) == data["body_hash"],
-         {:ok, rows} <- Query.current(key),
-         {:ok, users} <- recipients(key, source, rows, data["instance_ids"]),
-         {:ok, _} <-
-           event
-           |> Event.changeset(%{
-             data: Map.put(data, "consumed_instance_ids", data["instance_ids"])
-           })
-           |> Repo.update() do
-      {:ok, users}
-    else
-      false -> {:error, :stale_mention_selection}
-      {:error, _} = error -> error
-    end
-  end
-
-  defp recipients({type, id, scope, _}, source, rows, ids) do
-    refs = if type == :comment, do: {:comment, id}, else: {:article, id}
-    community = Repo.get!(Community, scope.community_id)
-
-    with {:ok, nodes} <- Visibility.resolve(community, [refs]),
-         %{scope_ref: binding} when binding == scope.instance_id <- nodes[refs] do
-      users =
-        for row <- rows,
-            row.id in ids,
-            row.reference_type == :inline_mention,
-            is_integer(row.target_user_id),
-            row.target_user_id != source.author_id,
-            do: row.target_user_id
-
-      content = if type == :comment, do: Repo.get!(Comment, id), else: Repo.get!(Article, id)
-      article_id = Map.get(source, :parent_id, id)
-      public = Repo.get!(ArticlePublic, article_id)
-
-      info = %{
-        article_id: article_id,
-        comment_id: Map.get(content, :article_id) && id,
-        thread: content.thread,
-        title: public.title
-      }
-
-      author = Repo.get!(Accounts.Model.User, source.author_id)
-      Messaging.record_mention_recipients_in_transaction(content, info, users, author)
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :content_not_public}
-    end
-  end
 end

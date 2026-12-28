@@ -248,7 +248,8 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
       case {event.target_type, event.type, event.action} do
         {:article, :collect, _} -> ["achievement", "notification"]
         {:article, :upvote, :add} -> ["achievement", "notification"]
-        {:comment, :upvote, :add} -> ["notification"]
+        {:article, :upvote, :remove} -> ["notification"]
+        {:comment, :upvote, _} -> ["notification"]
         _ -> []
       end
 

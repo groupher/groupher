@@ -87,7 +87,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
   @doc "隔离事务内按原 Ticket 发生写入或终止单条站内展示。"
   def record_ticket_notice_in_transaction(%{source: {:ticket, _, _, _}} = fact) do
-    if ticket_enabled?() and Repo.in_transaction?() do
+    if Repo.in_transaction?() do
       case fact.proof do
         :confirmed ->
           case create_batch([fact]) do
@@ -102,13 +102,8 @@ defmodule GroupherServer.Messaging.NotificationStore do
           {:error, :invalid_fact}
       end
     else
-      {:error, :isolated_ticket_notice_disabled}
+      {:error, :transaction_required}
     end
-  end
-
-  defp ticket_enabled? do
-    @test_build and
-      Application.get_env(:groupher_server, :ticket_notice_joint, false)
   end
 
   @doc "校验原创建证据，并在原事务内写入或终止对应关系实例。"
@@ -1063,7 +1058,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp identity({:ticket, type, ref, sequence}, :binding, _)
        when type in [:published, :work_status_changed, :ticket_update] and is_binary(ref) and
               sequence in 1..@max_id do
-    if ticket_enabled?() and byte_size(ref) == 36 and Ecto.UUID.cast(ref) == {:ok, ref} do
+    if byte_size(ref) == 36 and Ecto.UUID.cast(ref) == {:ok, ref} do
       {"ticket", "#{type}:#{ref}", nil}
     end
   end

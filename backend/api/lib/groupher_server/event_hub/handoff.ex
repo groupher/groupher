@@ -10,6 +10,38 @@ defmodule GroupherServer.EventHub.Handoff do
   alias GroupherServer.{EventHub, Repo}
   alias EventHub.{Listener, Model, Persist, Progress, Registry, WorkItems}
 
+  @doc "在事务内确认无监听事实已经交给原传输。"
+  def settle_source_only(registry, event_id) do
+    with true <- Repo.in_transaction?(),
+         %Model.Event{} = event <-
+           Repo.one(from(e in Model.Event, where: e.id == ^event_id, lock: "FOR UPDATE")),
+         {:ok, contract} <- Registry.event(registry, event.type, event.payload_version),
+         {:ok, %{"unused_reason" => reason} = expected} <- Registry.routes(registry, contract),
+         true <- is_binary(reason) and expected == event.expected_routes do
+      settle_unused(event)
+    else
+      _ -> {:error, :invalid_source_only_handoff}
+    end
+  end
+
+  defp settle_unused(%{dispatch_status: :dispatched, handoff: %{"unused" => true}}) do
+    {:ok, :dispatched}
+  end
+
+  defp settle_unused(%{dispatch_status: :pending} = event) do
+    event
+    |> Ecto.Changeset.change(
+      dispatch_status: :dispatched,
+      handoff: %{"unused" => true},
+      dispatched_at: DateTime.utc_now(:second),
+      attempts: event.attempts + 1,
+      last_error_code: nil
+    )
+    |> Repo.update()
+  end
+
+  defp settle_unused(_), do: {:error, :invalid_source_only_handoff}
+
   @doc "按到期顺序扫描未交接来源。ID 只用于同一时间的稳定排序。"
   def due(limit) when is_integer(limit) and limit in 1..500 do
     query =

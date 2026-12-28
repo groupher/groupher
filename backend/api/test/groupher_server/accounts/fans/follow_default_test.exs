@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Accounts.FollowDefaultRegistryTest do
   import GroupherServer.Support.Factory
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{Accounts, EventHub, Jobs, Messaging, Repo}
-  alias Accounts.Fans.Effects
+  alias Accounts.Fans.{Delivery, Effects, Fact}
   alias Accounts.Model.UserFollower
   alias EventHub.Model.{Event, WorkItem}
 
@@ -125,20 +125,44 @@ defmodule GroupherServer.Test.Accounts.FollowDefaultRegistryTest do
     end)
   end
 
-  test "关闭范围只登记旧 Job，不登记原生事件" do
+  test "关闭范围时原关系在事务内只交付一次，旧任务保留缺证错误" do
     configure([])
     assert {:error, :event_hub_disabled} = EventHub.live_registry(:follow)
     :ok = Sandbox.checkout(Repo)
-    starter = [repo: Repo, testing: :manual, queues: false, plugins: false]
-    start_supervised!({Oban, starter})
-    Application.put_env(:groupher_server, :env, :dev)
     actor = user()
     recipient = user()
-    assert {:ok, _} = Accounts.follow_user(actor, recipient)
-    assert owned(actor) == []
 
-    assert [%{worker: @old, args: %{"type" => "follow"}}] =
-             Repo.all(from(j in Oban.Job, where: j.args["from_user_id"] == ^actor.id))
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+    assert [source] = owned(actor)
+    assert source.expected_routes == %{"unused_reason" => "原事务交付"}
+    assert source.dispatch_status == :dispatched
+    assert {:ok, %{notification: 1}} = Messaging.NotificationRead.summary(recipient.id)
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn ->
+               with {:ok, original} <- Fact.verify(source) do
+                 Delivery.handle(original, %{item_key: Delivery.target_key(recipient.id)})
+               end
+             end)
+
+    assert {:ok, %{notification: 1}} = Messaging.NotificationRead.summary(recipient.id)
+
+    assert {:error, :follow_origin_unverified} =
+             Effects.deliver_event(:follow, recipient.id, actor.id)
+
+    assert {:ok, _} = Accounts.unfollow_user(actor, recipient)
+    assert {:ok, %{notification: 0}} = Messaging.NotificationRead.summary(recipient.id)
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+
+    assert [first, second] = for(event <- owned(actor), event.type == "user_followed", do: event)
+    assert first.business_key != second.business_key
+    assert {:ok, %{notification: 1}} = Messaging.NotificationRead.summary(recipient.id)
+
+    refute Repo.exists?(
+             from(j in Oban.Job,
+               where: j.worker == ^@old and j.args["from_user_id"] == ^actor.id
+             )
+           )
   end
 
   defp user() do

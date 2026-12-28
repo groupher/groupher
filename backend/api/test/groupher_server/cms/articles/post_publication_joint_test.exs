@@ -506,6 +506,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
         assert {:ok, :mention} = deliver_direct(root.id, f.reader)
         assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
 
+        assert {:ok, %{entries: [%{id: _, read_ref: _}]}} =
+                 Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+
         assert {:ok, [%{id: message, unread: true}]} =
                  Messaging.NotificationStore.page(f.reader.id, 10, "mention")
 
@@ -711,6 +714,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
     assert {:ok, post} = result
     {fact, event, mention_edge, receipt} = evidence(f, post.id, command)
+    refute Repo.get_by(CMS.Outbox.Event, event: "mention.notify", resource_id: "post:#{post.id}")
     assert fact.rule_boundary == f.rule.boundary
     assert mention_edge.occurrences_count == 2
     assert receipt.occurrence_ref == fact.occurrence_ref

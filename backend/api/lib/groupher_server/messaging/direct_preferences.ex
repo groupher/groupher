@@ -9,7 +9,7 @@ defmodule GroupherServer.Messaging.DirectPreferences do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, EventHub, Repo}
   alias Accounts.Model.User
   alias CMS.Model.{Mentions.Receipt, PostPublication}
 
@@ -55,11 +55,8 @@ defmodule GroupherServer.Messaging.DirectPreferences do
     end
   end
 
-  @doc "仅在测试构建显式开启。"
-  def enabled? do
-    Application.get_env(:groupher_server, :env) == :test and
-      Application.get_env(:groupher_server, :direct_preferences, false) == true
-  end
+  @doc "直接渠道原凭据与可靠传输开关独立。"
+  def enabled?, do: EventHub.comment_outbox_ready?()
 
   @doc "本人 Gate，锁定现行账户后再读取设置。"
   def authorize_in_transaction(%User{id: id}, {:direct_preferences, id}) do

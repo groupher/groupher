@@ -3,7 +3,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
   use GroupherServer.TestMate, async: false
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Jobs, Messaging, Repo}
+  alias GroupherServer.{CMS, EventHub, Jobs, Messaging, Repo}
   alias CMS.Model.Mentions.Relation
 
   alias CMS.Model.{
@@ -20,10 +20,30 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
   alias Messaging.Model.Mention
   alias Jobs.CMSMentionNotifier
 
-  setup do
+  setup tags do
+    if tags[:live_direct_mentions] do
+      key = :event_hub_live_scopes
+      previous = Application.get_env(:groupher_server, key, [])
+      Application.put_env(:groupher_server, key, Enum.uniq([:direct_mentions | previous]))
+      EventHub.install_registry!()
+
+      on_exit(fn ->
+        Application.put_env(:groupher_server, key, previous)
+        EventHub.install_registry!()
+      end)
+    end
+
     {community, doc, _, author} = mock_article(:doc)
     {_, target, _, _} = mock_article(:blog, community, author)
     {:ok, recipient} = db_insert(:user)
+
+    if tags[:live_direct_mentions] do
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(recipient, Ecto.UUID.generate(), %{
+                 enabled: true,
+                 generation: 0
+               })
+    end
 
     {:ok,
      %{
@@ -35,23 +55,30 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
      }}
   end
 
-  test "editing a Post comment carries an unscheduled mention into its new revision", ctx do
+  test "editing a Post comment before projection preserves the original Inbox occurrence", ctx do
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:direct_mentions)
+
+    assert {:ok, _} =
+             Messaging.update_direct_preferences(ctx.recipient, Ecto.UUID.generate(), %{
+               enabled: true,
+               generation: 0
+             })
+
     {_, post, _, _} = mock_article(:post, ctx.community, ctx.author)
-    command = Ecto.UUID.generate()
 
     assert {:ok, comment} =
-             CMS.Comments.create_comment(:post, post, bag(ctx), ctx.author, command)
+             CMS.Comments.create_comment(:post, post, bag(ctx), ctx.author, Ecto.UUID.generate())
 
     parent = Repo.get_by!(Event, event: "comment.post_created", resource_id: post.id)
-    resource = "comment:#{comment.id}"
-
-    edge =
-      Repo.get_by!(Relation, source_comment_id: comment.id, target_user_id: ctx.recipient.id)
-
-    assert parent.data["mention_notification"]["instance_ids"] == [edge.id]
-    refute Repo.get_by(Event, event: "mention.notify", resource_id: resource)
-
+    assert is_nil(parent.data["mention_notification"])
+    edge = Repo.get_by!(Relation, source_comment_id: comment.id, target_user_id: ctx.recipient.id)
     body = Repo.get_by!(CommentBody, comment_id: comment.id)
+
+    origin =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_comment_noticed",
+        suboperation_ref: "#{edge.source_binding_ref}:#{ctx.recipient.id}"
+      )
 
     assert {:ok, _} =
              CMS.Comments.update_comment(
@@ -62,13 +89,17 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
                Ecto.UUID.generate()
              )
 
-    notification = Repo.get_by!(Event, event: "mention.notify", resource_id: resource)
-    assert notification.data["instance_ids"] == [edge.id]
-    assert {:ok, :pass} = project(resource)
-    assert {:ok, :pass} = project(resource)
+    assert Repo.get!(Relation, edge.id).comment_version == body.version + 1
+    assert {:ok, :applied} = CMS.Comments.PostCreated.project(parent)
+    job = Repo.get_by!(Event, event: "comment.inbox_delivery", resource_id: origin.id)
+    assert {:ok, :pass} = deliver_event(job.id)
+    assert {:ok, :pass} = deliver_event(job.id)
+
+    assert {:ok, %{entries: [%{read_ref: _}]}} =
+             Messaging.inbox_page(ctx.recipient.id, :mention, 10, nil)
 
     assert Repo.aggregate(from(m in Mention, where: m.to_user_id == ^ctx.recipient.id), :count) ==
-             1
+             0
   end
 
   test "multiple discussion Comments share the stable Doc parent and notify once", ctx do
@@ -159,6 +190,7 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
     assert event.data["binding_id"] == binding.id
   end
 
+  @tag :live_direct_mentions
   test "Article Snapshot publication delivers its User mention once", ctx do
     {_, post, _, _} = mock_article(:post, ctx.community, ctx.author)
     article = Repo.get!(Article, post.id)
@@ -186,12 +218,33 @@ defmodule GroupherServer.Test.CMS.MentionsDocCommentJointTest do
                Ecto.UUID.generate()
              )
 
-    resource = "post:#{article.id}"
-    assert {:ok, :pass} = project(resource)
-    assert {:ok, :pass} = project(resource)
-    mention = Repo.get_by!(Mention, article_id: article.id, to_user_id: ctx.recipient.id)
-    assert mention.content_token == "article-snapshot:#{public.snapshot_id}"
-    assert Repo.aggregate(from(m in Mention, where: m.article_id == ^article.id), :count) == 1
+    refute Repo.get_by(Event, event: "mention.notify", resource_id: "post:#{article.id}")
+
+    origin =
+      Repo.one!(
+        from(e in EventHub.Model.Event,
+          where:
+            e.type == "article_edit_mention_recorded" and
+              fragment("?->>'article_ref' = ?", e.payload, ^article.id)
+        )
+      )
+
+    assert origin.payload["selection_ref"] == public.snapshot_id
+    assert origin.payload["generation"] == 1
+    assert {:ok, registry} = EventHub.live_registry(:direct_mentions)
+    assert {:ok, _} = EventHub.handoff(registry, origin.id, %{})
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :article_edit_mention, 0, 1)
+
+    assert {:ok, _} = EventHub.handoff(registry, origin.id, %{})
+    assert {:ok, []} = EventHub.consume(registry, :article_edit_mention, 0, 1)
+
+    assert {:ok, %{entries: [%{read_ref: _}]}} =
+             Messaging.inbox_page(ctx.recipient.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.author.id, :mention, 10, nil)
+    refute Repo.get_by(Mention, article_id: article.id, to_user_id: ctx.recipient.id)
   end
 
   test "the consumed marker records handled candidates rather than delivered users", ctx do

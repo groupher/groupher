@@ -5,23 +5,13 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
       Review -> NoticeReview -> post_comment_notice_rechecked -> NoticeDelivery
   """
 
-  use GroupherServer.EventHub, key: :post_comment_review, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :post_comment_review
   import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Repo}
   alias CMS.Comments.NoticeFact
   alias EventHub.{Meta, Model}
 
   @page_size 50
-  @identity [:article_ref, :target_ref, :change_ref, :cursor]
-
-  event(:post_comment_review_page,
-    required: @identity,
-    identity: @identity,
-    compare: [],
-    validator: :valid?,
-    require_suboperation: true,
-    retention: :retain
-  )
 
   listen([:post_comment_review_page])
 
@@ -139,7 +129,7 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
 
   defp persist(registry, data, meta) do
     meta = %{meta | suboperation_ref: to_string(data.target_ref)}
-    EventHub.persist(registry, :post_comment_review_page, 1, data, meta)
+    NoticeFact.persist_delivery(registry, :post_comment_review_page, 1, data, meta)
   end
 
   @doc "按原事件和审核操作去重，保留原子操作和绑定证据。"
@@ -172,7 +162,7 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
         causation_id: source.id
       }
 
-      case EventHub.persist(registry, :post_comment_notice_rechecked, 1, payload, meta) do
+      case NoticeFact.persist_delivery(registry, :post_comment_notice_rechecked, 1, payload, meta) do
         {:ok, _} -> {:cont, {:ok, :checked}}
         {:error, _} = error -> {:halt, error}
       end

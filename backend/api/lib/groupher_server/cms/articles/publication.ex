@@ -396,7 +396,10 @@ defmodule GroupherServer.CMS.Articles.Publication do
         {:edit, user.id}
       )
     else
-      Mentions.capture_article_in_transaction(public, snapshot, binding, operation)
+      mode =
+        CMS.Articles.PostPublicationJoint.mention_capture_mode(binding.thread, first_publish?)
+
+      Mentions.Workflow.capture_article_in_transaction(public, snapshot, binding, operation, mode)
     end
   end
 
