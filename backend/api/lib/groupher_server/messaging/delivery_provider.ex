@@ -176,16 +176,22 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
     else
       _ -> {:error, :ledger_unavailable}
     end
+  rescue
+    ArgumentError -> {:error, :ledger_unavailable}
   end
 
   defp update(ledger, fun) do
-    Agent.get_and_update(ledger, fn state ->
-      {result, updated} = fun.(state)
+    Agent.get_and_update(ledger, fn
+      %{failed: true} = state ->
+        {{:error, :ledger_unavailable}, state}
 
-      case persist(updated) do
-        {:ok, saved} -> {result, saved}
-        {:error, reason} -> {{:error, reason}, %{state | failed: true}}
-      end
+      state ->
+        {result, updated} = fun.(state)
+
+        case persist(updated) do
+          {:ok, saved} -> {result, saved}
+          {:error, reason} -> {{:error, reason}, %{state | failed: true}}
+        end
     end)
   end
 
@@ -215,12 +221,16 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   end
 
   defp check_available(ledger, proof) do
-    Agent.get(ledger, fn state ->
-      if blocked?(state, proof) do
-        {:error, :reconcile_only}
-      else
-        {:ok, :ready}
-      end
+    Agent.get(ledger, fn
+      %{failed: true} ->
+        {:error, :ledger_unavailable}
+
+      state ->
+        if blocked?(state, proof) do
+          {:error, :reconcile_only}
+        else
+          {:ok, :ready}
+        end
     end)
   end
 
