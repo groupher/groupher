@@ -5,13 +5,46 @@ defmodule GroupherServer.Messaging.EmailWorker do
   """
   import Ecto.Query
   alias GroupherServer.{Messaging, Repo}
-  alias Messaging.{DeliveryProvider, DeliveryRoute, DeliveryStore}
+  alias Messaging.{DeliveryProvider, DeliveryRoute, DeliveryStore, EmailQueue}
+
+  @doc "按原账户和数据库游标排查未知尝试。缺失证据保留冻结，继续扫描其他项目。"
+  def reconcile_page(after_id, limit)
+      when is_integer(after_id) and after_id >= 0 and limit in 1..100 do
+    with {:ok, %{ledger: ledger, account: account}} <- provider() do
+      rows =
+        Repo.all(
+          from(a in "email_attempts",
+            prefix: "messaging",
+            where: a.account == ^account and a.state == "unknown" and a.id > ^after_id,
+            order_by: a.id,
+            limit: ^limit,
+            select: {a.id, a.request_key, a.generation}
+          )
+        )
+
+      results =
+        Enum.map(rows, fn {id, key, generation} ->
+          {id, DeliveryProvider.reconcile(ledger, {:email, account, key, generation})}
+        end)
+
+      {:ok, results}
+    end
+  end
+
+  defp provider do
+    with {:ok, %{ledger: ledger, account: account} = config} <- DeliveryRoute.isolated_provider(),
+         true <- is_pid(ledger) and node(ledger) == node() and Process.alive?(ledger),
+         true <- Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,127}\z/, account) do
+      {:ok, config}
+    else
+      _ -> {:error, :provider_unavailable}
+    end
+  end
 
   @doc "只在明确授权的本机隔离供应商上处理一个到期项目。"
   def run_once(recipient, reply)
       when reply in [:accept, :disconnect, :unknown, :permanent_rejection, :credentials_expired] do
-    with {:ok, %{ledger: ledger, account: account}} <- DeliveryRoute.isolated_provider(),
-         true <- is_pid(ledger) and node(ledger) == node() and Process.alive?(ledger),
+    with {:ok, %{account: account} = config} <- provider(),
          {:ok, [id]} <- DeliveryStore.scan_due(recipient, System.system_time(:second), 1),
          {:ok, claim} <- DeliveryStore.claim([id], key(), System.system_time(:second), true) do
       identity = {:email, account, key(), claim.revisions[id]}
@@ -20,7 +53,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
 
       case DeliveryStore.freeze_verified(recipient, claim, identity, request, current) do
         {:ok, %{attempt: nil}} -> {:ok, :skipped}
-        {:ok, %{attempt: attempt}} -> submit(ledger, recipient, attempt, current, reply)
+        {:ok, %{attempt: attempt}} -> submit(config, recipient, attempt, current, reply)
         error -> error
       end
     else
@@ -32,7 +65,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
 
   defp key, do: Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
 
-  defp submit(ledger, recipient, attempt, current, reply) do
+  defp submit(%{ledger: ledger} = config, recipient, attempt, current, reply) do
     check = fn ->
       proof = current.()
       [id] = attempt.items
@@ -41,7 +74,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
         owner: attempt.owner,
         request_ref: attempt.request_ref,
         message: attempt.message,
-        channel_enabled: proof.channel_enabled,
+        channel_enabled: proof.channel_enabled and provider() == {:ok, config},
         routes: proof.routes,
         continuity: %{id => proof.proofs[id].continuity},
         continuous_eligibility:
@@ -75,9 +108,25 @@ defmodule GroupherServer.Messaging.EmailWorker do
               r.authorization_state == "allowed",
           where: is_nil(r.revoked_at) and r.email_generation == ^route.channel_generation,
           order_by: r.id,
-          select: {r.type, r.instance_ref, r.source_revision}
+          select:
+            {r.type, r.instance_ref, r.source_revision, n.occurrence_type, n.occurrence_ref,
+             n.scope_ref}
         )
       )
+      |> Enum.filter(fn {type, ref, _, occurrence, source, scope} ->
+        key =
+          cond do
+            type == "subscription" -> {:subscription, ref, scope}
+            occurrence == "comment" -> {:comment, source, scope}
+            type == "mention" -> {:mention, ref, scope}
+            true -> nil
+          end
+
+        key != nil and
+          EmailQueue.channel_in_transaction(recipient, key) ==
+            {:ok, {route.channel_generation, route.channel_generation}}
+      end)
+      |> Enum.map(fn {type, ref, version, _, _, _} -> {type, ref, version} end)
 
     reasons =
       Enum.reduce(rows, %{mention: :invalid, interaction: :invalid, subscription: :invalid}, fn

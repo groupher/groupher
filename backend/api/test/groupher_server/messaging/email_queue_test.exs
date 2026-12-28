@@ -23,7 +23,7 @@ defmodule GroupherServer.Test.Messaging.EmailQueueTest do
       enabled: true,
       provider: "isolated",
       credential: "local",
-      account: "local",
+      account: Ecto.UUID.generate(),
       ledger: ledger,
       sink: self()
     }
@@ -96,6 +96,13 @@ defmodule GroupherServer.Test.Messaging.EmailQueueTest do
 
     Repo.insert_all("notice_reasons", reasons, prefix: "messaging")
 
+    for reason <- reasons do
+      key = {String.to_existing_atom(reason.type), reason.instance_ref, 0}
+
+      assert {:ok, :recorded} =
+               Repo.transact_result(fn -> EmailQueue.freeze_in_transaction(ctx.id, key) end)
+    end
+
     refresh = fn ->
       Repo.transact_result(fn -> EmailQueue.refresh_in_transaction(notice, ctx.id) end)
     end
@@ -107,7 +114,11 @@ defmodule GroupherServer.Test.Messaging.EmailQueueTest do
              EmailWorker.run_once(ctx.id, :disconnect)
 
     assert {:ok, :idle} = EmailWorker.run_once(ctx.id, :accept)
-    assert {:ok, %{state: :confirmed}} = DeliveryProvider.reconcile(ctx.ledger, identity)
+
+    assert {:ok, [{_, {:ok, %{state: :confirmed, identity: ^identity}}}]} =
+             EmailWorker.reconcile_page(0, 10)
+
+    assert {:ok, []} = EmailWorker.reconcile_page(0, 10)
     assert {:ok, :unchanged} = refresh.()
     assert {:ok, :idle} = EmailWorker.run_once(ctx.id, :accept)
   end
