@@ -368,8 +368,17 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
   end
 
   defp public_scopes(viewer) do
+    blocked =
+      from(block in CMS.Model.ArticleReviewBlock,
+        where:
+          block.article_id == parent_as(:publication_article).id and is_nil(block.resolved_at) and
+            (is_nil(block.community_id) or block.community_id == parent_as(:gate_community).id)
+      )
+
     Article
+    |> from(as: :publication_article)
     |> CMS.Gate.scope(viewer, :read, ArticleContext.public(:post))
+    |> where(not exists(subquery(blocked)))
     |> join(:inner, [article], author in Author, on: author.id == article.author_id, as: :author)
     |> join(:left, [gate_community: community], dashboard in assoc(community, :dashboard),
       as: :dashboard

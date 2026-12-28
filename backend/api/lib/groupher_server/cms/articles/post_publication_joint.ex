@@ -148,6 +148,28 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     end
   end
 
+  @doc "审核解除首次建立 P1 后，按原发布操作取回选版，使用审核后的搜索修订。"
+  def selection_after_review(
+        %{publication: %{plan: plan, domains: domains}},
+        %{fact: %PostPublication{post_generation: generation} = fact}
+      )
+      when is_integer(generation) do
+    with_topic_source(plan, fn source ->
+      case Repo.get_by(ArticleEvent,
+             article_id: fact.target_ref,
+             type: :publish,
+             operation_ref: fact.selection_operation_ref,
+             after_snapshot_id: fact.selection_ref,
+             source_community_id: fact.community_id
+           ) do
+        %ArticleEvent{} = selection -> register_selections([fact], source, selection, domains)
+        nil -> {:error, :topic_source_unverified}
+      end
+    end)
+  end
+
+  def selection_after_review(_, _), do: {:ok, :unchanged}
+
   @doc "选版及搜索修订提交前，为原 P1 的每个有效范围登记同一版话题来源。"
   def selection_changed(:disabled, _), do: {:ok, :disabled}
   def selection_changed(_, :unchanged), do: {:ok, :unchanged}
@@ -156,13 +178,17 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
         %{plan: plan, domains: domains},
         %ArticleEvent{type: :publish} = selection
       ) do
+    with_topic_source(plan, fn source -> capture_selections(source, selection, domains) end)
+  end
+
+  defp with_topic_source(plan, register) do
     case EventHub.live_registry(:post_subscriptions) do
       {:ok, %{post_topics: true, scopes: scopes} = registry} ->
         if :search in scopes do
           with {:ok, :pass} <- MutationLock.verify_community_plan(plan),
                %{version: 1, module: source, listeners: [:controlled_topic_scan]} <-
                  registry.events[:subs_post_topic_selection] do
-            capture_selections(source, selection, domains)
+            register.(source)
           else
             {:error, _} = error -> error
             _ -> {:error, :topic_source_unverified}

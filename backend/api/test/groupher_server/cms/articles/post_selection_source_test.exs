@@ -4,7 +4,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, EventHub}
+  alias GroupherServer.{CMS, EventHub, ReviewBot}
+  alias ReviewBot.Model.ReviewBotConfig
   alias CMS.Model.{Article, ArticleEvent, ArticleWorkingCopy, PostPublication}
   alias EventHub.Model.Event
 
@@ -31,6 +32,60 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
     %{registry: EventHub.install_registry!()}
   end
 
+  test "审核放行沿用原发表选版和私有边界，审核期间新增成员不改变来源" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, reader} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+    params = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+    assert {:ok, %{boundary: initial}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), params)
+
+    assert {:ok, %{community: config}} = ReviewBot.configs_for_target(site.id, :article)
+
+    config
+    |> ReviewBotConfig.changeset(%{review_mode: :ai_first, version: config.version + 1})
+    |> Repo.update!()
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("Docker")))
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    selection = Repo.get_by!(ArticleEvent, article_id: post.id, type: :publish)
+    identity = [type: "subs_post_topic_selection", operation_ref: selection.operation_ref]
+    hold = Repo.get_by!(CMS.Model.ArticleReviewBlock, article_id: post.id, type: :ai_review_hold)
+    refute Repo.get_by(Event, identity)
+    refute Repo.get_by(PostPublication, target_ref: post.id)
+
+    grant = %{params | action: :grant, user_id: reader.id, boundary: initial}
+
+    assert {:ok, %{boundary: later}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+
+    assert later > initial
+
+    request = hold.artiment_review_id
+
+    assert {:ok, _} =
+             Repo.transact_result(fn -> CMS.Review.Requests.claim_in_transaction(request) end)
+
+    assert {:ok, _} = CMS.Review.apply_result_internal(request, %{"status" => "clear"})
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    assert fact.private_boundary == initial
+    event = Repo.get_by!(Event, identity)
+    assert event.payload["publication_ref"] == fact.occurrence_ref
+    assert event.payload["sequence"] == selection.sequence
+    assert event.payload["selection_ref"] == selection.after_snapshot_id
+    assert event.payload["private_boundary"] == initial
+  end
+
   test "私有首发和编辑各登记一次，重复命令保留原边界和三修订", %{registry: registry} do
     {:ok, owner} = db_insert(:user)
     {:ok, reader} = db_insert(:user)
@@ -41,7 +96,10 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
              CMS.update_private_membership(site, owner, Ecto.UUID.generate(), params)
 
     attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
-    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("first")))
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("first")))
+
     command = Ecto.UUID.generate()
 
     publish = fn ->
