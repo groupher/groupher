@@ -173,8 +173,9 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
           scope = scopes[event.payload.scope_ref]
           proof = %{to_string(scope.community_id) => versions[scope.community_id]}
 
+          # 隐藏期间被 Gate 排除的成员也要保留原绑定状态，恢复时才能重建扫描。
           proof =
-            if source_thread(event.payload) in [:blog, :changelog] do
+            if source_thread(event.payload) in [:post, :blog, :changelog] do
               Map.put(proof, "binding:#{scope.id}", visibility[scope.id])
             else
               proof

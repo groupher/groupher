@@ -335,6 +335,63 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
+  test "Post 隐藏使已就绪的评论和回复扫描失效，恢复沿用展示", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
+
+      {:ok, reply} =
+        CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+
+      for comment <- [parent, reply] do
+        [event] = events(comment)
+        assert {:ok, [%{status: :completed}]} = consume(event)
+      end
+
+      assert {:ok, %{entries: [%{id: comment_id, activity_type: "comment"}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+      assert {:ok, %{entries: [%{id: reply_id, activity_type: "reply"}]}} =
+               Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+      item = hide_post!(ctx)
+
+      {hidden, sample} =
+        SqlCapture.capture("post-comment-inbox", "binding-hidden", fn ->
+          Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+        end)
+
+      IO.inspect({SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+        label: "Post hidden inbox SQL {count, elapsed_us}"
+      )
+
+      assert {:ok, %{entries: []}} = hidden
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+      restore_post!(ctx, item)
+
+      assert {:ok, %{entries: [%{id: ^comment_id, read: false}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+      assert {:ok, %{entries: [%{id: ^reply_id, read: false}]}} =
+               Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+    end)
+  end
+
+  test "Post 恢复使隐藏时首次建立的扫描重新纳入原评论", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
+      [event] = events(comment)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+
+      item = hide_post!(ctx)
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+      restore_post!(ctx, item)
+
+      assert {:ok, %{entries: [%{activity_type: "comment", read: false}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+    end)
+  end
+
   test "回复新增提及独立发生，连续编辑不重发，移除只撤原 R", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
@@ -1343,6 +1400,32 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, [%{status: :completed}]} = consume(delayed)
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
     end)
+  end
+
+  defp hide_post!(ctx) do
+    assert {:ok, item} =
+             CMS.hide_community_trash(
+               ctx.site.slug,
+               :post,
+               ctx.post.id,
+               ctx.owner,
+               Ecto.UUID.generate()
+             )
+
+    item
+  end
+
+  defp restore_post!(ctx, item) do
+    assert {:ok, _} =
+             CMS.restore_community_trash(
+               ctx.site.slug,
+               :post,
+               ctx.post.id,
+               item.id,
+               item.record_revision,
+               ctx.owner,
+               Ecto.UUID.generate()
+             )
   end
 
   defp reviewer(ctx) do
