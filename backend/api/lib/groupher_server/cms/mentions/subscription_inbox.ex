@@ -2,6 +2,8 @@ defmodule GroupherServer.CMS.Mentions.SubscriptionInbox do
   @moduledoc """
   引用以被引用 Post 选择订阅，以发起 Post 的原选版确定展示。删除一条引用
   只能撤销对应理由，不得终止同选版的提及或其他订阅。
+
+      原引用与选版 -> 两端绑定和收件人复核 -> 合并站内消息理由
   """
 
   import Ecto.Query
