@@ -35,6 +35,10 @@ defmodule GroupherServer.Subs.TopicRules do
     {:ok, %{items: page, next: next}}
   end
 
+  @doc "保存时固定匹配语义，升级不得重新解释旧谓词。"
+  def semantics(%{"text" => text}) when is_binary(text) and text != "", do: "post-fulltext:1"
+  def semantics(_), do: "post-direct:1"
+
   defdelegate validate(input, community, recipient), to: Search, as: :validate_topic
 
   def decide(%{authorization: :revoked}, _, _), do: {:ok, :terminated}

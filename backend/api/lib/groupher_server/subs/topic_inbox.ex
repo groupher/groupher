@@ -24,7 +24,10 @@ defmodule GroupherServer.Subs.TopicInbox do
       EventHub.assemble_fixture!(
         [Subs.TopicEvents, __MODULE__],
         [isolated_topic_inbox: :runner],
-        [subs_post_topic_choice_changed: "isolated topic recheck evidence"],
+        [
+          subs_post_topic_selection: "isolated selection evidence only",
+          subs_post_topic_choice_changed: "isolated topic recheck evidence"
+        ],
         [],
         %{instance: "meh-09", build: "topic-inbox"}
       )

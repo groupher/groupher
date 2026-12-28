@@ -6,11 +6,106 @@ defmodule GroupherServer.Subs.TopicEvents do
   """
   use GroupherServer.EventHub
 
-  alias GroupherServer.{EventHub, Subs}
+  alias GroupherServer.{CMS, EventHub, Repo, Subs}
+  alias CMS.Model.{ArticleEvent, PostPublication}
   alias EventHub.Meta
   alias Subs.Model.Match
 
   @payload [:match_ref, :recipient_id, :scope_ref, :occurrence_ref, :target_ref]
+
+  @selection ~w(publication_ref selection_ref target_ref scope_ref community_ref sequence
+                article_revision binding_revision resource_revision boundary)a
+
+  event(:subs_post_topic_selection,
+    required: @selection,
+    identity: [:publication_ref, :sequence],
+    compare: @selection -- [:publication_ref, :sequence],
+    validator: :valid_selection?,
+    require_suboperation: true
+  )
+
+  @doc "在正式选版事务内冻结原范围、边界和三维修订，重建索引不产生选版。"
+  def selection_changed_in_transaction(
+        %PostPublication{} = fact,
+        %ArticleEvent{} = selection,
+        operation,
+        revision
+      ) do
+    case EventHub.live_registry(:post_subscriptions) do
+      {:ok, %{post_topics: true} = registry} ->
+        capture(registry, fact, selection, operation, revision)
+
+      _ ->
+        {:ok, :disabled}
+    end
+  end
+
+  defp capture(registry, fact, selection, operation, revision) do
+    with true <- Repo.in_transaction?(),
+         true <- selection.type == :publish and selection.article_id == fact.target_ref,
+         true <- selection.operation_ref == operation,
+         {:ok, %{domain: %{boundary: boundary}}} <- boundary(fact),
+         true <-
+           revision.community_ref == fact.community_ref and revision.scope_ref == fact.scope_ref,
+         true <-
+           revision.article_id == fact.target_ref and revision.thread == :post and
+             revision.type == :article do
+      payload =
+        revision
+        |> Map.take([:article_revision, :binding_revision, :resource_revision])
+        |> Map.merge(%{
+          publication_ref: fact.occurrence_ref,
+          selection_ref: selection.after_snapshot_id,
+          target_ref: fact.target_ref,
+          scope_ref: fact.scope_ref,
+          community_ref: fact.community_ref,
+          sequence: selection.sequence,
+          boundary: boundary
+        })
+
+      meta = %Meta{
+        operation_ref: operation,
+        suboperation_ref: to_string(fact.scope_ref),
+        occurred_at: selection.occurred_at
+      }
+
+      EventHub.persist(registry, :subs_post_topic_selection, 1, payload, meta)
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  defp boundary(fact) do
+    with {:ok, domains} <- Subs.Query.boundaries([fact.community_ref]),
+         {:ok, domain} <- Map.fetch(domains, fact.community_ref),
+         true <- domain.post_generation == fact.post_generation do
+      {:ok, %{domain: domain}}
+    else
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  @doc false
+  def valid_selection?(payload) do
+    Enum.all?(
+      [payload.publication_ref, payload.selection_ref, payload.target_ref],
+      &(Ecto.UUID.cast(&1) == {:ok, &1})
+    ) and
+      Enum.all?(
+        [
+          payload.scope_ref,
+          payload.sequence,
+          payload.article_revision,
+          payload.binding_revision,
+          payload.resource_revision
+        ],
+        &(is_integer(&1) and &1 > 0)
+      ) and
+      payload.resource_revision == payload.article_revision and
+      is_integer(payload.boundary) and payload.boundary >= 0 and
+      is_binary(payload.community_ref) and payload.community_ref != ""
+  end
 
   event(:subs_post_topic_matched,
     required: [:match_ref, :recipient_id, :scope_ref, :occurrence_ref, :target_ref],
@@ -42,6 +137,7 @@ defmodule GroupherServer.Subs.TopicEvents do
         [__MODULE__],
         [],
         [
+          subs_post_topic_selection: "isolated selection evidence only",
           subs_post_topic_matched: "isolated topic evidence only",
           subs_post_topic_choice_changed: "isolated topic recheck evidence only"
         ],
