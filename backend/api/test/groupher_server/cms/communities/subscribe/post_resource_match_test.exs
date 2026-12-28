@@ -316,7 +316,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
   end
 
   @tag :controlled
-  test "启用受控装配后关闭既有默认 P1，原 Outbox 继续处理无订阅提及", f do
+  test "启用受控装配后关闭既有默认 P1，按原证据由新监听撤销提及", f do
     active = PostPublicationJoint.registry!()
     Application.put_env(:groupher_server, :event_hub_live_topics, false)
     Application.put_env(:groupher_server, :event_hub_live_scopes, [:follow])
@@ -361,14 +361,25 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert {:ok, _} = CMS.Articles.move(f.site, destination, post.id, [], f.author, move)
     receipt = Repo.get_by!(CommandReceipt, command_id: move)
 
+    refute Repo.get_by(CMS.Outbox.Event,
+             event: "article.inbox_delivery",
+             operation_ref: receipt.operation_ref
+           )
+
     withdrawal =
-      Repo.get_by!(CMS.Outbox.Event,
-        event: "article.inbox_delivery",
-        operation_ref: receipt.operation_ref
+      Repo.get_by!(Event,
+        type: "article_first_mention_delivery",
+        operation_ref: receipt.operation_ref,
+        causation_id: root.id
       )
 
-    refute Repo.get_by(Event, type: "post_direct_scope_closed", operation_ref: receipt.operation_ref)
-    assert {:ok, _} = CMS.Articles.MentionOutbox.deliver(withdrawal)
+    refute Repo.get_by(Event,
+             type: "post_direct_scope_closed",
+             operation_ref: receipt.operation_ref
+           )
+
+    assert {:error, :invalid_article_notice_route} = CMS.Articles.MentionOutbox.deliver(outbox)
+    consume(withdrawal, active, :article_first_mention)
     assert {:ok, %{entries: []}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
     assert Repo.get!(Event, root.id) == root
   end

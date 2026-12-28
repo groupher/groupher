@@ -43,6 +43,21 @@ mcp_enabled =
 
 config :groupher_server, :mcp_graphql_enabled, mcp_enabled
 
+if config_env() in [:dev, :prod] do
+  if ids = System.get_env("EVENT_HUB_FOLLOW_RETRY_USER_IDS") do
+    users =
+      Enum.map(String.split(ids, ","), fn value ->
+        case Integer.parse(value) do
+          {id, ""} when id in 1..9_223_372_036_854_775_807 -> id
+          _ -> raise "invalid EVENT_HUB_FOLLOW_RETRY_USER_IDS"
+        end
+      end)
+
+    config :groupher_server, :event_hub_authority, GroupherServer.Accounts.Fans.Recovery
+    config :groupher_server, :event_hub_recovery_grants, %{accounts_follow_retry: users}
+  end
+end
+
 if value = System.get_env("INTERACTION_RETENTION_SECONDS") do
   case Integer.parse(value) do
     {seconds, ""} when seconds > 0 ->

@@ -54,7 +54,8 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
   def registry! do
     case EventHub.live_registry(:ticket_notice) do
       {:ok, registry} -> registry
-      _ -> inactive_registry!()
+      {:error, :event_hub_disabled} -> inactive_registry!()
+      {:error, reason} -> raise ArgumentError, "ticket notice registry unavailable: #{reason}"
     end
   end
 

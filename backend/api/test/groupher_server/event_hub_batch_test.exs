@@ -142,6 +142,28 @@ defmodule GroupherServer.EventHubBatchTest do
     Repo.get_by(Model.Progress, listener_key: "search", target_key: target)
   end
 
+  test "停流拒绝丢失原路由，同路由重启保留在途工作", context do
+    active = Map.put(context.registry, :scopes, [])
+    closed = Map.put(registry([]), :scopes, [])
+    id = publish(context)
+
+    assert {:ok, :ready} = EventHub.Cutover.check(active)
+    assert {:error, :unowned_event_hub_source} = EventHub.Cutover.check(closed)
+    assert Repo.get!(Model.Event, id).dispatch_status == :pending
+
+    assert {:ok, _} = EventHub.handoff(active, id, %{})
+    assert {:ok, :ready} = EventHub.Cutover.check(active)
+    assert {:error, :unowned_event_hub_work} = EventHub.Cutover.check(closed)
+
+    item = Repo.get_by!(Model.WorkItem, event_id: id)
+    assert {:ok, claimed} = WorkItems.claim(item.id)
+    assert {:ok, _} = WorkItems.confirm(claimed.id, claimed.claim_generation)
+    assert {:error, :unowned_event_hub_work} = EventHub.Cutover.check(closed)
+    assert {:ok, target} = Progress.claim(progress(context).id)
+    assert {:ok, _} = Progress.confirm(target.id, target.claim_generation, target.requested)
+    assert {:ok, :ready} = EventHub.Cutover.check(closed)
+  end
+
   test "普通补扫对未声明的来源仍记录失败", context do
     id = publish(context)
     Repo.update_all(from(e in Model.Event, where: e.id == ^id), set: [type: "unknown_source"])

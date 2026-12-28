@@ -50,6 +50,26 @@ test('漏登、错误路由、重复登记及无归属写入口进入报告', ()
   expect(result.unowned).toContain('cms/new:Jobs.search_index +1')
 })
 
+test('EventHub 来源漏登、重复写入与旧关注任务回归均被识别', () => {
+  const source = 'accounts/fans/effects'
+  const registered = {
+    ...inventory,
+    writes: { ...inventory.writes, [source]: { 'EventHub.persist': 1 } },
+  }
+  const ledgers = { ...sources, [source]: 'EventHub.persist(registry, type, 1, payload, meta)' }
+  expect(report(registered, ledgers).unowned).toEqual([])
+  expect(report(inventory, ledgers).unowned).toContain(source + ':EventHub.persist +1')
+  expect(report(registered, { ...ledgers, [source]: '' }).missing).toContain(
+    source + ':EventHub.persist -1',
+  )
+  const duplicate = report(registered, {
+    ...ledgers,
+    [source]: ledgers[source] + '\n' + ledgers[source] + '\nJobs.account_event(fact)',
+  })
+  expect(duplicate.unowned).toContain(source + ':EventHub.persist +1')
+  expect(duplicate.unowned).toContain(source + ':Jobs.account_event +1')
+})
+
 test('同文件替换写入口时，调用总数相同也分别报告缺失与新增', () => {
   const result = report(inventory, {
     ...sources,

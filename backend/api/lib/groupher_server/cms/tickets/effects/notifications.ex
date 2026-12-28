@@ -50,7 +50,8 @@ defmodule GroupherServer.CMS.Tickets.Effects.Notifications do
         data: data
       }) do
     Repo.transact_result(fn ->
-      with %{"origin_ref" => raw_id, "origin_type" => kind} <- data,
+      with {:error, :event_hub_disabled} <- EventHub.live_registry(:ticket_notice),
+           %{"origin_ref" => raw_id, "origin_type" => kind} <- data,
            {:ok, id} <- Ecto.UUID.cast(raw_id),
            type when not is_nil(type) <- source_type(kind),
            %EventHub.Model.Event{expected_routes: routes} <- Repo.get(EventHub.Model.Event, id),

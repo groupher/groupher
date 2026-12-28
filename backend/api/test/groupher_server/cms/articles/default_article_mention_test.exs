@@ -12,6 +12,53 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultArticleMentionTest do
     :ok
   end
 
+  test "只启用直接提及时 Post 首发一次交接，旧传输没有待办" do
+    key = :event_hub_live_scopes
+    previous = Application.fetch_env!(:groupher_server, key)
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, key, previous)
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, key, [:direct_mentions])
+    registry = EventHub.install_registry!()
+    {community, view, attrs, editor} = mock_article(:post)
+    {:ok, recipient} = db_insert(:user)
+    set_channel(recipient, true, 0)
+    command = Ecto.UUID.generate()
+
+    mention = %{
+      type: "mention",
+      key: "user:#{recipient.login}",
+      children: [%{text: recipient.login}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{type: "p", id: "m1", children: [mention]}]))
+    assert {:ok, _} = change(:publication, community, view, attrs, editor, body, command)
+
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+    root =
+      Repo.get_by!(EventHub.Model.Event, operation_ref: operation, type: "post_first_visible")
+
+    event =
+      Repo.get_by!(EventHub.Model.Event,
+        causation_id: root.id,
+        type: "article_first_mention_delivery"
+      )
+
+    refute Repo.get_by(Event, operation_ref: operation, event: "article.inbox_delivery")
+    assert {:ok, evidence} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, ^evidence} = EventHub.handoff(registry, event.id, %{})
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :article_first_mention, 0, 1)
+
+    assert {:ok, []} = EventHub.consume(registry, :article_first_mention, 0, 1)
+    assert {:ok, %{entries: [_]}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+  end
+
   for entry <- [:publication, :edit] do
     test "仅邮件 #{entry} 复核原授权和撤销" do
       {community, view, attrs, editor} = mock_article(:post)

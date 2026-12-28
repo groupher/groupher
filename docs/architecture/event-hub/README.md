@@ -2,7 +2,7 @@
 
 > 状态：current
 
-本地首批实现覆盖 E0 代表合同、清单和 E1。当前应用装配为空。真实投递仍走 [CMS Outbox](../cms-outbox.md)、[互动消费](../cms-outbox-batch-consumption.md)及 Accounts 专用 Job。后续阶段见[实施计划](../../migrations/event-hub.md)、[运行合同](../roadmap/event-hub-execution.md)和[观测设计](../roadmap/event-hub-observability.md)。
+应用按启动范围选择交付方。直接提及开启后，评论、文章发布和编辑使用 EventHub 监听器。未开启订阅时 Post 首发保留独立 P1 原证，交付由 article_first_mention 监听。订阅开启后新 P1 使用订阅装配，原 P1 的撤销仍核验原证。关闭范围时使用 [CMS Outbox](../cms-outbox.md) 等原传输。互动保留[专用批量消费](../cms-outbox-batch-consumption.md)。详见[实施计划](../../migrations/event-hub.md)、[运行合同](../roadmap/event-hub-execution.md)和[观测设计](../roadmap/event-hub-observability.md)。
 
 ## 读取声明
 
@@ -55,9 +55,11 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 正式声明和受控装配
 
-启动时 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex) 先校验全部非测试声明，再按 event_hub_live_scopes 固定激活范围和构建摘要。默认空清单，生产构建拒绝非空配置。应用中 EventHub.registry!/0 只读启动快照，领域调用 EventHub.live_registry/1 核验指定范围后使用同一注册表。已关闭返回 event_hub_disabled，未知范围返回 unknown_event_hub_scope，未启动返回 event_hub_not_started。后两者必须中止业务事务。启动后修改配置不会替换快照。
+启动时 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex) 校验非测试声明，固定激活范围和构建摘要。生产默认关闭，显式设置 `EVENT_HUB_LIVE_SCOPES` 为逗号分隔的范围名。可选 `follow`、`ticket_notice`、`search`、`direct_mentions`、`post_subscriptions`、`interaction`、`review`、`asset_delete`、`community_presentation`。订阅依赖直接提及，话题另需 `EVENT_HUB_LIVE_TOPICS=true`。订阅恢复窗口 `EVENT_HUB_POST_RECOVERY_SECONDS` 取正整数。未知范围、重复范围和缺少依赖均拒绝启动。开发与测试使用 event_hub_live_scopes 等应用配置。EventHub.registry!/0 只读启动快照，领域调用 EventHub.live_registry/1 核验指定范围。已关闭返回 event_hub_disabled，未知范围返回 unknown_event_hub_scope，未启动返回 event_hub_not_started。后两者必须中止业务事务。启动后修改配置不会替换快照。
 
-正式来源只能使用静态声明及 DSL 生成的领域校验器。普通持久化、补扫、领取、恢复与来源读回复用同一合同。不能用测试声明或另建领域 Registry 绕过授权。暂未装配托管留存 owner 的正式来源拒绝 managed 写入。生产旧入口只在明确关闭原范围时保留；接管须核对在途工作、恢复与回滚。
+正式来源只能使用静态声明及 DSL 生成的领域校验器。普通持久化、补扫、领取、恢复与来源读回复用同一合同。不能用测试声明或另建领域 Registry 绕过授权。暂未装配托管留存 owner 的正式来源拒绝 managed 写入。
+
+变更范围时先停止写入，保留原装配的消费者处理在途工作。核对失败、延后及领取记录，按原代次恢复，再停掉全部旧节点。生产启动在 Repo 就绪后、API 和 Oban 启动前执行 [Cutover](../../../backend/api/lib/groupher_server/event_hub/cutover.ex)。通知旧传输仍有未完成记录、未交接来源的版本或路由不符、普通工作或合并进度失去监听器时拒绝启动。同路由重启由原补扫继续处理。拒绝启动时恢复原装配排空，重新核对后再变更。此检查要求停写窗口，禁止新旧配置混跑。
 
 ## Interaction 受控交接
 
@@ -107,7 +109,7 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 恢复、保留与只读状态
 
-[浏览器恢复入口](../../../backend/api/lib/groupher_server_web/event_hub_recovery.ex)只接受独立浏览器 Cookie、POST、JSON、合法 Origin 和 CSRF 证明。请求仅含 work_type、work_id、failure_generation、operation_ref、reason_code。会话与账号绑定由服务端核验，审计身份由当前用户派生。拒绝混合身份、委托、测试身份和自填操作人。入口未挂载生产路由。
+[浏览器恢复入口](../../../backend/api/lib/groupher_server_web/event_hub_recovery.ex)只接受独立浏览器 Cookie、POST、JSON、合法 Origin 和 CSRF 证明。请求仅含 work_type、work_id、failure_generation、operation_ref、reason_code。会话与账号绑定由服务端核验，审计身份由当前用户派生。拒绝混合身份、委托、测试身份和自填操作人。正式入口为 `POST /internal/event-hub/retry`，默认拒绝。启用 follow 且显式设置 `EVENT_HUB_FOLLOW_RETRY_USER_IDS` 为逗号分隔的 root 用户 ID 后，可按当前关注来源、原待办和失败代次恢复。缺少领域授权时拒绝重投。
 
 [恢复事务](../../../backend/api/lib/groupher_server/event_hub/recovery.ex)按来源、逐项工作、浏览器会话、全局权限、领域事实顺序锁定。先核对活跃会话、root 和独立授权，再在锁内核对登录未满十分钟、当前 root、授权清单、领域归属及失败代次。已有凭据也须复核。审计、重置与唤醒在同一事务中提交。操作 UUID 和工作类型、工作 ID、失败代次分别唯一。外部未知结果、永久拒绝和未到期等待维持原状态。
 
@@ -117,7 +119,7 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 盘点与放行
 
-[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由及指定门面委派。同文件替换不同调用时分别报告缺失和新增。动态分派、同名调用移位及未登记的别名需人工核对。
+[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由、EventHub.persist 和指定门面委派。运行 `pnpm report:event-hub --strict` 时，缺失、未知、重复或无归属入口返回非零状态。动态分派、同名调用移位及未登记的别名需人工核对。
 
 Home 会话只读取登录状态、用户和委托身份。默认推荐独立查询公开社区，主动订阅与取消遵循读权限。评论及互动均已移除隐式写入。见 [S1.1 切换记录](../../migrations/subs-s1-1.md)。
 
