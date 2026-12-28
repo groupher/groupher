@@ -281,11 +281,11 @@ defmodule GroupherServer.Messaging.NotificationAccess do
 
   defp article_edit_access(recipient, rows) do
     direct = edit_reasons(rows, &(not topic_reason?(&1)))
-    topics = edit_reasons(rows, &topic_reason?/1)
+    subscriptions = edit_reasons(rows, &topic_reason?/1)
 
     with {:ok, {visible, versions, locations}} <- CMS.article_edit_inbox_proofs(recipient, direct),
          {:ok, {topic_ids, topic_versions, topic_locations}} <-
-           CMS.article_edit_topic_proofs(recipient, topics),
+           article_subscription_access(recipient, subscriptions),
          true <- compatible?(versions, topic_versions) and compatible?(locations, topic_locations) do
       initial = Map.new(rows, &{&1.notice_id, %{}})
 
@@ -295,6 +295,21 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         Map.merge(locations, topic_locations)}}
     else
       _ -> {:error, :unavailable}
+    end
+  end
+
+  defp article_subscription_access(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
+
+  defp article_subscription_access(recipient, rows) do
+    with {:ok, doc_ids} <- CMS.doc_subscription_notice_ids(rows),
+         {docs, topics} = Enum.split_with(rows, &MapSet.member?(doc_ids, &1.notice_id)),
+         {:ok, {doc_visible, doc_versions, doc_locations}} <-
+           CMS.doc_subscription_inbox_proofs(recipient, docs),
+         {:ok, {topic_visible, topic_versions, topic_locations}} <-
+           CMS.article_edit_topic_proofs(recipient, topics) do
+      {:ok,
+       {MapSet.union(doc_visible, topic_visible), Map.merge(doc_versions, topic_versions),
+        Map.merge(doc_locations, topic_locations)}}
     end
   end
 
@@ -371,7 +386,10 @@ defmodule GroupherServer.Messaging.NotificationAccess do
           row
       end)
 
-    with {:ok, ids} <- CMS.article_edit_inbox_notice_ids(recipient, candidates) do
+    with {:ok, ids} <- CMS.article_edit_inbox_notice_ids(recipient, candidates),
+         {:ok, docs} <-
+           CMS.doc_subscription_notice_ids(edit_reasons(candidates, &topic_reason?/1)) do
+      ids = MapSet.union(ids, docs)
       publications = Enum.filter(candidates, &MapSet.member?(ids, &1.notice_id))
       posts = Enum.reject(rows, &MapSet.member?(ids, &1.notice_id))
       {:ok, {publications, posts}}

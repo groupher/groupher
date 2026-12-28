@@ -61,6 +61,21 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.MentionAudience,
     as: :verify
 
+  @doc "按封存 Doc 原选版合并订阅与直接提及。"
+  defdelegate reconcile_doc_subscription_in_transaction(source, recipient),
+    to: __MODULE__.DocTree.Publish.SubscriptionInbox,
+    as: :reconcile
+
+  @doc "按封存成员与连续绑定区分 Doc 订阅候选。"
+  defdelegate doc_subscription_notice_ids(rows),
+    to: __MODULE__.DocTree.Publish.SubscriptionInbox,
+    as: :notice_ids
+
+  @doc "复核 Doc 原选版订阅理由和当前读取范围。"
+  defdelegate doc_subscription_inbox_proofs(recipient, rows),
+    to: __MODULE__.DocTree.Publish.SubscriptionInbox,
+    as: :proofs
+
   @doc "核验本人编辑话题原 Match、连续授权与当前文章位置。"
   defdelegate article_edit_topic_proofs(recipient, rows),
     to: __MODULE__.Articles.EditTopicAccess,
