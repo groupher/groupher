@@ -47,9 +47,9 @@ defmodule GroupherServer.Subs.MatchEvents do
            ),
          source = Map.delete(root.payload, :recovery_deadline),
          true <- source == Map.take(match, Map.keys(source)),
-         {:ok, fact, domain} <- PostPublicationScan.locked_source(root),
+         {:ok, fact, domain} <- first_delivery_source(root),
          {:ok, :eligible} <- Matches.verify_delivery(match, fact, domain),
-         {:ok, _} <- project(fact, match.recipient_id, [{match, :eligible}]) do
+         {:ok, _} <- project_recipient(fact, domain, match) do
       {:ok, :completed}
     else
       false ->
@@ -63,6 +63,9 @@ defmodule GroupherServer.Subs.MatchEvents do
 
       {:error, reason} when reason in [:match_conflict, :post_scan_conflict] ->
         {:error, {:failed, reason}}
+
+      {:ok, :recovery_only} ->
+        {:ok, :completed}
 
       {:error, :post_recovery_deadline_unverified = reason} ->
         {:error, {:retry, reason}}
@@ -78,10 +81,20 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
+  defp first_delivery_source(root) do
+    case PostPublicationScan.locked_source(root) do
+      {:error, :post_recovery_deadline_unverified} = error ->
+        if is_integer(root.payload[:recovery_deadline]), do: {:ok, :recovery_only}, else: error
+
+      result ->
+        result
+    end
+  end
+
   @doc "在原恢复扫描页内复核并投影仍有效的首发订阅。"
   def recover_in_transaction(match, fact, domain) do
     case Matches.verify_delivery(match, fact, domain) do
-      {:ok, :eligible} -> project(fact, match.recipient_id, [{match, :eligible}])
+      {:ok, :eligible} -> project_recipient(fact, domain, match)
       {:ok, :terminated} -> {:ok, :terminated}
       {:error, _} = error -> error
     end
@@ -112,9 +125,10 @@ defmodule GroupherServer.Subs.MatchEvents do
           Messaging.withdraw_isolated_post_in_transaction(fact, recipient)
 
         %{status: :public, domain: {:ok, domains}} ->
-          with {:ok, :continuous} <- PostPublicationScan.first_delivery_boundary(source),
-               {:ok, domain} <- Map.fetch(domains, fact.community_ref) do
-            project_direct(source_id, recipient, fact, domain, groups, receipts)
+          with {:ok, mode} <- direct_projection_mode(source, type),
+               {:ok, domain} <- Map.fetch(domains, fact.community_ref),
+               {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain) do
+            project(fact, recipient, matches, groups, receipts, mode)
           end
 
         _ ->
@@ -127,46 +141,52 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
-  defp project_direct(source_id, recipient, fact, domain, groups, receipts) do
-    matches =
-      Repo.all(
-        from(m in Match,
-          where: m.authorization_type == :public_post,
-          where: m.occurrence_ref == ^fact.occurrence_ref and m.recipient_id == ^recipient
-        )
-      )
+  defp direct_projection_mode(_, :post_direct_revoked), do: {:ok, :existing}
+  defp direct_projection_mode(source, _), do: PostPublicationScan.first_delivery_boundary(source)
 
-    with true <- Enum.all?(matches, &(&1.source_event_id == source_id)),
-         {:ok, verified} <- verify_matches(matches, fact, domain) do
-      project(fact, recipient, verified, groups, receipts)
-    else
-      false -> {:error, :match_conflict}
-      {:error, _} = error -> error
-    end
-  end
+  @doc "复核同一收件人与原发生的已写入订阅依据，再统一投影。"
+  def project_recipient(%{author_id: id}, _, %{recipient_id: id}), do: {:ok, :self_authored}
 
-  defp project(%{author_id: id}, id, _matches), do: {:ok, :self_authored}
-
-  defp project(fact, recipient, matches) do
+  def project_recipient(fact, domain, %{source_event_id: source_id, recipient_id: recipient}) do
     key = {fact.occurrence_ref, fact.scope_ref, recipient}
 
-    with {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
+    with {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain),
+         {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
          {:ok, receipts} <- Map.fetch(groups, key) do
-      project(fact, recipient, matches, groups, receipts)
+      project(fact, recipient, matches, groups, receipts, :continuous)
     else
       :error -> {:error, :direct_evidence_pending}
       {:error, _} = error -> error
     end
   end
 
-  defp project(%{author_id: id}, id, _, _, _), do: {:ok, :self_authored}
+  defp recipient_matches(source_id, recipient, fact, domain) do
+    types =
+      if Subs.Config.topics_enabled?(), do: [:public_post, :public_post_topic], else: [:public_post]
 
-  defp project(fact, recipient, matches, groups, receipts) do
+    matches =
+      Repo.all(
+        from(m in Match,
+          where: m.authorization_type in ^types,
+          where: m.occurrence_ref == ^fact.occurrence_ref and m.recipient_id == ^recipient
+        )
+      )
+
+    if Enum.all?(matches, &(&1.source_event_id == source_id and &1.scope_ref == fact.scope_ref)) do
+      verify_matches(matches, fact, domain)
+    else
+      {:error, :match_conflict}
+    end
+  end
+
+  defp project(%{author_id: id}, id, _, _, _, _), do: {:ok, :self_authored}
+
+  defp project(fact, recipient, matches, groups, receipts, mode) do
     with {:ok, evidence} <- direct_evidence(fact, receipts) do
       Messaging.reconcile_isolated_post_in_transaction(
         fact,
         recipient,
-        %{receipts: groups, evidence: evidence},
+        %{receipts: groups, evidence: evidence, projection: mode},
         subscription_evidence(matches)
       )
     end
@@ -183,12 +203,19 @@ defmodule GroupherServer.Subs.MatchEvents do
 
   defp verify_matches(matches, fact, domain) do
     Enum.reduce_while(matches, {:ok, []}, fn match, {:ok, verified} ->
-      case Matches.verify_delivery(match, fact, domain) do
-        {:ok, status} -> {:cont, {:ok, [{match, status} | verified]}}
+      case match_eligibility(match, fact, domain) do
+        {:ok, status} when status in [:eligible, :terminated] -> {:cont, {:ok, [{match, status} | verified]}}
+        {:ok, _} -> {:cont, {:ok, verified}}
         {:error, _} = error -> {:halt, error}
       end
     end)
   end
+
+  defp match_eligibility(%Match{authorization_type: :public_post_topic} = match, fact, domain) do
+    Subs.TopicMatches.recovery_eligibility(match, fact, domain)
+  end
+
+  defp match_eligibility(match, fact, domain), do: Matches.verify_delivery(match, fact, domain)
 
   defp subscription_evidence(matches) do
     Map.new(matches, fn {match, status} ->

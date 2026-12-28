@@ -248,6 +248,57 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
   end
 
   @tag :controlled
+  test "恢复后撤销提及将原通知移回订阅流", f do
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, _} = select_community(f.site, f.reader)
+
+    mention = %{
+      "type" => "mention",
+      "key" => "user:#{f.reader.login}",
+      "children" => [%{"text" => f.reader.login}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [mention]}]))
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+
+    assert {:ok, post} =
+             create_published_article(f.site, :post, attrs, f.author, command_id: Ecto.UUID.generate())
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
+    consume(root, registry, :subs_post_publication)
+    direct = Repo.get_by!(Event, type: "post_direct_requested", causation_id: root.id)
+    consume(direct, registry, :isolated_post_direct)
+    assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+
+    article = Repo.get!(CMS.Model.Article, post.id)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.site)
+    restore_post(f, item)
+    work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+    body = mock_body_bag(mock_rich_text("撤销原提及"))
+
+    assert {:ok, edited} =
+             CMS.Articles.save_working_copy(
+               article, f.site, work.id, %{body_bag: body}, work.revision, f.author, Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               article, f.site, %{working_copy_id: work.id, revision: edited.revision},
+               fact.selection_ref, f.author, Ecto.UUID.generate()
+             )
+
+    assert {:ok, groups} = CMS.publication_mention_receipts([{fact, f.reader.id}])
+    assert [%{revoked_at: %DateTime{}, instance_id: instance}] =
+             Map.fetch!(groups, {fact.occurrence_ref, fact.scope_ref, f.reader.id})
+
+    revoked = Repo.get_by!(Event, type: "post_direct_revoked", suboperation_ref: instance)
+    consume(revoked, registry, :isolated_post_direct)
+    assert {:ok, %{mention: 0, notification: 1}} = NotificationRead.summary(f.reader.id)
+  end
+
+  @tag :controlled
   test "启用受控装配后关闭既有默认 P1，原 Outbox 继续处理无订阅提及", f do
     active = PostPublicationJoint.registry!()
     Application.put_env(:groupher_server, :event_hub_live_topics, false)
@@ -480,6 +531,11 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     for delivery <- deliveries do
       consume(delivery, registry, :subs_post_publication)
       assert {:ok, _} = EventHub.handoff(registry, delivery.id, %{})
+    end
+
+    for match <- matches(root) -- originals do
+      ordinary = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+      consume(ordinary, registry, :isolated_subs_inbox)
     end
 
     original_cutoff = root.payload["recovery_deadline"]

@@ -6,11 +6,8 @@ defmodule GroupherServer.Subs.TopicInbox do
   """
   use GroupherServer.EventHub, key: :isolated_topic_inbox, isolated: true
 
-  import Ecto.Query
-
-  alias GroupherServer.{CMS, EventHub, Messaging, Repo, Subs}
+  alias GroupherServer.{EventHub, Messaging, Subs}
   alias Subs.Model.Match
-  alias Subs.Persist.Matches
 
   listen([:subs_post_topic_matched])
 
@@ -46,10 +43,11 @@ defmodule GroupherServer.Subs.TopicInbox do
   @doc "在领取事务内核验并投影原依据，可用于对同一依据重查。"
   def reconcile_in_transaction(registry, event_id) do
     case Subs.TopicMatches.delivery_evidence(registry, event_id) do
-      {:ok, %{fact: fact, match: match, eligibility: :eligible} = evidence} ->
-        with {:ok, :continuous} <-
-               GroupherServer.CMS.post_subscription_first_delivery_boundary(evidence) do
-          deliver(fact, match)
+      {:ok, %{fact: fact, match: match, eligibility: :eligible, domain: domain} = evidence} ->
+        case GroupherServer.CMS.post_subscription_first_delivery_boundary(evidence) do
+          {:ok, :continuous} -> Subs.MatchEvents.project_recipient(fact, domain, match)
+          {:error, :post_recovery_deadline_unverified} = error ->
+            if evidence.recovery_authorized?, do: {:ok, :recovery_only}, else: error
         end
 
       {:ok, %{fact: fact, match: match, eligibility: :terminated}} ->
@@ -75,90 +73,17 @@ defmodule GroupherServer.Subs.TopicInbox do
   end
 
   @doc "恢复单项以当前收件人的原 Match 合并全部有效站内依据。"
-  def recover_in_transaction(fact, domain, %Match{} = match) do
-    with {:ok, :eligible} <- recovery_status(match, fact, domain),
-         {:ok, reasons} <- recovery_reasons(match, fact, domain) do
-      deliver(fact, match.recipient_id, reasons)
-    else
+  def recover_in_transaction(fact, domain, %Match{authorization_type: :public_post} = match) do
+    Subs.MatchEvents.recover_in_transaction(match, fact, domain)
+  end
+
+  def recover_in_transaction(fact, domain, %Match{authorization_type: :public_post_topic} = match) do
+    case Subs.TopicMatches.recovery_eligibility(match, fact, domain) do
+      {:ok, :eligible} -> Subs.MatchEvents.project_recipient(fact, domain, match)
       {:ok, status} when status in [:terminated, :suspended] -> {:ok, status}
       {:ok, :pending} -> {:error, :topic_inbox_pending}
       {:error, _} = error -> error
     end
-  end
-
-  defp recovery_reasons(match, fact, domain) do
-    query =
-      from(row in Match,
-        where:
-          row.source_event_id == ^match.source_event_id and row.recipient_id == ^match.recipient_id and
-            row.scope_ref == ^fact.scope_ref and row.occurrence_ref == ^fact.occurrence_ref,
-        where: row.authorization_type in [:public_post, :public_post_topic]
-      )
-
-    query
-    |> Repo.all()
-    |> Enum.reduce_while({:ok, %{}}, fn row, {:ok, reasons} ->
-      case recovery_status(row, fact, domain) do
-        {:ok, status} when status in [:eligible, :terminated] ->
-          {:cont, {:ok, Map.put(reasons, {:subscription, row.match_ref}, reason(row, status))}}
-
-        {:ok, _} ->
-          {:cont, {:ok, reasons}}
-
-        {:error, _} = error ->
-          {:halt, error}
-      end
-    end)
-  end
-
-  defp recovery_status(%Match{authorization_type: :public_post} = match, fact, domain) do
-    Matches.verify_delivery(match, fact, domain)
-  end
-
-  defp recovery_status(%Match{authorization_type: :public_post_topic} = match, fact, domain) do
-    if Subs.Config.topics_enabled?() do
-      Subs.TopicMatches.recovery_eligibility(match, fact, domain)
-    else
-      {:ok, :pending}
-    end
-  end
-
-  defp deliver(fact, match) do
-    deliver(fact, match.recipient_id, %{{:subscription, match.match_ref} => reason(match, :eligible)})
-  end
-
-  defp reason(match, status) do
-    %{
-      role: :proven,
-      authorized: true,
-      revoked: status == :terminated,
-      inbox: {match.channel_generation, match.channel_generation},
-      email: nil
-    }
-  end
-
-  defp deliver(fact, recipient, reasons) do
-    key = {fact.occurrence_ref, fact.scope_ref, recipient}
-
-    with {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
-         {:ok, receipts} <- Map.fetch(groups, key),
-         {:ok, evidence} <- direct_evidence(fact, receipts) do
-      Messaging.reconcile_isolated_post_in_transaction(
-        fact,
-        recipient,
-        %{receipts: groups, evidence: evidence},
-        reasons
-      )
-    else
-      :error -> {:error, :direct_evidence_pending}
-      {:error, _} = error -> error
-    end
-  end
-
-  defp direct_evidence(_, []), do: {:ok, %{}}
-
-  defp direct_evidence(fact, receipts) do
-    Messaging.direct_mention_evidence_in_transaction(Enum.map(receipts, &{fact, &1}))
   end
 
   defp withdraw(fact, match) do

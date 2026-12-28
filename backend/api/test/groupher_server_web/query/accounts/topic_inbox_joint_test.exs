@@ -114,6 +114,19 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     assert length(Enum.uniq_by(rows, & &1.condition_id)) == 34
     assert Enum.uniq(Enum.map(rows, & &1.scope_ref)) == [root.payload["scope_ref"]]
     assert Enum.frequencies_by(rows, & &1.recipient_id) == %{f.recipient.id => 17, f.other.id => 17}
+
+    for row <- Enum.sort_by(rows, & &1.condition_id, :desc) do
+      event =
+        Repo.get_by!(EventHub.Model.Event,
+          type: "subs_post_topic_matched",
+          suboperation_ref: row.match_ref
+        )
+
+      run_exact(registry, event, :completed, :isolated_topic_inbox)
+    end
+
+    assert {:ok, %{notification: 1}} = GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
+    assert {:ok, %{notification: 1}} = GroupherServer.Messaging.NotificationRead.summary(f.other.id)
   end
 
   @tag :controlled

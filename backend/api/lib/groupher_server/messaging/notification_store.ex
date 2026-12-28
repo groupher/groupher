@@ -258,13 +258,20 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
   def reconcile(_), do: {:error, :invalid_fact}
 
-  defp reconcile_evidence(event, evidence, types) do
+  @doc "仅重查已存在的首发展示时，禁止认领新通知或确认新理由。"
+  def reconcile_post_projection(event, :continuous), do: reconcile(event)
+
+  def reconcile_post_projection(%{proof: :confirmed, source: {:publication, id, evidence}} = event, :existing) do
+    reconcile_evidence(%{event | source: {:publication, id, %{}}}, evidence, [:mention, :subscription], :existing)
+  end
+
+  defp reconcile_evidence(event, evidence, types, mode \\ :continuous) do
     with true <- valid_evidence?(evidence),
          true <- Enum.all?(evidence, fn {{type, _}, _} -> type in types end),
          {:ok, [fact]} <- normalize_batch([event], :confirmed),
          true <- fact.recipient_id != fact.actor_id,
          true <- target_valid?(fact, event) do
-      persist([fact], fn _, now -> reconcile_locked(fact, evidence, now) end)
+      persist([fact], fn _, now -> reconcile_locked(fact, evidence, now, mode) end)
     else
       _ -> {:error, :invalid_fact}
     end
@@ -307,12 +314,14 @@ defmodule GroupherServer.Messaging.NotificationStore do
       (type != :mention or Ecto.UUID.cast(ref) == {:ok, ref})
   end
 
-  defp reconcile_locked(fact, evidence, now) do
-    attrs = timestamps(Map.take(fact, [:occurred_at | @identity]), now)
-    Repo.insert_all("notice_facts", [attrs], prefix: @prefix, on_conflict: :nothing)
+  defp reconcile_locked(fact, evidence, now, mode) do
+    if mode == :continuous do
+      attrs = timestamps(Map.take(fact, [:occurred_at | @identity]), now)
+      Repo.insert_all("notice_facts", [attrs], prefix: @prefix, on_conflict: :nothing)
+    end
 
     notice =
-      Repo.one!(
+      Repo.one(
         from(n in "notice_facts",
           where: ^Map.to_list(key(fact)),
           select: %{id: n.id, occurred_at: n.occurred_at, withdrawn_at: n.withdrawn_at}
@@ -320,13 +329,20 @@ defmodule GroupherServer.Messaging.NotificationStore do
         prefix: @prefix
       )
 
+    case notice do
+      nil -> :unchanged
+      notice -> reconcile_notice(fact, notice, evidence, now, mode)
+    end
+  end
+
+  defp reconcile_notice(fact, notice, evidence, now, mode) do
     verify_occurred_at(notice, fact)
 
     if notice.withdrawn_at do
       :withdrawn
     else
       fact = Map.merge(fact, %{notice_id: notice.id, occurred_at: notice.occurred_at})
-      if waiting?(notice.id), do: Repo.rollback(:recovery_required)
+      if mode == :continuous and waiting?(notice.id), do: Repo.rollback(:recovery_required)
       current = interaction_member(fact)
 
       stored =
@@ -348,7 +364,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
         )
 
       history = interaction_history(current, stored)
-      evidence = retain_history(stored, evidence)
+      evidence = retain_history(stored, select_projection_evidence(stored, evidence, mode))
       display_evidence = preserve_read_reasons(evidence, stored, history.read)
       {:ok, decision} = Attribution.decide(display_evidence, history, :visible, false)
       if decision.inbox_pending, do: Repo.rollback(:unresolved)
@@ -361,8 +377,26 @@ defmodule GroupherServer.Messaging.NotificationStore do
         NotificationScan.invalidate(fact.recipient_id, now)
       end
 
-      present_interaction(fact, current, %{decision | display: display}, hidden, now)
+      if mode == :existing and is_nil(current) do
+        :unchanged
+      else
+        present_interaction(fact, current, %{decision | display: display}, hidden, now)
+      end
     end
+  end
+
+  defp select_projection_evidence(_, evidence, :continuous), do: evidence
+
+  defp select_projection_evidence(stored, evidence, :existing) do
+    Enum.reduce(stored, %{}, fn row, acc ->
+      key = {String.to_existing_atom(row.type), row.ref}
+
+      case Map.fetch(evidence, key) do
+        {:ok, reason} when not is_nil(row.confirmed) -> Map.put(acc, key, reason)
+        {:ok, reason} -> Map.put(acc, key, %{reason | authorized: false, inbox: nil, email: nil})
+        :error -> acc
+      end
+    end)
   end
 
   defp waiting?(notice_id) do

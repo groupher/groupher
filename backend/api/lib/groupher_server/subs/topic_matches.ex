@@ -187,6 +187,8 @@ defmodule GroupherServer.Subs.TopicMatches do
       {:ok,
        %{
          fact: fact,
+         domain: delivery_domain(evidence, saved.community_ref),
+         recovery_authorized?: is_integer(root.payload[:recovery_deadline]),
          match: saved,
          eligibility: status,
          original_visibility?: evidence.original_visibility?
@@ -195,6 +197,9 @@ defmodule GroupherServer.Subs.TopicMatches do
       _ -> {:error, :topic_source_unverified}
     end
   end
+
+  defp delivery_domain(%{domain: {:ok, domains}}, ref), do: Map.get(domains, ref)
+  defp delivery_domain(_, _), do: nil
 
   defp recheck_source(_, %{status: :terminated}), do: {:ok, :terminated}
 
