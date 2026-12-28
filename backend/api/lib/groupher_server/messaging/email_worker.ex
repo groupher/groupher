@@ -49,7 +49,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
          {:ok, claim} <- DeliveryStore.claim([id], key(), System.system_time(:second), true) do
       identity = {:email, account, key(), claim.revisions[id]}
       request = key()
-      current = fn -> evidence(recipient, id, claim.revisions[id]) end
+      current = fn -> evidence(recipient, id, claim.revisions[id], config) end
 
       case DeliveryStore.freeze_verified(recipient, claim, identity, request, current) do
         {:ok, %{attempt: nil}} -> {:ok, :skipped}
@@ -89,7 +89,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
     end
   end
 
-  defp evidence(recipient, id, revision) do
+  defp evidence(recipient, id, revision, config) do
     {:ok, route} = DeliveryRoute.current_in_transaction(recipient)
 
     rows =
@@ -109,43 +109,55 @@ defmodule GroupherServer.Messaging.EmailWorker do
           where: is_nil(r.revoked_at) and r.email_generation == ^route.channel_generation,
           order_by: r.id,
           select:
-            {r.type, r.instance_ref, r.source_revision, n.occurrence_type, n.occurrence_ref,
+            {n.id, r.type, r.instance_ref, r.source_revision, n.occurrence_type, n.occurrence_ref,
              n.scope_ref}
         )
       )
-      |> Enum.filter(fn {type, ref, _, occurrence, source, scope} ->
+      |> Enum.filter(fn {_, type, ref, _, occurrence, source, scope} ->
         key =
           cond do
-            type == "subscription" -> {:subscription, ref, scope}
-            occurrence == "comment" -> {:comment, source, scope}
-            type == "mention" -> {:mention, ref, scope}
-            true -> nil
+            type == "subscription" ->
+              {:subscription, ref, scope}
+
+            occurrence == "comment" and type in ["mention", "reply", "comment"] ->
+              {:comment, source, scope}
+
+            type == "mention" ->
+              {:mention, ref, scope}
+
+            true ->
+              nil
           end
 
         key != nil and
           EmailQueue.channel_in_transaction(recipient, key) ==
             {:ok, {route.channel_generation, route.channel_generation}}
       end)
-      |> Enum.map(fn {type, ref, version, _, _, _} -> {type, ref, version} end)
+      |> Enum.map(fn {notice, type, ref, version, _, _, _} ->
+        {category(type), version, verify(config, recipient, notice, type, ref)}
+      end)
 
     reasons =
       Enum.reduce(rows, %{mention: :invalid, interaction: :invalid, subscription: :invalid}, fn
-        {"mention", _, _}, acc -> %{acc | mention: :eligible}
-        {type, _, _}, acc when type in ["reply", "comment"] -> %{acc | interaction: :eligible}
-        {"subscription", _, _}, acc -> %{acc | subscription: :deferred}
-        _, acc -> acc
+        {category, _, :eligible}, acc ->
+          Map.put(acc, category, :eligible)
+
+        {category, _, :deferred}, acc ->
+          Map.update!(acc, category, fn
+            :eligible -> :eligible
+            _ -> :deferred
+          end)
+
+        _, acc ->
+          acc
       end)
 
     continuity =
-      Enum.find_value(rows, 1, fn
-        {"mention", _, version} ->
-          version
-
-        {type, _, version} when type in ["reply", "comment"] and reasons.mention != :eligible ->
-          version
-
-        _ ->
-          nil
+      Enum.find_value([:mention, :interaction, :subscription], 1, fn category ->
+        Enum.find_value(rows, fn
+          {^category, version, :eligible} -> version
+          _ -> nil
+        end)
       end)
 
     %{
@@ -155,4 +167,15 @@ defmodule GroupherServer.Messaging.EmailWorker do
       proofs: %{id => %{revision: revision, continuity: continuity, reasons: reasons}}
     }
   end
+
+  defp category("mention"), do: :mention
+  defp category("subscription"), do: :subscription
+  defp category(type) when type in ["comment", "reply"], do: :interaction
+
+  defp verify(%{fixture_access: access}, recipient, notice, type, ref)
+       when is_function(access, 4) do
+    access.(recipient, notice, type, ref)
+  end
+
+  defp verify(_, _, _, _, _), do: :deferred
 end

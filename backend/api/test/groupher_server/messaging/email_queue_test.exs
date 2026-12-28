@@ -24,6 +24,9 @@ defmodule GroupherServer.Test.Messaging.EmailQueueTest do
       provider: "isolated",
       credential: "local",
       account: Ecto.UUID.generate(),
+      fixture_access: fn _, _, type, _ ->
+        if type == "mention", do: :eligible, else: :deferred
+      end,
       ledger: ledger,
       sink: self()
     }
