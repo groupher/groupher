@@ -56,24 +56,67 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
     enable_jobs()
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
 
+    {:ok, community} = mock_community(new_user())
+    community_id = to_string(community.id)
+
+    event_ids =
+      Repo.all(
+        from(e in GroupherServer.CMS.Outbox.Event,
+          where: e.resource_type == "community" and e.resource_id == ^community_id,
+          select: e.id
+        )
+      )
+
+    unrelated =
+      Enum.flat_map(event_ids, fn event_id ->
+        Repo.all(
+          from(j in Oban.Job,
+            where:
+              j.worker == "GroupherServer.Jobs.CMSOutboxCommunity" and j.state == "available",
+            where: j.args["event_id"] == ^event_id
+          )
+        )
+      end)
+
+    assert unrelated != []
+
     assert {:ok, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
     first = relationship(ctx.actor, ctx.recipient)
     source = Fact.source("user_followed", Jason.encode!([first.id]))
-    wake = claim_job()
+
+    wake =
+      claim_job("GroupherServer.Jobs.EventHubWake", %{
+        "operation_ref" => source.meta.operation_ref
+      })
+
     assert wake.worker == "GroupherServer.Jobs.EventHubWake"
     assert wake.args["operation_ref"] == source.meta.operation_ref
     assert {:ok, 1} = Jobs.EventHubWake.perform(wake)
-    consumer = claim_job()
+    consume_args = %{"isolated" => false, "listener" => "follow_notice", "partition" => 0}
+    consumer = claim_job("GroupherServer.Jobs.EventHubConsume", consume_args)
     assert {:ok, 1} = Jobs.EventHubConsume.perform(consumer)
 
     # 两个 Job 均已完成扫描，尚未由 Oban 写入完成状态。
     assert {:ok, _} = Accounts.unfollow_user(ctx.actor, ctx.recipient)
     assert {:ok, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
     assert {:error, _} = Accounts.follow_user(ctx.actor, ctx.recipient)
-    next = claim_job()
+    removed = Fact.source("user_unfollowed", Jason.encode!([first.id]))
+    rebuilt = relationship(ctx.actor, ctx.recipient)
+    added = Fact.source("user_followed", Jason.encode!([rebuilt.id]))
+    removed_ref = removed.meta.operation_ref
+    added_ref = added.meta.operation_ref
+
+    queued_wakes =
+      from(j in Oban.Job,
+        where: j.queue == "cms_outbox" and j.worker == ^wake.worker and j.state == "available",
+        where: j.args["operation_ref"] == ^removed_ref or j.args["operation_ref"] == ^added_ref
+      )
+
+    assert Repo.aggregate(queued_wakes, :count) == 1
+    next = claim_job(wake.worker, %{"operation_ref" => removed.meta.operation_ref})
     assert next.worker == wake.worker and next.id != wake.id
     assert {:ok, 1} = Jobs.EventHubWake.perform(next)
-    successor = claim_job()
+    successor = claim_job(consumer.worker, consume_args)
     assert successor.worker == consumer.worker and successor.id != consumer.id
     assert {:ok, 2} = Jobs.EventHubConsume.perform(successor)
 
@@ -82,6 +125,10 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
 
     for job <- [wake, consumer, next, successor] do
       assert :ok = Oban.Engines.Basic.complete_job(Oban.config(), job)
+    end
+
+    for job <- unrelated do
+      assert Repo.get!(Oban.Job, job.id) == job
     end
 
     assert Repo.get!(EventHub.Model.Event, source.id).dispatch_status == :dispatched
@@ -118,10 +165,26 @@ defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
     on_exit(fn -> Application.put_env(:groupher_server, :env, previous) end)
   end
 
-  defp claim_job do
-    config = Oban.config()
-    {:ok, meta} = Oban.Engines.Basic.init(config, queue: "cms_outbox", limit: 1)
-    assert {:ok, {_, [job]}} = Oban.Engines.Basic.fetch_jobs(config, meta, %{})
+  defp claim_job(worker, args) do
+    queued =
+      Repo.one!(
+        from(j in Oban.Job,
+          where: j.queue == "cms_outbox" and j.worker == ^worker and j.state == "available",
+          where: j.args == ^args
+        )
+      )
+
+    # 本例验证 executing 不参与唤醒合并。只领取本次的原任务，避免改变共享队列里其他任务。
+    assert {1, [job]} =
+             Repo.update_all(
+               from(j in Oban.Job,
+                 where: j.id == ^queued.id and j.state == "available",
+                 select: j
+               ),
+               set: [state: "executing", attempted_at: DateTime.utc_now(:microsecond)],
+               inc: [attempt: 1]
+             )
+
     job
   end
 

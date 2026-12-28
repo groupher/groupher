@@ -114,13 +114,20 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncDispatchTest do
     assert length(events) == 2 and Enum.all?(events, &(not &1.wakeup_pending))
     assert Enum.all?(events, &(String.at(&1.id, 14) == "7"))
 
-    assert 2 ==
-             Repo.aggregate(
-               from(t in ConsumerTodo, where: t.target_ref == ^post.id and t.consumer == "stats"),
-               :count
-             )
+    assert [:add, :remove] == Enum.sort(Enum.map(events, & &1.action))
 
-    assert 8 == Repo.aggregate(from(t in ConsumerTodo, where: t.target_ref == ^post.id), :count)
+    for event <- events do
+      roles = ~w(analysis notification stats ticket)
+      expected = if event.action == :add, do: ["achievement" | roles], else: roles
+
+      assert Repo.all(
+               from(t in ConsumerTodo,
+                 where: t.event_id == ^event.id and t.target_ref == ^post.id,
+                 order_by: t.consumer,
+                 select: t.consumer
+               )
+             ) == Enum.sort(expected)
+    end
 
     assert %{requested: 1, applied: 0} =
              Repo.get_by!(ConsumerProgress, consumer: "preview", target_ref: post.id)
