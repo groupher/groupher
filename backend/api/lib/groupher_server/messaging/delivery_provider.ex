@@ -70,19 +70,25 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   defp finish_close(ledger, path) do
     result =
-      Agent.get(ledger, fn state ->
-        with false <- state.failed,
-             true <- :dets.sync(table(path)) == :ok,
-             true <- :dets.close(table(path)) == :ok do
-          {:ok, :closed}
-        else
-          _ -> {:error, :ledger_unavailable}
-        end
+      Agent.get(ledger, fn
+        %{failed: true} -> {:error, :ledger_unavailable}
+        _ -> sync_and_close(path)
       end)
 
     Agent.stop(ledger)
     if result == {:ok, :closed}, do: File.rmdir!(path <> ".lock")
     result
+  end
+
+  defp sync_and_close(path) do
+    with true <- :dets.sync(table(path)) == :ok,
+         true <- :dets.close(table(path)) == :ok do
+      {:ok, :closed}
+    else
+      _ -> {:error, :ledger_unavailable}
+    end
+  rescue
+    ArgumentError -> {:error, :ledger_unavailable}
   end
 
   defp notify_drained(%{active: 0, closing: {caller, ref}}), do: send(caller, {ref, :drained})
@@ -139,12 +145,14 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
           {:ok, state}
 
         {:error, reason} ->
-          :ok = :dets.close(table)
+          :dets.close(table)
           {:error, reason}
       end
     else
       _ -> {:error, :ledger_unavailable}
     end
+  rescue
+    ArgumentError -> {:error, :ledger_unavailable}
   end
 
   defp table(path), do: {__MODULE__, path}

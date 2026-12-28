@@ -233,6 +233,18 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   @tag :tmp_dir
+  test "账本句柄丢失后直接关闭返回错误，停止 Agent 并保留锁", ctx do
+    path = Path.join(ctx.tmp_dir, "close-fault.dets")
+    assert {:ok, writer} = Provider.start_link(:new, path)
+    assert :ok = Agent.get(writer, fn _ -> :dets.close({Provider, path}) end)
+
+    assert {:error, :ledger_unavailable} = Provider.close(writer)
+    refute Process.alive?(writer)
+    assert File.dir?(path <> ".lock")
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+  end
+
+  @tag :tmp_dir
   test "关闭等待已进入的调用，拒绝新操作，重开仍保留原受理", ctx do
     path = Path.join(ctx.tmp_dir, "drain.dets")
     on_exit(fn -> File.rm(path) end)
