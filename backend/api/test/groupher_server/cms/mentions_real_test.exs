@@ -21,6 +21,118 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     {:ok, community: community, post: post, attrs: attrs, bag: bag, actor: actor, bob: bob}
   end
 
+  test "新增文章链接只冻结一个原引用实例，重复命令不增发", ctx do
+    for key <- [
+          :subs_community_commands,
+          :post_publication_joint,
+          :post_resource_joint,
+          :post_comment_joint
+        ] do
+      old = Application.fetch_env(:groupher_server, key)
+      Application.put_env(:groupher_server, key, true)
+
+      on_exit(fn ->
+        case old do
+          {:ok, value} -> Application.put_env(:groupher_server, key, value)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end)
+    end
+
+    {:ok, site} = mock_community(ctx.actor)
+    target_attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: ctx.actor}})
+
+    assert {:ok, %{article: target}} =
+             CMS.Articles.create_and_publish_article(site, :post, target_attrs, ctx.actor,
+               command_id: Ecto.UUID.generate()
+             )
+
+    binding = Repo.get_by!(ArticleBinding, article_id: target.id, community_id: site.id)
+
+    link = %{
+      "type" => "a",
+      "url" => "/#{site.slug}/post/#{binding.inner_id}",
+      "children" => [%{"text" => "link"}]
+    }
+
+    body =
+      mock_body_bag(Jason.encode!([%{"type" => "p", "id" => "p1", "children" => [link, link]}]))
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: ctx.actor}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    command = Ecto.UUID.generate()
+
+    publish = fn ->
+      CMS.Articles.create_and_publish_article(site, :post, attrs, ctx.actor, command_id: command)
+    end
+
+    assert {:ok, %{article: source}} = publish.()
+    assert {:ok, _} = publish.()
+    edge = Repo.get_by!(Relation, source_article_id: source.id, target_article_id: target.id)
+    assert edge.occurrences_count == 2
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+    record =
+      Repo.get_by!(GroupherServer.EventHub.Model.Event,
+        type: "subs_reference_scan",
+        operation_ref: operation
+      )
+
+    assert record.payload["origin_ref"] == edge.id
+    registry = GroupherServer.Subs.ResourceEvents.registry!()
+
+    assert {:ok, event} =
+             GroupherServer.EventHub.source_event(registry, record.id, :subs_reference_scan, 1)
+
+    assert {:ok, {:ok, :current}} =
+             Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(event) end)
+
+    edit = fn next_body ->
+      work =
+        Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: source.id, scope_type: :default)
+
+      head = Repo.get!(ArticlePublic, source.id)
+
+      assert {:ok, saved} =
+               CMS.Articles.save_working_copy(
+                 source,
+                 site,
+                 work.id,
+                 %{body_bag: next_body},
+                 work.revision,
+                 ctx.actor,
+                 Ecto.UUID.generate()
+               )
+
+      assert {:ok, _} =
+               CMS.Articles.publish_article(
+                 source,
+                 site,
+                 %{working_copy_id: work.id, revision: saved.revision},
+                 head.snapshot_id,
+                 ctx.actor,
+                 Ecto.UUID.generate()
+               )
+    end
+
+    edit.(mock_body_bag(mock_rich_text("Removed")))
+
+    assert {:ok, {:ok, :terminated}} =
+             Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(event) end)
+
+    edit.(body)
+    renewed = Repo.get_by!(Relation, source_article_id: source.id, target_article_id: target.id)
+    refute renewed.id == edge.id
+
+    assert {:ok, {:ok, :terminated}} =
+             Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(event) end)
+
+    assert Repo.get_by!(GroupherServer.EventHub.Model.Event,
+             type: "subs_reference_scan",
+             business_key: Jason.encode!([renewed.id, "first"])
+           )
+  end
+
   test "停写副本按当前选版试算，保留连续实例且不登记新通知", ctx do
     assert {:ok, %{article: article}} =
              CMS.Articles.create_and_publish_article(ctx.community, :post, ctx.attrs, ctx.actor,
