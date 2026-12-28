@@ -1,7 +1,7 @@
 defmodule GroupherServer.Test.CMS.Comments.SummaryTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, EventHub, Repo}
   alias CMS.Model.{ArticleStats, Comment, CommentLifecycle}
   alias CMS.Outbox.Event
 
@@ -61,7 +61,10 @@ defmodule GroupherServer.Test.CMS.Comments.SummaryTest do
     created = Repo.get_by!(Event, event: "comment.post_created", resource_id: ctx.article.id)
     events = Repo.all(from(e in Event, where: e.operation_ref == ^created.operation_ref))
 
-    assert events == [created]
+    assert Enum.sort(Enum.map(events, & &1.event)) ==
+             ["comment.inbox_delivery", "comment.post_created"]
+
+    assert_notice_handoff(events, comment, ctx.author, "comment")
     assert created.data["comment_id"] == comment.id
     assert created.data["count_changed"] == true
     assert created.data["ticket_changed"] == true
@@ -80,7 +83,15 @@ defmodule GroupherServer.Test.CMS.Comments.SummaryTest do
     reply_events = Repo.all(from(e in Event, where: e.operation_ref == ^replied.operation_ref))
 
     assert Enum.sort(Enum.map(reply_events, & &1.event)) ==
-             ["cms.artiment_review", "cms.artiment_review", "comment.changed", "comment.replied"]
+             [
+               "cms.artiment_review",
+               "cms.artiment_review",
+               "comment.changed",
+               "comment.inbox_delivery",
+               "comment.replied"
+             ]
+
+    assert_notice_handoff(reply_events, reply, ctx.second, "reply")
 
     for event <- reply_events do
       refute event.wakeup_pending
@@ -363,6 +374,20 @@ defmodule GroupherServer.Test.CMS.Comments.SummaryTest do
     assert {:error, _} = create(ctx, ctx.author)
     refute Repo.exists?(from(c in Comment, where: c.article_id == ^ctx.article.id))
     refute Repo.exists?(from(s in ArticleStats, where: s.article_id == ^ctx.article.id))
+  end
+
+  defp assert_notice_handoff(events, comment, recipient, role) do
+    assert [job] = Enum.filter(events, &(&1.event == "comment.inbox_delivery"))
+    origin = Repo.get!(EventHub.Model.Event, job.resource_id)
+    assert origin.type == "post_comment_noticed"
+    assert origin.operation_ref == job.operation_ref
+    assert job.data["origin_ref"] == origin.id
+    assert origin.payload["comment_id"] == comment.id
+    assert origin.payload["occurrence_ref"] == Integer.to_string(comment.id)
+    assert origin.payload["recipient_id"] == recipient.id
+    assert origin.payload["role"] == role
+    refute job.wakeup_pending
+    assert Repo.exists?(from(row in Oban.Job, where: row.args["event_id"] == ^job.id))
   end
 
   defp create(ctx, actor, id \\ Ecto.UUID.generate()) do
