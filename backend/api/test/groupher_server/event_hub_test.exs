@@ -252,17 +252,21 @@ defmodule GroupherServer.EventHubTest do
     assert {:ok, {[], false, nil}} = Registry.release_options(%{})
 
     env = %{
-      "EVENT_HUB_LIVE_SCOPES" => "post_subscriptions,direct_mentions",
+      "EVENT_HUB_LIVE_SCOPES" => "post_subscriptions,direct_mentions,search",
       "EVENT_HUB_LIVE_TOPICS" => "true",
       "EVENT_HUB_POST_RECOVERY_SECONDS" => "600"
     }
 
-    assert {:ok, {[:direct_mentions, :post_subscriptions], true, 600}} =
+    assert {:ok, {[:direct_mentions, :post_subscriptions, :search], true, 600}} =
              Registry.release_options(env)
 
     for invalid <- [
           %{"EVENT_HUB_LIVE_SCOPES" => "follow,follow"},
           %{"EVENT_HUB_LIVE_SCOPES" => "post_subscriptions"},
+          %{
+            "EVENT_HUB_LIVE_SCOPES" => "post_subscriptions,direct_mentions",
+            "EVENT_HUB_LIVE_TOPICS" => "true"
+          },
           %{"EVENT_HUB_LIVE_SCOPES" => "unknown"},
           %{"EVENT_HUB_LIVE_TOPICS" => "true"},
           %{"EVENT_HUB_LIVE_TOPICS" => "1"},

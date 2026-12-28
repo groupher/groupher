@@ -316,6 +316,7 @@ defmodule GroupherServer.EventHub.Registry do
           end
       end
 
+    check!(not topics? or :search in scopes, "topics require search")
     validate_options!(scopes, topics?, recovery_seconds)
   end
 

@@ -55,7 +55,9 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 正式声明和受控装配
 
-启动时 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex) 校验非测试声明，固定激活范围和构建摘要。生产默认关闭，显式设置 `EVENT_HUB_LIVE_SCOPES` 为逗号分隔的范围名。可选 `follow`、`ticket_notice`、`search`、`direct_mentions`、`post_subscriptions`、`interaction`、`review`、`asset_delete`、`community_presentation`。订阅依赖直接提及，话题另需 `EVENT_HUB_LIVE_TOPICS=true`。订阅恢复窗口 `EVENT_HUB_POST_RECOVERY_SECONDS` 取正整数。未知范围、重复范围和缺少依赖均拒绝启动。开发与测试使用 event_hub_live_scopes 等应用配置。EventHub.registry!/0 只读启动快照，领域调用 EventHub.live_registry/1 核验指定范围。已关闭返回 event_hub_disabled，未知范围返回 unknown_event_hub_scope，未启动返回 event_hub_not_started。后两者必须中止业务事务。启动后修改配置不会替换快照。
+启动时 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex) 校验非测试声明，固定激活范围和构建摘要。生产默认关闭，显式设置 `EVENT_HUB_LIVE_SCOPES` 为逗号分隔的范围名。可选 `follow`、`ticket_notice`、`search`、`direct_mentions`、`post_subscriptions`、`interaction`、`review`、`asset_delete`、`community_presentation`。订阅依赖直接提及，话题需同时开启 search、post_subscriptions 和 `EVENT_HUB_LIVE_TOPICS=true`。订阅恢复窗口 `EVENT_HUB_POST_RECOVERY_SECONDS` 取正整数。未知范围、重复范围和缺少依赖均拒绝启动。开发可使用相同环境变量，测试使用 event_hub_live_scopes 等应用配置。EventHub.registry!/0 只读启动快照，领域调用 EventHub.live_registry/1 核验指定范围。已关闭返回 event_hub_disabled，未知范围返回 unknown_event_hub_scope，未启动返回 event_hub_not_started。后两者必须中止业务事务。启动后修改配置不会替换快照。
+
+[Post 选版事务](../../../backend/api/lib/groupher_server/cms/articles/post_publication_joint.ex)在正式选版和搜索修订登记后，按原 P1、绑定实例和选版序号交接 `subs_post_topic_selection`。首发与审核等待冻结原成员边界，编辑按本次选版冻结边界。私有 P1 按社区所有者 Gate 核对正式选版，收件人仍须满足原成员实例与当前授权。已登记选版时，话题监听按选版扫描。见[选版回归](../../../backend/api/test/groupher_server/cms/articles/post_selection_source_test.exs)。
 
 正式来源只能使用静态声明及 DSL 生成的领域校验器。普通持久化、补扫、领取、恢复与来源读回复用同一合同。不能用测试声明或另建领域 Registry 绕过授权。暂未装配托管留存 owner 的正式来源拒绝 managed 写入。
 

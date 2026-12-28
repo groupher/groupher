@@ -131,7 +131,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
          true <- actor_matches?(row, fact) and recipient != fact.author_id,
          true <- DateTime.compare(row.occurred_at, fact.occurred_at) == :eq,
          {:ok, source} <- verify_source(registry, origin) do
-      Map.delete(source.payload, :recovery_deadline) == Map.take(fact, @source_fields) and
+      Map.delete(source.payload, :recovery_deadline) ==
+        CMS.Articles.PostPublications.source_fields(fact) and
         source.meta.operation_ref == fact.operation_ref and
         source.meta.occurred_at == fact.occurred_at and
         source.meta.suboperation_ref == fact.suboperation_ref

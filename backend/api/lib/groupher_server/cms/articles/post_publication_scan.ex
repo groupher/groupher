@@ -10,8 +10,6 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
   alias CMS.Model.Community
   alias EventHub.{Event, Meta}
 
-  @identity [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
-
   @doc "仅由受控装配或联合夹具的 EventHub Runner 在已领取事务内调用。"
   def run(%Event{} = event) do
     if Subs.publication_enabled?() and
@@ -84,7 +82,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
          {:ok, proofs} <- PostPublications.verify([payload.occurrence_ref]),
          %{fact: fact} = proof <- proofs[payload.occurrence_ref],
-         true <- Map.take(payload, @identity) == Map.take(fact, @identity),
+         true <- Map.delete(payload, :recovery_deadline) == PostPublications.source_fields(fact),
          true <- meta == original_meta(fact) do
       {:ok, Map.put(proof, :domain, domain_result)}
     else
