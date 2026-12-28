@@ -32,6 +32,19 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
     %{registry: EventHub.install_registry!()}
   end
 
+  test "正式订阅范围为 Doc 与 Ticket 各提供一个独立工作去向", %{registry: registry} do
+    for type <- [:subs_doc_release_scan, :subs_ticket_scan] do
+      assert {:ok, contract} = EventHub.Registry.event(registry, type, 1)
+      assert contract.module == GroupherServer.Subs.ResourceEvents
+      assert contract.listeners == [:isolated_subs_resource]
+      assert {:ok, %{"listeners" => listeners}} = EventHub.Registry.routes(registry, contract)
+      assert Map.keys(listeners) == ["isolated_subs_resource"]
+
+      assert %{"execution" => "runner", "isolated" => true, "work" => "work_item"} =
+               listeners["isolated_subs_resource"]
+    end
+  end
+
   test "审核放行沿用原发表选版和私有边界，审核期间新增成员不改变来源" do
     {:ok, owner} = db_insert(:user)
     {:ok, reader} = db_insert(:user)

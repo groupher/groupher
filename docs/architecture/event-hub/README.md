@@ -59,9 +59,11 @@ mix test test/groupher_server/event_hub_test.exs
 
 [Post 选版事务](../../../backend/api/lib/groupher_server/cms/articles/post_publication_joint.ex)在正式选版和搜索修订登记后，按原 P1、绑定实例和选版序号交接 `subs_post_topic_selection`。首发与审核等待冻结原成员边界，编辑按本次选版冻结边界。私有 P1 按社区所有者 Gate 核对正式选版，收件人仍须满足原成员实例与当前授权。已登记选版时，话题监听按选版扫描。见[选版回归](../../../backend/api/test/groupher_server/cms/articles/post_selection_source_test.exs)。
 
+订阅范围的 [ResourceEvents](../../../backend/api/lib/groupher_server/subs/resource_events.ex) 由 isolated_subs_resource 监听。Ticket 真实活动按原发生和游标交接 `subs_ticket_scan`，复核原绑定、现有权限和订阅区间后认领条件。Doc 封存发布按 Release、绑定实例和游标交接 `subs_doc_release_scan`，核对原选版、命令回执和当前公开范围。关闭订阅范围时两类来源均停止登记。
+
 正式来源只能使用静态声明及 DSL 生成的领域校验器。普通持久化、补扫、领取、恢复与来源读回复用同一合同。不能用测试声明或另建领域 Registry 绕过授权。暂未装配托管留存 owner 的正式来源拒绝 managed 写入。
 
-变更范围时先停止写入，保留原装配的消费者处理在途工作。核对失败、延后及领取记录，按原代次恢复，再停掉全部旧节点。生产启动在 Repo 就绪后、API 和 Oban 启动前执行 [Cutover](../../../backend/api/lib/groupher_server/event_hub/cutover.ex)。通知旧传输仍有未完成记录、未交接来源的版本或路由不符、普通工作或合并进度失去监听器时拒绝启动。同路由重启由原补扫继续处理。拒绝启动时恢复原装配排空，重新核对后再变更。此检查要求停写窗口，禁止新旧配置混跑。
+变更范围时先停止写入，保留原装配的消费者处理在途工作。核对失败、延后及领取记录，按原代次恢复，再停掉全部旧节点。生产启动在 Repo 就绪后、API 和 Oban 启动前执行 [Cutover](../../../backend/api/lib/groupher_server/event_hub/cutover.ex)。通知旧传输仍有未完成记录、待交接来源或未完成普通工作的原事件版本或路由不符、合并进度失去监听器时拒绝启动。同路由重启由原补扫继续处理。拒绝启动时恢复原装配排空，重新核对后再变更。此检查要求停写窗口，禁止新旧配置混跑。
 
 ## Interaction 受控交接
 

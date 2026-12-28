@@ -154,9 +154,12 @@ defmodule GroupherServer.EventHubBatchTest do
     assert {:ok, _} = EventHub.handoff(active, id, %{})
     assert {:ok, :ready} = EventHub.Cutover.check(active)
     assert {:error, :unowned_event_hub_work} = EventHub.Cutover.check(closed)
+    changed = Map.put(registry([Notices]), :scopes, [])
+    assert {:error, :unowned_event_hub_work} = EventHub.Cutover.check(changed)
 
     item = Repo.get_by!(Model.WorkItem, event_id: id)
     assert {:ok, claimed} = WorkItems.claim(item.id)
+    assert {:error, :unowned_event_hub_work} = EventHub.Cutover.check(changed)
     assert {:ok, _} = WorkItems.confirm(claimed.id, claimed.claim_generation)
     assert {:error, :unowned_event_hub_work} = EventHub.Cutover.check(closed)
     assert {:ok, target} = Progress.claim(progress(context).id)
