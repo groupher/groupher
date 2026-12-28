@@ -1,5 +1,9 @@
 defmodule GroupherServer.Subs.TicketActivity do
-  @moduledoc "从原 Ticket 活动选择本人条件并复核原绑定、资格和阅读锚点。"
+  @moduledoc """
+  从原 Ticket 活动选择本人条件并复核原绑定、资格和阅读锚点。
+
+      Ticket 原活动 -> 绑定与规则域 -> 本人条件 -> Match 读证
+  """
 
   alias GroupherServer.{CMS, EventHub, Subs}
 

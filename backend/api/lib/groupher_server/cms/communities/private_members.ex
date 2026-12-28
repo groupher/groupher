@@ -1,6 +1,8 @@
 defmodule GroupherServer.CMS.Communities.PrivateMembers do
   @moduledoc """
   私有社区的成员实例。初次启用及成员变更共用社区锁和单调边界。
+
+      社区锁 -> 成员授权或撤销 -> 边界递增 -> 当前实例
   """
 
   import Ecto.Query

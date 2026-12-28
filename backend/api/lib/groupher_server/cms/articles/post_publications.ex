@@ -44,8 +44,9 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
   end
 
   @doc "将原私有边界纳入来源身份，公开发生省略私有字段。"
-  def source_fields(%PostPublication{private_boundary: nil} = fact),
-    do: Map.take(fact, @source_fields)
+  def source_fields(%PostPublication{private_boundary: nil} = fact) do
+    Map.take(fact, @source_fields)
+  end
 
   def source_fields(%PostPublication{} = fact) do
     Map.take(fact, [:private_boundary | @source_fields])

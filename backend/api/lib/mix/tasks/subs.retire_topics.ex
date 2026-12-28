@@ -3,6 +3,8 @@ defmodule Mix.Tasks.Subs.RetireTopics do
   按当前 Search 永久下线声明核对指定社区旧条件。逐页提交，失败后使用输出的游标续查。
 
       mix subs.retire_topics COMMUNITY_REF 0
+
+      社区与游标 -> 永久下线声明 -> 条件停用 -> 下一页游标
   """
   use Mix.Task
   alias GroupherServer.{EventHub, Repo, Subs.TopicRetirement}

@@ -73,7 +73,8 @@ test('EventHub 来源漏登、重复写入与旧关注任务回归均被识别',
 test('同文件替换写入口时，调用总数相同也分别报告缺失与新增', () => {
   const result = report(inventory, {
     ...sources,
-    [row.source]: 'def published, do: Jobs.search_index(:upsert_article, :post, id) # article.published',
+    [row.source]:
+      'def published, do: Jobs.search_index(:upsert_article, :post, id) # article.published',
   })
   expect(result.missing).toContain(row.source + ':Outbox.send -1')
   expect(result.unowned).toContain(row.source + ':Jobs.search_index +1')
@@ -112,7 +113,11 @@ test('Home bootstrap 核对门面委派和实际写入，忽略同名文档', ()
   expect(report(inventory, code).unowned).toContain(home.source + ':' + home.entry + ' +1')
   const changed = report(registered, {
     ...code,
-    cms: '@doc "' + home.via[0].anchors[0] + '"\n' + code.cms.replace(':subscribe_default_ifnot', ':subscribe'),
+    cms:
+      '@doc "' +
+      home.via[0].anchors[0] +
+      '"\n' +
+      code.cms.replace(':subscribe_default_ifnot', ':subscribe'),
     'cms/communities': 'SubscriptionsSetup.subscribe_ifnot(user)',
   })
   expect(changed.missing).toContain(

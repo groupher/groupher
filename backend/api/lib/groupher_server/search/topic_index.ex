@@ -1,6 +1,8 @@
 defmodule GroupherServer.Search.TopicIndex do
   @moduledoc """
   核对话题触发时的选版和来源修订。缺证时等待，禁止使用后续版本推断。
+
+      原选版与来源修订 -> 索引证据 -> 话题匹配或等待
   """
 
   import Ecto.Query
