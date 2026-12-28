@@ -59,7 +59,7 @@ defmodule GroupherServer.CMS.Articles.Commands.PublishArticle do
             event_attrs =
               History.event_attrs(actor, operation_ref, community.id, history_context, 0)
 
-            with {:ok, _event} <-
+            with {:ok, selection} <-
                    History.record_publish_in_transaction(
                      canonical_article,
                      expected_public_snapshot_id,
@@ -74,7 +74,8 @@ defmodule GroupherServer.CMS.Articles.Commands.PublishArticle do
                      canonical_article,
                      operation_ref,
                      :publish
-                   ) do
+                   ),
+                 {:ok, _} <- PostPublicationJoint.selection_changed(preparation, selection) do
               {:ok, result}
             end
 
