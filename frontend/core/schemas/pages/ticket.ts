@@ -465,26 +465,7 @@ export const ticketTagGroups = graphql(`
   }
 `)
 
-export const createTicketFromPost = graphql(`
-  "Create a User Ticket Draft from a public Post"
-  mutation CreateTicketFromPost(
-    $commandId: ID!
-    $community: String!
-    $postId: ID!
-    $title: String
-    $digest: String
-  ) {
-    createTicketFromPost(
-      commandId: $commandId
-      community: $community
-      postId: $postId
-      title: $title
-      digest: $digest
-    ) {
-      ...TicketFields
-    }
-  }
-`)
+export { createTicketFromPost } from './ticket-operation.generated'
 
 export const linkTicketSource = graphql(`
   "Link a visible article or comment to a User Ticket"

@@ -759,6 +759,15 @@ defmodule GroupherServerWeb.CredentialsTest do
     identity = %{query: @identity}
     action = "analysis.web.read"
 
+    sources = %{
+      query: GroupherServerWeb.McpGraphql.Operation.document("McpAnalysisTrendSources"),
+      variables: %{community: community.slug, dimension: "CHANNEL"}
+    }
+
+    assert %{"data" => %{"analysisTrendSources" => %{"status" => _}}} =
+             measure_graphql_sql(:allowed, fn -> mcp_request(mcp, sources) end)
+             |> json_response(200)
+
     for {route, token, grant} <- [
           {"/graphql", api, api_grant},
           {"/mcp/graphql", mcp, mcp_grant}
@@ -835,6 +844,20 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert {:ok, false} = GroupherServer.Passport.allowed?(owner, scope, action)
     assert Repo.reload!(mcp_grant).permissions == %{action => true}
 
+    denied_sources = measure_graphql_sql(:revoked, fn -> mcp_request(mcp, sources) end)
+
+    assert %{"data" => %{"analysisTrendSources" => nil}, "errors" => [_ | _]} =
+             json_response(denied_sources, 200)
+
+    assert_event(
+      denied_sources,
+      "deny",
+      "passport_denied",
+      action,
+      mcp_grant.credential_id,
+      mcp_grant
+    )
+
     result = mcp_request(mcp, identity)
 
     assert %{"data" => %{"sessionState" => %{"isValid" => true, "user" => %{"login" => login}}}} =
@@ -842,6 +865,61 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     assert login == owner.login
     assert_event(result, "allow", "identity", "identity.read", mcp_grant.credential_id, nil)
+  end
+
+  test "generated browser ticket mutation replays and stays closed to MCP",
+       ~m(conn community owner)a do
+    {^community, post, _, ^owner} = mock_article(:post, community, owner)
+    {:ok, other} = mock_community(owner)
+
+    {document, 0} =
+      System.cmd(
+        "bun",
+        [
+          "-e",
+          """
+          import { print } from "graphql"
+          import { CreateTicketFromPostDocument } from "./frontend/core/lib/graphql/generated/graphql.ts"
+          process.stdout.write(print(CreateTicketFromPostDocument))
+          """
+        ],
+        cd: Path.expand("../../../..", __DIR__)
+      )
+
+    variables = %{
+      community: community.slug,
+      postId: to_string(post.id),
+      commandId: Ecto.UUID.generate(),
+      title: "Generated browser ticket"
+    }
+
+    request = %{query: document, variables: variables}
+
+    first =
+      measure_graphql_sql(:ticket_create, fn -> post(conn, "/graphql", request) end)
+      |> json_response(200)
+
+    assert %{"data" => %{"createTicketFromPost" => %{"id" => ticket_id}}} = first
+
+    replay =
+      measure_graphql_sql(:ticket_replay, fn -> post(conn, "/graphql", request) end)
+      |> json_response(200)
+
+    assert %{"data" => %{"createTicketFromPost" => %{"id" => ^ticket_id}}} = replay
+
+    mismatched = %{
+      request
+      | variables: %{variables | community: other.slug, commandId: Ecto.UUID.generate()}
+    }
+
+    assert %{"errors" => [_ | _]} = conn |> post("/graphql", mismatched) |> json_response(200)
+
+    assert %{"errors" => [_ | _]} =
+             build_conn() |> post("/graphql", request) |> json_response(200)
+
+    %{"token" => mcp} = issue(conn, community, "MCP")
+    assert mcp_request(mcp, request) |> json_response(403)
+    refute "CreateTicketFromPost" in GroupherServerWeb.McpGraphql.Operation.names()
   end
 
   test "the retired API path cannot execute a valid community credential",
@@ -1228,6 +1306,43 @@ defmodule GroupherServerWeb.CredentialsTest do
             event.community_id} ==
              {result, reason, action, credential_id, grant && grant.id,
               grant && grant.community_id}
+  end
+
+  defp measure_graphql_sql(scenario, request) do
+    id = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    :ok = :telemetry.attach(id, event, &__MODULE__.observe_usage_query/4, {self(), id})
+
+    try do
+      {wall_us, result} = :timer.tc(request)
+      queries = collect_usage_queries(id, [])
+
+      if System.get_env("GRAPHQL_CONTRACT_SQL_EVIDENCE") == "1" do
+        timings =
+          Enum.map(queries, fn {query, duration} ->
+            tables = Regex.scan(~r/(?:FROM|JOIN|INTO|UPDATE) ("[^"]+"(?:\."[^"]+")?)/i, query)
+
+            {Enum.map(tables, &List.last/1),
+             System.convert_time_unit(duration, :native, :microsecond)}
+          end)
+
+        IO.inspect(
+          %{
+            scenario: scenario,
+            request_us: wall_us,
+            sql_count: length(timings),
+            sql_us: Enum.sum(Enum.map(timings, &elem(&1, 1))),
+            queries: timings
+          },
+          label: "GRAPHQL_CONTRACT_SQL",
+          limit: :infinity
+        )
+      end
+
+      result
+    after
+      :telemetry.detach(id)
+    end
   end
 
   defp measure_usage_request(scenario, operation) do

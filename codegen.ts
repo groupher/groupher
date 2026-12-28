@@ -10,6 +10,7 @@ export const sharedDocuments = [
   'frontend/core/schemas/pages/post.ts',
   'frontend/core/schemas/pages/blog.ts',
   'frontend/core/schemas/pages/ticket.ts',
+  'frontend/core/schemas/pages/ticket-operation.generated.ts',
   'frontend/core/schemas/pages/ticketFeedback.ts',
   'frontend/core/schemas/pages/changelog.ts',
   'frontend/core/schemas/pages/doc.ts',

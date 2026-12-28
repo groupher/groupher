@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { OPERATIONS } from './operations.generated.ts'
+
 export interface ToolManifestEntry {
   name: string
   title: string
@@ -14,108 +16,6 @@ export interface ToolManifestEntry {
   annotations?: { readOnlyHint?: boolean }
   summaryFields?: readonly ('days' | 'dimension')[]
 }
-
-const CURRENT_USER_DOCUMENT = `
-  query CurrentUser {
-    sessionState {
-      isValid
-      user {
-        login
-      }
-    }
-  }
-`
-
-const ANALYSIS_OVERVIEW_DOCUMENT = `
-  query McpAnalysisTrendsOverview($community: String!, $days: Int) {
-    analysisTrendsOverview(community: $community, days: $days) {
-      status
-      range {
-        days
-        startAt
-        endAt
-      }
-      summary {
-        pageviews {
-          value
-        }
-        visitors {
-          value
-        }
-      }
-    }
-  }
-`
-
-const ANALYSIS_PAGES_DOCUMENT = `
-  query McpAnalysisTrendPages($community: String!, $days: Int, $dimension: AnalysisTrendPagesDimension!) {
-    analysisTrendPages(community: $community, days: $days, dimension: $dimension) {
-      status
-      items {
-        value
-        label
-        metrics {
-          visitors
-          visits
-          views
-          bounceRate
-          visitDuration
-        }
-      }
-      error {
-        code
-        message
-        section
-        providerStatus
-      }
-    }
-  }
-`
-
-const ANALYSIS_SOURCES_DOCUMENT = `
-  query McpAnalysisTrendSources($community: String!, $days: Int, $dimension: AnalysisTrendSourcesDimension!) {
-    analysisTrendSources(community: $community, days: $days, dimension: $dimension) {
-      status
-      items {
-        value
-        label
-        metrics {
-          visitors
-          visits
-          views
-        }
-      }
-      error {
-        code
-        message
-        section
-        providerStatus
-      }
-    }
-  }
-`
-
-const ANALYSIS_TRAFFIC_DOCUMENT = `
-  query McpAnalysisTrendTraffic($community: String!, $days: Int) {
-    analysisTrendTraffic(community: $community, days: $days) {
-      status
-      timezone
-      cells {
-        weekday
-        hour
-        visitors
-        visits
-        views
-      }
-      error {
-        code
-        message
-        section
-        providerStatus
-      }
-    }
-  }
-`
 
 const community = z.string().min(1).describe('Community slug')
 const days = z
@@ -185,7 +85,6 @@ const traffic = z.union([
   }),
 ])
 
-const analysisPermissions = ['mcp:read', 'analysis.web.read'] as const
 const analysisErrorFields = ['code', 'message', 'section', 'providerStatus'].map(
   (field) => `error.${field}`,
 )
@@ -205,14 +104,13 @@ export const TOOL_MANIFEST: readonly ToolManifestEntry[] = [
     description: 'Return the Groupher user bound to this MCP credential.',
     inputSchema: {},
     returnedFields: ['login'],
-    permissions: ['mcp:read'],
     resultSchema: z.object({
       sessionState: z.object({
         isValid: z.literal(true),
         user: z.object({ login: z.string().min(1) }),
       }),
     }),
-    document: CURRENT_USER_DOCUMENT,
+    ...OPERATIONS.CurrentUser,
     variables: () => ({}),
     annotations: { readOnlyHint: true },
     mapResult: (data) => {
@@ -236,9 +134,8 @@ export const TOOL_MANIFEST: readonly ToolManifestEntry[] = [
       'summary.pageviews.value',
       'summary.visitors.value',
     ].map((field) => `analysisTrendsOverview.${field}`),
-    permissions: analysisPermissions,
     resultSchema: z.object({ analysisTrendsOverview: overview }),
-    document: ANALYSIS_OVERVIEW_DOCUMENT,
+    ...OPERATIONS.McpAnalysisTrendsOverview,
     variables: analysisVariables,
     annotations: { readOnlyHint: true },
   },
@@ -259,9 +156,8 @@ export const TOOL_MANIFEST: readonly ToolManifestEntry[] = [
       'items.metrics.visitDuration',
       ...analysisErrorFields,
     ].map((field) => `analysisTrendPages.${field}`),
-    permissions: analysisPermissions,
     resultSchema: z.object({ analysisTrendPages: breakdown }),
-    document: ANALYSIS_PAGES_DOCUMENT,
+    ...OPERATIONS.McpAnalysisTrendPages,
     variables: analysisDimensionVariables,
     annotations: { readOnlyHint: true },
   },
@@ -279,9 +175,8 @@ export const TOOL_MANIFEST: readonly ToolManifestEntry[] = [
     returnedFields: [...trendItemFields, ...analysisErrorFields].map(
       (field) => `analysisTrendSources.${field}`,
     ),
-    permissions: analysisPermissions,
+    ...OPERATIONS.McpAnalysisTrendSources,
     resultSchema: z.object({ analysisTrendSources: breakdown }),
-    document: ANALYSIS_SOURCES_DOCUMENT,
     variables: analysisDimensionVariables,
     annotations: { readOnlyHint: true },
   },
@@ -302,9 +197,8 @@ export const TOOL_MANIFEST: readonly ToolManifestEntry[] = [
       'cells.views',
       ...analysisErrorFields,
     ].map((field) => `analysisTrendTraffic.${field}`),
-    permissions: analysisPermissions,
     resultSchema: z.object({ analysisTrendTraffic: traffic }),
-    document: ANALYSIS_TRAFFIC_DOCUMENT,
+    ...OPERATIONS.McpAnalysisTrendTraffic,
     variables: analysisVariables,
     annotations: { readOnlyHint: true },
   },

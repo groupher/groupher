@@ -12,6 +12,12 @@ defmodule GroupherServerWeb.McpManifestContractTest do
     "community_analysis_traffic" => "McpAnalysisTrendTraffic"
   }
 
+  test "MCP bindings match the Phoenix export" do
+    path = Path.expand("../../../mcp/src/operations.generated.ts", __DIR__)
+
+    assert File.read!(path) == Mix.Tasks.Mcp.ExportOperations.render()
+  end
+
   test "every manifest handler emits the matching registered Phoenix operation" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
@@ -40,6 +46,25 @@ defmodule GroupherServerWeb.McpManifestContractTest do
     for %{"tool" => tool, "query" => document} = request <- requests do
       name = Map.fetch!(@mapping, tool)
       assert {:ok, ^name} = Operation.validate(request, credential)
+
+      if tool == "current_user" do
+        assert {:ok, ^name} = Operation.validate(request, %{credential | grants: []})
+      else
+        assert {:error, {:community_mismatch, "analysis.web.read"}} =
+                 Operation.validate(request, %{credential | grants: []})
+
+        for days <- [nil, 0, 91, 7.5] do
+          assert {:error, :malformed} =
+                   Operation.validate(put_in(request["variables"]["days"], days), credential)
+        end
+
+        assert {:ok, ^name} =
+                 Operation.validate(
+                   update_in(request["variables"], &Map.delete(&1, "days")),
+                   credential
+                 )
+      end
+
       renamed = String.replace(document, name, "Unregistered", global: false)
 
       assert {:error, :operation_not_allowed} =
