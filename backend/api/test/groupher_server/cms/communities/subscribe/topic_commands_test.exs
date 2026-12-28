@@ -36,7 +36,7 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
 
   @topics """
   query OwnPostTopics($community: String!) {
-    ownPostTopics(community: $community) { subscriptionId conditionId revision paused field keyword }
+    ownPostTopics(community: $community) { subscriptionId conditionId revision paused emailEnabled field keyword }
   }
   """
 
@@ -47,7 +47,7 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
       subscriptionId: $subscriptionId, conditionId: $conditionId, revision: $revision,
       field: $field, keyword: $keyword) {
       receipt { subscriptionId conditionId revision }
-      current { subscriptionId conditionId revision paused field keyword }
+      current { subscriptionId conditionId revision paused emailEnabled field keyword }
     }
   }
   """
@@ -121,17 +121,102 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
     assert [^topic] = gq_query(conn, @topics, scope)
     assert [] = gq_query(simu_conn(:user, f.owner), @topics, scope)
 
-    pause =
+    assert topic["emailEnabled"] == false
+
+    enable =
       Map.merge(scope, %{
-        action: "PAUSE",
+        commandId: Ecto.UUID.generate(),
+        action: "ENABLE_EMAIL",
         subscriptionId: topic["subscriptionId"],
         conditionId: topic["conditionId"],
         revision: topic["revision"]
       })
 
+    assert %{"current" => [%{"emailEnabled" => true} = enabled]} =
+             gq_mutation(conn, @update, enable)
+
+    assert [^enabled] = gq_query(conn, @topics, scope)
+    assert %{"current" => [^enabled]} = gq_mutation(conn, @update, enable)
+    assert [] = gq_query(simu_conn(:user, f.owner), @topics, scope)
+
+    disable = %{
+      enable
+      | action: "DISABLE_EMAIL",
+        commandId: Ecto.UUID.generate(),
+        revision: enabled["revision"]
+    }
+
+    assert %{"current" => [%{"emailEnabled" => false} = disabled]} =
+             gq_mutation(conn, @update, disable)
+
+    pause = %{
+      disable
+      | action: "PAUSE",
+        commandId: Ecto.UUID.generate(),
+        revision: disabled["revision"]
+    }
+
     assert %{"current" => [%{"paused" => true} = paused]} = gq_mutation(conn, @update, pause)
     assert %{"receipt" => ^receipt, "current" => [^paused]} = gq_mutation(conn, @update, request)
     assert [^paused] = gq_query(conn, @topics, scope)
+  end
+
+  test "邮件独立授权只覆盖新发生，关闭重开不追认旧匹配", f do
+    assert {:ok, %{current: [first]}} = change(f, title(f.site, "prefix", "Topic"))
+
+    assert {:ok, %{current: [first, second]}} =
+             change(f, title(f.site, "contains", "evidence", first))
+
+    assert {:ok, %{current: [enabled, other]}} = change(f, action(:enable_email, first))
+    assert enabled.email_enabled and not other.email_enabled
+    assert enabled.channel_start == first.channel_start
+    assert enabled.channel_generation == first.channel_generation
+    assert {:error, :stale_subscription} = change(f, action(:enable_email, second))
+
+    assert {:error, _} =
+             Subs.update_topic(
+               f.site,
+               f.owner,
+               Ecto.UUID.generate(),
+               action(:enable_email, other)
+             )
+
+    attrs =
+      mock_attrs(:post, %{
+        community_id: f.site.id,
+        author: %{user: f.owner},
+        title: "Topic evidence"
+      })
+
+    assert {:ok, post} = create_published_article(f.site, :post, attrs, f.owner)
+    source = Repo.get_by!(CMS.Model.PostPublication, target_ref: post.id)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: source.operation_ref
+      )
+
+    assert {:ok, %{claims: claims}} =
+             EventHub.transact(fn ->
+               Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
+             end)
+
+    authorized = claims[first.condition_id]
+    unauthorized = claims[second.condition_id]
+    assert {:ok, %{generation: 1}} = email_authorization(authorized)
+    assert {:error, :email_not_authorized} = email_authorization(unauthorized)
+    assert {:ok, %{current: [disabled, _]}} = change(f, action(:disable_email, enabled))
+    refute disabled.email_enabled
+    assert {:error, :email_not_authorized} = email_authorization(authorized)
+    assert {:ok, %{current: [reenabled, _]}} = change(f, action(:enable_email, disabled))
+    assert reenabled.email_enabled
+    assert {:error, :email_not_authorized} = email_authorization(authorized)
+
+    assert {:ok, %{current: [_, paused]}} =
+             change(f, action(:pause, %{other | revision: reenabled.revision}))
+
+    assert {:error, :subscription_paused} = change(f, action(:enable_email, paused))
   end
 
   test "话题条件同容器独立修订，撤销末项结束关系，重放只返回当前选择", f do
@@ -972,6 +1057,12 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
       condition_id: 0,
       query: query
     }
+  end
+
+  defp email_authorization(match) do
+    EventHub.transact(fn ->
+      Subs.email_authorization_in_transaction(match.match_ref, match.recipient_id)
+    end)
   end
 
   defp action(action, current) do

@@ -20,6 +20,7 @@ defmodule GroupherServerWeb.Schema.CMS.TopicTypes do
   object :post_topic do
     import_fields(:post_topic_receipt)
     field(:paused, non_null(:boolean))
+    field(:email_enabled, non_null(:boolean))
     field(:keyword, :string)
     field(:field, :post_topic_field)
   end
@@ -40,7 +41,7 @@ defmodule GroupherServerWeb.Schema.CMS.TopicTypes do
   end
 
   object :topic_mutations do
-    @desc "本人创建、暂停、恢复或取消单个话题条件。"
+    @desc "本人创建、暂停、恢复、取消单个话题条件，或单独开关邮件提醒。"
     field :update_post_topic, :post_topic_update do
       arg(:community, non_null(:string))
       arg(:command_id, non_null(:id))

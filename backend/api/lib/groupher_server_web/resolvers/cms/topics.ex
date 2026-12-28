@@ -58,7 +58,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Topics do
     end
   end
 
-  defp definition(action, nil, nil, _) when action in [:pause, :resume, :cancel], do: {:ok, nil}
+  defp definition(action, nil, nil, _)
+       when action in [:pause, :resume, :cancel, :enable_email, :disable_email], do: {:ok, nil}
+
   defp definition(_, _, _, _), do: {:error, :invalid_subscription_request}
 
   defp source(field, value) do
@@ -80,7 +82,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Topics do
     {field, keyword} = describe(row.topic_query)
 
     row
-    |> Map.take([:subscription_id, :condition_id, :revision, :paused])
+    |> Map.take([:subscription_id, :condition_id, :revision, :paused, :email_enabled])
     |> Map.merge(%{field: field, keyword: keyword})
   end
 
