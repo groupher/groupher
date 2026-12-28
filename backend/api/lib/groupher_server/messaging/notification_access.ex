@@ -61,6 +61,9 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         scoped_facts(recipient, ids)
 
       :versions, versions ->
+        {private, versions} =
+          Map.split_with(versions, fn {key, _} -> String.starts_with?(key, "private:") end)
+
         {bindings, communities} =
           Map.split_with(versions, fn {key, _} ->
             String.starts_with?(key, "binding:")
@@ -71,7 +74,8 @@ defmodule GroupherServer.Messaging.NotificationAccess do
             String.starts_with?(key, "article:")
           end)
 
-        with {:ok, :current} <- NotificationSnapshot.verify_article_lifecycles(articles),
+        with {:ok, :current} <- NotificationSnapshot.verify_private_versions(private),
+             {:ok, :current} <- NotificationSnapshot.verify_article_lifecycles(articles),
              {:ok, :current} <-
                CMS.verify_article_inbox_community_versions(
                  Map.new(communities, fn {id, version} -> {String.to_integer(id), version} end)
@@ -251,18 +255,51 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   defp article_edit_rows(_, []), do: {:ok, {[], []}}
 
   defp article_edit_rows(recipient, rows) do
-    with {:ok, ids} <- CMS.article_edit_inbox_notice_ids(recipient, rows) do
-      {:ok, Enum.split_with(rows, &MapSet.member?(ids, &1.notice_id))}
+    {topics, others} = Enum.split_with(rows, &topic_edit?/1)
+
+    with {:ok, ids} <- CMS.article_edit_inbox_notice_ids(recipient, others) do
+      {articles, comments} = Enum.split_with(others, &MapSet.member?(ids, &1.notice_id))
+      {:ok, {topics ++ articles, comments}}
+    end
+  end
+
+  defp topic_edit?(%{occurrence: {"edit", _}, reasons: reasons}) do
+    Enum.any?(reasons, &topic_reason?/1)
+  end
+
+  defp topic_edit?(_), do: false
+
+  defp topic_reason?({type, _, _}), do: type in ["subscription", "subscription_history"]
+
+  defp edit_reasons(rows, select) do
+    for row <- rows, reasons = Enum.filter(row.reasons, select), reasons != [] do
+      %{row | reasons: reasons}
     end
   end
 
   defp article_edit_access(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
 
   defp article_edit_access(recipient, rows) do
-    with {:ok, {visible, versions, locations}} <- CMS.article_edit_inbox_proofs(recipient, rows) do
+    direct = edit_reasons(rows, &(not topic_reason?(&1)))
+    topics = edit_reasons(rows, &topic_reason?/1)
+
+    with {:ok, {visible, versions, locations}} <- CMS.article_edit_inbox_proofs(recipient, direct),
+         {:ok, {topic_ids, topic_versions, topic_locations}} <-
+           CMS.article_edit_topic_proofs(recipient, topics),
+         true <- compatible?(versions, topic_versions) and compatible?(locations, topic_locations) do
       initial = Map.new(rows, &{&1.notice_id, %{}})
-      {:ok, {visible, Map.merge(initial, versions), locations}}
+
+      {:ok,
+       {MapSet.union(visible, topic_ids),
+        initial |> Map.merge(versions) |> Map.merge(topic_versions),
+        Map.merge(locations, topic_locations)}}
+    else
+      _ -> {:error, :unavailable}
     end
+  end
+
+  defp compatible?(left, right) do
+    Enum.all?(right, fn {key, value} -> Map.get(left, key, value) == value end)
   end
 
   @doc "区分文章编辑与评论编辑，并返回同一原资格许可的文章定位。"
@@ -350,8 +387,8 @@ defmodule GroupherServer.Messaging.NotificationAccess do
           do: id
 
     read_post_ids =
-      for %{occurrence: {"publication", _}, scope: {"binding", _}, read: true, notice_id: id} <-
-            rows,
+      for %{occurrence: {type, _}, scope: {"binding", _}, read: true, notice_id: id} <- rows,
+          type in ["publication", "edit"],
           do: id
 
     confirmed =

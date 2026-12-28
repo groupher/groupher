@@ -7,6 +7,7 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
 
   @limit 128
   @binding_limit 500
+  @private_limit 128
   @article_limit 500
   @deadline "request_expires_at"
 
@@ -78,13 +79,15 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
   end
 
   defp valid?(proof)
-       when is_map(proof) and map_size(proof) <= @limit + @binding_limit + @article_limit + 1 do
+       when is_map(proof) and
+              map_size(proof) <= @limit + @binding_limit + @private_limit + @article_limit + 1 do
     bindings = Enum.count(proof, fn {key, _} -> match?("binding:" <> _, key) end)
+    private = Enum.count(proof, fn {key, _} -> match?("private:" <> _, key) end)
     articles = Enum.count(proof, fn {key, _} -> match?("article:" <> _, key) end)
     deadlines = if Map.has_key?(proof, @deadline), do: 1, else: 0
 
-    bindings <= @binding_limit and articles <= @article_limit and
-      map_size(proof) - bindings - articles - deadlines <= @limit and
+    bindings <= @binding_limit and private <= @private_limit and articles <= @article_limit and
+      map_size(proof) - bindings - private - articles - deadlines <= @limit and
       Enum.all?(proof, &valid_dependency?/1)
   end
 
@@ -97,6 +100,9 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
 
       {"article:" <> id, version} when is_integer(version) and version > 0 ->
         Ecto.UUID.cast(id) == {:ok, id}
+
+      {"private:" <> id, version} when is_integer(version) and version > 0 ->
+        valid_id?(id)
 
       {"binding:" <> id, state} when state in [1, 2] ->
         valid_id?(id)
