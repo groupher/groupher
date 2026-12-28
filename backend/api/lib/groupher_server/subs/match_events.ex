@@ -149,6 +149,26 @@ defmodule GroupherServer.Subs.MatchEvents do
   defp direct_projection_mode(_, :post_direct_revoked), do: {:ok, :existing}
   defp direct_projection_mode(source, _), do: PostPublicationScan.first_delivery_boundary(source)
 
+  @doc "按同一次编辑、原绑定和收件人复核已有话题理由。"
+  def edit_evidence(operation_ref, scope_ref, recipient_id) do
+    if Repo.in_transaction?() do
+      matches =
+        Repo.all(
+          from(m in Match,
+            where: m.authorization_type == :public_post_topic and m.topic_revision > 1,
+            where: m.operation_ref == ^operation_ref and m.scope_ref == ^scope_ref,
+            where: m.recipient_id == ^recipient_id
+          )
+        )
+
+      with {:ok, verified} <- verify_matches(matches, nil, nil, nil) do
+        {:ok, subscription_evidence(verified)}
+      end
+    else
+      {:error, :topic_source_unverified}
+    end
+  end
+
   @doc "复核同一收件人与原发生的已写入订阅依据，再统一投影。"
   def project_recipient(%{author_id: id}, _, %{recipient_id: id}), do: {:ok, :self_authored}
 

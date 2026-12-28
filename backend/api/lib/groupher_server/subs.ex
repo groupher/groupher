@@ -18,6 +18,11 @@ defmodule GroupherServer.Subs do
     to: Subs.EmailAuthorization,
     as: :verify
 
+  @doc "按编辑操作及连续绑定读取本人话题依据，调用方负责同次提及核验。"
+  defdelegate edit_subscription_evidence_in_transaction(operation_ref, scope_ref, recipient_id),
+    to: Subs.MatchEvents,
+    as: :edit_evidence
+
   @doc "读取公开 Post 订阅的受控装配状态。"
   defdelegate publication_enabled?(), to: Subs.Config
 
