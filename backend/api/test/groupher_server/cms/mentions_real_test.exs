@@ -21,25 +21,32 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     {:ok, community: community, post: post, attrs: attrs, bag: bag, actor: actor, bob: bob}
   end
 
-  test "新增文章链接只冻结一个原引用实例，重复命令不增发", ctx do
-    for key <- [
-          :subs_community_commands,
-          :post_publication_joint,
-          :post_resource_joint,
-          :post_comment_joint,
-          :article_edit_mention_joint
-        ] do
-      old = Application.fetch_env(:groupher_server, key)
-      Application.put_env(:groupher_server, key, true)
+  setup context do
+    if context[:reference] do
+      for key <- [
+            :subs_community_commands,
+            :post_publication_joint,
+            :post_resource_joint,
+            :post_comment_joint,
+            :article_edit_mention_joint
+          ] do
+        old = Application.fetch_env(:groupher_server, key)
+        Application.put_env(:groupher_server, key, true)
 
-      on_exit(fn ->
-        case old do
-          {:ok, value} -> Application.put_env(:groupher_server, key, value)
-          :error -> Application.delete_env(:groupher_server, key)
-        end
-      end)
+        on_exit(fn ->
+          case old do
+            {:ok, value} -> Application.put_env(:groupher_server, key, value)
+            :error -> Application.delete_env(:groupher_server, key)
+          end
+        end)
+      end
     end
 
+    {:ok, %{}}
+  end
+
+  @tag :reference
+  test "新增文章链接只冻结一个原引用实例，重复命令不增发", ctx do
     {:ok, site} = mock_community(ctx.actor)
     target_attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: ctx.actor}})
 
@@ -184,7 +191,7 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     assert {:ok, {:ok, _}} =
              Repo.transaction(fn -> Subs.MatchRechecks.review_changed(source.id, 0, change) end)
 
-    registry = CMS.Articles.PostPublicationJoint.registry!()
+    review_registry = CMS.Articles.PostPublicationJoint.registry!()
 
     review =
       Repo.get_by!(GroupherServer.EventHub.Model.Event,
@@ -194,7 +201,7 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
 
     assert {:ok, scope_event} =
              GroupherServer.EventHub.source_event(
-               registry,
+               review_registry,
                review.id,
                :subs_match_recheck_scope,
                1
@@ -206,7 +213,8 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     item =
       Repo.get_by!(GroupherServer.EventHub.Model.Event,
         type: "subs_match_recheck",
-        causation_id: review.id
+        causation_id: review.id,
+        suboperation_ref: match.match_ref
       )
 
     assert item.payload["match_ref"] == match.match_ref
@@ -322,6 +330,223 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
 
     assert {:ok, %{entries: [%{id: ^edit_display}]}} =
              Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
+  end
+
+  @tag :reference
+  test "跨社区引用按同次来源去重，异步重查逐项撤销并拒绝旧投递", ctx do
+    alias GroupherServer.{EventHub, Messaging, Subs}
+    alias EventHub.Model.Event
+
+    {:ok, site} = mock_community(ctx.actor)
+    {:ok, peer} = mock_community(ctx.actor)
+    sites = [site, peer]
+
+    targets =
+      for site <- sites do
+        attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: ctx.actor}})
+
+        assert {:ok, %{article: post}} =
+                 CMS.Articles.create_and_publish_article(site, :post, attrs, ctx.actor,
+                   command_id: Ecto.UUID.generate()
+                 )
+
+        article = %{post | community: site}
+        assert {:ok, %{scope_ref: scope}} = Subs.post_choice(article, ctx.bob, :post_reference)
+
+        selection = %{
+          action: :select,
+          option: :post_reference,
+          scope_ref: scope,
+          subscription_id: 0,
+          revision: 0
+        }
+
+        assert {:ok, %{current: _}} =
+                 Subs.update_post(article, ctx.bob, Ecto.UUID.generate(), selection)
+
+        binding = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: site.id)
+
+        link = %{
+          "type" => "a",
+          "url" => "/#{site.slug}/post/#{binding.inner_id}",
+          "children" => [%{"text" => "link"}]
+        }
+
+        {article, link}
+      end
+
+    [{local, first}, {remote, second}] = targets
+
+    body =
+      mock_body_bag(
+        Jason.encode!([%{"type" => "p", "id" => "p1", "children" => [first, second, second]}])
+      )
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: ctx.actor}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, %{article: source}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, ctx.actor,
+               command_id: command
+             )
+
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+    scans =
+      Repo.all(
+        from(e in Event,
+          where:
+            e.type == "subs_reference_scan" and
+              e.operation_ref == ^operation
+        )
+      )
+
+    assert length(scans) == 2
+    assert MapSet.new(scans, & &1.payload["target_ref"]) == MapSet.new([local.id, remote.id])
+    registry = Subs.ResourceEvents.registry!()
+
+    for scan <- scans do
+      consume_reference(scan, registry, :isolated_subs_resource)
+    end
+
+    matches =
+      Repo.all(
+        from(m in Subs.Model.Match,
+          where:
+            m.operation_ref == ^operation and
+              m.recipient_id == ^ctx.bob.id and m.condition_option_type == :post_reference
+        )
+      )
+
+    assert length(matches) == 2
+    remote_match = Enum.find(matches, &(&1.target_ref == remote.id))
+    local_match = Enum.find(matches, &(&1.target_ref == local.id))
+
+    for match <- [remote_match, local_match] do
+      event =
+        Repo.get_by!(Event, type: "subs_post_resource_matched", suboperation_ref: match.match_ref)
+
+      consume_reference(event, registry, :isolated_subs_resource)
+    end
+
+    assert {:ok, %{entries: [%{id: display, read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
+
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.bob.id)
+
+    reason_state = fn ->
+      Repo.all(
+        from(r in "notice_reasons",
+          where:
+            r.type == "subscription" and r.instance_ref in ^Enum.map(matches, & &1.match_ref),
+          select: {r.instance_ref, is_nil(r.revoked_at)}
+        ),
+        prefix: "messaging"
+      )
+      |> Map.new()
+    end
+
+    assert reason_state.() == %{local_match.match_ref => true, remote_match.match_ref => true}
+    assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.bob.id, to_string(display))
+    binding = Repo.get_by!(ArticleBinding, article_id: source.id, community_id: site.id)
+    assert url =~ "/#{site.slug}/post/#{binding.inner_id}"
+    assert {:error, _} = Messaging.confirm_inbox(ctx.actor.id, ref)
+
+    assert {:ok, _} =
+             CMS.Articles.mirror(site, remote.id, [], ctx.actor, peer, Ecto.UUID.generate())
+
+    close_command = Ecto.UUID.generate()
+    assert {:ok, :done} = CMS.Articles.unmirror(peer, remote.id, ctx.actor, close_command)
+    change = Repo.get_by!(CMS.Model.CommandReceipt, command_id: close_command).operation_ref
+
+    root =
+      Repo.get_by!(Event,
+        type: "subs_match_recheck_scope",
+        operation_ref: change,
+        suboperation_ref: "binding"
+      )
+
+    assert {:ok, %{entries: [%{id: ^display}]}} =
+             Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
+
+    recheck = CMS.Articles.PostPublicationJoint.registry!()
+    consume_reference(root, recheck, :isolated_subs_recheck)
+
+    item =
+      Repo.get_by!(Event,
+        type: "subs_match_recheck",
+        causation_id: root.id,
+        suboperation_ref: remote_match.match_ref
+      )
+
+    assert item.payload["match_ref"] == remote_match.match_ref
+    consume_reference(item, recheck, :isolated_subs_recheck)
+    assert reason_state.() == %{local_match.match_ref => true, remote_match.match_ref => false}
+
+    assert {:ok, %{entries: [%{id: ^display}]}} =
+             Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
+
+    work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: source.id, scope_type: :default)
+    head = Repo.get!(ArticlePublic, source.id)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               source,
+               site,
+               work.id,
+               %{body_bag: mock_body_bag(mock_rich_text("Removed"))},
+               work.revision,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               source,
+               site,
+               %{working_copy_id: work.id, revision: saved.revision},
+               head.snapshot_id,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    scope =
+      Repo.one!(
+        from(e in Event,
+          where:
+            e.type == "subs_match_recheck_scope" and
+              fragment("? ->> 'scope_ref' = ?", e.payload, ^local_match.occurrence_ref)
+        )
+      )
+
+    consume_reference(scope, recheck, :isolated_subs_recheck)
+    child = Repo.get_by!(Event, type: "subs_match_recheck", causation_id: scope.id)
+    consume_reference(child, recheck, :isolated_subs_recheck)
+
+    for match <- matches do
+      assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    end
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.bob.id)
+    assert reason_state.() == %{local_match.match_ref => false, remote_match.match_ref => false}
+    assert {:error, _} = Messaging.inbox_detail(ctx.bob.id, to_string(display))
+    assert {:error, _} = Messaging.confirm_inbox(ctx.bob.id, ref)
+  end
+
+  defp consume_reference(event, registry, listener) do
+    alias GroupherServer.EventHub
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+
+    work =
+      Repo.get_by!(EventHub.Model.WorkItem,
+        event_id: event.id,
+        listener_key: Atom.to_string(listener)
+      )
+
+    assert {:ok, claim} = EventHub.WorkItems.claim(work.id)
+    assert {:ok, [%{status: :completed}]} = EventHub.Runner.run(registry, listener, [claim])
   end
 
   test "停写副本按当前选版试算，保留连续实例且不登记新通知", ctx do
