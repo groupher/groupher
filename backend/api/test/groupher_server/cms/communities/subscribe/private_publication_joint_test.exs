@@ -53,6 +53,22 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
              )
 
     fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    article = %{post | community: site}
+
+    for option <- [:post_comment, :post_solution, :post_reference] do
+      assert {:ok, nil} = Subs.post_choice(article, reader, option)
+      request = Map.merge(select, %{scope_ref: fact.scope_ref, option: option})
+      assert {:error, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
+    end
+
+    assert {:ok, {:ok, :outside}} =
+             Repo.transaction(fn ->
+               CMS.Comments.ResourceSubscription.register(nil, %{
+                 role: "comment",
+                 scope_ref: fact.scope_ref
+               })
+             end)
+
     root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
     assert {:ok, source} = EventHub.source_event(registry, root.id, :post_first_visible, 1)
     assert {:ok, {:ok, :completed}} = Repo.transaction(fn -> PostPublicationScan.run(source) end)
