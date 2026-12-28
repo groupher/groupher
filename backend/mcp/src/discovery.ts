@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { McpGraphqlError, unavailable, type GraphqlClient } from './client.ts'
+import type { PhoenixObservation } from './insights.ts'
 import { DISCOVERY_DOCUMENT } from './operations.generated.ts'
 import { CAPABILITY_REGISTRY } from './registry.ts'
 import type { ToolHandlers } from './tools.ts'
@@ -63,24 +64,29 @@ const publicContract = JSON.stringify({
 const permissionKeys = sources.permissions.filter((permission) => permission !== 'mcp:read')
 const permissionsSchema = z.object({ mcpCommunityCapabilities: z.array(z.string()) })
 
-export function createDiscoveryExperiment(graphql: GraphqlClient, handlers: ToolHandlers) {
+export function createDiscoveryExperiment(
+  graphql: GraphqlClient,
+  handlers: ToolHandlers,
+  mode: 'summary' | 'full' = 'summary',
+) {
   const version = crypto.subtle
-    .digest('SHA-256', new TextEncoder().encode(publicContract))
+    .digest('SHA-256', new TextEncoder().encode(mode + publicContract))
     .then((bytes) =>
       Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join(''),
     )
 
   return {
-    async find(input: z.infer<typeof findSchema>) {
+    async find(input: z.infer<typeof findSchema>, observation?: PhoenixObservation) {
       const { name, detail, query, domain, limit, cursor, community } = input
       const exact = name !== undefined
       if (
+        (mode === 'full' && (exact || detail !== undefined)) ||
         (exact && (detail !== 'full' || query || domain || limit !== undefined || cursor)) ||
         (!exact && ((!query && !domain) || detail === 'full'))
       ) {
         throw new McpGraphqlError('Invalid discovery parameters.', 400, 'INVALID_INPUT')
       }
-      const data = await graphql.query<unknown>(DISCOVERY_DOCUMENT, { community })
+      const data = await graphql.query<unknown>(DISCOVERY_DOCUMENT, { community }, observation)
       const permissions = permissionsSchema.safeParse(data)
       if (!permissions.success) throw unavailable('invalid_response')
       if (cursor)
@@ -107,8 +113,12 @@ export function createDiscoveryExperiment(graphql: GraphqlClient, handlers: Tool
       return { registryVersion: await version, items: allowed && item ? [item] : [] }
     },
 
-    run(input: z.infer<typeof runSchema>) {
-      return handlers.execute(sourcesName, { ...input.input, community: input.community })
+    run(input: z.infer<typeof runSchema>, observation?: PhoenixObservation) {
+      return handlers.execute(
+        sourcesName,
+        { ...input.input, community: input.community },
+        observation,
+      )
     },
   }
 }

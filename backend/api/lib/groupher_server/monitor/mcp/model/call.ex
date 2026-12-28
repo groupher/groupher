@@ -19,6 +19,9 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
     :call_id,
     :request_id,
     :tool,
+    :entry_tool,
+    :operation,
+    :exposure,
     :occurred_at,
     :duration_ms,
     :result,
@@ -54,6 +57,9 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
     field(:environment, :string)
     field(:request_id, :string)
     field(:tool, :string)
+    field(:entry_tool, :string)
+    field(:operation, :string)
+    field(:exposure, :string)
     field(:occurred_at, :utc_datetime_usec)
     field(:duration_ms, :integer)
     field(:result, :string)
@@ -82,6 +88,7 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
     |> cast(attrs, @fields)
     |> validate_required(@required)
     |> validate_inclusion(:tool, @tools)
+    |> validate_operation_binding()
     |> validate_inclusion(:result, @results)
     |> validate_inclusion(:transport, ["http"])
     |> validate_inclusion(
@@ -111,6 +118,22 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
     |> validate_format(:feedback_subject, ~r/\A[a-f0-9]{64}\z/)
     |> validate_feedback_subject()
     |> validate_summary()
+  end
+
+  defp validate_operation_binding(changeset) do
+    case Enum.map([:tool, :entry_tool, :operation, :exposure], &get_field(changeset, &1)) do
+      ["find_queries", "find_queries", "McpCommunityCapabilities", nil] ->
+        changeset
+
+      ["community_analysis_sources", "run_query", "McpAnalysisTrendSources", "discoverable"] ->
+        changeset
+
+      [tool, nil, nil, nil] when tool != "find_queries" ->
+        changeset
+
+      _ ->
+        add_error(changeset, :entry_tool, "does not match the registered operation")
+    end
   end
 
   defp validate_community(changeset) do

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { fork } = require('node:child_process')
-const { appendFileSync } = require('node:fs')
+const { appendFileSync, writeFileSync } = require('node:fs')
 const phaseStarted = performance.now()
 let cancelResources
 function phase(name) {
@@ -87,6 +87,8 @@ async function main() {
     await import('jose')
   const { issueServiceToken } = await import('../../auth/src/service-auth.ts')
   const real = process.env.MCP_E2E_PHOENIX
+  const benchmark = process.env.MCP_E2E_BENCHMARK
+  const discoveryExperiment = process.env.MCP_E2E_DISCOVERY
   const testFeedback = !real || process.env.MCP_E2E_FEEDBACK === 'true'
   const sessionCookie = process.env.MCP_E2E_SESSION || 'test-user=alice'
   const viewer = process.env.MCP_E2E_SUBJECT || 'A'.repeat(43)
@@ -381,6 +383,8 @@ async function main() {
             PROOF_KEY: JSON.stringify(await exportJWK(proof.privateKey)),
             REAL_PHOENIX: Boolean(real),
             FEEDBACK_ENABLED: testFeedback,
+            DISCOVERY_EXPERIMENT: discoveryExperiment ?? '',
+            ENTRY_LIMIT: benchmark ? '120' : '5',
           },
           outboundService: outbound,
         },
@@ -712,6 +716,135 @@ async function main() {
     const listResponse = await request('tools/list')
     assert.equal(listResponse.status, 200, await listResponse.clone().text())
     const list = await listResponse.json()
+    if (benchmark) {
+      const samples = []
+      for (let repetition = 0; repetition < 5; repetition++) {
+        for (const scenario of ['overview', 'sources', 'unauthorized']) {
+          for (const session of ['cold', 'repeat']) {
+            const start = performance.now()
+            const exchangesBefore = exchanges
+            const queriesBefore = phoenixRequestIds.size
+            const payloads = []
+            let discoveryCalls = 0
+            let businessCalls = 0
+            if (session === 'cold') {
+              const listing = await request('tools/list')
+              assert.equal(listing.status, 200)
+              payloads.push((await listing.json()).result)
+            }
+            const slug = scenario === 'unauthorized' ? 'unmatched-community' : community
+            const tool = async (name, args) => {
+              const response = await request('tools/call', { name, arguments: { community: slug, ...args } })
+              assert.equal(response.status, 200)
+              const result = (await response.json()).result
+              payloads.push(result)
+              if (name === 'find_queries') discoveryCalls++
+              else businessCalls++
+              return result
+            }
+            if (scenario === 'overview') {
+              assert(!(await tool('community_analysis_overview', { days: 7 })).isError)
+            } else if (benchmark === 'A') {
+              const result = await tool('community_analysis_sources', { days: 7, dimension: 'CHANNEL' })
+              assert.equal(Boolean(result.isError), scenario === 'unauthorized')
+              if (!result.isError) assert.match(result.content[0].text, /analysisTrendSources/)
+            } else {
+              const found = await tool('find_queries', { query: '流量来源' })
+              assert.equal(Boolean(found.isError), scenario === 'unauthorized')
+              if (!found.isError) {
+                assert.match(found.content[0].text, /community_analysis_sources/)
+                if (benchmark === 'C') {
+                  const detail = await tool('find_queries', { name: 'community_analysis_sources', detail: 'full' })
+                  assert(!detail.isError)
+                  assert.match(detail.content[0].text, /inputSchema/)
+                }
+                const result = await tool('run_query', {
+                  name: 'community_analysis_sources', input: { days: 7, dimension: 'CHANNEL' },
+                })
+                assert(!result.isError)
+                assert.match(result.content[0].text, /analysisTrendSources/)
+              }
+            }
+            samples.push({
+              benchmark, scenario, session, payloads, discoveryCalls, businessCalls,
+              authExchanges: exchanges - exchangesBefore, phoenixCalls: phoenixRequestIds.size - queriesBefore,
+              elapsedMs: performance.now() - start,
+            })
+          }
+        }
+      }
+      if (process.env.MCP_E2E_BENCHMARK_OUTPUT) {
+        writeFileSync(process.env.MCP_E2E_BENCHMARK_OUTPUT, JSON.stringify({ benchmark, samples }))
+      }
+      console.log('Hosted SDK benchmark passed')
+      return
+    }
+    if (discoveryExperiment) {
+      const names = list.result.tools.map(({ name }) => name)
+      assert(names.includes('find_queries') && names.includes('run_query'))
+      assert(!names.includes('community_analysis_sources'))
+      assert.equal(exchanges, beforeDiscovery)
+      const find = { name: 'find_queries', arguments: { community, query: '流量来源' } }
+      const run = {
+        name: 'run_query',
+        arguments: { community, name: 'community_analysis_sources', input: { dimension: 'CHANNEL' } },
+      }
+      const invoke = async (params, recordName) => {
+        const record = once(observedCalls, recordName, { signal: AbortSignal.timeout(5000) })
+        const response = await request('tools/call', params)
+        const result = (await response.json()).result
+        const [call, status] = await record
+        assert.equal(response.status, 200)
+        assert.equal(status, 204)
+        assert.equal(call.entry_tool, params.name)
+        assert(!JSON.stringify(call).includes('流量来源'))
+        return { result, call }
+      }
+
+      const found = await invoke(find, 'find_queries')
+      assert(!found.result.isError)
+      assert.match(found.result.content[0].text, /community_analysis_sources/)
+      assert.equal(found.call.operation, 'McpCommunityCapabilities')
+      assert.equal(found.call.result, 'success')
+      assert.equal(exchanges, beforeDiscovery + 1)
+
+      const executed = await invoke(run, 'community_analysis_sources')
+      assert(!executed.result.isError)
+      assert.equal(executed.call.operation, 'McpAnalysisTrendSources')
+      assert.equal(executed.call.exposure, 'discoverable')
+      assert.equal(executed.call.result, 'success')
+      assert.notEqual(executed.call.call_id, found.call.call_id)
+      assert.equal(exchanges, beforeDiscovery + 2)
+
+      const phoenixCount = phoenixRequestIds.size
+      throttleExchange = true
+      const throttled = await invoke(run, 'community_analysis_sources')
+      throttleExchange = false
+      assert(throttled.result.isError)
+      assert.match(throttled.result.content[0].text, /Auth delegation rate limit reached/)
+      assert.equal(throttled.call.error_code, 'rate_limited')
+      assert.equal(phoenixRequestIds.size, phoenixCount)
+
+      const revoked = await fetch(real + '/_mcp_test/revoke_analysis', {
+        method: 'POST',
+        headers: { 'X-MCP-Test-Key': process.env.MCP_E2E_FIXTURE_KEY },
+      })
+      assert.equal(revoked.status, 204)
+      const denied = await invoke(run, 'community_analysis_sources')
+      assert(denied.result.isError)
+      assert.equal(denied.call.error_code, 'permission_denied')
+
+      const prior = exchanges
+      for (const params of [find, run]) {
+        const limited = await request('tools/call', params)
+        assert.equal(limited.status, 429)
+        assert.match(limited.headers.get('Retry-After'), /^[1-9][0-9]?$/)
+      }
+      assert.equal(exchanges, prior)
+      assert(authOrigin && authRequestIds.size >= 3)
+      console.log('Hosted discovery delegation, revocation, entry quota and Insights passed')
+      return
+    }
     assert.equal(list.result.tools.length, testFeedback ? 6 : 5)
     assert.equal(exchanges, beforeDiscovery, 'Discovery must not exchange a Phoenix delegation')
     const recordedIdentity = real

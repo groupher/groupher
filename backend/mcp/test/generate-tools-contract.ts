@@ -57,7 +57,7 @@ const contracts = [
     contractPath,
     { tools, feedback: { categories: FEEDBACK_CATEGORIES, intents: feedbackIntent.options } },
   ],
-  [monitorContractPath, monitorTools],
+  [monitorContractPath, [...monitorTools, { tool: 'find_queries', summary: {}, feedback: false }]],
 ] as const
 
 for (const [path, data] of contracts) {

@@ -27,7 +27,22 @@ export async function routeToken(request: Request, env: TokenEnvironment) {
   return env.MCP_TOKENS.getByName(client).fetch(request)
 }
 
+const entryQuotaPath = '/_internal/mcp/entry-quota'
+
+export function chargeMcpEntry(env: TokenEnvironment, credentialId: string, limit: number) {
+  return env.MCP_TOKENS.getByName(`mcp-entry:${credentialId}`).fetch(
+    new Request(`https://internal.invalid${entryQuotaPath}`, {
+      method: 'POST',
+      body: String(limit),
+    }),
+  )
+}
+
 export interface TokenState {
+  storage?: {
+    get<T>(key: string): Promise<T | undefined>
+    put<T>(key: string, value: T): Promise<void>
+  }
   blockConcurrencyWhile<T>(run: () => Promise<T>): Promise<T>
 }
 
@@ -41,7 +56,31 @@ export function tokenCoordinator<Env>(
       readonly env: Env,
     ) {}
     fetch(request: Request) {
-      return this.state.blockConcurrencyWhile(() => handle(request, this.env, this.state))
+      return this.state.blockConcurrencyWhile(async () => {
+        if (new URL(request.url).pathname !== entryQuotaPath) {
+          return handle(request, this.env, this.state)
+        }
+
+        const limit = Number(await request.text())
+        const storage = this.state.storage
+        if (!storage || !Number.isSafeInteger(limit) || limit < 1) {
+          return new Response(null, { status: 503 })
+        }
+
+        const second = Math.floor(Date.now() / 1000)
+        const window = Math.floor(second / 60)
+        const key = 'mcp-entry-window'
+        const previous = await storage.get<{ window: number; used: number }>(key)
+        const used = previous?.window === window ? previous.used : 0
+        if (used >= limit) {
+          return new Response('MCP entry quota exhausted', {
+            status: 429,
+            headers: { 'Retry-After': String(60 - (second % 60)), 'Cache-Control': 'no-store' },
+          })
+        }
+        await storage.put(key, { window, used: used + 1 })
+        return new Response(null, { status: 204 })
+      })
     }
   }
 }

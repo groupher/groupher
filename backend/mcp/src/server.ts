@@ -92,10 +92,14 @@ export function createServer(
         description: 'Discover permitted read-only queries for a community.',
         inputSchema: findSchema,
       },
-      async (input) => {
+      async (input, extra) => {
+        const call = extra.requestInfo && calls?.get(extra.requestInfo)
         try {
-          return jsonResult(await discovery.find(input))
+          const value = await discovery.find(input, call?.phoenix)
+          call?.success(value)
+          return jsonResult(value)
         } catch (error) {
+          call?.failure(error)
           return toolError(error)
         }
       },
@@ -103,10 +107,14 @@ export function createServer(
     server.registerTool(
       'run_query',
       { description: 'Run a registered read-only community query.', inputSchema: runSchema },
-      async (input) => {
+      async (input, extra) => {
+        const call = extra.requestInfo && calls?.get(extra.requestInfo)
         try {
-          return jsonResult(await discovery.run(input))
+          const value = await discovery.run(input, call?.phoenix)
+          call?.success(value)
+          return jsonResult(value)
         } catch (error) {
+          call?.failure(error)
           return toolError(error)
         }
       },

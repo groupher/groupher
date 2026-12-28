@@ -29,6 +29,9 @@ type ErrorCode =
 export interface McpCallSummary {
   call_id: string
   tool: string
+  entry_tool?: 'find_queries' | 'run_query'
+  operation?: 'McpCommunityCapabilities' | 'McpAnalysisTrendSources'
+  exposure?: 'discoverable'
   occurred_at: string
   duration_ms: number
   transport: 'http'
@@ -145,16 +148,19 @@ export function observeMcpCall(
   input: unknown,
   release?: string,
   feedbackEnabled = false,
+  protocol?: McpCallSummary['entry_tool'],
 ) {
   const entry = tools.get(name)
-  if (!entry) return
+  if (!entry && protocol !== 'find_queries') return
 
   const start = performance.now()
-  const { argumentSummary, validation } = safeArguments(
-    entry.tool,
-    feedbackEnabled && supportsFeedback(name) ? entry.feedbackSchema : entry.schema,
-    input === undefined ? {} : input,
-  )
+  const { argumentSummary, validation } = entry
+    ? safeArguments(
+        entry.tool,
+        feedbackEnabled && supportsFeedback(name) ? entry.feedbackSchema : entry.schema,
+        input === undefined ? {} : input,
+      )
+    : {}
   const call: McpCallSummary = {
     call_id: crypto.randomUUID(),
     tool: name,
@@ -166,6 +172,12 @@ export function observeMcpCall(
     error_code: 'response_unavailable',
     summary: argumentSummary,
     mcp_release: boundedIdentifier(release, 100),
+  }
+  if (protocol) {
+    call.entry_tool = protocol
+    call.operation =
+      protocol === 'find_queries' ? 'McpCommunityCapabilities' : 'McpAnalysisTrendSources'
+    if (protocol === 'run_query') call.exposure = 'discoverable'
   }
   if (validation) {
     Object.assign(call, { result: 'rejected', failure_stage: 'parameter', ...validation })

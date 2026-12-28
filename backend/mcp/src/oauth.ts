@@ -13,7 +13,7 @@ import type { createFeedbackReferences } from './feedback.ts'
 import { executeMcpRequest } from './http.ts'
 import type { createMcpInsightsDelivery } from './insights-delivery.ts'
 import type { McpCallSummary, PhoenixObservation } from './insights.ts'
-import { routeToken, type TokenEnvironment } from './token-endpoint.ts'
+import { chargeMcpEntry, routeToken, type TokenEnvironment } from './token-endpoint.ts'
 
 function validConsent(value: Consent | undefined): value is Consent {
   return (
@@ -57,6 +57,7 @@ interface OAuthOptions<Env> {
   exchange: (env: Env, consent: Consent, requestId: string) => Promise<GraphqlClient | null>
   cancel: (env: Env, consent: Consent, requestId: string) => Promise<void>
   lifecycle: (env: Env, consent: Consent, requestId?: string) => Promise<boolean>
+  discovery?: { mode: 'summary' | 'full'; requestsPerMinute: number }
   insights?: {
     release?: string
     begin?(id: string, occurredAt: string): void
@@ -76,6 +77,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
   exchange,
   lifecycle,
   cancel,
+  discovery,
   insights,
 }: OAuthOptions<Env>) {
   const origin = resource.origin
@@ -116,6 +118,14 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
         if (request.method !== 'POST') {
           return new Response(null, { status: 405, headers: { Allow: 'POST' } })
         }
+        if (discovery) {
+          const quota = await chargeMcpEntry(
+            env,
+            context.props.credentialId,
+            discovery.requestsPerMinute,
+          )
+          if (quota.status !== 204) return quota
+        }
         const requestId = mcpRequestId(request)
         const graphql: GraphqlClient = {
           async query<T>(
@@ -141,6 +151,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
               insights.feedback.deliver,
             ),
           },
+          discovery?.mode,
         )
       },
     },

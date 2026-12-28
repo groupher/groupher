@@ -12,6 +12,8 @@ import { tokenCoordinator, type TokenEnvironment } from './token-endpoint.ts'
 
 interface Env extends TokenEnvironment {
   OAUTH_KV: unknown
+  MCP_DISCOVERY_EXPERIMENT?: string
+  MCP_ENTRY_REQUESTS_PER_MINUTE?: string
   MCP_RESOURCE: string
   MCP_AUTH_SIGN_IN_URL: string
   MCP_PROOF_PRIVATE_JWK: string
@@ -153,6 +155,16 @@ export function configuredWorker(env: Env, requestId?: string) {
     serviceClientId: env.SERVICE_AUTH_CLIENT_ID,
     serviceClientSecret: env.SERVICE_AUTH_CLIENT_SECRET,
   })
+  const mode = env.MCP_DISCOVERY_EXPERIMENT
+  const requestsPerMinute = Number(env.MCP_ENTRY_REQUESTS_PER_MINUTE ?? 120)
+  if (
+    mode &&
+    ((mode !== 'summary' && mode !== 'full') ||
+      !Number.isSafeInteger(requestsPerMinute) ||
+      requestsPerMinute < 1)
+  ) {
+    throw new Error('Invalid MCP discovery experiment configuration')
+  }
   return createMcpOAuthWorker<Env>({
     resource,
     authSignIn: new URL(env.MCP_AUTH_SIGN_IN_URL),
@@ -162,6 +174,7 @@ export function configuredWorker(env: Env, requestId?: string) {
     cancel: (_env, consent, id) => delegation.cancel(consent, id),
     lifecycle: (_env, consent, feedbackRequestId) =>
       delegation.lifecycle(consent, feedbackRequestId ?? requestId),
+    discovery: mode === 'summary' || mode === 'full' ? { mode, requestsPerMinute } : undefined,
     insights: configuredInsights(env, resource.origin, proofKey.d),
   })
 }

@@ -49,6 +49,28 @@ defmodule GroupherServer.Monitor.McpCallContractTest do
     end
   end
 
+  test "rejects mismatched experimental entry and operation" do
+    attrs =
+      call("community_analysis_sources")
+      |> Map.merge(%{
+        entry_tool: "run_query",
+        operation: "McpCommunityCapabilities",
+        exposure: "discoverable"
+      })
+
+    refute Call.changeset(attrs).valid?
+    assert Call.changeset(%{attrs | operation: "McpAnalysisTrendSources"}).valid?
+  end
+
+  defp call("find_queries") do
+    call(:discovery)
+    |> Map.merge(%{
+      tool: "find_queries",
+      entry_tool: "find_queries",
+      operation: "McpCommunityCapabilities"
+    })
+  end
+
   defp call(tool) do
     %{
       call_id: Ecto.UUID.generate(),

@@ -2,7 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { isJSONRPCRequest, type RequestInfo } from '@modelcontextprotocol/sdk/types.js'
 
 import type { GraphqlClient } from './client.ts'
-import { createDiscoveryExperiment } from './discovery.ts'
+import { createDiscoveryExperiment, runSchema, sourcesName } from './discovery.ts'
 import { observeMcpCall, type McpCallObservation, type McpInsightsOptions } from './insights.ts'
 import { createServer } from './server.ts'
 import { createToolHandlers } from './tools.ts'
@@ -11,11 +11,17 @@ export async function executeMcpRequest(
   request: Request,
   graphql: GraphqlClient,
   insights?: McpInsightsOptions,
-  discoveryExperiment = false,
+  discoveryExperiment: boolean | 'summary' | 'full' = false,
 ): Promise<Response> {
   const calls = insights ? new Map<RequestInfo, McpCallObservation>() : undefined
   const handlers = createToolHandlers(graphql)
-  const discovery = discoveryExperiment ? createDiscoveryExperiment(graphql, handlers) : undefined
+  const discovery = discoveryExperiment
+    ? createDiscoveryExperiment(
+        graphql,
+        handlers,
+        discoveryExperiment === 'full' ? 'full' : 'summary',
+      )
+    : undefined
   const server = createServer(handlers, calls, insights?.feedback, discovery)
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
   try {
@@ -31,11 +37,26 @@ export async function executeMcpRequest(
           extra?.requestInfo
         ) {
           try {
+            const entry = message.params.name
+            const rawInput = message.params.arguments
+            const run =
+              discovery && entry === 'run_query' ? runSchema.safeParse(rawInput) : undefined
+            const protocol =
+              discovery && entry === 'find_queries'
+                ? 'find_queries'
+                : run?.success
+                  ? 'run_query'
+                  : undefined
+            const target = run?.success ? sourcesName : entry
+            const input = run?.success
+              ? { ...run.data.input, community: run.data.community }
+              : rawInput
             const observation = observeMcpCall(
-              message.params.name,
-              message.params.arguments,
+              target,
+              input,
               insights?.release,
               Boolean(insights?.feedback),
+              protocol,
             )
             if (observation) {
               insights?.begin?.(observation.identity.call_id, observation.identity.occurred_at)

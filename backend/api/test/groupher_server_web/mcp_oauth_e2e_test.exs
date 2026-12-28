@@ -64,10 +64,55 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
     end
   end
 
+  def call(%{method: "POST", path_info: ["_mcp_test", "revoke_analysis"]} = conn, opts) do
+    {owner_id, fixture_key} = opts
+
+    case get_req_header(conn, "x-mcp-test-key") do
+      [^fixture_key] ->
+        from(admin in GroupherServer.CMS.Model.CommunityAdmin, where: admin.user_id == ^owner_id)
+        |> Repo.update_all(set: [is_lord: false, permissions: %{}])
+
+        send_resp(conn, 204, "")
+
+      _ ->
+        send_resp(conn, 404, "")
+    end
+  end
+
   def call(conn, _opts), do: GroupherServerWeb.Endpoint.call(conn, [])
 
   @tag timeout: 60_000
   test "a local OAuth client consents, calls Phoenix and loses access after revocation" do
+    run_oauth_fixture(nil)
+  end
+
+  @tag timeout: 60_000
+  test "hosted discovery uses Auth, live permissions, entry quota and Insights" do
+    run_oauth_fixture(System.get_env("MCP_E2E_DISCOVERY", "summary"))
+  end
+
+  if System.get_env("MCP_E2E_BENCHMARK") in ["A", "B", "C"] do
+    @tag timeout: 60_000
+    test "compares hosted tool protocol costs for a single experiment group" do
+      group = System.fetch_env!("MCP_E2E_BENCHMARK")
+      discovery = %{"A" => nil, "B" => "full", "C" => "summary"}[group]
+      run_oauth_fixture(discovery, group)
+    end
+  end
+
+  defp run_oauth_fixture(discovery, benchmark \\ nil) do
+    previous_discovery = Application.get_env(:groupher_server, :mcp_discovery_experiment, false)
+
+    Application.put_env(
+      :groupher_server,
+      :mcp_discovery_experiment,
+      discovery in ["summary", "full"]
+    )
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :mcp_discovery_experiment, previous_discovery)
+    end)
+
     fixture_started = System.monotonic_time(:millisecond)
     {:ok, user} = db_insert(:user)
     Repo.insert!(%GlobalPassport{user_id: user.id, permissions: %{"mcp.insights.read" => true}})
@@ -141,6 +186,8 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
           {"MCP_E2E_PHASE_LOG", phase_log},
           {"MCP_E2E_PHOENIX", "http://127.0.0.1:#{port}"},
           {"MCP_E2E_FEEDBACK", "true"},
+          {"MCP_E2E_DISCOVERY", discovery || ""},
+          {"MCP_E2E_BENCHMARK", benchmark || ""},
           {"MCP_E2E_FIXTURE_KEY", fixture_key},
           {"MCP_E2E_SIGNER", Jason.encode!(private_key)},
           {"MCP_E2E_SUBJECT", subject},
@@ -160,11 +207,40 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
     )
 
     assert status == 0, output
-    assert output =~ "Independent Auth HTTP token exchange passed"
-    assert output =~ "Expired Phoenix credential rejected and fresh authorization succeeded"
-    assert output =~ "Worker/KV OAuth consent"
-    assert output =~ "Worker Monitor ingestion and authorized Phoenix trace read passed"
-    assert output =~ "Phoenix feedback pending, accepted, duplicate and authorized read passed"
+
+    cond do
+      benchmark ->
+        assert output =~ "Hosted SDK benchmark passed"
+
+      discovery in ["summary", "full"] ->
+        assert output =~
+                 "Hosted discovery delegation, revocation, entry quota and Insights passed"
+
+        calls =
+          Repo.all(
+            from(call in GroupherServer.Monitor.Mcp.Model.Call, where: call.login == ^user.login)
+          )
+
+        assert Enum.count(calls, &(&1.entry_tool == "find_queries" and &1.result == "success")) ==
+                 1
+
+        assert Enum.count(calls, &(&1.entry_tool == "run_query" and &1.result == "success")) == 1
+
+        assert Enum.count(
+                 calls,
+                 &(&1.entry_tool == "run_query" and &1.error_code == "permission_denied")
+               ) == 1
+
+      true ->
+        assert output =~ "Independent Auth HTTP token exchange passed"
+        assert output =~ "Expired Phoenix credential rejected and fresh authorization succeeded"
+        assert output =~ "Worker/KV OAuth consent"
+        assert output =~ "Worker Monitor ingestion and authorized Phoenix trace read passed"
+
+        assert output =~
+                 "Phoenix feedback pending, accepted, duplicate and authorized read passed"
+    end
+
     assert_received {:mcp_authorization_query, duration}
     assert is_integer(duration)
   end

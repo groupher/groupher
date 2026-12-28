@@ -33,5 +33,10 @@
       "days": [1, 90]
     },
     "feedback": false
+  },
+  {
+    "tool": "find_queries",
+    "summary": {},
+    "feedback": false
   }
 ]
