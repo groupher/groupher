@@ -31,12 +31,7 @@ defmodule GroupherServer.EventHub.Cutover do
 
     with {:ok, :ready} <- legacy_drained(registry.scopes),
          {:ok, :ready} <- sources_owned(registry),
-         false <-
-           Repo.exists?(
-             from(w in Model.WorkItem,
-               where: w.status != :completed and w.listener_key not in ^listeners
-             )
-           ),
+         {:ok, :ready} <- work_owned(registry),
          false <-
            Repo.exists?(
              from(p in Model.Progress,
@@ -92,6 +87,30 @@ defmodule GroupherServer.EventHub.Cutover do
       true
     else
       _ -> false
+    end
+  end
+
+  # 监听键可跨多种业务来源复用。交接后仍须核对原事件版本和整份路由。
+  defp work_owned(registry) do
+    max_routes = Enum.sum_by(registry.events, fn {_, event} -> length(event.listeners) end)
+
+    query =
+      from(w in Model.WorkItem,
+        join: e in Model.Event,
+        on: e.id == w.event_id,
+        where: w.status != :completed,
+        distinct: true,
+        select: {w.listener_key, e.type, e.payload_version, e.expected_routes},
+        limit: ^(max_routes + 1)
+      )
+
+    if Enum.all?(Repo.all(query), fn {key, type, version, routes} ->
+         match?(%{"listeners" => %{^key => _}}, routes) and
+           owned?(registry, {type, version, routes})
+       end) do
+      {:ok, :ready}
+    else
+      {:error, :unowned_event_hub_work}
     end
   end
 end
