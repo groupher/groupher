@@ -2173,7 +2173,20 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:doc, non_null(:doc))
   end
 
+  object :working_copy_annotation_note do
+    field(:id, non_null(:id))
+    field(:note, non_null(:string))
+  end
+
   object :article_working_copy do
+    @desc "Snapshot currently published for this article."
+    field(:published_snapshot, :article_snapshot, resolve: dataloader(CMS, :published_snapshot))
+
+    field :annotation_notes, non_null(list_of(non_null(:working_copy_annotation_note))) do
+      arg(:community, non_null(:string))
+      resolve(&GroupherServerWeb.Resolvers.Widgets.working_copy_notes/3)
+    end
+
     @desc "ID of this editable copy."
     field(:id, non_null(:id))
     @desc "Stable article ID, independent of its community route."
@@ -2820,12 +2833,81 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:thumbnail, non_null(:json))
   end
 
+  object :submission_attachment do
+    field(:filename, non_null(:string))
+    field(:comment_inner_id, :id)
+    field(:download_url, non_null(:string))
+  end
+
+  object :widget_environment do
+    field(:browser, :string)
+    field(:os, :string)
+    field(:width, :integer)
+    field(:height, :integer)
+    field(:app_version, :string)
+  end
+
+  object :page_annotation do
+    field(:public_author, :public_author,
+      resolve: &GroupherServerWeb.Resolvers.Widgets.annotation_public_author/3
+    )
+
+    field(:image_url, :string)
+    field(:thumbnail_url, :string)
+    field(:host_url, :string)
+    field(:id, non_null(:id))
+    field(:note, non_null(:string))
+    field(:anchor, non_null(:json))
+    field(:visibility, non_null(:string))
+    field(:comment_inner_id, :id)
+  end
+
   object :post do
+    field(:widget_site_name, :string,
+      resolve: &GroupherServerWeb.Resolvers.Widgets.post_site_name/3
+    )
+
+    field :widget_environment, :widget_environment do
+      arg(:community, non_null(:string))
+      resolve(&GroupherServerWeb.Resolvers.Widgets.post_environment/3)
+    end
+
+    field :widget_annotation_summary, :string do
+      arg(:community, non_null(:string))
+      resolve(&GroupherServerWeb.Resolvers.Widgets.post_annotation_summary/3)
+    end
+
+    field :submission_attachments, non_null(list_of(non_null(:submission_attachment))) do
+      arg(:community, non_null(:string))
+      resolve(&GroupherServerWeb.Resolvers.Widgets.submission_attachments/3)
+    end
+
+    field :widget_moderation_items, non_null(list_of(non_null(:widget_moderation_item))) do
+      arg(:community, non_null(:string))
+      resolve(&GroupherServerWeb.Resolvers.Widgets.management_items/3)
+    end
+
+    field :recoverable_widget_replies, non_null(list_of(non_null(:id))) do
+      arg(:community, non_null(:string))
+      resolve(&GroupherServerWeb.Resolvers.Widgets.recoverable_replies/3)
+    end
+
+    @desc "Published annotations on this post and its readable replies in the requested community."
+    field :page_annotations, non_null(list_of(non_null(:page_annotation))) do
+      arg(:community, non_null(:string))
+      resolve(&GroupherServerWeb.Resolvers.Widgets.page_annotations/3)
+    end
+
     meta(:cache, max_age: 30)
     interface(:article)
 
     general_article_fields()
     comments_fields()
+
+    @desc "Creation source of this post; null for ordinary posts."
+    field(:source, :string, resolve: &GroupherServerWeb.Resolvers.Widgets.post_source/3)
+    @desc "Installation hostname at posting time."
+    field(:widget_site, :string, resolve: &GroupherServerWeb.Resolvers.Widgets.post_site/3)
 
     @desc "Post category, including question posts."
     field(:cat, :article_cat_enum)

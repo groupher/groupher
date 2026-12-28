@@ -11,6 +11,7 @@ window.__groupherWidgetCreateRuntime = (endpoint, root, wallpaper, context) => {
   widget.setPageContext(context ?? null)
   root.append(widget)
   return {
+    locate: (trigger, ref) => widget.locate(trigger, ref),
     toggle: (trigger) => widget.togglePanel(trigger),
     dispose: () => widget.remove(),
     updateContext: (next) => widget.setPageContext(next),

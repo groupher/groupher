@@ -639,7 +639,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         ASSETS_HUB_DELETE_ENDPOINT: LOCAL_SERVICE_ENDPOINTS.assetsHub,
         ASSETS_HUB_LOCAL_STORAGE_DIR: fromRoot('.local/assets-hub'),
         ASSETS_HUB_CORS_ORIGIN:
-          'http://localhost:3003,http://dash.groupher.localhost,https://dash.groupher.localhost,http://apply.groupher.localhost,https://apply.groupher.localhost,https://groupher.localhost',
+          'http://localhost:3003,http://community.groupher.localhost,https://community.groupher.localhost,http://dash.groupher.localhost,https://dash.groupher.localhost,http://apply.groupher.localhost,https://apply.groupher.localhost,https://groupher.localhost',
         ASSETS_PUBLIC_ENDPOINT: 'https://assets.groupher.localhost',
         PHOENIX_GRAPHQL_ENDPOINT: LOCAL_SERVICE_GRAPHQL_ENDPOINTS.phoenix,
         PORT: '8002',

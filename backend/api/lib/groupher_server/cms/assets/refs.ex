@@ -88,6 +88,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
          {:ok, refs} <- working_copy_asset_refs(work, attrs, selection) do
       ArticleAssetRef
       |> where([ref], ref.working_copy_id == ^working_copy_id)
+      |> where([ref], ref.asset_id not in subquery(protected_assets(community_id)))
       |> Repo.delete_all()
 
       Enum.with_index(refs)
@@ -138,7 +139,8 @@ defmodule GroupherServer.CMS.Assets.Refs do
   defp create_working_copy_ref(community_id, working_copy_id, input, user, index)
        when is_map(input) do
     with {:ok, usage} <- normalize_usage(get_attr(input, :usage)),
-         {:ok, asset} <- resolve_asset(community_id, input, user) do
+         {:ok, asset} <- resolve_asset(community_id, input, user),
+         {:ok, :pass} <- generic_ref_allowed(asset) do
       attrs = %{
         community_id: community_id,
         asset_id: asset.id,
@@ -160,6 +162,19 @@ defmodule GroupherServer.CMS.Assets.Refs do
   defp create_working_copy_ref(_community_id, _working_copy_id, _input, _user, _index) do
     {:error, AssetErrorCat.custom("asset ref is invalid")}
   end
+
+  defp protected_assets(community_id) do
+      from(a in CommunityAsset,
+        where: a.community_id == ^community_id and a.requires_reader_access,
+        select: a.id
+      )
+  end
+
+  defp generic_ref_allowed(%CommunityAsset{requires_reader_access: true}) do
+    {:error, GateErrorCat.permission_denied()}
+  end
+
+  defp generic_ref_allowed(_asset), do: {:ok, :pass}
 
   defp lock_working_copy(working_copy_id) do
     ArticleWorkingCopy
@@ -214,6 +229,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
 
   defp existing_working_copy_attachment_refs(working_copy_id) do
     ArticleAssetRef
+    |> join(:inner, [ref], a in assoc(ref, :asset), on: not a.requires_reader_access)
     |> where(
       [ref],
       ref.working_copy_id == ^working_copy_id and ref.usage == :attachment and

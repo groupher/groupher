@@ -188,6 +188,12 @@ describe('createAuthFetch', () => {
     })
   })
 
+  it('omits the browser session when a Post query populates the public cache', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: { value: 42 } }))
+    await browserGraphQLRequest(parse('query Value { value }'), {}, { fetcher, publicOnly: true })
+    expect(fetcher.mock.calls[0]?.[1]?.credentials).toBe('omit')
+  })
+
   it('forwards AbortSignal through the GraphQL transport', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: { value: 42 } }))
     const signal = new AbortController().signal

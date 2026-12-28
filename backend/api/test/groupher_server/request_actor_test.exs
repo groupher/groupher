@@ -25,9 +25,43 @@ defmodule GroupherServer.RequestActorTest do
               type: :human,
               is_authenticated: false,
               confidence: :probable,
-              classified_by: :signed_anonymous_session
+              classified_by: :anonymous_session
             }} =
              RequestActor.classify(anonymous_session: %AnonymousSession{id: "anonymous-1"})
+  end
+
+  test "verified posting evidence wins over browsing but never authenticates an account" do
+    author = %User{id: 7, type: :anonymous}
+
+    submission = %Evidence.AnonymousSubmission{
+      author: author,
+      session: %Accounts.Model.AnonymousSession{user_id: 7, widget_id: 9},
+      installation: %CMS.Model.CommunityWidget{id: 9, enabled: true}
+    }
+
+    assert {:ok,
+            %Classification{
+              classified_by: :anonymous_session,
+              is_authenticated: false,
+              confidence: :verified
+            }} =
+             RequestActor.classify(
+               anonymous_submission: submission,
+               anonymous_session: %AnonymousSession{id: "browser"}
+             )
+
+    assert {:error, :conflicting_evidence} =
+             RequestActor.classify(
+               anonymous_submission: submission,
+               account_session: %User{id: 8}
+             )
+
+    assert {:error, :invalid_evidence} = RequestActor.classify(account_session: author)
+
+    assert {:error, :invalid_evidence} =
+             RequestActor.classify(
+               anonymous_submission: %{submission | author: %User{id: 8, type: :anonymous}}
+             )
   end
 
   test "self-reported automation takes precedence over a signed anonymous session" do
@@ -49,7 +83,7 @@ defmodule GroupherServer.RequestActorTest do
             %Classification{
               type: :human,
               confidence: :probable,
-              classified_by: :signed_anonymous_session
+              classified_by: :anonymous_session
             }} =
              RequestActor.classify(
                anonymous_session: %AnonymousSession{id: "anonymous-1"},

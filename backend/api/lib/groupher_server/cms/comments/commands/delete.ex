@@ -61,6 +61,27 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
     present(fn confirmation -> delete_result(confirmation, comment.id, community) end)
   end
 
+  @pipeline operation: :comment_restore,
+            confirmation: Confirmation,
+            target: :comment,
+            params: []
+
+  receipt_pipeline restore(comment, actor, command_id, community) do
+    gate(fn candidate ->
+      CMS.Gate.check_comment_in_transaction(actor, :restore, candidate, community)
+    end)
+
+    change(fn {canonical, article}, operation_ref ->
+      with {:ok, restored} <- Persist.restore_deleted(canonical, operation_ref),
+           {:ok, _} <- Effects.updated(restored, actor, community.id, operation_ref) do
+        {:ok, %{comment: restored, article: article, command_id: command_id}}
+      end
+    end)
+
+    confirm(fn result -> {:ok, confirmation(result)} end)
+    present(fn confirmation -> delete_result(confirmation, comment.id, community) end)
+  end
+
   defp delete_result(%Confirmation{data: data}, comment_id, community) do
     delete_result(%{command_id: data["command_id"]}, comment_id, community)
   end

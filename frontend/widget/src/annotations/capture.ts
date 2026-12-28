@@ -10,17 +10,32 @@ type CaptureRect = { crop: ViewportRect; inner?: ViewportRect }
 function isIgnored(element: Element): boolean {
   return Boolean(
     element.closest(
-      'groupher-widget-host, groupher-widget, groupher-widget-overlay, script, noscript, link, [data-groupher-ignore]',
+      'groupher-widget-host, groupher-widget, groupher-widget-overlay, script, noscript, link, style, base, meta, object, embed, template, source, track, [data-groupher-ignore]',
     ),
   )
 }
 
-function cssText(element: Element): string {
+function overlaps(rect: DOMRect, area: ViewportRect): boolean {
+  return (
+    rect.left < area.left + area.width &&
+    rect.right > area.left &&
+    rect.top < area.top + area.height &&
+    rect.bottom > area.top
+  )
+}
+
+function cssText(element: Element, missing: { count: number }): string {
   const computed = getComputedStyle(element)
   let result = ''
   for (let index = 0; index < computed.length; index += 1) {
     const property = computed.item(index)
-    result += `${property}:${computed.getPropertyValue(property)};`
+    const value = computed.getPropertyValue(property)
+    if (property.startsWith('--')) continue
+    if (/url\(/i.test(value)) {
+      missing.count += 1
+      continue
+    }
+    result += `${property}:${value};`
   }
   return `${result}animation:none;transition:none;`
 }
@@ -43,13 +58,14 @@ function copyValue(source: Element, clone: Element): void {
   }
 }
 
-function inlineImage(source: HTMLImageElement): string | null {
-  if (!source.complete || !source.naturalWidth) return null
-  if (source.currentSrc.startsWith('data:')) return source.currentSrc
+function inlineMedia(source: HTMLImageElement | HTMLVideoElement): string | null {
+  const video = source instanceof HTMLVideoElement
+  if (video ? source.readyState < HTMLMediaElement.HAVE_CURRENT_DATA : !source.complete) return null
   try {
     const canvas = document.createElement('canvas')
-    canvas.width = source.naturalWidth
-    canvas.height = source.naturalHeight
+    canvas.width = video ? source.videoWidth : source.naturalWidth
+    canvas.height = video ? source.videoHeight : source.naturalHeight
+    if (!canvas.width || !canvas.height) return null
     const context = canvas.getContext('2d')
     if (!context) return null
     context.drawImage(source, 0, 0)
@@ -59,7 +75,27 @@ function inlineImage(source: HTMLImageElement): string | null {
   }
 }
 
-function sanitizeClone(sources: Element[], clones: Element[], missing: { count: number }): void {
+function sanitizeClone(
+  sources: Element[],
+  clones: Element[],
+  missing: { count: number },
+  target: ViewportRect,
+): void {
+  const unavailable = (source: Element, clone: Element) => {
+    const rect = source.getBoundingClientRect()
+    if (overlaps(rect, target)) {
+      throw new Error('选区内的媒体不可读取，未附现场截图。')
+    }
+    const shell = clone.ownerDocument.createElement('span')
+    shell.setAttribute('style', clone.getAttribute('style') ?? '')
+    shell.style.display = 'inline-block'
+    shell.style.width = rect.width + 'px'
+    shell.style.height = rect.height + 'px'
+    shell.style.background = '#e5e7eb'
+    clone.replaceWith(shell)
+    missing.count += 1
+  }
+
   for (let index = 0; index < clones.length; index += 1) {
     const clone = clones[index]
     const source = sources[index]
@@ -70,14 +106,16 @@ function sanitizeClone(sources: Element[], clones: Element[], missing: { count: 
     }
     copyValue(source, clone)
 
-    if (source instanceof HTMLImageElement && clone instanceof HTMLImageElement) {
-      const data = inlineImage(source)
+    if (source instanceof HTMLImageElement || source instanceof HTMLVideoElement) {
+      const data = inlineMedia(source)
       if (data) {
-        clone.removeAttribute('srcset')
-        clone.setAttribute('src', data)
+        const image =
+          source instanceof HTMLVideoElement ? clone.ownerDocument.createElement('img') : clone
+        image.setAttribute('style', clone.getAttribute('style') ?? '')
+        image.setAttribute('src', data)
+        if (image !== clone) clone.replaceWith(image)
       } else {
-        clone.remove()
-        missing.count += 1
+        unavailable(source, clone)
       }
       continue
     }
@@ -92,26 +130,13 @@ function sanitizeClone(sources: Element[], clones: Element[], missing: { count: 
         image.setAttribute('style', clone.getAttribute('style') ?? '')
         clone.replaceWith(image)
       } catch {
-        clone.remove()
-        missing.count += 1
+        unavailable(source, clone)
       }
       continue
     }
 
-    if (
-      (source instanceof HTMLVideoElement && clone instanceof HTMLVideoElement) ||
-      (source instanceof HTMLIFrameElement && clone instanceof HTMLIFrameElement)
-    ) {
-      const placeholder = document.createElement('div')
-      placeholder.textContent = source instanceof HTMLIFrameElement ? '嵌入内容' : '视频'
-      placeholder.setAttribute(
-        'style',
-        'display:flex;align-items:center;justify-content:center;background:#e5e7eb;color:#6b7280;font:12px sans-serif;',
-      )
-      placeholder.setAttribute('width', String(source.clientWidth || 120))
-      placeholder.setAttribute('height', String(source.clientHeight || 40))
-      clone.replaceWith(placeholder)
-      missing.count += 1
+    if (source instanceof HTMLIFrameElement && clone instanceof HTMLIFrameElement) {
+      unavailable(source, clone)
       continue
     }
 
@@ -147,37 +172,11 @@ function normalizeInside(rect: ViewportRect, crop: ViewportRect): NormalizedRect
   }
 }
 
-async function rasterize(
-  svg: string,
-  width: number,
-  height: number,
-): Promise<ImageBitmap | HTMLImageElement> {
-  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
-  if (typeof createImageBitmap === 'function') {
-    try {
-      return await createImageBitmap(blob)
-    } catch {
-      // Fall through to an <img>, which some engines accept for foreignObject.
-    }
-  }
-
-  const url = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error('cannot read SVG'))
-    reader.readAsDataURL(blob)
-  })
-  return new Promise((resolve, reject) => {
-    const image = new Image()
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('cannot decode SVG'))
-    image.src = url
-    void width
-    void height
-  })
-}
-
-export async function captureViewport(crop: ViewportRect): Promise<Screenshot> {
+/** 在选取时截取指定视口范围，报告受限资源造成的缺失。 */
+export async function captureViewport(
+  crop: ViewportRect,
+  target: ViewportRect,
+): Promise<Screenshot> {
   const delay = Number(
     (window as Window & { __GROUPHER_WIDGET_CAPTURE_DELAY__?: number })
       .__GROUPHER_WIDGET_CAPTURE_DELAY__ ?? 0,
@@ -203,37 +202,59 @@ export async function captureViewport(crop: ViewportRect): Promise<Screenshot> {
   // Keep the layout of siblings, but only copy painted descendants that can
   // contribute pixels to this crop. A positioned child can escape its parent.
   const visible = new Set<Element>()
-  for (const element of document.body.querySelectorAll('*')) {
-    const rect = element.getBoundingClientRect()
-    if (
-      !rect.width ||
-      !rect.height ||
-      rect.right < viewport.left ||
-      rect.bottom < viewport.top ||
-      rect.left > viewport.left + viewport.width ||
-      rect.top > viewport.top + viewport.height
-    )
-      continue
-    for (
-      let ancestor: Element | null = element;
-      ancestor && !visible.has(ancestor);
-      ancestor = ancestor.parentElement
-    ) {
-      visible.add(ancestor)
+  // Loaded host FontFace definitions are unavailable inside a serialized SVG image.
+  const familyName = (name: string) =>
+    name
+      .trim()
+      .replace(/^['"]|['"]$/g, '')
+      .toLowerCase()
+  const hostFonts = new Set(
+    Array.from(document.fonts)
+      .filter((face) => face.status === 'loaded')
+      .map((face) => familyName(face.family)),
+  )
+  function collectVisible(root: ParentNode): void {
+    for (const element of root.querySelectorAll('*')) {
+      if (isIgnored(element)) continue
+      if (element.shadowRoot) collectVisible(element.shadowRoot)
+      const rect = element.getBoundingClientRect()
+      if (
+        !rect.width ||
+        !rect.height ||
+        rect.right < viewport.left ||
+        rect.bottom < viewport.top ||
+        rect.left > viewport.left + viewport.width ||
+        rect.top > viewport.top + viewport.height
+      )
+        continue
+      for (
+        let ancestor: Element | null = element;
+        ancestor && !visible.has(ancestor);
+        ancestor =
+          ancestor.assignedSlot ??
+          ancestor.parentElement ??
+          (ancestor.getRootNode() as ShadowRoot).host ??
+          null
+      ) {
+        visible.add(ancestor)
+      }
     }
   }
-  const clone = document.createElement('div')
+  collectVisible(document.body)
+  const inert = document.implementation.createHTMLDocument('')
+  const clone = inert.createElement('div')
   const sources: Element[] = []
   const clones: Element[] = []
   function copyChildren(source: Element, parent: Element): void {
-    for (const child of source.childNodes) {
+    const assigned =
+      source instanceof HTMLSlotElement ? source.assignedNodes({ flatten: true }) : []
+    const children = assigned.length ? assigned : (source.shadowRoot ?? source).childNodes
+    for (const child of children) {
       if (!(child instanceof Element)) {
         parent.appendChild(child.cloneNode(false))
         continue
       }
       if (isIgnored(child)) continue
-      const copy = child.cloneNode(false) as Element
-      parent.appendChild(copy)
       if (!visible.has(child)) {
         // Preserve the occupied layout slot without decoding off-crop media.
         const style = getComputedStyle(child)
@@ -257,25 +278,94 @@ export async function captureViewport(crop: ViewportRect): Promise<Screenshot> {
         ]) {
           shell.style.setProperty(prop, style.getPropertyValue(prop))
         }
-        copy.replaceWith(shell)
+        parent.appendChild(shell)
         continue
       }
-      copy.setAttribute('style', cssText(child))
+      // Construct passive nodes without copying resource URLs, event handlers or custom-element constructors.
+      const tag = child.localName
+      const safeTag = !tag.includes('-') && /^[a-z][a-z0-9]*$/.test(tag)
+      const copy =
+        child.namespaceURI === SVG_NS &&
+        /^(svg|g|path|rect|circle|line|polygon|polyline|ellipse|text)$/.test(tag)
+          ? inert.createElementNS(SVG_NS, tag)
+          : inert.createElement(safeTag && child.namespaceURI === XHTML_NS ? tag : 'div')
+      for (const attr of [
+        'viewBox',
+        'd',
+        'x',
+        'y',
+        'x1',
+        'x2',
+        'y1',
+        'y2',
+        'cx',
+        'cy',
+        'r',
+        'rx',
+        'ry',
+        'points',
+        'width',
+        'height',
+        'colspan',
+        'rowspan',
+        'dir',
+        'lang',
+      ]) {
+        const value = child.getAttribute(attr)
+        if (value !== null) copy.setAttribute(attr, value)
+      }
+      if (child instanceof HTMLInputElement && copy instanceof HTMLInputElement)
+        copy.type = child.type
+      parent.appendChild(copy)
+      copy.setAttribute('style', cssText(child, missing))
+      if (
+        copy instanceof HTMLElement &&
+        parent instanceof HTMLElement &&
+        (source.scrollLeft || source.scrollTop) &&
+        source !== document.body
+      ) {
+        // SVG serialization drops scroll offsets. Freeze visible child boxes inside the original clip.
+        if (getComputedStyle(source).position === 'static') parent.style.position = 'relative'
+        const bounds = source.getBoundingClientRect()
+        const rect = child.getBoundingClientRect()
+        Object.assign(copy.style, {
+          position: 'absolute',
+          margin: '0',
+          inset: 'auto',
+          left: rect.left - bounds.left - source.clientLeft + 'px',
+          top: rect.top - bounds.top - source.clientTop + 'px',
+        })
+      }
+      if (
+        hostFonts.size &&
+        getComputedStyle(child)
+          .fontFamily.split(',')
+          .some((name) => hostFonts.has(familyName(name)))
+      ) {
+        for (const text of child.childNodes) {
+          if (text.nodeType !== Node.TEXT_NODE || !text.textContent?.trim()) continue
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          for (const rect of range.getClientRects()) {
+            if (overlaps(rect, target))
+              throw new Error('选区文字使用宿主字体，无法可靠还原，未附现场截图。')
+            if (overlaps(rect, viewport)) missing.count += 1
+          }
+        }
+      }
       sources.push(child)
       clones.push(copy)
       copyChildren(child, copy)
     }
   }
   copyChildren(document.body, clone)
-  sanitizeClone(sources, clones, missing)
+  sanitizeClone(sources, clones, missing, target)
 
-  const width = viewport.width
-  const height = viewport.height
   const root = document.createElementNS(XHTML_NS, 'div')
   root.setAttribute(
     'style',
     `width:${frame.width}px;min-height:${frame.height}px;background:#fff;` +
-      `transform:translate(${-frame.x}px,${-frame.y}px);transform-origin:top left;`,
+      `position:relative;left:${-frame.x}px;top:${-frame.y}px;`,
   )
   while (clone.firstChild) root.appendChild(clone.firstChild)
 
@@ -296,41 +386,11 @@ export async function captureViewport(crop: ViewportRect): Promise<Screenshot> {
   if (Number.isFinite(delay) && delay > 0) {
     await new Promise((resolve) => window.setTimeout(resolve, delay))
   }
-  const raster = await rasterize(serialized, frame.width, frame.height)
-  const dpr = frame.dpr
-  const full = document.createElement('canvas')
-  full.width = Math.max(1, Math.round(frame.width * dpr))
-  full.height = Math.max(1, Math.round(frame.height * dpr))
-  const fullContext = full.getContext('2d')
-  if (!fullContext) throw new Error('canvas unavailable')
-  fullContext.drawImage(raster, 0, 0, full.width, full.height)
-
-  const output = document.createElement('canvas')
-  output.width = Math.max(1, Math.round(width * dpr))
-  output.height = Math.max(1, Math.round(height * dpr))
-  const context = output.getContext('2d')
-  if (!context) throw new Error('canvas unavailable')
-  const sx = Math.max(0, Math.round(viewport.left * dpr))
-  const sy = Math.max(0, Math.round(viewport.top * dpr))
-  context.drawImage(full, sx, sy, output.width, output.height, 0, 0, output.width, output.height)
-
-  let dataUrl: string
-  try {
-    dataUrl = output.toDataURL('image/png')
-  } catch {
-    throw new Error('screenshot canvas is tainted')
-  }
-
-  return {
-    status: missing.count ? 'partial' : 'ok',
-    dataUrl,
-    width,
-    height,
-    crop: { x: 0, y: 0, width: 1, height: 1 },
-    ...(missing.count ? { missing: missing.count } : {}),
-  }
+  const { encodeScreenshot } = await import('./rasterize')
+  return encodeScreenshot(serialized, viewport, frame.dpr, missing.count)
 }
 
+/** 根据已保存的点或区域几何生成该条标注的局部截图。 */
 export async function captureAnnotation(annotation: Annotation): Promise<Screenshot> {
   const target = clampRect(cropFor(annotation), {
     width: window.innerWidth,
@@ -357,7 +417,10 @@ export async function captureAnnotation(annotation: Annotation): Promise<Screens
         )
   if (crop.width < 2 || crop.height < 2) throw new Error('annotation is outside the viewport')
 
-  const screenshot = await captureViewport(crop)
+  const screenshot = await captureViewport(
+    crop,
+    annotation.region?.innerViewport ?? annotation.viewport,
+  )
   const innerRect =
     annotation.kind === 'region' && annotation.region
       ? annotation.region.innerViewport

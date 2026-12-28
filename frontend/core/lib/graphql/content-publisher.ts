@@ -11,6 +11,8 @@ export const saveWorkingCopy = graphql(`
     $workingCopyId: ID!
     $community: String!
     $commandId: ID!
+    $itemEdits: [WidgetItemEditInput!]
+    $annotationNotes: [AnnotationNoteEditInput!]
     $revision: Int!
     $title: String
     $digest: String
@@ -29,6 +31,8 @@ export const saveWorkingCopy = graphql(`
       workingCopyId: $workingCopyId
       community: $community
       commandId: $commandId
+      itemEdits: $itemEdits
+      annotationNotes: $annotationNotes
       revision: $revision
       title: $title
       digest: $digest

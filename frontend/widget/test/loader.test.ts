@@ -54,7 +54,12 @@ describe('script-only installation', () => {
     const toggle = vi.fn()
     const dispose = vi.fn()
     const updateContext = vi.fn()
-    window.__groupherWidgetCreateRuntime = vi.fn(() => ({ toggle, dispose, updateContext }))
+    window.__groupherWidgetCreateRuntime = vi.fn(() => ({
+      toggle,
+      dispose,
+      updateContext,
+      locate: vi.fn(),
+    }))
     window.GroupherWidget?.('update', { pageKey: 'cart', title: '购物车' })
     button.querySelector('svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     button.click()

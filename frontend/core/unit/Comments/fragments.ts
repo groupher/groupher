@@ -48,6 +48,12 @@ export const CommentFields = graphql(`
       json
     }
     bodyVersion
+    source
+    publicAuthor {
+      type
+      nickname
+      avatar
+    }
     author {
       ...CommentAuthorFields
     }
@@ -105,6 +111,12 @@ export const CommentPublicFields = graphql(`
       json
     }
     bodyVersion
+    source
+    publicAuthor {
+      type
+      nickname
+      avatar
+    }
     author {
       ...CommentAuthorFields
     }
@@ -145,6 +157,12 @@ export const CommentPublicReplyFields = graphql(`
       json
     }
     bodyVersion
+    source
+    publicAuthor {
+      type
+      nickname
+      avatar
+    }
     author {
       ...CommentAuthorFields
     }

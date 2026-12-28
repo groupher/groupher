@@ -55,6 +55,28 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
     end
   end
 
+  defmodule ImageOrigin do
+    import Plug.Conn
+    def init(opts), do: opts
+
+    def call(%{path_info: ["attachments", token]} = conn, _) do
+      {:ok, %{"purpose" => "attachment.read"}} = CMS.Assets.Capability.verify(token)
+
+      conn
+      |> put_resp_header("content-type", "application/octet-stream")
+      |> send_resp(200, :binary.copy(<<42>>, 80))
+    end
+
+    def call(%{path_info: ["review", token]} = conn, _) do
+      {:ok, %{"purpose" => "review.read", "mimeType" => "image/png"}} =
+        CMS.Assets.Capability.verify(token)
+
+      conn
+      |> put_resp_header("content-type", "image/png")
+      |> send_resp(200, :binary.copy(<<42>>, 80))
+    end
+  end
+
   describe "[cms assets]" do
     setup do
       {community, post, _attrs, user} = mock_article(:post)
@@ -1955,6 +1977,320 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                })
     end
 
+    test "Widget upload completion binds the command and author and withholds the public origin",
+         ~m(community post user)a do
+      origin = "https://customer.example"
+
+      {:ok, widget} =
+        CMS.save_widget_installation(community, user, %{allowed_origins: [origin], enabled: true})
+
+      secret = fn -> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false) end
+
+      {:ok, receipt} =
+        GroupherServer.Accounts.issue_anonymous_session(widget, %{
+          "secret" => secret.(),
+          "initialKey" => secret.(),
+          "issuedAt" => System.system_time(:second)
+        })
+
+      command = Ecto.UUID.generate()
+
+      {:ok, intent} =
+        CMS.Assets.Upload.create_widget_intent(
+          widget.public_id,
+          origin,
+          receipt.accessToken,
+          command,
+          image_asset_attrs("durable-completion.png", 80)
+        )
+
+      upload = Repo.get_by!(AssetUpload, upload_ref: intent.upload_ref)
+      assert upload.submission_command_id == command
+      assert upload.widget_id == widget.id
+
+      {:ok, evidence} =
+        GroupherServer.Accounts.verify_anonymous_submission(widget, receipt.accessToken)
+
+      assert upload.uploader_id == evidence.author.id
+      completion = upload_completion_input(intent, community, evidence.author)
+
+      assert {:ok, %{requires_reader_access: true} = asset} =
+               CMS.Assets.complete_upload(completion)
+
+      assert {:error, %ErrorCat.Error{reason: :not_exist}} =
+               CMS.Assets.origin_info(asset.public_ref)
+
+      item = %{
+        "id" => "checkout",
+        "note" => "Price",
+        "anchor" => %{"type" => "point"},
+        "imageUploadRef" => intent.upload_ref
+      }
+
+      private_note = %{
+        "id" => "private",
+        "note" => "Restricted",
+        "visibility" => "admins_only",
+        "anchor" => %{"type" => "point"}
+      }
+
+      assert {:error, :invalid_page_annotations} =
+               CMS.Widgets.publish_widget_post(
+                 widget.public_id,
+                 origin,
+                 receipt.accessToken,
+                 "/cart",
+                 "bug",
+                 mock_body_bag(mock_rich_text("Checkout price")),
+                 command,
+                 [item, private_note]
+               )
+
+      publish = fn id, token ->
+        CMS.Widgets.publish_widget_post(
+          widget.public_id,
+          origin,
+          token,
+          "/cart",
+          "bug",
+          mock_body_bag(mock_rich_text("Checkout price")),
+          id,
+          [item],
+          [%{"uploadRef" => intent.upload_ref, "visibility" => "admins_only"}]
+        )
+      end
+
+      assert {:error, :invalid_upload_claim} = publish.(Ecto.UUID.generate(), receipt.accessToken)
+
+      {:ok, other} =
+        GroupherServer.Accounts.issue_anonymous_session(widget, %{
+          "initialKey" => secret.(),
+          "secret" => secret.(),
+          "issuedAt" => System.system_time(:second)
+        })
+
+      assert {:error, :invalid_upload_claim} = publish.(command, other.accessToken)
+      assert {:ok, %{snapshot: snapshot}} = publish.(command, receipt.accessToken)
+
+      assert %{asset_id: attached, meta: %{"visibility" => "admins_only"}} =
+               Repo.get_by!(ArticleAssetRef, snapshot_id: snapshot.id, usage: :attachment)
+
+      assert attached == asset.id
+
+      assert {:ok, []} =
+               CMS.Widgets.Discussion.attachments(snapshot.article_id, community.id, nil)
+
+      assert {:ok, [%{owner: "post", id: post_ref}]} =
+               CMS.Widgets.Discussion.attachments(snapshot.article_id, community.id, user)
+
+      assert {:error, :not_found} =
+               CMS.Widgets.Discussion.attachment(
+                 snapshot.article_id,
+                 community.id,
+                 nil,
+                 "post",
+                 post_ref
+               )
+
+      assert {:ok, %{id: ^attached}} =
+               CMS.Widgets.Discussion.attachment(
+                 snapshot.article_id,
+                 community.id,
+                 user,
+                 "post",
+                 post_ref
+               )
+
+      {:ok, managed} =
+        CMS.Widgets.Discussion.management_items(snapshot.article_id, community, user)
+
+      file = Enum.find(managed, &(&1.item_type == "attachment"))
+
+      decision = %{
+        submission_id: file.submission_id,
+        item_type: :attachment,
+        item_key: file.item_key,
+        removed: true,
+        command_id: Ecto.UUID.generate()
+      }
+
+      assert {:ok, _} =
+               CMS.Widgets.Discussion.moderate_item(
+                 snapshot.article_id,
+                 community,
+                 user,
+                 decision
+               )
+
+      assert {:ok, []} =
+               CMS.Widgets.Discussion.attachments(snapshot.article_id, community.id, user)
+
+      assert {:error, :not_found} =
+               CMS.Widgets.Discussion.attachment(
+                 snapshot.article_id,
+                 community.id,
+                 user,
+                 "post",
+                 post_ref
+               )
+
+      assert {:ok, _} =
+               CMS.Widgets.Discussion.moderate_item(snapshot.article_id, community, user, %{
+                 decision
+                 | command_id: Ecto.UUID.generate(),
+                   removed: false
+               })
+
+      assert {:ok, %{id: ^attached}} =
+               CMS.Widgets.Discussion.attachment(
+                 snapshot.article_id,
+                 community.id,
+                 user,
+                 "post",
+                 post_ref
+               )
+
+      assert Repo.get_by!(CMS.Model.PageAnnotation, snapshot_id: snapshot.id).image_asset_id ==
+               asset.id
+
+      mark = Repo.get_by!(CMS.Model.PageAnnotation, snapshot_id: snapshot.id)
+
+      image = fn reader, variant ->
+        CMS.Widgets.Discussion.image(snapshot.article_id, community.id, reader, mark.id, variant)
+      end
+
+      assert {:ok, %{id: ^attached}} = image.(nil, :original)
+      assert {:error, :not_found} = image.(nil, :thumbnail)
+
+      Repo.update!(
+        Ecto.Changeset.change(mark, visibility: :admins_only, thumbnail_asset_id: attached)
+      )
+
+      for variant <- [:original, :thumbnail] do
+        assert {:error, :not_found} = image.(nil, variant)
+        assert {:ok, %{id: ^attached}} = image.(user, variant)
+      end
+
+      ref = Module.concat(__MODULE__, "ProtectedImageOrigin")
+      {:ok, _} = Plug.Cowboy.http(ImageOrigin, [], port: 0, ref: ref)
+      previous_endpoint = System.get_env("ASSETS_PUBLIC_ENDPOINT")
+      System.put_env("ASSETS_PUBLIC_ENDPOINT", "http://127.0.0.1:#{:ranch.get_port(ref)}")
+
+      on_exit(fn ->
+        Plug.Cowboy.shutdown(ref)
+
+        if previous_endpoint do
+          System.put_env("ASSETS_PUBLIC_ENDPOINT", previous_endpoint)
+        else
+          System.delete_env("ASSETS_PUBLIC_ENDPOINT")
+        end
+      end)
+
+      {:ok, session} = Accounts.Profiles.BrowserSessions.create(user)
+      {:ok, [entry]} = CMS.Widgets.Discussion.annotations(snapshot.article_id, community.id, user)
+
+      for path <- [entry.image_url, entry.thumbnail_url] do
+        assert get(build_conn(), path).status == 404
+
+        response =
+          build_conn()
+          |> Plug.Test.put_req_cookie("groupher-auth.token", session.access_token)
+          |> get(path)
+
+        assert response.status == 200
+        assert response.resp_body == :binary.copy(<<42>>, 80)
+        assert get_resp_header(response, "cache-control") == ["private, no-store"]
+      end
+
+      attachment_path =
+        "/api/submission-attachments/#{community.id}/#{snapshot.article_id}/post/#{post_ref}"
+
+      assert get(build_conn(), attachment_path).status == 404
+
+      download =
+        build_conn()
+        |> Plug.Test.put_req_cookie("groupher-auth.token", session.access_token)
+        |> get(attachment_path)
+
+      assert download.status == 200
+      assert download.resp_body == :binary.copy(<<42>>, 80)
+      assert get_resp_header(download, "content-type") == ["application/octet-stream"]
+      assert [disposition] = get_resp_header(download, "content-disposition")
+      assert String.starts_with?(disposition, "attachment;")
+      reference = Repo.get!(ArticleAssetRef, post_ref)
+      Repo.update!(Ecto.Changeset.change(reference, meta: %{"visibility" => "inherit"}))
+
+      assert {:ok, [%{owner: "post", id: ^post_ref}]} =
+               CMS.Widgets.Discussion.attachments(snapshot.article_id, community.id, nil)
+
+      assert get(build_conn(), attachment_path).status == 200
+      Repo.update!(Ecto.Changeset.change(asset, status: :archived))
+
+      for path <- [entry.image_url, entry.thumbnail_url] do
+        assert (build_conn()
+                |> Plug.Test.put_req_cookie("groupher-auth.token", session.access_token)
+                |> get(path)).status == 404
+      end
+
+      reply_command = Ecto.UUID.generate()
+
+      {:ok, reply_intent} =
+        CMS.Assets.Upload.create_widget_intent(
+          widget.public_id,
+          origin,
+          receipt.accessToken,
+          reply_command,
+          image_asset_attrs("reply.png", 80)
+        )
+
+      {:ok, reply_asset} =
+        CMS.Assets.complete_upload(
+          upload_completion_input(reply_intent, community, evidence.author)
+        )
+
+      reply = fn upload_ref ->
+        CMS.Comments.Commands.Create.widget_comment(
+          %{post | community: community},
+          mock_comment("Reply attachment"),
+          evidence.author,
+          reply_command,
+          %{
+            widget_id: widget.id,
+            public_id: widget.public_id,
+            origin: origin,
+            path: "/cart",
+            attachments: [%{"uploadRef" => upload_ref, "visibility" => "admins_only"}]
+          }
+        )
+      end
+
+      assert {:error, :invalid_upload_claim} = reply.(intent.upload_ref)
+      assert {:ok, %{comment: attached_reply}} = reply.(reply_intent.upload_ref)
+      assert {:ok, %{comment: replayed_reply}} = reply.(reply_intent.upload_ref)
+      assert attached_reply.id == replayed_reply.id
+
+      assert %{visibility: :admins_only, asset_id: attached_id, position: 0} =
+               Repo.get_by!(CMS.Model.CommentAssetRef, comment_id: attached_reply.id)
+
+      assert attached_id == reply_asset.id
+      assert {:ok, []} = CMS.Widgets.Discussion.attachments(post.id, community.id, nil)
+
+      assert {:ok, [%{owner: "comment", id: reply_ref}]} =
+               CMS.Widgets.Discussion.attachments(post.id, community.id, user)
+
+      assert {:ok, %{id: ^attached_id}} =
+               CMS.Widgets.Discussion.attachment(
+                 post.id,
+                 community.id,
+                 user,
+                 "comment",
+                 reply_ref
+               )
+
+      assert {:error, :not_found} =
+               CMS.Widgets.Discussion.attachment(post.id, community.id, nil, "comment", reply_ref)
+    end
+
     test "persists upload completion and replays duplicate callbacks",
          ~m(community user)a do
       {:ok, intent} =
@@ -2054,6 +2390,11 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       assert origin_info.width == 1200
       assert origin_info.height == 630
 
+      protected = Repo.update!(Ecto.Changeset.change(asset, requires_reader_access: true))
+
+      assert {:error, %ErrorCat.Error{reason: :not_exist}} =
+               CMS.Assets.origin_info(protected.public_ref)
+
       assert {:ok, _receipt} = CMS.Assets.backfill_usage(community)
       {:ok, deleted_asset} = CMS.Assets.delete(community, asset.id, user, Ecto.UUID.generate())
       assert deleted_asset.status == :deleted
@@ -2109,6 +2450,87 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                })
 
       assert Enum.any?(entries, &(&1.id == asset.id))
+    end
+
+    test "historical annotation snapshots protect both original and thumbnail after the working copy drops them",
+         ~m(community post user)a do
+      [image, thumbnail] =
+        for name <- ["annotation-full", "annotation-thumb"] do
+          {:ok, asset} =
+            CMS.Assets.register_to_community(
+              community,
+              image_asset_attrs(name <> ".png", 80),
+              user,
+              Ecto.UUID.generate()
+            )
+
+          asset
+        end
+
+      snapshot = Repo.get_by!(ArticleSnapshot, article_id: post.id)
+      work = Repo.get!(ArticleWorkingCopy, snapshot.source_working_copy_id)
+
+      ref =
+        Repo.insert!(%CMS.Model.PageAnnotation{
+          working_copy_id: work.id,
+          item_key: "a1",
+          position: 0,
+          note: "Expected price",
+          anchor: %{"type" => "point"},
+          visibility: :admins_only,
+          image_asset_id: image.id,
+          thumbnail_asset_id: thumbnail.id
+        })
+
+      assert {:ok, 1} =
+               CMS.Widgets.Annotations.copy(:working_copy_id, work.id, :snapshot_id, snapshot.id)
+
+      Repo.delete!(ref)
+      assert {:ok, _} = CMS.Assets.backfill_usage(community)
+      assert {:ok, candidates} = CMS.Assets.gc_candidates(community, safety_window_seconds: 0)
+
+      for asset <- [image, thumbnail] do
+        assert {:error, %ErrorCat.Error{details: "asset is still referenced"}} =
+                 CMS.Assets.delete(community, asset.id, user, Ecto.UUID.generate())
+
+        refute Enum.any?(candidates, &(&1.asset.id == asset.id))
+      end
+    end
+
+    test "comment attachments block asset deletion and orphan collection",
+         ~m(community post user)a do
+      {:ok, asset} =
+        CMS.Assets.register_to_community(
+          community,
+          image_asset_attrs("reply-attachment.png", 80),
+          user,
+          Ecto.UUID.generate()
+        )
+
+      {:ok, comment} =
+        CMS.Comments.create_comment(
+          community,
+          :post,
+          article_inner_id(post, community),
+          mock_comment("Attachment owner"),
+          user,
+          Ecto.UUID.generate()
+        )
+
+      Repo.insert!(%CMS.Model.CommentAssetRef{
+        comment_id: comment.id,
+        asset_id: asset.id,
+        position: 0,
+        visibility: :admins_only
+      })
+
+      assert {:ok, _} = CMS.Assets.backfill_usage(community)
+
+      assert {:error, %ErrorCat.Error{details: "asset is still referenced"}} =
+               CMS.Assets.delete(community, asset.id, user, Ecto.UUID.generate())
+
+      assert {:ok, candidates} = CMS.Assets.gc_candidates(community, safety_window_seconds: 0)
+      refute Enum.any?(candidates, &(&1.asset.id == asset.id))
     end
 
     test "gc candidates require completeness and a safety window", ~m(community user)a do

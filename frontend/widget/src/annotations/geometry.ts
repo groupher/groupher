@@ -6,10 +6,12 @@ import type {
   ViewportRect,
 } from './types'
 
+/** 将 DOMRect 转为可存入草稿的 CSS 像素矩形。 */
 export function rectOf(rect: DOMRect): ViewportRect {
   return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
 }
 
+/** 向四边扩张裁切范围，为截图保留周围内容。 */
 export function expandRect(rect: ViewportRect, pad: number): ViewportRect {
   return {
     left: rect.left - pad,
@@ -19,6 +21,7 @@ export function expandRect(rect: ViewportRect, pad: number): ViewportRect {
   }
 }
 
+/** 将矩形裁切在给定视口边界内。 */
 export function clampRect(
   rect: ViewportRect,
   viewport: { width: number; height: number },
@@ -30,6 +33,7 @@ export function clampRect(
   return { left, top, width: right - left, height: bottom - top }
 }
 
+/** 将视口坐标换算为相对容器的比例。 */
 export function normalizeRect(rect: ViewportRect, container: ViewportRect): NormalizedRect {
   if (container.width <= 0 || container.height <= 0) {
     return { x: 0, y: 0, width: 0, height: 0 }
@@ -42,6 +46,7 @@ export function normalizeRect(rect: ViewportRect, container: ViewportRect): Norm
   }
 }
 
+/** 依据当前容器恢复归一化矩形的视口坐标。 */
 export function denormalizeRect(rect: NormalizedRect, container: ViewportRect): ViewportRect {
   return {
     left: container.left + rect.x * container.width,
@@ -51,6 +56,7 @@ export function denormalizeRect(rect: NormalizedRect, container: ViewportRect): 
   }
 }
 
+/** 判断布局测量值的变化是否超过绝对或相对容差。 */
 export function toleranceBreached(
   base: number | undefined,
   current: number,
@@ -62,6 +68,7 @@ export function toleranceBreached(
   return Math.abs(current - base) > allowed
 }
 
+/** 返回唯一匹配且有布局尺寸的锚点边界。 */
 export function anchorRect(selector: string, root: Element = document.body): ViewportRect | null {
   if (!selector) return null
   const matches = root.matches(selector) ? [root] : root.querySelectorAll(selector)
@@ -72,6 +79,7 @@ export function anchorRect(selector: string, root: Element = document.body): Vie
   return rectOf(rect)
 }
 
+/** 计算水平或竖直相邻锚点的边缘距离。 */
 export function currentGap(anchors: RegionGeometry['anchors']): number | undefined {
   if (anchors.left && anchors.right) {
     return anchors.right.rect.left - anchors.left.rect.left - anchors.left.rect.width
@@ -124,6 +132,7 @@ export function liveRegionRect(
   return bounds ? denormalizeRect(geometry.inner, bounds) : null
 }
 
+/** 根据拖动起点与终点构造方向无关的选区。 */
 export function selectionRect(
   start: { x: number; y: number },
   end: { x: number; y: number },
@@ -136,10 +145,12 @@ export function selectionRect(
   }
 }
 
+/** 判断选区是否存在低于最小值的边长。 */
 export function isSmallRect(rect: ViewportRect, min = 3): boolean {
   return rect.width < min || rect.height < min
 }
 
+/** 取得该条标注用于局部截图的视口边界。 */
 export function annotationRect(annotation: Annotation): ViewportRect {
   if (annotation.kind === 'region' && annotation.region) {
     return annotation.region.outerViewport
@@ -155,6 +166,7 @@ export function annotationRect(annotation: Annotation): ViewportRect {
   return annotation.viewport
 }
 
+/** 计算包围全部给定矩形的最小外框。 */
 export function combinedRects(rects: ViewportRect[]): ViewportRect | null {
   if (!rects.length) return null
   const left = Math.min(...rects.map((rect) => rect.left))

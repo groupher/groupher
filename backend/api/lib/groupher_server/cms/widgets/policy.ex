@@ -11,6 +11,63 @@ defmodule GroupherServer.CMS.Widgets.Policy do
 
   def new_public_id, do: "w_" <> Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
 
+  def environment(values, true) when is_map(values) do
+    clean =
+      Enum.filter(values, fn
+        {"browser", value} ->
+          value in ~w(chrome edge firefox safari other)
+
+        {"os", value} ->
+          value in ~w(android ios linux macos windows other)
+
+        {key, value} when key in ["width", "height"] ->
+          is_integer(value) and value in 1..65535
+
+        {"appVersion", value} when is_binary(value) ->
+          Regex.match?(~r/\A[A-Za-z0-9._+-]{1,64}\z/, value)
+
+        _ ->
+          false
+      end)
+
+    if clean == [], do: nil, else: Map.new(clean)
+  end
+
+  def environment(_, _), do: nil
+
+  def query_keys(values) when is_list(values) and length(values) <= 32 do
+    if Enum.all?(values, &valid_query_key?/1) do
+      {:ok, values |> Enum.uniq() |> Enum.sort()}
+    else
+      {:error, "Invalid or sensitive URL parameter name"}
+    end
+  end
+
+  def query_keys(_), do: {:error, "Expected at most 32 URL parameter names"}
+
+  defp valid_query_key?(key) when is_binary(key) do
+    Regex.match?(~r/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/, key) and
+      not Regex.match?(
+        ~r/token|secret|passw|credential|session|auth|api.?key|signature|^(code|key|sig|state|ticket|jwt)$/i,
+        key
+      )
+  end
+
+  defp valid_query_key?(_), do: false
+
+  def submission_path(path, keys) when is_binary(path) and byte_size(path) <= 4096 do
+    with {:ok, %URI{scheme: nil, host: nil, path: "/" <> _ = base, query: query}} <- URI.new(path),
+         false <- String.starts_with?(base, "//") or String.contains?(base, "\\") do
+      selected = (query || "") |> URI.query_decoder() |> Enum.filter(fn {k, _} -> k in keys end)
+      encoded = URI.encode_query(selected)
+      {:ok, if(encoded == "", do: base, else: base <> "?" <> encoded)}
+    else
+      _ -> {:error, :invalid_widget_submission}
+    end
+  end
+
+  def submission_path(_, _), do: {:error, :invalid_widget_submission}
+
   def origins(values) when is_list(values) do
     normalized = Enum.map(values, &origin/1) |> Enum.uniq() |> Enum.sort()
 

@@ -22,7 +22,7 @@ export default function useOptimisticAction<TTarget, TInput, TResult>(
   const pendingCount = useRef(0)
 
   const submit = useCallback(
-    async (input: TInput): Promise<TResult> => {
+    async (input: TInput, commandId?: string): Promise<TResult> => {
       if (!target || !accountScope)
         return Promise.reject(new Error('Operation target is unavailable'))
       pendingCount.current += 1
@@ -35,6 +35,7 @@ export default function useOptimisticAction<TTarget, TInput, TResult>(
           operation,
           target,
           input,
+          commandId,
           skipRollbackOn: options?.skipRollbackOn,
         })
       } catch (error) {

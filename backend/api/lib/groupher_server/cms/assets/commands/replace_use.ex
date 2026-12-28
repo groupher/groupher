@@ -259,9 +259,7 @@ defmodule GroupherServer.CMS.Assets.Commands.ReplaceUse do
         %{cover_asset_dark_id: target_asset.id}
 
       :attachment ->
-        refs =
-          Refs.working_copy_refs(work.id)
-          |> Enum.filter(&(&1.usage == :attachment))
+        refs = lock_working_copy_refs(work.id, :attachment)
 
         %{asset_refs: Enum.map(refs, &ref_input(&1, ref.id, target_asset.id))}
 
@@ -344,6 +342,7 @@ defmodule GroupherServer.CMS.Assets.Commands.ReplaceUse do
     import Ecto.Query
 
     ArticleAssetRef
+    |> join(:inner, [ref], a in assoc(ref, :asset), on: not a.requires_reader_access)
     |> where([ref], ref.working_copy_id == ^working_copy_id and ref.usage == ^usage)
     |> order_by([ref], asc: ref.position, asc: ref.inserted_at, asc: ref.id)
     |> lock("FOR UPDATE")
@@ -366,7 +365,8 @@ defmodule GroupherServer.CMS.Assets.Commands.ReplaceUse do
 
   defp active_asset(community_id, asset_id) when is_binary(asset_id) or is_integer(asset_id) do
     case Query.active_asset(community_id, asset_id) do
-      {:ok, %CommunityAsset{} = asset} -> {:ok, asset}
+      {:ok, %CommunityAsset{requires_reader_access: false} = asset} -> {:ok, asset}
+      {:ok, %CommunityAsset{}} -> {:error, :replacement_asset_not_active}
       {:error, _reason} -> {:error, :replacement_asset_not_active}
     end
   end

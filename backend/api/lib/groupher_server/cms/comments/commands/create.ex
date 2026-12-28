@@ -47,7 +47,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   @pipeline operation: :comment_create,
             confirmation: Confirmation,
             target: :command_target,
-            params: :body
+            params: :command_params
   receipt_pipeline run_create(
                      thread,
                      article,
@@ -57,23 +57,55 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
                      community,
                      info,
                      command_target,
-                     record_contribution?
+                     record_contribution?,
+                     submission,
+                     command_params
                    ) do
     gate(fn _target -> authorize_create(thread, article, user, community, info) end)
 
     change(fn context, operation_ref ->
-      create_new(thread, context, body, user, command_id, operation_ref, record_contribution?)
+      with {:ok, result} <-
+             create_new(
+               thread,
+               context,
+               body,
+               user,
+               command_id,
+               operation_ref,
+               record_contribution?
+             ),
+           {:ok, _} <-
+             CMS.Widgets.Submissions.record_comment(
+               submission,
+               community,
+               result.comment,
+               command_id,
+               user
+             ) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result -> created_confirmation(result, article) end)
-    present(fn confirmation -> created_result(confirmation, article, command_id, community) end)
+
+    present(fn confirmation ->
+      created_result(confirmation, article, command_id, community, user)
+    end)
   end
 
   @pipeline operation: :comment_reply,
             confirmation: Confirmation,
             target: :target_comment,
-            params: :body
-  receipt_pipeline run_reply(target_comment, body, user, command_id, community) do
+            params: :command_params
+  receipt_pipeline run_reply(
+                     target_comment,
+                     body,
+                     user,
+                     command_id,
+                     community,
+                     submission,
+                     command_params
+                   ) do
     gate(fn _target ->
       with {:ok, {canonical, article}} <-
              CMS.Gate.check_comment_in_transaction(
@@ -87,7 +119,18 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end)
 
     change(fn %{comment: canonical, article: article}, operation_ref ->
-      reply_new_from_canonical(canonical, article, body, user, command_id, operation_ref)
+      with {:ok, result} <-
+             reply_new_from_canonical(canonical, article, body, user, command_id, operation_ref),
+           {:ok, _} <-
+             CMS.Widgets.Submissions.record_comment(
+               submission,
+               community,
+               result.comment,
+               command_id,
+               user
+             ) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result ->
@@ -101,7 +144,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
        }}
     end)
 
-    present(fn confirmation -> reply_result(confirmation, target_comment, community) end)
+    present(fn confirmation -> reply_result(confirmation, target_comment, community, user) end)
   end
 
   @doc "Executes the top-level Comment `receipt_pipeline`."
@@ -181,6 +224,27 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     do_create(:post, post, body, user, nil, command_id, community, true)
   end
 
+  @doc "Posts a Widget comment with its source in the receipt transaction."
+  def widget_comment(
+        %Article{thread: :post, community: %Community{} = community} = article,
+        body,
+        %User{} = user,
+        command_id,
+        submission
+      )
+      when is_map(submission) do
+    do_create(:post, article, body, user, nil, command_id, community, true, submission)
+  end
+
+  defp submission_intent(body, nil), do: body
+
+  defp submission_intent(body, submission) do
+    %{
+      body: CMS.Widgets.Submissions.body_intent(body),
+      widget_submission: Map.delete(submission, :environment)
+    }
+  end
+
   defp projection_article_id(%{id: article_id}) when is_binary(article_id) do
     {:ok, article_id}
   end
@@ -199,7 +263,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          info,
          command_id,
          community,
-         record_contribution? \\ false
+         record_contribution? \\ false,
+         submission \\ nil
        ) do
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
@@ -213,7 +278,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         community,
         info,
         {:comment, article.id},
-        record_contribution?
+        record_contribution?,
+        submission,
+        submission_intent(body, submission)
       )
       |> normalize_comments_locked()
     end
@@ -362,25 +429,26 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          %Confirmation{data: %{"comment_id" => result_key}},
          %Article{id: article_id, thread: :post},
          command_id,
-         %Community{} = community
+         %Community{} = community,
+         user
        ) do
     with {comment_id, ""} when comment_id > 0 <- Integer.parse(result_key),
          {:ok, {comment, canonical_article}} <-
-           FrontDesk.post_comment_result(article_id, community, comment_id) do
+           FrontDesk.post_comment_result(article_id, community, comment_id, user) do
       {:ok, comment_result(comment, canonical_article, command_id, canonical_article.community)}
     else
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
     end
   end
 
-  defp created_result(receipt, article, command_id, community) do
-    replay_created(receipt, article, command_id, community)
+  defp created_result(receipt, article, command_id, community, user) do
+    replay_created(receipt, article, command_id, community, user)
   end
 
-  defp replay_created(receipt, article, command_id, request_community) do
+  defp replay_created(receipt, article, command_id, request_community, user) do
     with {:ok, comment} <- confirmed_comment(receipt),
          {:ok, %Community{} = community} <- replay_community(comment, request_community),
-         {:ok, canonical_article} <- replay_article(article, community) do
+         {:ok, canonical_article} <- replay_article(article, community, user) do
       {:ok, comment_result(comment, canonical_article, command_id, community)}
     else
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
@@ -417,17 +485,20 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     CMS.Comments.RequestCommunity.resolve(comment)
   end
 
-  defp replay_article(%Article{id: article_id, thread: thread}, %Community{} = community) do
+  defp replay_article(%Article{id: article_id, thread: thread}, %Community{} = community, user) do
     with {:ok, binding} <- FrontDesk.resolve_binding(article_id, community.id) do
-      FrontDesk.article(%{
-        community: community.slug,
-        thread: thread,
-        inner_id: binding.inner_id
-      })
+      FrontDesk.article(
+        %{
+          community: community.slug,
+          thread: thread,
+          inner_id: binding.inner_id
+        },
+        user
+      )
     end
   end
 
-  defp replay_article(article, _community), do: replay_article(article)
+  defp replay_article(article, _community, _user), do: replay_article(article)
 
   defp replay_article(%Article{id: article_id}) do
     FrontDesk.article(article_id, mode: :internal, preload: [author: :user])
@@ -468,30 +539,43 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         body,
         %User{} = user,
         command_id,
-        %Community{} = community
+        %Community{} = community,
+        submission \\ nil
       ) do
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
     else
-      run_reply(target_comment, body, user, command_id, community)
+      run_reply(
+        target_comment,
+        body,
+        user,
+        command_id,
+        community,
+        submission,
+        submission_intent(body, submission)
+      )
       |> normalize_comments_locked()
     end
   end
 
-  defp reply_result(%Confirmation{data: data}, target_comment, community) do
+  defp reply_result(%Confirmation{data: data}, target_comment, community, user) do
     with {:ok, binding} <- FrontDesk.resolve_binding(target_comment.article_id, community.id),
          {:ok, thread} <- FrontDesk.thread_of(target_comment),
          {:ok, article} <-
-           FrontDesk.article(%{
-             community: community.slug,
-             thread: thread,
-             inner_id: binding.inner_id
-           }) do
+           FrontDesk.article(
+             %{
+               community: community.slug,
+               thread: thread,
+               inner_id: binding.inner_id
+             },
+             user
+           ) do
       replay_created(
         %Confirmation{data: data},
         article,
         data["command_id"],
-        community
+        community,
+        user
       )
     end
   end

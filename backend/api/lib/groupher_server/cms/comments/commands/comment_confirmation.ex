@@ -9,7 +9,13 @@ defmodule GroupherServer.CMS.Comments.Commands.CommentConfirmation do
 
   use GroupherServer.CMS.Command.ConfirmationDefinition,
     operation: :comment_create,
-    operations: [:comment_create, :comment_reply, :comment_update, :comment_delete],
+    operations: [
+      :comment_create,
+      :comment_reply,
+      :comment_update,
+      :comment_delete,
+      :comment_restore
+    ],
     data_keys: ["article_id", "comment_id", "command_id"],
     field_types: %{
       "article_id" => :string,

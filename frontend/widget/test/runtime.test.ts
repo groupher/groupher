@@ -108,13 +108,13 @@ describe('mounted Widget', () => {
     expect(root.querySelectorAll('[role=tab]')).toHaveLength(3)
     const scroller = root.querySelector<HTMLElement>('[role=tabpanel]')!
     scroller.scrollTop = 35
-    root.querySelector<HTMLElement>('.resize')!.click()
-    await widget.updateComplete
-    expect(root.querySelector('dialog')?.classList.contains('wide')).toBe(true)
-    expect(scroller.scrollTop).toBe(35)
+    expect(root.querySelector('.resize')).toBeNull()
     root.querySelector<HTMLElement>('#tab-doc')!.click()
     await vi.waitFor(() => expect(root.textContent).toContain('Published doc'))
     expect(fetcher.mock.calls[1][1].body).toContain('WidgetDocTree')
+    root.querySelector<HTMLElement>('.resize')!.click()
+    await widget.updateComplete
+    expect(root.querySelector('dialog')?.classList.contains('wide')).toBe(true)
     root.querySelector<HTMLElement>('#tab-post')!.click()
     await widget.updateComplete
     expect(scroller.scrollTop).toBe(35)

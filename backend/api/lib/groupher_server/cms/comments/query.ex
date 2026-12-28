@@ -437,7 +437,7 @@ defmodule GroupherServer.CMS.Comments.Query do
       |> select([comment], comment.author_id)
       |> distinct(true)
 
-    from(author in User, where: author.id in subquery(authors))
+    from(author in GroupherServer.Accounts.registered(), where: author.id in subquery(authors))
   end
 
   defp comment_order(%{sort: :desc_inserted}) do

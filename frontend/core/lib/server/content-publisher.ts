@@ -252,6 +252,8 @@ const updateComment = async (
       bodyBag: graphqlBodyBag(bodyBag),
       commandId: command.commandId,
       comment: command.target.comment,
+      ...(command.payload.itemEdits && { itemEdits: command.payload.itemEdits }),
+      ...(command.payload.annotationNotes && { annotationNotes: command.payload.annotationNotes }),
       expectedVersion: command.expectedVersion,
     },
   })
@@ -335,6 +337,8 @@ const saveWorkingCopy = async (
     field: 'saveWorkingCopy',
     options,
     variables: {
+      ...(command.payload.itemEdits && { itemEdits: command.payload.itemEdits }),
+      ...(command.payload.annotationNotes && { annotationNotes: command.payload.annotationNotes }),
       articleId: command.target.articleId,
       bodyBag: graphqlBodyBag(bodyBag),
       commandId: command.commandId,
@@ -463,4 +467,154 @@ export const handleContentPublishRequest = async (
     })
     return failure(502, 'publisher_unavailable', 'Content Publisher is temporarily unavailable.')
   }
+}
+
+/** Admits an installation origin before rendering customer text and forwarding a signed write. */
+export const handleWidgetPostRequest = async (
+  request: Request,
+  options: Omit<THandlerOptions, 'backendToken'> = {},
+): Promise<Response> => {
+  const ids = new URL(request.url).searchParams.getAll('widgetId')
+  const origin = request.headers.get('origin')
+  if (
+    ids.length !== 1 ||
+    !/^w_[a-zA-Z0-9_-]{22}$/.test(ids[0]) ||
+    !origin ||
+    request.headers.has('cookie')
+  ) {
+    return failure(403, 'invalid_widget', 'Invalid installation or origin.')
+  }
+
+  const environment = options.environment ?? process.env
+  const fetcher = options.fetcher ?? fetch
+  const api = phoenixEndpoint(environment)
+  const admission = new URL('/api/graphql', api)
+  admission.searchParams.set('widgetId', ids[0])
+  const cors = await fetcher(admission, {
+    method: 'OPTIONS',
+    redirect: 'manual',
+    headers: {
+      origin,
+      'access-control-request-method': 'POST',
+      'access-control-request-headers': 'authorization,content-type',
+    },
+  })
+  if (cors.status !== 204 || cors.headers.get('access-control-allow-origin') !== origin) {
+    return failure(
+      cors.status === 429 ? 429 : 403,
+      'widget_unavailable',
+      'Installation unavailable.',
+    )
+  }
+  const headers = new Headers(RESPONSE_HEADERS)
+  headers.set('vary', 'Origin')
+  headers.set('access-control-allow-origin', origin)
+  headers.set('access-control-allow-methods', 'POST')
+  headers.set('access-control-allow-headers', 'Content-Type, Authorization')
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
+
+  const token = /^Bearer ([^\s,]+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
+  if (!token) return Response.json({ error: 'invalid_credential' }, { status: 401, headers })
+  const input = await readJson(request)
+  if (input instanceof Response) {
+    input.headers.set('access-control-allow-origin', origin)
+    input.headers.set('vary', 'Origin')
+    return input
+  }
+  const reply = !!input && typeof input === 'object' && 'postInnerId' in input
+  const positiveId = (id: unknown) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('body' in input) ||
+    typeof input.body !== 'string' ||
+    !input.body.trim() ||
+    !('path' in input) ||
+    typeof input.path !== 'string' ||
+    (reply
+      ? !positiveId(input.postInnerId) ||
+        ('commentInnerId' in input && !positiveId(input.commentInnerId)) ||
+        'category' in input ||
+        'visibility' in input
+      : !('category' in input) ||
+        !['idea', 'bug', 'qa', 'discussion', 'other', 'feature'].includes(String(input.category)) ||
+        ('visibility' in input && !['public', 'admins_only'].includes(String(input.visibility))) ||
+        'commentInnerId' in input) ||
+    !('commandId' in input) ||
+    typeof input.commandId !== 'string' ||
+    ('attachments' in input &&
+      (!Array.isArray(input.attachments) || input.attachments.length > 100)) ||
+    ('annotations' in input &&
+      (!Array.isArray(input.annotations) || input.annotations.length > 100)) ||
+    Object.keys(input).some(
+      (key) =>
+        ![
+          'body',
+          'commandId',
+          'path',
+          'environment',
+          'category',
+          'visibility',
+          'postInnerId',
+          'commentInnerId',
+          'annotations',
+          'attachments',
+        ].includes(key),
+    )
+  ) {
+    return Response.json({ error: 'invalid_submission' }, { status: 400, headers })
+  }
+  const bodyBag = await publishContent({
+    format: 'plate',
+    value: input.body.split(/\r\n?|\n/).map((text) => ({
+      type: 'p',
+      children: [{ text }],
+    })),
+  })
+  const auth =
+    options.serviceAuthClient ??
+    (serviceAuthClient ??= createServiceAuthClientFromEnv(environment, fetcher))
+  const action = reply
+    ? CONTENT_PUBLISH_ACTION.CREATE_COMMENT
+    : CONTENT_PUBLISH_ACTION.CREATE_AND_PUBLISH_ARTICLE
+  const historyScope = CONTENT_HISTORY_ORIGIN_SCOPE_BY_ACTION[action]
+  const service = await auth.getToken({
+    resource: CONTENT_PUBLISH_RESOURCE,
+    scopes: [CONTENT_SCOPE_BY_ACTION[action], ...(historyScope ? [historyScope] : [])],
+  })
+  const response = await fetcher(
+    new URL('/api/widgets/' + ids[0] + '/publisher/' + (reply ? 'comments' : 'posts'), api),
+    {
+      method: 'POST',
+      redirect: 'manual',
+      cache: 'no-store',
+      headers: {
+        origin,
+        authorization: 'Bearer ' + service,
+        'content-type': 'application/json',
+        'x-groupher-widget-submission': token,
+      },
+      body: JSON.stringify({
+        bodyBag,
+        path: input.path,
+        ...('environment' in input && { environment: input.environment }),
+        commandId: input.commandId,
+        ...(reply
+          ? {
+              postInnerId: input.postInnerId,
+              ...('commentInnerId' in input && { commentInnerId: input.commentInnerId }),
+            }
+          : 'category' in input && {
+              category: input.category,
+              ...('visibility' in input && { visibility: input.visibility }),
+            }),
+        attachments: 'attachments' in input ? input.attachments : [],
+        annotations: 'annotations' in input ? input.annotations : [],
+      }),
+    },
+  )
+  if (response.status >= 300 && response.status < 400)
+    return Response.json({ error: 'publisher_unavailable' }, { status: 502, headers })
+  headers.set('content-type', 'application/json')
+  return new Response(response.body, { status: response.status, headers })
 }

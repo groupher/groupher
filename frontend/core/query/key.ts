@@ -188,6 +188,8 @@ export const commentKeys = {
 export const viewerQueryKeys = {
   all: ['viewer'] as const,
   session: () => [...viewerQueryKeys.all, 'session'] as const,
+  pageAnnotations: (accountScope: string, community: string, innerId: string) =>
+    [...viewerQueryKeys.all, accountScope, 'page-annotations', community, innerId] as const,
   globalPassport: (accountScope: string) =>
     [...viewerQueryKeys.all, accountScope, 'global-passport'] as const,
   communityAdmin: (accountScope: string, communitySlug: string) =>

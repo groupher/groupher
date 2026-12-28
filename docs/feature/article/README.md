@@ -4,6 +4,8 @@
 
 Article 读取以资源身份、请求社区和版本为边界。编辑改动进入 WorkingCopy，发布后从公开版本读取。变更读取形状时检查普通详情、指定快照和社区读者的可见性。 [保存 WorkingCopy](../../../backend/api/lib/groupher_server/cms/articles/commands/save_working_copy.ex) · [保存、冻结与发布测试](../../../backend/api/test/groupher_server/cms/articles/working_copy_snapshot_test.exs) · [读取入口](../../../backend/api/lib/groupher_server/cms/front_desk/article.ex) · [读取测试](../../../backend/api/test/groupher_server/cms/front_desk_test.exs)
 
+Community 主帖作者可在「文章设置 → 编辑正文」保存正文和随帖标注、附件。具备发布权限的账号可在此点击「发布修改」。发布命令校验保存时的副本版本及编辑器读到的当前公开快照；协作期间任一版本发生变化，都需重新核对后发布。读者在发布成功后看到更新。[编辑器](../../../frontend/core/unit/ArticleSettingMenu/SubMenu/BodySetting.tsx) · [发布命令](../../../backend/api/lib/groupher_server/cms/articles/commands/publish_article.ex)
+
 - [FrontDesk Article 读取统一与版本接口](../../migrations/frontdesk-article-unification.md)：工作区已实施普通 Article 读取、指定 Snapshot/WorkingCopy 入口、GraphQL 与下游迁移；含接口合同和本地验收记录，未发布。
 
 - [Doc 共享评论与计数收口计划](../../migrations/comment-reaction-snapshot-counts.md)：本地实现及验收已完成，真实发布仍未执行；同一稳定 Doc 的评论、回复、参与者和统计不随正文 branch 分裂，正文准入仍按 Gate 验证。证据见 [实施记录](../../migrations/comment-reaction-snapshot-counts-implementation.md)。

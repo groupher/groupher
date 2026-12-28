@@ -84,12 +84,20 @@ type TBaseArticle = {
   innerId?: TID
   version?: number
   title?: string
+  widgetSite?: string | null
+  publicAuthor?: {
+    type: string
+    nickname?: string | null
+    avatar?: string | null
+    opaqueAuthorKey?: string | null
+  } | null
+  source?: string | null
   digest?: string | null
   body?: TDocument
   copyRight?: string
   isQuestion?: boolean
   isPinned?: boolean
-  author?: TAccount
+  author?: TAccount | null
   upvotesCount?: never
   community?: TCommunity
   communities?: readonly TCommunity[]
@@ -182,6 +190,7 @@ export type TPagedArticles = {
 }
 
 export type TComment = {
+  source?: string | null
   rootInnerId?: string | null
   innerId: string
   thread?: TThread
@@ -192,6 +201,7 @@ export type TComment = {
   bodyVersion?: number
   insertedAt?: string
   updatedAt?: string
+  publicAuthor?: TBaseArticle['publicAuthor']
   author?: TUser
   repliesRevision?: number
   hasReplyEntries?: boolean

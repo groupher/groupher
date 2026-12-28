@@ -62,7 +62,7 @@ export type RegionGeometry = {
 }
 
 export type Screenshot = {
-  status: 'pending' | 'ok' | 'partial' | 'failed'
+  status: 'pending' | 'ok' | 'partial' | 'failed' | 'removed'
   dataUrl?: string
   width?: number
   height?: number
@@ -77,6 +77,7 @@ export type AnnotationIdentity = {
   hostObjectKey?: string
   hostStateKey?: string
   origin: string
+  pathname?: string
   pageKey: string
   businessObjectKey?: string
   stateKey?: string
@@ -95,9 +96,14 @@ export type AnnotationText = {
   rects: ViewportRect[]
 }
 
+export type AnchorBoundary = { selector: string; boundary: 'frame' | 'shadow'; pathname?: string }
+
 export type Annotation = {
   id: string
+  visibility?: 'inherit' | 'admins_only'
   schemaVersion: 1
+  speechUrl?: string
+  imageRef?: string
   draftId: string
   author: AnnotationAuthor
   kind: AnnotationKind
@@ -106,6 +112,7 @@ export type Annotation = {
   identity: AnnotationIdentity
   target: {
     name: string
+    boundaries?: AnchorBoundary[]
     text?: string
     selector: string
     relativeSelector?: string
@@ -130,6 +137,7 @@ export type DraftTarget =
   | { kind: 'comment'; key: `comment:${string}`; label: string }
 
 export type DraftAttachment = {
+  visibility?: 'inherit' | 'admins_only'
   id: string
   name: string
   type: string
@@ -141,6 +149,25 @@ export type Draft = {
   version: 1
   key: string
   target: DraftTarget
+  category: string
+  visibility?: 'public' | 'admins_only'
+  pendingPost?: {
+    commandId: string
+    partitionKey: string
+    marks?: Array<{ item: Annotation; imageUploadRef?: string; thumbnailUploadRef?: string }>
+    environment?: {
+      browser: string
+      os: string
+      width: number
+      height: number
+      appVersion?: string
+    }
+    files?: Array<DraftAttachment & { uploadRef?: string }>
+    path: string
+    category: string
+    visibility?: 'public' | 'admins_only'
+    body: string
+  }
   title: string
   body: string
   annotations: Annotation[]

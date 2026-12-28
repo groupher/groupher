@@ -484,6 +484,10 @@ defmodule GroupherServer.CMS.Articles.Publication do
     CMS.Articles.Effects.updated(binding, community, snapshot, operation_ref)
   end
 
+  defp maybe_enqueue_first_publish_notification(%{visibility: :admins_only}, _, _, _, _, _) do
+    {:ok, :unchanged}
+  end
+
   defp maybe_enqueue_first_publish_notification(
          article,
          community,
@@ -511,6 +515,8 @@ defmodule GroupherServer.CMS.Articles.Publication do
        ) do
     {:ok, :unchanged}
   end
+
+  defp capture_mentions(%{visibility: :admins_only}, _, _, _, _), do: {:ok, :unchanged}
 
   defp capture_mentions(article, community, snapshot, public, operation_ref) do
     with {:ok, ast} <- PlateJSON.decode(CMS.Articles.Body.document(snapshot).json),

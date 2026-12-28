@@ -6,7 +6,7 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
       Customer origin -> installation policy -> anonymous schema context
   """
   import Plug.Conn
-  alias GroupherServer.CMS
+  alias GroupherServer.{Accounts, CMS}
   alias GroupherServerWeb.{Schema, Widget.Operations}
 
   @identity_headers ~w(authorization cookie x-groupher-user-authorization x-groupher-test-service-auth x-groupher-expected-account)
@@ -24,7 +24,183 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
     end
   end
 
+  def call(%{method: "POST", path_info: ["api", "widgets", id, "session", "account"]} = conn, _) do
+    conn = conn |> prepare() |> fetch_cookies()
+
+    with true <- CMS.valid_widget_public_id?(id),
+         ["same-origin"] <- get_req_header(conn, "sec-fetch-site"),
+         ["1"] <- get_req_header(conn, "x-groupher-csrf"),
+         [] <- get_req_header(conn, "authorization"),
+         ["application/json"] <- get_req_header(conn, "content-type"),
+         {:ok, origin} <- request_origin(conn),
+         {:ok, :pass} <- CMS.consume_widget_quota(:ip, client_ip(conn)),
+         {:ok, installation} <- CMS.resolve_widget_installation(id, origin),
+         {:ok, body, conn} <- read_body(conn, length: 256),
+         {:ok, %{"issue" => issue?}} when is_boolean(issue?) <- Jason.decode(body) do
+      case conn.cookies["groupher-auth.token"] do
+        nil ->
+          send_resp(conn, 204, "") |> halt()
+
+        cookie ->
+          case CMS.widget_posting_account(installation, origin, cookie, issue?) do
+            {:ok, receipt} ->
+              json(
+                conn,
+                200,
+                Map.merge(receipt, %{
+                  bodyLength: body_length_limits(),
+                  captureEnvironment: installation.capture_environment,
+                  urlQueryAllowlist: installation.url_query_allowlist
+                })
+              )
+
+            _ ->
+              reject(conn, 401, "INVALID_ACCOUNT_SESSION")
+          end
+      end
+    else
+      {:error, :rate_limited} -> limited(conn)
+      _ -> reject(conn, 403, "WIDGET_ACCOUNT_UNAVAILABLE")
+    end
+  end
+
+  def call(%{path_info: ["api", "widgets", id, "session", action]} = conn, _opts)
+      when action in ["issue", "rotate", "revoke"] do
+    conn |> prepare() |> assign(:credential_action, action) |> authorize(id)
+  end
+
+  def call(%{path_info: ["api", "widgets", id, "locator", "account"]} = conn, _) do
+    conn = conn |> prepare() |> assign(:annotation_locator, :account)
+
+    if same_origin_locator?(conn) do
+      authorize(conn, id)
+    else
+      reject(conn, 403, "WIDGET_ACCOUNT_UNAVAILABLE")
+    end
+  end
+
+  def call(%{path_info: ["api", "widgets", id, "locator"]} = conn, _) do
+    conn |> prepare() |> assign(:annotation_locator, true) |> authorize(id)
+  end
+
+  def call(%{path_info: ["api", "widgets", id, "uploads"]} = conn, _) do
+    conn |> prepare() |> assign(:upload_intent, true) |> authorize(id)
+  end
+
+  def call(%{method: "POST", path_info: ["api", "widgets", id, "publisher", resource]} = conn, _)
+      when resource in ["posts", "comments"] do
+    conn = prepare(conn)
+    scope = if resource == "comments", do: "content:comment:write", else: "content:article:write"
+
+    with ["Bearer " <> token] <- get_req_header(conn, "authorization"),
+         {:ok, %{audience: "phoenix:content-publisher-api", scopes: scopes}} <-
+           GroupherServerWeb.ServiceAuth.Verifier.verify(token),
+         true <-
+           MapSet.subset?(
+             MapSet.new(
+               if(resource == "comments", do: [scope], else: [scope, "content:history:browser"])
+             ),
+             scopes
+           ),
+         [] <- get_req_header(conn, "cookie"),
+         [] <- get_req_header(conn, "x-groupher-user-authorization"),
+         [posting_token] <- get_req_header(conn, "x-groupher-widget-submission"),
+         [origin] <- get_req_header(conn, "origin") do
+      publish(conn, id, origin, posting_token, resource)
+    else
+      _ -> reject(conn, 403, "WIDGET_PUBLISHER_REQUIRED")
+    end
+  end
+
   def call(conn, _opts), do: conn
+
+  defp resolve_locator(conn, installation, origin) do
+    with {:ok, body, conn} <- read_body(conn, length: 4096),
+         {:ok, params} <- Jason.decode(body),
+         {:ok, reader} <- locator_reader(conn) do
+      locate_target(conn, installation, origin, reader, params)
+    else
+      _ -> reject(conn, 404, "WIDGET_ANNOTATION_UNAVAILABLE")
+    end
+  end
+
+  defp locate_target(conn, installation, origin, reader, %{"postInnerId" => id})
+       when is_integer(id) and id > 0 do
+    path = %{community: installation.community.slug, inner_id: id, thread: :post}
+
+    with {:ok, article} <- CMS.front_desk_article(path, reader),
+         {:ok, discussion} <-
+           CMS.widget_locator_items(
+             {article.id, installation.community_id, nil},
+             reader,
+             installation.public_id,
+             origin,
+             path.community
+           ) do
+      json(conn, 200, discussion)
+    else
+      _ -> reject(conn, 404, "WIDGET_ANNOTATION_UNAVAILABLE")
+    end
+  end
+
+  defp locate_target(conn, installation, origin, reader, %{"ref" => ref} = params)
+       when is_binary(ref) do
+    with {:ok, entry} <-
+           CMS.resolve_widget_locator(ref, installation.public_id, origin, reader) do
+      {reference, metadata} = Map.pop!(entry, :image_reference)
+
+      case params["image"] do
+        nil ->
+          case CMS.widget_locator_items(
+                 reference,
+                 reader,
+                 installation.public_id,
+                 origin,
+                 installation.community.slug
+               ) do
+            {:ok, discussion} -> json(conn, 200, Map.merge(metadata, discussion))
+            _ -> reject(conn, 404, "WIDGET_ANNOTATION_UNAVAILABLE")
+          end
+
+        true ->
+          {root, community, row} = reference
+
+          GroupherServerWeb.Controller.SubmissionAsset.locator_image(
+            conn,
+            root,
+            community,
+            reader,
+            row
+          )
+
+        _ ->
+          reject(conn, 400, "WIDGET_INVALID_LOCATOR")
+      end
+    else
+      _ -> reject(conn, 404, "WIDGET_ANNOTATION_UNAVAILABLE")
+    end
+  end
+
+  defp locate_target(conn, _, _, _, _), do: reject(conn, 400, "WIDGET_INVALID_LOCATOR")
+
+  defp same_origin_locator?(conn) do
+    conn.assigns[:annotation_locator] == :account and conn.method == "POST" and
+      get_req_header(conn, "sec-fetch-site") == ["same-origin"] and
+      get_req_header(conn, "x-groupher-csrf") == ["1"]
+  end
+
+  defp locator_reader(conn) do
+    case fetch_cookies(conn).cookies["groupher-auth.token"] do
+      nil ->
+        {:ok, nil}
+
+      cookie ->
+        with true <- same_origin_locator?(conn),
+             {:ok, %{user: user}} <- CMS.widget_browser_reader(cookie) do
+          {:ok, user}
+        end
+    end
+  end
 
   defp prepare(conn) do
     conn
@@ -39,12 +215,40 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
          {:ok, installation} <- CMS.resolve_widget_installation(id, origin) do
       conn = put_resp_header(conn, "access-control-allow-origin", origin)
 
+      forbidden =
+        cond do
+          conn.assigns[:upload_intent] -> @identity_headers -- ["authorization"]
+          same_origin_locator?(conn) -> @identity_headers -- ["cookie"]
+          true -> @identity_headers
+        end
+
       cond do
-        Enum.any?(@identity_headers, &(get_req_header(conn, &1) != [])) ->
+        Enum.any?(forbidden, &(get_req_header(conn, &1) != [])) ->
           reject(conn, 400, "WIDGET_MIXED_CREDENTIALS")
 
         conn.method == "OPTIONS" ->
           preflight(conn)
+
+        conn.assigns[:annotation_locator] ->
+          if conn.method == "POST" do
+            resolve_locator(conn, installation, origin)
+          else
+            reject(conn, 405, "WIDGET_METHOD_NOT_ALLOWED")
+          end
+
+        conn.assigns[:upload_intent] ->
+          if conn.method == "POST" do
+            upload_intent(conn, installation, origin)
+          else
+            reject(conn, 405, "WIDGET_METHOD_NOT_ALLOWED")
+          end
+
+        action = conn.assigns[:credential_action] ->
+          if conn.method == "POST" do
+            credential(conn, installation, action)
+          else
+            reject(conn, 405, "WIDGET_METHOD_NOT_ALLOWED")
+          end
 
         conn.method == "GET" ->
           appearance(conn, installation)
@@ -131,6 +335,174 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
     else
       reject(conn, 403, "WIDGET_PREFLIGHT_DENIED")
     end
+  end
+
+  defp publish(conn, id, origin, token, resource) do
+    fields =
+      if resource == "posts", do: ~w(category visibility), else: ~w(postInnerId commentInnerId)
+
+    with [type] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _} <- Plug.Conn.Utils.media_type(type),
+         {:ok, :pass} <- CMS.consume_widget_quota(:installation, id),
+         {:ok, bytes, conn} <- read_body(conn, length: 6 * 1024 * 1024),
+         {:ok, %{"commandId" => command, "path" => _, "bodyBag" => _} = params} <-
+           Jason.decode(bytes),
+         true <-
+           Map.drop(
+             params,
+             fields ++ ~w(commandId path bodyBag annotations attachments environment)
+           ) == %{},
+         true <-
+           is_list(Map.get(params, "attachments", [])) and
+             is_list(Map.get(params, "annotations", [])),
+         {:ok, command_id} <- Ecto.UUID.cast(command),
+         {:ok, :pass} <- validate_body_length(params["bodyBag"]),
+         {:ok, result} <-
+           publish_resource(resource, id, origin, token, %{params | "commandId" => command_id}) do
+      json(conn, 200, Map.put(result, :commandId, command_id))
+    else
+      {:error, :rate_limited} ->
+        limited(conn)
+
+      {:error, :quota_unavailable} ->
+        reject(conn, 503, "WIDGET_UNAVAILABLE")
+
+      {:error, :invalid_credential} ->
+        reject(conn, 401, "INVALID_CREDENTIAL")
+
+      {:error, :widget_unavailable} ->
+        reject(conn, 403, "WIDGET_UNAVAILABLE")
+
+      {:error, :body_length} ->
+        json(conn, 422, %{error: "invalid_body_length", bodyLength: body_length_limits()})
+
+      {:more, _, conn} ->
+        reject(conn, 413, "WIDGET_REQUEST_TOO_LARGE")
+
+      _ ->
+        reject(conn, 400, "WIDGET_PUBLICATION_REJECTED")
+    end
+  end
+
+  defp body_length_limits do
+    CMS.widget_body_limits()
+  end
+
+  defp validate_body_length(%{"plainText" => text}) when is_binary(text) do
+    %{min: min, max: max} = body_length_limits()
+
+    if String.length(String.trim(text)) in min..max do
+      {:ok, :pass}
+    else
+      {:error, :body_length}
+    end
+  end
+
+  defp validate_body_length(_), do: {:error, :body_length}
+
+  defp publish_resource("posts", id, origin, token, %{"category" => category} = params) do
+    with {:ok, %{article: article}} <-
+           CMS.publish_widget_post(
+             id,
+             origin,
+             token,
+             params["path"],
+             category,
+             params["bodyBag"],
+             params["commandId"],
+             Map.get(params, "annotations", []),
+             Map.get(params, "attachments", []),
+             params["environment"],
+             Map.get(params, "visibility", "public")
+           ) do
+      {:ok, %{articleId: article.id}}
+    end
+  end
+
+  defp publish_resource("comments", id, origin, token, %{"postInnerId" => _} = params) do
+    with {:ok, %{comment: comment}} <-
+           CMS.publish_widget_reply(id, origin, token, params) do
+      {:ok, %{articleId: comment.article_id, commentInnerId: comment.inner_id}}
+    end
+  end
+
+  defp publish_resource(_, _, _, _, _), do: {:error, :invalid_widget_submission}
+
+  defp upload_intent(conn, installation, origin) do
+    with ["Bearer " <> token] <- get_req_header(conn, "authorization"),
+         {:ok, :pass} <- CMS.consume_widget_quota(:installation, installation.public_id),
+         [type] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _} <- Plug.Conn.Utils.media_type(type),
+         {:ok, bytes, conn} <- read_body(conn, length: 4096),
+         {:ok,
+          %{
+            "commandId" => command,
+            "filename" => filename,
+            "mimeType" => mime,
+            "size" => size,
+            "checksum" => checksum
+          }}
+         when is_integer(size) and size in 1..10_485_760 and is_binary(checksum) <-
+           Jason.decode(bytes),
+         {:ok, intent} <-
+           CMS.create_widget_upload_intent(
+             installation.public_id,
+             origin,
+             token,
+             command,
+             %{filename: filename, mime_type: mime, size_bytes: size, checksum_sha256: checksum}
+           ) do
+      json(conn, 200, %{
+        uploadRef: intent.upload_ref,
+        capability: intent.capability,
+        endpoint: CMS.asset_capability_public_endpoint()
+      })
+    else
+      {:error, :rate_limited} -> limited(conn)
+      {:error, :quota_unavailable} -> reject(conn, 503, "WIDGET_UNAVAILABLE")
+      {:error, :invalid_credential} -> reject(conn, 401, "INVALID_CREDENTIAL")
+      _ -> reject(conn, 400, "WIDGET_INVALID_UPLOAD")
+    end
+  end
+
+  defp credential(conn, installation, action) do
+    with {:ok, :pass} <- CMS.consume_widget_quota(:installation, installation.public_id),
+         [type] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _} <- Plug.Conn.Utils.media_type(type),
+         {:ok, body, conn} <- read_body(conn, length: 2048),
+         {:ok, params} when is_map(params) <- Jason.decode(body),
+         {:ok, receipt} <- credential_action(action, installation, params) do
+      response =
+        if action in ["issue", "rotate"] do
+          Map.merge(receipt, %{
+            bodyLength: body_length_limits(),
+            captureEnvironment: installation.capture_environment,
+            urlQueryAllowlist: installation.url_query_allowlist
+          })
+        else
+          receipt
+        end
+
+      json(conn, 200, response)
+    else
+      {:error, :rate_limited} -> limited(conn)
+      {:error, :quota_unavailable} -> reject(conn, 503, "WIDGET_UNAVAILABLE")
+      {:error, :credential_conflict} -> reject(conn, 409, "CREDENTIAL_CONFLICT")
+      {:more, _, conn} -> reject(conn, 413, "WIDGET_REQUEST_TOO_LARGE")
+      _ -> reject(conn, 400, "INVALID_CREDENTIAL")
+    end
+  end
+
+  defp credential_action("issue", widget, params) do
+    Accounts.issue_anonymous_session(widget, params)
+  end
+
+  defp credential_action("rotate", widget, params) do
+    Accounts.rotate_anonymous_session(widget, params)
+  end
+
+  defp credential_action("revoke", widget, params) do
+    Accounts.revoke_anonymous_session(widget, params)
   end
 
   defp execute(conn, installation) do

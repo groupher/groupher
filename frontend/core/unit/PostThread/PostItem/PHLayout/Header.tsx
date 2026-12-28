@@ -7,6 +7,7 @@ import CommunityPreviewLink from '~/ui/CommunityPreviewLink'
 import TagsList from '~/unit/TagsList'
 
 import ArticleReadLabel from '../../ArticleReadLabel'
+import WidgetSourceLabel from '../../WidgetSourceLabel'
 import useSalon from '../salon/ph_layout/header'
 
 type TProps = {
@@ -30,6 +31,13 @@ const Header: FC<TProps> = ({ article, viewerState }) => {
         >
           {title}
         </CommunityPreviewLink>
+        {article.source === 'widget' && (
+          <WidgetSourceLabel
+            site={article.widgetSite}
+            community={slug}
+            innerId={String(article.innerId ?? '')}
+          />
+        )}
         {/*  @ts-ignore */}
         <TagsList items={communityTags ?? []} left={12} />
       </div>

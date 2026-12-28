@@ -5,6 +5,8 @@
 本目录记录跨应用或跨领域的工程规则、架构决策和技术迁移。能够明确归属于某个业务领域
 或独立应用的文档，应放入对应目录。
 
+- [匿名用户与投稿凭据](guest-identity.md)（planned）记录请求主体、用户隔离、首签与续期协议。
+
 - [`command-operation-identity.md`](./command-operation-identity.md)：Command/Pipeline 统一操作身份的设计与部分实施记录，验收边界见正文 §9。涵盖后台操作 UUID owner、change/2、事件入口统一生成 dedupe_key、Outbox 去重与事务验收；不保留历史兼容协议。
 
 - 工程规则统一收录在 [`docs/rules/`](../rules/)，入口见 [`be.md`](../rules/be.md) 与 [`fe.md`](../rules/fe.md)。

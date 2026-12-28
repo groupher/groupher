@@ -37,6 +37,11 @@ export default function WidgetInstallation({ community, accountScope, loaderUrl 
           saveWidgetInstallation,
           {
             community,
+            captureEnvironment: form.has('captureEnvironment'),
+            urlQueryAllowlist: String(form.get('queryKeys') ?? '')
+              .split(/\s+/)
+              .filter(Boolean),
+            siteName: String(form.get('siteName') ?? ''),
             enabled: form.has('enabled'),
             theme: String(form.get('theme') ?? 'system'),
             wallpaper: String(form.get('wallpaper') ?? 'amber-mauve'),
@@ -80,6 +85,9 @@ export default function WidgetInstallation({ community, accountScope, loaderUrl 
         <form
           className={s.form}
           key={JSON.stringify([
+            installation?.captureEnvironment,
+            installation?.urlQueryAllowlist,
+            installation?.siteName,
             installation?.enabled,
             installation?.allowedOrigins,
             installation?.appearance,
@@ -91,6 +99,16 @@ export default function WidgetInstallation({ community, accountScope, loaderUrl 
             save.mutate(new FormData(event.currentTarget))
           }}
         >
+          <label className={s.field}>
+            {t('dsb.widget.install.site_name')}
+            <input
+              name='siteName'
+              className={s.input}
+              maxLength={80}
+              disabled={busy}
+              defaultValue={installation?.siteName ?? ''}
+            />
+          </label>
           <label className={s.field}>
             {t('dsb.widget.install.origins')}
             <textarea
@@ -104,6 +122,25 @@ export default function WidgetInstallation({ community, accountScope, loaderUrl 
             />
           </label>
           <p className={s.hint}>{t('dsb.widget.install.origins_hint')}</p>
+          <label className={s.field}>
+            {t('dsb.widget.install.query_keys')}
+            <textarea
+              name='queryKeys'
+              className={s.input}
+              rows={2}
+              disabled={busy}
+              defaultValue={installation?.urlQueryAllowlist.join('\n') ?? ''}
+            />
+          </label>
+          <label className={s.check}>
+            <input
+              name='captureEnvironment'
+              type='checkbox'
+              disabled={busy}
+              defaultChecked={installation?.captureEnvironment ?? false}
+            />
+            {t('dsb.widget.install.capture_environment')}
+          </label>
           <label className={s.check}>
             <input
               name='enabled'

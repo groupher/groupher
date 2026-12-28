@@ -6,13 +6,13 @@
 
 :host {
   all: initial;
-  color-scheme: inherit;
-  --surface: var(--groupher-widget-surface, light-dark(#fff, #191c22));
-  --ink: var(--groupher-widget-ink, light-dark(#1e2533, #eeeeef));
-  --muted: var(--groupher-widget-muted, light-dark(#606b7b, #afb6c2));
-  --line: var(--groupher-widget-line, light-dark(#e5e9ee, #343942));
-  --soft: var(--groupher-widget-hover, light-dark(#f1f4f7, #252a32));
-  --accent: var(--groupher-widget-accent, #5073c6);
+  color-scheme: light;
+  --surface: #f8f7f5;
+  --ink: #303033;
+  --muted: #85858b;
+  --line: #e7e5e2;
+  --soft: #efeeec;
+  --accent: #7a80ed;
   font:
     15px/1.45 system-ui,
     -apple-system,
@@ -87,11 +87,11 @@ dialog::backdrop {
 
 header {
   background:
-    linear-gradient(0deg, #18203b 0%, #18203b38 100%),
+    linear-gradient(0deg, #f8f7f5 0%, transparent 65%),
     var(--groupher-widget-wallpaper, var(--widget-wallpaper)) center / cover;
-  background-color: #18203b;
-  color: white;
-  padding: 14px 16px 20px;
+  color: #fff;
+  min-height: 185px;
+  padding: 14px 16px 48px;
 }
 .header-tools {
   display: flex;
@@ -260,112 +260,80 @@ nav button[aria-selected='true'] {
   }
 }
 
-/* 浅色反馈首屏：壁纸限制在顶部，来信区使用整组渐隐。 */
-:host {
-  color-scheme: light;
-  --surface: #f8f7f5;
-  --ink: #303033;
-  --muted: #85858b;
-  --line: #e7e5e2;
-  --soft: #efeeec;
-  --accent: #7a80ed;
-}
-header {
-  background:
-    linear-gradient(0deg, #f8f7f5 0%, transparent 65%),
-    var(--groupher-widget-wallpaper, var(--widget-wallpaper)) center / cover;
-  color: #fff;
-  min-height: 185px;
-  padding-bottom: 48px;
-}
 section:has(.composer) {
-  display: flex;
-  flex-direction: column;
-  padding: 0 20px 20px;
-  min-height: 0;
+  @apply flex min-h-0 flex-col px-5 pb-5;
 }
 .composer {
-  flex: none;
-  overflow: hidden;
-  min-width: 0;
-  margin-top: 8px;
-  border: 1px solid #deddd9;
-  border-radius: 13px;
-  background: #fff;
-  box-shadow: 0 2px 4px #24242405;
+  @apply mt-2 min-w-0 flex-none overflow-hidden rounded-xl border border-solid border-neutral-200 bg-neutral-100 p-2;
 }
-.composer:has(> .draft-items) {
-  background: #f5f5f4;
+.composer-options {
+  @apply grid items-center gap-1 px-1 pt-0.5 pb-1.5 text-xs;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
-.composer:has(> .draft-items) > .composer-input {
-  @apply rounded-b-2xl;
-  box-shadow: 0 1px 2px #0000000d;
+.category-tabs {
+  @apply m-0 flex min-w-0 flex-wrap gap-x-1.5 gap-y-px max-sm:gap-x-1 border-0 p-0;
+}
+.category-tab, .category-more {
+  @apply relative flex cursor-pointer items-center gap-1 rounded-lg border border-solid border-transparent p-1 max-sm:px-0.5 whitespace-nowrap text-zinc-500;
+}
+.category-tab input, .category-more select {
+  @apply absolute inset-0 m-0 size-full cursor-pointer opacity-0;
+}
+.category-tab svg, .category-more svg {
+  @apply size-3.5 fill-current stroke-none;
+}
+.category-tab:hover, .category-more:hover, .composer-options > select:hover {
+  @apply bg-neutral-200;
+}
+.category-tab:has(:checked), .category-more[data-active='true'] {
+  @apply border-neutral-200 bg-white text-zinc-800;
+}
+.category-tab:has(:focus-visible), .category-more:has(:focus-visible) {
+  @apply outline-2 outline-indigo-400;
+}
+.composer-options > select {
+  @apply max-w-full cursor-pointer self-center field-sizing-content rounded-md border-0 bg-transparent px-0 py-1 text-zinc-500;
+  font: inherit;
 }
 .composer-input {
-  padding: 16px 16px 8px;
-  background: #fff;
+  @apply rounded-lg bg-white px-3 pt-3.5 pb-2 border border-solid border-black/5;
 }
 .composer > .draft-items {
-  padding: 8px;
+  @apply p-2;
 }
 .composer > .draft-items .draft-item {
-  background: white;
+  @apply bg-white;
 }
 .composer textarea {
-  display: block;
-  width: 100%;
-  height: 58px;
-  resize: none;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
   font: inherit;
-  font-size: 14px;
-  padding: 0;
+  @apply block h-14 w-full resize-none border-0 bg-transparent p-0 text-sm text-zinc-800;
 }
 .composer textarea::placeholder {
-  color: #99999e;
+  @apply text-zinc-400;
 }
 .storage-note {
-  margin: 8px 0 0;
-  color: #b45309;
-  font-size: 12px;
-  line-height: 1.45;
+  @apply mt-2 mb-0 text-xs text-amber-700;
 }
-
 .composer-toolbar {
-  flex-wrap: wrap;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 12px;
+  @apply mt-3 flex flex-wrap items-center gap-3;
 }
 .composer-toolbar button {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  color: #85858b;
+  @apply grid size-5 place-items-center p-0 text-zinc-500;
 }
-.composer-toolbar select {
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: #64646b;
-  font: inherit;
-  font-size: 13px;
+.composer-toolbar button:hover {
+  @apply text-zinc-800;
 }
-.composer-toolbar .send {
-  margin-left: auto;
-  @apply grid size-6 place-items-center p-0;
-  border-radius: 50%;
-  background: var(--accent);
-  color: white;
+.composer-toolbar button.send {
+  @apply ml-auto size-6 rounded-full bg-indigo-400 text-white;
+}
+.composer-toolbar svg {
+  @apply size-4;
 }
 .composer-toolbar .send svg {
   @apply size-3.5;
 }
 .composer-toolbar button:disabled {
-  cursor: not-allowed;
+  @apply cursor-not-allowed;
 }
 .letters {
   display: flex;
@@ -515,13 +483,7 @@ nav button[aria-selected='true'] svg {
   opacity: 1;
 }
 .composer-error {
-  margin: 7px 0 0;
-  color: #bd3a30;
-  font-size: 12px;
-}
-.composer-toolbar {
-  gap: 11px;
-  flex-wrap: wrap;
+  @apply mt-2 mb-0 text-xs text-red-700;
 }
 
 .preview-card {
@@ -555,7 +517,8 @@ nav button[aria-selected='true'] svg {
   justify-content: flex-end;
   margin-top: 12px;
 }
-.preview-back {
+.preview-back,
+.publish-post {
   padding: 6px 11px;
   border: 1px solid #deddd9;
   border-radius: 8px;
@@ -622,4 +585,19 @@ nav button[aria-selected='true'] svg {
 }
 .shot-close:hover {
   background: #f4f4f4;
+}
+
+.draft-shot .mask-active {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.item-visibility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.item-visibility span {
+  overflow-wrap: anywhere;
 }

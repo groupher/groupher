@@ -195,12 +195,22 @@ defmodule GroupherServer.CMS.Comments do
         expected_version,
         %User{} = user,
         command_id,
-        community_slug
+        community_slug,
+        annotation_notes \\ [],
+        item_edits \\ []
       )
       when is_binary(community_slug) do
     with {:ok, %Community{} = community} <- FrontDesk.community(community_slug) do
       comment
-      |> Update.execute(body_bag, expected_version, user, command_id, community)
+      |> Update.execute(
+        body_bag,
+        expected_version,
+        user,
+        command_id,
+        community,
+        annotation_notes,
+        item_edits
+      )
       |> CommandResult.build()
     end
   end
@@ -227,6 +237,13 @@ defmodule GroupherServer.CMS.Comments do
       comment
       |> Delete.execute(user, command_id, community)
       |> CommandResult.build()
+    end
+  end
+
+  @doc "执行评论恢复命令，返回包含重放状态的命令结果。"
+  def restore_comment_result(%Comment{} = comment, %User{} = user, command_id, slug) do
+    with {:ok, %Community{} = community} <- FrontDesk.community(slug) do
+      comment |> Delete.restore(user, command_id, community) |> CommandResult.build()
     end
   end
 

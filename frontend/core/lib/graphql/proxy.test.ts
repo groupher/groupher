@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { proxyGraphQLRequest } from './proxy'
+import { proxyGraphQLRequest, proxySubmissionAsset } from './proxy'
 
 describe('proxyGraphQLRequest', () => {
   beforeEach(() => {
@@ -157,5 +157,54 @@ describe('proxyGraphQLRequest', () => {
     expect(cookies).toHaveLength(2)
     expect(cookies[0]).toContain('groupher-viewer=visitor-2')
     expect(cookies[1]).toContain('groupher-auth.token=token-2')
+  })
+})
+
+describe('proxySubmissionAsset', () => {
+  const path = '/api/submission-attachments/2/af4ea3ef-75c9-4236-a03e-5ddc5ca1ac75/comment/4'
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('streams protected bytes and preserves the download disposition without caching', async () => {
+    vi.stubEnv('GRAPHQL_ENDPOINT', 'https://api.groupher.test/graphql')
+    const fetcher = vi.fn(
+      async (_url: URL | RequestInfo, _init?: RequestInit) =>
+        new Response(new Uint8Array([0, 255]), {
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-disposition': 'attachment',
+            'cache-control': 'public',
+            'set-cookie': 'unrelated=1',
+          },
+        }),
+    )
+    const request = new Request('https://community.test' + path + '?ignored=true', {
+      headers: { cookie: 'theme=dark; groupher-auth.token=account' },
+    })
+    const response = await proxySubmissionAsset(request, fetcher)
+    const [url, init] = fetcher.mock.calls[0]!
+    expect(String(url)).toBe('https://api.groupher.test' + path)
+    expect(new Headers(init?.headers).get('cookie')).toBe('groupher-auth.token=account')
+    expect(init?.redirect).toBe('manual')
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(response.headers.get('content-disposition')).toBe('attachment')
+    expect(response.headers.has('set-cookie')).toBe(false)
+    expect(Array.from(new Uint8Array(await response.arrayBuffer()))).toEqual([0, 255])
+  })
+
+  it('rejects unrelated paths and withholds upstream redirect locations', async () => {
+    vi.stubEnv('GRAPHQL_ENDPOINT', 'https://api.groupher.test/graphql')
+    const fetcher = vi.fn(async () => Response.redirect('https://private.test/'))
+    const invalid = await proxySubmissionAsset(
+      new Request('https://community.test/graphql'),
+      fetcher,
+    )
+    expect(invalid.status).toBe(404)
+    expect(fetcher).not.toHaveBeenCalled()
+    const response = await proxySubmissionAsset(
+      new Request('https://community.test' + path),
+      fetcher,
+    )
+    expect(response.status).toBe(404)
+    expect(response.headers.has('location')).toBe(false)
   })
 })

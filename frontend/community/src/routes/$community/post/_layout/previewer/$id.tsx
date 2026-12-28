@@ -1,3 +1,4 @@
+import AccountPostDrawer from '@community/components/AccountPostDrawer'
 import { prefetchComments } from '@community/query/commentSurface'
 import { communityQueries } from '@community/query/queries'
 import { communityPublicPath } from '@community/server/public-path'
@@ -37,6 +38,7 @@ export const Route = createFileRoute('/$community/post/_layout/previewer/$id')({
     )
     return { post }
   },
+  notFoundComponent: AccountPostDrawer,
   component: PostPreview,
 })
 

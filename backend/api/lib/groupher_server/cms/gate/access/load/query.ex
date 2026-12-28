@@ -349,7 +349,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
        %CommentContext{
          comment: canonical,
          comment_lifecycle: comment_lifecycle,
-         public_readable?: public_comment_reachable?(canonical, community),
+         public_readable?: public_comment_reachable?(canonical, community, parent_context, actor),
          comment_author_user_id: canonical.author_id,
          article: parent_resource(parent_context),
          article_lifecycle: parent_lifecycle(parent_context),
@@ -368,12 +368,14 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     end
   end
 
-  defp public_comment_reachable?(comment, community) do
+  defp public_comment_reachable?(comment, community, parent_context, actor) do
+    viewer = if Map.get(parent_resource(parent_context), :visibility) == :admins_only, do: actor
+
     context =
       CMS.Gate.Context.Scope.Comment.for_thread(comment.thread, community_id: community.id)
 
     Comment
-    |> CMS.Gate.scope(nil, :read, context)
+    |> CMS.Gate.scope(viewer, :read, context)
     |> where([c], c.id == ^comment.id)
     |> Repo.exists?()
   end

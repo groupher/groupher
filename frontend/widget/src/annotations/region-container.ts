@@ -12,6 +12,7 @@ export function normalizationContainer(element: Element): Element {
   )
 }
 
+/** 为区域参考容器选择可恢复的 CSS 定位方式。 */
 export function selectorForContainer(container: Element): string {
   const objectKey = container.getAttribute('data-groupher-object-key')
   if (objectKey) return `[data-groupher-object-key="${CSS.escape(objectKey)}"]`
@@ -22,6 +23,7 @@ export function selectorForContainer(container: Element): string {
   return ''
 }
 
+/** 在当前页面查找保存的参考容器。 */
 export function findContainer(selector: string): Element | null {
   if (!selector) return null
   try {

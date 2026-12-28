@@ -44,7 +44,7 @@ config :groupher_server,
 
 widget_site_origin =
   if config_env() == :dev do
-    "https://" <> System.get_env("DEV_HUB_PUBLIC_ROOT", "groupher.localhost")
+    "https://community." <> System.get_env("DEV_HUB_PUBLIC_ROOT", "groupher.localhost")
   else
     "https://groupher.com"
   end

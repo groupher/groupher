@@ -30,6 +30,8 @@ defmodule GroupherServer.CMS.Model.AssetUpload do
     field(:idempotency_key, :string)
     field(:purpose, :string)
     belongs_to(:community, Community)
+    belongs_to(:widget, CMS.Model.CommunityWidget)
+    field(:submission_command_id, Ecto.UUID)
     belongs_to(:uploader, User)
     belongs_to(:asset, CommunityAsset)
 

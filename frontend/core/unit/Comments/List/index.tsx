@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, useRef } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 
@@ -9,7 +9,8 @@ import useCommentDeepLink from './useCommentDeepLink'
 
 export default function List() {
   const { mode, apiMode, entries, foldedCommentIds } = useCommentsListState()
-  const overlay = useCommentDeepLink(entries)
+  const list = useRef<HTMLDivElement>(null)
+  const overlay = useCommentDeepLink(list)
   const { t } = useTrans()
 
   const foldedIdSet = useMemo(() => new Set(foldedCommentIds), [foldedCommentIds])
@@ -26,7 +27,9 @@ export default function List() {
           />
         </section>
       )}
-      <CommentsList mode={mode} apiMode={apiMode} entries={entries} foldedIdSet={foldedIdSet} />
+      <div ref={list}>
+        <CommentsList mode={mode} apiMode={apiMode} entries={entries} foldedIdSet={foldedIdSet} />
+      </div>
       <div className='mb-14' />
       <Controls />
     </Fragment>

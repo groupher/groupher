@@ -30,6 +30,13 @@ const DigestView: FC<TProps> = ({ viewModel }) => {
       <ArticlePinLabel isPinned={article.isPinned} className='top-6' />
 
       <div className={s.avatarWrapper}>
+        {article.publicAuthor?.type === 'anonymous' && article.publicAuthor.avatar && (
+          <Img
+            src={article.publicAuthor.avatar}
+            className={s.avatar}
+            alt={article.publicAuthor.nickname ?? ''}
+          />
+        )}
         {author && (
           <Img
             src={author.avatar ?? ''}

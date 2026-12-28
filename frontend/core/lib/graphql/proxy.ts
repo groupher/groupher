@@ -6,6 +6,7 @@ import {
   GROUPHER_VIEWER_COOKIE,
 } from '@groupher/contracts/auth'
 import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
+import { isSubmissionAsset } from '@groupher/route-contract'
 import { requestBody } from '@groupher/service/http'
 
 const HOP_BY_HOP_HEADERS = new Set([
@@ -168,4 +169,33 @@ export const proxyGraphQLRequest = async (
     status: response.status,
     statusText: response.statusText,
   })
+}
+
+/** Serves reader-checked images and attachments through the Community origin. */
+export async function proxySubmissionAsset(
+  request: Request,
+  fetcher: typeof fetch = fetch,
+): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  const headers = new Headers({
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  if (request.method !== 'GET' || !isSubmissionAsset(pathname))
+    return new Response(null, { status: 404, headers })
+  const endpoint = configuredGraphQLEndpoint()
+  if (endpoint instanceof Response) return endpoint
+  endpoint.pathname = pathname
+  const upstream = await fetcher(endpoint, {
+    headers: proxyHeaders(request),
+    cache: 'no-store',
+    redirect: 'manual',
+    signal: request.signal,
+  })
+  if (upstream.status !== 200) return new Response(null, { status: 404, headers })
+  for (const name of ['content-type', 'content-disposition']) {
+    const value = upstream.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+  return new Response(upstream.body, { headers })
 }

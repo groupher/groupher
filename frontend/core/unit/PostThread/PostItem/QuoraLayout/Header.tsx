@@ -14,6 +14,7 @@ import CommentsCount from '~/unit/CommentsCount'
 import TagsList from '~/unit/TagsList'
 
 import ArticleReadLabel from '../../ArticleReadLabel'
+import WidgetSourceLabel from '../../WidgetSourceLabel'
 import useSalon from '../salon/quora_layout/header'
 
 const UserCard = lazy(() => import('~/ui/Cards/UserCard'))
@@ -36,6 +37,9 @@ const Header: FC<TProps> = ({ article, stats, viewerState }) => {
   return (
     <section className={s.wrapper}>
       <div className={s.topping}>
+        {article.publicAuthor?.type === 'anonymous' && (
+          <div className={s.author}>{article.publicAuthor.nickname}</div>
+        )}
         {author && (
           <Tooltip
             key={article.title}
@@ -64,6 +68,13 @@ const Header: FC<TProps> = ({ article, stats, viewerState }) => {
           <ArticleReadLabel viewed={viewerState.viewerHasViewed} />
           {title}
         </CommunityPreviewLink>
+        {article.source === 'widget' && (
+          <WidgetSourceLabel
+            site={article.widgetSite}
+            community={slug}
+            innerId={String(article.innerId ?? '')}
+          />
+        )}
 
         <TagsList items={communityTags ?? []} left={2} top='px' />
         <div className='grow' />

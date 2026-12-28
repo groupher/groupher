@@ -44,15 +44,26 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
         expected_version,
         %User{} = actor,
         command_id,
-        %Community{} = community
+        %Community{} = community,
+        annotation_notes \\ [],
+        item_edits \\ []
       ) do
-    execute_pipeline(comment, body_bag, expected_version, actor, command_id, community)
+    execute_pipeline(
+      comment,
+      body_bag,
+      expected_version,
+      actor,
+      command_id,
+      community,
+      annotation_notes,
+      item_edits
+    )
   end
 
   @pipeline operation: :comment_update,
             confirmation: Confirmation,
             target: :comment,
-            params: [:body_bag, :expected_version]
+            params: [:body_bag, :expected_version, :annotation_notes, :item_edits]
 
   receipt_pipeline execute_pipeline(
                      comment,
@@ -60,23 +71,41 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
                      expected_version,
                      actor,
                      command_id,
-                     community
+                     community,
+                     annotation_notes,
+                     item_edits
                    ) do
     gate(fn candidate ->
       CMS.Gate.check_comment_in_transaction(actor, :edit, candidate, community)
     end)
 
     change(fn {canonical, article}, operation_ref ->
-      update_new(
-        canonical,
-        article,
-        body_bag,
-        expected_version,
-        actor,
-        command_id,
-        community.id,
-        operation_ref
-      )
+      with {:ok, _} <-
+             CMS.Widgets.ItemEdits.apply_changes(
+               canonical,
+               actor,
+               community.id,
+               command_id,
+               item_edits
+             ),
+           {:ok, _} <-
+             CMS.Widgets.Annotations.update_comment_notes(
+               canonical,
+               actor,
+               community.id,
+               annotation_notes
+             ) do
+        update_new(
+          canonical,
+          article,
+          body_bag,
+          expected_version,
+          actor,
+          command_id,
+          community.id,
+          operation_ref
+        )
+      end
     end)
 
     confirm(fn result -> {:ok, confirmation(result)} end)

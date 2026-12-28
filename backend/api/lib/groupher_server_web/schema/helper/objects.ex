@@ -16,12 +16,27 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
   @doc "Declares the resource-owned ArticleLite and Page contracts for every Article thread."
   defmacro article_page_objects do
     Enum.map(@threads, fn thread ->
-      status_field =
+      thread_field =
         if thread == :post do
           quote do
+            field(:author, :common_user,
+              resolve: &GroupherServerWeb.Resolvers.Widgets.article_account/3
+            )
+
+            field(:public_author, :public_author,
+              resolve: &GroupherServerWeb.Resolvers.Widgets.article_public_author/3
+            )
+
+            @desc "Creation source of the post."
+            field(:source, :string, resolve: &GroupherServerWeb.Resolvers.Widgets.post_source/3)
+            @desc "Installation hostname at posting time."
+            field(:widget_site, :string,
+              resolve: &GroupherServerWeb.Resolvers.Widgets.post_site/3
+            )
           end
         else
           quote do
+            field(:author, non_null(:common_user))
             @desc "Workflow status of the article."
             field(:status, :article_status_enum)
           end
@@ -44,8 +59,6 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
             resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_lite_preview_meta/3
           )
 
-          @desc "User who authored the article."
-          field(:author, non_null(:common_user))
           @desc "Community for this listing."
           field(:community, non_null(:community))
           @desc "Tags for this article in the listed community."
@@ -56,7 +69,7 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
           field(:inserted_at, non_null(:datetime))
           @desc "Category assigned to the article, when applicable."
           field(:cat, :article_cat_enum)
-          unquote(status_field)
+          unquote(thread_field)
           @desc "Whether the article is pinned in this community."
           field(:is_pinned, non_null(:boolean))
         end

@@ -16,6 +16,7 @@ defmodule GroupherServer.CMS.Comments.Mentions do
     with %Comment{} = comment <- Repo.get(Comment, id),
          %CommentBody{} = body <- Repo.get_by(CommentBody, comment_id: id) do
       case Repo.get(Article, comment.article_id) do
+        %Article{visibility: :admins_only} -> {:ok, :unchanged}
         %Article{} -> capture_comment_body(comment, body, operation_ref, community_id)
         nil -> {:error, :comment_parent_article_missing}
       end
@@ -27,6 +28,10 @@ defmodule GroupherServer.CMS.Comments.Mentions do
   def update(_, _, _), do: {:error, :comment_mention_source_missing}
 
   @doc "Captures the body inserted by the current Comment command before commit."
+  def created(_comment, %Article{visibility: :admins_only}, _operation_ref, _community_id) do
+    {:ok, :unchanged}
+  end
+
   def created(
         %Comment{id: id, article_id: article_id, body: %CommentBody{comment_id: id} = body} =
           comment,

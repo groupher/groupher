@@ -49,6 +49,7 @@ const config: CodegenConfig = {
     'frontend/core/unit/ArticleSettingMenu/schema.ts',
     'frontend/core/unit/ArticleSettingMenu/fragments.ts',
     'frontend/core/unit/Comments/schema.ts',
+    'frontend/core/unit/WidgetItemEditor/schema.ts',
     'frontend/core/unit/Comments/fragments.ts',
     'frontend/core/unit/DsbThread/Appearance/Wallpaper/schema.ts',
     'frontend/core/unit/DsbThread/schema/docs.ts',

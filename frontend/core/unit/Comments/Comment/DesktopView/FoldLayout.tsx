@@ -33,7 +33,7 @@ const FoldLayout: FC<TProps> = ({ data, isReply = false }) => {
       <ExpandSVG className={s.expandIcon} />
       <Img
         className={s.avatar}
-        src={author.avatar ?? ''}
+        src={author.avatar ?? data.publicAuthor?.avatar ?? ''}
         fallback={<ImgFallback user={author} />}
         noLazy
       />

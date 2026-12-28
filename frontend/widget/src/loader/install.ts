@@ -12,6 +12,7 @@ export interface WidgetPageContext {
 }
 
 export interface WidgetRuntime {
+  locate(trigger: HTMLElement, ref: string): Promise<void>
   toggle(trigger: HTMLElement): void
   dispose(): void
   updateContext?(context: WidgetPageContext | null): void
@@ -107,7 +108,7 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
     cleanup = () => host.remove()
     document.body.append(host)
 
-    async function click(): Promise<void> {
+    async function open(ref?: string): Promise<void> {
       if (disposed || loading) return
       if (runtime) {
         runtime.toggle(button)
@@ -125,7 +126,8 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
           appearance.wallpaper,
           latestContext,
         )
-        runtime.toggle(button)
+        if (ref) await runtime.locate(button, ref)
+        else runtime.toggle(button)
       } catch (cause) {
         report('Unable to open Widget. Click to retry.', cause)
       } finally {
@@ -133,7 +135,12 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
       }
     }
 
-    button.addEventListener('click', click)
+    button.addEventListener('click', () => void open())
+    const match = /^#groupher-annotation=([A-Za-z0-9._-]{1,4096})$/.exec(location.hash)
+    if (match) {
+      history.replaceState(history.state, '', location.pathname + location.search)
+      void open(match[1])
+    }
   }
 
   let cleanup: (() => void) | undefined

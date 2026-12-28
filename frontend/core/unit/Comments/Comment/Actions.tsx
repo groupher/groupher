@@ -54,7 +54,7 @@ const Actions: FC<TProps> = ({ data }) => {
 
   let extraOptions: TMenuOption[] = []
 
-  if (data.author?.login === accountInfo?.user?.login) {
+  if (accountInfo.isLogin && data.author?.login && data.author.login === accountInfo.user?.login) {
     extraOptions = [
       {
         key: 'edit',

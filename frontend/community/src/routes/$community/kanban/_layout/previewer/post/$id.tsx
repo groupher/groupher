@@ -1,3 +1,4 @@
+import AccountPostDrawer from '@community/components/AccountPostDrawer'
 import { communityQueries } from '@community/query/queries'
 import { communityPublicPath } from '@community/server/public-path'
 import { requireCanonicalPreviewMask } from '@community/utils/preview-route'
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/$community/kanban/_layout/previewer/post/
     )
     return { post }
   },
+  notFoundComponent: AccountPostDrawer,
   component: KanbanPostPreview,
 })
 

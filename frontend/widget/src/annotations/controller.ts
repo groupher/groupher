@@ -1,7 +1,11 @@
+import { annotationAuthorColor } from '@groupher/contracts/annotation-author'
+
 import { captureAnnotation } from './capture'
 import { annotationMatches, mergeContext } from './context'
 import {
-  colorFor,
+  anchorBoundaries,
+  innerFrameTarget,
+  viewportBounds,
   describeElement,
   elementAtPoint,
   elementAttributes,
@@ -38,12 +42,18 @@ import type {
   ViewportRect,
 } from './types'
 
-const ME: AnnotationAuthor = { id: 'me', name: '我', initials: '我', color: colorFor('me') }
+const ME: AnnotationAuthor = {
+  id: 'me',
+  name: '我',
+  initials: '我',
+  color: annotationAuthorColor('me'),
+}
 
 export type AnnotationControllerOptions = {
   store: DraftStore
   getContext: () => PageContext | null
   getPublished?: () => Annotation[]
+  loadScreenshot?: (ref: string) => Promise<Annotation['screenshot']>
   collapse: () => void
   reopen: () => void
   onDelete: (id: string) => void
@@ -62,6 +72,7 @@ function annotationIdentity(context: PageContext, target: Element, host: PageCon
     hostObjectKey: host?.businessObjectKey,
     hostStateKey: host?.stateKey,
     origin: window.location.origin,
+    pathname: window.location.pathname,
     pageKey: context.pageKey!,
     ...(context.businessObjectKey ? { businessObjectKey: context.businessObjectKey } : {}),
     ...(context.stateKey ? { stateKey: context.stateKey } : {}),
@@ -76,6 +87,7 @@ export class AnnotationController {
   private store: DraftStore
   private mode: 'marking' | 'viewing' = 'viewing'
   private historyId: string | null = null
+  private editorOpener = 'point'
   private selectedId: string | null = null
   private hostContext: PageContext | null = null
   private pendingAnchor: { element: Element; bounds: ViewportRect } | null = null
@@ -83,6 +95,7 @@ export class AnnotationController {
   private visibility = true
   private filter: string | null = null
   private drag: DragState | null = null
+  private boundaryEvents?: AbortController
   private pageObserver: MutationObserver | null = null
   private cursorSheet: CSSStyleSheet | null = null
   private scrollFrame = 0
@@ -135,6 +148,7 @@ export class AnnotationController {
     document.addEventListener('keydown', this.onKeyDown, true)
     this.installListeners()
     this.render()
+    this.overlay.focusControl('point')
   }
 
   showViewing(): void {
@@ -145,6 +159,12 @@ export class AnnotationController {
     document.addEventListener('keydown', this.onKeyDown, true)
     this.installListeners()
     this.render()
+  }
+
+  showList(): void {
+    this.selectedId = this.historyId = this.filter = null
+    this.showViewing()
+    this.overlay.openList()
   }
 
   close(): void {
@@ -173,16 +193,49 @@ export class AnnotationController {
     this.options.reopen()
   }
 
+  locate(id: string): void {
+    this.showViewing()
+    const view = this.currentViews().find((item) => item.annotation.id === id)
+    const rect = view?.rects[0]
+    if (rect && view.live) {
+      window.scrollBy(
+        rect.left + rect.width / 2 - innerWidth / 2,
+        rect.top + rect.height / 2 - innerHeight / 2,
+      )
+    }
+    this.select(id)
+  }
+
   select(id: string): void {
+    if (this.historyId !== id) this.editorOpener = this.overlay.focusedControl ?? 'badge-' + id
     this.selectedId = this.selectedId === id ? null : id
     const view = this.currentViews().find((item) => item.annotation.id === id)
-    this.historyId = !view?.live ? this.selectedId : null
+    this.historyId = !view?.live || view.annotation.speechUrl ? this.selectedId : null
+    if (this.historyId && view?.annotation.imageRef)
+      void this.loadPublishedScreenshot(view.annotation)
     this.render()
     if (view?.live && this.store.draft.annotations.some((item) => item.id === id)) {
       this.edit(id)
       return
     }
-    if (view && !view.live) this.overlay.toast('目标已移动或不在当前页面，保留在历史预览中。')
+    if (view && (!view.live || view.annotation.speechUrl)) {
+      if (this.historyId) {
+        this.overlay.focusControl('history-close')
+        if (!view.live) this.overlay.toast('目标已移动或不在当前页面，保留在历史预览中。')
+      } else this.overlay.focusControl(this.editorOpener)
+    }
+  }
+
+  private async loadPublishedScreenshot(annotation: Annotation): Promise<void> {
+    const load = this.options.loadScreenshot
+    if (!load || !annotation.imageRef || annotation.screenshot.status !== 'removed') return
+    annotation.screenshot.status = 'pending'
+    try {
+      annotation.screenshot = { ...annotation.screenshot, ...(await load(annotation.imageRef)) }
+    } catch {
+      annotation.screenshot = { status: 'failed' }
+    }
+    this.render()
   }
 
   edit(id: string): void {
@@ -229,7 +282,7 @@ export class AnnotationController {
 
       if (annotation === this.pendingAnnotation && this.pendingAnchor) {
         const original = this.pendingAnchor.bounds
-        const current = this.pendingAnchor.element.getBoundingClientRect()
+        const current = viewportBounds(this.pendingAnchor.element)
         live = true
         rects = [
           {
@@ -244,10 +297,10 @@ export class AnnotationController {
         ]
       } else if (identityMatches) {
         if (annotation.kind === 'element' || annotation.kind === 'point') {
-          const element = findAnnotationElement(annotation)
+          const element = findAnnotationElement(annotation, this.watchBoundary)
           if (element) {
             live = true
-            const rect = rectOf(element.getBoundingClientRect())
+            const rect = rectOf(viewportBounds(element))
             rects = annotation.point
               ? [
                   {
@@ -293,8 +346,9 @@ export class AnnotationController {
     if (this.destroyed) return
     const views = this.currentViews()
     const authors = new Map<string, { id: string; name: string; initials: string }>()
-    for (const view of views) {
-      const author = view.annotation.author
+    const published = this.options.getPublished?.() ?? []
+    for (const annotation of published) {
+      const author = annotation.author
       if (!authors.has(author.id))
         authors.set(author.id, { id: author.id, name: author.name, initials: author.initials })
     }
@@ -304,7 +358,8 @@ export class AnnotationController {
       visibility: this.visibility,
       filter: this.filter,
       authors: Array.from(authors.values()),
-      count: views.filter((view) => view.live).length,
+      count: published.length,
+      draftCount: this.store.draft.annotations.length,
       storageStatus: this.store.storageStatus,
       context: this.options.getContext(),
       selectedId: this.selectedId,
@@ -313,7 +368,9 @@ export class AnnotationController {
     }
     if (this.mode === 'marking' && !this.cursorSheet) {
       this.cursorSheet = new CSSStyleSheet()
-      this.cursorSheet.replaceSync('html, body, body * { cursor: crosshair !important; }')
+      this.cursorSheet.replaceSync(
+        'html, body, body * { cursor: crosshair !important; } iframe { pointer-events: none !important; }',
+      )
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, this.cursorSheet]
     }
     if (this.mode === 'viewing') this.restoreCursor()
@@ -329,10 +386,32 @@ export class AnnotationController {
     this.cursorSheet = null
   }
 
+  private watchBoundary = (root: Document | ShadowRoot): void => {
+    if (!this.pageObserver || !this.boundaryEvents) return
+    this.pageObserver.observe(root, { childList: true, subtree: true, attributes: true })
+    root.addEventListener('scroll', this.onScroll, {
+      capture: true,
+      signal: this.boundaryEvents.signal,
+    })
+    root.addEventListener('load', this.onFrameLoad, {
+      capture: true,
+      signal: this.boundaryEvents.signal,
+    })
+  }
+
+  private onFrameLoad = (event: Event): void => {
+    if ((event.target as Element | null)?.localName === 'iframe') this.onScroll()
+  }
+
   private installListeners(): void {
     this.removeListeners()
     window.addEventListener('scroll', this.onScroll, true)
     window.addEventListener('resize', this.onScroll)
+    this.boundaryEvents = new AbortController()
+    document.addEventListener('load', this.onFrameLoad, {
+      capture: true,
+      signal: this.boundaryEvents.signal,
+    })
     this.pageObserver = new MutationObserver(() => {
       if (
         this.store.draft.annotations.length ||
@@ -362,6 +441,7 @@ export class AnnotationController {
   }
 
   private removeListeners(): void {
+    this.boundaryEvents?.abort()
     this.pageObserver?.disconnect()
     this.pageObserver = null
     window.cancelAnimationFrame(this.scrollFrame)
@@ -391,7 +471,19 @@ export class AnnotationController {
   private onPointerDown = (event: PointerEvent): void => {
     if (this.mode !== 'marking' || event.button !== 0) return
     if (this.eventIsOverlay(event)) return
-    const target = eventElement(event)
+    let target = eventElement(event)
+    // Frame contents have their own event stream. During selection the parent receives
+    // the pointer, then hit-tests once with the frame's normal pointer behavior.
+    if (this.cursorSheet && document.querySelector('iframe')) {
+      this.cursorSheet.disabled = true
+      try {
+        const hit = document.elementFromPoint(event.clientX, event.clientY)
+        if (hit instanceof HTMLIFrameElement)
+          target = innerFrameTarget(hit, event.clientX, event.clientY)
+      } finally {
+        this.cursorSheet.disabled = false
+      }
+    }
     if (!target || isOverlayElement(target)) return
 
     if (!event.isPrimary) return
@@ -442,6 +534,17 @@ export class AnnotationController {
     if (event.key !== 'Escape') return
     event.preventDefault()
     event.stopImmediatePropagation()
+    if (this.overlay.closeSettings()) return
+    if (this.historyId) {
+      this.select(this.historyId)
+      return
+    }
+    if (this.overlay.hasComposer && this.selectedId) {
+      this.close()
+      this.overlay.focusControl(this.editorOpener)
+      return
+    }
+    if (this.overlay.closeList()) return
     this.selectedId = null
     this.overlay.dismiss()
     this.close()
@@ -460,7 +563,7 @@ export class AnnotationController {
     const context = mergeContext(this.options.getContext(), element)
     if (!context) return this.overlay.toast('宿主没有提供 pageKey，暂时不能建立页面身份。')
     const container = regionContainer(element)
-    const rect = element.getBoundingClientRect()
+    const rect = viewportBounds(element)
     if (rect.width < 1 || rect.height < 1) {
       this.overlay.toast('这个元素当前不可见，换一个目标试试。')
       return
@@ -475,6 +578,7 @@ export class AnnotationController {
       createdAt: new Date().toISOString(),
       identity: annotationIdentity(context, element ?? document.body, this.options.getContext()),
       target: {
+        boundaries: anchorBoundaries(element),
         name: describeElement(element),
         text: (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 160),
         selector: stableSelector(element),
@@ -540,7 +644,8 @@ export class AnnotationController {
 
   private openComposerForNew(annotation: Annotation, rect: ViewportRect, anchor: Element): void {
     this.mode = 'viewing'
-    this.pendingAnchor = { element: anchor, bounds: rectOf(anchor.getBoundingClientRect()) }
+    this.editorOpener = 'point'
+    this.pendingAnchor = { element: anchor, bounds: rectOf(viewportBounds(anchor)) }
     this.pendingAnnotation = annotation
     this.selectedId = annotation.id
     this.render()
@@ -559,8 +664,8 @@ export class AnnotationController {
           }
         : undefined,
       onDismiss: () => {
-        this.selectedId = null
         this.close()
+        this.overlay.focusControl(this.editorOpener)
       },
       onSave: (note) => {
         this.selectedId = null
@@ -573,6 +678,7 @@ export class AnnotationController {
         this.store.touch()
         this.options.onChange()
         this.render()
+        this.overlay.focusControl(this.editorOpener)
       },
     })
   }
@@ -586,7 +692,17 @@ export class AnnotationController {
       screenshot = { status: 'failed', error: error instanceof Error ? error.message : '截图失败' }
     }
     if (annotation.screenshot !== token) return
-    annotation.screenshot = screenshot
+    const captured = { ...annotation, screenshot }
+    const saved = this.store.draft.annotations
+    const annotations = saved.includes(annotation)
+      ? saved.map((item) => (item === annotation ? captured : item))
+      : [...saved, captured]
+    if (this.store.fitsDraft({ annotations })) annotation.screenshot = screenshot
+    else {
+      const message = '草稿容量上限为 30 MiB，请移除附件后重试截图。'
+      annotation.screenshot = { status: 'failed', error: message }
+      this.overlay.toast(message)
+    }
     if (!this.store.draft.annotations.includes(annotation)) return
     this.store.touch()
     this.options.onChange()
@@ -632,7 +748,7 @@ export class AnnotationController {
     this.selectedId = null
     this.options.onChange()
     this.render()
-    this.overlay.toast('当前草稿已清除。', {
+    this.overlay.toast('本次标注已清除。', {
       label: '撤销',
       run: () => {
         void this.store.undoClear().then(() => {
@@ -644,6 +760,7 @@ export class AnnotationController {
   }
 }
 
+/** 返回当前发帖或回复草稿的显示名称。 */
 export function targetLabel(target: DraftTarget): string {
   return target.label
 }

@@ -108,12 +108,15 @@ describe('Assets Hub readiness', () => {
 })
 
 describe('ReviewBot private image reads', () => {
-  it('serves only a signed active-window image capability with no-store headers', async () => {
+  it.each([
+    ['review', 'review.read', 'image/png'],
+    ['attachments', 'attachment.read', 'application/pdf'],
+  ])('serves %s bytes with a purpose-bound capability', async (route, purpose, mime) => {
     const secret = 'review-image-capability-secret'
     const bytes = new Uint8Array([137, 80, 78, 71])
     const get = vi.fn(async () => ({
       body: new Blob([bytes]).stream(),
-      httpMetadata: { contentType: 'image/png' },
+      httpMetadata: { contentType: mime },
       size: bytes.byteLength,
     }))
     const runtime = {
@@ -125,18 +128,28 @@ describe('ReviewBot private image reads', () => {
         assetId: 41,
         expiresAt: new Date(Date.now() + 60_000).toISOString(),
         immutableVersion: 'sha256:asset-version',
-        mimeType: 'image/png',
+        mimeType: mime,
         objectKey: 'communities/9/assets/41/original',
-        purpose: 'review.read',
+        purpose,
       },
       runtime,
     )
 
-    const response = await worker.fetch(new Request(`https://assets.test/review/${token}`), runtime)
+    const other = route === 'review' ? 'attachments' : 'review'
+    expect(
+      (await worker.fetch(new Request(`https://assets.test/${other}/${token}`), runtime)).status,
+    ).toBe(404)
+    expect(get).not.toHaveBeenCalled()
+    const response = await worker.fetch(
+      new Request(`https://assets.test/${route}/${token}`),
+      runtime,
+    )
 
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('content-type')).toBe(
+      route === 'review' ? mime : 'application/octet-stream',
+    )
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)
     expect(get).toHaveBeenCalledWith('communities/9/assets/41/original')

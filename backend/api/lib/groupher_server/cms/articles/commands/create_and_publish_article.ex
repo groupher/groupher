@@ -85,6 +85,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
 
     attrs =
       Map.drop(attrs, [
+        :widget_submission,
+        "widget_submission",
         :article_id,
         "article_id",
         :author,
@@ -97,34 +99,93 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
         "community_id"
       ])
 
-    run_receipt(
-      community,
-      thread,
-      attrs,
-      actor,
-      command_id,
-      history_context,
-      check_publish_admission?,
-      {:article_create_and_publish_article, community.id},
-      %{thread: thread, attrs: attrs, history_context: history_context}
-    )
+    with {:ok, attrs} <- publication_attrs(attrs, Keyword.get(opts, :widget_submission), thread) do
+      run_receipt(
+        community,
+        thread,
+        attrs,
+        actor,
+        command_id,
+        history_context,
+        check_publish_admission?,
+        {:article_create_and_publish_article, community.id},
+        %{thread: thread, attrs: intent_attrs(attrs), history_context: history_context}
+      )
+    end
   end
 
   def execute(_community, _thread, _attrs, _actor, _opts) do
     {:error, :invalid_create_publish_command}
   end
 
+  defp intent_attrs(%{widget_submission: submission, body_bag: body} = attrs) do
+    %{
+      attrs
+      | body_bag: CMS.Widgets.Submissions.body_intent(body),
+        widget_submission: Map.delete(submission, :environment)
+    }
+  end
+
+  defp intent_attrs(attrs), do: attrs
+
+  defp publication_attrs(attrs, nil, _thread), do: {:ok, attrs}
+
+  defp publication_attrs(attrs, submission, :post) when is_map(submission) do
+    with true <- Map.get(submission, :visibility, "public") in ["public", "admins_only"],
+         {:ok, cat} <- widget_category(Map.get(submission, :category, "feature")),
+         {:ok, body} <-
+           CMS.Artiment.BodyBag.cast(Map.get(attrs, :body_bag) || Map.get(attrs, "body_bag"),
+             thread: :post
+           ) do
+      title =
+        body.plain_text
+        |> String.replace(~r/[\s\x{FEFF}]+/u, " ")
+        |> String.trim()
+        |> String.slice(0, 15)
+
+      if title == "" do
+        {:error, CMS.ErrorCat.invalid_body("Widget post requires text")}
+      else
+        {:ok,
+         attrs
+         |> Map.drop(["title", "cat"])
+         |> Map.merge(%{title: title, cat: cat, widget_submission: submission})}
+      end
+    else
+      false -> {:error, :invalid_widget_visibility}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp publication_attrs(_, _, _), do: {:error, :invalid_widget_submission}
+
+  defp widget_category("idea"), do: {:ok, :idea}
+  defp widget_category("qa"), do: {:ok, :qa}
+  defp widget_category("feature"), do: {:ok, :idea}
+  defp widget_category("bug"), do: {:ok, :bug}
+  defp widget_category("discussion"), do: {:ok, :discussion}
+  defp widget_category("other"), do: {:ok, nil}
+  defp widget_category(_), do: {:error, :invalid_widget_category}
+
   defp create_and_publish(community, thread, attrs, actor, operation_ref, history_context) do
+    {submission, attrs} = Map.pop(attrs, :widget_submission)
+
     with {:ok, author} <- CMS.Articles.Persist.ensure_author_exists(actor),
          {:ok, article} <-
            CMS.Articles.Identity.create_loaded(
              community,
              thread,
              attrs,
-             author
+             author,
+             if(submission && submission[:visibility] == "admins_only",
+               do: :admins_only,
+               else: :public
+             )
            ),
          work_attrs <- Map.merge(attrs, %{scope_type: :default, scope_id: article.id}),
          {:ok, work} <- Store.create_loaded(article, work_attrs, actor, community.id),
+         {:ok, _} <- CMS.Widgets.UploadClaims.attach(submission, work),
+         {:ok, _} <- CMS.Widgets.Annotations.record(submission, :working_copy_id, work.id),
          event_attrs = History.event_attrs(actor, operation_ref, community.id, history_context, 0),
          {:ok, _created} <-
            History.record_initial_in_transaction(
@@ -153,6 +214,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
              operation_ref,
              %{event_attrs | operation_index: 1}
            ),
+         {:ok, _source} <-
+           CMS.Widgets.Submissions.record_post(submission, community, article, actor),
          {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref) do
       {:ok, Map.put(published, :working_copy, work)}
     end

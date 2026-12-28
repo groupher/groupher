@@ -62,6 +62,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
 
     @desc "Save one Article WorkingCopy patch at its current revision"
     field :save_working_copy, :article_working_copy do
+      arg(:item_edits, list_of(non_null(:widget_item_edit_input)))
+      arg(:annotation_notes, list_of(non_null(:annotation_note_edit_input)))
       arg(:command_id, non_null(:id))
       arg(:article_id, non_null(:id))
       arg(:working_copy_id, non_null(:id))

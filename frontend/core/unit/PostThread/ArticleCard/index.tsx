@@ -10,6 +10,7 @@ import CommunityPreviewLink from '~/ui/CommunityPreviewLink'
 import ArticleImgWindow from '../ArticleImgWindow'
 import ArticlePinLabel from '../ArticlePinLabel'
 import ArticleReadLabel from '../ArticleReadLabel'
+import WidgetSourceLabel from '../WidgetSourceLabel'
 import Footer from './Footer'
 import useSalon from './salon'
 
@@ -44,6 +45,13 @@ const ArticleCard: FC<TProps> = ({ viewModel }) => {
       >
         {title}
       </CommunityPreviewLink>
+      {data.source === 'widget' && (
+        <WidgetSourceLabel
+          site={data.widgetSite}
+          community={slug}
+          innerId={String(data.innerId ?? '')}
+        />
+      )}
 
       <CommunityPreviewLink href={`/${slug}/${THREAD_PATH.POST}/${innerId}`} previewId={innerId}>
         {cutRest(digest ?? '', 150)}

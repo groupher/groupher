@@ -159,7 +159,27 @@ defmodule GroupherServer.CMS.Articles.Commands.SaveWorkingCopy do
 
     if work.revision == revision do
       History.record_save_in_transaction(article, work, actor, operation_ref, event_attrs, fn ->
-        Store.save_loaded(work, attrs, actor, revision, community_id)
+        {notes, attrs} = Map.pop(attrs, :annotation_notes, [])
+        {edits, patch} = Map.pop(attrs, :item_edits, [])
+
+        with {:ok, _} <-
+               CMS.Widgets.ItemEdits.apply_changes(
+                 work,
+                 actor,
+                 community_id,
+                 history_context.causation_command_id,
+                 edits
+               ),
+             {:ok, _} <-
+               CMS.Widgets.Annotations.update_working_copy_notes(
+                 article,
+                 work,
+                 actor,
+                 community_id,
+                 notes
+               ) do
+          Store.save_loaded(work, patch, actor, revision, community_id)
+        end
       end)
     else
       {:error, :revision_conflict}

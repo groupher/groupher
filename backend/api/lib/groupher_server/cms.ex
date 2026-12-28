@@ -79,6 +79,9 @@ defmodule GroupherServer.CMS do
   @doc "Consumes one Widget read from a shared request quota."
   defdelegate consume_widget_quota(type, key), to: __MODULE__.Widgets.Quota, as: :consume
 
+  @doc "Expires completed Widget uploads abandoned for seven days and queues object cleanup."
+  defdelegate expire_widget_uploads(now), to: __MODULE__.Assets.WidgetUploads, as: :expire
+
   @doc "Removes expired Widget quota counters."
   defdelegate cleanup_widget_quota(), to: __MODULE__.Widgets.Quota, as: :cleanup
 
@@ -90,6 +93,142 @@ defmodule GroupherServer.CMS do
 
   @doc "Resolves an enabled installation for a registered origin."
   defdelegate resolve_widget_installation(id, origin), to: __MODULE__.Widgets, as: :resolve
+
+  @doc "读取讨论中当前读者可见的附件引用。"
+  defdelegate submission_attachments(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :attachments
+
+  @doc "读取发言的管理员环境信息。"
+  defdelegate widget_environment(root, comment, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :environment
+
+  @doc "读取主帖首条可见短评。"
+  defdelegate widget_annotation_summary(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :post_summary
+
+  @doc "列出有审核权限的管理员可处置的条目。"
+  defdelegate widget_management_items(root, community, user),
+    to: __MODULE__.Widgets.Discussion,
+    as: :management_items
+
+  @doc "记录一次条目移除或恢复。"
+  defdelegate moderate_widget_item(root, community, user, args),
+    to: __MODULE__.Widgets.Discussion,
+    as: :moderate_item
+
+  @doc "列出允许恢复的 Widget 回复。"
+  defdelegate recoverable_widget_replies(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :recoverable_replies
+
+  @doc "读取整帖可见标注。"
+  defdelegate page_annotations(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :annotations
+
+  @doc "读取宿主定位及筛选需要的讨论条目。"
+  defdelegate widget_locator_items(target, reader, installation, origin, slug),
+    to: __MODULE__.Widgets.Discussion,
+    as: :locator_items
+
+  @doc "兑换定位引用并按当前读者重新验证。"
+  defdelegate resolve_widget_locator(reference, installation, origin, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :resolve_locator
+
+  @doc "按发言与读者查找单份附件。"
+  defdelegate submission_attachment(root, community, reader, owner, reference),
+    to: __MODULE__.Widgets.Discussion,
+    as: :attachment
+
+  @doc "读取已授权的原图或缩略图。"
+  defdelegate annotation_image(root, community, reader, annotation, variant),
+    to: __MODULE__.Widgets.Discussion,
+    as: :image
+
+  @doc "列出作者在所属发言中可编辑的条目。"
+  defdelegate widget_editor_items(user, community, target),
+    to: __MODULE__.Widgets.ItemEdits,
+    as: :list
+
+  @doc "为已获授权的条目替换签发上传许可。"
+  defdelegate prepare_widget_item_upload(user, community, target, type, id, command_id, file),
+    to: __MODULE__.Widgets.ItemEdits,
+    as: :upload
+
+  @doc "计算编辑器中可调整的截图选区。"
+  defdelegate widget_editor_region(anchor), to: __MODULE__.Widgets.ItemEdits, as: :editor_region
+
+  @doc "验证同源注册账号并按需签发投稿凭据。"
+  defdelegate widget_posting_account(installation, origin, cookie, issue?),
+    to: __MODULE__.Widgets.PostingCredentials,
+    as: :account
+
+  @doc "验证宿主同源账号的阅读身份。"
+  defdelegate widget_browser_reader(cookie),
+    to: __MODULE__.Widgets.PostingCredentials,
+    as: :browser_reader
+
+  @doc "为已授权的附件生成短期交付链接。"
+  defdelegate asset_attachment_read_url(asset),
+    to: __MODULE__.Assets.Capability,
+    as: :attachment_read_url
+
+  @doc "为已授权的图像版本生成短期交付链接。"
+  defdelegate asset_image_read_url(asset, version, ttl),
+    to: __MODULE__.Assets.Capability,
+    as: :image_read_url
+
+  @doc "创建属于发言命令及投稿作者的临时上传。"
+  defdelegate create_widget_upload_intent(installation, origin, token, command_id, file),
+    to: __MODULE__.Assets.Upload,
+    as: :create_widget_intent
+
+  @doc "在安装所属社区发布已验证的 Post。"
+  defdelegate publish_widget_post(
+                id,
+                origin,
+                token,
+                path,
+                category,
+                body,
+                command,
+                annotations,
+                attachments,
+                environment,
+                visibility
+              ), to: __MODULE__.Widgets.Submissions, as: :publish_widget_post
+
+  @doc "在安装内的 Post 或 Comment 上发布回复。"
+  defdelegate publish_widget_reply(id, origin, token, params),
+    to: __MODULE__.Widgets.Submissions,
+    as: :publish_widget_reply
+
+  @doc "批量读取 Widget 作者署名。"
+  defdelegate widget_content_authors(owner, ids),
+    to: __MODULE__.Widgets.Submissions,
+    as: :content_authors
+
+  @doc "读取编辑者可见的主帖副本短评。"
+  defdelegate widget_working_copy_notes(scope, ids),
+    to: __MODULE__.Widgets.Query,
+    as: :working_copy_notes
+
+  @doc "批量读取发言来源站点名称。"
+  defdelegate widget_site_names(owner, ids), to: __MODULE__.Widgets.Query, as: :site_names
+
+  @doc "返回 Widget 投稿正文的社区长度限制。"
+  def widget_body_limits do
+    %{min: __MODULE__.Artiment.Config.min_length(), max: __MODULE__.Artiment.Config.max_length()}
+  end
+
+  @doc "Batch-loads Widget creation provenance without exposing submission details."
+  defdelegate widget_submission_sources(owner, ids),
+    to: __MODULE__.Widgets.Query,
+    as: :submission_sources
 
   @doc "Projects the saved Widget appearance and the community theme colors."
   defdelegate widget_appearance(installation, community),
@@ -1584,6 +1723,10 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Comments,
     as: :delete_comment_result
 
+  defdelegate restore_comment(comment, user, command_id, community),
+    to: GroupherServer.CMS.Comments,
+    as: :restore_comment_result
+
   @doc "Delegates GroupherServer.CMS.Comments.comment_view/1 through the CMS Context boundary."
   defdelegate comment_view(arg1), to: GroupherServer.CMS.Comments, as: :comment_view
 
@@ -1654,6 +1797,17 @@ defmodule GroupherServer.CMS do
   defdelegate update_comment(arg1, arg2, arg3, arg4, command_id, arg6),
     to: GroupherServer.CMS.Comments,
     as: :update_comment_result
+
+  defdelegate update_comment(
+                comment,
+                body,
+                version,
+                actor,
+                command_id,
+                community,
+                annotation_notes,
+                item_edits \\ []
+              ), to: GroupherServer.CMS.Comments, as: :update_comment_result
 
   @doc "Delegates GroupherServer.CMS.Comments.viewer_states/3 through the CMS Context boundary."
   defdelegate comment_viewer_states(arg1, arg2, arg3),

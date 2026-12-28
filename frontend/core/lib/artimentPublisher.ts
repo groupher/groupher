@@ -1,4 +1,5 @@
 import { CONTENT_PUBLISH_ACTION, CONTENT_SOURCE_FORMAT } from '@groupher/contracts/content-publish'
+import type { TAnnotationNoteEdit, TWidgetItemEdit } from '@groupher/contracts/content-publish'
 import type { TRichEditorValue } from '@groupher/rich-editor'
 
 import { publishContentCommand } from './contentPublisher'
@@ -21,6 +22,8 @@ export type TSaveDocQueueCopyInput = Omit<TSaveDocWorkingCopyInput, 'workingCopy
 }
 
 export type TSaveArticleBodyWorkingCopyInput = {
+  itemEdits?: TWidgetItemEdit[]
+  annotationNotes?: TAnnotationNoteEdit[]
   value: TRichEditorValue
   community: string
   articleId: string
@@ -73,6 +76,8 @@ export const saveDocWorkingCopy = async <TWorkingCopy>({
 /** Saves only the rich body of an ordinary Article default WorkingCopy. */
 export const saveArticleBodyWorkingCopy = async <TWorkingCopy>({
   value,
+  itemEdits,
+  annotationNotes,
   community,
   articleId,
   workingCopyId,
@@ -82,7 +87,11 @@ export const saveArticleBodyWorkingCopy = async <TWorkingCopy>({
   publishContentCommand<TWorkingCopy>({
     action: CONTENT_PUBLISH_ACTION.SAVE_WORKING_COPY,
     target: { community, articleId, workingCopyId },
-    payload: { content: { format: CONTENT_SOURCE_FORMAT.PLATE, value } },
+    payload: {
+      ...(itemEdits && { itemEdits }),
+      ...(annotationNotes && { annotationNotes }),
+      content: { format: CONTENT_SOURCE_FORMAT.PLATE, value },
+    },
     revision,
     commandId,
   })

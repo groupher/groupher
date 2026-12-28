@@ -76,6 +76,7 @@ export default defineConfig(({ command }) => ({
     },
     sourcemap: true,
     target: 'es2022',
+    cssTarget: ['chrome111', 'safari16.4', 'firefox128'],
   },
   test: {
     environment: 'jsdom',

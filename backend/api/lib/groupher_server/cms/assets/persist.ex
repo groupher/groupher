@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Assets.Persist do
   alias Accounts.Model.User
   alias CMS.Assets.Completeness
   alias CMS.Assets.ErrorCat, as: AssetErrorCat
-  alias CMS.Model.{ArticleAssetRef, Community, CommunityAsset}
+  alias CMS.Model.{ArticleAssetRef, CommentAssetRef, Community, CommunityAsset}
   alias Helper.ORM
 
   @asset_url_conflict_target {:unsafe_fragment,
@@ -213,7 +213,13 @@ defmodule GroupherServer.CMS.Assets.Persist do
   end
 
   defp referenced?(%CommunityAsset{id: asset_id}) do
-    ArticleAssetRef |> where([ref], ref.asset_id == ^asset_id) |> Repo.exists?()
+    Repo.exists?(from(ref in ArticleAssetRef, where: ref.asset_id == ^asset_id)) or
+      Repo.exists?(from(ref in CommentAssetRef, where: ref.asset_id == ^asset_id)) or
+      Repo.exists?(
+        from(a in CMS.Model.PageAnnotation,
+          where: a.image_asset_id == ^asset_id or a.thumbnail_asset_id == ^asset_id
+        )
+      )
   end
 
   defp put_uploader(attrs, %User{id: user_id}), do: Map.put(attrs, :uploader_id, user_id)

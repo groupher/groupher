@@ -1,10 +1,14 @@
-import { handleContentPublishRequest } from '@groupher/frontend-core/server/content-publisher'
+import {
+  handleContentPublishRequest,
+  handleWidgetPostRequest,
+} from '@groupher/frontend-core/server/content-publisher'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { readPhoenixTokenCookie } from '~/app/phoenix-token'
 
 /** Authenticates Community callers before entering the shared trusted Publisher boundary. */
 export const contentPublishRoutePost = ({ request }: { request: Request }) => {
+  if (new URL(request.url).searchParams.has('widgetId')) return handleWidgetPostRequest(request)
   const authorization = request.headers.get('authorization')
   const backendToken =
     authorization === null
@@ -26,6 +30,7 @@ export const Route = createFileRoute('/api/content/publish')({
   server: {
     handlers: {
       POST: contentPublishRoutePost,
+      OPTIONS: ({ request }) => handleWidgetPostRequest(request),
     },
   },
 })

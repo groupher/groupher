@@ -575,7 +575,7 @@ POST /api/widgets/v1/bootstrap
     "logo": "https://..."
   },
   "session": {
-    "token": "short_lived_guest_session"
+    "token": "example_token"
   },
   "home": {
     "posts": [],

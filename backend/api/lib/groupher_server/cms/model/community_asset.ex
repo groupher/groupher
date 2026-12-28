@@ -68,6 +68,7 @@ defmodule GroupherServer.CMS.Model.CommunityAsset do
     field(:url_hash, :string)
     field(:storage, :string)
     field(:storage_key, :string)
+    field(:requires_reader_access, :boolean, default: false)
     field(:public_ref, :string)
     field(:content_hash, :string)
 

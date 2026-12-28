@@ -11,6 +11,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Comment do
   """
   use Helper.GqlSchemaSuite
 
+  input_object :annotation_note_edit_input do
+    field(:id, non_null(:id))
+    field(:note, non_null(:string))
+  end
+
   object :cms_comment_mutations do
     @desc "write a comment"
     field :create_comment, :article_comment_result do
@@ -27,6 +32,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Comment do
 
     @desc "update a comment"
     field :update_comment, :article_comment_result do
+      arg(:item_edits, list_of(non_null(:widget_item_edit_input)))
+      arg(:annotation_notes, list_of(non_null(:annotation_note_edit_input)))
       arg(:comment, non_null(:comment_path_input))
       arg(:body_bag, non_null(:artiment_body_bag_input))
       arg(:expected_version, non_null(:integer))
@@ -48,6 +55,17 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Comment do
       middleware(M.FrontDesk, :comment)
 
       resolve(&R.CMS.Comments.delete_comment/3)
+    end
+
+    @desc "restore a comment"
+    field :restore_comment, :article_comment_result do
+      arg(:comment, non_null(:comment_path_input))
+      arg(:command_id, non_null(:id))
+
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :comment)
+
+      resolve(&R.CMS.Comments.restore_comment/3)
     end
 
     @desc "reply to a comment"

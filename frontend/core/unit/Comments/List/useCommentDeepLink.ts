@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { type RefObject, useEffect, useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
+import { viewerQueryKeys } from '~/query/key'
 import type { TComment } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 
 import { useCommentFeed } from '../pagination/context'
 import S from '../schema'
@@ -13,52 +15,75 @@ const targetFromHash = (): string | null => {
   return match?.[1] ?? null
 }
 
-const containsComment = (entries: readonly TComment[], target: string): boolean =>
-  entries.some(
-    (comment) =>
-      String(comment.innerId) === target || containsComment(comment.replies ?? [], target),
-  )
-
 /** Fetches a linked Comment even when pagination has not loaded its page. */
-export default function useCommentDeepLink(entries: readonly TComment[]): TComment | null {
+export default function useCommentDeepLink(
+  list: RefObject<HTMLDivElement | null>,
+): TComment | null {
+  const { accountScope, loading } = useAccount()
   const { collection } = useCommentFeed()
   const [target, setTarget] = useState(targetFromHash)
   const article = collection.article
-  const inPage = target ? containsComment(entries, target) : false
+  const [mountedTarget, setMountedTarget] = useState<Element | null>(null)
+  const inPage = !!target && mountedTarget?.id === `comment-${target}`
+
+  useEffect(() => {
+    const root = list.current
+    if (!root || !target) {
+      setMountedTarget(null)
+      return
+    }
+
+    // Nested replies mount independently when their parent expands or its page changes.
+    const update = () => setMountedTarget(root.querySelector(`#comment-${target}`))
+    update()
+    const observer = new MutationObserver(update)
+    observer.observe(root, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [list, target])
 
   useEffect(() => {
     const update = () => setTarget(targetFromHash())
+    update()
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
 
   const targetQuery = useQuery({
     queryKey: [
-      'comment-deep-link-shared-v1',
+      ...viewerQueryKeys.all,
+      accountScope ?? 'anonymous',
+      'comment-deep-link',
       article.community,
       article.thread,
       article.innerId,
       target,
     ],
-    enabled: Boolean(target && article.innerId && !inPage),
-    queryFn: async () => {
-      const result = await browserGraphQLRequest(S.oneComment, {
-        comment: { article, innerId: target! },
-      })
+    enabled: !loading && Boolean(target && article.innerId && !inPage),
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const result = await browserGraphQLRequest(
+        S.oneComment,
+        {
+          comment: { article, innerId: target! },
+        },
+        { signal },
+      )
       return (result.oneComment ?? null) as TComment | null
     },
   })
 
   const loaded = targetQuery.data
-  const overlay = loaded && target && !inPage ? loaded : null
+  const overlay = !loading && loaded && target && !inPage ? loaded : null
 
   useEffect(() => {
     if (!target || (!inPage && !overlay)) return
     const frame = requestAnimationFrame(() => {
-      document.getElementById(`comment-${target}`)?.scrollIntoView({ block: 'center' })
+      ;(inPage ? mountedTarget : document.getElementById(`comment-${target}`))?.scrollIntoView({
+        block: 'center',
+      })
     })
     return () => cancelAnimationFrame(frame)
-  }, [target, inPage, overlay])
+  }, [target, inPage, overlay, mountedTarget])
 
   return overlay
 }

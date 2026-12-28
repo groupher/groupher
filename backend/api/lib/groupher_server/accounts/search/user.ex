@@ -29,7 +29,7 @@ defmodule GroupherServer.Accounts.Search.User do
   @spec search(String.t()) :: {:ok, [User.t()]} | {:error, any()}
   def search(name) do
     query =
-      User
+      Accounts.Profiles.List.registered()
       |> where([u], ilike(u.nickname, ^"%#{name}%") or ilike(u.login, ^"%#{name}%"))
 
     query

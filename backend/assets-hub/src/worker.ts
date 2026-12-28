@@ -21,6 +21,7 @@ import {
   verifyPublishClaim,
   verifyCapability,
   verifyReviewReadCapability,
+  verifyAttachmentReadCapability,
 } from './capability'
 import { GeneratedImageBatchDO } from './generated-batch-do'
 import {
@@ -549,7 +550,12 @@ const serveAsset = async (request: Request, env: Env) => {
   return serveOriginalByStorageKey(env, originInfo, request.method)
 }
 
-const serveReviewImage = async (request: Request, env: Env, token: string) => {
+const servePrivateAsset = async (
+  request: Request,
+  env: Env,
+  token: string,
+  attachment: boolean,
+) => {
   if (!['GET', 'HEAD'].includes(request.method)) {
     return errorResponse('method_not_allowed', 'Method not allowed.', 405, {
       allow: 'GET, HEAD',
@@ -558,7 +564,8 @@ const serveReviewImage = async (request: Request, env: Env, token: string) => {
   }
 
   try {
-    const capability = verifyReviewReadCapability(token, env)
+    const verify = attachment ? verifyAttachmentReadCapability : verifyReviewReadCapability
+    const capability = verify(token, env)
     const object = await env.ASSETS_BUCKET.get(capability.objectKey)
     const contentType = object?.httpMetadata?.contentType
 
@@ -578,7 +585,8 @@ const serveReviewImage = async (request: Request, env: Env, token: string) => {
     const headers = new Headers({
       'cache-control': noStore,
       'content-length': String(object.size),
-      'content-type': contentType,
+      'content-type': attachment ? 'application/octet-stream' : contentType,
+      ...(attachment && { 'content-disposition': 'attachment' }),
       'x-content-type-options': 'nosniff',
     })
     return new Response(request.method === 'HEAD' ? null : object.body, { headers })
@@ -677,8 +685,14 @@ export default {
 
     if (url.pathname === '/internal/assets/delete') return enqueueAssetDelete(request, env)
 
-    const reviewImageMatch = url.pathname.match(/^\/review\/([^/]+)$/)
-    if (reviewImageMatch) return serveReviewImage(request, env, reviewImageMatch[1]!)
+    const privateAssetMatch = url.pathname.match(/^\/(review|attachments)\/([^/]+)$/)
+    if (privateAssetMatch)
+      return servePrivateAsset(
+        request,
+        env,
+        privateAssetMatch[2]!,
+        privateAssetMatch[1] === 'attachments',
+      )
 
     if (url.pathname === '/generated-batches' || url.pathname.startsWith('/generated-batches/')) {
       return handleGeneratedBatchRequest(request, env)

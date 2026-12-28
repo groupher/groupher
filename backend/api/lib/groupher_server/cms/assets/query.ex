@@ -418,7 +418,7 @@ defmodule GroupherServer.CMS.Assets.Query do
     public_ref = String.trim(public_ref)
 
     CommunityAsset
-    |> where([asset], asset.public_ref == ^public_ref)
+    |> where([asset], asset.public_ref == ^public_ref and not asset.requires_reader_access)
     |> where([asset], not is_nil(asset.storage))
     |> where([asset], not is_nil(asset.storage_key))
     |> where([asset], is_nil(asset.deleted_at))

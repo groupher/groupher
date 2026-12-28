@@ -78,6 +78,28 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   @doc "Checks Article or Doc mutation admission without loading or locking resources."
   @spec check_access(User.t() | atom() | nil, atom(), ArticleContext.t() | DocContext.t()) ::
           {:ok, :pass} | {:error, ErrorCat.error()}
+  def check_access(
+        %User{type: :registered, id: user_id} = actor,
+        action,
+        %ArticleContext{
+          article: %{visibility: :admins_only, visibility_community_id: id} = article,
+          community: %{id: id},
+          community_passport_scope: %{
+            actor_id: user_id,
+            community_id: id,
+            community: %{member_id: member_id}
+          }
+        } = context
+      )
+      when not is_nil(member_id) do
+    check_loaded(actor, action, article, context)
+  end
+
+  def check_access(actor, _action, %ArticleContext{article: %{visibility: :admins_only}})
+      when actor not in [:system, :operations] do
+    {:error, ErrorCat.permission_denied()}
+  end
+
   def check_access(actor, action, %ArticleContext{article: article} = context)
       when is_map(article) do
     check_loaded(actor, action, article, context)
