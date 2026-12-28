@@ -288,6 +288,31 @@ test(
       await expectUnread(recipient, 1, 0)
     })
 
+    await test.step('Decline direct notices without enrolling in email', async () => {
+      await visitSignedIn(recipient, home)
+      await openAccountMenu(recipient)
+      await recipient.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
+      await recipient.getByRole('button', { name: /^(Notification settings|通知设置)$/ }).click()
+      const direct = recipient.getByRole('checkbox', {
+        name: /^(Direct mentions and comment replies|直接提及和评论回复)$/,
+      })
+      await expect(direct).toBeChecked()
+      await direct.uncheck()
+      const readPreferences = () =>
+        data(
+          recipient,
+          `query InboxChannels {
+          directPreferences { enabled generation }
+          emailPreferences { verified enabled revision }
+        }`,
+        )
+      await expect.poll(readPreferences).toEqual({
+        directPreferences: { enabled: false, generation: 1 },
+        emailPreferences: { verified: false, enabled: false, revision: 0 },
+      })
+      await expectUnread(recipient, 1, 0)
+    })
+
     await recipient.goto(home)
     await openAccountMenu(recipient)
     const logout = recipient.waitForResponse(
