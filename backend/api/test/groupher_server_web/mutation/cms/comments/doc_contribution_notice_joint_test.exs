@@ -153,8 +153,9 @@ defmodule GroupherServer.Test.Mutation.DocContributionNoticeJointTest do
     origin
   end
 
-  defp operation!(command_id),
-    do: Repo.get_by!(CommandReceipt, command_id: command_id).operation_ref
+  defp operation!(command_id) do
+    Repo.get_by!(CommandReceipt, command_id: command_id).operation_ref
+  end
 
   defp outbox!(event) do
     Repo.get_by!(OutboxEvent,
@@ -247,8 +248,9 @@ defmodule GroupherServer.Test.Mutation.DocContributionNoticeJointTest do
     Application.put_env(:groupher_server, :doc_mention_test_deadline, value)
   end
 
-  defp restore_deadline(:error),
-    do: Application.delete_env(:groupher_server, :doc_mention_test_deadline)
+  defp restore_deadline(:error) do
+    Application.delete_env(:groupher_server, :doc_mention_test_deadline)
+  end
 
   defp mention_body(recipient) do
     mock_body_bag(
