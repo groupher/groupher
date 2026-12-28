@@ -244,7 +244,16 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert_receive {:poll, _}
     flush_platform_messages()
 
-    # The positive control above arms the production timer in this test process.
+    assert {:ok, _} = EventHub.live_registry(:search)
+    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    assert Repo.reload!(due_progress) == due_progress
+    assert Repo.reload!(due_key) == due_key
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [])
+    EventHub.install_registry!()
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:search)
+
+    # The production timer now has to rely on the draining writer guard.
     assert {:error, :legacy_frozen} = Indexer.upsert_article(:post, article.id)
     assert_receive :search_reconcile, 35_000
     assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
@@ -259,8 +268,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
 
     assert Repo.one!(progress_query) == claim
     Application.put_env(:groupher_server, :search_writer_target, Map.put(target, :generation, 2))
-    Application.put_env(:groupher_server, :event_hub_live_scopes, [])
-    EventHub.install_registry!()
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:search)
 
     assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
     regenerated = Repo.reload!(due_progress)
