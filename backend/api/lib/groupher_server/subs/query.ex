@@ -46,7 +46,8 @@ defmodule GroupherServer.Subs.Query do
          {:ok, canonical} <- CMS.check_resource_access(actor, :read, community),
          {:ok, domain} <- domain(canonical.ref),
          {:ok, selected} <- current(canonical.ref, id) do
-      {:ok, %{post_available: not is_nil(domain.post_enabled_from_boundary), current: selected}}
+      available = not is_nil(domain.post_enabled_from_boundary)
+      {:ok, %{post_available: available, topic_available: available and Subs.Config.topics_enabled?(), current: selected}}
     else
       false -> {:ok, nil}
       {:error, :subs_domain_unavailable} -> {:ok, nil}

@@ -28,6 +28,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
   alias GroupherServerWeb.Schema
   import_types(Schema.CMS.Metrics)
+  import_types(Schema.CMS.TopicTypes)
 
   enum :passport_action do
     passport_action_values()
@@ -3387,6 +3388,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :community_subscription_choice do
+    field(:topic_available, non_null(:boolean))
     field(:post_available, non_null(:boolean))
     field(:current, :community_subscription)
   end

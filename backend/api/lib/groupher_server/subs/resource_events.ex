@@ -250,7 +250,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
       authorized: eligible,
       revoked: not eligible,
       inbox: if(eligible, do: {match.channel_generation, match.channel_generation}),
-      email: nil
+      email: Subs.EmailAuthorization.channel(match, eligible)
     }
 
     %{{:subscription, match.match_ref} => reason}

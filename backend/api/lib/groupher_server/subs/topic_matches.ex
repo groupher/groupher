@@ -683,7 +683,11 @@ defmodule GroupherServer.Subs.TopicMatches do
       end
 
     case Repo.insert_all(Match, [attrs], on_conflict: :nothing, returning: true) do
-      {1, [saved]} -> Subs.TopicEvents.publish(registry, saved)
+      {1, [saved]} ->
+        with {:ok, _} <- Subs.EmailAuthorization.freeze(saved) do
+          Subs.TopicEvents.publish(registry, saved)
+        end
+
       {0, []} -> existing(attrs)
     end
   end

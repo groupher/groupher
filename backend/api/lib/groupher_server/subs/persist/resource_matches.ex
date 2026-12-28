@@ -81,7 +81,11 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
 
   defp insert(attrs) do
     case Repo.insert_all(Match, [attrs], on_conflict: :nothing, returning: true) do
-      {1, [record]} -> Subs.ResourceEvents.publish(record)
+      {1, [record]} ->
+        with {:ok, _} <- GroupherServer.Subs.EmailAuthorization.freeze(record) do
+          Subs.ResourceEvents.publish(record)
+        end
+
       {0, []} -> existing(attrs)
     end
   end

@@ -177,5 +177,18 @@ defmodule GroupherServer.Messaging.EmailWorker do
     access.(recipient, notice, type, ref)
   end
 
-  defp verify(_, _, _, _, _), do: :deferred
+  defp verify(_, recipient, _, "subscription", ref) do
+    case GroupherServer.Subs.email_delivery_in_transaction(ref, recipient) do
+      {:ok, _} -> :eligible
+      {:error, :email_not_authorized} -> :invalid
+      {:error, _} -> :deferred
+    end
+  end
+
+  defp verify(_, recipient, notice, type, ref) do
+    case Messaging.DirectEmailAccess.verify_in_transaction(recipient, notice, type, ref) do
+      {:ok, :eligible} -> :eligible
+      {:error, _} -> :deferred
+    end
+  end
 end

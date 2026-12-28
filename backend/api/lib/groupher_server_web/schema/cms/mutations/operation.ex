@@ -20,6 +20,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
   alias Passport.GateAction, as: Action
 
   object :cms_operation_mutations do
+    import_fields(:topic_mutations)
     @desc "Create a stable Article and its default mutable WorkingCopy"
     field :create_article, :article_working_copy do
       arg(:command_id, non_null(:id))

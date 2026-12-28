@@ -17,6 +17,7 @@ export const sharedDocuments = [
   'frontend/core/schemas/pages/doc.fragments.ts',
   'frontend/core/schemas/pages/community.ts',
   'frontend/core/schemas/pages/postSubscription.ts',
+  'frontend/core/schemas/pages/postTopics.ts',
   'frontend/core/schemas/pages/action.ts',
   'frontend/core/schemas/pages/misc.ts',
   'frontend/core/schemas/pages/credentials.ts',

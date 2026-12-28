@@ -170,6 +170,36 @@ defmodule GroupherServer.Subs.MatchEvents do
   end
 
   @doc "复核同一收件人与原发生的已写入订阅依据，再统一投影。"
+  def project_recipient(fact, _, %Match{topic_revision: revision} = match)
+      when revision > 1 do
+    recipient = match.recipient_id
+
+    with %CMS.Model.ArticleEvent{actor_id: actor} <-
+           Repo.get_by(CMS.Model.ArticleEvent,
+             operation_ref: match.operation_ref,
+             article_id: match.target_ref,
+             after_snapshot_id: match.selection_ref,
+             type: :publish
+           ),
+         true <- is_integer(actor) and actor > 0 and actor != recipient,
+         {:ok, direct} <- CMS.post_edit_mention_evidence(match.operation_ref, match.scope_ref, recipient),
+         {:ok, subscriptions} <- edit_evidence(match.operation_ref, match.scope_ref, recipient) do
+      Messaging.reconcile_article_edit_mention_in_transaction(%{
+        recipient_id: recipient,
+        actor_id: actor,
+        scope: {:binding, match.scope_ref},
+        target_ref: match.target_ref,
+        occurred_at: fact.occurred_at,
+        source: {:edit, match.operation_ref, Map.merge(direct, subscriptions)},
+        proof: :confirmed
+      })
+    else
+      false -> {:ok, :self_authored}
+      nil -> {:error, :topic_source_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
   def project_recipient(%{author_id: id}, _, %{recipient_id: id}), do: {:ok, :self_authored}
 
   def project_recipient(fact, domain, %Match{source_event_id: source_id, recipient_id: recipient} = match) do
@@ -295,8 +325,8 @@ defmodule GroupherServer.Subs.MatchEvents do
 
   defp match_eligibility(match, _, _, match), do: {:ok, :eligible}
 
-  defp match_eligibility(%Match{authorization_type: :public_post_topic} = match, fact, domain, _) do
-    Subs.TopicMatches.recovery_eligibility(match, fact, domain)
+  defp match_eligibility(%Match{authorization_type: :public_post_topic} = match, _fact, _domain, _) do
+    Subs.TopicMatches.verify_delivery(match)
   end
 
   defp match_eligibility(match, fact, domain, _), do: Matches.verify_delivery(match, fact, domain)
@@ -309,7 +339,7 @@ defmodule GroupherServer.Subs.MatchEvents do
          authorized: status != :suspended,
          revoked: status == :terminated,
          inbox: if(status != :suspended, do: {match.channel_generation, match.channel_generation}),
-         email: nil
+         email: Subs.EmailAuthorization.channel(match, status == :eligible)
        }}
     end)
   end

@@ -712,11 +712,52 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       is_nil(event.meta.causation_id)
   end
 
+  @doc "同次编辑的完整提及集合须分别通过原事件、实例和当前权限校验。"
+  def topic_evidence(operation, scope, recipient) do
+    rows =
+      Repo.all(
+        from(r in Receipt,
+          where: r.occurrence_type == :edit and r.source_type == :post,
+          where: r.occurrence_ref == ^operation and r.scope_ref == ^scope,
+          where: r.recipient_id == ^recipient
+        )
+      )
+
+    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
+      key = Jason.encode!([row.instance_id, scope])
+
+      with %EventHub.Model.Event{id: id} <-
+             Repo.get_by(EventHub.Model.Event,
+               type: "article_edit_mention_recorded",
+               business_key: key
+             ),
+           {:ok, origin} <- source_event(id, :article_edit_mention_recorded),
+           true <- valid_origin?(origin) and origin.payload.recipient_id == recipient,
+           {:ok, state} <- evidence(origin),
+           {:ok, proof} <- reason(state, origin.payload) do
+        {:cont, {:ok, Map.put(acc, {:mention, row.instance_id}, proof)}}
+      else
+        _ -> {:halt, {:error, :direct_evidence_pending}}
+      end
+    end)
+  end
+
+  defp subscription_evidence(%{type: :article_edit_mention_recorded, payload: %{thread: "post"} = data}) do
+    GroupherServer.Subs.edit_subscription_evidence_in_transaction(
+      data.occurrence_ref,
+      data.scope_ref,
+      data.recipient_id
+    )
+  end
+
+  defp subscription_evidence(_), do: {:ok, %{}}
+
   defp deliver(origin) do
     data = origin.payload
 
     with {:ok, state} <- evidence(origin),
-         {:ok, reason} <- reason(state, data) do
+         {:ok, reason} <- reason(state, data),
+         {:ok, subscriptions} <- subscription_evidence(origin) do
       Messaging.reconcile_article_edit_mention_in_transaction(%{
         recipient_id: data.recipient_id,
         actor_id: data.actor_id,
@@ -725,7 +766,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
         occurred_at: origin.meta.occurred_at,
         source:
           {occurrence_type(origin.type), data.occurrence_ref,
-           %{{:mention, data.instance_ref} => reason}},
+           Map.put(subscriptions, {:mention, data.instance_ref}, reason)},
         proof: :confirmed
       })
     end

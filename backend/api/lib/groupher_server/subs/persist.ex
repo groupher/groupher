@@ -112,7 +112,7 @@ defmodule GroupherServer.Subs.Persist do
              active_from_boundary: boundary,
              topic_query: Jason.decode!(canonical),
              topic_digest: digest,
-             topic_semantics: "post-direct:1"
+             topic_semantics: Subs.TopicRules.semantics(query)
            }),
          {:ok, _} <- insert_channel(condition, boundary) do
       {:ok,

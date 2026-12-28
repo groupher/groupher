@@ -21,6 +21,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   alias Passport.GateAction, as: Action
 
   object :cms_queries do
+    import_fields(:topic_queries)
     @desc "社区诊断日志"
     field :paged_community_logs, :community_logs do
       arg(:community, non_null(:string))

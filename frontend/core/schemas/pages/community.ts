@@ -4,6 +4,7 @@ export const communitySubscriptionChoice = graphql(`
   query CommunitySubscriptionChoice($community: String!) {
     communitySubscriptionChoice(community: $community) {
       postAvailable
+      topicAvailable
       current {
         subscriptionId
         revision

@@ -25,6 +25,10 @@ defmodule GroupherServer.Subs.EmailAuthorization do
     Subs.ResourceEvents.delivery_eligibility(match)
   end
 
+  defp visible(%Match{authorization_type: :public_post_topic} = match) do
+    Subs.TopicMatches.verify_delivery(match)
+  end
+
   defp visible(%Match{} = match) do
     with {:ok, root} <-
            EventHub.source_event(
@@ -41,6 +45,36 @@ defmodule GroupherServer.Subs.EmailAuthorization do
     end
   end
 
+
+  @doc "只在首次插入 Match 时冻结原账户渠道，重放不补录。"
+  def freeze(match) do
+    case verify(match.match_ref, match.recipient_id) do
+      {:ok, _} ->
+        GroupherServer.Messaging.freeze_email_source_in_transaction(match.recipient_id, source(match))
+
+      {:error, :email_not_authorized} ->
+        {:ok, :disabled}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  @doc "同一原发生与本人条件均连续时才投影邮件依据。"
+  def channel(match, true) do
+    with {:ok, _} <- verify(match.match_ref, match.recipient_id),
+         {:ok, proof} <-
+           GroupherServer.Messaging.email_source_channel_in_transaction(match.recipient_id, source(match)) do
+      proof
+    else
+      {:error, :email_not_authorized} -> nil
+      {:error, reason} -> raise ArgumentError, "订阅邮件授权取证失败：#{inspect(reason)}"
+    end
+  end
+
+  def channel(_, false), do: nil
+
+  defp source(match), do: {:subscription, match.match_ref, match.scope_ref}
   @doc "调用方在同一事务中核对原代次、资源权限和账号偏好。"
   def verify(match_ref, recipient_id) do
     if Repo.in_transaction?() do

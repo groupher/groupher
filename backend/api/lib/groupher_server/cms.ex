@@ -614,6 +614,11 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "核对同次 Post 编辑的全部直接提及。"
+  defdelegate post_edit_mention_evidence(operation, scope, recipient),
+    to: __MODULE__.Articles.EditMention,
+    as: :topic_evidence
+
   @doc "由社区所有者管理私有成员实例。"
   defdelegate update_private_membership(site, actor, command_id, params),
     to: __MODULE__.Communities.PrivateMembership,
