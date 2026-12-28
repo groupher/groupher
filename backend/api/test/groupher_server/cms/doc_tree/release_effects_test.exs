@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   import Ecto.Query
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, Activity, CMS, Messaging, Performance, Repo}
+  alias GroupherServer.{Accounts, Activity, CMS, EventHub, Messaging, Performance, Repo}
 
   alias CMS.DocTree.Commands.{
     CreateWorkspaceNode,
@@ -820,6 +820,25 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     new_jobs = Repo.all(from(row in Oban.Job, select: row.id)) -- initial_jobs
     new_events = Repo.all(from(row in Event, select: row.id)) -- initial_events
     new_receipts = Repo.all(from(row in CommandReceipt, select: row.id)) -- initial_receipts
+
+    article_ref = f.article.id
+    community_id = Integer.to_string(f.community.id)
+
+    Repo.delete_all(
+      from(page in EventHub.Model.Event,
+        join: outbox in Event,
+        on:
+          outbox.event == "comment.inbox_delivery" and outbox.resource_type == "comment_notice" and
+            outbox.resource_id == fragment("?::text", page.id) and
+            outbox.operation_ref == page.operation_ref and
+            fragment("?->>'origin_ref'", outbox.data) == fragment("?::text", page.id),
+        where:
+          page.type == "post_comment_review_page" and
+            fragment("?->>'article_ref'", page.payload) == ^article_ref and
+            fragment("?->>'community_id'", page.payload) == ^community_id
+      )
+    )
+
     Repo.delete_all(from(row in Oban.Job, where: row.id in ^new_jobs))
     Repo.delete_all(from(row in CMS.Outbox.Retry, where: row.event_id in ^new_events))
     Repo.delete_all(from(row in Event, where: row.id in ^new_events))
