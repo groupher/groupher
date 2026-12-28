@@ -109,6 +109,41 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     %{site: site, author: author, reader: reader, actor: actor, post: post, fact: fact}
   end
 
+  test "被引用选项通过公开路径独立选择，其他账号不能读取该关系", f do
+    article = %{
+      community: f.site.slug,
+      thread: "POST",
+      innerId: to_string(article_inner_id(f.post, f.site))
+    }
+
+    query = """
+    query PostSubscriptionChoice($article: ArticlePathInput!) {
+      postSubscriptionChoice(article: $article, option: POST_REFERENCE) {
+        scopeRef
+        current { subscriptionId revision }
+      }
+    }
+    """
+
+    mutation = """
+    mutation UpdatePostSubscription($article: ArticlePathInput!, $scopeRef: ID!, $commandId: ID!) {
+      updatePostSubscription(
+        article: $article, option: POST_REFERENCE, scopeRef: $scopeRef, commandId: $commandId,
+        action: SELECT, subscriptionId: "0", revision: 0
+      ) { current { subscriptionId revision } }
+    }
+    """
+
+    conn = simu_conn(:user, f.reader)
+    assert %{"scopeRef" => scope, "current" => nil} = gq_query(conn, query, %{article: article})
+    assert scope == to_string(f.fact.scope_ref)
+    args = %{article: article, scopeRef: scope, commandId: Ecto.UUID.generate()}
+    assert %{"current" => %{"revision" => 1} = chosen} = gq_query(conn, mutation, args)
+    assert %{"current" => ^chosen} = gq_query(conn, query, %{article: article})
+    assert %{"current" => nil} = gq_query(simu_conn(:user, f.actor), query, %{article: article})
+    assert {:ok, %{current: nil}} = Subs.post_choice(f.post, f.reader, :post_comment)
+  end
+
   @tag :controlled
   test "受控装配从真实首发、评论和解答交付站内，并沿原工作恢复", f do
     assert {:ok, registry} = EventHub.live_registry(:post_subscriptions)

@@ -38,6 +38,7 @@ export default function PostChoice({ accountScope, community, innerId, option }:
   const labels: Record<TProps['option'], string> = {
     POST_COMMENT: '新评论',
     POST_SOLUTION: '解答变化',
+    POST_REFERENCE: '新引用',
     DOC_RELEASE: '文档发布',
     TICKET_ACTIVITY: '工单进展',
   }

@@ -40,6 +40,7 @@ export default function PostSubscription({
     <section key={JSON.stringify([accountScope, slug, innerId])} aria-label='帖子订阅'>
       <PostChoice {...props} option='POST_COMMENT' />
       <PostChoice {...props} option='POST_SOLUTION' />
+      <PostChoice {...props} option='POST_REFERENCE' />
     </section>
   )
 }
