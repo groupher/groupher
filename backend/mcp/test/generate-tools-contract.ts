@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { FEEDBACK_CATEGORIES, feedbackIntent, supportsFeedback } from '../src/feedback.ts'
 import { TOOL_MANIFEST } from '../src/manifest.ts'
 
-const contractPath = new URL('../../../packages/contracts/mcp-tools.contract.json', import.meta.url)
+const contractPath = new URL('../../../packages/contracts/mcp/tools.contract.json', import.meta.url)
 const monitorContractPath = new URL('../../api/priv/mcp-call-contract.json', import.meta.url)
 const tools = TOOL_MANIFEST.map((tool) => {
   const optionalFeedback = supportsFeedback(tool.name)

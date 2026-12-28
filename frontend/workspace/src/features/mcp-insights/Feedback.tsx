@@ -6,7 +6,7 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 import useAccount from '~/stores/account/hooks'
 
-import catalog from '../../../../../packages/contracts/mcp-tools.contract.json'
+import catalog from '../../../../../packages/contracts/mcp/tools.contract.json'
 import { utcTime } from './format'
 import { mcpFeedback } from './queries'
 import useSalon from './salon'

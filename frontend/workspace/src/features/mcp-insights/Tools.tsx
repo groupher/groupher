@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 
 import useTrans from '~/hooks/useTrans'
 
-import catalog from '../../../../../packages/contracts/mcp-tools.contract.json'
+import catalog from '../../../../../packages/contracts/mcp/tools.contract.json'
 import useSalon from './salon'
 import type { InsightSearch } from './search'
 

@@ -19,7 +19,7 @@ pnpm --filter @groupher/mcp-server start
 
 ## 工具
 
-工具定义集中在 `src/manifest.ts`，服务按 manifest 注册和分发。每个条目包含名称、标题、描述、输入 schema、固定 GraphQL 文档和变量映射；Phoenix 的固定操作清单必须与文档保持一致。
+工具定义集中在 `src/manifest.ts`，服务按 manifest 注册和分发。每个条目包含名称、标题、描述、输入 schema、固定 GraphQL 文档和变量映射；固定 GraphQL 文档和权限标识来自 Phoenix 的固定操作清单。修改清单后，在 `backend/api` 运行 `mix mcp.export_operations` 更新 `src/operations.generated.ts`，可用 `mix mcp.export_operations --check` 只读检查。MCP 继续维护工具输入和结果校验、变量映射以及展示配置。
 
 - `current_user`：返回 `{ "login": "..." }`，身份只来自 MCP 凭据。
 - `community_analysis_overview`：参数 `community`、可选 `days`，返回社区分析概览。
@@ -83,7 +83,7 @@ pnpm --filter @groupher/mcp-server start
 
 收到上游响应头后，Worker 仍需读取并验证响应正文。等待超时、正文中断和不可解析响应记作 `unknown`，省略 `upstream_result` 并保留可验证的请求标识。已读到有效 GraphQL 错误时按执行结果分类。上游已确认结果后发生响应构造失败时，保留 `upstream_result` 并记录交付阶段失败。
 
-新增工具时，在 [Manifest](src/manifest.ts) 注册工具并运行 `pnpm --filter @groupher/mcp-server generate:tools`。命令同步更新 [Workspace 工具合同](../../packages/contracts/mcp-tools.contract.json) 和 [Phoenix 入库合同](../api/priv/mcp-call-contract.json)。新工具可直接采集调用标识、结果等基本事实。只有显式声明的 `summaryFields` 才会采集并校验诊断字段。Worker 测试在行为验证前检查两个生成物与 Manifest 一致。
+新增工具时，在 [Manifest](src/manifest.ts) 注册工具并运行 `pnpm --filter @groupher/mcp-server generate:tools`。命令同步更新 [Workspace 工具合同](../../packages/contracts/mcp/tools.contract.json) 和 [Phoenix 入库合同](../api/priv/mcp-call-contract.json)。新工具可直接采集调用标识、结果等基本事实。只有显式声明的 `summaryFields` 才会采集并校验诊断字段。Worker 测试在行为验证前检查两个生成物与 Manifest 一致。
 
 从 `backend/mcp` 运行以下命令。执行时，离线验收使用专用占位域名和占位 KV ID。
 

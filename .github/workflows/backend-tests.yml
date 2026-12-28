@@ -12,6 +12,8 @@ on:
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/workspace/src/routes/$community/third-part/api-tokens.tsx'
       - 'frontend/core/schemas/pages/credentials.ts'
+      - 'frontend/core/schemas/pages/ticket-operation.generated.ts'
+      - 'frontend/workspace/src/features/mcp-insights/**'
       - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
@@ -34,6 +36,8 @@ on:
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/workspace/src/routes/$community/third-part/api-tokens.tsx'
       - 'frontend/core/schemas/pages/credentials.ts'
+      - 'frontend/core/schemas/pages/ticket-operation.generated.ts'
+      - 'frontend/workspace/src/features/mcp-insights/**'
       - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
@@ -263,6 +267,14 @@ jobs:
       - name: Verify MCP tools contracts and Worker behavior
         working-directory: ${{ github.workspace }}
         run: pnpm --filter @groupher/mcp-server test
+
+      - name: Check Phoenix operation exports
+        if: matrix.partition == 1
+        env:
+          MIX_ENV: test
+        run: |
+          mix mcp.export_operations --check
+          mix graphql.export_ticket_operation --check
 
       - name: Run tests
         run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1
