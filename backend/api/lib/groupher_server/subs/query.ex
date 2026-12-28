@@ -29,7 +29,7 @@ defmodule GroupherServer.Subs.Query do
 
   @doc "只返回请求社区当前连续绑定上的本人选项。"
   def post_choice(%{thread: thread} = article, %User{} = actor, option)
-      when (thread == :post and option in [:post_comment, :post_solution]) or
+      when (thread == :post and option in [:post_comment, :post_solution, :post_reference]) or
              (thread == :ticket and option == :ticket_activity) or
              (thread == :doc and option == :doc_release) do
     with true <- Subs.Config.resource_enabled?(),
@@ -104,6 +104,8 @@ defmodule GroupherServer.Subs.Query do
         on: c.subscription_id == s.id and c.community_ref == s.community_ref,
         join: ch in ConditionChannel,
         on: ch.condition_id == c.id and ch.channel_type == :inbox,
+        left_join: email in ConditionChannel,
+        on: email.condition_id == c.id and email.channel_type == :email,
         where: s.community_ref == ^ref and s.user_id == ^user_id and s.option_type == :post_topic,
         where: s.resource_scope_ref == 0 and is_nil(s.cancelled_at_boundary),
         where: c.option_type == :post_topic and is_nil(c.ended_at_boundary),
@@ -121,6 +123,7 @@ defmodule GroupherServer.Subs.Query do
           channel_generation: ch.generation,
           ended_at_boundary: c.ended_at_boundary,
           paused: c.paused,
+          email_enabled: not is_nil(email.enabled_from_boundary),
           topic_query: c.topic_query,
           topic_digest: c.topic_digest,
           topic_semantics: c.topic_semantics
@@ -272,7 +275,7 @@ defmodule GroupherServer.Subs.Query do
       )
 
     query =
-      if option in [:ticket_activity, :doc_release] do
+      if option in [:ticket_activity, :doc_release, :post_reference] do
         where(query, [c, s], s.user_id != ^fact.actor_id)
       else
         query

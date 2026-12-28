@@ -49,7 +49,7 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
       )
       when map_size(params) == 5 and
              action in [:select, :pause, :resume, :cancel, :enable_email, :disable_email] and
-             ((thread == :post and option in [:post_comment, :post_solution]) or
+             ((thread == :post and option in [:post_comment, :post_solution, :post_reference]) or
                 (thread == :ticket and option == :ticket_activity) or
                 (thread == :doc and option == :doc_release)) and is_integer(scope) and
              scope > 0 and

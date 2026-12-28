@@ -79,6 +79,7 @@ defmodule GroupherServer.Subs.EmailAuthorization do
   def channel(_, false), do: nil
 
   defp source(match), do: {:subscription, match.match_ref, match.scope_ref}
+
   @doc "调用方在同一事务中核对原代次、资源权限和账号偏好。"
   def verify(match_ref, recipient_id) do
     if Repo.in_transaction?() do

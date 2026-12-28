@@ -23,7 +23,8 @@ defmodule GroupherServer.Subs.Model.Match do
         :post_solution,
         :post_topic,
         :ticket_activity,
-        :doc_release
+        :doc_release,
+        :post_reference
       ]
     )
 

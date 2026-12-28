@@ -83,7 +83,13 @@ defmodule GroupherServer.Subs.Persist do
   @doc "只在本人命令变更阶段写入已校验的原 Post 范围和单项选择。"
   def change_post(ref, user_id, %{scope: scope, option: option} = resource, params)
       when is_integer(scope) and scope > 0 and
-             option in [:post_comment, :post_solution, :ticket_activity, :doc_release] do
+             option in [
+               :post_comment,
+               :post_solution,
+               :ticket_activity,
+               :doc_release,
+               :post_reference
+             ] do
     change_choice(ref, user_id, resource, params)
   end
 
@@ -168,6 +174,13 @@ defmodule GroupherServer.Subs.Persist do
       false -> {:error, :topic_limit}
       true -> {:error, :duplicate_topic}
       {:error, _} = error -> error
+    end
+  end
+
+  defp topic_selection(domain, user_id, _, current, %{action: action}, boundary)
+       when action in [:enable_email, :disable_email] do
+    with {:ok, identity} <- change_selection(domain, user_id, nil, current, action, boundary) do
+      {:ok, Map.put(identity, :condition_id, current.condition_id)}
     end
   end
 

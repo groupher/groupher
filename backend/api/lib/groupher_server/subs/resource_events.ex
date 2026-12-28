@@ -38,9 +38,12 @@ defmodule GroupherServer.Subs.ResourceEvents do
   )
 
   event(:subs_reference_scan,
-    required: @scope ++ [:cursor, :source_ref, :source_scope, :snapshot_ref, :actor_id],
+    required:
+      @scope ++ [:cursor, :source_ref, :source_scope, :snapshot_ref, :actor_id, :occurrence_type],
     identity: [:origin_ref, :cursor],
-    compare: (@scope -- [:origin_ref]) ++ [:source_ref, :source_scope, :snapshot_ref, :actor_id],
+    compare:
+      (@scope -- [:origin_ref]) ++
+        [:source_ref, :source_scope, :snapshot_ref, :actor_id, :occurrence_type],
     validator: :valid_reference?,
     require_suboperation: true
   )
@@ -107,6 +110,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
       |> Map.merge(%{
         source_ref: edge.source_article_id,
         source_scope: selection.binding_ref,
+        occurrence_type: selection.occurrence_type,
         snapshot_ref: edge.snapshot_id,
         actor_id: actor_id
       })
@@ -124,7 +128,8 @@ defmodule GroupherServer.Subs.ResourceEvents do
   def valid_reference?(payload) do
     valid_scan?(payload) and uuid?(payload.source_ref) and uuid?(payload.snapshot_ref) and
       is_integer(payload.actor_id) and payload.actor_id > 0 and
-      is_integer(payload.source_scope) and payload.source_scope > 0
+      is_integer(payload.source_scope) and payload.source_scope > 0 and
+      payload.occurrence_type in ["publication", "edit"]
   end
 
   @doc "每个已封存的 Doc 发布成员只登记一次原发生。"
@@ -277,10 +282,6 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
-  defp apply_event(%{type: :subs_reference_scan, payload: %{cursor: "first"}} = event) do
-    CMS.verify_reference_subscription_in_transaction(event)
-  end
-
   defp apply_event(%{type: :subs_doc_release_scan} = event) do
     with {:ok, source} <- original(event),
          {:ok, :current, fact, domain} <- Subs.DocRelease.locked(source),
@@ -305,9 +306,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
-  defp apply_event(%{type: :subs_ticket_scan} = event) do
+  defp apply_event(%{type: type} = event)
+       when type in [:subs_ticket_scan, :subs_reference_scan] do
     with {:ok, source} <- original(event),
-         {:ok, :current, fact, domain} <- Subs.TicketActivity.locked(source),
+         {:ok, :current, fact, domain} <- locked_resource(source),
          {:ok, after_id} <- cursor(event.payload.cursor),
          {:ok, next} <- Subs.Persist.ResourceMatches.claim_page(fact, domain, source.id, after_id) do
       if next do
@@ -350,6 +352,12 @@ defmodule GroupherServer.Subs.ResourceEvents do
       _ -> {:error, :match_conflict}
     end
   end
+
+  defp locked_resource(%{type: :subs_ticket_scan} = source),
+    do: Subs.TicketActivity.locked(source)
+
+  defp locked_resource(%{type: :subs_reference_scan} = source),
+    do: Subs.PostReference.locked(source)
 
   defp original(%{payload: %{cursor: "first"}} = source), do: {:ok, source}
 
@@ -469,6 +477,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
+  defp verified(%Match{condition_option_type: :post_reference} = match) do
+    Subs.PostReference.verify(match)
+  end
+
   defp verified(%Match{condition_option_type: :doc_release} = match) do
     Subs.DocRelease.verify(match)
   end
@@ -546,6 +558,28 @@ defmodule GroupherServer.Subs.ResourceEvents do
     )
   end
 
+  @doc "同一来源操作下按原引用实例合并全部独立订阅理由。"
+  def reference_evidence(operation_ref, source_scope, recipient_id) do
+    if Repo.in_transaction?() do
+      matches =
+        Repo.all(
+          from(m in Match,
+            join: e in EventHub.Model.Event,
+            on: e.id == m.source_event_id,
+            where:
+              m.condition_option_type == :post_reference and m.operation_ref == ^operation_ref,
+            where: m.recipient_id == ^recipient_id and e.type == "subs_reference_scan",
+            where: fragment("? ->> 'source_scope' = ?", e.payload, ^to_string(source_scope)),
+            order_by: m.scope_ref
+          )
+        )
+
+      collect_evidence(matches)
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   defp resource_evidence(option, identity, ref, scope_ref, recipient_id) do
     if Repo.in_transaction?() do
       matches =
@@ -556,16 +590,24 @@ defmodule GroupherServer.Subs.ResourceEvents do
           )
         )
 
-      Enum.reduce_while(matches, {:ok, %{}}, fn match, {:ok, result} ->
-        case evidence_for(match) do
-          {:ok, proof} -> {:cont, {:ok, Map.merge(result, proof)}}
-          {:error, _} = error -> {:halt, error}
-        end
-      end)
+      collect_evidence(matches)
     else
       {:error, :transaction_required}
     end
   end
+
+  defp collect_evidence(matches) do
+    Enum.reduce_while(matches, {:ok, %{}}, fn match, {:ok, result} ->
+      case evidence_for(match) do
+        {:ok, proof} -> {:cont, {:ok, Map.merge(result, proof)}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  @doc "按来源绑定和原发表操作读取两端引用证明。"
+  def verify_reference_reads(recipient, anchors),
+    do: verify_reads(recipient, anchors, :post_reference)
 
   @doc "读取原 Doc 发布的订阅依据。"
   def verify_doc_reads(recipient, anchors), do: verify_reads(recipient, anchors, :doc_release)
@@ -602,6 +644,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp verify_reads(_, _, _), do: {:error, :resource_unverified}
 
+  defp resource_proofs(:post_reference, matches), do: Subs.PostReference.read_proofs(matches)
   defp resource_proofs(:doc_release, matches), do: Subs.DocRelease.read_proofs(matches)
   defp resource_proofs(:ticket_activity, matches), do: Subs.TicketActivity.read_proofs(matches)
   defp resource_proofs(:post_solution, matches), do: CMS.read_post_solution_proofs(matches)
@@ -625,6 +668,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp valid_read_anchor?(_, _), do: false
 
+  defp valid_occurrence?(ref, :post_reference), do: uuid?(ref)
   defp valid_occurrence?(ref, :doc_release), do: uuid?(ref)
 
   defp valid_occurrence?(ref, :ticket_activity) when is_binary(ref) do
@@ -677,7 +721,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
       anchor = Map.fetch!(input, match.match_ref)
       proof = Map.fetch!(proofs, match.match_ref)
 
-      if anchor.scope_ref == match.scope_ref and
+      if anchor.scope_ref == Map.get(proof, :source_scope, match.scope_ref) and
            occurrence_matches?(match, anchor, proof) and
            anchor.actor_id == proof.actor_id and
            DateTime.compare(anchor.occurred_at, match.occurred_at) == :eq and
@@ -689,6 +733,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
         {:halt, {:error, :resource_unverified}}
       end
     end)
+  end
+
+  defp occurrence_matches?(%Match{condition_option_type: :post_reference} = match, anchor, proof) do
+    ref =
+      if proof.occurrence_type == :publication, do: match.selection_ref, else: match.operation_ref
+
+    anchor.occurrence_ref == ref and Map.get(anchor, :occurrence_type) == proof.occurrence_type
   end
 
   defp occurrence_matches?(%Match{condition_option_type: :doc_release} = match, anchor, proof) do

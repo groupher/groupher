@@ -47,6 +47,22 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
                command_id: Ecto.UUID.generate()
              )
 
+    alias GroupherServer.Subs
+    article = %{target | community: site}
+
+    assert {:ok, %{scope_ref: scope, current: nil}} =
+             Subs.post_choice(article, ctx.bob, :post_reference)
+
+    input = %{
+      action: :select,
+      option: :post_reference,
+      scope_ref: scope,
+      subscription_id: 0,
+      revision: 0
+    }
+
+    assert {:ok, _} = Subs.update_post(article, ctx.bob, Ecto.UUID.generate(), input)
+
     binding = Repo.get_by!(ArticleBinding, article_id: target.id, community_id: site.id)
 
     link = %{
@@ -87,6 +103,88 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     assert {:ok, {:ok, :current}} =
              Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(event) end)
 
+    assert event.payload.occurrence_type == "publication"
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(event, nil) end)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(event, nil) end)
+
+    match = Repo.get_by!(Subs.Model.Match, source_event_id: record.id, recipient_id: ctx.bob.id)
+    assert match.condition_option_type == :post_reference
+    assert match.scope_ref == scope
+
+    anchor = %{
+      match_ref: match.match_ref,
+      scope_ref: event.payload.source_scope,
+      occurrence_ref: event.payload.snapshot_ref,
+      occurrence_type: :publication,
+      actor_id: ctx.actor.id,
+      occurred_at: event.meta.occurred_at,
+      generation: match.channel_generation
+    }
+
+    proof = fn ->
+      Repo.transaction(fn -> Subs.verify_reference_reads_in_transaction(ctx.bob.id, [anchor]) end)
+    end
+
+    evidence = fn ->
+      Repo.transaction(fn ->
+        Subs.reference_subscription_evidence_in_transaction(
+          operation,
+          event.payload.source_scope,
+          ctx.bob.id
+        )
+      end)
+    end
+
+    reason = {:subscription, match.match_ref}
+    assert {:ok, {:ok, %{^reason => %{authorized: true}}}} = evidence.()
+    assert {:ok, {:ok, proofs}} = proof.()
+
+    assert %{access: :public, eligibility: :eligible, target_ref: source_id} =
+             proofs[match.match_ref]
+
+    assert source_id == source.id
+
+    change = Ecto.UUID.generate()
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> Subs.MatchRechecks.review_changed(source.id, 0, change) end)
+
+    registry = CMS.Articles.PostPublicationJoint.registry!()
+
+    review =
+      Repo.get_by!(GroupherServer.EventHub.Model.Event,
+        type: "subs_match_recheck_scope",
+        operation_ref: change
+      )
+
+    assert {:ok, scope_event} =
+             GroupherServer.EventHub.source_event(
+               registry,
+               review.id,
+               :subs_match_recheck_scope,
+               1
+             )
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.MatchRechecks.handle(scope_event, nil) end)
+
+    item =
+      Repo.get_by!(GroupherServer.EventHub.Model.Event,
+        type: "subs_match_recheck",
+        causation_id: review.id
+      )
+
+    assert item.payload["match_ref"] == match.match_ref
+
+    forged = %{event | payload: %{event.payload | snapshot_ref: Ecto.UUID.generate()}}
+
+    assert {:ok, {:error, :reference_scope_unverified}} =
+             Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(forged) end)
+
     edit = fn next_body ->
       work =
         Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: source.id, scope_type: :default)
@@ -119,6 +217,18 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
 
     assert {:ok, {:ok, :terminated}} =
              Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(event) end)
+
+    assert {:ok, {:ok, %{^reason => %{authorized: false, revoked: true}}}} = evidence.()
+    assert {:ok, {:ok, proofs}} = proof.()
+    assert %{access: :terminated} = proofs[match.match_ref]
+
+    assert Repo.exists?(
+             from(e in GroupherServer.EventHub.Model.Event,
+               where:
+                 e.type == "subs_match_recheck_scope" and
+                   fragment("? ->> 'scope_ref' = ?", e.payload, ^edge.id)
+             )
+           )
 
     edit.(body)
     renewed = Repo.get_by!(Relation, source_article_id: source.id, target_article_id: target.id)
