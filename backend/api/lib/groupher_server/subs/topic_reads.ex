@@ -78,6 +78,11 @@ defmodule GroupherServer.Subs.TopicReads do
           p1.id == m.source_event_id and
             p1.type in ["post_first_visible", "subs_post_topic_selection"] and
             p1.payload_version == 1,
+        left_join: edit in CMS.Model.ArticleEvent,
+        on:
+          p1.type == "subs_post_topic_selection" and edit.type == :publish and
+            edit.article_id == m.target_ref and edit.operation_ref == m.operation_ref and
+            edit.after_snapshot_id == m.selection_ref,
         join: history in subquery(Subs.TopicMatches.selection_history_query()),
         on:
           (p1.type == "post_first_visible" and history.occurrence_ref == m.occurrence_ref) or
@@ -97,6 +102,8 @@ defmodule GroupherServer.Subs.TopicReads do
                  not is_nil(s.cancelled_at_boundary) or not is_nil(c.ended_at_boundary) or
                  c.active_period != m.active_period or ch.generation != m.channel_generation or
                  ch.enabled_from_boundary != m.channel_start,
+             edit_actor: edit.actor_id,
+             edit_sequence: edit.sequence,
              paused: c.paused,
              condition_start: c.active_from_boundary,
              boundary: d.boundary,
@@ -114,13 +121,20 @@ defmodule GroupherServer.Subs.TopicReads do
       with false <- Map.has_key?(acc, match.match_ref),
            %{fact: fact, status: access} = proof <- facts[publication_ref(match)],
            true <- access in [:public, :unavailable, :terminated],
-           true <- valid_origin?(match, anchor, fact, p1_row),
+           true <- valid_origin?(match, anchor, fact, p1_row, current),
            true <- Subs.TopicEvents.valid_stored_record?(topic_row, match),
            true <- valid_source?(p1_row, match, fact) do
+        source = Map.put(fact, :private_boundary, p1_row.payload["private_boundary"])
+
+        access =
+          if Subs.TopicMembership.status(match, source) == :eligible,
+            do: access,
+            else: :terminated
+
         result = %{
           access: access,
-          eligibility: eligibility(match, current, proof),
-          actor_id: fact.author_id,
+          eligibility: eligibility(match, current, %{proof | status: access}),
+          actor_id: anchor.actor_id,
           match: match
         }
 
@@ -133,15 +147,15 @@ defmodule GroupherServer.Subs.TopicReads do
 
   defp publication_ref(match), do: match.topic_evidence["publication_ref"] || match.occurrence_ref
 
-  defp valid_origin?(match, anchor, fact, event) do
+  defp valid_origin?(match, anchor, fact, event, current) do
     keys =
       if event.type == "post_first_visible",
         do: @origin_keys,
         else: @origin_keys -- [:selection_ref, :occurrence_ref, :operation_ref, :rule_boundary]
 
     Map.take(match, keys) == Map.take(fact, keys) and
-      anchor.scope_ref == match.scope_ref and anchor.occurrence_ref == match.occurrence_ref and
-      anchor.actor_id == fact.author_id and match.recipient_id != fact.author_id and
+      anchor.scope_ref == match.scope_ref and valid_actor?(match, anchor, fact, event, current) and
+      match.recipient_id != anchor.actor_id and
       DateTime.compare(anchor.occurred_at, match.occurred_at) == :eq and
       DateTime.compare(match.occurred_at, event.occurred_at) == :eq and
       anchor.generation == match.channel_generation and
@@ -149,6 +163,16 @@ defmodule GroupherServer.Subs.TopicReads do
       match.topic_evidence["scope_ref"] == fact.scope_ref and
       match.topic_evidence["authority"] == "public_post" and
       match?(<<_::binary-size(64)>>, match.topic_evidence["condition_digest"])
+  end
+
+  defp valid_actor?(match, anchor, fact, %{type: "post_first_visible"}, _) do
+    Map.get(anchor, :occurrence_type, :publication) == :publication and
+      anchor.occurrence_ref == match.occurrence_ref and anchor.actor_id == fact.author_id
+  end
+
+  defp valid_actor?(match, anchor, _, event, current) do
+    Map.get(anchor, :occurrence_type) == :edit and anchor.occurrence_ref == match.operation_ref and
+      anchor.actor_id == current.edit_actor and current.edit_sequence == event.payload["sequence"]
   end
 
   defp valid_source?(%{type: "subs_post_topic_selection"} = event, match, fact) do
@@ -176,6 +200,12 @@ defmodule GroupherServer.Subs.TopicReads do
 
   defp valid_p1?(event, fact) do
     payload = Map.new(@p1_payload, &{Atom.to_string(&1), Map.fetch!(fact, &1)})
+
+    payload =
+      case Map.get(fact, :private_boundary) do
+        nil -> payload
+        boundary -> Map.put(payload, "private_boundary", boundary)
+      end
 
     Map.delete(event.payload, "recovery_deadline") == payload and
       event.business_key == Jason.encode!([fact.occurrence_ref]) and

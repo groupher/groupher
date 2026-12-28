@@ -18,8 +18,9 @@ defmodule GroupherServer.Subs.TopicEvents do
 
   event(:subs_post_topic_selection,
     required: @selection,
+    optional: [:private_boundary],
     identity: [:publication_ref, :sequence],
-    compare: @selection -- [:publication_ref, :sequence],
+    compare: (@selection -- [:publication_ref, :sequence]) ++ [:private_boundary],
     validator: :valid_selection?,
     require_suboperation: true
   )
@@ -44,6 +45,7 @@ defmodule GroupherServer.Subs.TopicEvents do
     with true <- Repo.in_transaction?(),
          true <- selection.type == :publish and selection.article_id == fact.target_ref,
          true <- selection.operation_ref == operation,
+         true <- private_boundary_valid?(fact, revision),
          {:ok, %{domain: %{boundary: boundary}}} <- boundary(fact),
          true <-
            revision.community_ref == fact.community_ref and revision.scope_ref == fact.scope_ref,
@@ -63,6 +65,12 @@ defmodule GroupherServer.Subs.TopicEvents do
           boundary: boundary
         })
 
+      payload =
+        case Map.get(revision, :private_boundary) do
+          nil -> payload
+          boundary -> Map.put(payload, :private_boundary, boundary)
+        end
+
       meta = %Meta{
         operation_ref: operation,
         suboperation_ref: to_string(fact.scope_ref),
@@ -73,6 +81,19 @@ defmodule GroupherServer.Subs.TopicEvents do
     else
       {:error, _} = error -> error
       _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  defp private_boundary_valid?(fact, revision) do
+    case {Map.get(fact, :private_boundary), Map.get(revision, :private_boundary)} do
+      {nil, nil} ->
+        true
+
+      {original, current} when is_integer(original) and original > 0 and is_integer(current) ->
+        current >= original
+
+      _ ->
+        false
     end
   end
 
@@ -102,6 +123,8 @@ defmodule GroupherServer.Subs.TopicEvents do
         ],
         &(is_integer(&1) and &1 > 0)
       ) and
+      (is_nil(payload[:private_boundary]) or
+         (is_integer(payload.private_boundary) and payload.private_boundary > 0)) and
       payload.resource_revision == payload.article_revision and
       is_integer(payload.boundary) and payload.boundary >= 0 and
       is_binary(payload.community_ref) and payload.community_ref != ""

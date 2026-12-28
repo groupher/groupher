@@ -59,6 +59,9 @@ defmodule GroupherServer.Subs.TopicInbox do
       {:ok, %{fact: fact, match: match, eligibility: :terminated}} ->
         withdraw(fact, match)
 
+      {:ok, %{eligibility: :suspended}} ->
+        {:ok, :suspended}
+
       _ ->
         {:error, :topic_inbox_pending}
     end
@@ -95,14 +98,34 @@ defmodule GroupherServer.Subs.TopicInbox do
     end
   end
 
+  defp withdraw(fact, %Match{topic_revision: revision} = match)
+       when is_integer(revision) and revision > 1 do
+    with %GroupherServer.CMS.Model.ArticleEvent{actor_id: actor} <-
+           GroupherServer.Repo.get_by(GroupherServer.CMS.Model.ArticleEvent,
+             operation_ref: match.operation_ref,
+             article_id: match.target_ref,
+             after_snapshot_id: match.selection_ref,
+             type: :publish
+           ),
+         true <- is_integer(actor) and actor > 0 do
+      withdraw_fact(fact, match, actor, {:edit, match.operation_ref, %{}})
+    else
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
   defp withdraw(fact, match) do
+    withdraw_fact(fact, match, fact.author_id, {:publication, fact.occurrence_ref, %{}})
+  end
+
+  defp withdraw_fact(fact, match, actor, source) do
     notice = %{
       recipient_id: match.recipient_id,
-      actor_id: fact.author_id,
+      actor_id: actor,
       scope: {:binding, fact.scope_ref},
       target_ref: fact.target_ref,
       occurred_at: fact.occurred_at,
-      source: {:publication, fact.occurrence_ref, %{}},
+      source: source,
       proof: :subscription_withdrawn
     }
 
