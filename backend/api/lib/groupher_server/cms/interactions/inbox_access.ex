@@ -17,7 +17,8 @@ defmodule GroupherServer.CMS.Interactions.InboxAccess do
     ArticleCollect,
     BindingInstance,
     Comment,
-    CommentUpvote
+    CommentUpvote,
+    CommunityDashboard
   }
 
   alias CMS.Gate.Context.Scope
@@ -137,22 +138,31 @@ defmodule GroupherServer.CMS.Interactions.InboxAccess do
   defp target(%{target_type: :article, article_ref: ref}), do: ref
 
   defp authorized(rows) do
-    active = Enum.reject(rows, & &1.removed_at)
+    active =
+      Enum.filter(rows, &(is_nil(&1.removed_at) and &1.thread in ~w(post blog changelog doc)))
+
     ids = Enum.flat_map(active, &[&1.actor_id, &1.recipient_id])
     users = Repo.all(from(u in User, where: u.id in ^ids and is_nil(u.interaction_detached_at)))
     actors = Map.new(users, &{&1.id, &1})
     articles = Enum.map(active, & &1.article_ref)
     scopes = Enum.map(active, & &1.scope_ref)
 
-    instances =
-      Repo.all(from(i in BindingInstance, where: i.id in ^scopes and is_nil(i.closed_at)))
-      |> Map.new(&{&1.id, &1})
-
     with {:ok, dependencies} <- CMS.Articles.CoAuthors.Query.request_community_versions(articles),
          versions = Map.new(dependencies, fn {_, id, version} -> {id, version} end),
          {:ok, :current} <- CMS.Articles.CoAuthors.Query.verify_community_versions(versions),
          {:ok, targets} <- targets(active, actors),
          {:ok, facts} <- current_facts(active) do
+      instances =
+        Repo.all(
+          from(i in BindingInstance,
+            left_join: d in CommunityDashboard,
+            on: d.community_id == i.community_id,
+            where: i.id in ^scopes and is_nil(i.closed_at),
+            select: {i.id, {i, d}}
+          )
+        )
+        |> Map.new()
+
       visible =
         for row <- active,
             Map.has_key?(actors, row.actor_id),
@@ -183,14 +193,28 @@ defmodule GroupherServer.CMS.Interactions.InboxAccess do
 
   defp valid_scope?(row, instances) do
     case instances[row.scope_ref] do
-      %BindingInstance{} = instance ->
+      {%BindingInstance{} = instance, dashboard} ->
         instance.article_id == row.article_ref and instance.physical_binding_id == row.binding_ref and
-          instance.community_id == row.community_id
+          instance.community_id == row.community_id and thread_enabled?(row, dashboard)
 
       nil ->
         false
     end
   end
+
+  defp thread_enabled?(
+         %{target_type: :article, type: :upvote, thread: thread},
+         %CommunityDashboard{enable: %{} = enable} = dashboard
+       )
+       when thread in ~w(post blog changelog doc) and map_size(enable) > 0 do
+    match?(
+      {:ok, _},
+      CMS.Communities.Enable.thread?(%{dashboard: dashboard}, String.to_existing_atom(thread))
+    )
+  end
+
+  defp thread_enabled?(%{target_type: :article, type: :upvote}, _dashboard), do: false
+  defp thread_enabled?(_row, _dashboard), do: true
 
   defp visible_target?(row, targets) do
     key = {row.recipient_id, row.target_type, target(row), row.article_ref}
