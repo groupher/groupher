@@ -12,6 +12,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   alias CMS.Communities.Enable
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
   alias CMS.Interactions.Model.{ReactionStats, StatsPublicationFence}
+  alias CMS.SearchArtiments.Excerpts
 
   alias CMS.Model.{
     Article,
@@ -19,6 +20,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     ArticleEvent,
     ArticleLifecycle,
     ArticlePublic,
+    ArticlePublicBody,
     ArticleStats,
     ArticleBindingTag,
     BindingInstance,
@@ -124,7 +126,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     |> Enum.filter(&(&1.selectors.type == :article and &1.community in ctx.communities))
     |> Enum.group_by(& &1.selectors.thread, & &1.community)
     |> Enum.reduce_while({:ok, []}, fn {thread, refs}, {:ok, acc} ->
-      case confirm_articles(thread, refs, query.filter, ctx, candidates) do
+      case confirm_articles(thread, refs, query, ctx, candidates) do
         {:ok, hits} -> {:cont, {:ok, hits ++ acc}}
         error -> {:halt, error}
       end
@@ -205,7 +207,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     end
   end
 
-  defp confirm_articles(thread, refs, filter, ctx, candidates) do
+  defp confirm_articles(thread, refs, %{filter: filter, text: text}, ctx, candidates) do
     revisions =
       for %{key: {:article, ^thread, id, scope}, revision: snapshot} <- candidates,
           into: %{},
@@ -226,8 +228,15 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
            {:ok, query} <- Search.filter_authorized(query, filter, spec.fields, ctx) do
         rows =
           Repo.all(
-            from([instance: i, dashboard: d, community: c] in query,
-              select_merge: %{scope_ref: i.id, enable: d.enable, community_slug: c.slug}
+            from([article: a, head: p, instance: i, dashboard: d, community: c] in query,
+              left_join: body in ArticlePublicBody,
+              on: body.article_id == a.id and body.snapshot_id == p.snapshot_id,
+              select_merge: %{
+                scope_ref: i.id,
+                enable: d.enable,
+                community_slug: c.slug,
+                current_text: fragment("left(?, ?)", body.plain_text, ^Excerpts.source_size())
+              }
             )
           )
 
@@ -242,9 +251,17 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
             |> Map.put(:key, {:article, thread, row.id, row.scope_ref})
           end
 
-        if Enum.any?(hits, &is_nil(&1.upvotes_count)) do
+        if Enum.any?(hits, &(is_nil(&1.upvotes_count) or is_nil(&1.current_text))) do
           {:error, :source_unavailable}
         else
+          pattern = Excerpts.pattern(text)
+
+          hits =
+            Enum.map(hits, fn hit ->
+              {current_text, hit} = Map.pop(hit, :current_text)
+              Map.merge(hit, Excerpts.build(pattern, hit.title, current_text))
+            end)
+
           {:ok, hits}
         end
       end

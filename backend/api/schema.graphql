@@ -532,6 +532,9 @@ type RootQueryType {
   "Search public articles in the owned index for one community."
   searchOwnedArticles(text: String!, communityRef: String!, thread: ArticleThread!, pagi: PagiInput): OwnedArticleSearchPage
 
+  "Search visible comments in the owned index for one community."
+  searchOwnedComments(text: String!, communityRef: String!, thread: ArticleThread!, pagi: PagiInput): OwnedCommentSearchPage
+
   "List users who have upvoted the article."
   upvotedUsers(
     "Community, thread and local ID of the article."
@@ -10970,16 +10973,50 @@ type OwnedArticleSearchPath {
   innerId: ID!
 }
 
+"一段纯文本及其匹配状态。"
+type OwnedArticleSearchSegment {
+  text: String!
+  matched: Boolean!
+}
+
+"当前公开选版中的纯文本高亮。"
+type OwnedArticleSearchHighlight {
+  field: SearchHighlightField!
+  segments: [OwnedArticleSearchSegment!]!
+}
+
 type OwnedArticleSearchHit {
   id: ID!
   path: OwnedArticleSearchPath!
   title: String!
+  digest: String!
+  highlights: [OwnedArticleSearchHighlight!]!
   upvotesCount: Int!
   commentsCount: Int!
 }
 
 type OwnedArticleSearchPage {
   entries: [OwnedArticleSearchHit!]!
+  startCursor: String
+  endCursor: String
+  hasPreviousPage: Boolean!
+  hasNextPage: Boolean!
+}
+
+"当前社区中的评论及文章定位。"
+type OwnedCommentSearchPath {
+  article: OwnedArticleSearchPath!
+  innerId: ID!
+}
+
+type OwnedCommentSearchHit {
+  id: ID!
+  authorId: ID!
+  path: OwnedCommentSearchPath!
+}
+
+type OwnedCommentSearchPage {
+  entries: [OwnedCommentSearchHit!]!
   startCursor: String
   endCursor: String
   hasPreviousPage: Boolean!
