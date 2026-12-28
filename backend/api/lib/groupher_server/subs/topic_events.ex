@@ -1,8 +1,8 @@
 defmodule GroupherServer.Subs.TopicEvents do
   @moduledoc """
-  隔离话题 Match 交接。只登记不可变身份，不启用消息投影。
+  话题 Match 交接。只登记不可变身份，投影由 TopicInbox 负责。
 
-      首次 Match -> TopicEvents -> 隔离 EventHub 交接
+      首次 Match -> TopicEvents -> EventHub 交接
   """
   use GroupherServer.EventHub
 
@@ -28,9 +28,16 @@ defmodule GroupherServer.Subs.TopicEvents do
     require_suboperation: true
   )
 
-  @doc "仅隔离验收，消息消费须另行接入。"
+  @doc "从启动快照取得话题路由，测试环境允许显式隔离装配。"
+  def registry! do
+    case EventHub.live_registry(:post_subscriptions) do
+      {:ok, %{post_topics: true} = live} -> live
+      _ -> fixture_registry!()
+    end
+  end
+
   if Application.compile_env(:groupher_server, :env) == :test do
-    def registry! do
+    defp fixture_registry! do
       EventHub.assemble_fixture!(
         [__MODULE__],
         [],
@@ -43,7 +50,7 @@ defmodule GroupherServer.Subs.TopicEvents do
       )
     end
   else
-    def registry!, do: raise(ArgumentError, "controlled topic snapshot unavailable")
+    defp fixture_registry!, do: raise(ArgumentError, "controlled topic snapshot unavailable")
   end
 
   @doc "本人变更与原话题重查范围在同一事务登记。"
@@ -69,8 +76,11 @@ defmodule GroupherServer.Subs.TopicEvents do
     if Subs.Config.topics_enabled?() do
       registry =
         case EventHub.live_registry(:post_subscriptions) do
-          {:ok, %{post_topics: true} = live} -> live
-          _ -> Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+          {:ok, %{post_topics: true} = live} ->
+            live
+
+          _ ->
+            Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
         end
 
       EventHub.persist(registry, :subs_post_topic_choice_changed, 1, payload, meta)
