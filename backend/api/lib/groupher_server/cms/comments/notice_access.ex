@@ -23,7 +23,26 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
              recipient,
              Enum.map(origins, &elem(&1, 1).payload)
            ),
-         {:ok, scopes, versions} <- scopes(origins),
+         {:ok, ids, versions} <- current_access(viewer, origins) do
+      {:ok, ids, versions}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  @doc "仅邮件授权不要求站内成员，但必须具备原角色及有效来源。"
+  def email_visible(recipient, %{reasons: [{_, _, :email}]} = row) do
+    with true <- Repo.in_transaction?() and NoticeFact.enabled?(%Comment{thread: :post}),
+         %User{} = viewer <- Repo.get(User, recipient),
+         {:ok, origins} <- origins(recipient, [row]) do
+      current_access(viewer, origins)
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp current_access(viewer, origins) do
+    with {:ok, scopes, versions} <- scopes(origins),
          {:ok, current} <- current_comments(origins, scopes, viewer),
          {:ok, mentions} <- mentions(origins),
          {:ok, ids} <- authorized(origins, current, mentions) do
@@ -81,7 +100,7 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
     row.occurrence == {type, data.occurrence_ref} and
       row.scope == {"binding", data.scope_ref} and data.recipient_id == recipient and
-      row.actor_id == data.actor_id and
+      actor_matches?(row, data) and
       event.meta.suboperation_ref == "#{data.scope_ref}:#{recipient}" and
       DateTime.compare(row.occurred_at, event.meta.occurred_at) == :eq and
       row.reasons != [] and Enum.all?(row.reasons, &valid_reason?(&1, data, type)) and
@@ -89,10 +108,15 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       (source_thread(data) == :post or inline_mention?(row))
   end
 
+  defp actor_matches?(%{reasons: [{_, _, :email}]}, _), do: true
+  defp actor_matches?(row, data), do: row.actor_id == data.actor_id
+
   defp source_thread(%{source_thread: "doc"}), do: :doc
   defp source_thread(%{source_thread: "blog"}), do: :blog
   defp source_thread(%{source_thread: "changelog"}), do: :changelog
   defp source_thread(_), do: :post
+
+  defp inline_mention?(%{reasons: [{"mention", _, :email}]}), do: true
 
   defp inline_mention?(%{shape: "single", stream: "mention", reasons: [{"mention", _, _}]}) do
     true
@@ -101,16 +125,23 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
   defp inline_mention?(_), do: false
 
   defp valid_reason?({"mention", ref, generation}, data, _) do
-    ref == data[:relation_ref] and generation == data[:generation]
+    ref == data[:relation_ref] and channel_matches?(generation, data)
   end
 
   defp valid_reason?({role, ref, generation}, data, "comment")
        when role in ["comment", "reply"] do
     data.role_recipient == data.recipient_id and role == data.role and
-      ref == "comment:#{data.comment_id}" and generation == data[:generation]
+      ref == "comment:#{data.comment_id}" and channel_matches?(generation, data)
   end
 
   defp valid_reason?(_, _, _), do: false
+
+  defp channel_matches?(:email, data),
+    do: is_integer(data[:generation]) and data.generation > 0 and is_boolean(data[:enabled])
+
+  defp channel_matches?(generation, data), do: generation == data[:generation]
+
+  defp valid_presentation?(%{reasons: [{_, _, :email}]}, _), do: true
 
   defp valid_presentation?(%{shape: "single", stream: "mention", group: {nil, nil, nil}} = row, _) do
     Enum.any?(row.reasons, &(elem(&1, 0) == "mention"))
@@ -379,6 +410,9 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
   end
 
   defp role_valid?(_, _, _, _), do: false
+
+  defp mention_allowed?(%{reasons: [{role, _, :email}]}, _, _) when role in ["reply", "comment"],
+    do: {:ok, true}
 
   defp mention_allowed?(%{stream: "notification"}, _, _), do: {:ok, true}
 

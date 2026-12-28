@@ -82,6 +82,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
 
   defp valid_row?(_), do: false
 
+  defp valid_reason?({"mention", ref, :email}), do: Ecto.UUID.cast(ref) == {:ok, ref}
+
   defp valid_reason?({type, ref, generation})
        when type in ["mention", "subscription", "subscription_history"] and is_integer(generation) and
               generation > 0 do
@@ -126,7 +128,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
     {"publication", occurrence} = row.occurrence
 
     with {%PostPublication{scope_ref: ^scope} = fact, origin} <- facts[occurrence],
-         true <- row.actor_id == fact.author_id and recipient != fact.author_id,
+         true <- actor_matches?(row, fact) and recipient != fact.author_id,
          true <- DateTime.compare(row.occurred_at, fact.occurred_at) == :eq,
          {:ok, source} <- verify_source(registry, origin) do
       Map.delete(source.payload, :recovery_deadline) == Map.take(fact, @source_fields) and
@@ -137,6 +139,9 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
       _ -> false
     end
   end
+
+  defp actor_matches?(%{reasons: [{"mention", _, :email}]}, _), do: true
+  defp actor_matches?(row, fact), do: row.actor_id == fact.author_id
 
   @doc "按连续绑定保存生命周期与公开性版本，隐藏期间也可用于站内扫描复验。"
   def binding_dependencies(scope_refs) do
@@ -349,8 +354,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
          true <- r.source_ref == fact.target_ref and r.selection_ref == fact.selection_ref,
          true <- r.occurrence_ref == fact.occurrence_ref and r.occurred_at == fact.occurred_at,
          true <-
-           proof.recipient_id == r.recipient_id and proof.enabled and
-             proof.generation == generation,
+           proof.recipient_id == r.recipient_id and channel_matches?(proof, generation),
          true <-
            proof.occurrence_ref == fact.occurrence_ref and proof.occurred_at == fact.occurred_at do
       cond do
@@ -408,6 +412,11 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
         :unknown
     end
   end
+
+  defp channel_matches?(proof, :email),
+    do: is_integer(proof.generation) and proof.generation > 0 and is_boolean(proof.enabled)
+
+  defp channel_matches?(proof, generation), do: proof.enabled and proof.generation == generation
 
   defp subscription_role("subscription", true, true), do: :active
   defp subscription_role(_, true, _), do: :history

@@ -137,6 +137,12 @@ defmodule GroupherServer.Messaging.PostInbox do
     end)
   end
 
+  defp evidence({:with_email, state, email}) do
+    with {:ok, reason} <- evidence(state) do
+      {:ok, %{reason | authorized: true, revoked: false, email: email}}
+    end
+  end
+
   defp evidence({:enabled, {generation, generation}})
        when is_integer(generation) and generation > 0 do
     {:ok,

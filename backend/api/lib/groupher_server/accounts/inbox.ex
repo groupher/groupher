@@ -10,6 +10,16 @@ defmodule GroupherServer.Accounts.Inbox do
   alias Pagi.Params.Cursor
   alias Helper.ORM.Pagi.Config, as: PagiConfig
 
+  @doc "查询本人站内直接通知设置。"
+  def direct_preferences(%User{} = viewer), do: Messaging.direct_preferences(viewer)
+
+  @doc "按本人设置版本提交，重试复用命令身份。"
+  def update_direct_preferences(%User{} = viewer, command_id, params) do
+    with {:ok, result} <- Messaging.update_direct_preferences(viewer, command_id, params) do
+      {:ok, %{enabled: result["enabled"], generation: result["generation"]}}
+    end
+  end
+
   @doc """
   读取本人当前授权覆盖的未读摘要。
 
