@@ -45,13 +45,25 @@ defmodule GroupherServer.Subs.TopicMatches do
   @doc "从已核验的恢复来源复用原选版、原条件和原话题匹配。"
   def recovery_claim(registry, root, fact, domain, cursor, mode) do
     if original_domain?(fact, domain) do
-      with {:ok, candidates} <- recovery_candidates(fact, cursor, mode),
+      with {:ok, fact} <- recovery_fact(registry, fact),
+           {:ok, candidates} <- recovery_candidates(fact, cursor, mode),
            {:ok, results} <- match_original_selection(fact, candidates.items),
            {:ok, claims} <- save(registry, root, fact, candidates.items, results) do
         {:ok, %{claims: claims, next: candidates.next}}
       end
     else
       {:ok, %{claims: %{}, next: nil}}
+    end
+  end
+
+  defp recovery_fact(registry, fact) do
+    if Subs.TopicHistory.selection_registered?(fact.occurrence_ref) do
+      with {:ok, history} when is_list(history) <-
+             Subs.TopicHistory.load(registry, fact.occurrence_ref, :delivery) do
+        {:ok, Map.put(List.last(history).fact, :topic_history, history)}
+      end
+    else
+      {:ok, fact}
     end
   end
 
@@ -69,6 +81,18 @@ defmodule GroupherServer.Subs.TopicMatches do
   end
 
   @doc "复核恢复单项的原 Match 和仍有效的当前话题条件。"
+  def recovery_eligibility(%Match{topic_revision: revision} = match, fact, domain)
+      when revision > 1 do
+    with true <- original_domain?(fact, domain),
+         true <- match.topic_evidence["publication_ref"] == fact.occurrence_ref,
+         {:ok, registry} <- EventHub.live_registry(:post_subscriptions),
+         {:ok, %{eligibility: status}} <- delivery_source(registry, match) do
+      {:ok, status}
+    else
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
   def recovery_eligibility(match, fact, domain) do
     if original?(match, fact) do
       recheck_membership(match, fact, fn ->
@@ -125,9 +149,12 @@ defmodule GroupherServer.Subs.TopicMatches do
              :post_first_visible,
              1
            ),
-         {:ok, fact, domain, continuous?} <- locked_evidence(root, mode),
-         true <- original_domain?(fact, domain) do
-      {:ok, root, fact, domain, continuous?}
+         {:ok, fact, domain, continuous?} <- locked_evidence(root, mode) do
+      cond do
+        continuous? == :terminated -> {:ok, {:terminated, root, fact, domain}}
+        original_domain?(fact, domain) -> {:ok, root, fact, domain, continuous?}
+        true -> {:error, :topic_source_unverified}
+      end
     else
       false -> {:error, :topic_source_unverified}
       {:error, _} = error -> error
@@ -141,10 +168,20 @@ defmodule GroupherServer.Subs.TopicMatches do
   end
 
   defp locked_evidence(root, :delivery) do
-    with {:ok, %{fact: fact, status: :public, domain: {:ok, domains}} = evidence} <-
+    with {:ok, %{fact: fact, domain: {:ok, domains}} = evidence} <-
            PostPublicationScan.locked_evidence(root),
          {:ok, domain} <- Map.fetch(domains, fact.community_ref) do
-      {:ok, fact, domain, evidence.original_visibility?}
+      cond do
+        evidence.status == :terminated or domain.post_generation != fact.post_generation or
+            domain.post_enabled_from_boundary != fact.post_enabled_from_boundary ->
+          {:ok, fact, domain, :terminated}
+
+        evidence.status == :public ->
+          {:ok, fact, domain, evidence.original_visibility?}
+
+        true ->
+          {:error, :topic_source_unverified}
+      end
     else
       _ -> {:error, :topic_source_unverified}
     end
@@ -323,7 +360,7 @@ defmodule GroupherServer.Subs.TopicMatches do
   end
 
   defp delivery_source(registry, %{topic_evidence: %{"coverage" => "selection_history"}} = saved) do
-    with {:ok, history} <-
+    with {:ok, history} when is_list(history) <-
            Subs.TopicHistory.load(registry, saved.topic_evidence["publication_ref"], :delivery),
          %{fact: fact, domain: domain} = origin <- Enum.at(history, saved.topic_revision - 1),
          true <- original?(saved, fact) and origin.root.id == saved.source_event_id,
@@ -344,7 +381,25 @@ defmodule GroupherServer.Subs.TopicMatches do
          original_visibility?: origin.continuous?
        }}
     else
-      _ -> {:error, :topic_source_unverified}
+      {:ok, {:terminated, publication, fact, domain}} ->
+        with {:ok, origin} <-
+               Subs.TopicHistory.terminated_origin(registry, publication, fact, domain, saved),
+             true <- original?(saved, origin.fact) and origin.root.id == saved.source_event_id do
+          {:ok,
+           %{
+             fact: origin.fact,
+             domain: domain,
+             match: saved,
+             eligibility: :terminated,
+             original_visibility?: false,
+             recovery_authorized?: false
+           }}
+        else
+          _ -> {:error, :topic_source_unverified}
+        end
+
+      _ ->
+        {:error, :topic_source_unverified}
     end
   end
 
