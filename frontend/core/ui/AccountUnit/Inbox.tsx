@@ -14,6 +14,8 @@ import type { TTransKey } from '~/spec'
 import useAccountRequest from '~/stores/account/useAccountRequest'
 import Modal from '~/ui/Modal'
 
+import DirectSettings from './DirectSettings'
+import EmailSettings from './EmailSettings'
 import InboxDetail from './InboxDetail'
 import useSalon from './salon/inbox'
 
@@ -32,6 +34,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   const accountRequest = useAccountRequest()
   const client = useQueryClient()
   const [stream, setStream] = useState<'MENTION' | 'NOTIFICATION'>('NOTIFICATION')
+  const [settings, setSettings] = useState(false)
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -95,6 +98,21 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
         <h2 id={title} className={s.title}>
           {t('inbox.title')}
         </h2>
+        <button
+          type='button'
+          className={s.button}
+          disabled={busy}
+          aria-expanded={settings}
+          onClick={() => setSettings(!settings)}
+        >
+          {t('inbox.settings')}
+        </button>
+        {settings && (
+          <>
+            <DirectSettings scope={scope} />
+            <EmailSettings scope={scope} />
+          </>
+        )}
         <div className={s.actions}>
           {(['NOTIFICATION', 'MENTION'] as const).map((type) => {
             const notification = type === 'NOTIFICATION'

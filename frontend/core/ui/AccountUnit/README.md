@@ -10,4 +10,8 @@
 
 详情按会话和展示 ID 隔离。关闭时释放缓存，复核期间及失败时隐藏旧内容。切换分类或账户后重新展开须再次请求。展示 ID 和 readRef 均不能用作来源定位。
 
-在 frontend/core 运行 pnpm exec vitest run query/inbox.test.ts ui/AccountUnit/Inbox.test.tsx stores/account/provider.test.tsx。真实跨设备标读和撤权恢复需在联合候选中复核。
+在收件箱展开通知设置，站内开关控制直接提及和评论回复。DirectPreferences 返回当前代次。UpdateDirectPreferences 按账号、代次和目标值复用标签页内未确认的命令号，写入后重新读取偏好及收件箱。关闭再打开不恢复旧授权。
+
+邮件通知使用 EmailPreferences 单独读取验证状态和版本。本人请求验证并提交验证码，验证成功后仍需主动启用。UpdateEmailPreferences 只提交当前版本，成功或失败均重新读取。验证码只在当前表单使用，切号或关闭时释放。联合版本须先生成后端 SDL 并运行 pnpm graphql:codegen。
+
+在 frontend/core 运行 pnpm exec vitest run query/inbox.test.ts ui/AccountUnit stores/account/provider.test.tsx。真实跨设备标读和撤权恢复需在联合候选中复核。
