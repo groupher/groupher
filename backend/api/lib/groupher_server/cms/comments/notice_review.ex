@@ -22,8 +22,8 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
     request(data)
   end
 
-  @doc "登记指定原社区的 Doc 评论复核首页。"
-  def request_doc(article, community_id, operation) do
+  @doc "登记指定原社区的文章评论复核首页。"
+  def request_community(article, community_id, operation) do
     request(%{
       article_ref: article,
       target_ref: article,
@@ -129,10 +129,10 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
         query
       end
 
-    {:ok, Repo.all(restrict_doc_scope(query, data))}
+    {:ok, Repo.all(restrict_community_scope(query, data))}
   end
 
-  defp restrict_doc_scope(query, %{community_id: id, article_ref: article}) do
+  defp restrict_community_scope(query, %{community_id: id, article_ref: article}) do
     scopes =
       from(b in BindingInstance,
         where: b.article_id == ^article and b.community_id == ^id,
@@ -140,12 +140,11 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
       )
 
     from(e in query,
-      where: fragment("?->>'source_thread' = 'doc'", e.payload),
       where: fragment("?->>'scope_ref'", e.payload) in subquery(scopes)
     )
   end
 
-  defp restrict_doc_scope(query, _), do: query
+  defp restrict_community_scope(query, _), do: query
 
   defp continue(registry, event, sources) when length(sources) == @page_size do
     data = %{event.payload | cursor: List.last(sources).business_key}

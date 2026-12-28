@@ -185,6 +185,12 @@ defmodule GroupherServer.CMS.Articles.Trash do
                  canonical,
                  Keyword.fetch!(opts, :operation_ref),
                  :restore
+               ),
+             {:ok, _} <-
+               CMS.Articles.Effects.recheck_comment_notices(
+                 canonical,
+                 :platform,
+                 Keyword.fetch!(opts, :operation_ref)
                ) do
           _ = CMS.SearchArtiments.Indexer.enqueue_upsert(canonical)
           {:ok, Map.put(canonical, :inner_id, inner_id)}
@@ -225,6 +231,12 @@ defmodule GroupherServer.CMS.Articles.Trash do
              canonical,
              Keyword.fetch!(opts, :operation_ref),
              :restore
+           ),
+         {:ok, _} <-
+           CMS.Articles.Effects.recheck_comment_notices(
+             canonical,
+             :platform,
+             Keyword.fetch!(opts, :operation_ref)
            ) do
       _ = CMS.SearchArtiments.Indexer.enqueue_upsert(canonical)
       {:ok, Map.put(canonical, :inner_id, inner_id)}
@@ -531,6 +543,12 @@ defmodule GroupherServer.CMS.Articles.Trash do
              article,
              Keyword.fetch!(opts, :operation_ref),
              :withdraw
+           ),
+         {:ok, _} <-
+           CMS.Articles.Effects.recheck_comment_notices(
+             article,
+             :platform,
+             Keyword.fetch!(opts, :operation_ref)
            ) do
       _ = CMS.SearchArtiments.Indexer.enqueue_delete(article)
       {:ok, item}

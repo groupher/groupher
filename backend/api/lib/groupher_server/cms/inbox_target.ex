@@ -63,6 +63,12 @@ defmodule GroupherServer.CMS.InboxTarget do
     CMS.Comments.DocNoticeAccess.detail(viewer, Map.put(data, :notice_id, notice_id))
   end
 
+  defp comment_notice_target(viewer, notice_id, %{source_thread: thread} = data)
+       when thread in ["blog", "changelog"] do
+    thread = if thread == "blog", do: :blog, else: :changelog
+    CMS.Comments.DocNoticeAccess.detail(viewer, Map.put(data, :notice_id, notice_id), thread)
+  end
+
   defp comment_notice_target(viewer, _, data) do
     with {:ok, community} <-
            community(viewer, data.scope_ref, data.article_ref, data.physical_binding_id) do

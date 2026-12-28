@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
   alias CMS.Comments.NoticeFact
   alias CMS.Gate.Context.Scope
   alias CMS.Model.{Article, BindingInstance, Comment, CommentBody, CommentReply, Community}
-  alias CMS.Model.{CommunityLifecycle, Mentions.Receipt, Mentions.Relation}
+  alias CMS.Model.{ArticleBindingTrash, CommunityLifecycle, Mentions.Receipt, Mentions.Relation}
 
   @doc "只授权本人且原证明完整的记录，缺证拒绝整批。"
   def visible(recipient, rows) when is_integer(recipient) and length(rows) <= 500 do
@@ -86,17 +86,19 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       DateTime.compare(row.occurred_at, event.meta.occurred_at) == :eq and
       row.reasons != [] and Enum.all?(row.reasons, &valid_reason?(&1, data, type)) and
       valid_presentation?(row, data) and
-      (source_thread(data) == :post or doc_mention?(row))
+      (source_thread(data) == :post or inline_mention?(row))
   end
 
   defp source_thread(%{source_thread: "doc"}), do: :doc
+  defp source_thread(%{source_thread: "blog"}), do: :blog
+  defp source_thread(%{source_thread: "changelog"}), do: :changelog
   defp source_thread(_), do: :post
 
-  defp doc_mention?(%{shape: "single", stream: "mention", reasons: [{"mention", _, _}]}) do
+  defp inline_mention?(%{shape: "single", stream: "mention", reasons: [{"mention", _, _}]}) do
     true
   end
 
-  defp doc_mention?(_), do: false
+  defp inline_mention?(_), do: false
 
   defp valid_reason?({"mention", ref, generation}, data, _) do
     ref == data[:relation_ref] and generation == data[:generation]
@@ -142,14 +144,18 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
           on: c.id == i.community_id and c.ref == i.community_ref,
           join: l in CommunityLifecycle,
           on: l.community_id == c.id,
+          left_join: trash in ArticleBindingTrash,
+          on: trash.binding_id == i.physical_binding_id,
           where: i.id in ^ids,
-          select: {i, c, l.version}
+          select: {i, c, l.version, is_nil(trash.id) and is_nil(i.closed_at)}
         )
       )
 
     communities = Repo.preload(Enum.map(rows, &elem(&1, 1)), :dashboard) |> Map.new(&{&1.id, &1})
-    scopes = Map.new(rows, fn {i, _, _} -> {i.id, i} end)
-    versions = Map.new(rows, fn {_, c, version} -> {c.id, version} end)
+    scopes = Map.new(rows, fn {i, _, _, _} -> {i.id, i} end)
+    versions = Map.new(rows, fn {_, c, version, _} -> {c.id, version} end)
+
+    visibility = Map.new(rows, fn {i, _, _, open} -> {i.id, if(open, do: 1, else: 2)} end)
 
     with true <- map_size(scopes) == length(ids),
          {:ok, :current} <- CMS.Articles.CoAuthors.Query.verify_community_versions(versions),
@@ -164,8 +170,17 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
            end) do
       proofs =
         Map.new(origins, fn {row, event} ->
-          id = scopes[event.payload.scope_ref].community_id
-          {row.notice_id, %{to_string(id) => versions[id]}}
+          scope = scopes[event.payload.scope_ref]
+          proof = %{to_string(scope.community_id) => versions[scope.community_id]}
+
+          proof =
+            if source_thread(event.payload) in [:blog, :changelog] do
+              Map.put(proof, "binding:#{scope.id}", visibility[scope.id])
+            else
+              proof
+            end
+
+          {row.notice_id, proof}
         end)
 
       {:ok, {scopes, communities}, proofs}
@@ -249,7 +264,7 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       with %Ecto.Query{} = query <- CMS.Gate.scope(Comment, viewer, :read, context),
            %Ecto.Query{} = public <- CMS.Gate.scope(Comment, nil, :read, context) do
         query =
-          if thread == :doc do
+          if thread in [:doc, :blog, :changelog] do
             where(query, [gate_comment_lifecycle: life], life.state == :visible)
           else
             query
@@ -276,7 +291,10 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
     end)
   end
 
-  defp target_ids(%{source_thread: "doc"} = data), do: [data.comment_id]
+  defp target_ids(%{source_thread: thread} = data) when thread in ["doc", "blog", "changelog"] do
+    [data.comment_id]
+  end
+
   defp target_ids(%{role: "reply"} = data), do: [data.comment_id, data.target_ref]
   defp target_ids(data), do: [data.comment_id]
 
@@ -345,7 +363,7 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
     comment.thread == source_thread(data) and comment.article_id == data.article_ref and
       comment.author_id == data.actor_id and body.version >= data.selection_ref and
       (body.version > data.selection_ref or body.body_hash == data.body_hash) and
-      (source_thread(data) == :doc or role_valid?(data, comment, author, parent))
+      (source_thread(data) != :post or role_valid?(data, comment, author, parent))
   end
 
   defp target_valid?(_, _), do: false

@@ -67,13 +67,18 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
     end
   end
 
-  defp prepare_subscription(%{source_thread: "doc"}, _), do: {:ok, :outside}
+  defp prepare_subscription(%{source_thread: source}, _) when is_binary(source) do
+    {:ok, :outside}
+  end
 
   defp prepare_subscription(_, instance) do
     ResourceSubscription.prepare(instance.article_id, instance.community_id)
   end
 
-  defp subscription_evidence(%{source_thread: "doc"}, _), do: {:ok, %{}}
+  defp subscription_evidence(%{source_thread: source}, _) when is_binary(source) do
+    {:ok, %{}}
+  end
+
   defp subscription_evidence(data, meta), do: Subs.resource_evidence_in_transaction(data, meta)
 
   defp deliver(%{payload: data, meta: meta} = origin, instance) do
@@ -115,7 +120,8 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
     end
   end
 
-  defp hold(%{payload: %{source_thread: "doc"}} = origin, input, state) do
+  defp hold(%{payload: %{source_thread: source}} = origin, input, state)
+       when is_binary(source) do
     with {:ok, wait} <- DocNoticeWait.defer(origin, state) do
       case wait do
         :expired ->
@@ -301,7 +307,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
         enabled == {:ok, comment.thread} and Enum.sort(visible) == Enum.sort(ids) ->
           {:ok, :visible}
 
-        comment.thread == :doc and enabled == {:ok, :doc} ->
+        is_binary(data[:source_thread]) and enabled == {:ok, comment.thread} ->
           public_ids = Repo.all(from(c in public, where: c.id in ^ids, select: c.id))
           {:ok, if(Enum.sort(public_ids) == Enum.sort(ids), do: :personal_hidden, else: :hidden)}
 

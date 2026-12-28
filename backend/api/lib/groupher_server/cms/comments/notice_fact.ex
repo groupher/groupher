@@ -13,6 +13,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
   @identity [:comment_id, :recipient_id, :scope_ref, :occurrence_ref]
   @optional [:relation_ref, :generation, :enabled, :preference_ref, :source_thread]
+  @mention_only_threads [:doc, :blog, :changelog]
+  @mention_only_sources Enum.map(@mention_only_threads, &Atom.to_string/1)
   @proof [
     :article_ref,
     :community_ref,
@@ -122,7 +124,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   end
 
   @doc "Post 评论统一登记原事实。关闭 EventHub 时使用原 Outbox 传输。"
-  def enabled?(%Comment{thread: thread}) when thread in [:post, :doc] do
+  def enabled?(%Comment{thread: thread}) when thread in [:post | @mention_only_threads] do
     EventHub.comment_outbox_ready?()
   end
 
@@ -178,9 +180,11 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
   @doc "只解释已核验事实的来源类型，早期事实缺省为 Post。"
   def source_thread(%{source_thread: "doc"}), do: :doc
+  def source_thread(%{source_thread: "blog"}), do: :blog
+  def source_thread(%{source_thread: "changelog"}), do: :changelog
   def source_thread(_), do: :post
 
-  defp valid_thread?(data), do: data[:source_thread] in [nil, "doc"]
+  defp valid_thread?(data), do: data[:source_thread] in [nil | @mention_only_sources]
 
   defp valid_occurrence?(data) do
     data.occurrence_ref == Integer.to_string(data.comment_id) or
@@ -516,13 +520,71 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
   end
 
+  def finish_review(%{target: %Article{thread: thread} = article, scope_key: key}, operation)
+      when thread in [:blog, :changelog] do
+    case key do
+      "platform" ->
+        recheck_article_in_transaction(article, :platform, operation)
+
+      "community:" <> ref ->
+        case Integer.parse(ref) do
+          {id, ""} when id > 0 ->
+            recheck_article_in_transaction(article, {:community, id}, operation)
+
+          _ ->
+            {:error, :unverified_comment_source}
+        end
+
+      _ ->
+        {:error, :unverified_comment_source}
+    end
+  end
+
   def finish_review(_, _), do: {:ok, :outside}
+
+  @doc "分页复核原文章评论，按本次生命周期变更影响的平台或原社区范围执行。"
+  def recheck_article_in_transaction(%Article{thread: thread} = article, :platform, operation)
+      when thread in [:blog, :changelog] do
+    if enabled?(%Comment{thread: thread}) do
+      with true <- Repo.in_transaction?(),
+           {:ok, ^operation} <- Ecto.UUID.cast(operation),
+           {:ok, _} <- NoticeReview.request(article.id, article.id, operation) do
+        release_pending(article, operation)
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :unverified_comment_source}
+      end
+    else
+      {:ok, :outside}
+    end
+  end
+
+  def recheck_article_in_transaction(
+        %Article{thread: thread} = article,
+        {:community, community_id},
+        operation
+      )
+      when thread in [:blog, :changelog] and is_integer(community_id) and community_id > 0 do
+    if enabled?(%Comment{thread: thread}) do
+      recheck_community([article.id], thread, community_id, operation)
+    else
+      {:ok, :outside}
+    end
+  end
+
+  def recheck_article_in_transaction(_, _, _), do: {:error, :unverified_comment_source}
 
   @doc "复核指定原讨论社区内的 Doc 评论，关闭的逻辑范围仍可核销。"
   def recheck_docs_in_transaction([], _, _), do: {:ok, :outside}
 
   def recheck_docs_in_transaction(article_refs, community_id, operation)
       when is_list(article_refs) and is_integer(community_id) and community_id > 0 do
+    recheck_community(article_refs, :doc, community_id, operation)
+  end
+
+  def recheck_docs_in_transaction(_, _, _), do: {:error, :unverified_comment_source}
+
+  defp recheck_community(article_refs, thread, community_id, operation) do
     with true <- Repo.in_transaction?(),
          {:ok, ^operation} <- Ecto.UUID.cast(operation) do
       scope =
@@ -534,10 +596,10 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       waiting =
         from(child in Comment,
           as: :child,
-          where: child.article_id in ^article_refs and child.thread == :doc
+          where: child.article_id in ^article_refs and child.thread == ^thread
         )
 
-      with {:ok, _} <- request_doc_pages(article_refs, community_id, operation) do
+      with {:ok, _} <- request_community_pages(article_refs, community_id, operation) do
         release_pending_page(waiting, operation, 0, scope)
       end
     else
@@ -545,13 +607,11 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
   end
 
-  def recheck_docs_in_transaction(_, _, _), do: {:error, :unverified_comment_source}
-
-  defp request_doc_pages(refs, community_id, operation) do
+  defp request_community_pages(refs, community_id, operation) do
     refs
     |> Enum.uniq()
     |> Enum.reduce_while({:ok, :checked}, fn article, result ->
-      case NoticeReview.request_doc(article, community_id, operation) do
+      case NoticeReview.request_community(article, community_id, operation) do
         {:ok, _} -> {:cont, result}
         {:error, _} = error -> {:halt, error}
       end
@@ -572,7 +632,12 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   end
 
   defp release_pending(article, operation) do
-    candidates = from(child in Comment, as: :child, where: child.article_id == ^article.id)
+    candidates =
+      from(child in Comment,
+        as: :child,
+        where: child.article_id == ^article.id and child.thread == ^article.thread
+      )
+
     release_pending_page(candidates, operation, 0)
   end
 
@@ -690,7 +755,12 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           body_hash: comment.body.body_hash
         })
 
-      data = if comment.thread == :doc, do: Map.put(data, :source_thread, "doc"), else: data
+      data =
+        if comment.thread in @mention_only_threads do
+          Map.put(data, :source_thread, Atom.to_string(comment.thread))
+        else
+          data
+        end
 
       with {:ok, started} <- anchor(data, operation_ref, comment.inserted_at, type) do
         if started && visible?(comment, instance) do
@@ -821,7 +891,9 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
   end
 
-  defp register_subscription(_, %{source_thread: "doc"}), do: {:ok, :outside}
+  defp register_subscription(_, %{source_thread: source}) when source in @mention_only_sources do
+    {:ok, :outside}
+  end
 
   defp register_subscription(opened, data) do
     CMS.Comments.ResourceSubscription.register(opened, data)

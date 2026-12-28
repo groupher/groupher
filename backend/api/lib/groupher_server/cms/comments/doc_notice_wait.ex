@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Comments.DocNoticeWait do
   @moduledoc """
-  跟踪尚未展示的 Doc 直接提及。等待时固定原发生和可证的截止时间。
+  跟踪尚未展示的 Doc、Blog 和 Changelog 直接提及。等待时固定原发生和可证的截止时间。
 
       原提及事实 -> 等待证据 -> 当前复核或原发生终止
   """
@@ -13,10 +13,10 @@ defmodule GroupherServer.CMS.Comments.DocNoticeWait do
   @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @doc "登记实际等待，未确认原窗口时只保留原事实供对账。"
-  def defer(origin, state) do
+  def defer(%{payload: data} = origin, state) do
     case lookup(origin.id) do
       nil ->
-        data = put_deadline(%{origin_ref: origin.id}, state)
+        data = put_deadline(%{origin_ref: origin.id}, data, state)
 
         meta = %Meta{
           operation_ref: origin.meta.operation_ref,
@@ -39,7 +39,7 @@ defmodule GroupherServer.CMS.Comments.DocNoticeWait do
   end
 
   @doc "完整原证始终可处理，已确认历史不参加首次恢复期限。"
-  def status(%{payload: %{source_thread: "doc"}} = origin) do
+  def status(%{payload: %{source_thread: source}} = origin) when is_binary(source) do
     case lookup(origin.id) do
       nil -> {:ok, :initial}
       waiting -> verify(origin, waiting)
@@ -101,21 +101,21 @@ defmodule GroupherServer.CMS.Comments.DocNoticeWait do
   end
 
   if @test_build do
-    defp put_deadline(data, :hidden) do
+    defp put_deadline(data, %{source_thread: "doc"}, :hidden) do
       case Application.get_env(:groupher_server, :doc_mention_test_deadline) do
         nil -> data
         expires_at -> Map.put(data, :expires_at, expires_at)
       end
     end
 
-    defp put_deadline(data, _), do: data
+    defp put_deadline(data, _, _), do: data
 
     defp now do
       Application.get_env(:groupher_server, :doc_mention_test_clock) ||
         DateTime.to_unix(DateTime.utc_now())
     end
   else
-    defp put_deadline(data, _), do: data
+    defp put_deadline(data, _, _), do: data
     defp now, do: DateTime.to_unix(DateTime.utc_now())
   end
 end
