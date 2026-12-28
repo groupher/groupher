@@ -29,57 +29,68 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   @doc "以原 Notice 和范围分配或重排。重复修订拒绝，不能覆盖冻结归属。"
   def plan(notice_id, scope, revision, route, due) do
-    transaction(fn ->
-      recipient =
-        Repo.one!(
-          from(n in "notice_facts",
-            prefix: "messaging",
-            where: n.id == ^notice_id,
-            select: n.recipient_id,
-            lock: "FOR NO KEY UPDATE"
-          )
+    transaction(fn -> plan_locked(notice_id, scope, revision, route, due) end)
+  end
+
+  @doc "在原通知事务中排期，沿用唯一身份和冻结保护。"
+  def plan_in_transaction(notice_id, revision, route, due) do
+    if Repo.in_transaction?() do
+      {:ok, plan_locked(notice_id, "notice", revision, route, due)}
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  defp plan_locked(notice_id, scope, revision, route, due) do
+    recipient =
+      Repo.one!(
+        from(n in "notice_facts",
+          prefix: "messaging",
+          where: n.id == ^notice_id,
+          select: n.recipient_id,
+          lock: "FOR NO KEY UPDATE"
         )
+      )
 
-      row =
-        timestamps(%{
-          notice_id: notice_id,
-          channel: "email",
-          delivery_scope: scope,
-          state: "pending"
-        })
+    row =
+      timestamps(%{
+        notice_id: notice_id,
+        channel: "email",
+        delivery_scope: scope,
+        state: "pending"
+      })
 
-      case Repo.insert_all("notice_deliveries", [row],
-             prefix: "messaging",
-             returning: [:id],
-             on_conflict: :nothing,
-             conflict_target: [:notice_id, :channel, :delivery_scope]
-           ) do
-        {1, [%{id: id}]} ->
-          save_plan(%DeliverySchedule{}, id, recipient, revision, route, due)
+    case Repo.insert_all("notice_deliveries", [row],
+           prefix: "messaging",
+           returning: [:id],
+           on_conflict: :nothing,
+           conflict_target: [:notice_id, :channel, :delivery_scope]
+         ) do
+      {1, [%{id: id}]} ->
+        save_plan(%DeliverySchedule{}, id, recipient, revision, route, due)
 
-        {0, []} ->
-          id =
-            Repo.one!(
-              from(d in "notice_deliveries",
-                prefix: "messaging",
-                where:
-                  d.notice_id == ^notice_id and d.channel == "email" and
-                    d.delivery_scope == ^scope,
-                select: d.id
-              )
+      {0, []} ->
+        id =
+          Repo.one!(
+            from(d in "notice_deliveries",
+              prefix: "messaging",
+              where:
+                d.notice_id == ^notice_id and d.channel == "email" and
+                  d.delivery_scope == ^scope,
+              select: d.id
             )
+          )
 
-          schedule = lock_items([id], [notice_id])
-          item = Map.get(schedule.items, id) || Repo.rollback(:missing_schedule)
+        schedule = lock_items([id], [notice_id])
+        item = Map.get(schedule.items, id) || Repo.rollback(:missing_schedule)
 
-          schedule =
-            if item.attempt && released?(id),
-              do: put_in(schedule.items[id].attempt, nil),
-              else: schedule
+        schedule =
+          if item.attempt && released?(id),
+            do: put_in(schedule.items[id].attempt, nil),
+            else: schedule
 
-          save_plan(schedule, id, elem(item.route, 0), revision, route, due)
-      end
-    end)
+        save_plan(schedule, id, elem(item.route, 0), revision, route, due)
+    end
   end
 
   defp released?(id) do

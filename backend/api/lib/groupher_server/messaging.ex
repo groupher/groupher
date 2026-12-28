@@ -453,4 +453,65 @@ defmodule GroupherServer.Messaging do
       Messaging.notify(:comment_created, %{comment_id: comment.id})
   """
   def notify(event, payload), do: Notify.dispatch(event, payload)
+
+  @doc """
+  读取本人邮箱验证与邮件选择。
+
+  ## Examples
+
+      Messaging.email_preferences(user.id)
+  """
+  def email_preferences(id), do: Messaging.DeliveryRoute.preferences(id)
+
+  @doc """
+  向当前账号邮箱签发一次性验证挑战。
+
+  ## Examples
+
+      Messaging.request_email_verification(user.id)
+  """
+  def request_email_verification(id), do: Messaging.DeliveryRoute.request_verification(id)
+
+  @doc """
+  确认本人当前邮箱的验证挑战。
+
+  ## Examples
+
+      Messaging.confirm_email_verification(user.id, token)
+  """
+  def confirm_email_verification(id, token),
+    do: Messaging.DeliveryRoute.confirm_verification(id, token)
+
+  @doc """
+  按本人当前修订更新邮件偏好。
+
+  ## Examples
+
+      Messaging.update_email_preferences(user.id, true, revision)
+  """
+  def update_email_preferences(id, enabled, revision) do
+    Messaging.DeliveryRoute.set_enabled(id, enabled, revision)
+  end
+
+  @doc """
+  随原发生冻结邮件授权，首次拒绝也保留。
+
+  ## Examples
+
+      Messaging.freeze_email_source_in_transaction(user.id, {:mention, instance_id, scope_ref})
+  """
+  defdelegate freeze_email_source_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :freeze_in_transaction
+
+  @doc """
+  复核原发生与当前邮件代次。
+
+  ## Examples
+
+      Messaging.email_source_channel_in_transaction(user.id, {:mention, instance_id, scope_ref})
+  """
+  defdelegate email_source_channel_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :channel_in_transaction
 end
