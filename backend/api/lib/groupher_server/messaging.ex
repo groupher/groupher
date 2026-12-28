@@ -160,7 +160,16 @@ defmodule GroupherServer.Messaging do
   """
   defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
 
-  @doc "按原 Ticket 发生合并角色和订阅证据。"
+  @doc """
+  在原事务内按 Ticket 活动、绑定和收件人合并角色和订阅证据。
+
+  ## Examples
+
+      {:ok, matches} =
+        Subs.ticket_subscription_evidence_in_transaction(occurrence, scope_ref, recipient_id)
+
+      Messaging.reconcile_ticket_in_transaction(confirmed_ticket, matches)
+  """
   defdelegate reconcile_ticket_in_transaction(fact, evidence), to: NotificationStore
 
   @doc """
