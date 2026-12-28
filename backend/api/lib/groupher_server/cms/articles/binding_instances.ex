@@ -265,6 +265,7 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
          {:ok, closed} <- current_instances(instances),
          {:ok, _} <- Subs.recheck_closed_post_bindings_in_transaction(closed, operation_ref),
          {:ok, _} <- CMS.Articles.PostDirectEvents.closed(closed, operation_ref),
+         {:ok, _} <- CMS.Articles.FirstMention.closed(closed, operation_ref),
          {:ok, _} <- CMS.Articles.EditMention.closed(closed, operation_ref),
          {:ok, _} <- CMS.Interactions.InboxOrigin.closed(closed),
          {:ok, _} <- CMS.Comments.NoticeFact.closed(closed, operation_ref) do

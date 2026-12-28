@@ -9,7 +9,8 @@ defmodule GroupherServer.Messaging.EditInbox do
   alias Messaging.NotificationStore
 
   @doc "只在原来源事务内归因文章编辑。"
-  def reconcile_in_transaction(%{source: {:edit, _, _}, proof: :confirmed} = fact) do
+  def reconcile_in_transaction(%{source: {type, _, _}, proof: :confirmed} = fact)
+      when type in [:edit, :publication] do
     if Repo.in_transaction?() do
       NotificationStore.reconcile(fact)
     else

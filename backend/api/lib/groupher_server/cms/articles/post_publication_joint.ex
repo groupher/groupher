@@ -71,6 +71,10 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     end
   end
 
+  def finish_review(%{type: :article, target: %{thread: :post, id: id}}, operation) do
+    CMS.Articles.FirstMention.release_review(id, operation)
+  end
+
   def finish_review(_, _), do: {:ok, :disabled}
 
   @doc "联合夹具装配 CMS 来源扫描及 Subs 站内交接路由。"
@@ -89,13 +93,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   end
 
   @doc "原 P1 接管时只捕获关系，省去旧提及传输。"
-  def mention_capture_mode(:post, true) do
-    if @test_build and Application.get_env(:groupher_server, :post_publication_joint, false) do
-      :deferred
-    else
-      :direct
-    end
-  end
+  def mention_capture_mode(:post, true), do: :deferred
 
   def mention_capture_mode(_, _), do: :direct
 
@@ -114,12 +112,16 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   end
 
   @doc "在真实发布历史和标签成功后，原事务内固定证据及定向来源。"
+  def finish(:disabled, %{first_publish?: true, binding: %{thread: :post} = binding}, operation) do
+    CMS.Articles.FirstMention.capture(binding, operation)
+  end
+
   def finish(:disabled, _, _), do: {:ok, :disabled}
 
   # Keep test-only EventHub assembly and callbacks out of the production
   # command graph rather than exempting their dynamic calls from validation.
   if @test_build do
-    def finish(_, %{first_publish?: false}, _), do: {:ok, :republish}
+    def finish(%{plan: _}, %{first_publish?: false}, _), do: {:ok, :republish}
 
     def finish(%{plan: plan, domains: domains}, %{binding: binding}, operation_ref) do
       with {:ok, :pass} <- CMS.Articles.MutationLock.verify_community_plan(plan),

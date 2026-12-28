@@ -309,16 +309,45 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   defp post_access(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
 
   defp post_access(recipient, rows) do
-    with {:ok, {visible, versions, locations}} <-
-           CMS.post_inbox_proofs(recipient, with_confirmed_reasons(rows)) do
+    rows = with_confirmed_reasons(rows)
+
+    with {:ok, {publications, posts}} <- article_publication_rows(recipient, rows),
+         {:ok, {publication_ids, publication_versions, publication_locations}} <-
+           article_edit_access(recipient, publications),
+         {:ok, {visible, versions, locations}} <- CMS.post_inbox_proofs(recipient, posts) do
       initial = Map.new(rows, &{&1.notice_id, %{}})
-      {:ok, {visible, Map.merge(initial, versions), locations}}
+
+      {:ok,
+       {MapSet.union(visible, publication_ids),
+        initial |> Map.merge(versions) |> Map.merge(publication_versions),
+        Map.merge(locations, publication_locations)}}
+    end
+  end
+
+  defp article_publication_rows(recipient, rows) do
+    candidates =
+      Enum.map(rows, fn
+        %{reasons: [], revoked_publication_mentions: [reason]} = row ->
+          %{row | reasons: [reason]}
+
+        row ->
+          row
+      end)
+
+    with {:ok, ids} <- CMS.article_edit_inbox_notice_ids(recipient, candidates) do
+      publications = Enum.filter(candidates, &MapSet.member?(ids, &1.notice_id))
+      posts = Enum.reject(rows, &MapSet.member?(ids, &1.notice_id))
+      {:ok, {publications, posts}}
     end
   end
 
   defp with_confirmed_reasons(rows) do
     ids = Enum.map(rows, & &1.notice_id)
-    edit_ids = for %{occurrence: {"edit", _}, notice_id: id} <- rows, do: id
+
+    article_mention_ids =
+      for %{occurrence: {type, _}, notice_id: id} <- rows,
+          type in ["edit", "publication"],
+          do: id
 
     read_post_ids =
       for %{occurrence: {"publication", _}, scope: {"binding", _}, read: true, notice_id: id} <-
@@ -330,7 +359,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         from(r in "notice_reasons",
           where: r.notice_id in ^ids and not is_nil(r.confirmed_at),
           where:
-            is_nil(r.revoked_at) or (r.notice_id in ^edit_ids and r.type == "mention") or
+            is_nil(r.revoked_at) or (r.notice_id in ^article_mention_ids and r.type == "mention") or
               (r.notice_id in ^read_post_ids and r.type == "subscription"),
           select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation, r.revoked_at}
         ),
@@ -348,7 +377,16 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         for {_, "subscription", ref, generation, _} <- revoked,
             do: {"subscription_history", ref, generation}
 
-      Map.merge(row, %{reasons: reasons ++ history, revoked_evidence: revoked != []})
+      revoked_publication_mentions =
+        for {_, "mention", ref, generation, _} <- revoked,
+            match?({"publication", _}, row.occurrence),
+            do: {"mention", ref, generation}
+
+      Map.merge(row, %{
+        reasons: reasons ++ history,
+        revoked_evidence: revoked != [],
+        revoked_publication_mentions: revoked_publication_mentions
+      })
     end)
   end
 

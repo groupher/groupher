@@ -74,6 +74,13 @@ defmodule GroupherServer.EventHub.Registry do
     }
   }
 
+  @comment_outbox_modules [
+    GroupherServer.CMS.Comments.NoticeFact,
+    GroupherServer.CMS.Articles.EditMentionSource,
+    GroupherServer.CMS.Articles.FirstMention,
+    GroupherServer.CMS.Articles.PublicationMentionSource
+  ]
+
   @modules Enum.flat_map(@scopes, fn {_, scope} -> scope.modules end)
   @test_build Application.compile_env(:groupher_server, :env) == :test
   @release_build Application.compile_env(:groupher_server, :env) == :prod
@@ -116,9 +123,18 @@ defmodule GroupherServer.EventHub.Registry do
 
     comment_outbox =
       assemble!(
-        [GroupherServer.CMS.Comments.NoticeFact],
+        @comment_outbox_modules,
         [],
         [
+          post_first_visible: "原站内首发事实",
+          article_first_mention_delivery: "原事务已登记文章 Outbox",
+          article_first_mention_suspended: "原首发未证等待期限",
+          article_publication_mention_waiting: "原发布等待公开",
+          article_publication_mention_recorded: "原事务已登记文章 Outbox",
+          article_publication_mention_retracted: "原事务已登记文章 Outbox",
+          article_edit_mention_waiting: "原编辑等待公开",
+          article_edit_mention_recorded: "原事务已登记文章 Outbox",
+          article_edit_mention_retracted: "原事务已登记文章 Outbox",
           post_comment_started: "原创建范围锚点",
           post_comment_opened: "首次可见凭据",
           doc_comment_notice_deferred: "原 Doc 等待凭据",
@@ -226,7 +242,10 @@ defmodule GroupherServer.EventHub.Registry do
 
   @doc "检查命令和 CI 独立核对应用模块清单。"
   def check_declarations! do
-    check_declarations!(Application.spec(:groupher_server, :modules), @modules)
+    check_declarations!(
+      Application.spec(:groupher_server, :modules),
+      Enum.uniq(@modules ++ @comment_outbox_modules)
+    )
   end
 
   def check_declarations!(available, registered) do

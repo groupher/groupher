@@ -43,6 +43,7 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
          {:ok, targets} <- Query.targets(selection),
          {:ok, result} <- Persist.sync(selection, current, targets),
          {:ok, _} <- CMS.Articles.PostDirectEvents.revoked(selection, result.removed),
+         {:ok, _} <- CMS.Articles.FirstMention.revoked(selection, result.removed),
          {:ok, notice} <- notification(selection, source, current, result, mode) do
       {:ok, Map.put(result, :notice, notice)}
     else
@@ -52,6 +53,10 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
   end
 
   def capture_in_transaction(_, _), do: {:error, :invalid_mention_selection}
+
+  defp notification(selection, source, prior, result, {:publication, actor}) do
+    CMS.Articles.EditMention.capture(selection, source, prior, result, actor, :publication)
+  end
 
   defp notification(selection, source, prior, result, {:edit, editor}) do
     CMS.Articles.EditMention.capture(selection, source, prior, result, editor)

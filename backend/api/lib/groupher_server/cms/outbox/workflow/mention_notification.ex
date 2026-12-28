@@ -13,12 +13,10 @@ defmodule GroupherServer.CMS.Outbox.Workflow.MentionNotification do
   def perform(%Oban.Job{args: %{"event_id" => event_id}}) when is_binary(event_id) do
     case GroupherServer.Repo.get(CMS.Outbox.Event, event_id) do
       %{event: "comment.inbox_delivery", resource_type: "comment_notice"} ->
-        case CMS.Outbox.execute(event_id, &NoticeOutbox.deliver/1, on_error: :retry) do
-          {:ok, _} -> {:ok, :pass}
-          {:busy, seconds} -> {:snooze, seconds}
-          {:snooze, seconds} -> {:snooze, seconds}
-          {:error, reason} -> {:error, reason}
-        end
+        execute(event_id, &NoticeOutbox.deliver/1)
+
+      %{event: "article.inbox_delivery", resource_type: "article_notice"} ->
+        execute(event_id, &CMS.Articles.MentionOutbox.deliver/1)
 
       _ ->
         {:cancel, :mention_origin_unverified}
@@ -26,4 +24,13 @@ defmodule GroupherServer.CMS.Outbox.Workflow.MentionNotification do
   end
 
   def perform(_job), do: {:error, CMS.ErrorCat.invalid_mention_notification_event()}
+
+  defp execute(id, consumer) do
+    case CMS.Outbox.execute(id, consumer, on_error: :retry) do
+      {:ok, _} -> {:ok, :pass}
+      {:busy, seconds} -> {:snooze, seconds}
+      {:snooze, seconds} -> {:snooze, seconds}
+      {:error, reason} -> {:error, reason}
+    end
+  end
 end

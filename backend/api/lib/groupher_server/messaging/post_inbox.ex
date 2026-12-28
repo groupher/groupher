@@ -6,6 +6,7 @@ defmodule GroupherServer.Messaging.PostInbox do
       Post 来源 -> 完整提及与订阅依据 -> 站内归因或整条撤回
   """
 
+  import Ecto.Query
   alias GroupherServer.{CMS, Messaging, Repo}
   alias CMS.Model.{Mentions.Receipt, PostPublication}
   alias Messaging.NotificationStore
@@ -52,6 +53,43 @@ defmodule GroupherServer.Messaging.PostInbox do
       })
     else
       {:error, :invalid_post_inbox}
+    end
+  end
+
+  @doc "只检查同一原 P1、绑定和收件人的已确认提及历史。"
+  def confirmed_default?(%PostPublication{} = fact, recipient) do
+    Repo.exists?(
+      from(n in "notice_facts",
+        join: r in "notice_reasons",
+        on: r.notice_id == n.id,
+        where:
+          n.recipient_id == ^recipient and n.scope_type == "binding" and
+            n.scope_ref == ^fact.scope_ref and n.occurrence_type == "publication" and
+            n.occurrence_ref == ^fact.occurrence_ref and r.type == "mention" and
+            not is_nil(r.confirmed_at)
+      ),
+      prefix: "messaging"
+    )
+  end
+
+  @doc "默认装配只核对原直接提及，不读取或写入订阅来源。"
+  def reconcile_default_in_transaction(%PostPublication{} = fact, recipient, groups, evidence) do
+    with true <- Repo.in_transaction?(),
+         {:ok, evidence} <-
+           complete_direct(fact, recipient, %{receipts: groups, evidence: evidence}),
+         {:ok, reasons} <- direct_reasons(evidence, %{}) do
+      NotificationStore.reconcile(%{
+        recipient_id: recipient,
+        actor_id: fact.author_id,
+        scope: {:binding, fact.scope_ref},
+        target_ref: fact.target_ref,
+        occurred_at: fact.occurred_at,
+        source: {:publication, fact.occurrence_ref, reasons},
+        proof: :confirmed
+      })
+    else
+      false -> {:error, :invalid_post_inbox}
+      {:error, _} = error -> error
     end
   end
 

@@ -34,11 +34,7 @@ defmodule GroupherServer.CMS do
   @doc "在收件人锁内复核原编辑证据和所在范围。"
   def article_edit_inbox_proofs(recipient, rows) do
     if __MODULE__.Articles.EditMention.enabled?() do
-      __MODULE__.Articles.EditMention.proofs(
-        recipient,
-        rows,
-        __MODULE__.Articles.EditMention.registry!()
-      )
+      __MODULE__.Articles.EditMention.proofs(recipient, rows, nil)
     else
       {:error, :unavailable}
     end

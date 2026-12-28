@@ -387,20 +387,20 @@ defmodule GroupherServer.CMS.Articles.Publication do
   end
 
   defp capture_mentions(public, snapshot, binding, user, first_publish?, operation) do
-    if not first_publish? and CMS.Articles.EditMention.enabled?() do
-      Mentions.Workflow.capture_article_in_transaction(
-        public,
-        snapshot,
-        binding,
-        operation,
-        {:edit, user.id}
-      )
-    else
-      mode =
-        CMS.Articles.PostPublicationJoint.mention_capture_mode(binding.thread, first_publish?)
+    mode =
+      cond do
+        first_publish? and binding.thread in [:blog, :changelog, :doc] ->
+          {:publication, user.id}
 
-      Mentions.Workflow.capture_article_in_transaction(public, snapshot, binding, operation, mode)
-    end
+        not first_publish? and binding.thread in [:post, :blog, :changelog, :doc] and
+            CMS.Articles.EditMention.enabled?() ->
+          {:edit, user.id}
+
+        true ->
+          CMS.Articles.PostPublicationJoint.mention_capture_mode(binding.thread, first_publish?)
+      end
+
+    Mentions.Workflow.capture_article_in_transaction(public, snapshot, binding, operation, mode)
   end
 
   defp register_review(article, snapshot, lifecycle, first_publish?, operation_ref) do

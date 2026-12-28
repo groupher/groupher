@@ -175,6 +175,28 @@ defmodule GroupherServer.Messaging do
     as: :evidence_in_transaction
 
   @doc """
+  检查同一 Post 首发的已确认提及历史。
+
+  ## Examples
+
+      Messaging.confirmed_default_post_mention?(fact, recipient_id)
+  """
+  defdelegate confirmed_default_post_mention?(fact, recipient),
+    to: Messaging.PostInbox,
+    as: :confirmed_default?
+
+  @doc """
+  按原证更新默认 Post 首发的直接提及。
+
+  ## Examples
+
+      Messaging.reconcile_default_post_mention_in_transaction(fact, recipient_id, receipts, evidence)
+  """
+  defdelegate reconcile_default_post_mention_in_transaction(fact, recipient, groups, evidence),
+    to: Messaging.PostInbox,
+    as: :reconcile_default_in_transaction
+
+  @doc """
   仅在隔离发布事务内投影已由来源核验的 Post 站内订阅事实。
 
   ## Examples

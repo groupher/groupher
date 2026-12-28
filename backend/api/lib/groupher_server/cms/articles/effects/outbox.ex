@@ -29,6 +29,19 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
 
   alias Accounts.Model.User
 
+  @doc "在原文章提及事务登记可靠领取任务。"
+  def enqueue_mention(event) do
+    CMS.Outbox.send(%{
+      event: "article.inbox_delivery",
+      worker: Jobs.CMSMentionNotifier,
+      resource_type: "article_notice",
+      resource_id: event.id,
+      operation_ref: event.meta.operation_ref,
+      dedupe_key: DedupeKey.encode([event.id]),
+      data: %{"origin_ref" => event.id}
+    })
+  end
+
   @doc "Records the first selected public Snapshot for an admitted Binding."
   def published(binding, community, snapshot, operation_ref) do
     publication("article.published", binding, community, snapshot, operation_ref, nil)

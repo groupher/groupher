@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   alias CMS.Model.Mentions.{Receipt, Relation}
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
-  @threads ~w(post blog changelog)
+  @threads ~w(post blog changelog doc)
   @identity [:instance_ref, :scope_ref]
   @original [:article_ref, :thread, :selection_ref, :recipient_id, :actor_id, :occurrence_ref]
   @channel [:generation, :enabled, :preference_ref]
@@ -49,8 +49,13 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   listen([:article_edit_mention_recorded, :article_edit_mention_retracted])
 
+  @doc "复用同一事件合同，仅由默认 Outbox 持有执行权。"
+  def source_contract, do: %{__event_hub__() | listener: nil}
+
   @doc "留在隔离装配，默认发布仍由现役入口持有。"
-  def enabled? do
+  def enabled?, do: EventHub.comment_outbox_ready?() or controlled?()
+
+  defp controlled? do
     match?({:ok, _}, EventHub.live_registry(:direct_mentions)) or
       (@test_build and Application.get_env(:groupher_server, :article_edit_mention_joint, false))
   end
@@ -74,6 +79,31 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     end
   else
     defp fixture_registry!, do: raise(ArgumentError, "direct mention registry is disabled")
+  end
+
+  defp write_registry!(%{occurrence_type: :publication}), do: EventHub.comment_outbox!()
+  defp write_registry!(%{target_type: :doc}), do: EventHub.comment_outbox!()
+
+  defp write_registry!(_) do
+    if controlled?(), do: registry!(), else: EventHub.comment_outbox!()
+  end
+
+  defp event_registry!(%{expected_routes: %{"unused_reason" => reason}})
+       when reason in ["原编辑等待公开", "原发布等待公开", "原事务已登记文章 Outbox"] do
+    EventHub.comment_outbox!()
+  end
+
+  defp event_registry!(_), do: registry!()
+
+  defp verify_stored(record), do: EventHub.verify_source(event_registry!(record), record)
+
+  defp source_event(id, type) do
+    event_type = Atom.to_string(type)
+
+    case Repo.get(EventHub.Model.Event, id) do
+      %EventHub.Model.Event{type: ^event_type} = stored -> verify_stored(stored)
+      _ -> {:error, :invalid_source}
+    end
   end
 
   def valid?(data) do
@@ -102,7 +132,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   alias EventHub.Meta
 
   @doc "只捕获本次差量，已存在且缺原凭据的关系留作历史对账。"
-  def capture(selection, source, prior, result, editor) do
+  def capture(selection, source, prior, result, editor, type \\ :edit) do
     {thread, id, scope, snapshot} = selection.selection_key
     previous = MapSet.new(prior, & &1.id)
 
@@ -119,8 +149,9 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       scope_type: :binding,
       scope_ref: scope.instance_id,
       selection_ref: snapshot,
-      occurrence_type: :edit,
-      occurrence_ref: selection.operation_ref,
+      occurrence_type: type,
+      occurrence_ref: occurrence_ref(thread, type, snapshot, selection.operation_ref),
+      operation_ref: selection.operation_ref,
       occurred_at: selection.mentioned_at
     }
 
@@ -134,15 +165,31 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     end
   end
 
+  defp occurrence_ref(_, :publication, snapshot, _), do: snapshot
+  defp occurrence_ref(:doc, :edit, snapshot, _), do: snapshot
+  defp occurrence_ref(_, :edit, _, operation), do: operation
+
+  defp waiting_type(:publication), do: :article_publication_mention_waiting
+  defp waiting_type(:edit), do: :article_edit_mention_waiting
+  defp recorded_type(:publication), do: :article_publication_mention_recorded
+  defp recorded_type(:edit), do: :article_edit_mention_recorded
+
+  defp occurrence_type(type)
+       when type in [:article_publication_mention_waiting, :article_publication_mention_recorded] do
+    :publication
+  end
+
+  defp occurrence_type(_), do: :edit
+
   defp wait_for_public([], _, _), do: {:ok, :unchanged}
 
   defp wait_for_public(rows, fact, editor) do
-    registry = registry!()
+    registry = write_registry!(fact)
 
     each(rows, fn row ->
       write(
         registry,
-        :article_edit_mention_waiting,
+        waiting_type(fact.occurrence_type),
         fact,
         row.id,
         row.target_user_id,
@@ -154,7 +201,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   @doc "解除审核时只恢复仍连续、尚未认领且原范围已公开的编辑提及。"
   def finish_review(%{type: :article, target: %Article{thread: thread, id: id}})
-      when thread in [:post, :blog, :changelog] do
+      when thread in [:post, :blog, :changelog, :doc] do
     if enabled?() do
       release_waiting(id, thread, nil, DateTime.utc_now(:second))
     else
@@ -172,8 +219,10 @@ defmodule GroupherServer.CMS.Articles.EditMention do
           edge.source_article_id == ^article and
             fragment("?::text", edge.id) == e.suboperation_ref,
         left_join: receipt in Receipt,
-        on: receipt.instance_id == edge.id and receipt.occurrence_type == :edit,
-        where: e.type == "article_edit_mention_waiting" and is_nil(receipt.instance_id),
+        on: receipt.instance_id == edge.id and receipt.occurrence_type in [:edit, :publication],
+        where:
+          e.type in ["article_edit_mention_waiting", "article_publication_mention_waiting"] and
+            is_nil(receipt.instance_id),
         order_by: [edge.target_user_id, e.id],
         limit: 50,
         select: {e, edge}
@@ -182,10 +231,9 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     query = after_recipient(query, cursor)
     rows = Repo.all(query)
     scopes = Enum.map(rows, fn {e, _} -> e.payload["scope_ref"] end)
-    registry = registry!()
 
     with {:ok, targets} <- locations(thread, nil, scopes),
-         {:ok, _} <- each(rows, &release_one(&1, targets, registry, time, thread)) do
+         {:ok, _} <- each(rows, &release_one(&1, targets, time, thread)) do
       case rows do
         [] ->
           {:ok, :released}
@@ -209,30 +257,38 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     )
   end
 
-  defp release_one({stored, edge}, targets, registry, time, thread) do
-    with {:ok, origin} <- EventHub.verify_source(registry, stored),
+  defp release_one({stored, edge}, targets, time, thread) do
+    with {:ok, origin} <- verify_stored(stored),
          true <- valid_origin?(origin),
          data = origin.payload,
          true <- data.instance_ref == edge.id and to_string(thread) == data.thread do
       case targets[data.scope_ref] do
         %{article_id: id, snapshot_id: snapshot} when id == data.article_ref ->
-          if edge_valid?(edge, data, snapshot) do
-            record(
-              [edge],
-              %{
-                target_type: thread,
-                target_ref: id,
-                scope_type: :binding,
-                scope_ref: data.scope_ref,
-                selection_ref: snapshot,
-                occurrence_type: :edit,
-                occurrence_ref: data.occurrence_ref,
-                occurred_at: time
-              },
-              data.actor_id
-            )
-          else
-            {:error, :invalid_source}
+          type = occurrence_type(origin.type)
+
+          cond do
+            type == :publication and snapshot != data.selection_ref ->
+              {:ok, :superseded}
+
+            edge_valid?(edge, data, snapshot) ->
+              record(
+                [edge],
+                %{
+                  target_type: thread,
+                  target_ref: id,
+                  scope_type: :binding,
+                  scope_ref: data.scope_ref,
+                  selection_ref: snapshot,
+                  occurrence_type: type,
+                  occurrence_ref: data.occurrence_ref,
+                  operation_ref: origin.meta.operation_ref,
+                  occurred_at: time
+                },
+                data.actor_id
+              )
+
+            true ->
+              {:error, :invalid_source}
           end
 
         _ ->
@@ -249,12 +305,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     with {:ok, receipts} <- Persist.attach(rows, [], fact),
          {:ok, channels} <-
            Messaging.comment_channels_in_transaction(Enum.map(receipts, & &1.recipient_id)) do
-      registry = registry!()
+      registry = write_registry!(fact)
 
       each(receipts, fn receipt ->
         write(
           registry,
-          :article_edit_mention_recorded,
+          recorded_type(fact.occurrence_type),
           fact,
           receipt.instance_id,
           receipt.recipient_id,
@@ -278,12 +334,25 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     }
 
     meta = %Meta{
-      operation_ref: fact.occurrence_ref,
+      operation_ref: fact.operation_ref,
       occurred_at: fact.occurred_at,
       suboperation_ref: instance
     }
 
-    EventHub.persist(registry, type, 1, Map.merge(data, channel), meta)
+    persist_notice(registry, type, Map.merge(data, channel), meta)
+  end
+
+  defp persist_notice(registry, type, data, meta) do
+    with {:ok, event} <- EventHub.persist(registry, type, 1, data, meta) do
+      if registry == EventHub.comment_outbox!() do
+        with {:ok, _} <- CMS.Articles.MentionOutbox.enqueue(event, type),
+             {:ok, _} <- EventHub.settle_source_only(registry, event.id) do
+          {:ok, event}
+        end
+      else
+        {:ok, event}
+      end
+    end
   end
 
   @doc "关闭原逻辑实例时，在同一事务登记一次编辑提及撤回。"
@@ -295,7 +364,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
         from(e in EventHub.Model.Event,
           join: receipt in Receipt,
           on:
-            receipt.occurrence_type == :edit and receipt.scope_type == :binding and
+            receipt.occurrence_type in [:edit, :publication] and receipt.scope_type == :binding and
               receipt.scope_ref in ^ids and
               fragment("?::text", receipt.instance_id) == e.suboperation_ref
         )
@@ -318,19 +387,26 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       Repo.all(
         from(e in query,
           left_join: terminal in EventHub.Model.Event,
-          on: terminal.type == "article_edit_mention_retracted" and terminal.causation_id == e.id,
-          where: e.type == "article_edit_mention_recorded" and is_nil(terminal.id)
+          on:
+            terminal.type in [
+              "article_edit_mention_retracted",
+              "article_publication_mention_retracted"
+            ] and terminal.causation_id == e.id,
+          where:
+            e.type in ["article_edit_mention_recorded", "article_publication_mention_recorded"] and
+              is_nil(terminal.id)
         )
       )
 
-    registry = registry!()
     time = DateTime.utc_now(:second)
 
     each(origins, fn origin ->
-      EventHub.persist(
-        registry,
-        :article_edit_mention_retracted,
-        1,
+      persist_notice(
+        event_registry!(origin),
+        if(origin.type == "article_publication_mention_recorded",
+          do: :article_publication_mention_retracted,
+          else: :article_edit_mention_retracted
+        ),
         %{
           instance_ref: origin.suboperation_ref,
           scope_ref: origin.payload["scope_ref"],
@@ -365,7 +441,9 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     grouped =
       Repo.all(
         from(e in EventHub.Model.Event,
-          where: e.type == "article_edit_mention_recorded" and e.business_key in ^Map.keys(keys)
+          where:
+            e.type in ["article_edit_mention_recorded", "article_publication_mention_recorded"] and
+              e.business_key in ^Map.keys(keys)
         )
       )
 
@@ -373,11 +451,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
     Enum.reduce_while(grouped, {:ok, MapSet.new()}, fn record, {:ok, result} ->
       row = Map.fetch!(keys, record.business_key)
-      {"edit", occurrence} = row.occurrence
+      {type, occurrence} = row.occurrence
 
       with true <- enabled?(),
-           {:ok, event} <- EventHub.verify_source(registry!(), record),
+           {:ok, event} <- verify_stored(record),
            true <- valid_origin?(event),
+           true <- type == Atom.to_string(occurrence_type(event.type)),
            true <-
              event.payload.recipient_id == recipient and
                event.payload.occurrence_ref == occurrence,
@@ -435,16 +514,24 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   def proofs(_, _, _), do: {:error, :unavailable}
 
+  defp verify_read_source(%{expected_routes: %{"unused_reason" => "原事务已登记文章 Outbox"}} = record, _) do
+    verify_stored(record)
+  end
+
+  defp verify_read_source(record, nil), do: verify_stored(record)
+  defp verify_read_source(record, registry), do: EventHub.verify_source(registry, record)
+
   defp read_origins(rows, recipient, registry) do
     rows
     |> Enum.reduce_while({:ok, []}, fn
       %{
         scope: {"binding", scope},
-        occurrence: {"edit", occurrence},
+        occurrence: {type, occurrence},
         reasons: [{"mention", id, generation}]
       } = row,
       {:ok, inputs}
-      when is_integer(scope) and scope > 0 and is_integer(generation) and generation > 0 ->
+      when type in ["edit", "publication"] and is_integer(scope) and scope > 0 and
+             is_integer(generation) and generation > 0 ->
         if uuid?(id) and uuid?(occurrence) do
           {:cont, {:ok, [{row, Jason.encode!([id, scope]), generation} | inputs]}}
         else
@@ -465,18 +552,21 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     stored =
       Repo.all(
         from(e in EventHub.Model.Event,
-          where: e.type == "article_edit_mention_recorded" and e.business_key in ^keys
+          where:
+            e.type in ["article_edit_mention_recorded", "article_publication_mention_recorded"] and
+              e.business_key in ^keys
         )
       )
       |> Map.new(&{&1.business_key, &1})
 
     Enum.reduce_while(inputs, {:ok, []}, fn {row, key, generation}, {:ok, origins} ->
       with %EventHub.Model.Event{} = record <- stored[key],
-           {:ok, origin} <- EventHub.verify_source(registry, record),
+           {:ok, origin} <- verify_read_source(record, registry),
            true <- valid_origin?(origin),
            %{recipient_id: ^recipient, generation: ^generation, enabled: true} = data <-
              origin.payload,
            true <- data.occurrence_ref == elem(row.occurrence, 1),
+           true <- elem(row.occurrence, 0) == Atom.to_string(occurrence_type(origin.type)),
            true <-
              data.actor_id == row.actor_id and
                DateTime.compare(origin.meta.occurred_at, row.occurred_at) == :eq do
@@ -558,8 +648,9 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     end
   end
 
-  defp original(%{type: :article_edit_mention_recorded} = event) do
-    with {:ok, ^event} <- EventHub.source_event(registry!(), event.id, event.type, 1),
+  defp original(%{type: type} = event)
+       when type in [:article_edit_mention_recorded, :article_publication_mention_recorded] do
+    with {:ok, ^event} <- source_event(event.id, event.type),
          true <- valid_origin?(event) do
       {:ok, event}
     else
@@ -567,12 +658,20 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     end
   end
 
-  defp original(%{type: :article_edit_mention_retracted, payload: data, meta: meta} = event) do
-    with {:ok, ^event} <- EventHub.source_event(registry!(), event.id, event.type, 1),
+  defp original(%{type: type, payload: data, meta: meta} = event)
+       when type in [:article_edit_mention_retracted, :article_publication_mention_retracted] do
+    origin_type =
+      if type == :article_publication_mention_retracted do
+        :article_publication_mention_recorded
+      else
+        :article_edit_mention_recorded
+      end
+
+    with {:ok, ^event} <- source_event(event.id, event.type),
          true <-
            meta.causation_id == data.origin_ref and meta.suboperation_ref == data.instance_ref,
          {:ok, origin} <-
-           EventHub.source_event(registry!(), data.origin_ref, :article_edit_mention_recorded, 1),
+           source_event(data.origin_ref, origin_type),
          true <- valid_origin?(origin),
          true <-
            origin.payload.instance_ref == data.instance_ref and
@@ -584,7 +683,15 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   end
 
   defp valid_origin?(event) do
-    event.meta.operation_ref == event.payload.occurrence_ref and
+    expected =
+      occurrence_ref(
+        thread(event.payload.thread),
+        occurrence_type(event.type),
+        event.payload.selection_ref,
+        event.meta.operation_ref
+      )
+
+    expected == event.payload.occurrence_ref and
       event.meta.suboperation_ref == event.payload.instance_ref and
       is_nil(event.meta.causation_id)
   end
@@ -600,7 +707,9 @@ defmodule GroupherServer.CMS.Articles.EditMention do
         scope: {:binding, data.scope_ref},
         target_ref: data.article_ref,
         occurred_at: origin.meta.occurred_at,
-        source: {:edit, data.occurrence_ref, %{{:mention, data.instance_ref} => reason}},
+        source:
+          {occurrence_type(origin.type), data.occurrence_ref,
+           %{{:mention, data.instance_ref} => reason}},
         proof: :confirmed
       })
     end
@@ -673,7 +782,8 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     data = origin.payload
 
     to_string(receipt.source_type) == data.thread and receipt.source_ref == data.article_ref and
-      receipt.occurrence_type == :edit and receipt.occurrence_ref == data.occurrence_ref and
+      receipt.occurrence_type == occurrence_type(origin.type) and
+      receipt.occurrence_ref == data.occurrence_ref and
       receipt.selection_ref == data.selection_ref and
       receipt.occurred_at == origin.meta.occurred_at
   end
@@ -688,8 +798,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   defp locations(_, _, []), do: {:ok, %{}}
 
   defp locations(thread, viewer, scopes) do
-    with %Ecto.Query{} = query <-
-           CMS.Gate.scope(Article, viewer, :read, CMS.Gate.Context.Scope.Article.public(thread)) do
+    with %Ecto.Query{} = query <- CMS.Gate.scope(Article, viewer, :read, scope_context(thread)) do
       rows =
         Repo.all(
           from(
@@ -723,7 +832,11 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     end
   end
 
+  defp scope_context(:doc), do: CMS.Gate.Context.Scope.Doc.public()
+  defp scope_context(thread), do: CMS.Gate.Context.Scope.Article.public(thread)
+
   defp thread("post"), do: :post
   defp thread("blog"), do: :blog
   defp thread("changelog"), do: :changelog
+  defp thread("doc"), do: :doc
 end

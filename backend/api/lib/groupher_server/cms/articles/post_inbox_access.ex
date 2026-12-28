@@ -37,7 +37,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
   在收件人读事务内核对最多 500 条 P1。定位仅为已授权记录返回。
   reasons 包含已确认依据。已读的撤权订阅使用 subscription_history 标识。
   """
-  def proofs(recipient, rows, registry \\ PostPublicationJoint.registry!())
+  def proofs(recipient, rows, registry \\ nil)
 
   def proofs(_, [], _), do: {:ok, {MapSet.new(), %{}, %{}}}
 
@@ -120,7 +120,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
     with {%PostPublication{scope_ref: ^scope} = fact, origin} <- facts[occurrence],
          true <- row.actor_id == fact.author_id and recipient != fact.author_id,
          true <- DateTime.compare(row.occurred_at, fact.occurred_at) == :eq,
-         {:ok, source} <- EventHub.verify_source(registry, origin) do
+         {:ok, source} <- EventHub.verify_source(publication_registry(origin, registry), origin) do
       source.payload == Map.take(fact, @source_fields) and
         source.meta.operation_ref == fact.operation_ref and
         source.meta.occurred_at == fact.occurred_at and
@@ -163,6 +163,23 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
       {:ok, dependencies}
     else
       {:error, :unavailable}
+    end
+  end
+
+  defp publication_registry(%{expected_routes: %{"unused_reason" => "原站内首发事实"}}, _) do
+    EventHub.comment_outbox!()
+  end
+
+  defp publication_registry(_, nil), do: PostPublicationJoint.registry!()
+  defp publication_registry(_, registry), do: registry
+
+  @doc "核对首发原站点对收件人当前可见。"
+  def visible_to?(recipient, fact) do
+    with %User{} = viewer <- Repo.get(User, recipient),
+         {:ok, targets} <- current_targets(viewer, %{fact.occurrence_ref => {fact, nil}}) do
+      target_matches?(targets[fact.occurrence_ref], fact)
+    else
+      _ -> false
     end
   end
 

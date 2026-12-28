@@ -86,7 +86,7 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
           true
 
         {type, "GroupherServer.Jobs.CMSMentionNotifier"}
-        when type in ["mention.notify", "comment.inbox_delivery"] ->
+        when type in ["mention.notify", "comment.inbox_delivery", "article.inbox_delivery"] ->
           true
 
         {"cms.artiment_review", "GroupherServer.Jobs.CMSArtimentReview"} ->
