@@ -11,6 +11,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Analysis do
 
   alias CMS.Model.Community
 
+  @doc "Returns the permission admitted by the MCP field and Passport middleware."
+  def mcp_community_capabilities(_, _, %{context: %{mcp_discovery: true}}) do
+    {:ok, ["analysis.web.read"]}
+  end
+
+  def mcp_community_capabilities(_, _, _), do: {:error, "MCP discovery unavailable"}
+
   @doc "Reads the article insights trend using its public path, filters, and optional viewer."
   def article_insights(_root, %{article: article_path} = args, info) do
     viewer = Map.get(info.context, :cur_user)

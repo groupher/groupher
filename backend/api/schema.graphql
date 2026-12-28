@@ -317,6 +317,9 @@ type RootQueryType {
   "One built-in community Analysis page dimension"
   analysisTrendPages(community: String!, days: Int = 7, dimension: AnalysisTrendPagesDimension!): AnalysisTrendPagesSection
 
+  "Effective grants for the isolated MCP discovery experiment"
+  mcpCommunityCapabilities(community: String!): [String!]
+
   "One built-in community Analysis source dimension"
   analysisTrendSources(community: String!, days: Int = 7, dimension: AnalysisTrendSourcesDimension!): AnalysisTrendSourcesSection
 

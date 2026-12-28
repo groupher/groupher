@@ -26,3 +26,6 @@ export const OPERATIONS = {
     permissions: ['mcp:read', 'analysis.web.read'],
   },
 } as const
+
+export const DISCOVERY_DOCUMENT =
+  'query McpCommunityCapabilities($community: String!) {\n  mcpCommunityCapabilities(community: $community)\n}\n'

@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { RequestInfo } from '@modelcontextprotocol/sdk/types.js'
 
 import { McpGraphqlError } from './client.ts'
+import { findSchema, runSchema, sourcesName, type createDiscoveryExperiment } from './discovery.ts'
 import {
   feedbackDescription,
   feedbackInput,
@@ -37,6 +38,7 @@ export function createServer(
   handlers: ToolHandlers,
   calls?: ReadonlyMap<RequestInfo, McpCallObservation>,
   feedback?: McpFeedbackOptions,
+  discovery?: ReturnType<typeof createDiscoveryExperiment>,
 ) {
   const server = new McpServer({
     name: 'groupher',
@@ -44,6 +46,7 @@ export function createServer(
   })
 
   for (const tool of TOOL_MANIFEST) {
+    if (discovery && tool.name === sourcesName) continue
     const report = supportsFeedback(tool.name) ? feedback : undefined
     server.registerTool(
       tool.name,
@@ -76,6 +79,34 @@ export function createServer(
           return jsonResult(value)
         } catch (error) {
           call?.deliveryFailed()
+          return toolError(error)
+        }
+      },
+    )
+  }
+
+  if (discovery) {
+    server.registerTool(
+      'find_queries',
+      {
+        description: 'Discover permitted read-only queries for a community.',
+        inputSchema: findSchema,
+      },
+      async (input) => {
+        try {
+          return jsonResult(await discovery.find(input))
+        } catch (error) {
+          return toolError(error)
+        }
+      },
+    )
+    server.registerTool(
+      'run_query',
+      { description: 'Run a registered read-only community query.', inputSchema: runSchema },
+      async (input) => {
+        try {
+          return jsonResult(await discovery.run(input))
+        } catch (error) {
           return toolError(error)
         }
       },

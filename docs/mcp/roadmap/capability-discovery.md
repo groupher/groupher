@@ -179,6 +179,22 @@ Agent              MCP                         Phoenix
   |<-- tool error --|                             |
 ```
 
+### 0C 隔离原型与验证记录
+
+隔离原型只让 `community_analysis_sources` 进入发现目录。测试 runner 通过 stdio 或 HTTP SDK 调用，Phoenix 测试监听器单独启用 `mcp_discovery_experiment`。普通启动仍注册原有五项。试验中的 `find_queries` 支持检索摘要和按名详情，单项目录无需分页。失去社区分析权限时，内部查询返回授权错误。托管 Worker、Auth 委托、HTTP 入口总量限制和 Insights 分发事件仍待在托管实验接入。
+
+```text
+find_queries -> McpCommunityCapabilities -> discovery:credential_id
+run_query    -> McpAnalysisTrendSources  -> grant:grant_id
+                    both -> current Grant + Passport
+```
+
+在 Dev Hub 独立测试库中，将两类额度分别设为每分钟 1 次。stdio 先耗尽发现额度后仍可分析，HTTP 先耗尽业务额度后仍可发现。测试读取两个独立额度桶核对实际计数。撤去用户社区权限后，原 Grant 仍保留，查询名再执行时被拒绝。发现操作关闭、篡改投影或跨社区时在扣额度前拒绝。
+
+授权发现的两次本地采样均为 7 条 SQL，请求耗时分别为 5.90 ms 和 148.11 ms。包括凭据、社区与实时权限读取、一次发现额度写入和一次审计写入。此采样不涉及真实分析供应商。
+
+在 `backend/api` 运行 `MCP_DISCOVERY_SQL_EVIDENCE=1 mix test test/groupher_server_web/mcp_discovery_experiment_test.exs` 可复跑。
+
 ### find_queries
 
 拟新增固定内部查询 McpCommunityCapabilities(community)，只返回本次凭据在该社区经 Grant 与当前用户权限复核后的能力权限键。复用身份上下文，禁止传 userId。授权查询本身须登记、计额和审计。未知社区与无授权社区对外统一拒绝，查询失败时不返回目录。首版不跨请求缓存。不把权限键、内部 ID 或 GraphQL 文档给模型。

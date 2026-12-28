@@ -10,7 +10,7 @@ defmodule GroupherServerWeb.McpGraphql.Policy do
   alias GroupherServerWeb.McpGraphql.Quota
 
   @doc "Applies credential and community policy, then charges the matching grant or credential."
-  def admit(credential, community) do
+  def admit(credential, community, kind \\ :business) do
     policy = Application.get_env(:groupher_server, :mcp_channel_policy, %{})
     grant = Enum.find(credential.grants, &(&1.community && &1.community.slug == community))
     community_id = grant && grant.community_id
@@ -24,10 +24,18 @@ defmodule GroupherServerWeb.McpGraphql.Policy do
         community_id in Map.get(policy, :allow_communities, [community_id])
 
     if allowed? and not denied? do
-      bucket = if grant, do: {:grant, grant.id}, else: {:credential, credential.id}
-      Quota.charge(bucket, Map.get(policy, :requests_per_minute, 60))
+      charge(kind, credential, grant, policy)
     else
       {:error, :denied}
     end
+  end
+
+  defp charge(:discovery, credential, _grant, policy) do
+    Quota.charge({:discovery, credential.id}, Map.get(policy, :discovery_requests_per_minute, 30))
+  end
+
+  defp charge(:business, credential, grant, policy) do
+    bucket = if grant, do: {:grant, grant.id}, else: {:credential, credential.id}
+    Quota.charge(bucket, Map.get(policy, :requests_per_minute, 60))
   end
 end

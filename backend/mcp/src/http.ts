@@ -2,6 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { isJSONRPCRequest, type RequestInfo } from '@modelcontextprotocol/sdk/types.js'
 
 import type { GraphqlClient } from './client.ts'
+import { createDiscoveryExperiment } from './discovery.ts'
 import { observeMcpCall, type McpCallObservation, type McpInsightsOptions } from './insights.ts'
 import { createServer } from './server.ts'
 import { createToolHandlers } from './tools.ts'
@@ -10,9 +11,12 @@ export async function executeMcpRequest(
   request: Request,
   graphql: GraphqlClient,
   insights?: McpInsightsOptions,
+  discoveryExperiment = false,
 ): Promise<Response> {
   const calls = insights ? new Map<RequestInfo, McpCallObservation>() : undefined
-  const server = createServer(createToolHandlers(graphql), calls, insights?.feedback)
+  const handlers = createToolHandlers(graphql)
+  const discovery = discoveryExperiment ? createDiscoveryExperiment(graphql, handlers) : undefined
+  const server = createServer(handlers, calls, insights?.feedback, discovery)
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
   try {
     await server.connect(transport)

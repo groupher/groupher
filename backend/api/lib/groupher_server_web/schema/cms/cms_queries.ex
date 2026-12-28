@@ -554,6 +554,14 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Analysis.analysis_trend_pages/3)
     end
 
+    @desc "Effective grants for the isolated MCP discovery experiment"
+    field :mcp_community_capabilities, list_of(non_null(:string)) do
+      arg(:community, non_null(:string))
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.analysis_web_read())
+      resolve(&R.CMS.Analysis.mcp_community_capabilities/3)
+    end
+
     @desc "One built-in community Analysis source dimension"
     field :analysis_trend_sources, :analysis_trend_sources_section do
       arg(:community, non_null(:string))

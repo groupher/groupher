@@ -120,6 +120,19 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
   }
   """
 
+  @discovery_name "McpCommunityCapabilities"
+  @discovery_document """
+  query McpCommunityCapabilities($community: String!) {
+    mcpCommunityCapabilities(community: $community)
+  }
+  """
+
+  @doc "Returns the fixed document for the isolated discovery experiment."
+  def discovery_document, do: @discovery_document
+
+  @doc "Identifies the internal discovery operation after fixed document validation."
+  def discovery?(operation), do: operation == @discovery_name
+
   @operations %{
     @identity_name => {@identity_document, "identity.read"},
     @analysis_name => {@analysis_document, "analysis.web.read"},
@@ -149,6 +162,7 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
     end
   end
 
+  def action(@discovery_name), do: "analysis.web.read"
   def action(name), do: elem(Map.fetch!(@operations, name), 1)
 
   defp single_operation(%{"_json" => _}), do: {:error, :batch}
@@ -168,6 +182,14 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
 
       _ ->
         {:error, :malformed}
+    end
+  end
+
+  defp fixed_operation(@discovery_name) do
+    if Application.get_env(:groupher_server, :mcp_discovery_experiment, false) do
+      {:ok, @discovery_document, action(@discovery_name)}
+    else
+      {:error, :operation_not_allowed}
     end
   end
 
@@ -193,6 +215,20 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
       {:ok, :matched}
     else
       {:error, :operation_not_allowed}
+    end
+  end
+
+  defp variables(params, @discovery_name, authorization) do
+    case params["variables"] do
+      %{"community" => community} = vars when map_size(vars) == 1 and is_binary(community) ->
+        if community_allowed?(authorization, community) do
+          {:ok, :matched}
+        else
+          {:error, :community_mismatch}
+        end
+
+      _ ->
+        {:error, :malformed}
     end
   end
 

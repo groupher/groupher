@@ -115,6 +115,7 @@
 {:query, :community_mcp_overview, "mcp.community.read", nil}
 {:query, :community_mcp_summary, "mcp.community.read", nil}
 {:query, :mcp_call, "mcp.insights.read", nil}
+{:query, :mcp_community_capabilities, "analysis.web.read", nil}
 {:query, :mcp_finding, "mcp.insights.read", nil}
 {:query, :mcp_finding_evidence, "mcp.insights.read", nil}
 {:query, :mcp_insights_overview, "mcp.insights.read", nil}

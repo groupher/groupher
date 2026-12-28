@@ -29,13 +29,16 @@ defmodule GroupherServerWeb.McpGraphqlContext do
           community = conn.params["variables"] && conn.params["variables"]["community"]
           conn = Observation.community(conn, credential.grants, community)
 
-          case Policy.admit(credential, community) do
+          kind = if Operation.discovery?(operation), do: :discovery, else: :business
+
+          case Policy.admit(credential, community, kind) do
             {:ok, :pass} ->
               Absinthe.Plug.put_options(conn,
                 context: %{
                   cur_user: credential.user,
                   credential: credential,
                   mcp_request: true,
+                  mcp_discovery: kind == :discovery,
                   mcp_action: action,
                   credential_access: CredentialAccess.metadata(conn, :mcp, credential),
                   http_request_id: conn.assigns[:http_request_id]
