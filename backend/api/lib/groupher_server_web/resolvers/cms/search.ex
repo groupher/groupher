@@ -31,6 +31,15 @@ defmodule GroupherServerWeb.Resolvers.CMS.Search do
 
   @doc "查询指定社区中已接管的公开文章索引。"
   def search_owned_articles(_root, args, %{context: context}) do
+    search_owned(:article, "Article", args, context)
+  end
+
+  @doc "查询指定社区中已接管的评论索引，保留当前读取者权限。"
+  def search_owned_comments(_root, args, %{context: context}) do
+    search_owned(:comment, "Comment", args, context)
+  end
+
+  defp search_owned(type, label, args, context) do
     %{text: text, community_ref: community, thread: thread} = args
     viewer = Map.get(context, :cur_user)
     actor = if viewer, do: viewer.id
@@ -51,7 +60,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Search do
           "resource" => "artiment",
           "filter" => %{
             "and" => [
-              %{"field" => "type", "op" => "eq", "value" => "article"},
+              %{"field" => "type", "op" => "eq", "value" => Atom.to_string(type)},
               %{"field" => "thread", "op" => "eq", "value" => Atom.to_string(thread)}
             ]
           }
@@ -61,10 +70,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Search do
 
     paging = Map.get(args, :pagi) || %{cursor: %{first: 20}}
 
-    case Search.run_owned_articles(query, ctx, paging) do
+    case Search.run_owned_artiments(query, ctx, paging) do
       {:error, :source_unavailable} ->
         {:error,
-         %{message: "Article search is unavailable", extensions: %{code: "SEARCH_UNAVAILABLE"}}}
+         %{message: "#{label} search is unavailable", extensions: %{code: "SEARCH_UNAVAILABLE"}}}
 
       {:error, :cursor_query_mismatch} ->
         {:error,
@@ -72,7 +81,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Search do
 
       {:error, _} ->
         {:error,
-         %{message: "Article search could not complete", extensions: %{code: "SEARCH_REJECTED"}}}
+         %{message: "#{label} search could not complete", extensions: %{code: "SEARCH_REJECTED"}}}
 
       result ->
         result

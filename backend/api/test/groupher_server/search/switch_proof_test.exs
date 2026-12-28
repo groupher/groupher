@@ -8,7 +8,18 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
   alias GroupherServer.{CMS, EventHub, Performance, Repo, Search}
   alias CMS.Interactions.Model.ConsumerProgress
-  alias CMS.Model.{BindingInstance, CommandReceipt, CommunityAdmin}
+
+  alias CMS.Model.{
+    ArticlePublic,
+    ArticleWorkingCopy,
+    BindingInstance,
+    Comment,
+    CommentLifecycle,
+    CommandReceipt,
+    CommunityAdmin,
+    SearchRevisionStep
+  }
+
   alias EventHub.Model.{Event, WorkItem}
   alias Search.IndexOwnership
   alias Search.Model.Document
@@ -24,7 +35,14 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
-    keys = [:event_hub_live_scopes, :search_writer_target]
+
+    keys = [
+      :event_hub_live_scopes,
+      :search_writer_target,
+      :post_comment_joint,
+      :direct_preferences
+    ]
+
     previous = for key <- keys, do: {key, Application.fetch_env(:groupher_server, key)}
     sql_attribution = System.get_env("SCENARIO_SQL_ATTRIBUTION")
     System.put_env("SCENARIO_SQL_ATTRIBUTION", "1")
@@ -187,6 +205,8 @@ defmodule GroupherServer.Search.SwitchProofTest do
             }} = graphql_search(post.site)
 
     assert is_binary(graphql_cursor)
+    assert_text_highlight(post.site)
+    assert_text_highlight(post.site, "alert(1)")
 
     for fixture <- fixtures do
       assert_detail_path(fixture)
@@ -253,10 +273,24 @@ defmodule GroupherServer.Search.SwitchProofTest do
     GroupherServer.Test.PostUpvoteFixture.project!(post.article)
     assert_live_result(input, ctx, post.article.id, 0, 0)
 
-    assert {:ok, _} = CMS.Articles.trash(post.article, post.actor)
+    assert_mirror_closes(post, registry)
+    assert_current_excerpt_after_publish(post, registry)
+    assert_reply_search_rights(post, registry)
 
-    assert {:ok, %{data: %{"searchOwnedArticles" => %{"entries" => []}}}} =
-             graphql_search(post.site)
+    assert {:ok, _} =
+             CMS.Dashboard.update(post.site, :enable, %{post: false}, post.actor, operation())
+
+    assert {:ok,
+            %{
+              data: %{"searchOwnedArticles" => nil},
+              errors: [%{extensions: %{code: "SEARCH_REJECTED"}}]
+            }} = graphql_search(post.site)
+
+    assert {:ok, _} =
+             CMS.Dashboard.update(post.site, :enable, %{post: true}, post.actor, operation())
+
+    assert {:ok, _} = CMS.Articles.trash(post.article, post.actor)
+    assert_no_excerpts(post.site)
 
     assert %{status: :completed} = Repo.get!(WorkItem, review.id)
     assert {:ok, 0} = CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
@@ -268,6 +302,291 @@ defmodule GroupherServer.Search.SwitchProofTest do
            )
   end
 
+  defp assert_text_highlight(site, token \\ "<script>") do
+    assert {:ok, %{data: %{"searchOwnedArticles" => %{"entries" => [hit]}}}} =
+             graphql_search(site, nil, token)
+
+    assert hit["digest"] =~ "<script>alert(1)</script>"
+
+    assert [
+             %{
+               "field" => "PLAIN_TEXT",
+               "segments" => [
+                 %{"text" => before, "matched" => false},
+                 %{"text" => ^token, "matched" => true},
+                 %{"text" => following, "matched" => false}
+               ]
+             }
+           ] = hit["highlights"]
+
+    assert before <> token <> following == hit["digest"]
+  end
+
+  defp assert_mirror_closes(%{site: site, article: article, actor: actor}, registry) do
+    {:ok, mirror} = mock_community(actor)
+
+    for community <- [site, mirror] do
+      assert {:ok, _} =
+               GroupherServer.Test.PassportFixture.grant_community(
+                 actor,
+                 community.slug,
+                 %{"article.mirror" => true}
+               )
+    end
+
+    assert {:ok, _} = CMS.mirror_article(mirror, article.id, [], actor, site, operation())
+    settle_search_sources(registry, [article.id])
+    assert_text_highlight(mirror)
+    assert {:ok, _} = CMS.unmirror_article(mirror, article.id, actor, operation())
+    assert_no_excerpts(mirror)
+    assert_text_highlight(site)
+  end
+
+  defp assert_current_excerpt_after_publish(
+         %{site: site, article: article, actor: actor},
+         registry
+       ) do
+    public = Repo.get!(ArticlePublic, article.id)
+    copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+    replacement = mock_body_bag(mock_rich_text("handoffneedle 当前公开正文"))
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               site,
+               copy.id,
+               %{body_bag: replacement},
+               copy.revision,
+               actor,
+               operation()
+             )
+
+    assert_text_highlight(site)
+
+    assert {:ok, _} =
+             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
+               :last_publish_time,
+               actor,
+               minutes: -60
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               article,
+               site,
+               %{working_copy_id: saved.id, revision: saved.revision},
+               public.snapshot_id,
+               actor,
+               operation()
+             )
+
+    assert_no_excerpts(site)
+    settle_search_sources(registry, [article.id])
+
+    assert {:ok, %{data: %{"searchOwnedArticles" => %{"entries" => [%{"digest" => digest}]}}}} =
+             graphql_search(site)
+
+    assert digest =~ "当前公开正文"
+    refute digest =~ "<script>"
+  end
+
+  defp assert_reply_search_rights(
+         %{site: site, article: article, actor: actor, binding: binding},
+         registry
+       ) do
+    Application.put_env(:groupher_server, :direct_preferences, true)
+    Application.put_env(:groupher_server, :post_comment_joint, true)
+    assert CMS.Comments.NoticeFact.enabled?(%Comment{thread: :post})
+
+    assert {:ok, replier} = db_insert(:user)
+
+    assert {:ok, root} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article.inner_id,
+               mock_comment("jointreplyneedle root"),
+               actor,
+               operation()
+             )
+
+    assert_reply_source_rollback(root, replier)
+    command = operation()
+
+    {result, sql} =
+      Performance.SqlCapture.capture(site.ref, "回复登记搜索与站内来源", fn ->
+        CMS.Comments.reply_comment(root, mock_comment("jointreplyneedle reply"), replier, command)
+      end)
+
+    assert {:ok, reply} = result
+    reply_id = to_string(reply.id)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    operation = receipt.operation_ref
+
+    assert %{
+             payload: %{
+               "article_id" => article_id,
+               "scope_ref" => scope_ref,
+               "resource_ref" => ^reply_id,
+               "target_type" => "comment",
+               "thread" => "post",
+               "phase" => "current",
+               "article_revision" => article_revision,
+               "binding_revision" => binding_revision,
+               "resource_revision" => 1
+             },
+             dispatch_status: :pending
+           } = Repo.get_by!(Event, operation_ref: operation, type: "artiment_search_source")
+
+    assert article_id == article.id
+    assert scope_ref == binding.id
+    assert article_revision > 1
+    assert binding_revision > 0
+
+    assert %{
+             payload: %{
+               "comment_id" => comment_id,
+               "article_ref" => ^article_id,
+               "scope_ref" => ^scope_ref
+             }
+           } = Repo.get_by!(Event, operation_ref: operation, type: "post_comment_started")
+
+    assert comment_id == reply.id
+    assert %Event{} = Repo.get_by!(Event, operation_ref: operation, type: "post_comment_opened")
+
+    assert Enum.count(
+             sql.queries,
+             &(&1.verb == "INSERT" and &1.source == "search_revision_steps")
+           ) == 1
+
+    assert Enum.count(sql.queries, &(&1.verb == "INSERT" and &1.source == "event_hub_events")) >=
+             3
+
+    IO.inspect(Performance.SqlCapture.counts(sql.queries), label: "回复原发生 SQL")
+
+    settle_search_sources(registry, [article.id])
+
+    assert {:ok,
+            %{data: %{"searchOwnedComments" => %{"entries" => entries, "endCursor" => cursor}}}} =
+             graphql_comments(site, nil)
+
+    graph_reply = Enum.find(entries, &(&1["id"] == reply_id))
+
+    assert graph_reply["path"] == %{
+             "innerId" => to_string(reply.inner_id),
+             "article" => %{
+               "community" => site.slug,
+               "thread" => "POST",
+               "innerId" => to_string(article.inner_id)
+             }
+           }
+
+    assert {:ok, %{errors: [%{extensions: %{code: "SEARCH_CURSOR_EXPIRED"}}]}} =
+             graphql_search(site, cursor, "jointreplyneedle")
+
+    lifecycle = Repo.get_by!(CommentLifecycle, comment_id: reply.id)
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               CMS.Comments.Lifecycle.apply_review_block(lifecycle, %{
+                 operation_ref: operation(),
+                 scope_key: "platform",
+                 type: :manual_hold,
+                 source_ref: operation(),
+                 source: :human,
+                 applied_at: DateTime.utc_now(:second)
+               })
+             end)
+
+    assert Repo.exists?(
+             from(d in Document,
+               where: d.type == :comment and d.resource_ref == ^reply_id and d.state == :active
+             )
+           )
+
+    root_id = to_string(root.id)
+
+    assert {:ok, %{data: %{"searchOwnedComments" => %{"entries" => [%{"id" => ^root_id}]}}}} =
+             graphql_comments(site, nil)
+
+    assert {:ok, %{data: %{"searchOwnedComments" => %{"entries" => author_entries}}}} =
+             graphql_comments(site, replier)
+
+    assert Enum.any?(author_entries, &(&1["id"] == reply_id))
+
+    assert {:ok, %{mode: :paused, generation: 5}} = IndexOwnership.pause(@target, 4, operation())
+    configure_writer(5)
+
+    assert {:ok, %{errors: [%{extensions: %{code: "SEARCH_UNAVAILABLE"}}]}} =
+             graphql_comments(site, replier)
+
+    assert {:ok, %{mode: :owned, generation: 6}} =
+             IndexOwnership.resume_projection(@target, 5, operation())
+
+    configure_writer(6)
+
+    assert {:ok, %{errors: [%{extensions: %{code: "SEARCH_CURSOR_EXPIRED"}}]}} =
+             graphql_comments(site, nil, cursor)
+  end
+
+  defp assert_reply_source_rollback(root, replier) do
+    command = operation()
+
+    assert {:error, {:discard_reply, reply_id, operation}} =
+             Repo.transact_result(fn ->
+               assert {:ok, discarded} =
+                        CMS.Comments.reply_comment(
+                          root,
+                          mock_comment("rollbackreplyneedle"),
+                          replier,
+                          command
+                        )
+
+               receipt = Repo.get_by!(CommandReceipt, command_id: command)
+               operation = receipt.operation_ref
+
+               assert Repo.get_by!(SearchRevisionStep,
+                        operation_ref: operation,
+                        target_type: :comment
+                      )
+
+               assert Repo.get_by!(Event,
+                        operation_ref: operation,
+                        type: "artiment_search_source"
+                      )
+
+               assert Repo.get_by!(Event, operation_ref: operation, type: "post_comment_started")
+
+               {:error, {:discard_reply, discarded.id, operation}}
+             end)
+
+    refute Repo.get(Comment, reply_id)
+    refute Repo.get_by(CommandReceipt, command_id: command)
+    refute Repo.exists?(from(e in Event, where: e.operation_ref == ^operation))
+    refute Repo.exists?(from(step in SearchRevisionStep, where: step.operation_ref == ^operation))
+  end
+
+  defp graphql_comments(site, viewer, cursor \\ nil) do
+    document = """
+    query OwnedComments($community: String!, $cursor: String) {
+      searchOwnedComments(text: "jointreplyneedle", communityRef: $community, thread: POST, pagi: {cursor: {first: 5, after: $cursor}}) {
+        endCursor
+        entries { id path { innerId article { community thread innerId } } }
+      }
+    }
+    """
+
+    Absinthe.run(document, GroupherServerWeb.Schema,
+      variables: %{"community" => site.ref, "cursor" => cursor},
+      context: %{cur_user: viewer}
+    )
+  end
+
+  defp assert_no_excerpts(site) do
+    assert {:ok, %{data: %{"searchOwnedArticles" => %{"entries" => []}}}} =
+             graphql_search(site)
+  end
+
   defp publish_fixture(thread) do
     {:ok, actor} = db_insert(:user)
     {:ok, site} = mock_community(actor)
@@ -275,7 +594,7 @@ defmodule GroupherServer.Search.SwitchProofTest do
     attrs =
       mock_attrs(thread, %{
         title: "handoffneedle #{thread}",
-        body: mock_comment("handoffneedle").json
+        body: mock_comment("handoffneedle <script>alert(1)</script>").json
       })
 
     assert {:ok, article} = create_published_article(site, thread, attrs, actor)
@@ -467,18 +786,18 @@ defmodule GroupherServer.Search.SwitchProofTest do
              )
   end
 
-  defp graphql_search(site, cursor \\ nil) do
+  defp graphql_search(site, cursor \\ nil, text \\ "handoffneedle") do
     document = """
-    query OwnedSearch($community: String!, $cursor: String) {
-      searchOwnedArticles(text: "handoffneedle", communityRef: $community, thread: POST, pagi: {cursor: {first: 1, after: $cursor}}) {
+    query OwnedSearch($community: String!, $cursor: String, $text: String!) {
+      searchOwnedArticles(text: $text, communityRef: $community, thread: POST, pagi: {cursor: {first: 1, after: $cursor}}) {
         endCursor
-        entries { id title upvotesCount commentsCount }
+        entries { id title digest highlights { field segments { text matched } } upvotesCount commentsCount }
       }
     }
     """
 
     Absinthe.run(document, GroupherServerWeb.Schema,
-      variables: %{"community" => site.ref, "cursor" => cursor},
+      variables: %{"community" => site.ref, "cursor" => cursor, "text" => text},
       context: %{}
     )
   end

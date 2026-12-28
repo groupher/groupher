@@ -641,7 +641,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
              operation_ref,
              :comment
            ),
-         {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref) do
+         {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(
+             article,
+             associated_reply,
+             operation_ref,
+             :create
+           ) do
       {:ok,
        %{
          comment: associated_reply,

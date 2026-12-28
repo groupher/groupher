@@ -1178,6 +1178,15 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Search.search_owned_articles/3)
     end
 
+    @desc "Search visible comments in the owned index for one community."
+    field :search_owned_comments, :owned_comment_search_page do
+      arg(:text, non_null(:string))
+      arg(:community_ref, non_null(:string))
+      arg(:thread, non_null(:article_thread))
+      pagi(20)
+      resolve(&R.CMS.Search.search_owned_comments/3)
+    end
+
     article_reacted_users_query(:upvote, &R.CMS.Interactions.upvoted_users/3)
     article_reacted_users_query(:collect, &R.CMS.Interactions.collected_users/3)
 

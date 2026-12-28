@@ -122,6 +122,11 @@ defmodule GroupherServer.CMS do
   defdelegate confirm_search_articles(query, ctx, candidates),
     to: __MODULE__.SearchArtiments.Structured
 
+  @doc "批量确认隔离索引的评论候选和当前正文版本。"
+  defdelegate confirm_search_comments(query, ctx, candidates),
+    to: __MODULE__.SearchArtiments.CommentCandidates,
+    as: :confirm
+
   @doc "声明当前已验证的 Post 直接匹配字段。"
   defdelegate direct_match_fields(), to: __MODULE__.SearchArtiments.Structured
 
