@@ -39,7 +39,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   const [partial, setPartial] = useState<number | null>(null)
   const summary = useQuery({ ...inboxSummary(scope), enabled: !!scope })
   const list = useInfiniteQuery(inboxPage(scope, stream, 20))
-  const visible = list.isSuccess && (!list.isFetching || list.isFetchingNextPage)
+  const visible = list.isSuccess && !list.isPaused && (!list.isFetching || list.isFetchingNextPage)
   const entries = new Map(
     (visible ? list.data.pages : []).flatMap((page) =>
       page.entries.map((entry) => [entry.id, entry] as const),
@@ -99,7 +99,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
           {(['NOTIFICATION', 'MENTION'] as const).map((type) => {
             const notification = type === 'NOTIFICATION'
             const count =
-              summary.isSuccess && !summary.isFetching
+              summary.isSuccess && !summary.isPaused && !summary.isFetching
                 ? notification
                   ? summary.data.unreadNotificationsCount
                   : summary.data.unreadMentionsCount
@@ -121,12 +121,12 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
         <button
           type='button'
           className={s.button}
-          disabled={busy || (!pending && (list.isError || list.isFetching))}
+          disabled={busy || list.isPaused || (!pending && (list.isError || list.isFetching))}
           onClick={() => read()}
         >
           {t(pending ? 'inbox.resume' : 'inbox.all')}
         </button>
-        {(failed || list.isError || summary.isError) && (
+        {(failed || list.isError || list.isPaused || summary.isError || summary.isPaused) && (
           <div role='alert' className={s.error}>
             {t('inbox.error')}
             <button type='button' className={s.button} onClick={retry}>
