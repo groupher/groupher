@@ -1,0 +1,188 @@
+defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
+  @moduledoc "真实首发与编辑在同一来源事务冻结选版和权限边界。"
+  use GroupherServer.TestMate, async: false
+
+  import Ecto.Query
+
+  alias GroupherServer.{CMS, EventHub, ReviewBot}
+  alias ReviewBot.Model.ReviewBotConfig
+  alias CMS.Model.{Article, ArticleEvent, ArticleWorkingCopy, PostPublication}
+  alias EventHub.Model.Event
+
+  setup do
+    keys = [:event_hub_live_scopes, :event_hub_live_topics]
+    previous = Enum.map(keys, &{&1, Application.fetch_env(:groupher_server, &1)})
+
+    on_exit(fn ->
+      Enum.each(previous, fn
+        {key, {:ok, value}} -> Application.put_env(:groupher_server, key, value)
+        {key, :error} -> Application.delete_env(:groupher_server, key)
+      end)
+
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [
+      :direct_mentions,
+      :post_subscriptions,
+      :search
+    ])
+
+    Application.put_env(:groupher_server, :event_hub_live_topics, true)
+    %{registry: EventHub.install_registry!()}
+  end
+
+  test "审核放行沿用原发表选版和私有边界，审核期间新增成员不改变来源" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, reader} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+    params = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+    assert {:ok, %{boundary: initial}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), params)
+
+    assert {:ok, %{community: config}} = ReviewBot.configs_for_target(site.id, :article)
+
+    config
+    |> ReviewBotConfig.changeset(%{review_mode: :ai_first, version: config.version + 1})
+    |> Repo.update!()
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("Docker")))
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    selection = Repo.get_by!(ArticleEvent, article_id: post.id, type: :publish)
+    identity = [type: "subs_post_topic_selection", operation_ref: selection.operation_ref]
+    hold = Repo.get_by!(CMS.Model.ArticleReviewBlock, article_id: post.id, type: :ai_review_hold)
+    refute Repo.get_by(Event, identity)
+    refute Repo.get_by(PostPublication, target_ref: post.id)
+
+    grant = %{params | action: :grant, user_id: reader.id, boundary: initial}
+
+    assert {:ok, %{boundary: later}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+
+    assert later > initial
+
+    request = hold.artiment_review_id
+
+    assert {:ok, _} =
+             Repo.transact_result(fn -> CMS.Review.Requests.claim_in_transaction(request) end)
+
+    assert {:ok, _} = CMS.Review.apply_result_internal(request, %{"status" => "clear"})
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    assert fact.private_boundary == initial
+    event = Repo.get_by!(Event, identity)
+    assert event.payload["publication_ref"] == fact.occurrence_ref
+    assert event.payload["sequence"] == selection.sequence
+    assert event.payload["selection_ref"] == selection.after_snapshot_id
+    assert event.payload["private_boundary"] == initial
+  end
+
+  test "私有首发和编辑各登记一次，重复命令保留原边界和三修订", %{registry: registry} do
+    {:ok, owner} = db_insert(:user)
+    {:ok, reader} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+    params = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+    assert {:ok, %{boundary: initial}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), params)
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("first")))
+
+    command = Ecto.UUID.generate()
+
+    publish = fn ->
+      CMS.Articles.create_and_publish_article(site, :post, attrs, owner, command_id: command)
+    end
+
+    assert {:ok, %{article: post}} = publish.()
+    assert {:ok, %{article: %{id: id}}} = publish.()
+    assert id == post.id
+    fact = Repo.get_by!(PostPublication, target_ref: id)
+    assert fact.private_boundary == initial
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
+    assert root.payload["private_boundary"] == initial
+    assert {:ok, %{fact: ^fact}} = CMS.Articles.PostPublicationJoint.source(root.id)
+    assert {:error, _} = CMS.check_resource_access(nil, :read, site)
+    assert {:error, _} = CMS.check_resource_access(reader, :read, site)
+
+    grant = %{params | action: :grant, user_id: reader.id, boundary: initial}
+
+    assert {:ok, %{boundary: current}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+
+    article = Repo.get!(Article, id)
+    work = Repo.get_by!(ArticleWorkingCopy, article_id: id, scope_type: :default)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               site,
+               work.id,
+               %{body_bag: mock_body_bag(mock_rich_text("Docker"))},
+               work.revision,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    edit = Ecto.UUID.generate()
+
+    publish_edit = fn ->
+      CMS.Articles.publish_article(
+        article,
+        site,
+        %{working_copy_id: work.id, revision: saved.revision},
+        fact.selection_ref,
+        owner,
+        edit
+      )
+    end
+
+    assert {:ok, _} = publish_edit.()
+    assert {:ok, _} = publish_edit.()
+    assert Repo.get!(PostPublication, fact.occurrence_ref) == fact
+
+    events =
+      Repo.all(
+        from(e in Event,
+          where:
+            e.type == "subs_post_topic_selection" and
+              fragment("?->>'publication_ref' = ?", e.payload, ^fact.occurrence_ref),
+          order_by: e.inserted_at
+        )
+      )
+
+    assert length(events) == 2
+    [first, second] = Enum.sort_by(events, & &1.payload["sequence"])
+    assert first.payload["article_revision"] < second.payload["article_revision"]
+    assert first.payload["binding_revision"] == second.payload["binding_revision"]
+    assert second.payload["resource_revision"] == second.payload["article_revision"]
+
+    for {event, boundary} <- [{first, initial}, {second, current}] do
+      selection =
+        Repo.get_by!(ArticleEvent,
+          article_id: id,
+          type: :publish,
+          operation_ref: event.operation_ref
+        )
+
+      assert event.payload["sequence"] == selection.sequence
+      assert event.payload["selection_ref"] == selection.after_snapshot_id
+      assert event.payload["private_boundary"] == boundary
+      assert %{"listeners" => %{"controlled_topic_scan" => _}} = event.expected_routes
+      assert {:ok, evidence} = EventHub.handoff(registry, event.id, %{})
+      assert {:ok, ^evidence} = EventHub.handoff(registry, event.id, %{})
+    end
+  end
+end

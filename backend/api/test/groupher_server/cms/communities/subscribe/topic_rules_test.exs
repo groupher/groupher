@@ -175,6 +175,7 @@ defmodule GroupherServer.Test.Subs.TopicRulesTest do
   test "编辑首次命中沿连续后缀归属，索引迟到和版本缺失保持待查" do
     row = %{
       recipient_id: 10,
+      topic_query: query(%{"field" => "title", "op" => "contains", "value" => "Docker"}),
       condition_id: 11,
       active_period: 1,
       condition_start: 1,

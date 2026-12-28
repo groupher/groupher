@@ -46,6 +46,34 @@ defmodule GroupherServer.Messaging.EmailQueue do
     end
   end
 
+  @doc "同一收件人的多个原发生共用本次渠道复核，缺证仍拒绝。"
+  def channels_in_transaction(pairs) when is_list(pairs) and length(pairs) <= 500 do
+    if Repo.in_transaction?() do
+      recipients = pairs |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort()
+      keys = Enum.map(pairs, fn {_, source} -> key(source) end)
+      current = Map.new(recipients, &{&1, generation(&1)})
+
+      origins =
+        Repo.all(
+          from(g in "email_source_grants",
+            prefix: "messaging",
+            where: g.recipient_id in ^recipients and g.source_key in ^keys,
+            select: {{g.recipient_id, g.source_key}, g.generation}
+          )
+        )
+        |> Map.new()
+
+      {:ok,
+       Map.new(pairs, fn {recipient, source} = pair ->
+         value = current[recipient]
+         original = origins[{recipient, key(source)}]
+         {pair, if(value && value == original, do: {value, value})}
+       end)}
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   defp key(source), do: :crypto.hash(:sha256, :erlang.term_to_binary(source, [:deterministic]))
 
   defp generation(recipient) do

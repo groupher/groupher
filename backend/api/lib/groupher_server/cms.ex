@@ -51,6 +51,21 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.EditMention,
     as: :inbox_notice_ids
 
+  @doc "按首发原社区边界冻结提及收件人。"
+  defdelegate capture_mention_audience(site_id, boundary, recipients),
+    to: __MODULE__.Articles.MentionAudience,
+    as: :publication
+
+  @doc "复核同一首发原成员实例。"
+  defdelegate verify_mention_audience(fact, proof),
+    to: __MODULE__.Articles.MentionAudience,
+    as: :verify
+
+  @doc "核验本人编辑话题原 Match、连续授权与当前文章位置。"
+  defdelegate article_edit_topic_proofs(recipient, rows),
+    to: __MODULE__.Articles.EditTopicAccess,
+    as: :proofs
+
   @doc "在收件人锁内复核原编辑证据和所在范围。"
   def article_edit_inbox_proofs(recipient, rows) do
     if __MODULE__.Articles.EditMention.enabled?() do

@@ -26,6 +26,7 @@ defmodule GroupherServer.CMS.Model.PostPublication do
     field(:article_lifecycle_version, :integer)
     field(:community_lifecycle_version, :integer)
     field(:rule_boundary, :integer)
+    field(:private_boundary, :integer)
     field(:post_generation, :integer)
     field(:post_enabled_from_boundary, :integer)
   end

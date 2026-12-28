@@ -113,6 +113,16 @@ defmodule GroupherServer.Test.Messaging.EmailQueueTest do
     assert {:ok, :queued} = refresh.()
     assert {:ok, :unchanged} = refresh.()
 
+    config = Application.fetch_env!(:groupher_server, :email_delivery)
+    deferred = %{config | fixture_access: fn _, _, _, _ -> :deferred end}
+    Application.put_env(:groupher_server, :email_delivery, deferred)
+    assert {:ok, :skipped} = EmailWorker.run_once(ctx.id, :accept)
+    assert {:ok, [{delivery, {:ok, :unchanged}}]} = EmailWorker.recover_page(ctx.id, 0, 10)
+    assert {:ok, :idle} = EmailWorker.run_once(ctx.id, :accept)
+    Application.put_env(:groupher_server, :email_delivery, config)
+    assert {:ok, [{^delivery, {:ok, :queued}}]} = EmailWorker.recover_page(ctx.id, 0, 10)
+    assert {:ok, []} = EmailWorker.recover_page(ctx.id, 0, 10)
+
     assert {:ok, %{state: :unknown, identity: identity}} =
              EmailWorker.run_once(ctx.id, :disconnect)
 

@@ -322,6 +322,27 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
     end
   end
 
+  @doc "核对私有成员变更后的扫描边界，失效的扫描重新构建。"
+  def verify_private_versions(versions) when map_size(versions) == 0, do: {:ok, :current}
+
+  def verify_private_versions(versions) do
+    ids = Enum.map(versions, fn {"private:" <> id, _} -> String.to_integer(id) end)
+
+    current =
+      Repo.all(
+        from(d in "private_communities",
+          prefix: "cms",
+          where: d.community_id in ^ids,
+          order_by: d.community_id,
+          lock: "FOR SHARE SKIP LOCKED",
+          select: {d.community_id, d.boundary}
+        )
+      )
+      |> Map.new(fn {id, boundary} -> {"private:#{id}", boundary} end)
+
+    if current == versions, do: {:ok, :current}, else: {:error, :stale_scan}
+  end
+
   @doc "复验首发扫描捕获的文章生命周期修订，跳过正在变更的行。"
   def verify_article_lifecycles(versions) when map_size(versions) == 0, do: {:ok, :current}
 

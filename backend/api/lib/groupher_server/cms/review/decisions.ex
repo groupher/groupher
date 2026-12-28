@@ -44,10 +44,11 @@ defmodule GroupherServer.CMS.Review.Decisions do
          {:ok, :pass} <- update_restrictions(context, action, requests, actor, operation_ref),
          {:ok, :pass} <- update_wall(attrs, action, operation_ref),
          {:ok, :pass} <- CMS.Review.Requests.supersede_scope_in_transaction(attrs, operation_ref),
-         {:ok, _} <- PostPublicationJoint.finish_review(context, operation_ref),
+         {:ok, publication} <- PostPublicationJoint.finish_review(context, operation_ref),
          {:ok, _} <- CMS.Articles.EditMention.finish_review(context),
          {:ok, _} <- CMS.Comments.NoticeFact.finish_review(context, operation_ref),
-         {:ok, _} <- CMS.SearchArtiments.SourceJoint.review(context, operation_ref) do
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.review(context, operation_ref),
+         {:ok, _} <- PostPublicationJoint.selection_after_review(context, publication) do
       {:ok, :pass}
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}

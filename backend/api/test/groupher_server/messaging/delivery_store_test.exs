@@ -72,6 +72,14 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
                Repo.delete_all(deliveries)
                Repo.delete_all(facts)
+               receipts =
+                 from(r in "email_receipts",
+                   prefix: "messaging",
+                   where: r.attempt_id in subquery(from(a in attempts, select: a.id))
+                 )
+
+               Repo.delete_all(receipts)
+               refute Repo.exists?(receipts)
                Repo.delete_all(attempts)
                :clean
              end)

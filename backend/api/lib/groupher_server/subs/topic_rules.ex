@@ -39,6 +39,27 @@ defmodule GroupherServer.Subs.TopicRules do
   def semantics(%{"text" => text}) when is_binary(text) and text != "", do: "post-fulltext:1"
   def semantics(_), do: "post-direct:1"
 
+  @doc "仅 Search 明确永久下线的字段终止条件，未知字段保留待查。"
+  def field_status(%{"sources" => [%{"filter" => filter}]}) do
+    statuses =
+      Enum.map(fields(filter), fn field ->
+        {:ok, status} = Search.match_field_status({:article, :post}, field)
+        status
+      end)
+
+    cond do
+      :retired in statuses -> :retired
+      statuses != [] and Enum.all?(statuses, &(&1 == :available)) -> :available
+      true -> :unknown
+    end
+  end
+
+  def field_status(_), do: :unknown
+
+  defp fields(%{"and" => children}), do: Enum.flat_map(children, &fields/1)
+  defp fields(%{"field" => field}), do: [field]
+  defp fields(_), do: []
+
   defdelegate validate(input, community, recipient), to: Search, as: :validate_topic
 
   def decide(%{authorization: :revoked}, _, _), do: {:ok, :terminated}

@@ -157,9 +157,9 @@ async function publishDockerEdit(
 
 async function session(page: Page) {
   return (
-    await data<{ sessionState: { isValid: boolean; user: { login: string } | null } }>(
+    await data<{ sessionState: { isValid: boolean; user: { id: string; login: string } | null } }>(
       page,
-      'query InboxSession { sessionState { isValid user { login } } }',
+      'query InboxSession { sessionState { isValid user { id login } } }',
     )
   ).sessionState
 }
@@ -257,7 +257,7 @@ test(
     expect(publisher.isValid).toBe(true)
     const publisherLogin = publisher.user?.login
     expect(publisherLogin).toBeTruthy()
-    const { title, snapshot } = await publishPost(owner, users.community)
+    const { title } = await publishPost(owner, users.community)
     await owner.reload()
     const href = await owner.getByRole('link', { name: title, exact: true }).getAttribute('href')
     expect(href).toMatch(/\/post\/\d+$/)
@@ -328,20 +328,6 @@ test(
       await expectUnread(recipient, 0, stream === 'mentions' ? 1 : 0)
     }
 
-    await test.step('Publish a Docker edit with a new mention and replay the same command', async () => {
-      const topic = await updateDockerTopic(recipient, users.community)
-      await publishDockerEdit(owner, users.community, snapshot, login!)
-      const mentions = await settledEntries(recipient, 'mentions', 2)
-      const unread = mentions.filter((row) => !row.read)
-      expect(unread).toHaveLength(1)
-      expect(unread[0].readRef).toBeTruthy()
-      references.push({ id: unread[0].id, reference: unread[0].readRef! })
-      await expectUnread(recipient, 1, 0)
-      const paused = await updateDockerTopic(recipient, users.community, topic)
-      expect(paused.conditionId).toBe(topic.conditionId)
-      await expectUnread(recipient, 1, 0)
-    })
-
     await test.step('Decline direct notices without enrolling in email', async () => {
       await visitSignedIn(recipient, home)
       await openAccountMenu(recipient)
@@ -364,7 +350,7 @@ test(
         directPreferences: { enabled: false, generation: 1 },
         emailPreferences: { verified: false, enabled: false, revision: 0 },
       })
-      await expectUnread(recipient, 1, 0)
+      await expectUnread(recipient, 0, 0)
     })
 
     await recipient.goto(home)
@@ -441,6 +427,77 @@ test(
     expect(await settledEntries(recipient, 'notifications', 1)).toMatchObject([
       { id: publication.id, read: true },
     ])
+    await expectUnread(recipient, 0, 0)
+  },
+)
+
+test(
+  'a private member receives one Docker edit mention and loses access on revocation',
+  { annotation: { type: 'e2e-key', description: 'community.account.inbox-private-edit' } },
+  async ({ users, sites }) => {
+    test.setTimeout(180_000)
+    const home = new URL('/home/post', sites.community).href
+    const owner = await users.open('owner')
+    const recipient = await users.open('member')
+    await visitSignedIn(owner, home)
+    await visitSignedIn(recipient, home)
+    const reader = (await session(recipient)).user
+    expect(reader).toBeTruthy()
+    const community = users.community
+    const mutation = `mutation InboxMembership($community: String!, $command: ID!,
+      $action: PrivateMembershipAction!, $user: ID!, $member: ID!, $boundary: Int!) {
+      updatePrivateMembership(community: $community, commandId: $command, action: $action,
+        userId: $user, memberId: $member, boundary: $boundary) { memberId boundary currentBoundary }
+    }`
+    const change = async (
+      action: 'PRIVATE' | 'GRANT' | 'REVOKE',
+      boundary: number,
+      member = '0',
+    ) => {
+      const variables = {
+        community,
+        action,
+        boundary,
+        member,
+        command: randomUUID(),
+        user: action === 'PRIVATE' ? '0' : reader!.id,
+      }
+      const result = await data<{
+        updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
+      }>(owner, mutation, variables)
+      expect(result.updatePrivateMembership).toMatchObject({
+        boundary: boundary + 1,
+        currentBoundary: boundary + 1,
+      })
+      return result.updatePrivateMembership
+    }
+    const readCommunity =
+      'query InboxPrivate($slug: String!) { community(slug: $slug, incViews: false) { slug } }'
+    await change('PRIVATE', 0)
+    await assertDenied(recipient, readCommunity, { slug: community })
+    const member = await change('GRANT', 1)
+    expect(member.memberId).not.toBe('0')
+    expect(await data(recipient, readCommunity, { slug: community })).toEqual({
+      community: { slug: community },
+    })
+
+    const { snapshot } = await publishPost(owner, community)
+    const topic = await updateDockerTopic(recipient, community)
+    await publishDockerEdit(owner, community, snapshot, reader!.login)
+    const [mention] = await settledEntries(recipient, 'mentions', 1)
+    expect(mention.readRef).toBeTruthy()
+    await expectUnread(recipient, 1, 0)
+    const paused = await updateDockerTopic(recipient, community, topic)
+    expect(paused.conditionId).toBe(topic.conditionId)
+    await expectUnread(recipient, 1, 0)
+
+    await change('REVOKE', 2, member.memberId)
+    await assertDenied(recipient, readCommunity, { slug: community })
+    await assertDenied(recipient, detail, { id: mention.id })
+    await assertDenied(recipient, mark, { reference: mention.readRef })
+    await expectUnread(recipient, 0, 0)
+    const renewed = await change('GRANT', 3)
+    expect(renewed.memberId).not.toBe(member.memberId)
     await expectUnread(recipient, 0, 0)
   },
 )

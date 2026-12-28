@@ -14,9 +14,16 @@ defmodule GroupherServer.CMS.Articles.PostPublicationEvents do
 
   event(:post_first_visible,
     required: @payload,
-    optional: [:recovery_deadline],
+    optional: [:recovery_deadline, :private_boundary],
     identity: [:occurrence_ref],
-    compare: [:target_ref, :scope_ref, :selection_ref, :community_ref, :recovery_deadline],
+    compare: [
+      :target_ref,
+      :scope_ref,
+      :selection_ref,
+      :community_ref,
+      :recovery_deadline,
+      :private_boundary
+    ],
     validator: :valid?,
     require_suboperation: true
   )
@@ -45,7 +52,12 @@ defmodule GroupherServer.CMS.Articles.PostPublicationEvents do
     require_suboperation: true
   )
 
-  listen([:post_first_visible, :subs_post_scan_page, :subs_post_restored, :subs_post_recovery_match])
+  listen([
+    :post_first_visible,
+    :subs_post_scan_page,
+    :subs_post_restored,
+    :subs_post_recovery_match
+  ])
 
   @doc false
   def valid_recovery_match?(payload), do: uuid?(payload.page_id) and uuid?(payload.match_ref)
@@ -59,7 +71,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationEvents do
 
   @doc false
   @impl true
-  def handle(%{type: type} = event, _) when type in [:subs_post_restored, :subs_post_recovery_match] do
+  def handle(%{type: type} = event, _)
+      when type in [:subs_post_restored, :subs_post_recovery_match] do
     CMS.Articles.PostRecovery.run(event)
   end
 
@@ -73,8 +86,12 @@ defmodule GroupherServer.CMS.Articles.PostPublicationEvents do
 
   @doc false
   def valid?(payload) do
-    valid_deadline?(Map.get(payload, :recovery_deadline)) and valid_publication?(payload)
+    valid_deadline?(Map.get(payload, :recovery_deadline)) and
+      valid_private_boundary?(Map.get(payload, :private_boundary)) and valid_publication?(payload)
   end
+
+  defp valid_private_boundary?(nil), do: true
+  defp valid_private_boundary?(value), do: is_integer(value) and value > 0
 
   defp valid_deadline?(nil), do: true
 
