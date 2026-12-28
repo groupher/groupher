@@ -106,7 +106,13 @@ describe('stores/account/provider', () => {
     expect(queryClient.getQueryData(inbox)).toBeUndefined()
     expect(sessionStorage.getItem(previous)).toBeNull()
     expect(sessionStorage.getItem(next)).toBe('new-operation')
-    sessionStorage.removeItem(next)
+    act(() => {
+      queryClient.setQueryData(viewerQueryKeys.session(), {
+        sessionState: { isValid: false, user: null },
+      })
+    })
+    await waitFor(() => expect(result.current.isLogin).toBe(false))
+    await waitFor(() => expect(sessionStorage.getItem(next)).toBeNull())
     expect(queryClient.getQueryData(privateTicket)).toBeUndefined()
     expect(queryClient.getQueryData(privateBoard)).toBeUndefined()
     expect(queryClient.getQueryData(publicBoard)).toEqual({ ticketsCount: 1 })

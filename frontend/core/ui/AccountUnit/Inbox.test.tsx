@@ -306,3 +306,57 @@ it('resumes the saved bulk read after remount even while the list is unavailable
     sessionStorage.removeItem(key)
   }
 })
+
+it('reads the selected display when mentions and notifications share a display ID', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const reads: string[] = []
+  vi.mocked(browserGraphQLRequest).mockImplementation(async (query, variables) => {
+    const operation = String(query)
+    if (operation.includes('ViewerMailbox')) {
+      return { me: { mailbox: { unreadTotalCount: 2 - reads.length } } }
+    }
+    if (operation.includes('MarkRead(')) {
+      const { reference } = variables as { reference: string }
+      reads.push(reference)
+      return { markRead: { state: 'COMPLETE', affectedCount: 1 } }
+    }
+    const mention = operation.includes('PagedMentions')
+    const readRef = mention ? 'mention-ref' : 'notice-ref'
+    const page = {
+      entries: [
+        {
+          id: 'shared',
+          activityAt: '2026-12-01',
+          activityType: null,
+          actorCount: 1,
+          read: reads.includes(readRef),
+          readRef,
+        },
+      ],
+      pending: false,
+      continuation: null,
+    }
+    return mention ? { pagedMentions: page } : { pagedNotifications: page }
+  })
+  const ui = render(
+    <QueryClientProvider client={client}>
+      <Inbox scope='a' onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+  try {
+    await screen.findByText('inbox.mark')
+    fireEvent.click(screen.getByText('inbox.mentions'))
+    await screen.findByText(/inbox.mentions ·/)
+    fireEvent.click(screen.getByText('inbox.mark'))
+    await screen.findByText('inbox.read')
+    expect(reads).toEqual(['mention-ref'])
+
+    fireEvent.click(screen.getByText('inbox.notifications'))
+    fireEvent.click(await screen.findByText('inbox.mark'))
+    await screen.findByText('inbox.read')
+    expect(reads).toEqual(['mention-ref', 'notice-ref'])
+  } finally {
+    ui.unmount()
+    client.clear()
+  }
+})
