@@ -103,6 +103,8 @@ Post 引用按原引用实例和游标交接 `subs_reference_scan`。选版类�
 
 关注候选在关系、成就、收件箱权限和事件同事务提交后，由 [Fans.Effects](../../../backend/api/lib/groupher_server/accounts/fans/effects.ex) 尽力提示公共补扫。失败保留业务成功与持久事件，分钟补扫仍可发现。外层事务未提交时不发提示。恢复入口仍要求唤醒登记和恢复凭据一同提交。发布遥测独立于调度。
 
+启用 direct_mentions 时，[CMS 命令回执](../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex)在首次成功提交评论、回复、文章首发或编辑后，以原操作标识提示同一公共补扫。待执行提示合并，重放和外层事务未提交时跳过。提示失败保留业务结果，原事件由分钟补扫恢复。[普通收件箱回归](../../../backend/api/test/groupher_server/cms/comments/notice_wakeup_test.exs)覆盖正文提及、直属回复、原命令重放及回滚。
+
 公共补扫按 Worker 和队列去重，消费再按监听器与分区去重。执行中的任务允许新增一个等待中的后继，避免刚结束扫描的任务吞掉新事实。仅在本批有进展且仍有到期来源时续发补扫。消费达到批次或时间上限时保留同角色后继，空扫停止。多个唤醒可能并行，业务结果仍由工作项领取、代次及事务确认保证。可用[关注回归](../../../backend/api/test/groupher_server/accounts/fans/follow_instance_test.exs)验证回滚、唤醒不可用及确认前的并发追加。
 
 声明 grouped 的批量监听器采用单组短事务，锁定、执行和确认同事务。整组失败回滚后另开事务校验原代次再补记。其他普通角色沿用跨事务租约。启用 event_hub_signals 时，已提交执行组通过 `[:groupher_server, :event_hub, :execute]` 报告完成、推进、追平、延期及隔离，不携带来源或用户身份。
