@@ -52,6 +52,20 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
   }
   """
 
+  test "字段下线检查仅处理明确退休的条件，正常条件与原边界保持不变", f do
+    assert {:ok, %{current: [condition]}} = change(f, title(f.site, "contains", "Docker"))
+    before = Repo.get_by!(RuleDomain, community_ref: f.site.ref)
+
+    assert {:ok, %{checked: 1, retired: 0, next: nil}} =
+             Subs.TopicRetirement.retire_page(f.site.ref, 0)
+
+    assert {:ok, %{checked: 0, retired: 0, next: nil}} =
+             Subs.TopicRetirement.retire_page(f.site.ref, condition.condition_id)
+
+    assert Repo.get_by!(RuleDomain, community_ref: f.site.ref) == before
+    assert {:ok, [^condition]} = Subs.current_topics(f.site, f.actor)
+  end
+
   test "原私有成员实例撤权后重入不能承接旧发生", f do
     initial = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
 

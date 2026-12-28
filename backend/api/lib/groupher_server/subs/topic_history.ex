@@ -23,15 +23,16 @@ defmodule GroupherServer.Subs.TopicHistory do
   end
 
   @doc "按原 P1 锁序取得当前选版和完整选版事件。缺少任一版时返回待查。"
-  def load(registry, publication_ref) do
+  def load(registry, publication_ref, mode \\ :scan) do
     with %Event{id: id} <-
            Repo.get_by(Event,
              type: "post_first_visible",
              business_key: Jason.encode!([publication_ref])
            ),
-         {:ok, publication, fact, domain} <- Subs.TopicMatches.locked_publication(id),
+         {:ok, publication, fact, domain, continuous?} <-
+           Subs.TopicMatches.locked_publication(id, mode),
          {:ok, history} <- history(registry, fact, publication, domain) do
-      {:ok, Enum.map(history, &Map.put(&1, :domain, domain))}
+      {:ok, Enum.map(history, &Map.merge(&1, %{domain: domain, continuous?: continuous?}))}
     else
       {:error, _} = error -> error
       _ -> {:error, :topic_source_unverified}
@@ -96,6 +97,7 @@ defmodule GroupherServer.Subs.TopicHistory do
          true <-
            payload.community_ref == fact.community_ref and payload.scope_ref == fact.scope_ref,
          true <- payload.boundary in fact.rule_boundary..domain.boundary,
+         true <- revision > 1 or payload.boundary == fact.rule_boundary,
          true <- private_boundary_valid?(fact, payload, revision),
          true <- event.meta.operation_ref == selection.operation_ref,
          true <- event.meta.suboperation_ref == to_string(fact.scope_ref),
@@ -103,16 +105,20 @@ defmodule GroupherServer.Subs.TopicHistory do
       origin = if revision == 1, do: publication, else: event
       occurrence = if revision == 1, do: fact.occurrence_ref, else: event.id
 
-      source = %{
-        fact
-        | selection_ref: payload.selection_ref,
-          occurrence_ref: occurrence,
-          operation_ref: origin.meta.operation_ref,
-          occurred_at: origin.meta.occurred_at,
-          rule_boundary: payload.boundary
-      }
-
-      source = Map.put(source, :private_boundary, payload[:private_boundary])
+      source =
+        if revision == 1 do
+          fact
+        else
+          fact
+          |> Map.merge(%{
+            selection_ref: payload.selection_ref,
+            occurrence_ref: occurrence,
+            operation_ref: origin.meta.operation_ref,
+            occurred_at: origin.meta.occurred_at,
+            rule_boundary: payload.boundary,
+            private_boundary: payload[:private_boundary]
+          })
+        end
 
       {:ok,
        %{

@@ -4,17 +4,27 @@ defmodule GroupherServer.Subs.TopicMembership do
   """
 
   alias GroupherServer.CMS
+  alias GroupherServer.Subs.Model.Match
 
   @doc "原边界之后加入或重建实例都不能承接旧发生。"
-  def status(row, fact) do
+  def status(%Match{} = row, fact) do
+    if Map.get(row, :private_boundary) == Map.get(fact, :private_boundary) do
+      verify(row, fact)
+    else
+      :revoked
+    end
+  end
+
+  def status(row, fact), do: verify(row, fact)
+
+  defp verify(row, fact) do
     case {Map.get(row, :member_id), Map.get(fact, :private_boundary)} do
       {nil, nil} ->
         :eligible
 
       {id, boundary} when is_integer(id) and id > 0 and is_integer(boundary) and boundary > 0 ->
-        if Map.get(row, :private_boundary, boundary) == boundary and
-             CMS.verify_private_membership(fact.community_id, row.recipient_id, boundary, id) ==
-               {:ok, :eligible} do
+        if CMS.verify_private_membership(fact.community_id, row.recipient_id, boundary, id) ==
+             {:ok, :eligible} do
           :eligible
         else
           :revoked

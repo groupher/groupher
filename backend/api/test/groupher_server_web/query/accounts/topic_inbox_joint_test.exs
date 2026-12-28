@@ -44,7 +44,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
         EventHub.Registry.install!()
       end)
 
-      Application.put_env(:groupher_server, :event_hub_live_scopes, [:direct_mentions, :post_subscriptions])
+      Application.put_env(:groupher_server, :event_hub_live_scopes, [:direct_mentions, :post_subscriptions, :search])
       Application.delete_env(:groupher_server, :event_hub_live_topics)
       EventHub.Registry.install!()
       refute Subs.Config.topics_enabled?()
@@ -95,9 +95,11 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   @tag :controlled
   test "首发跨页以条件身份续领，原范围与两个收件人各自去重", f do
     {root, pending, registry} = topic_publication_fixture(f)
+    selection = selection_event(root)
     consume(registry, root, :controlled_topic_scan)
+    consume(registry, selection, :controlled_topic_scan)
 
-    page = Repo.get_by!(EventHub.Model.Event, type: "subs_post_topic_scan_page", causation_id: root.id)
+    page = Repo.get_by!(EventHub.Model.Event, type: "subs_post_topic_scan_page", causation_id: selection.id)
     consume(registry, page, :controlled_topic_scan)
     consume(registry, page, :controlled_topic_scan, 0)
 
@@ -105,7 +107,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     pending_work =
       Repo.get_by!(EventHub.Model.Event,
         type: "subs_post_topic_pending_condition",
-        causation_id: root.id
+        causation_id: selection.id
       )
 
     assert pending_work.payload["cursor"] == pending.condition_id
@@ -215,7 +217,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   test "恢复保留已确认的暂停话题理由并交付仍有效的同发生理由", f do
     set_recovery_wait(120)
     {root, _pending, registry} = topic_publication_fixture(f)
-    run_exact(registry, root, :completed)
+    run_exact(registry, selection_event(root), :completed)
 
     [first | _] =
       Repo.all(from(m in Subs.Model.Match,
@@ -416,6 +418,14 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     {root, pending, registry}
   end
 
+  defp selection_event(root) do
+    Repo.get_by!(EventHub.Model.Event,
+      type: "subs_post_topic_selection",
+      operation_ref: root.operation_ref,
+      suboperation_ref: to_string(root.payload["scope_ref"])
+    )
+  end
+
   defp exercise(f, restore?, controlled?) do
     query = %{
       "version" => 1,
@@ -452,7 +462,9 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
       if controlled? do
         {:ok, registry} = EventHub.live_registry(:post_subscriptions)
         consume(registry, root, :controlled_topic_scan)
-        consume(registry, root, :controlled_topic_scan, 0)
+        selection = selection_event(root)
+        consume(registry, selection, :controlled_topic_scan)
+        consume(registry, selection, :controlled_topic_scan, 0)
         {registry, Repo.get_by!(Subs.Model.Match, source_event_id: root.id, condition_id: rule.condition_id)}
       else
         registry = TopicInbox.registry!()

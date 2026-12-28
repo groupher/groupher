@@ -98,7 +98,8 @@ defmodule GroupherServer.Subs.TopicInbox do
     end
   end
 
-  defp withdraw(fact, %Match{topic_revision: revision} = match) when revision > 1 do
+  defp withdraw(fact, %Match{topic_revision: revision} = match)
+       when is_integer(revision) and revision > 1 do
     with %GroupherServer.CMS.Model.ArticleEvent{actor_id: actor} <-
            GroupherServer.Repo.get_by(GroupherServer.CMS.Model.ArticleEvent,
              operation_ref: match.operation_ref,
