@@ -91,10 +91,21 @@ defmodule GroupherServer.Subs.TopicInbox do
 
   def recover_in_transaction(fact, domain, %Match{authorization_type: :public_post_topic} = match) do
     case Subs.TopicMatches.recovery_eligibility(match, fact, domain) do
-      {:ok, :eligible} -> Subs.MatchEvents.project_recipient(fact, domain, match)
-      {:ok, status} when status in [:terminated, :suspended] -> {:ok, status}
-      {:ok, :pending} -> {:error, :topic_inbox_pending}
-      {:error, _} = error -> error
+      {:ok, :eligible} ->
+        Subs.MatchEvents.project_recipient(
+          %{fact | occurred_at: match.occurred_at},
+          domain,
+          match
+        )
+
+      {:ok, status} when status in [:terminated, :suspended] ->
+        {:ok, status}
+
+      {:ok, :pending} ->
+        {:error, :topic_inbox_pending}
+
+      {:error, _} = error ->
+        error
     end
   end
 
