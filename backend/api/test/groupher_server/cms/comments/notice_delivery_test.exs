@@ -510,11 +510,14 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
                  create_command = Ecto.UUID.generate()
 
-                 assert {:error, %{reason: :command_result_unavailable}} =
-                          create(ctx, ctx.owner, body([ctx.reader]), create_command)
+                 # 作者可读取受审文章的回执，但审核解除前不能向其他人投递。
+                 content = body([ctx.reader])
+                 assert {:ok, comment} = create(ctx, ctx.owner, content, create_command)
+                 assert {:ok, replay} = create(ctx, ctx.owner, content, create_command)
+                 assert replay.id == comment.id
 
                  receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: create_command)
-                 comment = Repo.get_by!(CMS.Model.Comment, article_id: ctx.post.id)
+                 assert Repo.get_by!(CMS.Model.Comment, article_id: ctx.post.id).id == comment.id
 
                  assert receipt.operation_ref ==
                           Repo.get_by!(Model.Event,
