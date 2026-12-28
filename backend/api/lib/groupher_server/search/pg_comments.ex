@@ -22,20 +22,23 @@ defmodule GroupherServer.Search.PgComments do
     with true <- is_binary(version()),
          true <- Enum.all?(query.scopes, &(&1.selectors.type == :comment)),
          {:ok, after_key} <- position_key(position) do
+      text = query.text |> String.downcase(:ascii) |> String.split() |> Enum.join(" ")
+
       rows =
         query.scopes
         |> scoped()
-        |> matching(query.text)
+        |> matching(text)
+        |> ranked(text)
         |> after_position(after_key)
         |> limit(^size)
         |> Repo.all()
 
       candidates =
-        for {thread, id, scope, version, hash} <- rows do
+        for {score, thread, id, scope, version, hash} <- rows do
           %{
-            key: {:comment, thread, id, scope},
+            key: {:comment, thread, Integer.to_string(id), scope},
             revision: {version, hash},
-            position: [Atom.to_string(thread), id, scope]
+            position: [score, Atom.to_string(thread), id, scope]
           }
         end
 
@@ -60,18 +63,44 @@ defmodule GroupherServer.Search.PgComments do
 
     from(d in Document,
       where: d.type == :comment and d.state == :active,
-      where: ^pairs,
+      where: ^pairs
+    )
+  end
+
+  defp ranked(query, text) do
+    scores =
+      from(d in query,
+        select: %{
+          thread: d.thread,
+          resource_id:
+            fragment("CASE WHEN ? = 'comment' THEN ?::bigint END", d.type, d.resource_ref),
+          scope_ref: d.scope_ref,
+          body_version: d.body_version,
+          body_hash: d.body_hash,
+          score:
+            fragment(
+              "CASE WHEN ? = ? THEN 2 WHEN strpos(?, ?) > 0 THEN 1 ELSE 0 END",
+              d.plain_text,
+              ^text,
+              d.plain_text,
+              ^text
+            )
+        }
+      )
+
+    from(d in subquery(scores),
       order_by: [
+        desc: d.score,
         asc: d.thread,
-        asc: fragment("? COLLATE \"C\"", d.resource_ref),
+        asc: d.resource_id,
         asc: d.scope_ref
       ],
-      select: {d.thread, d.resource_ref, d.scope_ref, d.body_version, d.body_hash}
+      select: {d.score, d.thread, d.resource_id, d.scope_ref, d.body_version, d.body_hash}
     )
   end
 
   defp matching(query, text) do
-    words = text |> String.downcase(:ascii) |> String.split()
+    words = String.split(text)
 
     Enum.reduce(words, query, fn word, source ->
       if Regex.match?(~r/\A[a-z]+\z/, word) do
@@ -92,29 +121,32 @@ defmodule GroupherServer.Search.PgComments do
 
   defp position_key(nil), do: {:ok, nil}
 
-  defp position_key([thread, id, scope])
-       when thread in ["post", "blog", "changelog", "doc"] and is_binary(id) and
+  defp position_key([score, thread, id, scope])
+       when score in 0..2 and thread in ["post", "blog", "changelog", "doc"] and
+              id in 1..9_223_372_036_854_775_807 and
               is_integer(scope) and scope > 0 do
-    {:ok, {String.to_existing_atom(thread), id, scope}}
+    {:ok, {score, String.to_existing_atom(thread), id, scope}}
   end
 
   defp position_key(_), do: {:error, :invalid_cursor}
 
   defp after_position(query, nil), do: query
 
-  defp after_position(query, {thread, id, scope}) do
+  defp after_position(query, {score, thread, id, scope}) do
     where(
       query,
       [d],
-      fragment(
-        "ROW(?, ? COLLATE \"C\", ?) > ROW(?, ? COLLATE \"C\", ?)",
-        d.thread,
-        d.resource_ref,
-        d.scope_ref,
-        type(^thread, d.thread),
-        type(^id, :string),
-        type(^scope, d.scope_ref)
-      )
+      d.score < ^score or
+        (d.score == ^score and
+           fragment(
+             "ROW(?, ?, ?) > ROW(?, ?, ?)",
+             d.thread,
+             d.resource_id,
+             d.scope_ref,
+             type(^thread, d.thread),
+             type(^id, :integer),
+             type(^scope, d.scope_ref)
+           ))
     )
   end
 end

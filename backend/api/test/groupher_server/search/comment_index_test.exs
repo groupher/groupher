@@ -140,7 +140,109 @@ defmodule GroupherServer.Search.CommentIndexTest do
     assert_entries(input, ctx, [stable.key])
   end
 
-  defp create_indexed_comment(community, article, author) do
+  test "评论相关性、同分续页和跨类型公共状态标签保持当前授权" do
+    {community, article, _, owner} = mock_article(:post)
+    peripheral = create_indexed_comment(community, article, owner, "needle and target")
+    phrase_a = create_indexed_comment(community, article, owner, "near needle target")
+    phrase_b = create_indexed_comment(community, article, owner, "another needle target")
+    exact = create_indexed_comment(community, article, owner, "needle target")
+
+    ties =
+      Enum.sort_by([phrase_a.key, phrase_b.key], fn {_, _, id, _} -> String.to_integer(id) end)
+
+    expected = [exact.key | ties] ++ [peripheral.key]
+
+    assert {:ok, registry} = Search.registry([Search.CommentIndex])
+
+    ctx = %Search.Ctx{
+      registry: registry,
+      purpose: :global_search,
+      entry: :global,
+      actor: nil,
+      communities: [community.ref]
+    }
+
+    visible_or_published = %{
+      "field" => "state",
+      "op" => "in",
+      "value" => ["visible", "published"]
+    }
+
+    not_archived = %{"not" => %{"field" => "state", "op" => "eq", "value" => "archived"}}
+    input = input("needle target", visible_or_published)
+
+    {keys, _} =
+      Enum.map_reduce(1..4, nil, fn page, after_cursor ->
+        cursor = %{first: 1, after: after_cursor}
+
+        assert {:ok, %{entries: [hit], end_cursor: next, has_next_page: has_next}} =
+                 Search.run(input, ctx, %{cursor: cursor})
+
+        assert has_next == page < 4
+        {hit.key, next}
+      end)
+
+    assert keys == expected
+
+    assert {:ok, %{entries: confirmed}} =
+             Search.run(input("needle target", not_archived), ctx, nil)
+
+    assert Enum.map(confirmed, & &1.key) == expected
+
+    assert {:ok, %{entries: []}} =
+             Search.run(
+               input("needle target", %{"field" => "state", "op" => "eq", "value" => "published"}),
+               ctx,
+               nil
+             )
+
+    assert {:ok, %{end_cursor: cursor}} = Search.run(input, ctx, %{cursor: %{first: 1}})
+    assert {:ok, _} = CMS.Comments.delete_comment(phrase_a.comment, owner, Ecto.UUID.generate())
+
+    assert {:ok, %{entries: remaining}} =
+             Search.run(input, ctx, %{cursor: %{first: 4, after: cursor}})
+
+    assert Enum.map(remaining, & &1.key) == [phrase_b.key, peripheral.key]
+  end
+
+  test "同分评论的 2 和 10 按数值顺序分页" do
+    {community, article, _, _} = mock_article(:post)
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: community.id)
+    scope = binding.id
+
+    for id <- ["2", "10"] do
+      Repo.insert!(%Document{
+        type: :comment,
+        thread: :post,
+        resource_ref: id,
+        scope_ref: scope,
+        article_id: article.id,
+        community_ref: community.ref,
+        article_revision: 1,
+        binding_revision: 1,
+        resource_revision: 1,
+        state: :active,
+        plain_text: "numericneedle",
+        body_version: 1,
+        body_hash: String.duplicate("0", 64)
+      })
+    end
+
+    query = %{
+      scopes: [%{community: community.ref, selectors: %{type: :comment, thread: :post}}],
+      text: "numericneedle"
+    }
+
+    assert {:ok, %{candidates: [%{key: {:comment, :post, "2", ^scope}, position: position}]}} =
+             Search.PgComments.fetch(query, nil, nil, 1)
+
+    assert position == [2, "post", 2, scope]
+
+    assert {:ok, %{candidates: [%{key: {:comment, :post, "10", ^scope}}]}} =
+             Search.PgComments.fetch(query, nil, position, 1)
+  end
+
+  defp create_indexed_comment(community, article, author, text \\ "needle") do
     binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: community.id)
     path = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)
     command = Ecto.UUID.generate()
@@ -154,7 +256,7 @@ defmodule GroupherServer.Search.CommentIndexTest do
                           community,
                           :post,
                           path.inner_id,
-                          mock_comment("needle"),
+                          mock_comment(text),
                           author,
                           command
                         )
@@ -222,15 +324,15 @@ defmodule GroupherServer.Search.CommentIndexTest do
     assert Enum.sort(Enum.map(hits, & &1.key)) == expected
   end
 
-  defp input(text) do
+  defp input(text, state \\ %{"field" => "state", "op" => "eq", "value" => "visible"}) do
     filters =
-      for {field, value} <- [{"type", "comment"}, {"thread", "post"}, {"state", "visible"}],
+      for {field, value} <- [{"type", "comment"}, {"thread", "post"}],
           do: %{"field" => field, "op" => "eq", "value" => value}
 
     %{
       "version" => 1,
       "text" => text,
-      "sources" => [%{"resource" => "artiment", "filter" => %{"and" => filters}}]
+      "sources" => [%{"resource" => "artiment", "filter" => %{"and" => filters ++ [state]}}]
     }
   end
 end

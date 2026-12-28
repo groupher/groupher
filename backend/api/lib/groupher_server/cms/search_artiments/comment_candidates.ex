@@ -100,7 +100,11 @@ defmodule GroupherServer.CMS.SearchArtiments.CommentCandidates do
     %{
       type: Map.put(fields.type, :source, {:predicate, &type_filter/2}),
       thread: Map.put(fields.thread, :source, {:field, :gate_comment_binding, :thread}),
-      state: Map.put(fields.state, :source, {:field, :gate_comment_lifecycle, :state}),
+      state:
+        Map.put(fields.state, :source, {
+          :predicate,
+          &Structured.state_match(:gate_comment_lifecycle, &1, &2)
+        }),
       inserted_at: Map.put(fields.inserted_at, :source, {:field, :comment, :inserted_at})
     }
   end

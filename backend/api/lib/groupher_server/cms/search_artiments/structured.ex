@@ -371,9 +371,10 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   defp type_match(type, :eq, value), do: {:ok, dynamic(^(type == value))}
   defp type_match(type, :in, values), do: {:ok, dynamic(^(type in values))}
 
-  defp state_match(lifecycle, :eq, state), do: state_match(lifecycle, :in, [state])
+  @doc "按共享检索状态标签比较，不将跨资源标签转成存储枚举。"
+  def state_match(lifecycle, :eq, state), do: state_match(lifecycle, :in, [state])
 
-  defp state_match(lifecycle, :in, states) do
+  def state_match(lifecycle, :in, states) do
     labels = Enum.map(states, &Atom.to_string/1)
     {:ok, dynamic([{^lifecycle, row}], type(row.state, :string) in ^labels)}
   end

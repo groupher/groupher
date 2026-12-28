@@ -16,7 +16,7 @@ mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover
 
 当前 GraphQL [artiment 搜索入口](../../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex)继续走原平台。可信调用方用 [Search.OwnedArtiments](../../../../backend/api/lib/groupher_server/search/owned_artiments.ex) 显式执行文章全文查询及建议。该入口固定文章和评论共用的受控 provider，只接收全局搜索的服务端授权上下文。每次请求校验正式来源、已接管代次及可读重建版本，执行后复核同一版本。游标绑定代次和重建版本。评论正文参加来源和存储对账。评论全文入口只返回当前权限下的评论或回复定位。
 
-GraphQL 的 `searchOwnedArtiments` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。每条结果的 `id` 是数据库标识，`path` 由同一次 CMS 授权读取提供，包含社区 slug、文章线程和当前绑定的社区内编号，可直接作为四线程详情查询的 `ArticlePathInput`。全文查询继续按相关性和稳定键返回，实时票数与评论数单独回读。原 `searchArtiments` 继续服务旧合同，热门列表继续走领域 SQL。
+GraphQL 的 `searchOwnedArticles` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。每条结果的 `id` 是数据库标识，`path` 由同一次 CMS 授权读取提供，包含社区 slug、文章线程和当前绑定的社区内编号，可直接作为四线程详情查询的 `ArticlePathInput`。全文查询继续按相关性和稳定键返回，实时票数与评论数单独回读。原 `searchArtiments` 继续服务旧合同，热门列表继续走领域 SQL。
 
 前端 `SearchBox` 当前只发出打开搜索抽屉的事件。四线程详情页面已经使用 `ArticlePathInput`，受控搜索暂未接到前端检索面板。现有入口固定文章类型并按线程和社区筛选。摘要和高亮只使用同一次 CMS 授权确认的当前公开选版。高亮段返回纯文本和匹配标记，显示由客户端文本节点负责。
 
