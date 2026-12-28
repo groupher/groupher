@@ -783,7 +783,7 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert proof.index_version == Search.OwnedArtiments.version()
 
     assert {:ok, {:not_matched, _}} =
-             Search.match(resource, Map.put(rule, "text", "absentword"), ctx)
+             Search.match(resource, Map.put(input, "text", "absentword"), ctx)
 
     assert {:ok, {:not_ready, _}} =
              Search.match(
