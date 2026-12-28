@@ -218,12 +218,22 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
   end
 
   defp verify(article, n) do
-    assert Repo.aggregate(
-             from(e in InteractionEvent,
-               where: e.article_ref == ^article.id and not e.wakeup_pending
-             ),
-             :count
-           ) == n
+    events =
+      Repo.all(
+        from(e in InteractionEvent,
+          where: e.article_ref == ^article.id and not e.wakeup_pending,
+          select: {e.id, e.action}
+        )
+      )
+
+    assert length(events) == n
+
+    expected =
+      Enum.flat_map(events, fn {id, action} ->
+        consumers = ~w(analysis notification stats ticket)
+        consumers = if action == :add, do: ["achievement" | consumers], else: consumers
+        Enum.map(consumers, &{id, &1})
+      end)
 
     todos =
       Repo.all(
@@ -233,7 +243,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolConcurrencyTes
         )
       )
 
-    assert length(todos) == n * 4 and Enum.uniq(todos) == todos
+    assert Enum.sort(todos) == Enum.sort(expected)
 
     assert %{requested: requested} =
              Repo.get_by!(ConsumerProgress, consumer: "stats", target_ref: article.id)
