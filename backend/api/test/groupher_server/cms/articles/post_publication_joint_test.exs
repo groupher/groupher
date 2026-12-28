@@ -1010,9 +1010,24 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {stale, replay_sql} = SqlCapture.capture("review_replay", "post_publication_joint", release)
     assert {:ok, :stale} = stale
 
-    for table <- ["post_publications", "event_hub_events", "mention_receipts"] do
+    review_events =
+      Repo.all(
+        from(e in Event, where: e.operation_ref == ^request_id, select: {e.type, e.business_key})
+      )
+
+    assert Enum.sort(review_events) == [
+             {"post_comment_review_page",
+              Jason.encode!([article.id, article.id, request_id, "first"])},
+             {"post_first_visible", Jason.encode!([fact.occurrence_ref])}
+           ]
+
+    for {table, count} <- [
+          {"post_publications", 1},
+          {"event_hub_events", 2},
+          {"mention_receipts", 1}
+        ] do
       insert? = &(&1.source == table and &1.verb == "INSERT")
-      assert Enum.count(sql.queries, insert?) == 1
+      assert Enum.count(sql.queries, insert?) == count
       refute Enum.any?(held_sql.queries, insert?)
       refute Enum.any?(replay_sql.queries, insert?)
     end
