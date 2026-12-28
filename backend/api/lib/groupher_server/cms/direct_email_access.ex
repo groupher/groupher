@@ -1,6 +1,8 @@
 defmodule GroupherServer.CMS.DirectEmailAccess do
   @moduledoc """
   直接邮件复用原来源核验与 Gate。只核验当前投递理由，不依赖站内已确认成员。
+
+      直接邮件理由 -> 原发生核验 -> 收件人 Gate -> 投递资格
   """
 
   alias GroupherServer.{CMS, Messaging, Repo}

@@ -37,7 +37,21 @@ defmodule GroupherServer.Messaging do
     to: Messaging.EditInbox,
     as: :reconcile_in_transaction
 
-  @doc "终止已核验的整条文章选版发生。"
+  @doc """
+  在原业务事务内终止已核验的整条文章选版发生，保留原操作对应的快照、绑定和收件人。
+
+  ## Examples
+
+      Messaging.withdraw_article_edit_mention_in_transaction(%{
+        recipient_id: recipient_id,
+        actor_id: actor_id,
+        scope: {:binding, scope_ref},
+        target_ref: article_id,
+        occurred_at: occurred_at,
+        source: {:edit, snapshot_id, %{}},
+        proof: :confirmed
+      })
+  """
   def withdraw_article_edit_mention_in_transaction(fact) do
     NotificationStore.withdraw(%{fact | proof: :withdrawn})
   end
@@ -148,6 +162,10 @@ defmodule GroupherServer.Messaging do
 
   @doc """
   读取本人直接提及与评论回复的站内偏好。
+
+  ## Examples
+
+      {:ok, %{enabled: enabled, generation: generation}} = Messaging.direct_preferences(actor)
   """
   defdelegate direct_preferences(actor), to: Messaging.DirectPreferences, as: :current
 

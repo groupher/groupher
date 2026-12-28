@@ -1,5 +1,9 @@
 defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
-  @moduledoc "仅从真实封存发布取得文章成员与连续绑定。"
+  @moduledoc """
+  仅从真实封存发布取得文章成员与连续绑定。
+
+      封存发布成员 -> 当前公开范围 -> 绑定实例 -> 订阅扫描
+  """
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo, Subs}

@@ -2,6 +2,8 @@ defmodule GroupherServer.CMS.Articles.MentionAudience do
   @moduledoc """
   文章提及原发生时确定私有社区收件人实例。发布事务持有社区锁，
   消费与读侧以同一实例复核，撤销后重新加入只对新发生生效。
+
+      发布与编辑 -> 原成员实例 -> 提及收件人 -> 当前授权复核
   """
 
   import Ecto.Query

@@ -2,6 +2,8 @@ defmodule GroupherServer.Messaging.EmailAdapter do
   @moduledoc """
   隔离供应商边界。只允许本机进程参与，地址与正文仅交给隔离收件端。
   账本负责受理、故障和对账，永久保存不透明引用。
+
+      隔离配置 -> 本机账本 -> 再次授权 -> 受理结果
   """
   alias GroupherServer.Messaging.{DeliveryProvider, DeliveryRoute}
 

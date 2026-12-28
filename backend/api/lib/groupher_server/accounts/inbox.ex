@@ -10,10 +10,23 @@ defmodule GroupherServer.Accounts.Inbox do
   alias Pagi.Params.Cursor
   alias Helper.ORM.Pagi.Config, as: PagiConfig
 
-  @doc "查询本人站内直接通知设置。"
+  @doc """
+  查询本人站内直接通知设置。首次设置前默认启用，代次为 0。
+
+  ## Examples
+
+      {:ok, %{enabled: enabled, generation: generation}} = Inbox.direct_preferences(viewer)
+  """
   def direct_preferences(%User{} = viewer), do: Messaging.direct_preferences(viewer)
 
-  @doc "按本人设置版本提交，重试复用命令身份。"
+  @doc """
+  按本人设置版本提交，重试复用命令身份。
+
+  ## Examples
+
+      {:ok, %{generation: generation}} = Inbox.direct_preferences(viewer)
+      Inbox.update_direct_preferences(viewer, command_id, %{enabled: false, generation: generation})
+  """
   def update_direct_preferences(%User{} = viewer, command_id, params) do
     with {:ok, result} <- Messaging.update_direct_preferences(viewer, command_id, params) do
       {:ok, %{enabled: result["enabled"], generation: result["generation"]}}
