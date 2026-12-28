@@ -1,6 +1,8 @@
 defmodule GroupherServer.Subs.EmailAuthorization do
   @moduledoc """
   在原 Match 和本人连续选择上复核邮件渠道。邮件起点必须早于或等于原规则边界。
+
+      原 Match -> 条件与邮件代次 -> 账户渠道
   """
 
   import Ecto.Query
@@ -42,7 +44,6 @@ defmodule GroupherServer.Subs.EmailAuthorization do
     end
   end
 
-
   @doc "只在首次插入 Match 时冻结原账户渠道，重放不补录。"
   def freeze(match) do
     case verify(match.match_ref, match.recipient_id) do
@@ -72,6 +73,7 @@ defmodule GroupherServer.Subs.EmailAuthorization do
   def channel(_, false), do: nil
 
   defp source(match), do: {:subscription, match.match_ref, match.scope_ref}
+
   @doc "调用方在同一事务中核对原代次、资源权限和账号偏好。"
   def verify(match_ref, recipient_id) do
     if Repo.in_transaction?() do

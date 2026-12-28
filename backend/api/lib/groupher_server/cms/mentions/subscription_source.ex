@@ -1,5 +1,9 @@
 defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
-  @moduledoc "订阅仅接入公开 Post 之间、两端连续的新增文章链接实例。"
+  @moduledoc """
+  订阅仅接入公开 Post 之间、两端连续的新增文章链接实例。
+
+      正文引用 -> 新关系实例 -> 订阅扫描及删除重查
+  """
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo, Subs}

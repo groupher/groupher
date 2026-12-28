@@ -1,5 +1,9 @@
 defmodule GroupherServer.Subs.PostReference do
-  @moduledoc "按引用实例选择被引用 Post 的条件，按来源 Post 的原发生合并站内依据。"
+  @moduledoc """
+  按引用实例选择被引用 Post 的条件，按来源 Post 的原发生合并站内依据。
+
+      原引用 -> 两端绑定 -> 目标条件与来源读证
+  """
 
   alias GroupherServer.{CMS, EventHub, Subs}
 
