@@ -32,8 +32,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
     %{registry: EventHub.install_registry!()}
   end
 
-  test "正式订阅范围为 Doc 与 Ticket 各提供一个独立工作去向", %{registry: registry} do
-    for type <- [:subs_doc_release_scan, :subs_ticket_scan] do
+  test "正式订阅范围为 Doc、Ticket 和引用各提供一个独立工作去向", %{registry: registry} do
+    for type <- [:subs_doc_release_scan, :subs_ticket_scan, :subs_reference_scan] do
       assert {:ok, contract} = EventHub.Registry.event(registry, type, 1)
       assert contract.module == GroupherServer.Subs.ResourceEvents
       assert contract.listeners == [:isolated_subs_resource]
@@ -43,6 +43,38 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
       assert %{"execution" => "runner", "isolated" => true, "work" => "work_item"} =
                listeners["isolated_subs_resource"]
     end
+  end
+
+  test "引用来源绑定原选版类型，缺失或未知类型拒绝交接", %{registry: registry} do
+    assert {:ok, contract} = EventHub.Registry.event(registry, :subs_reference_scan, 1)
+    assert :occurrence_type in contract.required
+    assert :occurrence_type in contract.persistence.compare
+
+    payload = %{
+      "origin_ref" => Ecto.UUID.generate(),
+      "community_ref" => "community",
+      "target_ref" => Ecto.UUID.generate(),
+      "scope_ref" => 1,
+      "boundary" => 2,
+      "generation" => 1,
+      "enabled_from" => 0,
+      "cursor" => "first",
+      "source_ref" => Ecto.UUID.generate(),
+      "source_scope" => 2,
+      "snapshot_ref" => Ecto.UUID.generate(),
+      "actor_id" => 1
+    }
+
+    decode = fn data ->
+      EventHub.Payload.decode_fields(contract, data, &EventHub.Registry.validate(contract, &1))
+    end
+
+    for type <- ["publication", "edit"] do
+      assert {:ok, %{occurrence_type: ^type}} = decode.(Map.put(payload, "occurrence_type", type))
+    end
+
+    assert {:error, :invalid_payload} = decode.(payload)
+    assert {:error, :invalid_payload} = decode.(Map.put(payload, "occurrence_type", "unknown"))
   end
 
   test "审核放行沿用原发表选版和私有边界，审核期间新增成员不改变来源" do
