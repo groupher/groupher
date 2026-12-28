@@ -397,6 +397,8 @@ type RootQueryType {
   "communities with pagination info"
   pagedCommunities(filter: CommunitiesFilter, pagi: PagiInput): CommunityPage
 
+  ticketSubscriptionChoice(community: String!, innerId: Int!): PostSubscriptionChoice
+
   postSubscriptionChoice(article: ArticlePathInput!, option: PostSubscriptionOption!): PostSubscriptionChoice
 
   "本人在当前社区可选择的公开 Post 站内提醒。"
@@ -1219,6 +1221,10 @@ type RootMutationType {
 
   "unset category to a community"
   unsetCategory(commandId: ID!, community: String!, categoryId: ID!): Community
+
+  updateTicketSubscription(
+    community: String!, innerId: Int!, scopeRef: ID!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!
+  ): CommunitySubscriptionUpdate
 
   updatePostSubscription(
     article: ArticlePathInput!, option: PostSubscriptionOption!, scopeRef: ID!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!

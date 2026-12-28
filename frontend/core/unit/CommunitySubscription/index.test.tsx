@@ -228,3 +228,31 @@ test('文档入口只请求当前文档发布选项', async () => {
     option: 'DOC_RELEASE',
   })
 })
+
+test('工单入口按公开路径读取进展选项并提交原绑定', async () => {
+  state.request.mockResolvedValueOnce({
+    ticketSubscriptionChoice: { scopeRef: '19', current: null },
+  })
+  state.request.mockResolvedValueOnce({
+    updateTicketSubscription: { receipt: { subscriptionId: '31', revision: 1 } },
+  })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <PostSubscription innerId={23} thread='TICKET' />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('工单进展 · 站内通知')).toBeVisible()
+  expect(state.request.mock.calls[0][1]).toEqual({ community: 'home', innerId: 23 })
+  fireEvent.click(screen.getByText('订阅'))
+  await waitFor(() =>
+    expect(state.request.mock.calls[1][1]).toMatchObject({
+      community: 'home',
+      innerId: 23,
+      scopeRef: '19',
+      subscriptionId: '0',
+      revision: 0,
+      action: 'SELECT',
+    }),
+  )
+})

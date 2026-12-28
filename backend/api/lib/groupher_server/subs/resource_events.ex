@@ -37,6 +37,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
     require_suboperation: true
   )
 
+  event(:subs_reference_scan,
+    required: @scope ++ [:cursor, :source_ref, :source_scope, :snapshot_ref, :actor_id],
+    identity: [:origin_ref, :cursor],
+    compare: (@scope -- [:origin_ref]) ++ [:source_ref, :source_scope, :snapshot_ref, :actor_id],
+    validator: :valid_reference?,
+    require_suboperation: true
+  )
+
   event(:subs_doc_release_scan,
     required: @scope ++ [:cursor, :release_id, :actor_id, :snapshot_ref],
     identity: [:release_id, :scope_ref, :cursor],
@@ -66,6 +74,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
     :subs_post_solution_scan,
     :subs_ticket_scan,
     :subs_doc_release_scan,
+    :subs_reference_scan,
     :subs_post_resource_matched
   ])
 
@@ -89,6 +98,33 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   else
     defp closed_registry!, do: raise(ArgumentError, "Post subscription delivery is disabled")
+  end
+
+  @doc "新引用实例只冻结一次，连续编辑不生成新发生。"
+  def register_reference(edge, instance, selection, actor_id, domain) do
+    payload =
+      scope(edge.id, instance, domain)
+      |> Map.merge(%{
+        source_ref: edge.source_article_id,
+        source_scope: selection.binding_ref,
+        snapshot_ref: edge.snapshot_id,
+        actor_id: actor_id
+      })
+
+    meta = %EventHub.Meta{
+      operation_ref: selection.operation_ref,
+      occurred_at: edge.first_seen_at,
+      suboperation_ref: edge.id
+    }
+
+    EventHub.persist(registry!(), :subs_reference_scan, 1, payload, meta)
+  end
+
+  @doc false
+  def valid_reference?(payload) do
+    valid_scan?(payload) and uuid?(payload.source_ref) and uuid?(payload.snapshot_ref) and
+      is_integer(payload.actor_id) and payload.actor_id > 0 and
+      is_integer(payload.source_scope) and payload.source_scope > 0
   end
 
   @doc "每个已封存的 Doc 发布成员只登记一次原发生。"
@@ -239,6 +275,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
     else
       {:error, {:failed, :subs_disabled}}
     end
+  end
+
+  defp apply_event(%{type: :subs_reference_scan, payload: %{cursor: "first"}} = event) do
+    CMS.verify_reference_subscription_in_transaction(event)
   end
 
   defp apply_event(%{type: :subs_doc_release_scan} = event) do
@@ -484,11 +524,26 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   @doc "按原选版冻结的 Match 逐项复核，不能用当前选项补造理由。"
   def doc_evidence(snapshot_id, scope_ref, recipient_id) do
+    resource_evidence(:doc_release, :occurrence_ref, snapshot_id, scope_ref, recipient_id)
+  end
+
+  @doc "按原活动及绑定取回同一收件人的 Ticket 订阅理由。"
+  def ticket_evidence(occurrence_ref, scope_ref, recipient_id) do
+    resource_evidence(
+      :ticket_activity,
+      :resource_occurrence,
+      occurrence_ref,
+      scope_ref,
+      recipient_id
+    )
+  end
+
+  defp resource_evidence(option, identity, ref, scope_ref, recipient_id) do
     if Repo.in_transaction?() do
       matches =
         Repo.all(
           from(m in Match,
-            where: m.condition_option_type == :doc_release and m.occurrence_ref == ^snapshot_id,
+            where: m.condition_option_type == ^option and field(m, ^identity) == ^ref,
             where: m.scope_ref == ^scope_ref and m.recipient_id == ^recipient_id
           )
         )

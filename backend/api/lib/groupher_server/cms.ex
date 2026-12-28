@@ -704,6 +704,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :read_post
 
+  @doc "核对引用两端连续绑定及原实例。"
+  defdelegate verify_reference_subscription_in_transaction(event),
+    to: __MODULE__.Mentions.SubscriptionSource,
+    as: :verify
+
   @doc "按原封存发布读取当前 Doc 可见性。"
   defdelegate read_doc_subscription_proof(source, match),
     to: __MODULE__.DocTree.Publish.SubscriptionSource,

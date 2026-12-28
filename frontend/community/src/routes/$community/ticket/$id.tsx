@@ -11,6 +11,7 @@ import { Link } from '~/platform'
 import { ticketSourceHref } from '~/query/ticketSourcePath'
 import type { TTicket } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
+import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import Summary from '~/unit/KanbanThread/Feedback/Summary'
 import MentionsGraph from '~/unit/MentionsGraph'
 
@@ -91,6 +92,7 @@ function TicketDetail() {
         </span>
       </div>
       <h1 className='text-3xl font-semibold'>{ticket.title}</h1>
+      <PostSubscription thread='TICKET' innerId={Number(id)} />
       {ticket.digest && <p className='text-digest mt-4 text-lg'>{ticket.digest}</p>}
       <div className='mt-4'>
         <Summary summary={stats} retry={() => void current.refetch()} />
