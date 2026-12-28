@@ -29,23 +29,29 @@ defmodule GroupherServer.EventHub.Registry do
         GroupherServer.CMS.Comments.NoticeFact,
         GroupherServer.CMS.Comments.NoticeDelivery,
         GroupherServer.CMS.Comments.NoticeReview,
-        GroupherServer.CMS.Articles.EditMention
+        GroupherServer.CMS.Articles.EditMention,
+        GroupherServer.CMS.Articles.PublicationMentionSource,
+        GroupherServer.CMS.Articles.FirstMention
       ],
       execution: [
         post_comment_notice: :runner,
         post_comment_review: :runner,
-        article_edit_mention: :runner
+        article_edit_mention: :runner,
+        article_first_mention: :runner
       ],
       unused: [
         post_comment_started: "原创建范围锚点",
         post_comment_opened: "首次可见凭据",
         doc_comment_notice_deferred: "原 Doc 等待凭据",
-        article_edit_mention_waiting: "等待原编辑范围首次合法公开"
+        article_edit_mention_waiting: "等待原编辑范围首次合法公开",
+        article_publication_mention_waiting: "等待原发布范围首次合法公开",
+        article_first_mention_suspended: "原首发未证等待期限"
       ],
       derived: [
         post_comment_review: :post_comment_review_page,
         post_comment_review: :post_comment_notice_rechecked,
-        post_comment_notice: :doc_comment_notice_deferred
+        post_comment_notice: :doc_comment_notice_deferred,
+        article_first_mention: :article_first_mention_suspended
       ]
     },
     post_subscriptions: %{
@@ -116,17 +122,19 @@ defmodule GroupherServer.EventHub.Registry do
   @comment_outbox_modules [
     GroupherServer.CMS.Comments.NoticeFact,
     GroupherServer.CMS.Articles.EditMentionSource,
-    GroupherServer.CMS.Articles.FirstMention,
+    GroupherServer.CMS.Articles.FirstMentionSource,
+    GroupherServer.CMS.Articles.FirstMentionOrigin,
     GroupherServer.CMS.Articles.PublicationMentionSource
   ]
 
   @modules Enum.flat_map(@scopes, fn {_, scope} -> scope.modules end)
   @declaration_modules Enum.uniq(@modules ++ @comment_outbox_modules)
-  # EditMentionSource 声明默认路由，合同沿用 EditMention 的验证器。
-  @validator_modules List.delete(
-                       @declaration_modules,
-                       GroupherServer.CMS.Articles.EditMentionSource
-                     )
+  # 只读来源装配复用正式事件的验证器。
+  @validator_modules @declaration_modules --
+                       [
+                         GroupherServer.CMS.Articles.EditMentionSource,
+                         GroupherServer.CMS.Articles.FirstMentionSource
+                       ]
   @topic_modules [
     GroupherServer.Subs.TopicEvents,
     GroupherServer.Subs.TopicInbox,

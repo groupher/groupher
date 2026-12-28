@@ -98,6 +98,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     case EventHub.live_registry(:direct_mentions) do
       {:ok, registry} -> registry
       {:error, :event_hub_disabled} -> closed_registry!()
+      {:error, reason} -> raise ArgumentError, "comment notice registry unavailable: #{reason}"
     end
   end
 

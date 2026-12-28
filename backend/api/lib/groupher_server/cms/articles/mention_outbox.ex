@@ -30,10 +30,11 @@ defmodule GroupherServer.CMS.Articles.MentionOutbox do
   @doc "只领取原事务拥有的文章事件，并保留缺证工作。"
   def deliver(%Event{resource_id: id, operation_ref: operation, data: %{"origin_ref" => id}}) do
     Repo.transact_result(fn ->
-      with %EventHub.Model.Event{operation_ref: ^operation, type: type} <-
+      with {:error, :event_hub_disabled} <- EventHub.live_registry(:direct_mentions),
+           %EventHub.Model.Event{operation_ref: ^operation, type: type} = stored <-
              Repo.get(EventHub.Model.Event, id),
            type when not is_nil(type) <- Enum.find(@types, &(Atom.to_string(&1) == type)),
-           {:ok, event} <- EventHub.source_event(EventHub.comment_outbox!(), id, type, 1) do
+           {:ok, event} <- EventHub.verify_source(EventHub.comment_outbox!(), stored) do
         consume(event)
       else
         _ -> {:error, :invalid_article_notice_route}

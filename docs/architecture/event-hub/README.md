@@ -2,7 +2,7 @@
 
 > 状态：current
 
-本地首批实现覆盖 E0 代表合同、清单和 E1。当前应用装配为空。真实投递仍走 [CMS Outbox](../cms-outbox.md)、[互动消费](../cms-outbox-batch-consumption.md)及 Accounts 专用 Job。后续阶段见[实施计划](../../migrations/event-hub.md)、[运行合同](../roadmap/event-hub-execution.md)和[观测设计](../roadmap/event-hub-observability.md)。
+应用按启动范围选择交付方。直接提及开启后，评论、文章发布和编辑使用 EventHub 监听器。未开启订阅时 Post 首发保留独立 P1 原证，交付由 article_first_mention 监听。订阅开启后新 P1 使用订阅装配，原 P1 的撤销仍核验原证。关闭范围时使用 [CMS Outbox](../cms-outbox.md) 等原传输。互动保留[专用批量消费](../cms-outbox-batch-consumption.md)。详见[实施计划](../../migrations/event-hub.md)、[运行合同](../roadmap/event-hub-execution.md)和[观测设计](../roadmap/event-hub-observability.md)。
 
 ## 读取声明
 

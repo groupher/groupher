@@ -47,12 +47,17 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     retention: :retain
   )
 
-  listen([:article_edit_mention_recorded, :article_edit_mention_retracted])
+  listen([
+    :article_edit_mention_recorded,
+    :article_edit_mention_retracted,
+    :article_publication_mention_recorded,
+    :article_publication_mention_retracted
+  ])
 
   @doc "复用同一事件合同，仅由默认 Outbox 持有执行权。"
   def source_contract, do: %{__event_hub__() | listener: nil}
 
-  @doc "留在隔离装配，默认发布仍由现役入口持有。"
+  @doc "发布和编辑共用同一发生及原渠道校验。"
   def enabled?, do: EventHub.comment_outbox_ready?() or controlled?()
 
   defp controlled? do
@@ -70,9 +75,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   if @test_build do
     defp fixture_registry! do
       EventHub.assemble_fixture!(
-        [__MODULE__],
+        [__MODULE__, CMS.Articles.PublicationMentionSource],
         [article_edit_mention: :runner],
-        [article_edit_mention_waiting: "等待原编辑范围首次合法公开"],
+        [
+          article_edit_mention_waiting: "等待原编辑范围首次合法公开",
+          article_publication_mention_waiting: "等待原发布范围首次合法公开"
+        ],
         [],
         %{instance: "meh-05", build: "article-edit-v1"}
       )
@@ -81,10 +89,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     defp fixture_registry!, do: raise(ArgumentError, "direct mention registry is disabled")
   end
 
-  defp write_registry!(%{occurrence_type: :publication}), do: EventHub.comment_outbox!()
-  defp write_registry!(%{target_type: :doc}), do: EventHub.comment_outbox!()
-
-  defp write_registry!(_) do
+  defp write_registry! do
     if controlled?(), do: registry!(), else: EventHub.comment_outbox!()
   end
 
@@ -184,7 +189,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   defp wait_for_public([], _, _), do: {:ok, :unchanged}
 
   defp wait_for_public(rows, fact, editor) do
-    registry = write_registry!(fact)
+    registry = write_registry!()
 
     each(rows, fn row ->
       write(
@@ -305,7 +310,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     with {:ok, receipts} <- Persist.attach(rows, [], fact),
          {:ok, channels} <-
            Messaging.comment_channels_in_transaction(Enum.map(receipts, & &1.recipient_id)) do
-      registry = write_registry!(fact)
+      registry = write_registry!()
 
       each(receipts, fn receipt ->
         write(
@@ -402,7 +407,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
     each(origins, fn origin ->
       persist_notice(
-        event_registry!(origin),
+        write_registry!(),
         if(origin.type == "article_publication_mention_recorded",
           do: :article_publication_mention_retracted,
           else: :article_edit_mention_retracted
