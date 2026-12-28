@@ -66,6 +66,26 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.MentionAudience,
     as: :verify
 
+  @doc "按发起 Post 的原选版合并引用、话题和提及。"
+  defdelegate reconcile_reference_subscription_in_transaction(source, recipient),
+    to: __MODULE__.Mentions.SubscriptionInbox,
+    as: :reconcile
+
+  @doc "核对原引用是否仍在同一实例内，避免复用撤销前的列表。"
+  defdelegate verify_reference_inbox_versions(versions),
+    to: __MODULE__.Mentions.SubscriptionInbox,
+    as: :verify_versions
+
+  @doc "按本人原引用 Match 区分独立订阅理由。"
+  defdelegate reference_inbox_reasons(recipient, rows),
+    to: __MODULE__.Mentions.SubscriptionInbox,
+    as: :reasons
+
+  @doc "按原发起 Post 的选版及两端连续范围复核引用订阅。"
+  defdelegate reference_inbox_proofs(recipient, rows),
+    to: __MODULE__.Articles.EditTopicAccess,
+    as: :reference_proofs
+
   @doc "按原 Ticket 活动和收件人合并角色与订阅。"
   defdelegate reconcile_ticket_subscription_in_transaction(source, recipient),
     to: __MODULE__.Tickets.NoticeDelivery,

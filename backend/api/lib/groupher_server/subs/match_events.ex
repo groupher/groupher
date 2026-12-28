@@ -161,8 +161,10 @@ defmodule GroupherServer.Subs.MatchEvents do
           )
         )
 
-      with {:ok, verified} <- verify_matches(matches, nil, nil, nil) do
-        {:ok, subscription_evidence(verified)}
+      with {:ok, verified} <- verify_matches(matches, nil, nil, nil),
+           {:ok, references} <-
+             Subs.ResourceEvents.reference_evidence(operation_ref, scope_ref, recipient_id) do
+        {:ok, Map.merge(subscription_evidence(verified), references)}
       end
     else
       {:error, :topic_source_unverified}
@@ -212,6 +214,24 @@ defmodule GroupherServer.Subs.MatchEvents do
     else
       :error -> {:error, :direct_evidence_pending}
       {:error, _} = error -> error
+    end
+  end
+
+  @doc "沿用 P1 原身份、源事件与直接提及凭据，禁止按快照再建一条首发。"
+  def reference_publication(fact, recipient) do
+    key = {fact.occurrence_ref, fact.scope_ref, recipient}
+
+    with %Event{id: source_id} <-
+           Repo.get_by(Event, type: "post_first_visible", business_key: Jason.encode!([fact.occurrence_ref])),
+         {:ok, root} <- EventHub.source_event(PostPublicationJoint.registry!(), source_id, :post_first_visible, 1),
+         {:ok, ^fact, domain} <- PostPublicationScan.locked_source(root),
+         {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, nil),
+         {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
+         {:ok, receipts} <- Map.fetch(groups, key) do
+      project(fact, recipient, matches, groups, receipts, :continuous)
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :reference_scope_unverified}
     end
   end
 
@@ -294,12 +314,18 @@ defmodule GroupherServer.Subs.MatchEvents do
   defp project(%{author_id: id}, id, _, _, _, _), do: {:ok, :self_authored}
 
   defp project(fact, recipient, matches, groups, receipts, mode) do
-    with {:ok, evidence} <- direct_evidence(fact, receipts) do
+    with {:ok, evidence} <- direct_evidence(fact, receipts),
+         {:ok, references} <-
+           Subs.ResourceEvents.reference_evidence(
+             fact.selection_operation_ref,
+             fact.scope_ref,
+             recipient
+           ) do
       Messaging.reconcile_isolated_post_in_transaction(
         fact,
         recipient,
         %{receipts: groups, evidence: evidence, projection: mode},
-        subscription_evidence(matches)
+        Map.merge(subscription_evidence(matches), references)
       )
     end
   end

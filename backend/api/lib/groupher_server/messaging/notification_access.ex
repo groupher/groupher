@@ -64,17 +64,21 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         {private, versions} =
           Map.split_with(versions, fn {key, _} -> String.starts_with?(key, "private:") end)
 
-        {bindings, communities} =
+        {bindings, versions} =
           Map.split_with(versions, fn {key, _} ->
             String.starts_with?(key, "binding:")
           end)
+
+        {references, communities} =
+          Map.split_with(versions, fn {key, _} -> String.starts_with?(key, "reference:") end)
 
         {articles, communities} =
           Map.split_with(communities, fn {key, _} ->
             String.starts_with?(key, "article:")
           end)
 
-        with {:ok, :current} <- NotificationSnapshot.verify_private_versions(private),
+        with {:ok, :current} <- CMS.verify_reference_inbox_versions(references),
+             {:ok, :current} <- NotificationSnapshot.verify_private_versions(private),
              {:ok, :current} <- NotificationSnapshot.verify_article_lifecycles(articles),
              {:ok, :current} <-
                CMS.verify_article_inbox_community_versions(
@@ -301,20 +305,34 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   defp article_subscription_access(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
 
   defp article_subscription_access(recipient, rows) do
-    with {:ok, doc_ids} <- CMS.doc_subscription_notice_ids(rows),
+    with {:ok, refs} <- CMS.reference_inbox_reasons(recipient, rows),
+         references = edit_reasons(rows, &MapSet.member?(refs, elem(&1, 1))),
+         rows = edit_reasons(rows, &(not MapSet.member?(refs, elem(&1, 1)))),
+         {:ok, {ref_ids, ref_versions, ref_locations}} <-
+           CMS.reference_inbox_proofs(recipient, references),
+         {:ok, doc_ids} <- CMS.doc_subscription_notice_ids(rows),
          {docs, topics} = Enum.split_with(rows, &MapSet.member?(doc_ids, &1.notice_id)),
          {:ok, {doc_visible, doc_versions, doc_locations}} <-
            CMS.doc_subscription_inbox_proofs(recipient, docs),
          {:ok, {topic_visible, topic_versions, topic_locations}} <-
            CMS.article_edit_topic_proofs(recipient, topics) do
       {:ok,
-       {MapSet.union(doc_visible, topic_visible), Map.merge(doc_versions, topic_versions),
-        Map.merge(doc_locations, topic_locations)}}
+       {doc_visible |> MapSet.union(topic_visible) |> MapSet.union(ref_ids),
+        doc_versions |> Map.merge(topic_versions) |> Map.merge(ref_versions),
+        doc_locations |> Map.merge(topic_locations) |> Map.merge(ref_locations)}}
     end
   end
 
   defp compatible?(left, right) do
-    Enum.all?(right, fn {key, value} -> Map.get(left, key, value) == value end)
+    Enum.all?(right, fn {key, value} ->
+      case Map.get(left, key) do
+        previous when is_map(previous) and is_map(value) ->
+          Enum.all?(previous, fn {id, version} -> Map.get(value, id, version) == version end)
+
+        previous ->
+          is_nil(previous) or previous == value
+      end
+    end)
   end
 
   @doc "区分文章编辑与评论编辑，并返回同一原资格许可的文章定位。"
@@ -366,13 +384,27 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     with {:ok, {publications, posts}} <- article_publication_rows(recipient, rows),
          {:ok, {publication_ids, publication_versions, publication_locations}} <-
            article_edit_access(recipient, publications),
-         {:ok, {visible, versions, locations}} <- CMS.post_inbox_proofs(recipient, posts) do
+         {:ok, refs} <- CMS.reference_inbox_reasons(recipient, posts),
+         references = edit_reasons(posts, &MapSet.member?(refs, elem(&1, 1))),
+         posts =
+           Enum.map(posts, fn row ->
+             %{row | reasons: Enum.reject(row.reasons, &MapSet.member?(refs, elem(&1, 1)))}
+           end),
+         {:ok, {ref_ids, ref_versions, ref_locations}} <-
+           CMS.reference_inbox_proofs(recipient, references),
+         {:ok, {visible, versions, locations}} <- CMS.post_inbox_proofs(recipient, posts),
+         true <- compatible?(versions, ref_versions) and compatible?(locations, ref_locations) do
       initial = Map.new(rows, &{&1.notice_id, %{}})
 
       {:ok,
-       {MapSet.union(visible, publication_ids),
-        initial |> Map.merge(versions) |> Map.merge(publication_versions),
-        Map.merge(locations, publication_locations)}}
+       {visible |> MapSet.union(publication_ids) |> MapSet.union(ref_ids),
+        initial
+        |> Map.merge(versions)
+        |> Map.merge(publication_versions)
+        |> Map.merge(ref_versions),
+        locations |> Map.merge(publication_locations) |> Map.merge(ref_locations)}}
+    else
+      _ -> {:error, :unavailable}
     end
   end
 

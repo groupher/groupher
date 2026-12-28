@@ -26,7 +26,8 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
           :subs_community_commands,
           :post_publication_joint,
           :post_resource_joint,
-          :post_comment_joint
+          :post_comment_joint,
+          :article_edit_mention_joint
         ] do
       old = Application.fetch_env(:groupher_server, key)
       Application.put_env(:groupher_server, key, true)
@@ -62,6 +63,8 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     }
 
     assert {:ok, _} = Subs.update_post(article, ctx.bob, Ecto.UUID.generate(), input)
+    {:ok, reader} = db_insert(:user)
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), input)
 
     binding = Repo.get_by!(ArticleBinding, article_id: target.id, community_id: site.id)
 
@@ -71,8 +74,16 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
       "children" => [%{"text" => "link"}]
     }
 
+    mention = %{
+      "type" => "mention",
+      "key" => "user:#{ctx.bob.login}",
+      "children" => [%{"text" => ctx.bob.login}]
+    }
+
     body =
-      mock_body_bag(Jason.encode!([%{"type" => "p", "id" => "p1", "children" => [link, link]}]))
+      mock_body_bag(
+        Jason.encode!([%{"type" => "p", "id" => "p1", "children" => [link, link, mention]}])
+      )
 
     attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: ctx.actor}})
     attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
@@ -147,6 +158,26 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
              proofs[match.match_ref]
 
     assert source_id == source.id
+    alias GroupherServer.Messaging
+    deliver = fn -> Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end) end
+    assert {:ok, _} = deliver.()
+    assert {:ok, _} = deliver.()
+
+    assert {:ok, %{entries: [%{id: display}]}} =
+             Messaging.inbox_page(ctx.bob.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
+    assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.bob.id, to_string(display))
+    assert url =~ "/post/"
+    assert {:error, _} = Messaging.inbox_detail(ctx.actor.id, to_string(display))
+
+    only = Repo.get_by!(Subs.Model.Match, source_event_id: record.id, recipient_id: reader.id)
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(only) end)
+
+    assert {:ok, %{entries: [%{id: only_display}]}} =
+             Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    assert {:ok, %{url: ^url}} = Messaging.inbox_detail(reader.id, to_string(only_display))
 
     change = Ecto.UUID.generate()
 
@@ -213,7 +244,10 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
                )
     end
 
-    edit.(mock_body_bag(mock_rich_text("Removed")))
+    mention_body =
+      mock_body_bag(Jason.encode!([%{"type" => "p", "id" => "p1", "children" => [mention]}]))
+
+    edit.(mention_body)
 
     assert {:ok, {:ok, :terminated}} =
              Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(event) end)
@@ -221,6 +255,14 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     assert {:ok, {:ok, %{^reason => %{authorized: false, revoked: true}}}} = evidence.()
     assert {:ok, {:ok, proofs}} = proof.()
     assert %{access: :terminated} = proofs[match.match_ref]
+    assert {:ok, _} = deliver.()
+
+    assert {:ok, %{entries: [%{id: ^display}]}} =
+             Messaging.inbox_page(ctx.bob.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(only) end)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
 
     assert Repo.exists?(
              from(e in GroupherServer.EventHub.Model.Event,
@@ -230,6 +272,9 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
              )
            )
 
+    edit.(mock_body_bag(mock_rich_text("Removed")))
+    assert {:ok, _} = deliver.()
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.bob.id, :mention, 10, nil)
     edit.(body)
     renewed = Repo.get_by!(Relation, source_article_id: source.id, target_article_id: target.id)
     refute renewed.id == edge.id
@@ -237,10 +282,46 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
     assert {:ok, {:ok, :terminated}} =
              Repo.transaction(fn -> CMS.verify_reference_subscription_in_transaction(event) end)
 
-    assert Repo.get_by!(GroupherServer.EventHub.Model.Event,
-             type: "subs_reference_scan",
-             business_key: Jason.encode!([renewed.id, "first"])
-           )
+    next =
+      Repo.get_by!(GroupherServer.EventHub.Model.Event,
+        type: "subs_reference_scan",
+        business_key: Jason.encode!([renewed.id, "first"])
+      )
+
+    assert {:ok, next_event} =
+             GroupherServer.EventHub.source_event(registry, next.id, :subs_reference_scan, 1)
+
+    assert next_event.payload.occurrence_type == "edit"
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.handle(next_event, nil) end)
+
+    next_match =
+      Repo.get_by!(Subs.Model.Match, source_event_id: next.id, recipient_id: ctx.bob.id)
+
+    assert {:ok, :mention} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.deliver(next_match) end)
+
+    assert {:ok, %{entries: [%{id: edit_display}]}} =
+             Messaging.inbox_page(ctx.bob.id, :mention, 10, nil)
+
+    refute edit_display == display
+    assert {:ok, %{url: ^url}} = Messaging.inbox_detail(ctx.bob.id, to_string(edit_display))
+
+    edit.(mock_body_bag(Jason.encode!([%{"type" => "p", "id" => "p1", "children" => [link]}])))
+
+    assert {:ok, :notification} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.deliver(next_match) end)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.bob.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: [%{id: ^edit_display}]}} =
+             Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
+
+    assert {:ok, _} = deliver.()
+
+    assert {:ok, %{entries: [%{id: ^edit_display}]}} =
+             Messaging.inbox_page(ctx.bob.id, :notification, 10, nil)
   end
 
   test "停写副本按当前选版试算，保留连续实例且不登记新通知", ctx do
