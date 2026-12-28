@@ -3348,6 +3348,16 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     end
   end
 
+  enum :post_subscription_option do
+    value(:post_comment)
+    value(:post_solution)
+  end
+
+  object :post_subscription_choice do
+    field(:scope_ref, non_null(:id))
+    field(:current, :community_subscription)
+  end
+
   enum :community_subscription_action do
     value(:select)
     value(:pause)

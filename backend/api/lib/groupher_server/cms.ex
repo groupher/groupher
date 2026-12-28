@@ -619,6 +619,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :authorize_post
 
+  @doc "核验请求社区的当前 Post 绑定和本人读权限。"
+  defdelegate post_subscription_scope(article, actor),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :post_scope
+
   @doc "回执读回时复核原 Post 公开范围及本人权限。"
   defdelegate read_post_subscription_scope(article, actor, scope),
     to: __MODULE__.Communities.Subscriptions.Policy,

@@ -27,6 +27,19 @@ defmodule GroupherServer.Subs.Query do
 
   def current_for_actor(_, _), do: {:error, :invalid_subscription_request}
 
+  @doc "只返回请求社区当前连续绑定上的本人选项。"
+  def post_choice(article, %User{} = actor, option)
+      when option in [:post_comment, :post_solution] do
+    with true <- Subs.Config.resource_enabled?(),
+         {:ok, fact} <- CMS.post_subscription_scope(article, actor),
+         {:ok, selected} <- current(fact.community_ref, actor.id, fact.scope_ref, option) do
+      {:ok, %{scope_ref: fact.scope_ref, current: selected}}
+    else
+      false -> {:ok, nil}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc "只提供当前可读社区中已建域的站内选项。"
   def choice(community, %User{id: id} = actor) do
     with true <- Subs.Config.enabled?(),
