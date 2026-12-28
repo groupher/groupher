@@ -51,8 +51,7 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
              option in [:post_comment, :post_solution] and is_integer(scope) and scope > 0 and
              is_integer(id) and id >= 0 and is_integer(revision) and revision >= 0 and
              is_integer(user_id) and user_id > 0 and is_binary(target) do
-    if Subs.Config.enabled?() and
-         Application.get_env(:groupher_server, :post_publication_joint, false) do
+    if Subs.Config.enabled?() and Subs.Config.publication_enabled?() do
       update(post, params, actor, command_id)
     else
       {:error, :subs_disabled}

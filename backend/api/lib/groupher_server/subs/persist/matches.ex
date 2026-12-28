@@ -87,12 +87,12 @@ defmodule GroupherServer.Subs.Persist.Matches do
     if current_domain?(fact, domain) do
       with {:ok, candidates} <- Subs.Query.post_candidates(fact, after_id, @page_size + 1),
            {page, remaining} = Enum.split(candidates, @page_size),
-           {:ok, count} <- claim_candidates(registry, fact, source_id, page) do
+           {:ok, matches} <- claim_candidates(registry, fact, source_id, page) do
         next = if remaining != [], do: List.last(page).condition_id
-        {:ok, %{count: count, next: next}}
+        {:ok, %{count: length(matches), next: next, matches: matches}}
       end
     else
-      {:ok, %{count: 0, next: nil}}
+      {:ok, %{count: 0, next: nil, matches: []}}
     end
   end
 
@@ -114,11 +114,11 @@ defmodule GroupherServer.Subs.Persist.Matches do
         post_enabled_from_boundary: fact.post_enabled_from_boundary
       })
 
-    Enum.reduce_while(candidates, {:ok, 0}, fn candidate, {:ok, count} ->
+    Enum.reduce_while(candidates, {:ok, []}, fn candidate, {:ok, matches} ->
       attrs = original |> Map.merge(candidate) |> Map.put(:match_ref, Ecto.UUID.generate())
 
       case insert(registry, attrs) do
-        {:ok, _} -> {:cont, {:ok, count + 1}}
+        {:ok, match} -> {:cont, {:ok, [match | matches]}}
         {:error, _} = error -> {:halt, error}
       end
     end)

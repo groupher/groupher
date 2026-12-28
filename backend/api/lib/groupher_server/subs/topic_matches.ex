@@ -15,6 +15,75 @@ defmodule GroupherServer.Subs.TopicMatches do
 
   @doc "仅从隔离首发事实读取候选，调用者须持有事务并处理待查结果。"
   def claim_page(registry, source_id, cursor) when is_integer(cursor) and cursor >= 0 do
+    with {:ok, root, fact} <- claim_source(source_id),
+         {:ok, candidates} <- Subs.Query.topic_candidates(fact, cursor),
+         {:ok, page} <- TopicRules.page(candidates, cursor, 9_223_372_036_854_775_807),
+         {:ok, results} <- match_original_selection(fact, page.items),
+         {:ok, claims} <- save(registry, root, fact, page.items, results) do
+      {:ok, %{claims: claims, next: page.next}}
+    else
+      false -> {:error, :topic_source_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "独立续查待证条件，只允许原 P1 范围内的同一条件。"
+  def claim_one(registry, source_id, condition_id)
+      when is_integer(condition_id) and condition_id > 0 do
+    with {:ok, root, fact} <- claim_source(source_id),
+         {:ok, rows} <- Subs.Query.topic_candidates(fact, condition_id - 1),
+         candidates = Enum.take_while(rows, &(&1.condition_id == condition_id)),
+         {:ok, results} <- match_original_selection(fact, candidates),
+         {:ok, claims} <- save(registry, root, fact, candidates, results) do
+      case Map.get(claims, condition_id) do
+        :pending -> {:error, :topic_source_unverified}
+        _ -> {:ok, :completed}
+      end
+    end
+  end
+
+  @doc "从已核验的恢复来源复用原选版、原条件和原话题匹配。"
+  def recovery_claim(registry, root, fact, domain, cursor, mode) do
+    if original_domain?(fact, domain) do
+      with {:ok, candidates} <- recovery_candidates(fact, cursor, mode),
+           {:ok, results} <- match_original_selection(fact, candidates.items),
+           {:ok, claims} <- save(registry, root, fact, candidates.items, results) do
+        {:ok, %{claims: claims, next: candidates.next}}
+      end
+    else
+      {:ok, %{claims: %{}, next: nil}}
+    end
+  end
+
+  defp recovery_candidates(fact, cursor, :page) do
+    with {:ok, rows} <- Subs.Query.topic_candidates(fact, cursor) do
+      TopicRules.page(rows, cursor, 9_223_372_036_854_775_807)
+    end
+  end
+
+  defp recovery_candidates(fact, condition_id, :condition) do
+    with {:ok, rows} <- Subs.Query.topic_candidates(fact, condition_id - 1) do
+      items = Enum.take_while(rows, &(&1.condition_id == condition_id))
+      {:ok, %{items: items, next: nil}}
+    end
+  end
+
+  @doc "复核恢复单项的原 Match 和仍有效的当前话题条件。"
+  def recovery_eligibility(match, fact, domain) do
+    if original?(match, fact) do
+      recheck_source(match, %{fact: fact, status: :public, domain: {:ok, %{fact.community_ref => domain}}})
+    else
+      {:error, :topic_source_unverified}
+    end
+  end
+
+  defp original_domain?(fact, domain) do
+    domain.post_generation == fact.post_generation and
+      domain.post_enabled_from_boundary == fact.post_enabled_from_boundary and
+      is_integer(fact.rule_boundary) and fact.rule_boundary <= domain.boundary
+  end
+
+  defp claim_source(source_id) do
     with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
          {:ok, root} <-
            EventHub.source_event(
@@ -24,15 +93,8 @@ defmodule GroupherServer.Subs.TopicMatches do
              1
            ),
          {:ok, fact, domain} <- PostPublicationScan.locked_source(root),
-         true <-
-           domain.post_generation == fact.post_generation and
-             domain.post_enabled_from_boundary == fact.post_enabled_from_boundary and
-             is_integer(fact.rule_boundary) and fact.rule_boundary <= domain.boundary,
-         {:ok, candidates} <- Subs.Query.topic_candidates(fact, cursor),
-         {:ok, page} <- TopicRules.page(candidates, cursor, 9_223_372_036_854_775_807),
-         {:ok, results} <- match(fact, page.items),
-         {:ok, claims} <- save(registry, root, fact, page.items, results) do
-      {:ok, %{claims: claims, next: page.next}}
+         true <- original_domain?(fact, domain) do
+      {:ok, root, fact}
     else
       false -> {:error, :topic_source_unverified}
       {:error, _} = error -> error
@@ -52,13 +114,29 @@ defmodule GroupherServer.Subs.TopicMatches do
     end
   end
 
+  @doc "核验逐项重查仍属于原本人条件与变更前边界。"
+  def recheck_target?(scope, match_ref) do
+    scope
+    |> scoped_matches()
+    |> where([m], m.match_ref == ^match_ref)
+    |> Repo.exists?()
+  end
+
+  defp scoped_matches(scope) do
+    from(m in Match,
+      where: m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
+      where: m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
+      where: m.community_ref == ^scope.community_ref and m.rule_boundary < ^scope.boundary
+    )
+  end
+
   defp load_recheck_page(scope, cursor) do
     limit = TopicRules.batch_limit()
     first_ref = cursor || "00000000-0000-0000-0000-000000000000"
 
     rows =
       Repo.all(
-        from(m in Match,
+        from(m in scoped_matches(scope),
           left_join: e in EventHub.Model.Event,
           on:
             e.type == "subs_post_topic_matched" and e.payload_version == 1 and
@@ -106,7 +184,13 @@ defmodule GroupherServer.Subs.TopicMatches do
          {:ok, %{fact: fact} = evidence} <- PostPublicationScan.locked_evidence(root),
          true <- original?(saved, fact),
          {:ok, status} <- recheck_source(saved, evidence) do
-      {:ok, %{fact: fact, match: saved, eligibility: status}}
+      {:ok,
+       %{
+         fact: fact,
+         match: saved,
+         eligibility: status,
+         original_visibility?: evidence.original_visibility?
+       }}
     else
       _ -> {:error, :topic_source_unverified}
     end
@@ -224,6 +308,14 @@ defmodule GroupherServer.Subs.TopicMatches do
 
       _ ->
         {:ok, :pending}
+    end
+  end
+
+  defp match_original_selection(fact, rows) do
+    if uninterrupted_selection?(fact.occurrence_ref) do
+      match(fact, rows)
+    else
+      {:ok, %{}}
     end
   end
 

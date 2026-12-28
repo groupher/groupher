@@ -1,12 +1,12 @@
 defmodule GroupherServer.Subs.MatchEvents do
   @moduledoc """
-  仅用于显式隔离装配的站内 Match 交接与投影前复核。
+  受控装配的站内 Match 交接与投影前复核。
 
       Match -> EventHub -> 原公开来源和本人站内资格复核
 
-  联合核验同一原发生上的完整直接提及与订阅依据。仅用于隔离装配。
+  联合核验同一原发生上的完整直接提及与订阅依据。
   """
-  use GroupherServer.EventHub, key: :isolated_subs_inbox, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :isolated_subs_inbox, isolated: true
 
   event(:subs_match_created,
     required: [:match_ref, :recipient_id, :scope_ref, :occurrence_ref, :target_ref],
@@ -24,12 +24,11 @@ defmodule GroupherServer.Subs.MatchEvents do
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias Subs.Persist.Matches
 
-  @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @doc false
   @impl true
   def handle(event, _) do
-    if @test_build and Application.get_env(:groupher_server, :post_publication_joint, false) and
+    if Subs.Config.publication_enabled?() and
          Repo.in_transaction?() do
       verify(event)
     else
@@ -46,7 +45,8 @@ defmodule GroupherServer.Subs.MatchEvents do
              :post_first_visible,
              1
            ),
-         true <- root.payload == Map.take(match, Map.keys(root.payload)),
+         source = Map.delete(root.payload, :recovery_deadline),
+         true <- source == Map.take(match, Map.keys(source)),
          {:ok, fact, domain} <- PostPublicationScan.locked_source(root),
          {:ok, :eligible} <- Matches.verify_delivery(match, fact, domain),
          {:ok, _} <- project(fact, match.recipient_id, [{match, :eligible}]) do
@@ -64,6 +64,9 @@ defmodule GroupherServer.Subs.MatchEvents do
       {:error, reason} when reason in [:match_conflict, :post_scan_conflict] ->
         {:error, {:failed, reason}}
 
+      {:error, :post_recovery_deadline_unverified = reason} ->
+        {:error, {:retry, reason}}
+
       {:error, :direct_evidence_pending} ->
         {:error, {:retry, :subs_match_direct_evidence_pending}}
 
@@ -75,13 +78,22 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
+  @doc "在原恢复扫描页内复核并投影仍有效的首发订阅。"
+  def recover_in_transaction(match, fact, domain) do
+    case Matches.verify_delivery(match, fact, domain) do
+      {:ok, :eligible} -> project(fact, match.recipient_id, [{match, :eligible}])
+      {:ok, :terminated} -> {:ok, :terminated}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc "隔离联验由原提及触发，沿用相同的来源锁与完整依据，不分配第二个发生。"
   def project_direct_in_transaction(root, payload, type) do
     recipient = payload.recipient_id
     source_id = root.id
 
     with true <-
-           @test_build and Application.get_env(:groupher_server, :post_publication_joint, false),
+           Subs.Config.publication_enabled?(),
          true <- Repo.in_transaction?(),
          {:ok, %{fact: fact} = source} <- PostPublicationScan.locked_evidence(root),
          true <-
@@ -100,7 +112,8 @@ defmodule GroupherServer.Subs.MatchEvents do
           Messaging.withdraw_isolated_post_in_transaction(fact, recipient)
 
         %{status: :public, domain: {:ok, domains}} ->
-          with {:ok, domain} <- Map.fetch(domains, fact.community_ref) do
+          with {:ok, :continuous} <- PostPublicationScan.first_delivery_boundary(source),
+               {:ok, domain} <- Map.fetch(domains, fact.community_ref) do
             project_direct(source_id, recipient, fact, domain, groups, receipts)
           end
 

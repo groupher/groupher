@@ -195,7 +195,9 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
               public.target_ref == fact.target_ref and public.community_id == fact.community_id and
               public.community_ref == fact.community_ref,
           where: fact.occurrence_ref in ^ids,
-          select: {fact, instance, public.current_selection_ref, public.enable}
+          select:
+            {fact, instance, public.current_selection_ref, public.enable,
+             public.article_lifecycle_version, public.community_lifecycle_version}
         )
         |> Repo.all()
 
@@ -203,7 +205,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     end
   end
 
-  defp verification({fact, instance, selection, enable}) do
+  defp verification({fact, instance, selection, enable, article_version, community_version}) do
     status =
       cond do
         not same_scope?(fact, instance) ->
@@ -223,7 +225,16 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
       end
 
     {fact.occurrence_ref,
-     %{fact: fact, status: status, current_selection_ref: if(status == :public, do: selection)}}
+     %{
+       fact: fact,
+       status: status,
+       current_selection_ref: if(status == :public, do: selection),
+       community_lifecycle_version: community_version,
+       original_visibility?:
+         is_integer(article_version) and is_integer(community_version) and
+           article_version == fact.article_lifecycle_version and
+           community_version == fact.community_lifecycle_version
+     }}
   end
 
   defp same_scope?(fact, instance) do

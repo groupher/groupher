@@ -212,7 +212,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
          {:ok, :verified} <-
            BindingInstances.verify_community_bindings_in_transaction(community.id, [canonical.id]),
          {:ok, _} <- CoAuthorEffects.article_visibility_changed(canonical, [community.id]),
-         {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, item.restore_state),
+         {:ok, restored} <- Lifecycle.transition(lifecycle, item.restore_state),
          {:ok, _deleted} <- Repo.delete(item),
          {:ok, _ticket_effect} <-
            reconcile_linked_tickets(
@@ -221,6 +221,13 @@ defmodule GroupherServer.CMS.Articles.Trash do
              actor,
              Keyword.fetch!(opts, :operation_ref),
              :post_restore
+           ),
+         {:ok, _} <-
+           CMS.Articles.PostRecovery.register(
+             canonical,
+             community.id,
+             restored,
+             Keyword.fetch!(opts, :operation_ref)
            ),
          {:ok, _} <- update_tag_stats(canonical, 1),
          {:ok, _} <- update_community_count(canonical, community),

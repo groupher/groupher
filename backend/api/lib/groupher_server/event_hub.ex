@@ -6,7 +6,7 @@ defmodule GroupherServer.EventHub do
   """
 
   alias GroupherServer.EventHub
-  alias EventHub.{Model, Persist, Registry}
+  alias EventHub.{Model, Registry}
 
   defmacro __using__(options) do
     quote do
@@ -95,15 +95,10 @@ defmodule GroupherServer.EventHub do
 
       EventHub.verify_source(registry, persisted_event)
   """
-  def verify_source(registry, %Model.Event{} = record) do
-    with {:ok, contract} <- Registry.event(registry, record.type, record.payload_version),
-         {:ok, routes} <- Registry.routes(registry, contract),
-         true <- routes == record.expected_routes do
-      Persist.runtime_event(contract, record)
-    else
-      _ -> {:error, :invalid_source}
-    end
-  end
+  defdelegate verify_source(registry, record), to: Registry
+
+  @doc "读取停流后保留的 Post 首发证据。"
+  defdelegate verify_post_subscription_source(record), to: Registry
 
   @doc "供受信消费端读取并校验指定类型与版本的原事件。"
   defdelegate source_event(registry, id, type, version), to: GroupherServer.EventHub.Persist

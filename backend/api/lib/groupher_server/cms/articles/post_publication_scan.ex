@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Articles.PostPublicationScan do
   @moduledoc """
-  隔离监听器逐页复核原公开 Post。WorkItem 完成与本页事实一起提交。
+  站内监听器逐页复核原公开 Post。WorkItem 完成与本页事实一起提交。
 
       原事件 -> 社区、域和文章锁 -> P1 与公开 Gate -> Match + 下一页
   """
@@ -10,12 +10,11 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
   alias CMS.Model.Community
   alias EventHub.{Event, Meta}
 
-  @test_build Application.compile_env(:groupher_server, :env) == :test
   @identity [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
 
-  @doc "仅由显式隔离装配的 EventHub Runner 在已领取事务内调用。"
+  @doc "仅由受控装配或联合夹具的 EventHub Runner 在已领取事务内调用。"
   def run(%Event{} = event) do
-    if @test_build and Application.get_env(:groupher_server, :post_publication_joint, false) and
+    if Subs.publication_enabled?() and
          Repo.in_transaction?() do
       scan(PostPublicationJoint.registry!(), event)
     else
@@ -35,6 +34,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
 
       {:error, reason} when reason in [:post_scan_conflict, :match_conflict, :event_conflict] ->
         {:error, {:failed, reason}}
+
+      {:error, :post_recovery_deadline_unverified = reason} ->
+        {:error, {:retry, reason}}
 
       {:error, _} ->
         {:error, {:retry, :post_scan_source_unavailable}}
@@ -59,8 +61,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
 
   @doc "在来源事务内锁定原范围及规则域，复核首发身份与公开状态。"
   def locked_source(event) do
-    with {:ok, %{fact: fact, status: status, domain: domain_result}} <- locked_evidence(event),
-         {:ok, :public} <- public_status(status),
+    with {:ok, %{fact: fact, domain: domain_result} = evidence} <- locked_evidence(event),
+         {:ok, :public} <- public_status(evidence.status),
+         {:ok, :continuous} <- first_delivery_boundary(evidence),
          ref = fact.community_ref,
          {:ok, %{^ref => domain}} <- domain_result do
       {:ok, fact, domain}
@@ -80,14 +83,26 @@ defmodule GroupherServer.CMS.Articles.PostPublicationScan do
          {:ok, :pass} <- MutationLock.lock_article_rows(ids),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
          {:ok, proofs} <- PostPublications.verify([payload.occurrence_ref]),
-         %{fact: fact, status: status} <- proofs[payload.occurrence_ref],
-         true <- payload == Map.take(fact, @identity),
+         %{fact: fact} = proof <- proofs[payload.occurrence_ref],
+         true <- Map.take(payload, @identity) == Map.take(fact, @identity),
          true <- meta == original_meta(fact) do
-      {:ok, %{fact: fact, status: status, domain: domain_result}}
+      {:ok, Map.put(proof, :domain, domain_result)}
     else
       false -> {:error, :post_scan_conflict}
       nil -> {:error, :post_scan_source_unavailable}
       {:error, _} = error -> error
+    end
+  end
+
+  @doc "核对原公开代次，受控装配遇到中断时保留待核验。"
+  def first_delivery_boundary(%{original_visibility?: true}), do: {:ok, :continuous}
+
+  # 恢复公开尚无来源授权的原截止，不能用新公开状态补首次交付。
+  def first_delivery_boundary(_) do
+    if Subs.publication_live?() do
+      {:error, :post_recovery_deadline_unverified}
+    else
+      {:ok, :continuous}
     end
   end
 

@@ -32,17 +32,16 @@ defmodule GroupherServer.Messaging.NotificationStore do
     end
   end
 
-  @doc "只在已核验的隔离来源事务内撤销单条订阅依据。"
+  @doc "只在已核验的 Post 来源事务内撤销单条订阅依据。"
   def withdraw_isolated_post_subscription_in_transaction(fact, match_ref) do
-    if @test_build and Repo.in_transaction?() and
-         Application.get_env(:groupher_server, :post_publication_joint, false) do
+    if Subs.publication_enabled?() and Repo.in_transaction?() do
       withdraw_subscription(fact, match_ref)
     else
       {:error, :isolated_post_subscription_disabled}
     end
   end
 
-  @doc "解答变化仅在资源联合测试、原授权事务和单个订阅实例下可用。"
+  @doc "解答变化仅在受控装配或资源联验、原授权事务和单个订阅实例下可用。"
   def record_solution_notice_in_transaction(
         %{
           scope: {:binding, _},
@@ -52,7 +51,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
           match_ref: match_ref
         } = event
       ) do
-    if @test_build and Subs.resource_enabled?() and Repo.in_transaction?() and
+    if Subs.resource_enabled?() and Repo.in_transaction?() and
          solution_ref?(ref) and uuid?(target) and uuid?(match_ref) do
       original = %{event | source: {:resource_change, ref, %{}}}
 
