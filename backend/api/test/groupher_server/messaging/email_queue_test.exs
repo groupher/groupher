@@ -64,6 +64,34 @@ defmodule GroupherServer.Test.Messaging.EmailQueueTest do
              Repo.transact_result(fn -> EmailQueue.channel_in_transaction(ctx.id, other) end)
   end
 
+  test "批量读取精确匹配原收件人和来源，拒绝缺证和过时代次", ctx do
+    {:ok, other} = db_insert(:user, %{email: "other-email@example.invalid"})
+    key = {:mention, Ecto.UUID.generate(), 12}
+    missing = {:mention, Ecto.UUID.generate(), 12}
+    assert {:ok, _} = DeliveryRoute.register(ctx.id, 0, ctx.email, true, Ecto.UUID.generate())
+    assert {:ok, _} = DeliveryRoute.register(other.id, 0, other.email, true, Ecto.UUID.generate())
+
+    assert {:ok, :recorded} =
+             Repo.transact_result(fn -> EmailQueue.freeze_in_transaction(ctx.id, key) end)
+
+    pairs = [{other.id, key}, {ctx.id, key}, {ctx.id, missing}, {ctx.id, key}]
+    read = fn -> Repo.transact_result(fn -> EmailQueue.channels_in_transaction(pairs) end) end
+
+    assert {:ok, %{{ctx.id, key} => {1, 1}, {other.id, key} => nil, {ctx.id, missing} => nil}} ==
+             read.()
+
+    assert {:ok, _} = DeliveryRoute.set_enabled(ctx.id, false, 1)
+    assert {:ok, _} = DeliveryRoute.set_enabled(ctx.id, true, 2)
+
+    assert {:ok, %{{ctx.id, key} => nil, {other.id, key} => nil, {ctx.id, missing} => nil}} ==
+             read.()
+
+    assert {:ok, %{}} = Repo.transact_result(fn -> EmailQueue.channels_in_transaction([]) end)
+
+    assert {:error, :invalid_sources} =
+             EmailQueue.channels_in_transaction(List.duplicate(hd(pairs), 501))
+  end
+
   test "无展示行的多理由投递只受理一次，断连按原键对账", ctx do
     assert {:ok, _} = DeliveryRoute.register(ctx.id, 0, ctx.email, true, Ecto.UUID.generate())
     now = DateTime.utc_now(:second)

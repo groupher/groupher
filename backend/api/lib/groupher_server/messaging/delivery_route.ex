@@ -272,6 +272,47 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
     end
   end
 
+  @doc "批量锁定原账号及地址证明，统一按收件人顺序复核。"
+  def generations_in_transaction(recipients)
+      when is_list(recipients) and length(recipients) <= 500 do
+    if Repo.in_transaction?() do
+      emails =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^recipients,
+            order_by: u.id,
+            lock: "FOR NO KEY UPDATE",
+            select: {u.id, u.email}
+          )
+        )
+        |> Map.new()
+
+      rows =
+        Repo.all(
+          from(p in "email_route_proofs",
+            prefix: "messaging",
+            where: p.recipient_id in ^recipients,
+            order_by: p.recipient_id,
+            lock: "FOR UPDATE",
+            select:
+              {p.recipient_id, p.address_fingerprint, p.verified_at, p.enabled,
+               p.channel_generation}
+          )
+        )
+
+      generations =
+        for {recipient, fingerprint, %DateTime{}, true, generation} <- rows,
+            is_binary(emails[recipient]) and emails[recipient] != "" and
+              digest(emails[recipient]) == fingerprint,
+            into: %{},
+            do: {recipient, generation}
+
+      {:ok, generations}
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   defp lock(recipient) do
     email =
       Repo.one(
