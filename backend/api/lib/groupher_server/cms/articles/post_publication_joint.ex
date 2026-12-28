@@ -13,8 +13,6 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   alias CMS.SearchArtiments.RevisionHistory
   alias EventHub.Meta
 
-  @payload [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
-
   @doc "在 Gate 取得文章锁前冻结全部已知社区的规则边界。"
   def prepare(:post, article_ids, community_id) do
     entries = if is_nil(community_id), do: [], else: [community_id]
@@ -117,7 +115,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
          %{occurrence_ref: ref} <- event.payload,
          {:ok, info} <- PostPublications.verify([ref]),
          %{^ref => %{status: :public, fact: fact}} <- info,
-         true <- Map.take(event.payload, @payload) == Map.take(fact, @payload),
+         true <-
+           Map.delete(event.payload, :recovery_deadline) == PostPublications.source_fields(fact),
          true <- event.meta == meta(fact) do
       {:ok, %{fact: fact, source_event_id: event.id}}
     else
@@ -192,7 +191,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
             i.id == f.scope_ref and i.article_id == f.target_ref and
               i.community_ref == f.community_ref and
               i.physical_binding_id == f.physical_binding_id,
-          where: f.target_ref == ^selection.article_id and is_nil(i.closed_at),
+          where:
+            f.target_ref == ^selection.article_id and is_nil(i.closed_at) and
+              not is_nil(f.post_generation),
           order_by: f.scope_ref
         )
       )
@@ -209,13 +210,17 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
          {:ok, revisions} <- RevisionHistory.current_in_transaction(keys) do
       Enum.zip(facts, revisions)
       |> Enum.reduce_while({:ok, :registered}, fn {fact, revision}, result ->
-        case source.selection_changed_in_transaction(
-               fact,
-               selection,
-               selection.operation_ref,
-               revision
-             ) do
-          {:ok, _} -> {:cont, result}
+        with {:ok, boundary} <- selection_boundary(fact, selection),
+             revision = Map.put(revision, :private_boundary, boundary),
+             {:ok, _} <-
+               source.selection_changed_in_transaction(
+                 fact,
+                 selection,
+                 selection.operation_ref,
+                 revision
+               ) do
+          {:cont, result}
+        else
           {:error, _} = error -> {:halt, error}
         end
       end)
@@ -223,6 +228,16 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
       false -> {:error, :topic_source_unverified}
       {:error, _} = error -> error
     end
+  end
+
+  defp selection_boundary(%{selection_operation_ref: operation} = fact, %{
+         operation_ref: operation
+       }) do
+    {:ok, fact.private_boundary}
+  end
+
+  defp selection_boundary(fact, _) do
+    CMS.Communities.PrivateMembers.boundary_in_transaction(fact.community_id)
   end
 
   defp attach_source(fact) do
@@ -263,12 +278,15 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     deadline = DateTime.to_unix(fact.occurred_at) + seconds
 
     case DateTime.from_unix(deadline) do
-      {:ok, _} -> {:ok, Map.put(Map.take(fact, @payload), :recovery_deadline, deadline)}
-      {:error, _} -> {:error, :invalid_post_recovery_deadline}
+      {:ok, _} ->
+        {:ok, Map.put(PostPublications.source_fields(fact), :recovery_deadline, deadline)}
+
+      {:error, _} ->
+        {:error, :invalid_post_recovery_deadline}
     end
   end
 
-  defp publication_payload(fact, _), do: {:ok, Map.take(fact, @payload)}
+  defp publication_payload(fact, _), do: {:ok, PostPublications.source_fields(fact)}
 
   defp meta(fact) do
     %Meta{
