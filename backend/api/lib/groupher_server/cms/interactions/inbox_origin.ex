@@ -105,8 +105,9 @@ defmodule GroupherServer.CMS.Interactions.InboxOrigin do
     Messaging.invalidate_inbox_access_in_transaction([recipient], DateTime.utc_now())
   end
 
-  defp invalidate_recipient(_origin, _recipient),
-    do: {:error, :interaction_inbox_recipient_unavailable}
+  defp invalidate_recipient(_origin, _recipient) do
+    {:error, :interaction_inbox_recipient_unavailable}
+  end
 
   @doc "原范围关闭时只失效对应互动的原作者。"
   def closed(instances) do
