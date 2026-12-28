@@ -21,6 +21,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.PostRecovery,
     as: :recover_source
 
+  @doc "核验话题恢复的原首发、恢复版本与截止，选版链由话题模块复核。"
+  defdelegate recover_post_topic_source(registry, event),
+    to: __MODULE__.Articles.PostRecovery,
+    as: :recover_topic_source
+
   @doc "核验原 Post 首发的恢复截止。"
   defdelegate verify_post_subscription_recovery_deadline(root),
     to: __MODULE__.Articles.PostRecovery,
