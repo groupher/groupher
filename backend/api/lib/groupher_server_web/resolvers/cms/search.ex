@@ -31,15 +31,15 @@ defmodule GroupherServerWeb.Resolvers.CMS.Search do
 
   @doc "查询指定社区中已接管的公开文章索引。"
   def search_owned_articles(_root, args, %{context: context}) do
-    search_owned(:article, args, context)
+    search_owned(:article, "Article", args, context)
   end
 
   @doc "查询指定社区中已接管的评论索引，保留当前读取者权限。"
   def search_owned_comments(_root, args, %{context: context}) do
-    search_owned(:comment, args, context)
+    search_owned(:comment, "Comment", args, context)
   end
 
-  defp search_owned(type, args, context) do
+  defp search_owned(type, label, args, context) do
     %{text: text, community_ref: community, thread: thread} = args
     viewer = Map.get(context, :cur_user)
     actor = if viewer, do: viewer.id
@@ -69,7 +69,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Search do
     }
 
     paging = Map.get(args, :pagi) || %{cursor: %{first: 20}}
-    label = type |> Atom.to_string() |> String.capitalize()
 
     case Search.run_owned_artiments(query, ctx, paging) do
       {:error, :source_unavailable} ->
