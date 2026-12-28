@@ -45,11 +45,9 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
     if (new URL(window.location.href).searchParams.has('oauthLink')) setShowConnections(true)
   }, [])
   const { accountScope } = useAccount()
-  const candidateScope =
-    import.meta.env.DEV && import.meta.env.MODE === 'test' ? accountScope : null
   const [inboxScope, setInboxScope] = useState<string | null>(null)
-  useEffect(() => setInboxScope(null), [candidateScope])
-  const mailbox = useQuery({ ...inboxSummary(candidateScope ?? ''), enabled: !!candidateScope })
+  useEffect(() => setInboxScope(null), [accountScope])
+  const mailbox = useQuery({ ...inboxSummary(accountScope ?? ''), enabled: !!accountScope })
   const [showReports, setShowReports] = useState(false)
 
   const { avatar, nickname, login } = user
@@ -58,8 +56,8 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
     <>
       <AccountConnections show={showConnections} onClose={() => setShowConnections(false)} />
       <AccountSessionDrawer show={showSessions} onClose={() => setShowSessions(false)} />
-      {candidateScope && inboxScope === candidateScope && (
-        <Inbox key={candidateScope} scope={candidateScope} onClose={() => setInboxScope(null)} />
+      {accountScope && inboxScope === accountScope && (
+        <Inbox key={accountScope} scope={accountScope} onClose={() => setInboxScope(null)} />
       )}
       <MyReports show={showReports} onClose={() => setShowReports(false)} />
       <Tooltip
@@ -92,16 +90,19 @@ const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) 
                 </div>
               </>
             )}
-            {candidateScope && (
+            {accountScope && (
               <button
                 type='button'
                 className={s.menuBar}
-                onClick={() => setInboxScope(candidateScope)}
+                onClick={() => setInboxScope(accountScope)}
               >
                 {t('inbox.title')}
-                {mailbox.isSuccess && !mailbox.isFetching && !!mailbox.data.unreadTotalCount && (
-                  <span aria-live='polite'>{mailbox.data.unreadTotalCount}</span>
-                )}
+                {mailbox.isSuccess &&
+                  !mailbox.isPaused &&
+                  !mailbox.isFetching &&
+                  !!mailbox.data.unreadTotalCount && (
+                    <span aria-live='polite'>{mailbox.data.unreadTotalCount}</span>
+                  )}
               </button>
             )}
             <button type='button' className={s.menuBar} onClick={() => setShowConnections(true)}>

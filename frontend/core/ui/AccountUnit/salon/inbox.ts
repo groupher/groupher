@@ -4,7 +4,7 @@ export default function useSalon() {
   const { cn, fg, bg, br } = useTwBelt()
 
   return {
-    panel: 'column gap-4 px-6 py-8',
+    panel: 'column max-h-[75dvh] gap-4 overflow-y-auto px-6 py-8',
     title: cn('text-xl bold-sm', fg('title')),
     actions: 'row flex-wrap gap-2',
     button: cn(
