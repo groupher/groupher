@@ -200,6 +200,51 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
   end
 
   @tag :tmp_dir
+  test "持久写故障后，即使磁盘句柄恢复，在途调用仍拒绝登记", ctx do
+    path = Path.join(ctx.tmp_dir, "write-fault.dets")
+    table = {Provider, path}
+    assert {:ok, writer} = Provider.start_link(:new, path)
+    attempt = package(ctx, 1)
+
+    read = fn ->
+      unless Process.get(:delivery_write_fault) do
+        Process.put(:delivery_write_fault, true)
+        assert :ok = Agent.get(writer, fn _ -> :dets.close(table) end)
+        assert {:error, :ledger_unavailable} = Provider.isolate(writer, [])
+        assert {:ok, ^table} =
+                 Agent.get(writer, fn _ ->
+                   :dets.open_file(table, file: String.to_charlist(path), repair: false)
+                 end)
+      end
+
+      evidence(ctx, attempt)
+    end
+
+    assert {:error, :ledger_unavailable} =
+             run(fn -> Provider.submit(writer, attempt.identity, read, :accept) end)
+
+    assert %{calls: 0, accepted: 0, failed: true} = Agent.get(writer, & &1)
+
+    assert {:ok, %{state: :unknown, started: true}} =
+             run(fn -> Store.proof(attempt.identity) end)
+
+    assert {:error, :ledger_unavailable} = Provider.close(writer)
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+  end
+
+  @tag :tmp_dir
+  test "账本句柄丢失后直接关闭返回错误，停止 Agent 并保留锁", ctx do
+    path = Path.join(ctx.tmp_dir, "close-fault.dets")
+    assert {:ok, writer} = Provider.start_link(:new, path)
+    assert :ok = Agent.get(writer, fn _ -> :dets.close({Provider, path}) end)
+
+    assert {:error, :ledger_unavailable} = Provider.close(writer)
+    refute Process.alive?(writer)
+    assert File.dir?(path <> ".lock")
+    assert {:error, :ledger_busy} = Provider.start_link(:restore, path)
+  end
+
+  @tag :tmp_dir
   test "关闭等待已进入的调用，拒绝新操作，重开仍保留原受理", ctx do
     path = Path.join(ctx.tmp_dir, "drain.dets")
     on_exit(fn -> File.rm(path) end)
@@ -268,7 +313,8 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
   test "独立账本保留受理，确认丢失后跨 25 小时只允许对账", ctx do
     {:ok, provider} = Provider.start_link()
-    attempt = package(ctx, 2)
+    attempt = package(ctx, 50)
+    [first | _] = attempt.items
 
     task =
       Task.async(fn ->
@@ -286,6 +332,16 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
     assert {:ok, %{state: :unknown, started: true}} =
              run(fn -> Store.observe({attempt.identity, :not_found}) end)
+
+    assert {1, nil} =
+             run(fn ->
+               notice = fact_id(first)
+
+               Repo.update_all(
+                 from(n in "notice_facts", prefix: "messaging", where: n.id == ^notice),
+                 set: [withdrawn_at: DateTime.utc_now(:second), revision: 2]
+               )
+             end)
 
     later = %{evidence(ctx, attempt) | first_call_valid: false}
 
