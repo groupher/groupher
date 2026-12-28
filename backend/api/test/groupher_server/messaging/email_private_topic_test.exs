@@ -191,6 +191,51 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
              EventHub.Runner.run(f.registry, :controlled_topic_scan, [claim])
   end
 
+  test "私有正文无提及，话题本人原授权只受理一次", f do
+    %{match: match} = private_edit(f, :topic_email)
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               Subs.email_delivery_in_transaction(match.match_ref, f.actor.id)
+             end)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+    assert {:ok, %{state: :confirmed}} = EmailWorker.run_once(f.actor.id, :accept)
+    assert_receive {:email_delivery, "private-topic@example.invalid", message}
+    refute String.contains?(message.body, "Docker")
+    assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
+    refute_received {:email_delivery, _, _}
+  end
+
+  test "私有话题邮件关闭重开不追认旧 Match", f do
+    %{match: match, topic: topic} = private_edit(f, :topic_email)
+    disabled = channel(f, topic, :disable_email)
+    refute disabled.email_enabled
+    assert channel(f, disabled, :enable_email).email_enabled
+
+    assert {:error, :email_not_authorized} =
+             Repo.transact_result(fn ->
+               Subs.email_delivery_in_transaction(match.match_ref, f.actor.id)
+             end)
+
+    assert {:ok, :skipped} = EmailWorker.run_once(f.actor.id, :accept)
+    assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
+    refute_received {:email_delivery, _, _}
+  end
+
+  defp channel(f, topic, action) do
+    assert {:ok, %{current: [current]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), %{
+               action: action,
+               subscription_id: topic.subscription_id,
+               condition_id: topic.condition_id,
+               revision: topic.revision,
+               query: nil
+             })
+
+    current
+  end
+
   defp private_edit(f, with_topic) do
     initial = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
 
@@ -203,6 +248,7 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
              CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), grant)
 
     topic = if with_topic, do: subscribe(f)
+    topic = if with_topic == :topic_email, do: channel(f, topic, :enable_email), else: topic
 
     attrs =
       mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}, title: "Release"})
@@ -234,13 +280,33 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
         ])
       )
 
+    body = if with_topic == :topic_email, do: mock_body_bag(mock_rich_text("Docker")), else: body
     {public, edit} = edit_body(f, article, binding, original.selection_ref, body)
 
     assert %{state: :withdrawn} = index(binding)
     assert {:ok, %{claims: claims}} = claim(f.registry, edit.id)
 
-    if with_topic != :pending, do: deliver(f, edit, public, topic, claims, member)
-    %{grant: grant, member: member, article: article, match: topic && claims[topic.condition_id]}
+    if with_topic == :topic_email do
+      match = claims[topic.condition_id]
+
+      event =
+        Repo.get_by!(Event, type: "subs_post_topic_matched", suboperation_ref: match.match_ref)
+
+      assert {:ok, :notification} =
+               Repo.transact_result(fn ->
+                 Subs.TopicInbox.reconcile_in_transaction(f.registry, event.id)
+               end)
+    else
+      if with_topic != :pending, do: deliver(f, edit, public, topic, claims, member)
+    end
+
+    %{
+      grant: grant,
+      member: member,
+      article: article,
+      topic: topic,
+      match: topic && claims[topic.condition_id]
+    }
   end
 
   defp deliver(f, edit, public, topic, claims, member) do

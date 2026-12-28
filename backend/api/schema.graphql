@@ -1016,7 +1016,7 @@ type RootMutationType {
   "Leave the current user's Article co-author membership"
   leaveArticleCoAuthors(articleId: ID!, revision: Int!, commandId: ID!): ArticleCoAuthor!
 
-  "本人创建、暂停、恢复或取消单个话题条件。"
+  "本人创建、暂停、恢复、取消单个话题条件，或单独开关邮件提醒。"
   updatePostTopic(
     community: String!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, conditionId: ID!, revision: Int!, field: PostTopicField, keyword: String
   ): PostTopicUpdate
@@ -10881,6 +10881,7 @@ type PostTopic {
   conditionId: ID!
   revision: Int!
   paused: Boolean!
+  emailEnabled: Boolean!
   keyword: String
   field: PostTopicField
 }
