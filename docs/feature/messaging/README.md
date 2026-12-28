@@ -6,6 +6,8 @@
 
 ## 隔离邮件投递
 
+[受控调度](../../../backend/api/lib/groupher_server/messaging/email_scheduler.ex)默认关闭。仅测试构建可以显式启用 `email_delivery.scheduler`，传入 `enabled: true`、`interval_ms`（1000～60000）和 `batch_size`（1～100）。[隔离供应商](../../../backend/api/lib/groupher_server/messaging/email_adapter.ex)要求本机收件进程、账号、凭据和持久账本。调度器每轮核对配置，按游标对账、恢复缺证及领取到期项目，关闭或更换配置后停止。账本只保留不透明请求证据，地址和固定模板仅在隔离收件进程内使用。
+
 [MSG5.a 投递合同](roadmap/msg5-a-delivery-contract.md#隔离持久化)记录从规范 Notice 分配投递、领取、冻结到原键对账的测试入口。夹具只允许同步内存替身，现役消息消费与供应商接入仍待联验。
 
 [邮箱验证与偏好](../../../backend/api/lib/groupher_server/messaging/delivery_route.ex)绑定当前账号地址和修订。隔离收件进程接收一次性令牌，15 分钟内确认后仍须显式启用。换址、关闭或重新启用使旧授权失效。缺凭据或未配置本机隔离供应商时拒绝签发和投递。

@@ -252,6 +252,16 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
     {:ok, settings(email, Map.merge(row, changes))}
   end
 
+  @doc "仅在隔离提交事务内取得已验证地址，用后立即丢弃。"
+  def destination_in_transaction(recipient) do
+    if Repo.in_transaction?() do
+      {email, row} = lock(recipient)
+      if settings(email, row).enabled, do: {:ok, email}, else: {:error, :route_denied}
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   @doc "在同一事务中先锁账号，再锁地址证明。缺失、撤销、换址或关闭均拒绝。"
   def current_in_transaction(recipient) do
     if Repo.in_transaction?() do
