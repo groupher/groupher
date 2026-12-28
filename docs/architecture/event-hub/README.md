@@ -109,7 +109,7 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 恢复、保留与只读状态
 
-[浏览器恢复入口](../../../backend/api/lib/groupher_server_web/event_hub_recovery.ex)只接受独立浏览器 Cookie、POST、JSON、合法 Origin 和 CSRF 证明。请求仅含 work_type、work_id、failure_generation、operation_ref、reason_code。会话与账号绑定由服务端核验，审计身份由当前用户派生。拒绝混合身份、委托、测试身份和自填操作人。入口未挂载生产路由。
+[浏览器恢复入口](../../../backend/api/lib/groupher_server_web/event_hub_recovery.ex)只接受独立浏览器 Cookie、POST、JSON、合法 Origin 和 CSRF 证明。请求仅含 work_type、work_id、failure_generation、operation_ref、reason_code。会话与账号绑定由服务端核验，审计身份由当前用户派生。拒绝混合身份、委托、测试身份和自填操作人。正式入口为 `POST /internal/event-hub/retry`，默认拒绝。启用 follow 且显式设置 `EVENT_HUB_FOLLOW_RETRY_USER_IDS` 为逗号分隔的 root 用户 ID 后，可按当前关注来源、原待办和失败代次恢复。缺少领域授权时拒绝重投。
 
 [恢复事务](../../../backend/api/lib/groupher_server/event_hub/recovery.ex)按来源、逐项工作、浏览器会话、全局权限、领域事实顺序锁定。先核对活跃会话、root 和独立授权，再在锁内核对登录未满十分钟、当前 root、授权清单、领域归属及失败代次。已有凭据也须复核。审计、重置与唤醒在同一事务中提交。操作 UUID 和工作类型、工作 ID、失败代次分别唯一。外部未知结果、永久拒绝和未到期等待维持原状态。
 
