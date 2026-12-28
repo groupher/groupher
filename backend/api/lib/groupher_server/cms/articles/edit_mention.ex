@@ -747,11 +747,20 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   end
 
   @doc "同次编辑的完整提及集合须分别通过原事件、实例和当前权限校验。"
-  def topic_evidence(operation, scope, recipient) do
+  def topic_evidence(operation, scope, recipient),
+    do: mention_evidence(:post, :edit, operation, scope, recipient)
+
+  @doc "按原 Doc 快照及选择类型核验全部直接提及。"
+  def doc_evidence(snapshot, scope, recipient, type),
+    do: mention_evidence(:doc, type, snapshot, scope, recipient)
+
+  defp mention_evidence(thread, type, operation, scope, recipient) do
+    event_type = recorded_type(type)
+
     rows =
       Repo.all(
         from(r in Receipt,
-          where: r.occurrence_type == :edit and r.source_type == :post,
+          where: r.occurrence_type == ^type and r.source_type == ^thread,
           where: r.occurrence_ref == ^operation and r.scope_ref == ^scope,
           where: r.recipient_id == ^recipient
         )
@@ -762,10 +771,10 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
       with %EventHub.Model.Event{id: id} <-
              Repo.get_by(EventHub.Model.Event,
-               type: "article_edit_mention_recorded",
+               type: Atom.to_string(event_type),
                business_key: key
              ),
-           {:ok, origin} <- source_event(id, :article_edit_mention_recorded),
+           {:ok, origin} <- source_event(id, event_type),
            true <- valid_origin?(origin) and origin.payload.recipient_id == recipient,
            {:ok, state} <- evidence(origin),
            {:ok, proof} <- reason(state, origin.payload) do
@@ -795,6 +804,28 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     with {:ok, mentions} <- topic_evidence(data.occurrence_ref, data.scope_ref, data.recipient_id),
          true <- Map.has_key?(mentions, {:mention, data.instance_ref}),
          {:ok, subscriptions} <- subscription_evidence(origin) do
+      project(origin, Map.merge(mentions, subscriptions))
+    else
+      false -> {:error, :direct_evidence_pending}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp deliver(%{payload: %{thread: "doc"} = data} = origin) do
+    with {:ok, mentions} <-
+           doc_evidence(
+             data.occurrence_ref,
+             data.scope_ref,
+             data.recipient_id,
+             occurrence_type(origin.type)
+           ),
+         true <- Map.has_key?(mentions, {:mention, data.instance_ref}),
+         {:ok, subscriptions} <-
+           GroupherServer.Subs.doc_subscription_evidence_in_transaction(
+             data.occurrence_ref,
+             data.scope_ref,
+             data.recipient_id
+           ) do
       project(origin, Map.merge(mentions, subscriptions))
     else
       false -> {:error, :direct_evidence_pending}
