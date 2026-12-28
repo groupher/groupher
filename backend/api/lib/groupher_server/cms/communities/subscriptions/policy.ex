@@ -51,6 +51,24 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
     end
   end
 
+  @doc "按请求路径的社区定位当前连续绑定，拒绝跨社区复用范围。"
+  def post_scope(%{thread: :post, community: %Community{id: community_id}} = article, actor) do
+    query =
+      from(f in PostPublication,
+        join: instance in CMS.Model.BindingInstance,
+        on: instance.id == f.scope_ref,
+        where: f.target_ref == ^article.id and f.community_id == ^community_id,
+        where: is_nil(instance.closed_at)
+      )
+
+    case Repo.one(query) do
+      %PostPublication{scope_ref: scope} -> read_post(article, actor, scope)
+      nil -> {:error, :resource_unverified}
+    end
+  end
+
+  def post_scope(_, _), do: {:error, :resource_unverified}
+
   @doc "本人回执读回时重新验证原绑定和当前公开资格。"
   def read_post(article, actor, scope) do
     with {:ok, fact} <- public_fact(article, scope),

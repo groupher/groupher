@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 import CommunitySubscription from '.'
+import PostSubscription from './PostSubscription'
 
 const state = vi.hoisted(() => ({ request: vi.fn(), accountScope: 'a', enabled: true }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: state.request }))
@@ -172,4 +173,42 @@ test('本人列表按页切换社区，订阅者页只读取选中社区', async
     },
     expect.objectContaining({ accountScope: 'a' }),
   )
+})
+
+test('帖子选项按账号及绑定独立读回，失败重试复用命令身份', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const panel = () => (
+    <QueryClientProvider client={client}>
+      <PostSubscription innerId={23} />
+    </QueryClientProvider>
+  )
+  const commands: string[] = []
+  state.request.mockImplementation(async (_document, variables, { accountScope }) => {
+    if (variables.commandId) {
+      commands.push(variables.commandId)
+      expect(variables.scopeRef).toBe('19')
+      if (commands.length === 1) throw new Error('连接中断')
+      return { updatePostSubscription: { receipt: { subscriptionId: '31', revision: 1 } } }
+    }
+    const selected =
+      accountScope === 'a' && variables.option === 'POST_COMMENT' && commands.length > 1
+    return {
+      postSubscriptionChoice: {
+        scopeRef: '19',
+        current: selected ? { subscriptionId: '31', revision: 1, paused: false } : null,
+      },
+    }
+  })
+  const view = render(panel())
+  fireEvent.click((await screen.findAllByText('订阅'))[0])
+  await screen.findByRole('alert')
+  await waitFor(() => expect(screen.getAllByText('订阅')[0]).toBeEnabled())
+  fireEvent.click(screen.getAllByText('订阅')[0])
+  await screen.findByText('取消订阅')
+  expect(commands).toHaveLength(2)
+  expect(commands[0]).toBe(commands[1])
+  state.accountScope = 'b'
+  view.rerender(panel())
+  await waitFor(() => expect(screen.getAllByText('订阅')).toHaveLength(2))
+  expect(screen.queryByText('取消订阅')).toBeNull()
 })

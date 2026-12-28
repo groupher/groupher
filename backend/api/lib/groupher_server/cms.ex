@@ -614,6 +614,16 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "由社区所有者管理私有成员实例。"
+  defdelegate update_private_membership(site, actor, command_id, params),
+    to: __MODULE__.Communities.PrivateMembership,
+    as: :execute
+
+  @doc "核验原发生时有效且连续的成员实例。"
+  defdelegate verify_private_membership(site_id, user_id, boundary, member_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :verify
+
   @doc "在本人订阅命令内锁定社区并核验当前读权限。"
   defdelegate authorize_community_subscription_in_transaction(actor, community),
     to: __MODULE__.Communities.Subscriptions.Policy,
@@ -623,6 +633,11 @@ defmodule GroupherServer.CMS do
   defdelegate authorize_post_subscription_in_transaction(article, actor, scope),
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :authorize_post
+
+  @doc "核验请求社区的当前 Post 绑定和本人读权限。"
+  defdelegate post_subscription_scope(article, actor),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :post_scope
 
   @doc "回执读回时复核原 Post 公开范围及本人权限。"
   defdelegate read_post_subscription_scope(article, actor, scope),

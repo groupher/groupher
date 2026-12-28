@@ -8,6 +8,21 @@ defmodule GroupherServer.Subs do
 
   alias GroupherServer.Subs
 
+  @doc "发送前复核原资源和本人邮件授权。"
+  defdelegate email_delivery_in_transaction(match_ref, recipient_id),
+    to: Subs.EmailAuthorization,
+    as: :delivery
+
+  @doc "复核本人原 Match 的连续邮件渠道，调用方另行核对资源与账号授权。"
+  defdelegate email_authorization_in_transaction(match_ref, recipient_id),
+    to: Subs.EmailAuthorization,
+    as: :verify
+
+  @doc "按编辑操作及连续绑定读取本人话题依据，调用方负责同次提及核验。"
+  defdelegate edit_subscription_evidence_in_transaction(operation_ref, scope_ref, recipient_id),
+    to: Subs.MatchEvents,
+    as: :edit_evidence
+
   @doc "读取公开 Post 订阅的受控装配状态。"
   defdelegate publication_enabled?(), to: Subs.Config
 
@@ -79,6 +94,14 @@ defmodule GroupherServer.Subs do
   @doc "通过本人命令创建、暂停、恢复或取消社区选择。"
   defdelegate update_community(community, actor, command_id, request),
     to: Subs.Commands.UpdateCommunity,
+    as: :execute
+
+  @doc "按请求社区读取本人 Post 选项。"
+  defdelegate post_choice(article, actor, option), to: Subs.Query
+
+  @doc "按原绑定和修订更新本人 Post 选项。"
+  defdelegate update_post(article, actor, command_id, request),
+    to: Subs.Commands.UpdatePost,
     as: :execute
 
   @doc "本人隔离话题选择，按社区及条件修订写入。"

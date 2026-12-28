@@ -15,6 +15,7 @@ import { ArticleContentLoading } from '~/ui/Loading'
 import ViewportTracker from '~/ui/ViewportTracker'
 import ReportAction from '~/unit/AlertWall/ReportAction'
 import ReviewNotice from '~/unit/AlertWall/ReviewNotice'
+import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import PostTicketProgress from '~/unit/PostTicketProgress'
 
 import ArticleBroadcast from '../ArticleBroadcast'
@@ -86,6 +87,7 @@ export default function PostViewer({ isFullView = true }: TProps) {
         <div className={s.subTitle}>{article.innerId}</div>
       </div>
       <ArticleInfo article={article} stats={stats} viewerState={viewerState} />
+      {article.thread === 'POST' && <PostSubscription innerId={postInnerId} />}
       <div className='mt-3'>
         <PostTicketProgress progress={ticketProgress} cat={article.cat} />
       </div>
