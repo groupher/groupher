@@ -139,6 +139,13 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
                revision: 0
              })
 
+    assert {:ok, _} =
+             Subs.update_community(f.site, f.author, Ecto.UUID.generate(), %{
+               action: :select,
+               subscription_id: 0,
+               revision: 0
+             })
+
     {root, pending, registry} = topic_publication_fixture(f)
     post = Repo.get!(CMS.Model.Article, root.payload["target_ref"])
     assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
@@ -181,13 +188,14 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
 
     community = topic_recovery_event(receipt, "subs_post_restored", "first")
     run_exact(registry, community, :completed, :subs_post_publication)
-    community_delivery =
-      Repo.get_by!(EventHub.Model.Event,
-        type: "subs_post_recovery_match",
-        causation_id: community.id
-      )
+    community_deliveries =
+      Repo.all(from(e in EventHub.Model.Event,
+        where: e.type == "subs_post_recovery_match" and e.causation_id == ^community.id
+      ))
 
-    run_exact(registry, community_delivery, :completed, :subs_post_publication)
+    assert length(community_deliveries) == 2
+    for delivery <- community_deliveries, do: run_exact(registry, delivery, :completed, :subs_post_publication)
+    assert {:ok, %{notification: 0}} = GroupherServer.Messaging.NotificationRead.summary(f.author.id)
 
     rows =
       Repo.all(from(m in Subs.Model.Match,
@@ -201,6 +209,62 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
 
     assert {:ok, %{entries: [_]}} =
              GroupherServer.Messaging.inbox_page(f.recipient.id, :notification, 10, nil)
+  end
+
+  @tag :controlled
+  test "恢复保留已确认的暂停话题理由并交付仍有效的同发生理由", f do
+    set_recovery_wait(120)
+    {root, _pending, registry} = topic_publication_fixture(f)
+    run_exact(registry, root, :completed)
+
+    [first | _] =
+      Repo.all(from(m in Subs.Model.Match,
+        where: m.source_event_id == ^root.id and m.recipient_id == ^f.recipient.id,
+        order_by: m.condition_id
+      ))
+
+    event = Repo.get_by!(EventHub.Model.Event, type: "subs_post_topic_matched", suboperation_ref: first.match_ref)
+    run_exact(registry, event, :completed, :isolated_topic_inbox)
+    assert {:ok, choices} = Subs.Query.topics(f.site.ref, f.recipient.id)
+    choice = Enum.find(choices, &(&1.condition_id == first.condition_id))
+
+    assert {:ok, _} =
+             Subs.update_topic(f.site, f.recipient, Ecto.UUID.generate(), %{
+               action: :pause,
+               subscription_id: choice.subscription_id,
+               revision: choice.revision,
+               condition_id: choice.condition_id,
+               query: nil
+             })
+
+    post = Repo.get!(CMS.Model.Article, root.payload["target_ref"])
+    assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
+    receipt = restore_topic_post(f, item)
+    page = topic_recovery_event(receipt, "subs_post_topic_restore_page", "first")
+    run_exact(registry, page, :completed)
+
+    match_refs =
+      Repo.all(from(m in Subs.Model.Match,
+        where: m.source_event_id == ^root.id and m.recipient_id == ^f.recipient.id,
+        where: m.match_ref != ^first.match_ref,
+        select: m.match_ref
+      ))
+
+    [delivery | _] =
+      Repo.all(from(e in EventHub.Model.Event,
+        where: e.type == "subs_post_topic_restore_match" and e.operation_ref == ^receipt.operation_ref,
+        where: e.suboperation_ref in ^match_refs,
+        order_by: e.suboperation_ref
+      ))
+
+    run_exact(registry, delivery, :completed)
+    assert {:ok, %{notification: 1}} = GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
+
+    assert [nil] =
+             Repo.all(from(r in "notice_reasons",
+               where: r.instance_ref == ^first.match_ref and not is_nil(r.confirmed_at),
+               select: r.revoked_at
+             ), prefix: "messaging")
   end
 
   @tag :controlled

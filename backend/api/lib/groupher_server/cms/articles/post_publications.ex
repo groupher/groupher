@@ -197,7 +197,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
           where: fact.occurrence_ref in ^ids,
           select:
             {fact, instance, public.current_selection_ref, public.enable,
-             public.article_lifecycle_version, public.community_lifecycle_version}
+             public.article_lifecycle_version, public.community_lifecycle_version, public.article_state}
         )
         |> Repo.all()
 
@@ -205,7 +205,9 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     end
   end
 
-  defp verification({fact, instance, selection, enable, article_version, community_version}) do
+  defp verification(
+         {fact, instance, selection, enable, article_version, community_version, article_state}
+       ) do
     status =
       cond do
         not same_scope?(fact, instance) ->
@@ -231,10 +233,20 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
        current_selection_ref: if(status == :public, do: selection),
        community_lifecycle_version: community_version,
        original_visibility?:
-         is_integer(article_version) and is_integer(community_version) and
-           article_version == fact.article_lifecycle_version and
-           community_version == fact.community_lifecycle_version
+         status == :public and community_version == fact.community_lifecycle_version and
+           continuous_article_visibility?(article_state, article_version, fact.article_lifecycle_version)
      }}
+  end
+
+  # 首发必为 published。下一代直接进入 archived 时，两个状态均处于公开 Gate 内。
+  # 更大的版本差不能证明期间从未回收或转为草稿。
+  defp continuous_article_visibility?(:archived, current, original)
+       when is_integer(original) and current == original + 1 do
+    true
+  end
+
+  defp continuous_article_visibility?(_, current, original) do
+    is_integer(current) and current == original
   end
 
   defp same_scope?(fact, instance) do
@@ -320,6 +332,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
         published_at: public.published_at,
         author_id: author.user_id,
         article_lifecycle_version: lifecycle.version,
+        article_state: lifecycle.state,
         community_lifecycle_version: community_lifecycle.version,
         enable: dashboard.enable
       }
@@ -329,7 +342,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
   defp insert(instance, operation_ref, selection, domains) do
     attrs =
       selection
-      |> Map.delete(:enable)
+      |> Map.drop([:enable, :article_state])
       |> Map.merge(%{
         occurrence_ref: Ecto.UUID.generate(),
         target_ref: instance.article_id,

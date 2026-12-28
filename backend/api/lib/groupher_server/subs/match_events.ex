@@ -204,8 +204,8 @@ defmodule GroupherServer.Subs.MatchEvents do
   defp verify_matches(matches, fact, domain) do
     Enum.reduce_while(matches, {:ok, []}, fn match, {:ok, verified} ->
       case match_eligibility(match, fact, domain) do
-        {:ok, status} when status in [:eligible, :terminated] -> {:cont, {:ok, [{match, status} | verified]}}
-        {:ok, _} -> {:cont, {:ok, verified}}
+        {:ok, status} when status in [:eligible, :terminated, :suspended] -> {:cont, {:ok, [{match, status} | verified]}}
+        {:ok, :pending} -> {:halt, {:error, :topic_source_unverified}}
         {:error, _} = error -> {:halt, error}
       end
     end)
@@ -222,9 +222,9 @@ defmodule GroupherServer.Subs.MatchEvents do
       {{:subscription, match.match_ref},
        %{
          role: :proven,
-         authorized: true,
+         authorized: status != :suspended,
          revoked: status == :terminated,
-         inbox: {match.channel_generation, match.channel_generation},
+         inbox: if(status != :suspended, do: {match.channel_generation, match.channel_generation}),
          email: nil
        }}
     end)

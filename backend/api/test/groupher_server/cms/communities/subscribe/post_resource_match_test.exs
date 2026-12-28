@@ -248,6 +248,23 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
   end
 
   @tag :controlled
+  test "公开 Post 归档后原首发扫描仍可交付", f do
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, _} = select_community(f.site, f.reader)
+    {post, root} = publish_with_deadline(f)
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+
+    assert {:ok, %{state: :archived}} =
+             CMS.Articles.Lifecycle.transition(post, :archived, fact.article_lifecycle_version)
+
+    consume(root, registry, :subs_post_publication)
+    [match] = matches(root)
+    delivery = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+    consume(delivery, registry, :isolated_subs_inbox)
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(f.reader.id)
+  end
+
+  @tag :controlled
   test "恢复后撤销提及将原通知移回订阅流", f do
     registry = PostPublicationJoint.registry!()
     assert {:ok, _} = select_community(f.site, f.reader)
