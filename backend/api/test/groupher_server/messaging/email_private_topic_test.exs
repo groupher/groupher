@@ -12,7 +12,8 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
       :email_delivery,
       :event_hub_live_scopes,
       :event_hub_live_topics,
-      :search_writer_target
+      :search_writer_target,
+      :post_subscription_recovery_seconds
     ]
 
     original = Map.new(keys, &{&1, Application.fetch_env(:groupher_server, &1)})
@@ -140,6 +141,56 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
     refute_received {:email_delivery, _, _}
   end
 
+  test "私有编辑尚未投递时回收恢复，原提及邮件只领取一次", f do
+    Application.put_env(:groupher_server, :post_subscription_recovery_seconds, 120)
+    EventHub.install_registry!()
+    %{article: article, match: match} = private_edit(f, :pending)
+    assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
+    assert {:ok, item} = CMS.Articles.trash(article, f.owner, community: f.site)
+
+    assert {:ok, _} =
+             CMS.Articles.restore_trashed_receipt(item.hash_id, f.owner,
+               command_id: Ecto.UUID.generate(),
+               community_id: f.site.id,
+               thread: :post
+             )
+
+    page = Repo.get_by!(Event, type: "subs_post_topic_restore_page", suboperation_ref: "first")
+    recover(f, page)
+
+    delivery =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_restore_match",
+        suboperation_ref: match.match_ref
+      )
+
+    recover(f, delivery)
+    assert {:ok, %{state: :confirmed}} = EmailWorker.run_once(f.actor.id, :accept)
+    assert_receive {:email_delivery, "private-topic@example.invalid", _}
+
+    assert {:ok, event} =
+             EventHub.source_event(f.registry, delivery.id, :subs_post_topic_restore_match, 1)
+
+    assert {:ok, :completed} = Repo.transact_result(fn -> Subs.TopicScan.handle(event, nil) end)
+    assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
+    refute_received {:email_delivery, _, _}
+  end
+
+  defp recover(f, row) do
+    assert {:ok, _} = EventHub.handoff(f.registry, row.id, %{})
+
+    work =
+      Repo.get_by!(EventHub.Model.WorkItem,
+        event_id: row.id,
+        listener_key: "controlled_topic_scan"
+      )
+
+    assert {:ok, claim} = EventHub.WorkItems.claim(work.id)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.Runner.run(f.registry, :controlled_topic_scan, [claim])
+  end
+
   defp private_edit(f, with_topic) do
     initial = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
 
@@ -188,6 +239,11 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
     assert %{state: :withdrawn} = index(binding)
     assert {:ok, %{claims: claims}} = claim(f.registry, edit.id)
 
+    if with_topic != :pending, do: deliver(f, edit, public, topic, claims, member)
+    %{grant: grant, member: member, article: article, match: topic && claims[topic.condition_id]}
+  end
+
+  defp deliver(f, edit, public, topic, claims, member) do
     mention =
       Repo.get_by!(Event,
         type: "article_edit_mention_recorded",
@@ -204,7 +260,7 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
                CMS.Articles.EditMention.handle(original_mention, %{item_key: "main"})
              end)
 
-    if with_topic do
+    if topic do
       match = claims[topic.condition_id]
       assert match.member_id == member
       assert match.selection_ref == public.snapshot_id
@@ -222,8 +278,6 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
                  Subs.TopicInbox.reconcile_in_transaction(f.registry, topic_event.id)
                end)
     end
-
-    %{grant: grant, member: member}
   end
 
   defp subscribe(f) do
