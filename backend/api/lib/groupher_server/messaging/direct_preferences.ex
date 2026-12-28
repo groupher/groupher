@@ -253,19 +253,19 @@ defmodule GroupherServer.Messaging.DirectPreferences do
 
   defp frozen_rows(fact, receipts, preferences) do
     Enum.reduce_while(receipts, {:ok, []}, fn receipt, {:ok, rows} ->
-      case freeze(
-             fact,
-             receipt,
-             effective(receipt.recipient_id, preferences[receipt.recipient_id])
-           ) do
-        {:ok, proof} ->
-          row =
-            proof.identity
-            |> Map.put(:occurred_at, receipt.occurred_at)
-            |> Map.merge(proof.original || %{})
+      key = {:mention, receipt.instance_id, receipt.scope_ref}
+      current = effective(receipt.recipient_id, preferences[receipt.recipient_id])
 
-          {:cont, {:ok, [row | rows]}}
+      with {:ok, proof} <- freeze(fact, receipt, current),
+           {:ok, _} <-
+             GroupherServer.Messaging.EmailQueue.freeze_in_transaction(receipt.recipient_id, key) do
+        row =
+          proof.identity
+          |> Map.put(:occurred_at, receipt.occurred_at)
+          |> Map.merge(proof.original || %{})
 
+        {:cont, {:ok, [row | rows]}}
+      else
         {:error, _} = error ->
           {:halt, error}
       end
@@ -302,7 +302,8 @@ defmodule GroupherServer.Messaging.DirectPreferences do
                  actual,
                  restore(proofs[key]),
                  effective(actual.recipient_id, preferences[actual.recipient_id])
-               ) do
+               ),
+             {:ok, result} <- with_email(actual, result) do
           id = {actual.occurrence_ref, actual.scope_ref, actual.instance_id, actual.recipient_id}
           {:cont, {:ok, Map.put(results, id, result)}}
         else
@@ -315,6 +316,19 @@ defmodule GroupherServer.Messaging.DirectPreferences do
       {:error, _} = error -> error
     end
   end
+
+  defp with_email(%Receipt{revoked_at: nil, withdrawn_at: nil} = receipt, state)
+       when state != :pending do
+    key = {:mention, receipt.instance_id, receipt.scope_ref}
+
+    case GroupherServer.Messaging.EmailQueue.channel_in_transaction(receipt.recipient_id, key) do
+      {:ok, nil} -> {:ok, state}
+      {:ok, email} -> {:ok, {:with_email, state, email}}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp with_email(_, state), do: {:ok, state}
 
   defp restore(nil), do: nil
 

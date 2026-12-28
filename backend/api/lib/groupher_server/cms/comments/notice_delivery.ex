@@ -368,8 +368,14 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
     with {:ok, mentions} <- mention(data, meta),
          {:ok, channel} <- Messaging.comment_channel_in_transaction(data) do
       Enum.reduce_while(direct ++ mentions, {:ok, %{}}, fn key, {:ok, acc} ->
-        case channel(data, key, channel) do
-          {:ok, proof} -> {:cont, {:ok, Map.put(acc, key, proof)}}
+        source = {:comment, data.occurrence_ref, data.scope_ref}
+
+        with {:ok, proof} <- channel(data, key, channel),
+             {:ok, email} <-
+               Messaging.email_source_channel_in_transaction(data.recipient_id, source) do
+          proof = if proof.revoked, do: proof, else: %{proof | email: email}
+          {:cont, {:ok, Map.put(acc, key, proof)}}
+        else
           {:error, _} = error -> {:halt, error}
         end
       end)

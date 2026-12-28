@@ -304,6 +304,56 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
+  test "仅邮件回复复核原角色和账号代次", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, user} = db_insert(:user, %{email: "reply@example.invalid"})
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
+                 enabled: false,
+                 generation: 0
+               })
+
+      assert {:ok, _} =
+               Messaging.DeliveryRoute.register(
+                 user.id,
+                 0,
+                 user.email,
+                 true,
+                 Ecto.UUID.generate()
+               )
+
+      {:ok, parent} = create(ctx, user, plain(), Ecto.UUID.generate())
+      {:ok, reply} = CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+      [event] = events(reply)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
+
+      {notice, reason} =
+        Repo.one(
+          from(n in "notice_facts",
+            join: r in "notice_reasons",
+            on: r.notice_id == n.id,
+            join: d in "notice_deliveries",
+            on: d.notice_id == n.id,
+            where: n.recipient_id == ^user.id and d.channel == "email" and d.state == "pending",
+            select: {n.id, r.instance_ref}
+          ),
+          prefix: "messaging"
+        )
+
+      verify = fn ->
+        Repo.transact_result(fn ->
+          Messaging.DirectEmailAccess.verify_in_transaction(user.id, notice, "reply", reason)
+        end)
+      end
+
+      assert {:ok, :eligible} = verify.()
+      assert {:ok, _} = Messaging.DeliveryRoute.set_enabled(user.id, false, 1)
+      assert {:error, :unavailable} = verify.()
+    end)
+  end
+
   test "未设置的父评论作者默认接收直属回复", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, user} = db_insert(:user)

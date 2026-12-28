@@ -31,6 +31,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.PostPublicationScan,
     as: :first_delivery_boundary
 
+  @doc "在邮件授权复核后核对单条直接来源及收件人的当前权限。"
+  def verify_direct_email_source(recipient, row) do
+    __MODULE__.DirectEmailAccess.verify(recipient, row)
+  end
+
   @doc "在收件人锁内按评论原发生、角色和提及凭据复核当前权限。"
   defdelegate comment_inbox_proofs(recipient, rows),
     to: __MODULE__.Comments.NoticeAccess,

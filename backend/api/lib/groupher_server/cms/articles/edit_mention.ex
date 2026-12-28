@@ -339,7 +339,11 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       suboperation_ref: instance
     }
 
-    persist_notice(registry, type, Map.merge(data, channel), meta)
+    key = {:mention, instance, fact.scope_ref}
+
+    with {:ok, _} <- Messaging.freeze_email_source_in_transaction(recipient, key) do
+      persist_notice(registry, type, Map.merge(data, channel), meta)
+    end
   end
 
   defp persist_notice(registry, type, data, meta) do
@@ -460,7 +464,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
            true <-
              event.payload.recipient_id == recipient and
                event.payload.occurrence_ref == occurrence,
-           true <- event.payload.actor_id == row.actor_id,
+           true <- actor_matches?(row, event.payload),
            true <- DateTime.compare(event.meta.occurred_at, row.occurred_at) == :eq,
            false <-
              MapSet.member?(
@@ -533,7 +537,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       } = row,
       {:ok, inputs}
       when type in ["edit", "publication"] and is_integer(scope) and scope > 0 and
-             is_integer(generation) and generation > 0 ->
+             (generation == :email or (is_integer(generation) and generation > 0)) ->
         if uuid?(id) and uuid?(occurrence) do
           {:cont, {:ok, [{row, Jason.encode!([id, scope]), generation} | inputs]}}
         else
@@ -565,12 +569,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       with %EventHub.Model.Event{} = record <- stored[key],
            {:ok, origin} <- verify_read_source(record, registry),
            true <- valid_origin?(origin),
-           %{recipient_id: ^recipient, generation: ^generation, enabled: true} = data <-
-             origin.payload,
+           %{recipient_id: ^recipient} = data <- origin.payload,
+           true <- channel_matches?(data, generation),
            true <- data.occurrence_ref == elem(row.occurrence, 1),
            true <- elem(row.occurrence, 0) == Atom.to_string(occurrence_type(origin.type)),
            true <-
-             data.actor_id == row.actor_id and
+             actor_matches?(row, data) and
                DateTime.compare(origin.meta.occurred_at, row.occurred_at) == :eq do
         {:cont, {:ok, [{row, origin} | origins]}}
       else
@@ -578,6 +582,15 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       end
     end)
   end
+
+  defp actor_matches?(%{reasons: [{"mention", _, :email}]}, _), do: true
+  defp actor_matches?(row, data), do: row.actor_id == data.actor_id
+
+  defp channel_matches?(%{generation: generation, enabled: enabled}, :email),
+    do: is_integer(generation) and generation > 0 and is_boolean(enabled)
+
+  defp channel_matches?(data, generation),
+    do: data[:generation] == generation and data[:enabled] == true
 
   defp read_locations(origins, viewer) do
     origins
@@ -751,15 +764,20 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   end
 
   defp reason(:visible, data) do
-    case Messaging.comment_channel_in_transaction(data) do
-      {:ok, :terminated} ->
-        {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: nil}}
+    key = {:mention, data.instance_ref, data.scope_ref}
 
-      {:ok, {:enabled, channel}} ->
-        {:ok, %{role: :proven, authorized: true, revoked: false, inbox: channel, email: nil}}
+    with {:ok, state} <- Messaging.comment_channel_in_transaction(data),
+         {:ok, email} <- Messaging.email_source_channel_in_transaction(data.recipient_id, key) do
+      case state do
+        :terminated ->
+          {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: email}}
 
-      _ ->
-        {:error, :unknown_channel}
+        {:enabled, channel} ->
+          {:ok, %{role: :proven, authorized: true, revoked: false, inbox: channel, email: email}}
+
+        _ ->
+          {:error, :unknown_channel}
+      end
     end
   end
 
