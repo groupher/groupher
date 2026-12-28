@@ -38,6 +38,7 @@ defmodule GroupherServer.CMS.Review.Results do
          {:ok, :pass} <- apply_wall(request, result),
          {:ok, applied} <- CMS.Review.Requests.mark_applied_in_transaction(completed.id),
          {:ok, _} <- CMS.Articles.PostPublicationJoint.finish_review(context, request.id),
+         {:ok, _} <- CMS.Articles.EditMention.finish_review(context),
          {:ok, _} <- CMS.Comments.NoticeFact.finish_review(context, request.id),
          {:ok, _} <- CMS.SearchArtiments.SourceJoint.review(context, request.id) do
       {:ok, applied}

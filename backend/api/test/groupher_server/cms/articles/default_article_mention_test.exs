@@ -138,6 +138,41 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultArticleMentionTest do
     end
   end
 
+  test "默认无直接提及的 Post 不登记 P1，编辑新增提及只登记原编辑发生" do
+    {community, article, attrs, editor} = mock_article(:post)
+    {:ok, recipient} = db_insert(:user)
+    set_channel(recipient, true, 0)
+    refute Repo.get_by(CMS.Model.PostPublication, target_ref: article.id)
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "late-mention",
+            children: [
+              %{
+                type: "mention",
+                key: "user:#{recipient.login}",
+                children: [%{text: recipient.login}]
+              }
+            ]
+          }
+        ])
+      )
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = change(:edit, community, article, attrs, editor, body, command)
+    refute Repo.get_by(CMS.Model.PostPublication, target_ref: article.id)
+    job = notice_job(command)
+
+    assert Repo.get!(EventHub.Model.Event, job.resource_id).type ==
+             "article_edit_mention_recorded"
+
+    assert {:ok, :pass} = deliver(job)
+    assert {:ok, %{entries: [_]}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+  end
+
   test "Post 隐藏时未达的首发提及缺期限保持悬置，已读历史可恢复" do
     {community, view, attrs, editor} = mock_article(:post)
     {:ok, history} = db_insert(:user)

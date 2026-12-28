@@ -82,6 +82,12 @@ defmodule GroupherServer.EventHub.Registry do
   ]
 
   @modules Enum.flat_map(@scopes, fn {_, scope} -> scope.modules end)
+  @declaration_modules Enum.uniq(@modules ++ @comment_outbox_modules)
+  # EditMentionSource 声明默认路由，合同沿用 EditMention 的验证器。
+  @validator_modules List.delete(
+                       @declaration_modules,
+                       GroupherServer.CMS.Articles.EditMentionSource
+                     )
   @test_build Application.compile_env(:groupher_server, :env) == :test
   @release_build Application.compile_env(:groupher_server, :env) == :prod
   @snapshot {__MODULE__, :registry}
@@ -179,7 +185,7 @@ defmodule GroupherServer.EventHub.Registry do
   end
 
   @doc false
-  def validate(%{module: module, type: type}, payload) when module in @modules do
+  def validate(%{module: module, type: type}, payload) when module in @validator_modules do
     validate_declared(module, type, payload)
   end
 
@@ -191,7 +197,7 @@ defmodule GroupherServer.EventHub.Registry do
     def validate(_, _), do: false
   end
 
-  for module <- @modules do
+  for module <- @validator_modules do
     defp validate_declared(unquote(module), type, payload) do
       unquote(module).__event_hub_validate__(type, payload)
     end
@@ -244,7 +250,7 @@ defmodule GroupherServer.EventHub.Registry do
   def check_declarations! do
     check_declarations!(
       Application.spec(:groupher_server, :modules),
-      Enum.uniq(@modules ++ @comment_outbox_modules)
+      @declaration_modules
     )
   end
 

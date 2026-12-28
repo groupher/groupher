@@ -186,17 +186,20 @@ defmodule GroupherServer.Messaging.InboxDetail do
   end
 
   defp target(viewer, _, %{source: "publication", scope_type: "binding", notice_id: id}) do
-    with {:ok, %{thread: :post, community: slug, inner_id: inner, title: title}} <-
-           NotificationAccess.post_location(viewer.id, id) do
+    with {:ok, %{thread: thread, community: slug, inner_id: inner, title: title}} <-
+           NotificationAccess.post_location(viewer.id, id),
+         true <- thread in [:post, :blog, :changelog, :doc] do
       url =
         CMS.front_desk_article_url(%{
           community_slug: slug,
-          thread: :post,
+          thread: thread,
           inner_id: inner,
           slug: nil
         })
 
       {:ok, %{title: title, url: url}}
+    else
+      _ -> unavailable()
     end
   end
 

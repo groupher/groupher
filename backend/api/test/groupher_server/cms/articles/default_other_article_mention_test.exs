@@ -83,6 +83,113 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultOtherArticleMentionTest do
     assert {:error, _} = Messaging.confirm_inbox(first.id, old_ref)
   end
 
+  test "真实 Blog 自动审核解除认领原等待提及" do
+    {community, _, attrs, actor} = mock_article(:blog)
+    recipient = recipient!()
+
+    assert {:ok, %{community: config}} =
+             GroupherServer.ReviewBot.configs_for_target(community.id, :article)
+
+    config
+    |> GroupherServer.ReviewBot.Model.ReviewBotConfig.changeset(%{
+      review_mode: :ai_first,
+      version: config.version + 1
+    })
+    |> Repo.update!()
+
+    {article, command} = publish_blog(community, attrs, actor, recipient)
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+
+    assert Repo.get_by!(EventHub.Model.Event,
+             operation_ref: operation,
+             type: "article_publication_mention_waiting"
+           )
+
+    refute Repo.get_by(Event, operation_ref: operation, event: "article.inbox_delivery")
+
+    hold =
+      Repo.get_by!(CMS.Model.ArticleReviewBlock,
+        article_id: article.id,
+        community_id: community.id,
+        type: :ai_review_hold
+      )
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               CMS.Review.Requests.claim_in_transaction(hold.artiment_review_id)
+             end)
+
+    assert {:ok, _} =
+             CMS.Review.apply_result_internal(hold.artiment_review_id, %{"status" => "clear"})
+
+    assert_delivery(command, recipient, :blog, :publication)
+  end
+
+  test "Blog 首发详情按原公开定位生成链接，拒绝跨号" do
+    {community, _, attrs, actor} = mock_article(:blog)
+    recipient = recipient!()
+    {_, command} = publish_blog(community, attrs, actor, recipient)
+    assert_delivery(command, recipient, :blog, :publication)
+    assert {:ok, %{entries: [%{id: id}]}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+    assert {:ok, %{url: url}} = Messaging.InboxDetail.read(recipient.id, to_string(id))
+    assert String.starts_with?(url, "/#{community.slug}/blog/")
+    assert {:error, _} = Messaging.InboxDetail.read(actor.id, to_string(id))
+  end
+
+  test "Blog 绑定回收和恢复刷新原站内扫描与已读" do
+    {community, _, attrs, actor} = mock_article(:blog)
+    recipient = recipient!()
+    {article, command} = publish_blog(community, attrs, actor, recipient)
+    assert_delivery(command, recipient, :blog, :publication)
+
+    assert {:ok, %{entries: [%{id: id, read_ref: ref}]}} =
+             Messaging.inbox_page(recipient.id, :mention, 10, nil)
+
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(recipient.id, ref)
+
+    assert {:ok, %{entries: [%{id: ^id, read: true}]}} =
+             Messaging.inbox_page(recipient.id, :mention, 10, nil)
+
+    assert {:ok, item} =
+             CMS.hide_community_trash(
+               community.slug,
+               :blog,
+               article.id,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+    assert {:error, _} = Messaging.InboxDetail.read(recipient.id, to_string(id))
+    assert {:error, _} = Messaging.confirm_inbox(recipient.id, ref)
+
+    assert {:ok, _} =
+             CMS.restore_community_trash(
+               community.slug,
+               :blog,
+               article.id,
+               item.id,
+               item.record_revision,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, %{entries: [%{id: ^id, read: true}]}} =
+             Messaging.inbox_page(recipient.id, :mention, 10, nil)
+  end
+
+  defp publish_blog(community, attrs, actor, recipient) do
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body(recipient))
+    command = Ecto.UUID.generate()
+
+    assert {:ok, %{article: article}} =
+             CMS.Articles.create_and_publish_article(community, :blog, attrs, actor,
+               command_id: command
+             )
+
+    {article, command}
+  end
+
   defp create_node(community, actor, attrs) do
     assert {:ok, queue} = Queue.read(community)
 

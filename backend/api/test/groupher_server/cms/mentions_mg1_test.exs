@@ -320,10 +320,16 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     x = selected(ctx.post, ctx.community)
     y = selected(ctx.post, destination)
     assert {:ok, %{current: [row]}} = capture(x)
-    assert {:ok, [_]} = attach(x, publication(x, @p1))
+    original = Repo.get_by!(Receipt, instance_id: row.id, scope_ref: x.binding_ref)
+    assert original.occurrence_type == :publication
+    assert is_nil(original.withdrawn_at)
+
     assert {:ok, %{current: [%{id: id}]}} = capture(y)
     assert id == row.id
-    assert {:error, :conflicting_mention_occurrence} = attach(y, publication(y, @p1))
+
+    assert {:error, :conflicting_mention_occurrence} =
+             attach(y, publication(y, original.occurrence_ref))
+
     assert {:ok, [_]} = attach(y, publication(y, @p2))
     assert {:ok, _} = move(ctx.post, ctx.community, destination, x.binding_ref)
     refute Repo.get(ArticleBinding, x.binding_id)

@@ -503,10 +503,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     with true <- Repo.in_transaction?(),
          %User{} = viewer <- Repo.get(User, recipient),
          {:ok, origins} <- read_origins(rows, recipient, registry),
+         scopes = Enum.map(origins, fn {_, origin} -> origin.payload.scope_ref end),
+         {:ok, dependencies} <- CMS.Articles.PostInboxAccess.binding_dependencies(scopes),
          {:ok, places} <- read_locations(origins, viewer) do
       ids = Enum.map(origins, fn {_, origin} -> origin.payload.instance_ref end)
       evidence = receipts(ids, recipient)
-      read_proofs(origins, places, evidence)
+      read_proofs(origins, places, evidence, dependencies)
     else
       _ -> {:error, :unavailable}
     end
@@ -590,32 +592,28 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     end)
   end
 
-  defp read_proofs(origins, places, evidence) do
+  defp read_proofs(origins, places, evidence, dependencies) do
     Enum.reduce_while(origins, {:ok, {%{}, %{}}}, fn {row, origin},
-                                                     {:ok, {versions, locations}} = result ->
+                                                     {:ok, {versions, locations}} ->
       data = origin.payload
       key = {data.instance_ref, data.scope_ref}
 
       with {receipt, edge} <- evidence[key],
            true <- receipt_valid?(receipt, origin) do
         place = places[data.scope_ref]
+        versions = Map.put(versions, row.notice_id, Map.fetch!(dependencies, data.scope_ref))
 
         cond do
           receipt.revoked_at || receipt.withdrawn_at || is_nil(place) ->
-            {:cont, result}
+            {:cont, {:ok, {versions, locations}}}
 
           place.article_id == data.article_ref and edge_valid?(edge, data, place.snapshot_id) ->
-            version = %{Integer.to_string(place.community_id) => place.version}
-
             locator =
               place
               |> Map.take([:community, :inner_id, :title])
               |> Map.put(:thread, thread(data.thread))
 
-            {:cont,
-             {:ok,
-              {Map.put(versions, row.notice_id, version),
-               Map.put(locations, row.notice_id, locator)}}}
+            {:cont, {:ok, {versions, Map.put(locations, row.notice_id, locator)}}}
 
           true ->
             {:halt, {:error, :unavailable}}

@@ -112,7 +112,11 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   end
 
   @doc "在真实发布历史和标签成功后，原事务内固定证据及定向来源。"
-  def finish(:disabled, %{first_publish?: true, binding: %{thread: :post} = binding}, operation) do
+  def finish(
+        :disabled,
+        %{first_publish?: true, first_direct_mention?: true, binding: %{thread: :post} = binding},
+        operation
+      ) do
     CMS.Articles.FirstMention.capture(binding, operation)
   end
 

@@ -47,7 +47,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
          %User{} = viewer <- Repo.get(User, recipient),
          true <- Enum.all?(rows, &valid_row?/1),
          {:ok, facts} <- origins(rows, recipient, registry),
-         {:ok, dependencies} <- visibility_dependencies(facts),
+         {:ok, dependencies} <-
+           binding_dependencies(Enum.map(facts, fn {_, {fact, _}} -> fact.scope_ref end)),
          {:ok, targets} <- current_targets(viewer, facts),
          reasons = Enum.flat_map(rows, & &1.reasons),
          mentions <- mentions(recipient, reasons),
@@ -130,8 +131,9 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
     end
   end
 
-  defp visibility_dependencies(facts) do
-    ids = facts |> Map.values() |> Enum.map(fn {fact, _} -> fact.scope_ref end) |> Enum.uniq()
+  @doc "按连续绑定保存生命周期与公开性版本，隐藏期间也可用于站内扫描复验。"
+  def binding_dependencies(scope_refs) do
+    ids = Enum.uniq(scope_refs)
 
     rows =
       Repo.all(

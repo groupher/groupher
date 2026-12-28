@@ -577,6 +577,7 @@ defmodule GroupherServer.CMS.Outbox do
        when event in [
               "article.cdn_purge",
               "article.first_published_notification",
+              "article.inbox_delivery",
               "article.projections",
               "article.published",
               "article.review_changed",
@@ -594,10 +595,6 @@ defmodule GroupherServer.CMS.Outbox do
   defp payload_projection(event, data)
        when event in ["asset.application_upload_provider_delete", "asset.provider_delete"] do
     GroupherServer.CMS.Assets.Effects.payload_projection(event, data)
-  end
-
-  defp payload_projection("article.inbox_delivery", data) do
-    GroupherServer.CMS.Comments.NoticeOutbox.payload_projection(data)
   end
 
   defp payload_projection(event, data)

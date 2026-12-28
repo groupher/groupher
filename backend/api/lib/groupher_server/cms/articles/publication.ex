@@ -87,7 +87,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, lifecycle} <- transition_lifecycle(lifecycle),
          {:ok, _review} <-
            register_review(locked_article, snapshot, lifecycle, first_publish?, operation_ref),
-         {:ok, _mentions} <-
+         {:ok, mentions} <-
            capture_mentions(selected, snapshot, binding, user, first_publish?, operation_ref),
          {:ok, _activity} <-
            record_publication_changes(
@@ -122,6 +122,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          working_copy: source_work,
          actor: user,
          first_publish?: first_publish?,
+         first_direct_mention?: first_publish? and is_map(mentions.notice),
          published_by_id: user.id
        }}
     else

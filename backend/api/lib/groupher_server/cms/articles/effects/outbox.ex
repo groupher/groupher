@@ -384,6 +384,9 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
           "snapshot_id"
         ])
 
+      "article.inbox_delivery" ->
+        CMS.Comments.NoticeOutbox.payload_projection(data)
+
       "article.first_published_notification" ->
         CMS.Outbox.Event.project_fields(data, [
           "article_id",
