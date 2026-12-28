@@ -32,6 +32,41 @@ defmodule GroupherServer.Test.Subs.PostResourceChoice do
     %{site: site, reader: reader, post: post, fact: fact}
   end
 
+  test "邮件授权独立于站内，撤销后再启用不追认旧发生", f do
+    input = %{
+      scope_ref: f.fact.scope_ref,
+      option: :post_comment,
+      subscription_id: 0,
+      revision: 0,
+      action: :select
+    }
+
+    assert {:ok, %{current: selected}} = change_post(f, input)
+    refute selected.email_enabled
+    input = %{input | subscription_id: selected.subscription_id, revision: selected.revision}
+    assert {:ok, %{current: enabled}} = change_post(f, %{input | action: :enable_email})
+    assert enabled.email_enabled
+    assert enabled.channel_generation == selected.channel_generation
+    assert {:error, _} = change_post(f, %{input | action: :disable_email})
+    input = %{input | revision: enabled.revision}
+    assert {:ok, %{current: disabled}} = change_post(f, %{input | action: :disable_email})
+    refute disabled.email_enabled
+
+    assert {:ok, %{current: renewed}} =
+             change_post(f, %{input | action: :enable_email, revision: disabled.revision})
+
+    assert renewed.email_enabled
+
+    channel =
+      Repo.get_by!(Subs.Model.ConditionChannel,
+        condition_id: selected.condition_id,
+        channel_type: :email
+      )
+
+    assert channel.generation == 2
+    assert channel.enabled_from_boundary > enabled.boundary
+  end
+
   test "原范围本人选项、回执、暂停恢复和取消重订不改变社区人数", f do
     input = %{
       scope_ref: f.fact.scope_ref,

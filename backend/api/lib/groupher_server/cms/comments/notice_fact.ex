@@ -960,8 +960,13 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           suboperation_ref: "#{data.scope_ref}:#{recipient}"
         }
 
-        case persist_delivery(registry!(), :post_comment_noticed, 1, payload, meta) do
-          {:ok, event} -> {:cont, {:ok, [event | events]}}
+        key = {:comment, payload.occurrence_ref, payload.scope_ref}
+
+        with {:ok, _} <- Messaging.freeze_email_source_in_transaction(recipient, key),
+             {:ok, event} <-
+               persist_delivery(registry!(), :post_comment_noticed, 1, payload, meta) do
+          {:cont, {:ok, [event | events]}}
+        else
           {:error, _} = error -> {:halt, error}
         end
       end)

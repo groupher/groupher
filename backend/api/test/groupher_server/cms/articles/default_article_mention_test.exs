@@ -60,6 +60,73 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultArticleMentionTest do
   end
 
   for entry <- [:publication, :edit] do
+    test "仅邮件 #{entry} 复核原授权和撤销" do
+      {community, view, attrs, editor} = mock_article(:post)
+      {:ok, recipient} = db_insert(:user, %{email: "direct@example.invalid"})
+      set_channel(recipient, false, 0)
+
+      assert {:ok, _} =
+               Messaging.DeliveryRoute.register(
+                 recipient.id,
+                 0,
+                 recipient.email,
+                 true,
+                 Ecto.UUID.generate()
+               )
+
+      body =
+        mock_body_bag(
+          Jason.encode!([
+            %{
+              type: "p",
+              id: "m1",
+              children: [
+                %{
+                  type: "mention",
+                  key: "user:#{recipient.login}",
+                  children: [%{text: recipient.login}]
+                }
+              ]
+            }
+          ])
+        )
+
+      command = Ecto.UUID.generate()
+      assert {:ok, _} = change(unquote(entry), community, view, attrs, editor, body, command)
+      job = notice_job(command)
+      assert {:ok, :pass} = deliver(job)
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+
+      {notice, reason} =
+        Repo.one(
+          from(n in "notice_facts",
+            join: r in "notice_reasons",
+            on: r.notice_id == n.id,
+            join: d in "notice_deliveries",
+            on: d.notice_id == n.id,
+            where:
+              n.recipient_id == ^recipient.id and d.channel == "email" and d.state == "pending",
+            select: {n.id, r.instance_ref}
+          ),
+          prefix: "messaging"
+        )
+
+      verify = fn ->
+        Repo.transact_result(fn ->
+          Messaging.DirectEmailAccess.verify_in_transaction(
+            recipient.id,
+            notice,
+            "mention",
+            reason
+          )
+        end)
+      end
+
+      assert {:ok, :eligible} = verify.()
+      assert {:ok, _} = Messaging.DeliveryRoute.set_enabled(recipient.id, false, 1)
+      assert {:error, :unavailable} = verify.()
+    end
+
     test "默认文章提及 #{entry} 到达本人统一 Inbox" do
       {community, view, attrs, editor} = mock_article(:post)
       {:ok, recipient} = db_insert(:user)
@@ -67,12 +134,6 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultArticleMentionTest do
       assert {:error, :event_hub_disabled} = EventHub.live_registry(:direct_mentions)
       refute Application.get_env(:groupher_server, :post_publication_joint, false)
       refute Application.get_env(:groupher_server, :article_edit_mention_joint, false)
-
-      assert {:ok, _} =
-               Messaging.update_direct_preferences(recipient, Ecto.UUID.generate(), %{
-                 enabled: true,
-                 generation: 0
-               })
 
       body =
         mock_body_bag(

@@ -31,6 +31,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.PostPublicationScan,
     as: :first_delivery_boundary
 
+  @doc "在邮件授权复核后核对单条直接来源及收件人的当前权限。"
+  def verify_direct_email_source(recipient, row) do
+    __MODULE__.DirectEmailAccess.verify(recipient, row)
+  end
+
   @doc "在收件人锁内按评论原发生、角色和提及凭据复核当前权限。"
   defdelegate comment_inbox_proofs(recipient, rows),
     to: __MODULE__.Comments.NoticeAccess,
@@ -609,6 +614,21 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate,
     as: :access_check
 
+  @doc "核对同次 Post 编辑的全部直接提及。"
+  defdelegate post_edit_mention_evidence(operation, scope, recipient),
+    to: __MODULE__.Articles.EditMention,
+    as: :topic_evidence
+
+  @doc "由社区所有者管理私有成员实例。"
+  defdelegate update_private_membership(site, actor, command_id, params),
+    to: __MODULE__.Communities.PrivateMembership,
+    as: :execute
+
+  @doc "核验原发生时有效且连续的成员实例。"
+  defdelegate verify_private_membership(site_id, user_id, boundary, member_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :verify
+
   @doc "在本人订阅命令内锁定社区并核验当前读权限。"
   defdelegate authorize_community_subscription_in_transaction(actor, community),
     to: __MODULE__.Communities.Subscriptions.Policy,
@@ -618,6 +638,11 @@ defmodule GroupherServer.CMS do
   defdelegate authorize_post_subscription_in_transaction(article, actor, scope),
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :authorize_post
+
+  @doc "核验请求社区的当前 Post 绑定和本人读权限。"
+  defdelegate post_subscription_scope(article, actor),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :post_scope
 
   @doc "回执读回时复核原 Post 公开范围及本人权限。"
   defdelegate read_post_subscription_scope(article, actor, scope),

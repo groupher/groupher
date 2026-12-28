@@ -370,6 +370,14 @@ defmodule GroupherServer.Messaging.NotificationStore do
       if decision.inbox_pending, do: Repo.rollback(:unresolved)
       reasons_changed = record_reasons(fact, stored, evidence, decision.confirmed, now)
 
+      case GroupherServer.Messaging.EmailQueue.refresh_in_transaction(
+             notice.id,
+             fact.recipient_id
+           ) do
+        {:ok, _} = result -> result
+        {:error, reason} -> Repo.rollback(reason)
+      end
+
       display = history_display(decision.display, history, evidence)
       hidden = temporarily_hidden?(stored, evidence, history.read)
 

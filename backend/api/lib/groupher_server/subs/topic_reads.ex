@@ -23,10 +23,10 @@ defmodule GroupherServer.Subs.TopicReads do
          true <- Enum.all?(anchors, &valid_anchor?/1),
          input = Map.new(anchors, &{&1.match_ref, &1}),
          true <- map_size(input) == length(anchors),
-         occurrences = Enum.map(anchors, & &1.occurrence_ref),
-         {:ok, facts} <- CMS.read_post_publication_proofs(Enum.uniq(occurrences)),
          rows = read_rows(recipient, Map.keys(input)),
-         true <- length(rows) == length(anchors) do
+         true <- length(rows) == length(anchors),
+         occurrences = Enum.map(rows, fn {match, _, _, _} -> publication_ref(match) end),
+         {:ok, facts} <- CMS.read_post_publication_proofs(Enum.uniq(occurrences)) do
       read_results(rows, input, facts)
     else
       _ -> {:error, :topic_unverified}
@@ -75,10 +75,15 @@ defmodule GroupherServer.Subs.TopicReads do
             topic.suboperation_ref == type(m.match_ref, :string),
         join: p1 in Event,
         on:
-          p1.id == m.source_event_id and p1.type == "post_first_visible" and
+          p1.id == m.source_event_id and
+            p1.type in ["post_first_visible", "subs_post_topic_selection"] and
             p1.payload_version == 1,
         join: history in subquery(Subs.TopicMatches.selection_history_query()),
-        on: history.occurrence_ref == m.occurrence_ref,
+        on:
+          (p1.type == "post_first_visible" and history.occurrence_ref == m.occurrence_ref) or
+            (p1.type == "subs_post_topic_selection" and
+               type(history.occurrence_ref, :string) ==
+                 fragment("? ->> 'publication_ref'", p1.payload)),
         where:
           m.match_ref in ^refs and m.recipient_id == ^recipient and
             m.authorization_type == :public_post_topic and m.condition_option_type == :post_topic,
@@ -107,11 +112,11 @@ defmodule GroupherServer.Subs.TopicReads do
       anchor = Map.fetch!(input, match.match_ref)
 
       with false <- Map.has_key?(acc, match.match_ref),
-           %{fact: fact, status: access} = proof <- facts[match.occurrence_ref],
+           %{fact: fact, status: access} = proof <- facts[publication_ref(match)],
            true <- access in [:public, :unavailable, :terminated],
-           true <- valid_origin?(match, anchor, fact),
+           true <- valid_origin?(match, anchor, fact, p1_row),
            true <- Subs.TopicEvents.valid_stored_record?(topic_row, match),
-           true <- valid_p1?(p1_row, fact) do
+           true <- valid_source?(p1_row, match, fact) do
         result = %{
           access: access,
           eligibility: eligibility(match, current, proof),
@@ -126,18 +131,47 @@ defmodule GroupherServer.Subs.TopicReads do
     end)
   end
 
-  defp valid_origin?(match, anchor, fact) do
-    Map.take(match, @origin_keys) == Map.take(fact, @origin_keys) and
+  defp publication_ref(match), do: match.topic_evidence["publication_ref"] || match.occurrence_ref
+
+  defp valid_origin?(match, anchor, fact, event) do
+    keys =
+      if event.type == "post_first_visible",
+        do: @origin_keys,
+        else: @origin_keys -- [:selection_ref, :occurrence_ref, :operation_ref, :rule_boundary]
+
+    Map.take(match, keys) == Map.take(fact, keys) and
       anchor.scope_ref == match.scope_ref and anchor.occurrence_ref == match.occurrence_ref and
       anchor.actor_id == fact.author_id and match.recipient_id != fact.author_id and
       DateTime.compare(anchor.occurred_at, match.occurred_at) == :eq and
-      DateTime.compare(match.occurred_at, fact.occurred_at) == :eq and
+      DateTime.compare(match.occurred_at, event.occurred_at) == :eq and
       anchor.generation == match.channel_generation and
-      match.topic_snapshot_id == fact.selection_ref and match.topic_revision == 1 and
+      match.topic_snapshot_id == match.selection_ref and
       match.topic_evidence["scope_ref"] == fact.scope_ref and
       match.topic_evidence["authority"] == "public_post" and
-      match.topic_evidence["coverage"] == "first_publication" and
       match?(<<_::binary-size(64)>>, match.topic_evidence["condition_digest"])
+  end
+
+  defp valid_source?(%{type: "subs_post_topic_selection"} = event, match, fact) do
+    payload = event.payload
+    evidence = match.topic_evidence
+
+    evidence["coverage"] == "selection_history" and match.topic_revision > 1 and
+      match.occurrence_ref == event.id and match.operation_ref == event.operation_ref and
+      event.suboperation_ref == to_string(fact.scope_ref) and
+      event.business_key == Jason.encode!([fact.occurrence_ref, payload["sequence"]]) and
+      payload["publication_ref"] == fact.occurrence_ref and
+      payload["selection_ref"] == match.selection_ref and
+      payload["boundary"] == match.rule_boundary and
+      payload["target_ref"] == fact.target_ref and payload["scope_ref"] == fact.scope_ref and
+      payload["community_ref"] == fact.community_ref and
+      evidence["versions"] ==
+        Map.take(payload, ~w(article_revision binding_revision resource_revision))
+  end
+
+  defp valid_source?(event, match, fact) do
+    match.topic_revision == 1 and
+      match.topic_evidence["coverage"] in ["first_publication", "selection_history"] and
+      valid_p1?(event, fact)
   end
 
   defp valid_p1?(event, fact) do
@@ -160,7 +194,8 @@ defmodule GroupherServer.Subs.TopicReads do
       current.boundary < match.rule_boundary -> :pending
       current.semantics != match.topic_evidence["semantics"] -> :pending
       proof.status != :public -> :pending
-      current.republished or proof.current_selection_ref != match.topic_snapshot_id -> :pending
+      proof.current_selection_ref != match.topic_snapshot_id -> :pending
+      current.republished and match.topic_evidence["coverage"] == "first_publication" -> :pending
       true -> :eligible
     end
   end

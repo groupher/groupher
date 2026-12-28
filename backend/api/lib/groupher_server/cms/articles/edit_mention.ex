@@ -344,7 +344,11 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       suboperation_ref: instance
     }
 
-    persist_notice(registry, type, Map.merge(data, channel), meta)
+    key = {:mention, instance, fact.scope_ref}
+
+    with {:ok, _} <- Messaging.freeze_email_source_in_transaction(recipient, key) do
+      persist_notice(registry, type, Map.merge(data, channel), meta)
+    end
   end
 
   defp persist_notice(registry, type, data, meta) do
@@ -465,7 +469,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
            true <-
              event.payload.recipient_id == recipient and
                event.payload.occurrence_ref == occurrence,
-           true <- event.payload.actor_id == row.actor_id,
+           true <- actor_matches?(row, event.payload),
            true <- DateTime.compare(event.meta.occurred_at, row.occurred_at) == :eq,
            false <-
              MapSet.member?(
@@ -538,7 +542,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       } = row,
       {:ok, inputs}
       when type in ["edit", "publication"] and is_integer(scope) and scope > 0 and
-             is_integer(generation) and generation > 0 ->
+             (generation == :email or (is_integer(generation) and generation > 0)) ->
         if uuid?(id) and uuid?(occurrence) do
           {:cont, {:ok, [{row, Jason.encode!([id, scope]), generation} | inputs]}}
         else
@@ -570,12 +574,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       with %EventHub.Model.Event{} = record <- stored[key],
            {:ok, origin} <- verify_read_source(record, registry),
            true <- valid_origin?(origin),
-           %{recipient_id: ^recipient, generation: ^generation, enabled: true} = data <-
-             origin.payload,
+           %{recipient_id: ^recipient} = data <- origin.payload,
+           true <- channel_matches?(data, generation),
            true <- data.occurrence_ref == elem(row.occurrence, 1),
            true <- elem(row.occurrence, 0) == Atom.to_string(occurrence_type(origin.type)),
            true <-
-             data.actor_id == row.actor_id and
+             actor_matches?(row, data) and
                DateTime.compare(origin.meta.occurred_at, row.occurred_at) == :eq do
         {:cont, {:ok, [{row, origin} | origins]}}
       else
@@ -583,6 +587,15 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       end
     end)
   end
+
+  defp actor_matches?(%{reasons: [{"mention", _, :email}]}, _), do: true
+  defp actor_matches?(row, data), do: row.actor_id == data.actor_id
+
+  defp channel_matches?(%{generation: generation, enabled: enabled}, :email),
+    do: is_integer(generation) and generation > 0 and is_boolean(enabled)
+
+  defp channel_matches?(data, generation),
+    do: data[:generation] == generation and data[:enabled] == true
 
   defp read_locations(origins, viewer) do
     origins
@@ -699,11 +712,52 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       is_nil(event.meta.causation_id)
   end
 
+  @doc "同次编辑的完整提及集合须分别通过原事件、实例和当前权限校验。"
+  def topic_evidence(operation, scope, recipient) do
+    rows =
+      Repo.all(
+        from(r in Receipt,
+          where: r.occurrence_type == :edit and r.source_type == :post,
+          where: r.occurrence_ref == ^operation and r.scope_ref == ^scope,
+          where: r.recipient_id == ^recipient
+        )
+      )
+
+    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
+      key = Jason.encode!([row.instance_id, scope])
+
+      with %EventHub.Model.Event{id: id} <-
+             Repo.get_by(EventHub.Model.Event,
+               type: "article_edit_mention_recorded",
+               business_key: key
+             ),
+           {:ok, origin} <- source_event(id, :article_edit_mention_recorded),
+           true <- valid_origin?(origin) and origin.payload.recipient_id == recipient,
+           {:ok, state} <- evidence(origin),
+           {:ok, proof} <- reason(state, origin.payload) do
+        {:cont, {:ok, Map.put(acc, {:mention, row.instance_id}, proof)}}
+      else
+        _ -> {:halt, {:error, :direct_evidence_pending}}
+      end
+    end)
+  end
+
+  defp subscription_evidence(%{type: :article_edit_mention_recorded, payload: %{thread: "post"} = data}) do
+    GroupherServer.Subs.edit_subscription_evidence_in_transaction(
+      data.occurrence_ref,
+      data.scope_ref,
+      data.recipient_id
+    )
+  end
+
+  defp subscription_evidence(_), do: {:ok, %{}}
+
   defp deliver(origin) do
     data = origin.payload
 
     with {:ok, state} <- evidence(origin),
-         {:ok, reason} <- reason(state, data) do
+         {:ok, reason} <- reason(state, data),
+         {:ok, subscriptions} <- subscription_evidence(origin) do
       Messaging.reconcile_article_edit_mention_in_transaction(%{
         recipient_id: data.recipient_id,
         actor_id: data.actor_id,
@@ -712,7 +766,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
         occurred_at: origin.meta.occurred_at,
         source:
           {occurrence_type(origin.type), data.occurrence_ref,
-           %{{:mention, data.instance_ref} => reason}},
+           Map.put(subscriptions, {:mention, data.instance_ref}, reason)},
         proof: :confirmed
       })
     end
@@ -756,15 +810,20 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   end
 
   defp reason(:visible, data) do
-    case Messaging.comment_channel_in_transaction(data) do
-      {:ok, :terminated} ->
-        {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: nil}}
+    key = {:mention, data.instance_ref, data.scope_ref}
 
-      {:ok, {:enabled, channel}} ->
-        {:ok, %{role: :proven, authorized: true, revoked: false, inbox: channel, email: nil}}
+    with {:ok, state} <- Messaging.comment_channel_in_transaction(data),
+         {:ok, email} <- Messaging.email_source_channel_in_transaction(data.recipient_id, key) do
+      case state do
+        :terminated ->
+          {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: email}}
 
-      _ ->
-        {:error, :unknown_channel}
+        {:enabled, channel} ->
+          {:ok, %{role: :proven, authorized: true, revoked: false, inbox: channel, email: email}}
+
+        _ ->
+          {:error, :unknown_channel}
+      end
     end
   end
 

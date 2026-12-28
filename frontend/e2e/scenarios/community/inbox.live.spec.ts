@@ -8,7 +8,6 @@ import {
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
-import { enableInboxMentions } from '../../fixtures/inbox-preferences'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
 
@@ -43,6 +42,117 @@ async function data<T>(page: Page, query: string, variables: object = {}) {
   expect(response.body.errors?.length ?? 0).toBe(0)
   expect(response.body.data).toBeTruthy()
   return response.body.data!
+}
+
+type Topic = {
+  subscriptionId: string
+  revision: number
+  conditionId: string
+  keyword: string
+  field: string
+  paused: boolean
+}
+
+async function updateDockerTopic(page: Page, community: string, current?: Topic) {
+  const fields = 'subscriptionId revision conditionId keyword field paused'
+  const mutation = `mutation InboxTopic($community: String!, $command: ID!, $action: CommunitySubscriptionAction!,
+      $subscription: ID!, $revision: Int!, $condition: ID!, $keyword: String, $field: PostTopicField) {
+      updatePostTopic(community: $community, commandId: $command, action: $action,
+        subscriptionId: $subscription, revision: $revision, conditionId: $condition,
+        keyword: $keyword, field: $field) {
+        current { ${fields} }
+        receipt { subscriptionId revision conditionId }
+      }
+    }`
+  const variables = {
+    community,
+    command: randomUUID(),
+    action: current ? 'PAUSE' : 'SELECT',
+    subscription: current?.subscriptionId ?? '0',
+    revision: current?.revision ?? 0,
+    condition: current?.conditionId ?? '0',
+    ...(current ? {} : { keyword: 'Docker', field: 'FULL_TEXT' }),
+  }
+  const result = await data<{
+    updatePostTopic: {
+      current: Topic[]
+      receipt: Pick<Topic, 'subscriptionId' | 'revision' | 'conditionId'>
+    }
+  }>(page, mutation, variables)
+  expect(await data(page, mutation, variables)).toEqual(result)
+  expect(result.updatePostTopic.current).toHaveLength(1)
+  const [topic] = result.updatePostTopic.current
+  expect(topic).toMatchObject(result.updatePostTopic.receipt)
+  expect(topic).toMatchObject({ keyword: 'Docker', field: 'FULL_TEXT', paused: !!current })
+  expect(topic.revision).toBeGreaterThan(current?.revision ?? 0)
+  const readback = await data<{ ownPostTopics: Topic[] }>(
+    page,
+    `query InboxTopics($community: String!) { ownPostTopics(community: $community) { ${fields} } }`,
+    { community },
+  )
+  expect(readback.ownPostTopics).toEqual([topic])
+  return topic
+}
+
+async function publishDockerEdit(
+  owner: Page,
+  community: string,
+  snapshot: { articleId: string; snapshotId: string },
+  login: string,
+) {
+  const { articleId, snapshotId } = snapshot
+  const { forkSnapshot } = await data<{
+    forkSnapshot: { workingCopy: { id: string; articleId: string; revision: number } }
+  }>(
+    owner,
+    `mutation InboxFork($snapshot: ID!, $community: String!, $scope: ID!, $command: ID!) {
+      forkSnapshot(snapshotId: $snapshot, community: $community, scopeType: "workspace",
+        scopeId: $scope, commandId: $command) { workingCopy { id articleId revision } }
+    }`,
+    { snapshot: snapshotId, community, scope: randomUUID(), command: randomUUID() },
+  )
+  const work = forkSnapshot.workingCopy
+  expect(work.articleId).toBe(articleId)
+  const saved = await publish(owner, {
+    action: 'article.working_copy.save',
+    commandId: randomUUID(),
+    target: { articleId, community, workingCopyId: work.id },
+    revision: work.revision,
+    payload: {
+      content: {
+        format: 'plate',
+        value: [
+          {
+            type: 'p',
+            children: [
+              { text: 'Docker ' },
+              { type: 'mention', key: `user:${login}`, children: [{ text: login }] },
+            ],
+          },
+        ],
+      },
+    },
+  })
+  const mutation = `mutation InboxPublishEdit($article: ID!, $community: String!,
+    $source: ArticleWorkingCopySourceInput!, $previous: ID!, $command: ID!) {
+    publishArticle(articleId: $article, community: $community, source: $source,
+      expectedPublicSnapshotId: $previous, commandId: $command) { snapshotId plainText }
+  }`
+  const variables = {
+    article: articleId,
+    community,
+    source: { workingCopyId: work.id, revision: saved.revision },
+    previous: snapshotId,
+    command: randomUUID(),
+  }
+  const edited = await data<{ publishArticle: { snapshotId: string; plainText: string } }>(
+    owner,
+    mutation,
+    variables,
+  )
+  expect(edited.publishArticle.snapshotId).not.toBe(snapshotId)
+  expect(edited.publishArticle.plainText).toContain('Docker')
+  expect(await data(owner, mutation, variables)).toEqual(edited)
 }
 
 async function session(page: Page) {
@@ -135,14 +245,19 @@ test(
     expect(login).toBeTruthy()
     expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
     expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
-    await enableInboxMentions(users.community)
+
+    const preferences = await data<{ directPreferences: { enabled: boolean; generation: number } }>(
+      recipient,
+      'query InboxDefaults { directPreferences { enabled generation } }',
+    )
+    expect(preferences.directPreferences).toEqual({ enabled: true, generation: 0 })
 
     await preparePostList(owner, sites.community, users.community)
     const publisher = await session(owner)
     expect(publisher.isValid).toBe(true)
     const publisherLogin = publisher.user?.login
     expect(publisherLogin).toBeTruthy()
-    const { title } = await publishPost(owner, users.community)
+    const { title, snapshot } = await publishPost(owner, users.community)
     await owner.reload()
     const href = await owner.getByRole('link', { name: title, exact: true }).getAttribute('href')
     expect(href).toMatch(/\/post\/\d+$/)
@@ -162,7 +277,7 @@ test(
             {
               type: 'p',
               children: [
-                { text: 'Inbox fixture ' },
+                { text: 'Inbox mention ' },
                 { type: 'mention', key: `user:${login}`, children: [{ text: login }] },
               ],
             },
@@ -170,11 +285,23 @@ test(
         },
       },
     })
-    await data(
-      owner,
-      'mutation InboxFollow($login: String!) { follow(login: $login) { login viewerHasFollowed } }',
-      { login },
-    )
+    const parent = await publish(recipient, {
+      action: 'comment.create',
+      commandId: randomUUID(),
+      target: { article },
+      payload: { content: { format: 'markdown', markdown: 'Question for the author' } },
+    })
+    const parentId = String(parent.comment.innerId)
+    expect(parentId).toMatch(/^[1-9]\d*$/)
+    const reply = {
+      action: 'comment.create',
+      commandId: randomUUID(),
+      target: { article, parentId },
+      payload: { content: { format: 'markdown', markdown: 'Reply to the member' } },
+    } as const
+    const first = await publish(owner, reply)
+    const replay = await publish(owner, reply)
+    expect(replay.comment.innerId).toBe(first.comment.innerId)
 
     const references: Array<{ id: string; reference: string }> = []
     const streams = ['mentions', 'notifications'] as const
@@ -200,6 +327,45 @@ test(
       ).toMatchObject({ id: row.id, read: true })
       await expectUnread(recipient, 0, stream === 'mentions' ? 1 : 0)
     }
+
+    await test.step('Publish a Docker edit with a new mention and replay the same command', async () => {
+      const topic = await updateDockerTopic(recipient, users.community)
+      await publishDockerEdit(owner, users.community, snapshot, login!)
+      const mentions = await settledEntries(recipient, 'mentions', 2)
+      const unread = mentions.filter((row) => !row.read)
+      expect(unread).toHaveLength(1)
+      expect(unread[0].readRef).toBeTruthy()
+      references.push({ id: unread[0].id, reference: unread[0].readRef! })
+      await expectUnread(recipient, 1, 0)
+      const paused = await updateDockerTopic(recipient, users.community, topic)
+      expect(paused.conditionId).toBe(topic.conditionId)
+      await expectUnread(recipient, 1, 0)
+    })
+
+    await test.step('Decline direct notices without enrolling in email', async () => {
+      await visitSignedIn(recipient, home)
+      await openAccountMenu(recipient)
+      await recipient.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
+      await recipient.getByRole('button', { name: /^(Notification settings|通知设置)$/ }).click()
+      const direct = recipient.getByRole('checkbox', {
+        name: /^(Direct mentions and comment replies|直接提及和评论回复)$/,
+      })
+      await expect(direct).toBeChecked()
+      await direct.uncheck()
+      const readPreferences = () =>
+        data(
+          recipient,
+          `query InboxChannels {
+          directPreferences { enabled generation }
+          emailPreferences { verified enabled revision }
+        }`,
+        )
+      await expect.poll(readPreferences).toEqual({
+        directPreferences: { enabled: false, generation: 1 },
+        emailPreferences: { verified: false, enabled: false, revision: 0 },
+      })
+      await expectUnread(recipient, 1, 0)
+    })
 
     await recipient.goto(home)
     await openAccountMenu(recipient)
@@ -276,11 +442,5 @@ test(
       { id: publication.id, read: true },
     ])
     await expectUnread(recipient, 0, 0)
-
-    await data(
-      owner,
-      'mutation InboxUnfollow($login: String!) { undoFollow(login: $login) { login } }',
-      { login },
-    )
   },
 )

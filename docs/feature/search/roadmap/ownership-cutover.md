@@ -2,6 +2,12 @@
 
 本说明补充 [S4.2、E6.5 和 E7.3 的联合切换](../../../migrations/interaction-search-eventhub.md#search-联合切换)。搜索按产品决策 A 用相关性和完整键顺序召回，由 CMS 核对当前正文、权限和统计。热门列表及声明的统计过滤走领域 SQL。评论正文和父文章统计各有独立来源及验收条件。
 
+## 写权操作
+
+部署默认关闭搜索接管。显式配置 `EVENT_HUB_LIVE_SCOPES` 包含 `search`，设置 `SEARCH_ARTIMENTS_ENABLED=false`，提供原供应商的 `ALGOLIA_APPLICATION_ID`、`ALGOLIA_INDEX_NAME`、`SEARCH_WRITER_ENVIRONMENT` 与正整数 `SEARCH_WRITER_GENERATION`。缺少身份或旧入口仍启用时拒绝配置。
+
+停写后在 `backend/api` 执行 `mix search.ownership status` 检查阻断项。每次只执行一项 `mix search.ownership ACTION --offline OPERATION_UUID`，用新操作 UUID，按输出的代次更新配置。初次登记 `bind`，冻结 `freeze`，排空并核对来源和索引后执行 `take-over`。未结请求保留原供应商任务凭据，禁止猜测成功。接管后用 `pause` 停流，恢复时用 `resume`。每次恢复重新核对原范围和当前授权。
+
 ## 隔离验收
 
 接管和重建会检查整库待办及来源。普通 `mix test --exclude skip_ci` 会排除此切换用例。本机全套验收还须在 `backend/api` 对单独的新测试库执行下面的命令。先按照[验收指南](../../../infra/tooling/validation.md)准备隔离环境，并将 `TEST_DB_NAME` 指向该次演练的专用库。CI 分区 2 使用自己的专用库，并核对实际通过一项。
@@ -16,7 +22,7 @@ mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover
 
 当前 GraphQL [artiment 搜索入口](../../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex)继续走原平台。可信调用方用 [Search.OwnedArtiments](../../../../backend/api/lib/groupher_server/search/owned_artiments.ex) 显式执行文章全文查询及建议。该入口固定文章和评论共用的受控 provider，只接收全局搜索的服务端授权上下文。每次请求校验正式来源、已接管代次及可读重建版本，执行后复核同一版本。游标绑定代次和重建版本。评论正文参加来源和存储对账。评论全文入口只返回当前权限下的评论或回复定位。
 
-GraphQL 的 `searchOwnedArticles` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。每条结果的 `id` 是数据库标识，`path` 由同一次 CMS 授权读取提供，包含社区 slug、文章线程和当前绑定的社区内编号，可直接作为四线程详情查询的 `ArticlePathInput`。全文查询继续按相关性和稳定键返回，实时票数与评论数单独回读。原 `searchArtiments` 继续服务旧合同，热门列表继续走领域 SQL。
+GraphQL 的 `searchOwnedArticles` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。每条结果的 `id` 是数据库标识，`path` 由同一次 CMS 授权读取提供，包含社区 slug、文章线程和当前绑定的社区内编号，可直接作为四线程详情查询的 `ArticlePathInput`。全文查询继续按相关性和稳定键返回，实时票数与评论数单独回读。旧查询仅在旧代且新来源关闭时可用，查询前后核对同一写权。热门列表继续走领域 SQL。
 
 前端 `SearchBox` 当前只发出打开搜索抽屉的事件。四线程详情页面已经使用 `ArticlePathInput`，受控搜索暂未接到前端检索面板。现有入口固定文章类型并按线程和社区筛选。摘要和高亮只使用同一次 CMS 授权确认的当前公开选版。高亮段返回纯文本和匹配标记，显示由客户端文本节点负责。
 

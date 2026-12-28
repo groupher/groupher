@@ -91,7 +91,7 @@ defmodule GroupherServer.Subs.Persist do
   end
 
   defp topic_selection(%{post_enabled_from_boundary: nil}, _, _, _, %{action: action}, _)
-       when action in [:select, :resume] do
+       when action in [:select, :resume, :enable_email] do
     {:error, :post_disabled}
   end
 
@@ -112,7 +112,7 @@ defmodule GroupherServer.Subs.Persist do
              active_from_boundary: boundary,
              topic_query: Jason.decode!(canonical),
              topic_digest: digest,
-             topic_semantics: "post-direct:1"
+             topic_semantics: Subs.TopicRules.semantics(query)
            }),
          {:ok, _} <- insert_channel(condition, boundary) do
       {:ok,
@@ -249,7 +249,7 @@ defmodule GroupherServer.Subs.Persist do
   defp check_revision(_, _), do: {:error, :stale_subscription}
 
   defp change_selection(%{post_enabled_from_boundary: nil}, _, _, _, action, _)
-       when action in [:select, :resume] do
+       when action in [:select, :resume, :enable_email] do
     {:error, :post_disabled}
   end
 
@@ -279,12 +279,50 @@ defmodule GroupherServer.Subs.Persist do
     end
   end
 
+  defp change_selection(_domain, _user_id, _resource, current, action, boundary)
+       when action in [:enable_email, :disable_email] do
+    with {:ok, _} <- change_email(current, action, boundary),
+         {:ok, _} <- advance_subscription(current, :retain, boundary) do
+      {:ok, %{subscription_id: current.subscription_id, revision: current.revision + 1}}
+    end
+  end
+
   defp change_selection(_domain, _user_id, _resource, current, action, boundary) do
     with {:ok, attrs} <- interval(current, action, boundary),
          {:ok, _} <- update_condition(current, attrs),
          {:ok, _} <- update_channel(current, action),
          {:ok, _} <- advance_subscription(current, action, boundary) do
       {:ok, %{subscription_id: current.subscription_id, revision: current.revision + 1}}
+    end
+  end
+
+  defp change_email(%{condition_start: nil}, :enable_email, _), do: {:error, :subscription_paused}
+
+  defp change_email(current, action, boundary) do
+    identity = %{condition_id: current.condition_id, channel_type: :email}
+
+    case {action, Repo.get_by(ConditionChannel, identity)} do
+      {:enable_email, nil} ->
+        Repo.insert(
+          struct!(
+            ConditionChannel,
+            Map.merge(identity, %{generation: 1, enabled_from_boundary: boundary})
+          )
+        )
+
+      {:enable_email, %{enabled_from_boundary: nil} = channel} ->
+        Repo.update(
+          Ecto.Changeset.change(channel,
+            generation: channel.generation + 1,
+            enabled_from_boundary: boundary
+          )
+        )
+
+      {:disable_email, %{enabled_from_boundary: start} = channel} when is_integer(start) ->
+        Repo.update(Ecto.Changeset.change(channel, enabled_from_boundary: nil))
+
+      _ ->
+        {:error, :invalid_channel_change}
     end
   end
 

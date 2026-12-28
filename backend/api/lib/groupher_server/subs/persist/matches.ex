@@ -177,7 +177,11 @@ defmodule GroupherServer.Subs.Persist.Matches do
            on_conflict: :nothing,
            returning: true
          ) do
-      {1, [record]} -> publish(registry, record)
+      {1, [record]} ->
+        with {:ok, _} <- GroupherServer.Subs.EmailAuthorization.freeze(record) do
+          publish(registry, record)
+        end
+
       {0, []} -> existing(attrs)
     end
   end

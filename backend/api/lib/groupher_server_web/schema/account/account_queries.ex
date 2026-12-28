@@ -98,6 +98,12 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
       resolve(&R.Accounts.Profiles.default_community_suggestions/3)
     end
 
+    @desc "Read the viewer’s in-app settings for direct mentions and comment replies."
+    field :direct_preferences, :direct_preferences do
+      middleware(M.Authorize, :login)
+      resolve(&R.Accounts.Mailbox.direct_preferences/3)
+    end
+
     @desc "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
     field :mailbox_detail, :mailbox_detail do
       arg(:id, non_null(:id))

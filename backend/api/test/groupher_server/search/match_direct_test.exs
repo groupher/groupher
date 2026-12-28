@@ -199,7 +199,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
              "archived" => {:ok, {:not_matched, before_state}},
              "tagged" => {:ok, {:not_matched, before_tag}},
              "unsupported" => {:error, :invalid_filter},
-             "fulltext" => {:error, :unsupported_match_condition}
+             "fulltext" => {:ok, {:not_ready, _}}
            } = results
 
     assert before_tag.candidate_key == "tagged"

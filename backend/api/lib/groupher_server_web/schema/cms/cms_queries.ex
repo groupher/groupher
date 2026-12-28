@@ -21,6 +21,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   alias Passport.GateAction, as: Action
 
   object :cms_queries do
+    import_fields(:topic_queries)
     @desc "社区诊断日志"
     field :paged_community_logs, :community_logs do
       arg(:community, non_null(:string))
@@ -776,6 +777,14 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       pagi()
 
       resolve(&R.CMS.Communities.paged_communities/3)
+    end
+
+    field :post_subscription_choice, :post_subscription_choice do
+      arg(:article, non_null(:article_path_input))
+      arg(:option, non_null(:post_subscription_option))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :article)
+      resolve(&R.CMS.Communities.post_subscription_choice/3)
     end
 
     @desc "本人在当前社区可选择的公开 Post 站内提醒。"

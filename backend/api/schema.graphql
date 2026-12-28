@@ -389,6 +389,8 @@ type RootQueryType {
   "communities with pagination info"
   pagedCommunities(filter: CommunitiesFilter, pagi: PagiInput): CommunityPage
 
+  postSubscriptionChoice(article: ArticlePathInput!, option: PostSubscriptionOption!): PostSubscriptionChoice
+
   "本人在当前社区可选择的公开 Post 站内提醒。"
   communitySubscriptionChoice(community: String!): CommunitySubscriptionChoice
 
@@ -855,6 +857,11 @@ type RootMutationType {
   "Confirm one mailbox stream, resuming with the same operation until complete."
   markReadAll(type: MailboxType!, operationRef: String!): MailboxReadResult
 
+  "社区所有者按当前边界建立私有社区、授予或撤销成员实例。"
+  updatePrivateMembership(
+    community: String!, commandId: ID!, action: PrivateMembershipAction!, userId: ID!, memberId: ID!, boundary: Int!
+  ): PrivateMembershipUpdate
+
   "Create an Application-scoped Community Logo upload intent"
   createCommunityApplicationLogoUploadIntent(input: ApplicationLogoUploadInput!): ApplicationLogoUploadIntent!
 
@@ -1190,6 +1197,10 @@ type RootMutationType {
 
   "unset category to a community"
   unsetCategory(commandId: ID!, community: String!, categoryId: ID!): Community
+
+  updatePostSubscription(
+    article: ArticlePathInput!, option: PostSubscriptionOption!, scopeRef: ID!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!
+  ): CommunitySubscriptionUpdate
 
   "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"
   updateCommunitySubscription(
@@ -9581,7 +9592,31 @@ type Dsb {
   enabledThirdPartyAnalytics: [DsbThirdPartyAnalytics]
 }
 
+enum PrivateMembershipAction {
+  PRIVATE
+  GRANT
+  REVOKE
+}
+
+type PrivateMembershipUpdate {
+  memberId: ID!
+  boundary: Int!
+  currentBoundary: Int!
+}
+
+enum PostSubscriptionOption {
+  POST_COMMENT
+  POST_SOLUTION
+}
+
+type PostSubscriptionChoice {
+  scopeRef: ID!
+  current: CommunitySubscription
+}
+
 enum CommunitySubscriptionAction {
+  ENABLE_EMAIL
+  DISABLE_EMAIL
   SELECT
   PAUSE
   RESUME
@@ -9589,6 +9624,7 @@ enum CommunitySubscriptionAction {
 }
 
 type CommunitySubscription {
+  emailEnabled: Boolean!
   subscriptionId: ID!
   revision: Int!
   paused: Boolean!

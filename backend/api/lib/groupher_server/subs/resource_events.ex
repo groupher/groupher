@@ -250,7 +250,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
       authorized: eligible,
       revoked: not eligible,
       inbox: if(eligible, do: {match.channel_generation, match.channel_generation}),
-      email: nil
+      email: Subs.EmailAuthorization.channel(match, eligible)
     }
 
     %{{:subscription, match.match_ref} => reason}
@@ -264,6 +264,15 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   def deliver(%Match{}), do: {:error, :match_conflict}
+
+  @doc "邮件发送前复核原资源发生、绑定及当前资格。"
+  def delivery_eligibility(match) do
+    case verified(match) do
+      {:ok, :public, _, eligibility} -> {:ok, eligibility}
+      {:error, _} = error -> error
+      _ -> {:error, :resource_unverified}
+    end
+  end
 
   defp verified(match) do
     type =

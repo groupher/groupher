@@ -8,7 +8,11 @@
 
 [MSG5.a 投递合同](roadmap/msg5-a-delivery-contract.md#隔离持久化)记录从规范 Notice 分配投递、领取、冻结到原键对账的测试入口。夹具只允许同步内存替身，现役消息消费与供应商接入仍待联验。
 
-[受控地址与资格复核](roadmap/msg5-a-delivery-contract.md#受控地址与资格复核)覆盖独立库中的地址变更、原始邮件资格及调用前复核。仅用测试夹具登记邮箱证明。
+[邮箱验证与偏好](../../../backend/api/lib/groupher_server/messaging/delivery_route.ex)绑定当前账号地址和修订。隔离收件进程接收一次性令牌，15 分钟内确认后仍须显式启用。换址、关闭或重新启用使旧授权失效。缺凭据或未配置本机隔离供应商时拒绝签发和投递。
+
+[邮件队列](../../../backend/api/lib/groupher_server/messaging/email_queue.ex)在原发生事务保留首次同意或拒绝，按收件人和原 Notice 合并邮件理由。站内展示有独立资格。隔离环境由 [EmailWorker](../../../backend/api/lib/groupher_server/messaging/email_worker.ex) 单次领取即时项目，核对原授权和当前地址，使用固定私有模板。订阅单理由暂缓，等待 Match 和资源可见性联验。未知受理用 `reconcile_page/2` 按原账户和游标对账，缺证继续冻结。
+
+[账号验证测试](../../../backend/api/test/groupher_server/messaging/email_preferences_test.exs)及[队列测试](../../../backend/api/test/groupher_server/messaging/email_queue_test.exs)覆盖一次性验证、重放拒绝、无展示行及断连恢复。当前只在测试构建中启用隔离供应商，正式外发保持关闭。
 
 ## 当前路径
 
@@ -22,7 +26,9 @@
 | Blog / Changelog 评论提及 | 创建、回复、编辑新增 inline @ 均用该线程的原事件和原 R，经同一 [Comment Outbox](../../../backend/api/lib/groupher_server/cms/comments/notice_outbox.ex)交付；创建与回复各用原评论 ID，编辑新增 @ 用原编辑 UUID                            | 只支持直接提及。原收件人偏好和当前 Gate 同时有效才可交付。Post 的直接角色和资源订阅规则不扩展到这些线程。 |
 | 点赞和收藏                | [互动消费者](../../../backend/api/lib/groupher_server/cms/interactions/consumers/effects.ex)经 [InboxAccess](../../../backend/api/lib/groupher_server/cms/interactions/inbox_access.ex)核对原发生、演员、收件人和范围后写统一事实         | 表情没有通知资格。缺失社区上下文的普通收藏不能推成共享范围。                                              |
 
-[直接提及偏好](../../../backend/api/lib/groupher_server/messaging/direct_preferences.ex)按原发生时启用代次和本人当前设置复核资格。关闭再开不补发。当前已确认历史在读侧复核当下权限，无需用首次交付期限判定。
+[站内直接通知偏好](../../../backend/api/lib/groupher_server/messaging/direct_preferences.ex)覆盖直接提及和评论回复。普通账号默认启用。新发生在收件人锁内冻结首个正代次和账号专属标识，旧缺证仍待核验。首次确认启用延续原区间，关闭终止原资格，重新开启只影响新发生。已确认历史按来源和当前权限复核。
+
+本人通过 `directPreferences { enabled generation }` 读取设置，未显式保存时版本为 0。用 `updateDirectPreferences(enabled: false, generation: 0, commandId: "UUID") { enabled generation }` 提交，重试复用命令 ID，回执返回原操作结果。站内设置独立于邮件授权。参见[账号回归](../../../backend/api/test/groupher_server_web/query/accounts/mailbox_test.exs)及[评论回归](../../../backend/api/test/groupher_server/cms/comments/notice_delivery_test.exs)。
 
 ```text
 原命令或受信任务 -> 原发生、原收件人、当前授权 -> 统一事实与展示

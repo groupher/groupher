@@ -79,7 +79,7 @@ defmodule GroupherServer.Search.PgArticles do
   end
 
   defp fetch_ranked(base, text, after_key, size) do
-    matched = Enum.reduce(String.split(text), from(d in subquery(base)), &match_word/2)
+    matched = matching(base, text)
 
     ranked =
       from(d in matched,
@@ -115,6 +115,12 @@ defmodule GroupherServer.Search.PgArticles do
       asc: fragment("? COLLATE \"C\"", d.resource_id),
       asc: d.binding_id
     )
+  end
+
+  @doc false
+  def matching(base, text) do
+    words = text |> String.downcase(:ascii) |> String.split()
+    Enum.reduce(words, from(d in subquery(base)), &match_word/2)
   end
 
   defp match_word(word, query) do

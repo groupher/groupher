@@ -27,13 +27,27 @@ defmodule GroupherServer.Subs.Query do
 
   def current_for_actor(_, _), do: {:error, :invalid_subscription_request}
 
+  @doc "只返回请求社区当前连续绑定上的本人选项。"
+  def post_choice(article, %User{} = actor, option)
+      when option in [:post_comment, :post_solution] do
+    with true <- Subs.Config.resource_enabled?(),
+         {:ok, fact} <- CMS.post_subscription_scope(article, actor),
+         {:ok, selected} <- current(fact.community_ref, actor.id, fact.scope_ref, option) do
+      {:ok, %{scope_ref: fact.scope_ref, current: selected}}
+    else
+      false -> {:ok, nil}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc "只提供当前可读社区中已建域的站内选项。"
   def choice(community, %User{id: id} = actor) do
     with true <- Subs.Config.enabled?(),
          {:ok, canonical} <- CMS.check_resource_access(actor, :read, community),
          {:ok, domain} <- domain(canonical.ref),
          {:ok, selected} <- current(canonical.ref, id) do
-      {:ok, %{post_available: not is_nil(domain.post_enabled_from_boundary), current: selected}}
+      available = not is_nil(domain.post_enabled_from_boundary)
+      {:ok, %{post_available: available, topic_available: available and Subs.Config.topics_enabled?(), current: selected}}
     else
       false -> {:ok, nil}
       {:error, :subs_domain_unavailable} -> {:ok, nil}
@@ -170,6 +184,8 @@ defmodule GroupherServer.Subs.Query do
         on: c.subscription_id == s.id and c.community_ref == d.community_ref,
         join: ch in ConditionChannel,
         on: ch.condition_id == c.id,
+        left_join: email in ConditionChannel,
+        on: email.condition_id == c.id and email.channel_type == :email,
         where: d.community_ref == ^community_ref and is_nil(d.retired_at),
         where: s.user_id == ^user_id and is_nil(s.cancelled_at_boundary),
         where:
@@ -187,6 +203,7 @@ defmodule GroupherServer.Subs.Query do
           post_generation: d.post_generation,
           module_start: d.post_enabled_from_boundary,
           condition_start: c.active_from_boundary,
+          email_enabled: not is_nil(email.enabled_from_boundary),
           channel_start: ch.enabled_from_boundary
         }
       )

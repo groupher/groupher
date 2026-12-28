@@ -171,6 +171,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
     test "原渠道缺证有界退避，撤销后新任务可以独立收敛", f do
       {registry, fact, subscription} = inbox_work(f)
+      simulate_missing_channel(f.reader)
 
       original =
         Repo.get_by!(Event,
@@ -460,8 +461,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
           try do
             assert {:ok, results} = direct([{fact, receipt}])
-            expected = if unquote(first) == :settings, do: {:enabled, {1, 1}}, else: :pending
-            assert Map.values(results) == [expected]
+            assert Map.values(results) == [{:enabled, {1, 1}}]
           after
             Repo.delete_all(
               from(p in GroupherServer.Messaging.DirectPreferences.Proof,
@@ -602,8 +602,19 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
     end
 
+    test "默认授权直接提及，首次显式关闭终止原依据", f do
+      {_, _, event} = inbox_work(f)
+      assert {:ok, :mention} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, %{mention: 1}} = NotificationRead.summary(f.reader.id)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), false, 0)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 1)
+      assert {:ok, :notification} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, %{mention: 0, notification: 1}} = NotificationRead.summary(f.reader.id)
+    end
+
     test "原提及缺设置时真实 Match 延后，后来开启也不追认", f do
       {registry, _, event} = inbox_work(f)
+      simulate_missing_channel(f.reader)
       assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
       assert {:error, :direct_evidence_pending} = deliver_direct(event.causation_id, f.reader)
 
@@ -619,6 +630,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       command = Ecto.UUID.generate()
       assert {:ok, post} = publish(f, command)
       {fact, _, _, receipt} = evidence(f, post.id, command)
+      simulate_missing_channel(f.reader)
       key = {fact.occurrence_ref, fact.scope_ref, receipt.instance_id, f.reader.id}
       assert {:ok, %{^key => :pending}} = direct([{fact, receipt}])
       assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
@@ -1387,6 +1399,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {other, _} = choose_reader(f)
     registry = PostPublicationJoint.registry!()
     {fact, root} = scan_source(f)
+    simulate_missing_channel(f.reader)
     assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     by_recipient = Map.new(matches(fact), &{&1.recipient_id, &1})
@@ -2103,6 +2116,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
   test "有真实直接提及但其独立渠道依据未接入时保留待核验", f do
     {registry, _, _} = inbox_work(f)
+    simulate_missing_channel(f.reader)
 
     {result, sample} =
       SqlCapture.capture("pending", "subs_match_inbox", fn -> inbox_next(registry) end)
@@ -2635,6 +2649,15 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     IO.inspect({path, SqlCapture.counts(sample.queries), sample.elapsedUs, slowest},
       label: "Subs inbox SQL"
     )
+  end
+
+  defp simulate_missing_channel(reader) do
+    alias Messaging.DirectPreferences.Proof
+
+    assert {1, _} =
+             Repo.update_all(from(p in Proof, where: p.recipient_id == ^reader.id),
+               set: [generation: nil, enabled: nil, operation_ref: nil]
+             )
   end
 
   defp inbox_work(f) do

@@ -218,6 +218,22 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   def submit(_, _, _, _), do: {:error, :unsupported_result}
 
+  @doc "使用原地址证明复核后的隔离提交，响应丢失时只允许按原键对账。"
+  def submit_verified(ledger, recipient, identity, current, reply)
+      when reply in [:accept, :disconnect, :unknown, :permanent_rejection, :credentials_expired] do
+    with_ledger(ledger, fn ->
+      with {:ok, proof} <- DeliveryStore.proof(identity),
+           {:ok, :ready} <- check_available(ledger, proof) do
+        case DeliveryStore.invoke_verified(recipient, identity, current, fn _ ->
+               record(ledger, proof, reply)
+             end) do
+          {:ok, result} -> result
+          error -> error
+        end
+      end
+    end)
+  end
+
   defp submit_locked(ledger, identity, current, reply) do
     with {:ok, proof} <- DeliveryStore.proof(identity),
          {:ok, :ready} <- check_available(ledger, proof) do

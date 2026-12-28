@@ -67,6 +67,7 @@ defmodule GroupherServer.Subs.TopicScan do
   )
 
   listen([
+    :subs_post_topic_selection,
     :post_first_visible,
     :subs_post_topic_scan_page,
     :subs_post_topic_pending_condition,
@@ -107,16 +108,18 @@ defmodule GroupherServer.Subs.TopicScan do
     end
   end
 
+  defp dispatch(registry, %{type: :subs_post_topic_selection} = root), do: scan(registry, root, 0)
+
   defp dispatch(registry, %{type: :post_first_visible} = root), do: scan(registry, root, 0)
 
   defp dispatch(registry, %{type: :subs_post_topic_scan_page} = page) do
-    with {:ok, root} <- original(registry, page, :post_first_visible, page.payload.cursor) do
+    with {:ok, root} <- scan_origin(registry, page) do
       scan(registry, root, page.payload.cursor)
     end
   end
 
   defp dispatch(registry, %{type: :subs_post_topic_pending_condition} = item) do
-    with {:ok, root} <- original(registry, item, :post_first_visible, item.payload.cursor) do
+    with {:ok, root} <- scan_origin(registry, item) do
       case Subs.TopicMatches.claim_one(registry, root.id, item.payload.cursor) do
         {:error, :post_scan_terminated} -> {:ok, :terminated}
         result -> result
@@ -129,7 +132,8 @@ defmodule GroupherServer.Subs.TopicScan do
   end
 
   defp dispatch(registry, %{type: :subs_post_topic_recheck_page} = page) do
-    with {:ok, root} <- original(registry, page, :subs_post_topic_choice_changed, page.payload.cursor) do
+    with {:ok, root} <-
+           original(registry, page, :subs_post_topic_choice_changed, page.payload.cursor) do
       recheck(registry, root, page.payload.cursor)
     end
   end
@@ -138,7 +142,12 @@ defmodule GroupherServer.Subs.TopicScan do
     with {:ok, root} <-
            original(registry, item, :subs_post_topic_choice_changed, item.payload.match_event_id),
          {:ok, event} <-
-           EventHub.source_event(registry, item.payload.match_event_id, :subs_post_topic_matched, 1),
+           EventHub.source_event(
+             registry,
+             item.payload.match_event_id,
+             :subs_post_topic_matched,
+             1
+           ),
          true <- Subs.TopicMatches.recheck_target?(root.payload, event.payload.match_ref) do
       Subs.TopicInbox.recheck_in_transaction(registry, event.id)
     else
@@ -174,7 +183,8 @@ defmodule GroupherServer.Subs.TopicScan do
 
     with {:ok, recovery} <- original(registry, event, :subs_post_restored, payload.cursor),
          {:ok, root, fact, domain} <- CMS.recover_post_subscription_source(registry, recovery),
-         {:ok, page} <- Subs.TopicMatches.recovery_claim(registry, root, fact, domain, cursor, mode),
+         {:ok, page} <-
+           Subs.TopicMatches.recovery_claim(registry, root, fact, domain, cursor, mode),
          {:ok, _} <- queue_restore(registry, recovery, page.claims, mode),
          {:ok, _} <- continue(registry, recovery, :subs_post_topic_restore_page, page.next) do
       CMS.verify_post_subscription_recovery_deadline(root)
@@ -260,6 +270,16 @@ defmodule GroupherServer.Subs.TopicScan do
 
   defp continue(registry, root, type, cursor) do
     persist(registry, root, type, %{origin_id: root.id, cursor: cursor}, cursor)
+  end
+
+  defp scan_origin(registry, child) do
+    case Repo.get(EventHub.Model.Event, child.payload.origin_id) do
+      %{type: "subs_post_topic_selection"} ->
+        original(registry, child, :subs_post_topic_selection, child.payload.cursor)
+
+      _ ->
+        original(registry, child, :post_first_visible, child.payload.cursor)
+    end
   end
 
   defp original(registry, event, type, key) do

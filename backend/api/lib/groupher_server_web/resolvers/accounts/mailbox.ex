@@ -7,6 +7,20 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Mailbox do
 
   alias GroupherServer.{Accounts, Pagi}
 
+  def direct_preferences(_root, _args, %{context: %{cur_user: viewer}}) do
+    Accounts.direct_preferences(viewer)
+  end
+
+  def update_direct_preferences(_root, %{command_id: command_id} = args, %{
+        context: %{cur_user: viewer}
+      }) do
+    Accounts.update_direct_preferences(
+      viewer,
+      command_id,
+      Map.take(args, [:enabled, :generation])
+    )
+  end
+
   def mailbox_status(_root, _args, %{context: %{cur_user: viewer}}) do
     Accounts.inbox_summary(viewer)
   end
