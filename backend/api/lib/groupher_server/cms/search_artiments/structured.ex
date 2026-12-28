@@ -226,16 +226,19 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
            {:ok, query} <- Search.filter_authorized(query, filter, spec.fields, ctx) do
         rows =
           Repo.all(
-            from([instance: i, dashboard: d] in query,
-              select_merge: %{scope_ref: i.id, enable: d.enable}
+            from([instance: i, dashboard: d, community: c] in query,
+              select_merge: %{scope_ref: i.id, enable: d.enable, community_slug: c.slug}
             )
           )
 
         hits =
           for row <- rows,
               match?({:ok, _}, Enable.thread?(%{dashboard: %{enable: row.enable}}, thread)) do
+            path = %{community: row.community_slug, thread: thread, inner_id: row.inner_id}
+
             row
-            |> Map.delete(:enable)
+            |> Map.drop([:enable, :community_slug])
+            |> Map.put(:path, path)
             |> Map.put(:key, {:article, thread, row.id, row.scope_ref})
           end
 

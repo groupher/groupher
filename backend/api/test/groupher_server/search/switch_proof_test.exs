@@ -188,6 +188,10 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
     assert is_binary(graphql_cursor)
 
+    for fixture <- fixtures do
+      assert_detail_path(fixture)
+    end
+
     assert {:ok, comment} =
              CMS.Comments.create_comment(
                post.site,
@@ -424,6 +428,43 @@ defmodule GroupherServer.Search.SwitchProofTest do
       assert %{key: {:article, :post, ^id, _}, upvotes_count: ^votes, comments_count: ^comments} =
                hit
     end
+  end
+
+  defp assert_detail_path(%{site: site, article: article}) do
+    thread = article.thread |> Atom.to_string() |> String.upcase()
+
+    document = """
+    query OwnedSearchPath($community: String!, $thread: ArticleThread!) {
+      searchOwnedArticles(text: "handoffneedle", communityRef: $community, thread: $thread) {
+        entries { id path { community thread innerId } }
+      }
+    }
+    """
+
+    variables = %{"community" => site.ref, "thread" => thread}
+
+    assert {:ok,
+            %{data: %{"searchOwnedArticles" => %{"entries" => [%{"id" => id, "path" => path}]}}}} =
+             Absinthe.run(document, GroupherServerWeb.Schema, variables: variables, context: %{})
+
+    assert id == article.id
+
+    assert path == %{
+             "community" => site.slug,
+             "thread" => thread,
+             "innerId" => to_string(article.inner_id)
+           }
+
+    detail_field = Atom.to_string(article.thread)
+
+    detail =
+      "query OwnedSearchDetail($article: ArticlePathInput!) { #{detail_field}(article: $article) { id } }"
+
+    assert {:ok, %{data: %{^detail_field => %{"id" => ^id}}}} =
+             Absinthe.run(detail, GroupherServerWeb.Schema,
+               variables: %{"article" => path},
+               context: %{}
+             )
   end
 
   defp graphql_search(site, cursor \\ nil) do

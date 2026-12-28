@@ -10963,8 +10963,16 @@ enum SearchArtimentSort {
   RELEVANCE
 }
 
+"当前公开绑定的文章详情定位。"
+type OwnedArticleSearchPath {
+  community: String!
+  thread: ArticleThread!
+  innerId: ID!
+}
+
 type OwnedArticleSearchHit {
   id: ID!
+  path: OwnedArticleSearchPath!
   title: String!
   upvotesCount: Int!
   commentsCount: Int!
