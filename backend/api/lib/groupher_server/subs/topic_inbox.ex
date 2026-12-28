@@ -1,6 +1,6 @@
 defmodule GroupherServer.Subs.TopicInbox do
   @moduledoc """
-  独立隔离装配中的话题站内交接。
+  受控快照中的话题站内交接。
 
       原话题事件 -> 原 P1 与活动期 -> 统一站内理由
   """
@@ -11,30 +11,34 @@ defmodule GroupherServer.Subs.TopicInbox do
 
   listen([:subs_post_topic_matched])
 
-  @doc "显式隔离装配，保存 Match 前固定实际路由。"
+  @doc "从启动快照取得话题路由，测试环境允许显式隔离装配。"
+  def registry! do
+    case EventHub.live_registry(:post_subscriptions) do
+      {:ok, %{post_topics: true} = live} -> live
+      _ -> fixture_registry!()
+    end
+  end
+
   if Application.compile_env(:groupher_server, :env) == :test do
-    def registry! do
+    defp fixture_registry! do
       EventHub.assemble_fixture!(
         [Subs.TopicEvents, __MODULE__],
         [isolated_topic_inbox: :runner],
-        [subs_post_topic_choice_changed: "isolated topic recheck evidence"],
+        [
+          subs_post_topic_selection: "isolated selection evidence only",
+          subs_post_topic_choice_changed: "isolated topic recheck evidence"
+        ],
         [],
         %{instance: "meh-09", build: "topic-inbox"}
       )
     end
   else
-    def registry!, do: raise(ArgumentError, "controlled topic snapshot unavailable")
+    defp fixture_registry!, do: raise(ArgumentError, "controlled topic snapshot unavailable")
   end
 
   @impl true
   def handle(event, _) do
-    registry =
-      case EventHub.live_registry(:post_subscriptions) do
-        {:ok, %{post_topics: true} = live} -> live
-        _ -> registry!()
-      end
-
-    case reconcile_in_transaction(registry, event.id) do
+    case reconcile_in_transaction(registry!(), event.id) do
       {:ok, _} -> {:ok, :completed}
       {:error, reason} -> {:error, {:retry, reason}}
     end
@@ -45,7 +49,9 @@ defmodule GroupherServer.Subs.TopicInbox do
     case Subs.TopicMatches.delivery_evidence(registry, event_id) do
       {:ok, %{fact: fact, match: match, eligibility: :eligible, domain: domain} = evidence} ->
         case GroupherServer.CMS.post_subscription_first_delivery_boundary(evidence) do
-          {:ok, :continuous} -> Subs.MatchEvents.project_recipient(fact, domain, match)
+          {:ok, :continuous} ->
+            Subs.MatchEvents.project_recipient(fact, domain, match)
+
           {:error, :post_recovery_deadline_unverified} = error ->
             if evidence.recovery_authorized?, do: {:ok, :recovery_only}, else: error
         end
@@ -73,7 +79,8 @@ defmodule GroupherServer.Subs.TopicInbox do
   end
 
   @doc "恢复单项以当前收件人的原 Match 合并全部有效站内依据。"
-  def recover_in_transaction(%{author_id: id}, _, %Match{recipient_id: id}), do: {:ok, :self_authored}
+  def recover_in_transaction(%{author_id: id}, _, %Match{recipient_id: id}),
+    do: {:ok, :self_authored}
 
   def recover_in_transaction(fact, domain, %Match{authorization_type: :public_post} = match) do
     Subs.MatchEvents.recover_in_transaction(match, fact, domain)

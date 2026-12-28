@@ -15,7 +15,10 @@ defmodule GroupherServer.Test.Subs.TopicRecheckProbe do
     EventHub.assemble_fixture!(
       [Subs.TopicEvents, __MODULE__],
       [isolated_topic_recheck_probe: :runner],
-      [subs_post_topic_matched: "isolated topic evidence only"],
+      [
+        subs_post_topic_selection: "isolated selection evidence only",
+        subs_post_topic_matched: "isolated topic evidence only"
+      ],
       [],
       %{instance: "meh-09", build: "topic-recheck-probe"}
     )

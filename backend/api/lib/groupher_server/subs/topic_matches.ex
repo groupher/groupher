@@ -15,7 +15,7 @@ defmodule GroupherServer.Subs.TopicMatches do
 
   @doc "仅从隔离首发事实读取候选，调用者须持有事务并处理待查结果。"
   def claim_page(registry, source_id, cursor) when is_integer(cursor) and cursor >= 0 do
-    with {:ok, root, fact} <- claim_source(source_id),
+    with {:ok, root, fact} <- claim_source(registry, source_id),
          {:ok, candidates} <- Subs.Query.topic_candidates(fact, cursor),
          {:ok, page} <- TopicRules.page(candidates, cursor, 9_223_372_036_854_775_807),
          {:ok, results} <- match_original_selection(fact, page.items),
@@ -30,7 +30,7 @@ defmodule GroupherServer.Subs.TopicMatches do
   @doc "独立续查待证条件，只允许原 P1 范围内的同一条件。"
   def claim_one(registry, source_id, condition_id)
       when is_integer(condition_id) and condition_id > 0 do
-    with {:ok, root, fact} <- claim_source(source_id),
+    with {:ok, root, fact} <- claim_source(registry, source_id),
          {:ok, rows} <- Subs.Query.topic_candidates(fact, condition_id - 1),
          candidates = Enum.take_while(rows, &(&1.condition_id == condition_id)),
          {:ok, results} <- match_original_selection(fact, candidates),
@@ -71,7 +71,11 @@ defmodule GroupherServer.Subs.TopicMatches do
   @doc "复核恢复单项的原 Match 和仍有效的当前话题条件。"
   def recovery_eligibility(match, fact, domain) do
     if original?(match, fact) do
-      recheck_source(match, %{fact: fact, status: :public, domain: {:ok, %{fact.community_ref => domain}}})
+      recheck_source(match, %{
+        fact: fact,
+        status: :public,
+        domain: {:ok, %{fact.community_ref => domain}}
+      })
     else
       {:error, :topic_source_unverified}
     end
@@ -83,7 +87,34 @@ defmodule GroupherServer.Subs.TopicMatches do
       is_integer(fact.rule_boundary) and fact.rule_boundary <= domain.boundary
   end
 
-  defp claim_source(source_id) do
+  defp claim_source(registry, source_id) do
+    case Repo.get(EventHub.Model.Event, source_id) do
+      %{type: "subs_post_topic_selection"} ->
+        with {:ok, root} <-
+               EventHub.source_event(registry, source_id, :subs_post_topic_selection, 1),
+             {:ok, history} <- Subs.TopicHistory.load(registry, root.payload.publication_ref),
+             true <-
+               Enum.any?(
+                 history,
+                 &(&1.root.id == source_id or
+                     (&1.revision == 1 and &1.fact.selection_ref == root.payload.selection_ref))
+               ),
+             current = List.last(history) do
+          {:ok, root, Map.put(current.fact, :topic_history, history)}
+        else
+          {:error, _} = error -> error
+          _ -> {:error, :topic_source_unverified}
+        end
+
+      _ ->
+        with {:ok, root, fact, _} <- locked_publication(source_id) do
+          {:ok, root, fact}
+        end
+    end
+  end
+
+  @doc "在同一锁序中核验首发来源和规则域，供历史版本扫描复用。"
+  def locked_publication(source_id) do
     with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
          {:ok, root} <-
            EventHub.source_event(
@@ -94,7 +125,7 @@ defmodule GroupherServer.Subs.TopicMatches do
            ),
          {:ok, fact, domain} <- PostPublicationScan.locked_source(root),
          true <- original_domain?(fact, domain) do
-      {:ok, root, fact}
+      {:ok, root, fact, domain}
     else
       false -> {:error, :topic_source_unverified}
       {:error, _} = error -> error
@@ -125,7 +156,8 @@ defmodule GroupherServer.Subs.TopicMatches do
   defp scoped_matches(scope) do
     from(m in Match,
       where: m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
-      where: m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
+      where:
+        m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
       where: m.community_ref == ^scope.community_ref and m.rule_boundary < ^scope.boundary
     )
   end
@@ -174,7 +206,51 @@ defmodule GroupherServer.Subs.TopicMatches do
          %Match{authorization_type: :public_post_topic} = saved <-
            Repo.get(Match, event.payload.match_ref),
          true <- Subs.TopicEvents.valid_record?(event, saved),
-         {:ok, root} <-
+         {:ok, evidence} <- delivery_source(registry, saved) do
+      {:ok, evidence}
+    else
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  @doc "邮件冻结前沿同一原选版交接重新核验资格。"
+  def verify_delivery(%Match{authorization_type: :public_post_topic} = saved) do
+    with {:ok, registry} <- EventHub.live_registry(:post_subscriptions),
+         %EventHub.Model.Event{id: id} <-
+           Repo.get_by(EventHub.Model.Event,
+             type: "subs_post_topic_matched",
+             business_key: Jason.encode!([saved.match_ref])
+           ) do
+      verify(registry, id)
+    else
+      _ -> {:ok, :pending}
+    end
+  end
+
+  defp delivery_source(registry, %{topic_evidence: %{"coverage" => "selection_history"}} = saved) do
+    with {:ok, history} <-
+           Subs.TopicHistory.load(registry, saved.topic_evidence["publication_ref"]),
+         %{fact: fact, domain: domain} = origin <- Enum.at(history, saved.topic_revision - 1),
+         true <- original?(saved, fact) and origin.root.id == saved.source_event_id,
+         {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id),
+         row = Enum.find(rows, &(&1.condition_id == saved.condition_id)),
+         {:ok, status} <- recheck_history(saved, row, history) do
+      {:ok,
+       %{
+         fact: fact,
+         domain: domain,
+         match: saved,
+         eligibility: status,
+         recovery_authorized?: false,
+         original_visibility?: true
+       }}
+    else
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  defp delivery_source(_, saved) do
+    with {:ok, root} <-
            EventHub.source_event(
              PostPublicationJoint.registry!(),
              saved.source_event_id,
@@ -195,6 +271,58 @@ defmodule GroupherServer.Subs.TopicMatches do
        }}
     else
       _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  defp recheck_history(_, nil, _), do: {:ok, :terminated}
+
+  defp recheck_history(saved, row, history) do
+    cond do
+      row.subscription_id != saved.subscription_id or row.active_period != saved.active_period or
+        row.channel_generation != saved.channel_generation or
+        row.channel_start != saved.channel_start or
+          row.condition_start != saved.condition_start ->
+        {:ok, :terminated}
+
+      row.paused ->
+        {:ok, :suspended}
+
+      true ->
+        row = Map.put(row, :recipient_id, row.recipient)
+
+        with {:ok, results} <- match_original_selection(%{topic_history: history}, [row]) do
+          key = to_string(row.condition_id)
+          original = Enum.at(results, saved.topic_revision - 1)
+
+          case original do
+            {_, %{^key => {:ok, {:matched, proof}}}} ->
+              if proof.condition_digest == saved.topic_evidence["condition_digest"] and
+                   proof[:body_hash] == saved.topic_evidence["body_hash"] do
+                history_status(row, results, key)
+              else
+                {:ok, :pending}
+              end
+
+            _ ->
+              {:ok, :pending}
+          end
+        end
+    end
+  end
+
+  defp history_status(row, versions, key) do
+    {current, results} = List.last(versions)
+
+    case results[key] do
+      {:ok, {outcome, proof}} when outcome in [:matched, :not_matched] ->
+        if coverage(row, proof, Map.merge(current.fact, current.versions)) == :verified do
+          {:ok, if(outcome == :matched, do: :eligible, else: :suspended)}
+        else
+          {:ok, :pending}
+        end
+
+      _ ->
+        {:ok, :pending}
     end
   end
 
@@ -316,6 +444,21 @@ defmodule GroupherServer.Subs.TopicMatches do
     end
   end
 
+  defp match_original_selection(%{topic_history: history}, rows) do
+    Enum.reduce_while(history, {:ok, []}, fn version, {:ok, acc} ->
+      fact = Map.merge(version.fact, version.versions)
+
+      case match(fact, rows) do
+        {:ok, results} -> {:cont, {:ok, [{version, results} | acc]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, versions} -> {:ok, Enum.reverse(versions)}
+      error -> error
+    end
+  end
+
   defp match_original_selection(fact, rows) do
     if uninterrupted_selection?(fact.occurrence_ref) do
       match(fact, rows)
@@ -336,6 +479,12 @@ defmodule GroupherServer.Subs.TopicMatches do
       snapshot_id: fact.selection_ref
     }
 
+    resource =
+      Map.merge(
+        resource,
+        Map.take(fact, [:article_revision, :binding_revision, :resource_revision])
+      )
+
     ctx = %Search.Ctx{
       registry: %{},
       entry: :match,
@@ -353,6 +502,15 @@ defmodule GroupherServer.Subs.TopicMatches do
     Search.match_many(resource, candidates, ctx)
   end
 
+  defp save(registry, _, %{topic_history: _}, rows, versions) do
+    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
+      case claim_history(registry, row, versions) do
+        {:ok, result} -> {:cont, {:ok, Map.put(acc, row.condition_id, result)}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
   defp save(registry, root, fact, rows, results) do
     Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
       case decide(fact, row, results[to_string(row.condition_id)]) do
@@ -368,6 +526,40 @@ defmodule GroupherServer.Subs.TopicMatches do
           {:cont, {:ok, Map.put(acc, row.condition_id, status)}}
       end
     end)
+  end
+
+  defp claim_history(registry, row, versions) do
+    key = to_string(row.condition_id)
+
+    history =
+      Enum.map(versions, fn {version, results} ->
+        case results[key] do
+          {:ok, {outcome, proof}} ->
+            {version, outcome, coverage(row, proof, Map.merge(version.fact, version.versions))}
+
+          _ ->
+            {version, :not_ready, :unverified}
+        end
+      end)
+
+    case Subs.TopicHistory.decide(row, history) do
+      {:ok, %{display: {_, _, _, occurrence, _}}} ->
+        {version, results} =
+          Enum.find(versions, fn {v, _} -> v.fact.occurrence_ref == occurrence end)
+
+        {:ok, {:matched, proof}} = results[key]
+
+        persist(
+          registry,
+          version.root,
+          Map.put(version.fact, :topic_version, version),
+          row,
+          proof
+        )
+
+      result ->
+        result
+    end
   end
 
   defp decide(fact, row, {:ok, {outcome, proof}}) do
@@ -414,12 +606,23 @@ defmodule GroupherServer.Subs.TopicMatches do
          true <- proof.snapshot_id == fact.selection_ref and proof.anchor == fact.occurred_at,
          true <- row.topic_semantics == proof.matching_semantics_version,
          [%{"filter" => filter}] <- row.topic_query["sources"],
-         true <- frozen_fields?(filter) do
+         true <- frozen_fields?(filter),
+         true <- version_covered?(row, proof, fact) do
       :verified
     else
       _ -> :unverified
     end
   end
+
+  defp version_covered?(%{topic_query: %{"text" => text}}, proof, fact) when text != "" do
+    keys = [:article_revision, :binding_revision, :resource_revision]
+
+    Map.has_key?(fact, :article_revision) and Map.take(proof, keys) == Map.take(fact, keys) and
+      is_binary(proof[:body_hash]) and is_integer(proof[:index_watermark]) and
+      proof.index_watermark >= fact.article_revision
+  end
+
+  defp version_covered?(_, _, _), do: true
 
   # 首发快照只证明固定字段。标签、状态和其他可变输入缺权威连续历史时不得认领。
   defp frozen_fields?(%{"and" => children}), do: Enum.all?(children, &frozen_fields?/1)
@@ -461,6 +664,24 @@ defmodule GroupherServer.Subs.TopicMatches do
       }
     }
 
+    attrs =
+      case Map.get(fact, :topic_version) do
+        nil ->
+          attrs
+
+        version ->
+          evidence =
+            Map.merge(attrs.topic_evidence, %{
+              "publication_ref" => version.publication_ref,
+              "coverage" => "selection_history",
+              "versions" =>
+                Map.new(version.versions, fn {key, value} -> {to_string(key), value} end),
+              "body_hash" => proof[:body_hash]
+            })
+
+          %{attrs | topic_revision: version.revision, topic_evidence: evidence}
+      end
+
     case Repo.insert_all(Match, [attrs], on_conflict: :nothing, returning: true) do
       {1, [saved]} -> Subs.TopicEvents.publish(registry, saved)
       {0, []} -> existing(attrs)
@@ -482,7 +703,13 @@ defmodule GroupherServer.Subs.TopicMatches do
         if Map.take(saved, keys) == Map.take(attrs, keys) do
           {:ok, saved}
         else
-          {:error, :match_conflict}
+          if attrs.topic_evidence["coverage"] == "selection_history" and
+               saved.recipient_id == attrs.recipient_id and
+               saved.subscription_id == attrs.subscription_id do
+            {:ok, :skip}
+          else
+            {:error, :match_conflict}
+          end
         end
 
       nil ->
