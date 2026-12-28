@@ -624,6 +624,31 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.PrivateMembership,
     as: :execute
 
+  @doc "读取当前成员实例或公开范围。"
+  defdelegate private_membership_context(site_id, user_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :context
+
+  @doc "按稳定社区引用读取当前成员身份。"
+  defdelegate private_membership_context_by_ref(ref, user_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :context_by_ref
+
+  @doc "读取当前私有边界。"
+  defdelegate private_membership_boundary(site_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :boundary
+
+  @doc "在原发生事务中冻结私有边界。"
+  defdelegate private_membership_boundary_in_transaction(site_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :boundary_in_transaction
+
+  @doc "使用原私有边界筛选仍连续的成员。"
+  defdelegate private_membership_candidates(site_id, boundary),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :candidates
+
   @doc "核验原发生时有效且连续的成员实例。"
   defdelegate verify_private_membership(site_id, user_id, boundary, member_id),
     to: __MODULE__.Communities.PrivateMembers,

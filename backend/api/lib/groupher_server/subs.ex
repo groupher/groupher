@@ -23,6 +23,14 @@ defmodule GroupherServer.Subs do
     to: Subs.MatchEvents,
     as: :edit_evidence
 
+  @doc "成员授权终止时原子结束本人关系，并返回社区当前人数。"
+  defdelegate revoke_private_member_in_transaction(ref, user_id, member_id, operation_ref),
+    to: Subs.Persist,
+    as: :revoke_member
+
+  @doc "复核原私有成员实例及发生边界。"
+  defdelegate verify_membership(match, fact), to: Subs.Membership, as: :verify
+
   @doc "读取公开 Post 订阅的受控装配状态。"
   defdelegate publication_enabled?(), to: Subs.Config
 

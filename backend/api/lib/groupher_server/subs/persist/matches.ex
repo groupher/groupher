@@ -50,7 +50,8 @@ defmodule GroupherServer.Subs.Persist.Matches do
   def verify_delivery(%Match{} = match, fact, domain) do
     with {:ok, :verified} <- verify_origin(match, fact),
          {:ok, current} <- Subs.Query.current(match.community_ref, match.recipient_id) do
-      if current_domain?(fact, domain) and is_map(current) and
+      if Subs.Membership.verify(match, fact) == {:ok, :eligible} and
+           current_domain?(fact, domain) and is_map(current) and
            Map.take(match, @delivery_fields) == Map.take(current, @delivery_fields) and
            Repo.exists?(from(user in User, where: user.id == ^match.recipient_id)) do
         {:ok, :eligible}
@@ -182,7 +183,8 @@ defmodule GroupherServer.Subs.Persist.Matches do
           publish(registry, record)
         end
 
-      {0, []} -> existing(attrs)
+      {0, []} ->
+        existing(attrs)
     end
   end
 

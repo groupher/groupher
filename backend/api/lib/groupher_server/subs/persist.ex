@@ -33,6 +33,48 @@ defmodule GroupherServer.Subs.Persist do
     end
   end
 
+  @doc "成员实例终止时关闭本人在原社区的全部条件和渠道。"
+  def revoke_member(ref, user_id, member_id, operation_ref) do
+    with {:ok, domain} <- lock_domain(ref),
+         boundary = domain.boundary + 1,
+         ids = active_relationships(ref, user_id),
+         {:ok, _} <- close_relationships(ids, boundary),
+         {:ok, _} <- Repo.update(Ecto.Changeset.change(domain, boundary: boundary)),
+         {:ok, _} <- Subs.MatchRechecks.member_revoked(member_id, operation_ref) do
+      Query.count(ref)
+    end
+  end
+
+  defp active_relationships(ref, user_id) do
+    Repo.all(
+      from(s in Subscription,
+        where:
+          s.community_ref == ^ref and s.user_id == ^user_id and is_nil(s.cancelled_at_boundary),
+        select: s.id
+      )
+    )
+  end
+
+  defp close_relationships(ids, boundary) do
+    conditions =
+      from(c in Condition, where: c.subscription_id in ^ids and is_nil(c.ended_at_boundary))
+
+    channels =
+      from(ch in ConditionChannel,
+        where: ch.condition_id in subquery(from(c in conditions, select: c.id))
+      )
+
+    Repo.update_all(channels, set: [enabled_from_boundary: nil])
+    Repo.update_all(conditions, set: [ended_at_boundary: boundary, active_from_boundary: nil])
+
+    Repo.update_all(from(s in Subscription, where: s.id in ^ids),
+      set: [cancelled_at_boundary: boundary],
+      inc: [revision: 1]
+    )
+
+    {:ok, :closed}
+  end
+
   @doc "锁后重读本人修订，原子保存关系、条件、渠道与域边界。"
   def change(ref, user_id, params) do
     change_choice(ref, user_id, %{scope: 0, target: nil, option: :post_publication}, params)

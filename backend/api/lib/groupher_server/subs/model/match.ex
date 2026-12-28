@@ -24,6 +24,8 @@ defmodule GroupherServer.Subs.Model.Match do
     field(:topic_revision, :integer)
     field(:topic_evidence, :map)
     field(:community_ref, :string)
+    field(:member_id, :integer)
+    field(:private_boundary, :integer)
     field(:resource_scope_ref, :integer, default: 0)
     field(:recipient_id, :integer)
     field(:subscription_id, :integer)

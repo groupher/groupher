@@ -41,7 +41,8 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
              fact.scope_ref,
              fact.option_type
            ) do
-      if current_domain?(fact, domain) and is_map(current) and
+      if Subs.Membership.verify(match, fact) == {:ok, :eligible} and
+           current_domain?(fact, domain) and is_map(current) and
            Map.take(match, @proof) == Map.take(current, @proof) do
         {:ok, :eligible}
       else
@@ -86,7 +87,8 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
           Subs.ResourceEvents.publish(record)
         end
 
-      {0, []} -> existing(attrs)
+      {0, []} ->
+        existing(attrs)
     end
   end
 
