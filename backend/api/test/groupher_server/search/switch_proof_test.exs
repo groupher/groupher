@@ -80,6 +80,7 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert {:ok, registry_for_query} = Search.registry([Search.ArticleIndex])
     ctx = query_ctx(post.site, registry_for_query)
     input = query(:post)
+    assert {:ok, %{errors: [_ | _]}} = graphql_search(post.site)
     assert {:error, :source_unavailable} = Search.run_owned_articles(input, ctx, nil)
 
     assert {:ok, %{mode: :owned, generation: 2}} =
@@ -97,10 +98,20 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert incremental == authority_documents(fixtures)
     assert map_size(unrelated_documents) == 1
     assert unrelated_documents == authority_documents([unrelated])
+
+    assert {:ok, %{data: %{"searchOwnedArticles" => %{"endCursor" => before_rebuild}}}} =
+             graphql_search(post.site)
+
+    assert is_binary(before_rebuild)
+
     old_version = Search.PgArticles.version()
     assert is_binary(old_version)
     assert {:ok, %{rebuild_id: version}} = Search.Rebuild.run(2)
     assert version != old_version
+
+    assert {:ok, %{errors: [%{extensions: %{code: "SEARCH_CURSOR_EXPIRED"}}]}} =
+             graphql_search(post.site, before_rebuild)
+
     assert Search.PgArticles.version() == version
     assert documents(ids) == incremental
     assert documents(unrelated_ids) == unrelated_documents
@@ -117,6 +128,7 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
     Application.put_env(:groupher_server, :event_hub_live_scopes, [:review])
     EventHub.install_registry!()
+    assert {:ok, %{errors: [_ | _]}} = graphql_search(post.site)
     assert {:error, :source_unavailable} = Search.run_owned_articles(input, ctx, nil)
     Application.put_env(:groupher_server, :event_hub_live_scopes, [:search, :review])
     EventHub.install_registry!()
@@ -129,6 +141,19 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
     assert {:ok, %{end_cursor: owned_cursor}} = Search.run_owned_articles(input, ctx, page)
     assert_live_result(input, ctx, post.article.id, 0, 0)
+    post_id = post.article.id
+
+    assert {:ok,
+            %{
+              data: %{
+                "searchOwnedArticles" => %{
+                  "entries" => [%{"id" => ^post_id, "upvotesCount" => 0, "commentsCount" => 0}],
+                  "endCursor" => graphql_cursor
+                }
+              }
+            }} = graphql_search(post.site)
+
+    assert is_binary(graphql_cursor)
 
     assert {:ok, comment} =
              CMS.Comments.create_comment(
@@ -160,6 +185,7 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert {:ok, %{mode: :paused, generation: 3}} = IndexOwnership.pause(@target, 2, operation())
     configure_writer(3)
     assert is_nil(Search.PgArticles.version())
+    assert {:ok, %{errors: [_ | _]}} = graphql_search(post.site)
     assert {:error, :source_unavailable} = Search.run_owned_articles(input, ctx, nil)
     assert {:error, :source_unavailable} = Search.suggest_owned_articles(input, ctx)
     assert {:error, :projection_paused} = Search.Rebuild.run(2)
@@ -174,6 +200,9 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
     configure_writer(4)
 
+    assert {:ok, %{errors: [%{extensions: %{code: "SEARCH_CURSOR_EXPIRED"}}]}} =
+             graphql_search(post.site, graphql_cursor)
+
     assert {:error, :cursor_query_mismatch} =
              Search.run_owned_articles(input, ctx, %{cursor: %{first: 1, after: owned_cursor}})
 
@@ -186,6 +215,11 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert {:ok, _} = CMS.Interactions.undo_upvote(post.article, post.actor, operation())
     GroupherServer.Test.PostUpvoteFixture.project!(post.article)
     assert_live_result(input, ctx, post.article.id, 0, 0)
+
+    assert {:ok, _} = CMS.Articles.trash(post.article, post.actor)
+
+    assert {:ok, %{data: %{"searchOwnedArticles" => %{"entries" => []}}}} =
+             graphql_search(post.site)
 
     assert %{status: :completed} = Repo.get!(WorkItem, review.id)
     assert {:ok, 0} = CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
@@ -357,6 +391,22 @@ defmodule GroupherServer.Search.SwitchProofTest do
       assert %{key: {:article, :post, ^id, _}, upvotes_count: ^votes, comments_count: ^comments} =
                hit
     end
+  end
+
+  defp graphql_search(site, cursor \\ nil) do
+    document = """
+    query OwnedSearch($community: String!, $cursor: String) {
+      searchOwnedArticles(text: "handoffneedle", communityRef: $community, thread: POST, pagi: {cursor: {first: 1, after: $cursor}}) {
+        endCursor
+        entries { id title upvotesCount commentsCount }
+      }
+    }
+    """
+
+    Absinthe.run(document, GroupherServerWeb.Schema,
+      variables: %{"community" => site.ref, "cursor" => cursor},
+      context: %{}
+    )
   end
 
   defp query(thread) do
