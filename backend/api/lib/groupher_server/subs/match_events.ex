@@ -128,7 +128,7 @@ defmodule GroupherServer.Subs.MatchEvents do
         %{status: :public, domain: {:ok, domains}} ->
           with {:ok, mode} <- direct_projection_mode(source, type),
                {:ok, domain} <- Map.fetch(domains, fact.community_ref),
-               {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, false) do
+               {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, nil) do
             project(fact, recipient, matches, groups, receipts, mode)
           end
 
@@ -142,6 +142,10 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
+  defp direct_projection_mode(%{original_visibility?: true}, :post_direct_revoked) do
+    {:ok, :continuous}
+  end
+
   defp direct_projection_mode(_, :post_direct_revoked), do: {:ok, :existing}
   defp direct_projection_mode(source, _), do: PostPublicationScan.first_delivery_boundary(source)
 
@@ -151,9 +155,7 @@ defmodule GroupherServer.Subs.MatchEvents do
   def project_recipient(fact, domain, %Match{source_event_id: source_id, recipient_id: recipient} = match) do
     key = {fact.occurrence_ref, fact.scope_ref, recipient}
 
-    topic_delivery? = match.authorization_type == :public_post_topic
-
-    with {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, topic_delivery?),
+    with {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, match),
          {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
          {:ok, receipts} <- Map.fetch(groups, key) do
       project(fact, recipient, matches, groups, receipts, :continuous)
@@ -163,7 +165,8 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
-  defp recipient_matches(source_id, recipient, fact, domain, topic_delivery?) do
+  defp recipient_matches(source_id, recipient, fact, domain, verified_match) do
+    topic_delivery? = match?(%Match{authorization_type: :public_post_topic}, verified_match)
     topics? = Subs.Config.topics_enabled?() and (topic_delivery? or topic_routed?(source_id))
     types = if topics?, do: [:public_post, :public_post_topic], else: [:public_post]
 
@@ -177,7 +180,7 @@ defmodule GroupherServer.Subs.MatchEvents do
 
     if Enum.all?(matches, &(&1.source_event_id == source_id and &1.scope_ref == fact.scope_ref)) do
       with {:ok, admitted} <- delivery_matches(matches, source_id) do
-        verify_matches(admitted, fact, domain)
+        verify_matches(admitted, fact, domain, verified_match)
       end
     else
       {:error, :match_conflict}
@@ -260,9 +263,9 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
-  defp verify_matches(matches, fact, domain) do
+  defp verify_matches(matches, fact, domain, verified_match) do
     Enum.reduce_while(matches, {:ok, []}, fn match, {:ok, verified} ->
-      case match_eligibility(match, fact, domain) do
+      case match_eligibility(match, fact, domain, verified_match) do
         {:ok, status} when status in [:eligible, :terminated, :suspended] -> {:cont, {:ok, [{match, status} | verified]}}
         {:ok, :pending} -> {:halt, {:error, :topic_source_unverified}}
         {:error, _} = error -> {:halt, error}
@@ -270,11 +273,13 @@ defmodule GroupherServer.Subs.MatchEvents do
     end)
   end
 
-  defp match_eligibility(%Match{authorization_type: :public_post_topic} = match, fact, domain) do
+  defp match_eligibility(match, _, _, match), do: {:ok, :eligible}
+
+  defp match_eligibility(%Match{authorization_type: :public_post_topic} = match, fact, domain, _) do
     Subs.TopicMatches.recovery_eligibility(match, fact, domain)
   end
 
-  defp match_eligibility(match, fact, domain), do: Matches.verify_delivery(match, fact, domain)
+  defp match_eligibility(match, fact, domain, _), do: Matches.verify_delivery(match, fact, domain)
 
   defp subscription_evidence(matches) do
     Map.new(matches, fn {match, status} ->
