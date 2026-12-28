@@ -5,6 +5,7 @@ defmodule PostUpvoteAudit do
 
   alias GroupherServer.{Accounts, CMS, Repo, Subs}
   alias GroupherServer.Seed.Target
+  alias GroupherServer.Search.{IndexOwnership, Model.WriterState}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Model.{Community, CommunitySubscriber}
   alias PostUpvoteAudit.Notices
@@ -95,14 +96,13 @@ defmodule PostUpvoteAudit do
       {"cache", "preview"},
       {"cache", "stable"},
       {"preview", "stable"},
-      {"search", "stable"},
       {"stats", "stable"}
     ]
 
-    if Enum.sort(Enum.map(progress, &{&1.consumer, &1.scope_ref})) != expected,
+    if Enum.sort(Enum.map(progress, &{&1.consumer, &1.scope_ref})) != search_projection(expected),
       do: fail(:unexpected_projection)
 
-    # Search/Cache 意图必须登记。外部索引和 CDN 不参与此 job 的订阅排空。
+    # 只等待本地投影。旧搜索写端和 CDN 不参与订阅排空。
     local_projections = Enum.filter(progress, &(&1.consumer in ~w(preview stats)))
 
     if Enum.any?(todos, &(&1.status == :failed)) or
@@ -121,6 +121,33 @@ defmodule PostUpvoteAudit do
       end
     else
       :pending
+    end
+  end
+
+  # AsyncStats 在接管后禁止向旧索引登记工作，审计按实际写权拒绝漏写和双写。
+  defp search_projection(expected) do
+    case Repo.get_by!(WriterState, logical_index: "artiments") do
+      %WriterState{mode: :legacy, generation: 1} ->
+        if System.get_env("SCENARIO_INBOX") == "1", do: fail(:search_not_owned)
+        Enum.sort([{"search", "stable"} | expected])
+
+      %WriterState{mode: :owned, generation: 2} = writer ->
+        {:ok, target} =
+          IndexOwnership.target(%{
+            provider: "algolia",
+            account: "isolated",
+            environment: "isolated",
+            index: "artiments"
+          })
+
+        if System.get_env("SCENARIO_INBOX") != "1" or writer.index_name != target.index_name or
+             writer.task_namespace != target.task_namespace,
+           do: fail(:search_writer_mismatch)
+
+        expected
+
+      _ ->
+        fail(:search_writer_mismatch)
     end
   end
 
