@@ -50,6 +50,7 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
              result.current,
              mode
            ),
+         {:ok, _} <- CMS.Mentions.SubscriptionSource.removed(selection, result.removed),
          {:ok, _} <- CMS.Articles.PostDirectEvents.revoked(selection, result.removed),
          {:ok, _} <- CMS.Articles.FirstMention.revoked(selection, result.removed),
          {:ok, notice} <- notification(selection, source, current, result, mode) do
