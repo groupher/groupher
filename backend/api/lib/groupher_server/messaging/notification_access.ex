@@ -119,6 +119,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
             not is_nil(message.read_at) or
               (message.shape == "group" and m.generation <= message.read_through),
           group: {message.group_type, message.target_type, message.target_ref},
+          member_visible: m.visible,
           stream: message.stream,
           shape: message.shape,
           notice_id: n.id,
@@ -362,7 +363,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
          {:ok, proofs} <- resource_proofs(recipient, origins, verify),
          {:ok, eligible_scope} <- CMS.solution_inbox_viewer_proofs(recipient, proofs) do
       visible =
-        for {row, anchor, revoked} <- origins,
+        for {%{stream: "notification"} = row, anchor, revoked} <- origins,
             %{access: :public, eligibility: eligibility} <- [proofs[anchor.match_ref]],
             MapSet.member?(eligible_scope, anchor.match_ref),
             (eligibility == :eligible and not revoked) or row.read,
@@ -379,8 +380,11 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     reasons =
       Repo.all(
         from(r in "notice_reasons",
-          where: r.notice_id in ^ids and r.type == "subscription" and not is_nil(r.confirmed_at),
-          select: {r.notice_id, r.instance_ref, r.inbox_generation, not is_nil(r.revoked_at)}
+          where:
+            r.notice_id in ^ids and r.type in ["subscription", "mention"] and
+              not is_nil(r.confirmed_at),
+          select:
+            {r.notice_id, r.type, r.instance_ref, r.inbox_generation, not is_nil(r.revoked_at)}
         ),
         prefix: "messaging"
       )
@@ -391,16 +395,22 @@ defmodule GroupherServer.Messaging.NotificationAccess do
              scope: {"binding", scope},
              occurrence: {^type, ref},
              shape: "single",
-             stream: "notification",
              group: {nil, nil, nil}
            } <- row,
-           [_ | _] = matches <- reasons[row.notice_id],
+           confirmed = Map.get(reasons, row.notice_id, []),
+           matches =
+             for(
+               {_, "subscription", ref, generation, revoked} <- confirmed,
+               do: {ref, generation, revoked}
+             ),
+           [_ | _] <- matches,
+           true <- resource_presentation?(row, type, confirmed, matches),
            true <-
-             Enum.all?(matches, fn {_, _, generation, _} ->
+             Enum.all?(matches, fn {_, generation, _} ->
                is_integer(generation) and generation > 0
              end) do
         origins =
-          Enum.map(matches, fn {_, match_ref, generation, revoked} ->
+          Enum.map(matches, fn {match_ref, generation, revoked} ->
             anchor = %{
               match_ref: match_ref,
               scope_ref: scope,
@@ -419,6 +429,21 @@ defmodule GroupherServer.Messaging.NotificationAccess do
       end
     end)
   end
+
+  defp resource_presentation?(%{stream: "notification"}, _, _, _), do: true
+
+  # 已撤销的提及 Single 保留成员供重放。只有原确认理由均已终止才识别这一历史形态。
+  defp resource_presentation?(
+         %{stream: "mention", member_visible: false},
+         "comment",
+         reasons,
+         matches
+       ) do
+    mentions = for {_, "mention", _, _, revoked} <- reasons, do: revoked
+    mentions != [] and Enum.all?(mentions) and Enum.all?(matches, &elem(&1, 2))
+  end
+
+  defp resource_presentation?(_, _, _, _), do: false
 
   defp resource_proofs(recipient, origins, verify) do
     origins
