@@ -55,9 +55,11 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 正式声明和受控装配
 
-启动时 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex) 先校验全部非测试声明，再按 event_hub_live_scopes 固定激活范围和构建摘要。默认空清单，生产构建拒绝非空配置。应用中 EventHub.registry!/0 只读启动快照，领域调用 EventHub.live_registry/1 核验指定范围后使用同一注册表。已关闭返回 event_hub_disabled，未知范围返回 unknown_event_hub_scope，未启动返回 event_hub_not_started。后两者必须中止业务事务。启动后修改配置不会替换快照。
+启动时 [Registry](../../../backend/api/lib/groupher_server/event_hub/registry.ex) 校验非测试声明，固定激活范围和构建摘要。生产默认关闭，显式设置 `EVENT_HUB_LIVE_SCOPES` 为逗号分隔的范围名。可选 `follow`、`ticket_notice`、`search`、`direct_mentions`、`post_subscriptions`、`interaction`、`review`、`asset_delete`、`community_presentation`。订阅依赖直接提及，话题另需 `EVENT_HUB_LIVE_TOPICS=true`。订阅恢复窗口 `EVENT_HUB_POST_RECOVERY_SECONDS` 取正整数。未知范围、重复范围和缺少依赖均拒绝启动。开发与测试使用 event_hub_live_scopes 等应用配置。EventHub.registry!/0 只读启动快照，领域调用 EventHub.live_registry/1 核验指定范围。已关闭返回 event_hub_disabled，未知范围返回 unknown_event_hub_scope，未启动返回 event_hub_not_started。后两者必须中止业务事务。启动后修改配置不会替换快照。
 
-正式来源只能使用静态声明及 DSL 生成的领域校验器。普通持久化、补扫、领取、恢复与来源读回复用同一合同。不能用测试声明或另建领域 Registry 绕过授权。暂未装配托管留存 owner 的正式来源拒绝 managed 写入。生产旧入口只在明确关闭原范围时保留；接管须核对在途工作、恢复与回滚。
+正式来源只能使用静态声明及 DSL 生成的领域校验器。普通持久化、补扫、领取、恢复与来源读回复用同一合同。不能用测试声明或另建领域 Registry 绕过授权。暂未装配托管留存 owner 的正式来源拒绝 managed 写入。
+
+变更范围时先停止写入，保留原装配的消费者处理在途工作。核对失败、延后及领取记录，按原代次恢复，再停掉全部旧节点。生产启动在 Repo 就绪后、API 和 Oban 启动前执行 [Cutover](../../../backend/api/lib/groupher_server/event_hub/cutover.ex)。通知旧传输仍有未完成记录、未交接来源的版本或路由不符、普通工作或合并进度失去监听器时拒绝启动。同路由重启由原补扫继续处理。拒绝启动时恢复原装配排空，重新核对后再变更。此检查要求停写窗口，禁止新旧配置混跑。
 
 ## Interaction 受控交接
 

@@ -34,6 +34,7 @@ defmodule GroupherServer.Application do
         {Phoenix.PubSub, name: GroupherServer.PubSub},
         GroupherServer.Repo,
         GroupherServer.CMS.Comments.SchemaGeneration.Startup,
+        {GroupherServer.EventHub.Cutover, registry},
         GroupherServer.PublicCache.Telemetry,
         GroupherServer.Monitor.Collection,
         GroupherServer.ServiceAuth.Cache

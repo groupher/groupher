@@ -134,7 +134,7 @@ defmodule GroupherServer.EventHub.Registry do
   ]
   @topic_listeners [:controlled_topic_scan, :isolated_topic_inbox]
   @test_build Application.compile_env(:groupher_server, :env) == :test
-  @release_build Application.compile_env(:groupher_server, :env) == :prod
+  @runtime_env Application.compile_env(:groupher_server, :env)
   @snapshot {__MODULE__, :registry}
   @ticket_outbox {__MODULE__, :ticket_outbox}
   @comment_outbox {__MODULE__, :comment_outbox}
@@ -272,20 +272,63 @@ defmodule GroupherServer.EventHub.Registry do
     end
   end
 
-  if @release_build do
-    defp check_release!(scopes) do
-      check!(scopes == [], "production EventHub activation forbidden")
-    end
-  else
-    defp check_release!(_), do: {:ok, :valid}
+  @doc "只接受明确列出的正式范围，拒绝未知值、重复值与隐式启用。"
+  def release_options(env) do
+    names = Map.new(Map.keys(@scopes), &{Atom.to_string(&1), &1})
+
+    scopes =
+      case Map.get(env, "EVENT_HUB_LIVE_SCOPES") do
+        nil ->
+          []
+
+        value ->
+          value
+          |> String.split(",")
+          |> Enum.map(fn name ->
+            Map.get(names, name) || raise ArgumentError, "unknown live scope"
+          end)
+      end
+
+    topics? =
+      case Map.get(env, "EVENT_HUB_LIVE_TOPICS", "false") do
+        "true" -> true
+        "false" -> false
+        _ -> raise ArgumentError, "invalid EVENT_HUB_LIVE_TOPICS"
+      end
+
+    recovery_seconds =
+      case Map.get(env, "EVENT_HUB_POST_RECOVERY_SECONDS") do
+        nil ->
+          nil
+
+        value ->
+          case Integer.parse(value) do
+            {seconds, ""} when seconds > 0 -> seconds
+            _ -> raise ArgumentError, "invalid EVENT_HUB_POST_RECOVERY_SECONDS"
+          end
+      end
+
+    validate_options!(scopes, topics?, recovery_seconds)
   end
 
-  defp build! do
-    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+  defp options! do
+    keys = ~w(EVENT_HUB_LIVE_SCOPES EVENT_HUB_LIVE_TOPICS EVENT_HUB_POST_RECOVERY_SECONDS)
+    env = for key <- keys, value = System.get_env(key), into: %{}, do: {key, value}
+
+    if @runtime_env == :prod or (@runtime_env == :dev and map_size(env) > 0) do
+      release_options(env)
+    else
+      validate_options!(
+        Application.get_env(:groupher_server, :event_hub_live_scopes, []),
+        Application.get_env(:groupher_server, :event_hub_live_topics, false),
+        Application.get_env(:groupher_server, :post_subscription_recovery_seconds)
+      )
+    end
+  end
+
+  defp validate_options!(scopes, topics?, recovery_seconds) do
     check!(is_list(scopes) and Enum.uniq(scopes) == scopes, "invalid live scopes")
     check!(scopes -- Map.keys(@scopes) == [], "unknown live scope")
-    check_release!(scopes)
-    recovery_seconds = Application.get_env(:groupher_server, :post_subscription_recovery_seconds)
 
     check!(
       is_nil(recovery_seconds) or
@@ -293,14 +336,21 @@ defmodule GroupherServer.EventHub.Registry do
       "invalid post_subscription_recovery_seconds"
     )
 
-    topics? = Application.get_env(:groupher_server, :event_hub_live_topics, false)
-    check!(is_boolean(topics?) and (not topics? or :post_subscriptions in scopes),
-      "topics require post_subscriptions")
+    check!(
+      is_boolean(topics?) and (not topics? or :post_subscriptions in scopes),
+      "topics require post_subscriptions"
+    )
 
     check!(
       :post_subscriptions not in scopes or :direct_mentions in scopes,
       "post_subscriptions requires direct_mentions"
     )
+
+    {:ok, {Enum.sort(scopes), topics?, recovery_seconds}}
+  end
+
+  defp build! do
+    {:ok, {scopes, topics?, recovery_seconds}} = options!()
 
     check!(
       Enum.all?(@modules, &(not &1.__event_hub__().test_only)),
@@ -310,7 +360,9 @@ defmodule GroupherServer.EventHub.Registry do
     version = Application.spec(:groupher_server, :vsn)
     modules = [__MODULE__ | @modules]
     hashes = Enum.map(modules, & &1.module_info(:md5))
-    fingerprint = :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes, topics?, recovery_seconds}))
+
+    fingerprint =
+      :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes, topics?, recovery_seconds}))
 
     identity = %{
       instance: to_string(node()),
@@ -323,13 +375,23 @@ defmodule GroupherServer.EventHub.Registry do
         events = Map.take(assembled.events, [:post_first_visible, :subs_post_scan_page])
         listeners = assembled.listeners
 
-        %{events: events, event_names: names(events), listeners: listeners, listener_names: names(listeners)}
+        %{
+          events: events,
+          event_names: names(events),
+          listeners: listeners,
+          listener_names: names(listeners)
+        }
       end)
 
     :persistent_term.put(@post_subscription_sources, read_registries)
 
     active = assemble_scopes!(scopes, identity, topics?)
-    Map.merge(active, %{scopes: scopes, post_topics: topics?, post_recovery_seconds: recovery_seconds})
+
+    Map.merge(active, %{
+      scopes: scopes,
+      post_topics: topics?,
+      post_recovery_seconds: recovery_seconds
+    })
   end
 
   defp assemble_scopes!(scopes, identity, topics? \\ false) do
@@ -338,6 +400,7 @@ defmodule GroupherServer.EventHub.Registry do
     execution = Enum.flat_map(selected, & &1.execution)
     unused = Enum.flat_map(selected, & &1.unused)
     derived = Enum.flat_map(selected, & &1.derived)
+
     if topics? do
       assemble!(modules, execution, unused, derived, identity)
     else
