@@ -2,6 +2,8 @@ defmodule GroupherServer.CMS.Articles.EditTopicAccess do
   @moduledoc """
   编辑话题理由按原操作归并，按独立 Match 复核。订阅资格与提及各自校验，
   交集只在同一原逻辑绑定且当前可读时返回定位。
+
+      编辑选版 -> 话题 Match 与提及核验 -> 收件人定位
   """
 
   alias GroupherServer.{Accounts, CMS, Repo, Subs}

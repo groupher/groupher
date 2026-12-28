@@ -2,6 +2,8 @@ defmodule GroupherServer.Messaging.EmailScheduler do
   @moduledoc """
   受控隔离调度器。每轮分页补扫、对账和领取。游标只用于公平扫描，
   原排期和未知尝试均在数据库中，重启从头扫描也不会重投已冻结项目。
+
+      定时唤醒 -> 分页补扫 -> 未知尝试对账 -> 到期领取
   """
   use GenServer, restart: :transient
 

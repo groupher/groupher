@@ -2,6 +2,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionInbox do
   @moduledoc """
   封存 Doc 选版的站内交接。提及和订阅使用同一快照、原绑定和收件人。
   原发布成员与当前读取权限分别复核，订阅不能替代提及证据。
+
+      原 Doc 发布 -> 提及与订阅证据 -> 收件人站内发生
   """
 
   import Ecto.Query

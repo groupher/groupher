@@ -104,7 +104,12 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
   end
 
   @doc "在领取事务内核验真实恢复、原 P1 及原规则域。"
-  def recover_source(registry, %{type: :subs_post_restored, payload: payload} = event) do
+  def recover_source(registry, event), do: recover_source(registry, event, :publication)
+
+  @doc "话题恢复在原恢复版本与截止内，交给话题模块核验完整选版链。"
+  def recover_topic_source(registry, event), do: recover_source(registry, event, :topic)
+
+  defp recover_source(registry, %{type: :subs_post_restored, payload: payload} = event, mode) do
     with true <- Repo.in_transaction?(),
          true <- event.meta.operation_ref == payload.restore_ref,
          true <- event.meta.suboperation_ref == to_string(payload.cursor),
@@ -112,7 +117,7 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
            EventHub.source_event(registry, payload.source_event_id, :post_first_visible, 1),
          {:ok, :linked} <- verify_parent(registry, event, root),
          {:ok, %{fact: fact} = evidence} <- PostPublicationScan.locked_evidence(root),
-         {:ok, :current} <- current(evidence, event),
+         {:ok, :current} <- current(evidence, event, mode),
          {:ok, domain} <- fetch_domain(evidence),
          {:ok, :within_deadline} <- deadline(root, DateTime.utc_now(:second)) do
       {:ok, root, fact, domain}
@@ -143,7 +148,7 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
   defp after_id("first"), do: 0
   defp after_id(cursor), do: cursor
 
-  defp current(%{status: :terminated}, _), do: {:ok, :stale}
+  defp current(%{status: :terminated}, _, _), do: {:ok, :stale}
 
   defp current(
          %{
@@ -152,7 +157,8 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
            community_lifecycle_version: community_version,
            current_selection_ref: selection_ref
          },
-         event
+         event,
+         mode
        ) do
     version = event.payload.lifecycle_version
 
@@ -162,7 +168,8 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
 
       %{version: ^version, changed_at: changed_at}
       when status == :public and community_version == fact.community_lifecycle_version and
-             selection_ref == fact.selection_ref and changed_at == event.meta.occurred_at ->
+             changed_at == event.meta.occurred_at and
+             (selection_ref == fact.selection_ref or (mode == :topic and is_binary(selection_ref))) ->
         {:ok, :current}
 
       _ ->

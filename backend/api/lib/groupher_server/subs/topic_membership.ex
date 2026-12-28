@@ -1,6 +1,8 @@
 defmodule GroupherServer.Subs.TopicMembership do
   @moduledoc """
   话题候选与原 Match 使用同一个私有成员实例。公共来源没有成员凭据。
+
+      原选版边界 -> 话题候选 -> Match 成员实例 -> 当前授权复核
   """
 
   alias GroupherServer.CMS

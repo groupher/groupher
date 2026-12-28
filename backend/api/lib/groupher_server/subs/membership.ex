@@ -2,7 +2,7 @@ defmodule GroupherServer.Subs.Membership do
   @moduledoc """
   依据原发生判定私有成员是否仍连续有效。
 
-      原 Match -> 成员实例 -> 当前资格
+      原发生边界 -> Match 成员凭据 -> 连续实例核验
   """
 
   alias GroupherServer.CMS

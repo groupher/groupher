@@ -193,12 +193,39 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
         assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(match) end)
         assert {:ok, %{entries: [_]}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
         assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
+        assert {:ok, %{release_id: replay}} =
+                 ReleaseQueue.execute(f.community, release.revision, f.actor, release.command_id)
+
+        assert replay == release.release_id
+        assert {:ok, %{entries: [%{id: display, read_ref: reference}]}} =
+                 Messaging.inbox_page(reader.id, :mention, 10, nil)
+
+        assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(reader.id, reference)
+        removed = publish_title(f, "Without mention", %{body_bag: mock_body_bag(mock_rich_text("plain"))})
+        removal = Repo.get_by!(CommandReceipt, command_id: removed.command_id).operation_ref
+
+        stored = Repo.get_by!(EventHub.Model.Event,
+          type: "article_edit_mention_retracted", operation_ref: removal)
+
+        assert {:ok, retract} =
+                 EventHub.source_event(registry, stored.id, :article_edit_mention_retracted, 1)
+
+        assert {:ok, :completed} = Repo.transact_result(fn ->
+          CMS.Articles.EditMention.handle(retract, %{item_key: "main"})
+        end)
+
+        assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
+        assert {:ok, %{entries: [%{id: ^display, read: true}]}} =
+                 Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+        assert {:ok, _} = Messaging.inbox_detail(reader.id, to_string(display))
         choice = Subs.post_choice(article, reader, :doc_release)
         assert {:ok, %{current: selected}} = choice
         cancel = %{params | action: :cancel, subscription_id: selected.subscription_id, revision: selected.revision}
         assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), cancel)
         assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(match) end)
-        assert {:ok, %{entries: [_]}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
+        assert {:ok, %{entries: [%{id: ^display, read: true}]}} =
+                 Messaging.inbox_page(reader.id, :notification, 10, nil)
       end
 
       invalid = %{event | payload: %{event.payload | snapshot_ref: Ecto.UUID.generate()}}
@@ -1946,7 +1973,12 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
              ReleaseQueue.execute(f.community, queue.queue_revision, f.actor, command_id)
 
     public = Repo.get!(CMS.Model.ArticlePublic, f.article.id)
-    %{snapshot_id: public.snapshot_id, release_id: released.release_id, command_id: command_id}
+    %{
+      snapshot_id: public.snapshot_id,
+      release_id: released.release_id,
+      command_id: command_id,
+      revision: queue.queue_revision
+    }
   end
 
   defp publish_title(f, title, attrs \\ %{}) do

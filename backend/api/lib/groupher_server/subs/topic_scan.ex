@@ -183,10 +183,14 @@ defmodule GroupherServer.Subs.TopicScan do
 
   defp dispatch(registry, %{type: :subs_post_topic_restore_match, payload: payload} = event) do
     with {:ok, recovery} <- original(registry, event, :subs_post_restored, payload.match_ref),
-         {:ok, root, fact, domain} <- CMS.recover_post_subscription_source(registry, recovery),
+         {:ok, root, fact, domain} <-
+           CMS.recover_post_topic_source(registry, recovery),
          %Match{authorization_type: :public_post_topic, source_event_id: source_id} = match <-
            Repo.get(Match, payload.match_ref),
-         true <- source_id == root.id,
+         true <-
+           source_id == root.id or
+             (match.topic_revision > 1 and
+                match.topic_evidence["publication_ref"] == fact.occurrence_ref),
          {:ok, _} <- Subs.TopicInbox.recover_in_transaction(fact, domain, match) do
       CMS.verify_post_subscription_recovery_deadline(root)
     else
@@ -200,7 +204,8 @@ defmodule GroupherServer.Subs.TopicScan do
     cursor = if payload.cursor == "first", do: 0, else: payload.cursor
 
     with {:ok, recovery} <- original(registry, event, :subs_post_restored, payload.cursor),
-         {:ok, root, fact, domain} <- CMS.recover_post_subscription_source(registry, recovery),
+         {:ok, root, fact, domain} <-
+           CMS.recover_post_topic_source(registry, recovery),
          {:ok, page} <-
            Subs.TopicMatches.recovery_claim(registry, root, fact, domain, cursor, mode),
          {:ok, _} <- queue_restore(registry, recovery, page.claims, mode),

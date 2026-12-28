@@ -452,6 +452,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
+  def deliver(%Match{condition_option_type: :ticket_activity} = match) do
+    with {:ok, _, _, _} <- verified(match),
+         {:ok, source} <-
+           EventHub.source_event(registry!(), match.source_event_id, :subs_ticket_scan, 1) do
+      CMS.reconcile_ticket_subscription_in_transaction(source, match.recipient_id)
+    end
+  end
+
   def deliver(%Match{authorization_type: :public_post_resource} = match) do
     with {:ok, state, fact, eligibility} <- verified(match) do
       CMS.reconcile_post_resource_subscription(fact, match, state, eligibility)

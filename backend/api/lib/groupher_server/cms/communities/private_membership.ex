@@ -2,7 +2,7 @@ defmodule GroupherServer.CMS.Communities.PrivateMembership do
   @moduledoc """
   由社区所有者授权或撤销成员实例，命令回执固定原成员身份。
 
-      所有者 -> Gate -> 成员变更与回执
+      所有者命令 -> 社区授权 -> 成员变更 -> 原回执
   """
 
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Communities.PrivateMembership do
     @moduledoc """
     原成员实例和变更后的授权边界。
 
-        成员变更 -> 原实例与边界 -> 回执
+        成员变更 -> 实例与边界 -> 命令重放
     """
     use GroupherServer.CMS.Command.ConfirmationDefinition,
       operation: :community_private_membership,

@@ -7,6 +7,8 @@ defmodule Mix.Tasks.Search.Ownership do
 
   bind、freeze、take-over、pause、resume 每次只执行一项。切换后按输出的
   generation 更新部署配置。状态检查只返回阻断标记，不回显供应商身份。
+
+      离线命令 -> 写权身份 -> 单步变更 -> 代次回执
   """
 
   use Mix.Task

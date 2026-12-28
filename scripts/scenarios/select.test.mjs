@@ -36,16 +36,16 @@ const entries = [
 ]
 const choose = (files = [], options = {}) => makePlan({ entries, units, files, ...options })
 
-test('收件箱领域变更选择真实双账号执行键，无关路径不触发', () => {
+test('收件箱领域变更选择双账号隔离与私有编辑执行键，无关路径不触发', () => {
   const [entry] = JSON.parse(
     readFileSync(new URL('../../scenarios/registry/accounts.json', import.meta.url)),
   )
-  const key = 'community.account.inbox-isolation'
-  const source = 'community/inbox.live.spec.ts:114'
+  const keys = ['community.account.inbox-isolation', 'community.account.inbox-private-edit']
+  const source = 'community/inbox.live.spec.ts'
   const select = (...files) =>
     makePlan({
       entries: [{ ...entry, registry: 'accounts.json' }],
-      units: { e2e: new Map([e2e(key, source)]) },
+      units: { e2e: new Map(keys.map((key, index) => e2e(key, source + ':' + (index + 1)))) },
       files,
     })
 
@@ -58,8 +58,8 @@ test('收件箱领域变更选择真实双账号执行键，无关路径不触�
     'frontend/e2e/scenarios/community/inbox.live.spec.ts',
   ]) {
     const plan = select(file)
-    assert.deepEqual(plan.scenarios, { 'accounts.inbox': { e2e: [key] } })
-    assert.deepEqual(Object.keys(plan.selected.e2e), [key])
+    assert.deepEqual(plan.scenarios, { 'accounts.inbox': { e2e: keys } })
+    assert.deepEqual(Object.keys(plan.selected.e2e), keys)
   }
 
   assert.deepEqual(select('docs/feature/messaging/roadmap/inbox-and-delivery.md').selected, {})

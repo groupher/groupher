@@ -8,7 +8,13 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
   alias Subs.Model.Match
 
   setup do
-    keys = [:event_hub_live_scopes, :event_hub_live_topics, :search_writer_target]
+    keys = [
+      :event_hub_live_scopes,
+      :event_hub_live_topics,
+      :search_writer_target,
+      :post_subscription_recovery_seconds
+    ]
+
     original = Map.new(keys, &{&1, Application.fetch_env(:groupher_server, &1)})
 
     on_exit(fn ->
@@ -165,6 +171,137 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
   end
 
   test "私有正文首次命中与编辑提及同次展示，撤权重入不能重领", f do
+    %{
+      member: member,
+      grant: grant,
+      match: match,
+      id: id,
+      topic: topic,
+      select: select,
+      article: article,
+      binding: binding,
+      public: public,
+      edit: edit
+    } = private_edit(f)
+
+    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+
+    assert {:ok, %{boundary: 3}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), revoke)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    recheck_scope(f, "member", member)
+
+    assert {:ok, %{boundary: 4, receipt: %{"member_id" => renewed}}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    refute member == renewed
+
+    assert {:ok, %{current: [new_topic]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), select)
+
+    refute new_topic.condition_id == topic.condition_id
+    assert {:ok, %{claims: %{}}} = claim(f.registry, edit.id)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    assert {:error, _} = GroupherServer.Messaging.inbox_detail(f.actor.id, to_string(id))
+
+    assert {:ok, %{entries: []}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+
+    next_body = mock_body_bag(mock_rich_text("Docker after rejoining"))
+    {next, third} = edit_body(f, article, binding, public.snapshot_id, next_body)
+    assert {:ok, %{claims: renewed_claims}} = claim(f.registry, third.id)
+
+    assert %Match{member_id: ^renewed, private_boundary: 4, topic_revision: 3} =
+             renewed_claims[new_topic.condition_id]
+
+    assert renewed_claims[new_topic.condition_id].selection_ref == next.snapshot_id
+    assert %{state: :withdrawn} = index(binding)
+  end
+
+  test "模块关闭与重开终止原选版资格", f do
+    %{match: match} = private_edit(f)
+
+    for enabled <- [false, true] do
+      assert {:ok, _} =
+               CMS.Dashboard.update_for_operations(
+                 f.site,
+                 :enable,
+                 %{post: enabled},
+                 Ecto.UUID.generate()
+               )
+
+      assert {:ok, :terminated} =
+               Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+      unless enabled, do: recheck_scope(f, "module", f.site.ref)
+    end
+  end
+
+  test "换绑后原绑定重查撤销编辑话题", f do
+    %{match: match, article: article, binding: binding} = private_edit(f)
+    {:ok, destination} = mock_community(f.owner)
+
+    assert {:ok, _} =
+             CMS.move_article(f.site, destination, article.id, [], f.owner, Ecto.UUID.generate())
+
+    assert %{close_operation_ref: operation} = Repo.get!(BindingInstance, binding.id)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    recheck_scope(f, "binding", operation)
+  end
+
+  test "私有编辑在恢复窗口按原选版合并且不重复", f do
+    Application.put_env(:groupher_server, :post_subscription_recovery_seconds, 120)
+    EventHub.install_registry!()
+    %{article: article, match: match} = private_edit(f, :pending)
+
+    assert {:ok, %{entries: []}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+
+    assert {:ok, item} = CMS.Articles.trash(article, f.owner, community: f.site)
+
+    assert {:ok, _} =
+             CMS.Articles.restore_trashed_receipt(item.hash_id, f.owner,
+               command_id: Ecto.UUID.generate(),
+               community_id: f.site.id,
+               thread: :post
+             )
+
+    page = Repo.get_by!(Event, type: "subs_post_topic_restore_page", suboperation_ref: "first")
+    run_recovery(f, page)
+
+    delivery =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_restore_match",
+        suboperation_ref: match.match_ref
+      )
+
+    run_recovery(f, delivery)
+
+    assert {:ok, %{entries: [%{id: id}]}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+
+    run_topic(f, delivery, :subs_post_topic_restore_match)
+
+    assert {:ok, %{entries: [%{id: ^id}]}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: []}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :notification, 10, nil)
+  end
+
+  defp private_edit(f, mode \\ :deliver) do
     initial = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
 
     assert {:ok, %{boundary: 1}} =
@@ -248,6 +385,23 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     assert {:ok, :eligible} =
              Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
 
+    id = if mode == :deliver, do: deliver_edit(f, match)
+
+    %{
+      member: member,
+      grant: grant,
+      match: match,
+      id: id,
+      topic: topic,
+      select: select,
+      article: article,
+      binding: binding,
+      public: public,
+      edit: edit
+    }
+  end
+
+  defp deliver_edit(f, match) do
     mention =
       Repo.get_by!(Event,
         type: "article_edit_mention_recorded",
@@ -283,57 +437,35 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     assert {:ok, %{affected_count: 1}} =
              GroupherServer.Messaging.confirm_inbox(f.actor.id, read_ref)
 
-    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+    id
+  end
 
-    assert {:ok, %{boundary: 3}} =
-             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), revoke)
-
-    assert {:ok, :terminated} =
-             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
-
-    scope = Repo.get_by!(Event, type: "subs_match_recheck_scope", suboperation_ref: "member")
-    assert {:ok, root} = EventHub.source_event(f.registry, scope.id, :subs_match_recheck_scope, 1)
-    assert root.payload.scope_ref == member
-    assert {:ok, :completed} = Repo.transact_result(fn -> Subs.TopicScan.handle(root, nil) end)
-
+  defp recheck_scope(f, type, ref) do
+    scope = Repo.get_by!(Event, type: "subs_match_recheck_scope", suboperation_ref: type)
+    assert scope.payload["scope_ref"] == ref
+    run_topic(f, scope, :subs_match_recheck_scope)
     item = Repo.get_by!(Event, type: "subs_post_topic_recheck_item", causation_id: scope.id)
+    run_topic(f, item, :subs_post_topic_recheck_item)
+  end
 
-    assert {:ok, event} =
-             EventHub.source_event(f.registry, item.id, :subs_post_topic_recheck_item, 1)
+  defp run_recovery(f, row) do
+    assert {:ok, _} = EventHub.handoff(f.registry, row.id, %{})
 
+    work =
+      Repo.get_by!(EventHub.Model.WorkItem,
+        event_id: row.id,
+        listener_key: "controlled_topic_scan"
+      )
+
+    assert {:ok, claim} = EventHub.WorkItems.claim(work.id)
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.Runner.run(f.registry, :controlled_topic_scan, [claim])
+  end
+
+  defp run_topic(f, row, type) do
+    assert {:ok, event} = EventHub.source_event(f.registry, row.id, type, 1)
     assert {:ok, :completed} = Repo.transact_result(fn -> Subs.TopicScan.handle(event, nil) end)
-
-    assert {:ok, %{boundary: 4, receipt: %{"member_id" => renewed}}} =
-             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
-               grant
-               | boundary: 3
-             })
-
-    refute member == renewed
-
-    assert {:ok, %{current: [new_topic]}} =
-             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), select)
-
-    refute new_topic.condition_id == topic.condition_id
-    assert {:ok, %{claims: %{}}} = claim(f.registry, edit.id)
-
-    assert {:ok, :terminated} =
-             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
-
-    assert {:error, _} = GroupherServer.Messaging.inbox_detail(f.actor.id, to_string(id))
-
-    assert {:ok, %{entries: []}} =
-             GroupherServer.Messaging.inbox_page(f.actor.id, :mention, 10, nil)
-
-    next_body = mock_body_bag(mock_rich_text("Docker after rejoining"))
-    {next, third} = edit_body(f, article, binding, public.snapshot_id, next_body)
-    assert {:ok, %{claims: renewed_claims}} = claim(f.registry, third.id)
-
-    assert %Match{member_id: ^renewed, private_boundary: 4, topic_revision: 3} =
-             renewed_claims[new_topic.condition_id]
-
-    assert renewed_claims[new_topic.condition_id].selection_ref == next.snapshot_id
-    assert %{state: :withdrawn} = index(binding)
   end
 
   defp edit_body(f, article, binding, original_snapshot, body) do

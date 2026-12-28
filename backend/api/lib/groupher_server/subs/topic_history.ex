@@ -34,7 +34,31 @@ defmodule GroupherServer.Subs.TopicHistory do
          {:ok, history} <- history(registry, fact, publication, domain) do
       {:ok, Enum.map(history, &Map.merge(&1, %{domain: domain, continuous?: continuous?}))}
     else
+      {:ok, {:terminated, _, _, _}} = result -> result
       {:error, _} = error -> error
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  @doc "范围终止后只核验原发生，不读取新绑定的正文或当前选版。"
+  def terminated_origin(registry, publication, fact, domain, saved) do
+    operation =
+      if saved.topic_revision == 1, do: fact.selection_operation_ref, else: saved.operation_ref
+
+    with %ArticleEvent{} = selection <-
+           Repo.get_by(ArticleEvent,
+             article_id: fact.target_ref,
+             type: :publish,
+             operation_ref: operation,
+             after_snapshot_id: saved.selection_ref
+           ),
+         {:ok, origin} <-
+           version(registry, selection, saved.topic_revision, publication, fact, domain),
+         true <-
+           saved.topic_evidence["versions"] ==
+             Map.new(origin.versions, fn {key, value} -> {to_string(key), value} end) do
+      {:ok, origin}
+    else
       _ -> {:error, :topic_source_unverified}
     end
   end
