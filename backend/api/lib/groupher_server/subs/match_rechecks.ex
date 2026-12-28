@@ -238,7 +238,10 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
   defp scoped(%{scope_type: "resource_review", scope_ref: target, generation: 0}) do
     from(m in Match,
-      where: m.target_ref == ^target and m.authorization_type == :public_post_resource
+      left_join: e in EventHub.Model.Event,
+      on: e.id == m.source_event_id and m.condition_option_type == :post_reference,
+      where: m.authorization_type == :public_post_resource,
+      where: m.target_ref == ^target or fragment("? ->> 'source_ref' = ?", e.payload, ^target)
     )
   end
 
@@ -275,9 +278,14 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
   defp scoped(%{scope_type: "binding", scope_ref: operation}) do
     from(m in Match,
+      left_join: e in EventHub.Model.Event,
+      on: e.id == m.source_event_id and m.condition_option_type == :post_reference,
       join: instance in CMS.Model.BindingInstance,
-      on: instance.id == m.scope_ref,
-      where: instance.close_operation_ref == ^operation
+      on: instance.close_operation_ref == ^operation,
+      where:
+        instance.id == m.scope_ref or
+          fragment("? ->> 'source_scope' = ?::text", e.payload, instance.id),
+      distinct: true
     )
   end
 

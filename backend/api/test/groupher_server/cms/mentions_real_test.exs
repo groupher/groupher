@@ -148,6 +148,38 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
 
     assert source_id == source.id
 
+    change = Ecto.UUID.generate()
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> Subs.MatchRechecks.review_changed(source.id, 0, change) end)
+
+    registry = CMS.Articles.PostPublicationJoint.registry!()
+
+    review =
+      Repo.get_by!(GroupherServer.EventHub.Model.Event,
+        type: "subs_match_recheck_scope",
+        operation_ref: change
+      )
+
+    assert {:ok, scope_event} =
+             GroupherServer.EventHub.source_event(
+               registry,
+               review.id,
+               :subs_match_recheck_scope,
+               1
+             )
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.MatchRechecks.handle(scope_event, nil) end)
+
+    item =
+      Repo.get_by!(GroupherServer.EventHub.Model.Event,
+        type: "subs_match_recheck",
+        causation_id: review.id
+      )
+
+    assert item.payload["match_ref"] == match.match_ref
+
     forged = %{event | payload: %{event.payload | snapshot_ref: Ecto.UUID.generate()}}
 
     assert {:ok, {:error, :reference_scope_unverified}} =
