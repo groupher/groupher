@@ -42,7 +42,11 @@ if (mode === 'server') {
           }),
     )
 
-    const names = (await client.listTools()).tools.map(({ name }) => name)
+    const { tools } = await client.listTools()
+    const names = tools.map(({ name }) => name)
+    for (const name of ['find_queries', 'run_query']) {
+      assert.equal(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint, true)
+    }
     assert(names.includes('find_queries') && names.includes('run_query'))
     assert(!names.includes(sourcesName))
 

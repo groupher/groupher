@@ -91,6 +91,7 @@ export function createServer(
       {
         description: 'Discover permitted read-only queries for a community.',
         inputSchema: findSchema,
+        annotations: { readOnlyHint: true },
       },
       async (input, extra) => {
         const call = extra.requestInfo && calls?.get(extra.requestInfo)
@@ -106,7 +107,11 @@ export function createServer(
     )
     server.registerTool(
       'run_query',
-      { description: 'Run a registered read-only community query.', inputSchema: runSchema },
+      {
+        description: 'Run a registered read-only community query.',
+        inputSchema: runSchema,
+        annotations: { readOnlyHint: true },
+      },
       async (input, extra) => {
         const call = extra.requestInfo && calls?.get(extra.requestInfo)
         try {
