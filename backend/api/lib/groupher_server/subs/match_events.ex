@@ -171,7 +171,7 @@ defmodule GroupherServer.Subs.MatchEvents do
 
   @doc "复核同一收件人与原发生的已写入订阅依据，再统一投影。"
   def project_recipient(fact, _, %Match{topic_revision: revision} = match)
-      when revision > 1 do
+      when is_integer(revision) and revision > 1 do
     recipient = match.recipient_id
 
     with %CMS.Model.ArticleEvent{actor_id: actor} <-
