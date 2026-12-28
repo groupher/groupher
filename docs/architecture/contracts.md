@@ -4,6 +4,8 @@
 >
 > 更新：2026-10-17
 
+后续方案见 [Phase 0 · 后端统一导出 GraphQL 操作合同](roadmap/graphql-operation-contracts.md)。该方案尚未实施，现行共享协议继续按下文维护。
+
 ## 目的
 
 `@groupher/contracts` 保存多个运行时必须一致理解的稳定协议。它让 TypeScript、Elixir、Gateway、
@@ -35,6 +37,12 @@ language-neutral contract
 - 只在单个文件使用且没有跨边界含义的局部常量。
 
 `packages/route-contract` 继续拥有公共 URL 和路由构造；`@groupher/contracts` 不复制其职责。
+
+## MCP 派生产物
+
+[工具合同](../../packages/contracts/mcp/tools.contract.json)由 MCP manifest 生成，供 Workspace 展示和测试读取。修改工具后运行 `pnpm --filter @groupher/mcp-server generate:tools`，同步更新该文件和 Phoenix 入库合同。两份 JSON 均为只读派生产物。
+
+后端测试工作流用 `mix mcp.export_operations --check` 和 `mix graphql.export_ticket_operation --check` 核对后端导出的 TypeScript 绑定，用 MCP 测试入口核对两份 JSON。所有检查均在写入生成物前执行。
 
 ## 文件模型
 

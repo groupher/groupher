@@ -24,6 +24,7 @@
 - [`frontend-account-passport-gate.md`](./frontend-account-passport-gate.md)：AccountStore、Passport、前端 Gate 与各应用的认证策略。
 - [`passport-request-scope.md`](./passport-request-scope.md)：communityActivity 与 communityActivityStats 字段内的 Community scope 传递已实施，Article Action 待接入。
 - [`account-identity.md`](./account-identity.md)：`login`、`nickname`、`user.id` 的身份边界。
+- [Phase 0 · 后端统一导出 GraphQL 操作合同](roadmap/graphql-operation-contracts.md)：MCP 扩展前的跨端生成方案与验收。
 - [`contracts.md`](./contracts.md)：跨运行时 contract 的归属、生成、freshness 与 Gate Action 目标合同。
 - [`protocol-constants.md`](./protocol-constants.md)：前端裸写协议字符串的历史审计和现有归属记录。
 - [`policy.md`](./policy.md)：后端 Policy 的准入决策职责，以及与 Gate、Lifecycle、Config、Workflow 和 Persist 的边界。

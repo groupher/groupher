@@ -8,6 +8,8 @@
 
 Groupher MCP 的目标是让 Codex 等客户端发现产品工具，并以当前用户身份调用 Groupher 业务能力。工具覆盖范围由产品用例决定，可以跨越 CMS、社区和用户等模块。模型选择工具并填写参数，MCP 服务负责工具描述、输入校验、调用身份和结果呈现，业务授权与状态变更由已有后端入口执行。
 
+扩展顺序为先完成 [Phase 0 · 后端统一导出 GraphQL 操作合同](../architecture/roadmap/graphql-operation-contracts.md)，再实施 [Batch 0 · 业务能力与工具发现](roadmap/capability-discovery.md)。其中的 find_queries、run_query 和内容搜索尚未开放。当前工具与权限仍以[授权合同](authorization.md)为准。
+
 ## 目录与职责
 
 | 任务                   | 实现位置                                                                                                                | 合同与验收                                                                                                                |
