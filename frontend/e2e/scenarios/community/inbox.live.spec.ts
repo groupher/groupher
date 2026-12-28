@@ -55,25 +55,34 @@ type Topic = {
 
 async function updateDockerTopic(page: Page, community: string, current?: Topic) {
   const fields = 'subscriptionId revision conditionId keyword field paused'
-  const result = await data<{ updatePostTopic: { current: Topic } }>(
-    page,
-    `mutation InboxTopic($community: String!, $command: ID!, $action: CommunitySubscriptionAction!,
+  const mutation = `mutation InboxTopic($community: String!, $command: ID!, $action: CommunitySubscriptionAction!,
       $subscription: ID!, $revision: Int!, $condition: ID!, $keyword: String, $field: PostTopicField) {
       updatePostTopic(community: $community, commandId: $command, action: $action,
         subscriptionId: $subscription, revision: $revision, conditionId: $condition,
-        keyword: $keyword, field: $field) { current { ${fields} } }
-    }`,
-    {
-      community,
-      command: randomUUID(),
-      action: current ? 'PAUSE' : 'SELECT',
-      subscription: current?.subscriptionId ?? '0',
-      revision: current?.revision ?? 0,
-      condition: current?.conditionId ?? '0',
-      ...(current ? {} : { keyword: 'Docker', field: 'FULL_TEXT' }),
-    },
-  )
-  const topic = result.updatePostTopic.current
+        keyword: $keyword, field: $field) {
+        current { ${fields} }
+        receipt { subscriptionId revision conditionId }
+      }
+    }`
+  const variables = {
+    community,
+    command: randomUUID(),
+    action: current ? 'PAUSE' : 'SELECT',
+    subscription: current?.subscriptionId ?? '0',
+    revision: current?.revision ?? 0,
+    condition: current?.conditionId ?? '0',
+    ...(current ? {} : { keyword: 'Docker', field: 'FULL_TEXT' }),
+  }
+  const result = await data<{
+    updatePostTopic: {
+      current: Topic[]
+      receipt: Pick<Topic, 'subscriptionId' | 'revision' | 'conditionId'>
+    }
+  }>(page, mutation, variables)
+  expect(await data(page, mutation, variables)).toEqual(result)
+  expect(result.updatePostTopic.current).toHaveLength(1)
+  const [topic] = result.updatePostTopic.current
+  expect(topic).toMatchObject(result.updatePostTopic.receipt)
   expect(topic).toMatchObject({ keyword: 'Docker', field: 'FULL_TEXT', paused: !!current })
   expect(topic.revision).toBeGreaterThan(current?.revision ?? 0)
   const readback = await data<{ ownPostTopics: Topic[] }>(
