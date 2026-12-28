@@ -117,6 +117,16 @@ test(
     const home = new URL('/home/post', sites.community).href
     const owner = await users.open('owner')
     const recipient = await users.open('member', true)
+    const limited = await users.open('limited', true)
+
+    await visitSignedIn(limited, home)
+    const limitedSession = await session(limited)
+    expect(limitedSession.isValid).toBe(true)
+    const limitedLogin = limitedSession.user?.login
+    expect(limitedLogin).toBeTruthy()
+    expect(await settledEntries(limited, 'mentions', 0)).toEqual([])
+    expect(await settledEntries(limited, 'notifications', 0)).toEqual([])
+    await expectUnread(limited, 0, 0)
 
     await visitSignedIn(recipient, home)
     const original = await session(recipient)
@@ -128,6 +138,10 @@ test(
     await enableInboxMentions(users.community)
 
     await preparePostList(owner, sites.community, users.community)
+    const publisher = await session(owner)
+    expect(publisher.isValid).toBe(true)
+    const publisherLogin = publisher.user?.login
+    expect(publisherLogin).toBeTruthy()
     const { title } = await publishPost(owner, users.community)
     await owner.reload()
     const href = await owner.getByRole('link', { name: title, exact: true }).getAttribute('href')
@@ -210,12 +224,37 @@ test(
     await visitSignedIn(recipient, home)
     const switched = await session(recipient)
     expect(switched.isValid).toBe(true)
-    expect(switched.user?.login).toBeTruthy()
+    expect(switched.user?.login).toBe(limitedLogin)
     expect(switched.user?.login).not.toBe(login)
-    for (const stream of ['mentions', 'notifications'] as const) {
-      expect(await settledEntries(recipient, stream, 0)).toEqual([])
-    }
-    await expectUnread(recipient, 0, 0)
+    expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
+
+    // The Seed run makes limited a member of this community's administrators.
+    // The publication freezes that audience, independently of the other account's entries.
+    const [publication] = await settledEntries(recipient, 'notifications', 1)
+    expect(references.map(({ id }) => id)).not.toContain(publication.id)
+    expect(publication).toMatchObject({ read: false })
+    expect(publication.readRef).toBeTruthy()
+    const publicationDetail = await data<{
+      mailboxDetail: {
+        id: string
+        read: boolean
+        title: string
+        url: string
+        actor: { login: string }
+      }
+    }>(
+      recipient,
+      'query InboxPublication($id: ID!) { mailboxDetail(id: $id) { id read title url actor { login } } }',
+      { id: publication.id },
+    )
+    expect(publicationDetail.mailboxDetail).toEqual({
+      id: publication.id,
+      read: false,
+      title,
+      url: new URL(href!, sites.community).pathname,
+      actor: { login: publisherLogin },
+    })
+    await expectUnread(recipient, 0, 1)
     for (const { id, reference } of references) {
       await assertDenied(recipient, detail, { id })
       await assertDenied(recipient, mark, { reference })
@@ -223,10 +262,20 @@ test(
 
     await openAccountMenu(recipient)
     await recipient.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
-    for (const stream of streams) {
-      await inbox.getByRole('button', { name: scopes[stream].tab }).click()
-      await expect(inbox.getByText(/^(No messages|暂无消息)$/)).toBeVisible()
-    }
+    await inbox.getByRole('button', { name: scopes.mentions.tab }).click()
+    await expect(inbox.getByText(/^(No messages|暂无消息)$/)).toBeVisible()
+    await inbox.getByRole('button', { name: scopes.notifications.tab }).click()
+    await inbox.getByRole('button', { name: /^(Notification|通知) · / }).click()
+    await expect(inbox.getByRole('link', { name: title, exact: true })).toHaveAttribute(
+      'href',
+      publicationDetail.mailboxDetail.url,
+    )
+    await inbox.getByRole('button', { name: /^(Mark as read|标为已读)(?:\s|$)/ }).click()
+    await expect(inbox.getByText(/^(Read|已读)$/)).toBeVisible()
+    expect(await settledEntries(recipient, 'notifications', 1)).toMatchObject([
+      { id: publication.id, read: true },
+    ])
+    await expectUnread(recipient, 0, 0)
 
     await data(
       owner,
