@@ -182,7 +182,7 @@ async function entries(page: Page, stream: Stream) {
   return result[field]
 }
 
-async function settledEntries(page: Page, stream: Stream, count: number) {
+async function settledEntries(page: Page, stream: Stream, count: number, timeout = 25_000) {
   let rows: Row[] = []
   await expect
     .poll(
@@ -195,7 +195,7 @@ async function settledEntries(page: Page, stream: Stream, count: number) {
           size: rows.length,
         }
       },
-      { timeout: 25_000 },
+      { timeout, intervals: [500, 1_000, 2_000, 5_000] },
     )
     .toEqual({ pending: false, hasNext: false, size: count })
   return rows
@@ -440,7 +440,7 @@ test(
   'a private member receives one Docker edit mention and loses access on revocation',
   { annotation: { type: 'e2e-key', description: 'community.account.inbox-private-edit' } },
   async ({ users, sites }) => {
-    test.setTimeout(180_000)
+    test.setTimeout(240_000)
     const home = new URL('/home/post', sites.community).href
     const owner = await users.open('owner')
     const recipient = await users.open('member')
@@ -493,7 +493,8 @@ test(
     const { snapshot } = await publishPost(owner, community)
     const topic = await updateDockerTopic(recipient, community)
     await publishDockerEdit(owner, community, snapshot, reader!.login)
-    const [mention] = await settledEntries(recipient, 'mentions', 1)
+    // A minute sweep can dispatch the edit, then the next sweep dispatches the derived topic match.
+    const [mention] = await settledEntries(recipient, 'mentions', 1, 135_000)
     expect(mention.readRef).toBeTruthy()
     await expectUnread(recipient, 1, 0)
     const paused = await updateDockerTopic(recipient, community, topic)
