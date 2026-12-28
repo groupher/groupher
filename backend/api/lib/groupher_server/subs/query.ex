@@ -104,6 +104,8 @@ defmodule GroupherServer.Subs.Query do
         on: c.subscription_id == s.id and c.community_ref == s.community_ref,
         join: ch in ConditionChannel,
         on: ch.condition_id == c.id and ch.channel_type == :inbox,
+        left_join: email in ConditionChannel,
+        on: email.condition_id == c.id and email.channel_type == :email,
         where: s.community_ref == ^ref and s.user_id == ^user_id and s.option_type == :post_topic,
         where: s.resource_scope_ref == 0 and is_nil(s.cancelled_at_boundary),
         where: c.option_type == :post_topic and is_nil(c.ended_at_boundary),
@@ -121,6 +123,7 @@ defmodule GroupherServer.Subs.Query do
           channel_generation: ch.generation,
           ended_at_boundary: c.ended_at_boundary,
           paused: c.paused,
+          email_enabled: not is_nil(email.enabled_from_boundary),
           topic_query: c.topic_query,
           topic_digest: c.topic_digest,
           topic_semantics: c.topic_semantics

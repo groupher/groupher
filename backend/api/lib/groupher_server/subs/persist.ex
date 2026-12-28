@@ -177,6 +177,13 @@ defmodule GroupherServer.Subs.Persist do
     end
   end
 
+  defp topic_selection(domain, user_id, _, current, %{action: action}, boundary)
+       when action in [:enable_email, :disable_email] do
+    with {:ok, identity} <- change_selection(domain, user_id, nil, current, action, boundary) do
+      {:ok, Map.put(identity, :condition_id, current.condition_id)}
+    end
+  end
+
   defp topic_selection(_, _, rows, current, %{action: action}, boundary) do
     parent_action = if action == :cancel and length(rows) > 1, do: :retain, else: action
 
