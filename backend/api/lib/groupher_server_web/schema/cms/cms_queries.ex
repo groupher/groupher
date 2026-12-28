@@ -1173,7 +1173,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :search_owned_articles, :owned_article_search_page do
       arg(:text, non_null(:string))
       arg(:community_ref, non_null(:string))
-      arg(:thread, non_null(:thread))
+      arg(:thread, non_null(:article_thread))
       pagi(20)
       resolve(&R.CMS.Search.search_owned_articles/3)
     end

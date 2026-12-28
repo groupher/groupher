@@ -530,7 +530,7 @@ type RootQueryType {
   searchArtiments(query: SearchArtimentsQueryInput!, pagi: PagiInput): SearchArtimentPage!
 
   "Search public articles in the owned index for one community."
-  searchOwnedArticles(text: String!, communityRef: String!, thread: Thread!, pagi: PagiInput): OwnedArticleSearchPage
+  searchOwnedArticles(text: String!, communityRef: String!, thread: ArticleThread!, pagi: PagiInput): OwnedArticleSearchPage
 
   "List users who have upvoted the article."
   upvotedUsers(
