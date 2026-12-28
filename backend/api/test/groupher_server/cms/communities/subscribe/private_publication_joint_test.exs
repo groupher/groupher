@@ -1,0 +1,104 @@
+defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
+  use GroupherServer.TestMate, async: false
+
+  alias GroupherServer.{CMS, EventHub, Subs}
+  alias CMS.Articles.PostPublicationScan
+  alias CMS.Model.PostPublication
+  alias EventHub.Model.Event
+
+  test "原私有首发固定成员，撤销后原发生不能重新授予" do
+    keys = [:event_hub_live_scopes, :event_hub_live_topics]
+    previous = Enum.map(keys, &{&1, Application.fetch_env(:groupher_server, &1)})
+
+    on_exit(fn ->
+      Enum.each(previous, fn
+        {key, {:ok, value}} -> Application.put_env(:groupher_server, key, value)
+        {key, :error} -> Application.delete_env(:groupher_server, key)
+      end)
+
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [
+      :direct_mentions,
+      :post_subscriptions,
+      :search
+    ])
+
+    Application.put_env(:groupher_server, :event_hub_live_topics, true)
+    registry = EventHub.install_registry!()
+    {:ok, owner} = db_insert(:user)
+    {:ok, reader} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+    params = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+    assert {:ok, %{boundary: 1}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), params)
+
+    grant = %{params | action: :grant, user_id: reader.id, boundary: 1}
+
+    assert {:ok, %{boundary: 2, receipt: %{"member_id" => member_id}}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+
+    select = %{action: :select, subscription_id: 0, revision: 0}
+    assert {:ok, _} = Subs.update_community(site, reader, Ecto.UUID.generate(), select)
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("first")))
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
+    assert {:ok, source} = EventHub.source_event(registry, root.id, :post_first_visible, 1)
+    assert {:ok, {:ok, :completed}} = Repo.transaction(fn -> PostPublicationScan.run(source) end)
+    match = Repo.get_by!(Subs.Model.Match, source_event_id: root.id, recipient_id: reader.id)
+    assert match.member_id == member_id
+    assert match.private_boundary == 2
+    assert {:ok, :eligible} = Subs.verify_membership(match, fact)
+    delivery = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+    assert {:ok, event} = EventHub.source_event(registry, delivery.id, :subs_match_created, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.MatchEvents.handle(event, nil) end)
+
+    revoked = %{grant | action: :revoke, member_id: member_id, boundary: 2}
+
+    assert {:ok, %{boundary: 3}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), revoked)
+
+    recheck = Repo.get_by!(Event, type: "subs_match_recheck_scope", suboperation_ref: "member")
+
+    assert {:ok, scope_event} =
+             EventHub.source_event(registry, recheck.id, :subs_match_recheck_scope, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.MatchRechecks.handle(scope_event, nil) end)
+
+    item = Repo.get_by!(Event, type: "subs_match_recheck", causation_id: recheck.id)
+    assert {:ok, check} = EventHub.source_event(registry, item.id, :subs_match_recheck, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.MatchRechecks.handle(check, nil) end)
+
+    assert {:ok, %{boundary: 4}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    assert {:ok, _} = Subs.update_community(site, reader, Ecto.UUID.generate(), select)
+    assert {:error, _} = Subs.verify_membership(match, fact)
+    assert {:ok, {:ok, :completed}} = Repo.transaction(fn -> PostPublicationScan.run(source) end)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.MatchEvents.handle(event, nil) end)
+
+    assert ^match =
+             Repo.get_by!(Subs.Model.Match, source_event_id: root.id, recipient_id: reader.id)
+  end
+end
