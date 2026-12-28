@@ -33,6 +33,12 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
     field(:delegation_subject, :string)
   end
 
+  object :mcp_authorized_community do
+    field(:slug, non_null(:string))
+    field(:title, non_null(:string))
+    field(:capabilities, non_null(list_of(non_null(:string))))
+  end
+
   object :linked_oauth_account do
     @desc "Public reference used to unlink this OAuth binding."
     field(:public_ref, non_null(:id))

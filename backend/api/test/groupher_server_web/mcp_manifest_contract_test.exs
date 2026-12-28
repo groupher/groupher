@@ -6,6 +6,7 @@ defmodule GroupherServerWeb.McpManifestContractTest do
 
   @mapping %{
     "current_user" => "CurrentUser",
+    "list_authorized_communities" => "McpAuthorizedCommunities",
     "community_analysis_overview" => "McpAnalysisTrendsOverview",
     "community_analysis_pages" => "McpAnalysisTrendPages",
     "community_analysis_sources" => "McpAnalysisTrendSources",
@@ -47,7 +48,7 @@ defmodule GroupherServerWeb.McpManifestContractTest do
       name = Map.fetch!(@mapping, tool)
       assert {:ok, ^name} = Operation.validate(request, credential)
 
-      if tool == "current_user" do
+      if tool in ["current_user", "list_authorized_communities"] do
         assert {:ok, ^name} = Operation.validate(request, %{credential | grants: []})
       else
         assert {:error, {:community_mismatch, "analysis.web.read"}} =

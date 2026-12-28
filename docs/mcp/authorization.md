@@ -18,19 +18,22 @@
 
 ## 第二批开放面
 
-| 工具                          | 允许的 GraphQL 操作                                         | 授权条件                                                                                                                                                                          |
-| ----------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `current_user`                | 固定查询 `sessionState { isValid user { login } }`          | 已验证且有效的 MCP 授权，只返回本次调用者的身份摘要。无需社区 action，也不开放任意用户字段选择。                                                                                  |
-| `community_analysis_overview` | 固定查询 `analysisTrendsOverview(community, days)`          | 社区须命中该 MCP 凭据的一条 grant；授权和用户当前权限都须满足 `analysis.web.read` 及 Catalog 定义的依赖。四个分析工具的 `days` 默认 7，显式传入必须是 1 至 90 的整数，拒绝 null。 |
-| `community_analysis_pages`    | 固定查询 `analysisTrendPages(community, days, dimension)`   | 同上；`dimension` 只能取 `PATH`、`ENTRY`、`EXIT`、`TITLE`、`QUERY`。                                                                                                              |
-| `community_analysis_sources`  | 固定查询 `analysisTrendSources(community, days, dimension)` | 同上；`dimension` 只能取 `REFERRER`、`CHANNEL`、`DOMAIN`。                                                                                                                        |
-| `community_analysis_traffic`  | 固定查询 `analysisTrendTraffic(community, days)`            | 同上；返回 UTC 星期几 × 小时的流量热力数据。                                                                                                                                      |
+| 工具                          | 允许的 GraphQL 操作                                             | 授权条件                                                                                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `current_user`                | 固定查询 `sessionState { isValid user { login } }`              | 已验证且有效的 MCP 授权，只返回本次调用者的身份摘要。无需社区 action，也不开放任意用户字段选择。                                                                                  |
+| `list_authorized_communities` | 固定查询 `mcpAuthorizedCommunities { slug title capabilities }` | 仅当前凭据。按 slug 排序，只返回 Grant 与实时 Passport 权限交集非空的社区。身份授权返回空列表，拒绝传入额外变量。                                                                 |
+| `community_analysis_overview` | 固定查询 `analysisTrendsOverview(community, days)`              | 社区须命中该 MCP 凭据的一条 grant；授权和用户当前权限都须满足 `analysis.web.read` 及 Catalog 定义的依赖。四个分析工具的 `days` 默认 7，显式传入必须是 1 至 90 的整数，拒绝 null。 |
+| `community_analysis_pages`    | 固定查询 `analysisTrendPages(community, days, dimension)`       | 同上；`dimension` 只能取 `PATH`、`ENTRY`、`EXIT`、`TITLE`、`QUERY`。                                                                                                              |
+| `community_analysis_sources`  | 固定查询 `analysisTrendSources(community, days, dimension)`     | 同上；`dimension` 只能取 `REFERRER`、`CHANNEL`、`DOMAIN`。                                                                                                                        |
+| `community_analysis_traffic`  | 固定查询 `analysisTrendTraffic(community, days)`                | 同上；返回 UTC 星期几 × 小时的流量热力数据。                                                                                                                                      |
 
 分析字段已经声明对应的 Passport action，适合用同一字段比较 MCP 与 API 的独立授权。MCP 单独登记允许的操作和返回字段；API 的开放标记、同 action 的其他字段均不自动加入。其余操作默认拒绝，包括管理员邀请及其 mutation。邀请沿用 seed 的业务调用和现有 `admin.invite` 授予规则。[分析字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · [身份查询](../../backend/api/sdk/gql/user/current_user.gql) · [能力合同](../../packages/contracts/gate.contract.json)
 
+`list_authorized_communities` 按身份范围计入凭据级业务桶。capabilities 返回有效动作键，本批仅有 `analysis.web.read`。工具只接受专用 MCP 路由认证。普通浏览器 GraphQL 请求无法调用该查询。Grant 撤销或当前权限丢失时，下一次调用重新计算结果。
+
 ## 固定查询投影
 
-第二批把下列五条查询固定登记在 MCP 服务与 Phoenix 操作清单中。当前 MCP 专用客户端不调用公开 SDK 的业务方法；两处登记必须保持投影和字段顺序一致，修改时同步更新并跑双方测试。Phoenix 在 resolver 执行前比对解析后的完整操作结构，校验变量；空白和注释不影响匹配，但字段顺序属于固定结构。一次请求只允许一个登记操作、一个根字段。增加子字段、别名、片段或其他根字段均超出登记范围。
+下列查询由 Phoenix 固定操作清单导出给 MCP。当前 MCP 专用客户端使用生成的绑定。修改源站清单后重新生成，并运行跨端合同测试。Phoenix 在 resolver 执行前比对解析后的完整操作结构，校验变量；空白和注释不影响匹配，但字段顺序属于固定结构。一次请求只允许一个登记操作、一个根字段。增加子字段、别名、片段或其他根字段均超出登记范围。
 
 ```graphql
 query CurrentUser {
@@ -39,6 +42,16 @@ query CurrentUser {
     user {
       login
     }
+  }
+}
+```
+
+```graphql
+query McpAuthorizedCommunities {
+  mcpAuthorizedCommunities {
+    slug
+    title
+    capabilities
   }
 }
 ```

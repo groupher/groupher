@@ -14,6 +14,20 @@
       "optionalFeedback": false
     },
     {
+      "name": "list_authorized_communities",
+      "title": "List authorized communities",
+      "description": "List communities and effective capabilities for this MCP credential.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnedFields": ["communities.slug", "communities.title", "communities.capabilities"],
+      "permissions": ["mcp:read"],
+      "optionalFeedback": false
+    },
+    {
       "name": "community_analysis_overview",
       "title": "Community analysis overview",
       "description": "Return the built-in traffic overview for one community, including the reporting window and summary metrics.",

@@ -4,7 +4,7 @@
 
 > 状态：in-progress
 >
-> 当前实施工作区已接入五个只读工具、托管 HTTP Worker、OAuth，以及 MCP Insights 首版。隔离环境通过 Worker、Auth、Phoenix 写入与平台查询链路验收，主 Dev Hub 浏览器验证了权限隔离及 Findings → Trace。生产采集默认关闭，生产发布待验收。 [远程托管路线图](roadmap/remote-hosting.md) · [首版验收记录](../migrations/evidence/observer-passport/mcp-insights.md)
+> 当前实施工作区已接入六个只读工具、托管 HTTP Worker、OAuth，以及 MCP Insights 首版。隔离环境通过 Worker、Auth、Phoenix 写入与平台查询链路验收，主 Dev Hub 浏览器验证了权限隔离及 Findings → Trace。生产采集默认关闭，生产发布待验收。 [远程托管路线图](roadmap/remote-hosting.md) · [首版验收记录](../migrations/evidence/observer-passport/mcp-insights.md)
 
 Groupher MCP 的目标是让 Codex 等客户端发现产品工具，并以当前用户身份调用 Groupher 业务能力。工具覆盖范围由产品用例决定，可以跨越 CMS、社区和用户等模块。模型选择工具并填写参数，MCP 服务负责工具描述、输入校验、调用身份和结果呈现，业务授权与状态变更由已有后端入口执行。
 
@@ -14,7 +14,7 @@ Groupher MCP 的目标是让 Codex 等客户端发现产品工具，并以当前
 
 | 任务                   | 实现位置                                                                                                                | 合同与验收                                                                                                                |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 新增工具或修改返回字段 | `backend/mcp/src/manifest.ts`、`server.ts`、`tools.ts`、`client.ts`，同步 Phoenix 的 `groupher_server_web/mcp_graphql/` | [五个工具与固定投影](authorization.md#固定查询投影)                                                                       |
+| 新增工具或修改返回字段 | `backend/mcp/src/manifest.ts`、`server.ts`、`tools.ts`、`client.ts`，同步 Phoenix 的 `groupher_server_web/mcp_graphql/` | [工具与固定投影](authorization.md#固定查询投影)                                                                           |
 | 签发、撤销与鉴权       | `backend/api/lib/groupher_server/accounts/`、`auth/`，Web 入口 `mcp_graphql_context.ex`                                 | [授权与执行](authorization.md#授权与执行)                                                                                 |
 | 本地接入与远程发布     | `backend/mcp/src/index.ts`、`worker.ts`、`http.ts`、`oauth.ts`                                                          | [SDK 与 MCP 实施记录](roadmap/sdk-and-mcp.md) · [托管](roadmap/remote-hosting.md) · [交付清单](roadmap/remaining-work.md) |
 | 排查 MCP 调用          | 平台 Workspace `/mcp-insights` 默认进入 Findings，再下钻到 Traces                                                       | [平台路由](../../frontend/workspace/src/routes/mcp-insights.tsx) · [MCP Insights](roadmap/insights.md)                    |
@@ -47,7 +47,7 @@ Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册
 
 | 入口                                     | 职责                                                                                                                                                                                                      |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TS 服务的 `/`                            | 对客户端提供 MCP 协议，验证调用身份，处理工具发现和调用。列出五个固定工具；每次执行工具时重新检查准入，再由固定查询客户端发起请求。                                                                       |
+| TS 服务的 `/`                            | 对客户端提供 MCP 协议，验证调用身份，处理工具发现和调用。列出六个固定工具；每次执行工具时重新检查准入，再由固定查询客户端发起请求。                                                                       |
 | Phoenix 的 `/mcp/graphql`                | 供 MCP 服务执行正式 GraphQL 操作。本地接受专用 MCP 凭据，远程验证绑定凭据的 `mcp:query` 委托，由同一份授权设置 cur_user 与受限 actor。校验完整的固定查询投影及变量，再进入共享 schema、Passport 和 Gate。 |
 | Phoenix 的 `/mcp/authorization`          | 以 `mcp:lifecycle` 只读检查 OAuth 业务授权。                                                                                                                                                              |
 | Phoenix 的 `/mcp/authorization/issue`    | 以 `mcp:issue` 和同用户浏览器会话签发 OAuth 业务授权。                                                                                                                                                    |

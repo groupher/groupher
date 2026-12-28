@@ -22,6 +22,7 @@ pnpm --filter @groupher/mcp-server start
 `src/registry.ts` 将 MCP 工具元数据与 Phoenix 生成的固定文档和权限标识绑定。注册器使用 `src/manifest.ts` 派生的直接工具视图，执行与监控按能力名读取 Registry。修改清单后，在 `backend/api` 运行 `mix mcp.export_operations` 更新 `src/operations.generated.ts`，可用 `mix mcp.export_operations --check` 只读检查。MCP 继续维护工具输入和结果校验、变量映射以及展示配置。
 
 - `current_user`：返回 `{ "login": "..." }`，身份只来自 MCP 凭据。
+- `list_authorized_communities` 返回 `{ communities: [{ slug, title, capabilities }] }`。不接受参数。仅身份授权返回空列表。每次读取都复核当前凭据的 Grant 和用户权限。
 - `community_analysis_overview`：参数 `community`、可选 `days`，返回社区分析概览。
 - `community_analysis_pages`：参数 `community`、可选 `days`、`dimension`（`PATH` / `ENTRY` / `EXIT` / `TITLE` / `QUERY`），返回页面维度分解。
 - `community_analysis_sources`：参数 `community`、可选 `days`、`dimension`（`REFERRER` / `CHANNEL` / `DOMAIN`），返回来源维度分解。
@@ -115,14 +116,14 @@ node scripts/prepare-client.mjs 'Second client' "$second_callback" "$mcp_client_
 两个发布 Edge Router 的 workflow 均从 GitHub 的 `press-production` 环境读取 `MCP_RESOURCE`、`MCP_ACCESS` 和 `MCP_ALLOWED_IPS`。将 `MCP_RESOURCE` 设为 `https://mcp.groupher.com`。默认模式是 `disabled`，已登记的 MCP 路由返回 503。受限验收设置 `MCP_ACCESS=restricted`，并把浏览器和客户端的固定出口 IP 以逗号分隔填入 `MCP_ALLOWED_IPS`，使用 Cloudflare 实际提供的 IP 文本格式。Edge 以 Worker Route 收到的 `CF-Connecting-IP` 判定，名单外和缺少来源 IP 的请求返回 403。公开发布设置 `MCP_ACCESS=public`。
 
 1. 从允许及未允许的出口分别请求 discovery。允许出口应取得 metadata，未允许出口应收到 403。从允许出口使用已登记客户端发起 OAuth，并确认 Phoenix 开关关闭时签发不可用。
-2. 开启 Phoenix 后，用相同出口验收换码、刷新、五个工具、Workspace 撤销和跨节点 Provider 断开。从未允许的出口复验同意、回跳、令牌和工具请求均被阻止。
+2. 开启 Phoenix 后，用相同出口验收换码、刷新、六个工具、Workspace 撤销和跨节点 Provider 断开。从未允许的出口复验同意、回跳、令牌和工具请求均被阻止。
 3. 用合成账号和受控请求流验证 Auth 生产 Service Token 额度。记录同一 MCP 服务客户端的签发、生命周期检查与查询总量，逐步升至每 60 秒 10 次附近，观测 Auth 日志中的 429、`Retry-After` 和 MCP 工具错误里的等待时间。等窗口结束后确认工具恢复。对照请求 ID 区分 Auth 共享额度和 Phoenix 凭据额度，并以预期首发流量复核余量。通过后再切公开模式。
 
 两个 Edge 发布入口在受限及公开模式运行 Auth 定向测试，核对生产额度和 `/oauth2/token` 的共享限流键、429 和 `Retry-After`。`pnpm --filter @groupher/mcp-server test:oauth` 验证 MCP 工具错误透传 Auth 的重试等待时间。
 
 ### Codex CLI 回归
 
-`pnpm --filter @groupher/mcp-server test:codex` 使用本机 Codex CLI，也接受 `MCP_CODEX_BINARY` 指定路径。runner 启动短期本机回环 fixture，使用独立的 Codex 配置及 OAuth KV。它通过真实 CLI 的 `mcp login --no-browser` 完成已预注册的 PKCE 登录，再让 App Server 调用全部五个工具。同一 runner 也以独立预注册记录验证官方 MCP JavaScript SDK 客户端的 discovery、PKCE 换码和五个工具。fixture 使用合成身份，并在退出时清理配置和令牌。真实身份提供方、Workspace 浏览器与生产部署验收另见交付清单。
+`pnpm --filter @groupher/mcp-server test:codex` 使用本机 Codex CLI，也接受 `MCP_CODEX_BINARY` 指定路径。runner 启动短期本机回环 fixture，使用独立的 Codex 配置及 OAuth KV。它通过真实 CLI 的 `mcp login --no-browser` 完成已预注册的 PKCE 登录，再让 App Server 调用全部六个工具。同一 runner 也以独立预注册记录验证官方 MCP JavaScript SDK 客户端的 discovery、PKCE 换码和六个工具。fixture 使用合成身份，并在退出时清理配置和令牌。真实身份提供方、Workspace 浏览器与生产部署验收另见交付清单。
 
 设置 `MCP_CODEX_BROWSER=1` 可以在同一 runner 中通过本机 Chrome 验证同意页。浏览器测试使用单独预注册的回环客户端，验证取消、再次打开和明确同意。
 

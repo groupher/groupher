@@ -18,7 +18,9 @@ const tools = TOOL_MANIFEST.map((tool) => {
     name: tool.name,
     title: tool.title,
     description: tool.description,
-    inputSchema: z.toJSONSchema(z.object(shape), { io: 'input' }),
+    inputSchema: z.toJSONSchema(tool.strictInput ? z.strictObject(shape) : z.object(shape), {
+      io: 'input',
+    }),
     returnedFields: optionalFeedback ? [...tool.returnedFields, 'callRef'] : tool.returnedFields,
     permissions: tool.permissions,
     optionalFeedback,

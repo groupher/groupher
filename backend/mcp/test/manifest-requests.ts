@@ -7,6 +7,7 @@ import { TOOL_MANIFEST } from '../src/manifest.ts'
 import { createToolHandlers } from '../src/tools.ts'
 
 const responses: Record<string, unknown> = {
+  list_authorized_communities: { mcpAuthorizedCommunities: [] },
   current_user: { sessionState: { isValid: true, user: { login: 'alice' } } },
   community_analysis_overview: { analysisTrendsOverview: { status: 'unavailable' } },
   community_analysis_pages: { analysisTrendPages: { status: 'ok', items: [] } },

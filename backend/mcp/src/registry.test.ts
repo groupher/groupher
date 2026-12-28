@@ -4,10 +4,11 @@ import { TOOL_MANIFEST } from './manifest.ts'
 import { OPERATIONS } from './operations.generated.ts'
 import { buildCapabilityRegistry, CAPABILITY_REGISTRY, DISCOVERY_INDEX } from './registry.ts'
 
-it('derives the five direct tools from the Phoenix bindings without exposing discovery', () => {
+it('derives the six direct tools from the Phoenix bindings without exposing discovery', () => {
   expect(DISCOVERY_INDEX).toEqual([])
   expect(TOOL_MANIFEST.map(({ name }) => name)).toEqual([
     'current_user',
+    'list_authorized_communities',
     'community_analysis_overview',
     'community_analysis_pages',
     'community_analysis_sources',

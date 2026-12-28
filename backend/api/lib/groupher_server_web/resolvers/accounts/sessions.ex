@@ -25,6 +25,15 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Sessions do
     {:ok, %{is_valid: false}}
   end
 
+  @doc "Projects the authorized communities of the verified MCP credential."
+  def mcp_authorized_communities(_, _, %{
+        context: %{mcp_request: true, actor: %GroupherServer.Auth.Actor{} = actor}
+      }) do
+    GroupherServer.CMS.mcp_authorized_communities(actor)
+  end
+
+  def mcp_authorized_communities(_, _, _), do: {:error, Accounts.account_login_error()}
+
   @doc "Adapts Auth-only acceptance redemption without disclosing failure details."
   def redeem_production_seed_login(_root, args, _info) do
     case GroupherServer.CMS.redeem_production_seed_login(

@@ -36,6 +36,7 @@ describe('MCP tool manifest', () => {
 
     expect(names).toEqual([
       'current_user',
+      'list_authorized_communities',
       'community_analysis_overview',
       'community_analysis_pages',
       'community_analysis_sources',

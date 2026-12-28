@@ -25,6 +25,11 @@ export const OPERATIONS = {
       'query McpAnalysisTrendsOverview($community: String!, $days: Int) {\n  analysisTrendsOverview(community: $community, days: $days) {\n    status\n    range {\n      days\n      startAt\n      endAt\n    }\n    summary {\n      pageviews {\n        value\n      }\n      visitors {\n        value\n      }\n    }\n  }\n}\n',
     permissions: ['mcp:read', 'analysis.web.read'],
   },
+  McpAuthorizedCommunities: {
+    document:
+      'query McpAuthorizedCommunities {\n  mcpAuthorizedCommunities {\n    slug\n    title\n    capabilities\n  }\n}\n',
+    permissions: ['mcp:read'],
+  },
 } as const
 
 export const DISCOVERY_DOCUMENT =

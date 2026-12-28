@@ -5,6 +5,7 @@ import { OPERATIONS } from './operations.generated.ts'
 interface CapabilityContract {
   name: string
   title: string
+  strictInput?: boolean
   description: string
   inputSchema: z.ZodRawShape
   resultSchema: z.ZodType
@@ -125,6 +126,25 @@ const capabilities: readonly CapabilityDefinition[] = [
 
       return { login: session?.user?.login ?? null }
     },
+  },
+  {
+    name: 'list_authorized_communities',
+    scope: 'identity',
+    effect: 'read',
+    exposure: 'direct',
+    title: 'List authorized communities',
+    description: 'List communities and effective capabilities for this MCP credential.',
+    operation: 'McpAuthorizedCommunities',
+    inputSchema: {},
+    strictInput: true,
+    variables: () => ({}),
+    returnedFields: ['communities.slug', 'communities.title', 'communities.capabilities'],
+    resultSchema: z.object({
+      mcpAuthorizedCommunities: z.array(
+        z.object({ slug: z.string(), title: z.string(), capabilities: z.array(z.string()) }),
+      ),
+    }),
+    mapResult: (data) => ({ communities: data.mcpAuthorizedCommunities }),
   },
   {
     name: 'community_analysis_overview',

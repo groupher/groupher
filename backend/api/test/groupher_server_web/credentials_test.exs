@@ -867,6 +867,82 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert_event(result, "allow", "identity", "identity.read", mcp_grant.credential_id, nil)
   end
 
+  test "MCP lists only this credential's communities with live capabilities",
+       ~m(conn community owner)a do
+    {:ok, other} = mock_community(owner)
+    {:ok, ungranted} = mock_community(owner)
+    action = "analysis.web.read"
+
+    request = %{
+      query: GroupherServerWeb.McpGraphql.Operation.document("McpAuthorizedCommunities")
+    }
+
+    issue_grants = fn grants ->
+      {:ok, %{token: token}} =
+        Accounts.create_credential(
+          :mcp,
+          owner,
+          "authorized communities",
+          Enum.map(grants, &%{community_id: &1.id, permissions: %{action => true}}),
+          DateTime.add(DateTime.utc_now(), 3600),
+          Ecto.UUID.generate()
+        )
+
+      token
+    end
+
+    identity = issue_grants.([])
+
+    assert %{"data" => %{"mcpAuthorizedCommunities" => []}} =
+             measure_graphql_sql(:communities_identity, fn -> mcp_request(identity, request) end)
+             |> json_response(200)
+
+    token = issue_grants.([community, other])
+
+    assert %{"data" => %{"mcpAuthorizedCommunities" => actual}} =
+             measure_graphql_sql(:communities_two_grants, fn -> mcp_request(token, request) end)
+             |> json_response(200)
+
+    expected =
+      [community, other]
+      |> Enum.map(&%{"slug" => &1.slug, "title" => &1.title, "capabilities" => [action]})
+      |> Enum.sort_by(& &1["slug"])
+
+    assert actual == expected
+    refute Enum.any?(actual, &(&1["slug"] == ungranted.slug))
+
+    assert json_response(
+             mcp_request(token, Map.put(request, :variables, %{userId: owner.id})),
+             400
+           )
+
+    assert %{"errors" => [_ | _]} = conn |> post("/graphql", request) |> json_response(200)
+
+    {:ok, credential} = Accounts.verify_mcp_credential(token)
+
+    assert {:ok, _} =
+             Accounts.revoke_credential_grant(
+               credential,
+               community,
+               owner.id,
+               Ecto.UUID.generate()
+             )
+
+    assert %{"data" => %{"mcpAuthorizedCommunities" => [remaining]}} =
+             mcp_request(token, request) |> json_response(200)
+
+    assert remaining["slug"] == other.slug
+
+    Repo.get_by!(CMS.Model.CommunityAdmin, user_id: owner.id, community_id: other.id)
+    |> Ecto.Changeset.change(is_lord: false, permissions: %{})
+    |> Repo.update!()
+
+    assert {:ok, %{grants: [_]}} = Accounts.verify_mcp_credential(token)
+
+    assert %{"data" => %{"mcpAuthorizedCommunities" => []}} =
+             mcp_request(token, request) |> json_response(200)
+  end
+
   test "generated browser ticket mutation replays and stays closed to MCP",
        ~m(conn community owner)a do
     {^community, post, _, ^owner} = mock_article(:post, community, owner)

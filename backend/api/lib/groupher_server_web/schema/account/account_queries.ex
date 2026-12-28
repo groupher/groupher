@@ -83,6 +83,11 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
       resolve(&R.Accounts.Sessions.session_state/3)
     end
 
+    @desc "Communities available to the current MCP credential."
+    field :mcp_authorized_communities, non_null(list_of(non_null(:mcp_authorized_community))) do
+      resolve(&R.Accounts.Sessions.mcp_authorized_communities/3)
+    end
+
     @desc "List communities the specified user subscribes to."
     field :subscribed_communities, :community_page do
       arg(:login, non_null(:string))

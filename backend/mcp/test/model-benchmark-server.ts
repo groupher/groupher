@@ -22,12 +22,20 @@ const graphql: GraphqlClient = {
       ([, binding]) => binding.document === document,
     )?.[0]
     const name = document === DISCOVERY_DOCUMENT ? 'McpCommunityCapabilities' : operation
-    const authorized = variables?.community === 'lattice' || name === 'CurrentUser'
+    const authorized =
+      variables?.community === 'lattice' ||
+      name === 'CurrentUser' ||
+      name === 'McpAuthorizedCommunities'
     trace({ kind: 'query', name, authorized, dimension: variables?.dimension })
     if (!authorized) throw new McpGraphqlError('Community access denied', 403, '4353')
     const metrics = { visitors: 41, visits: 53, views: 71 }
     const values: Record<string, unknown> = {
       McpCommunityCapabilities: { mcpCommunityCapabilities: ['analysis.web.read'] },
+      McpAuthorizedCommunities: {
+        mcpAuthorizedCommunities: [
+          { slug: 'lattice', title: 'Lattice', capabilities: ['analysis.web.read'] },
+        ],
+      },
       CurrentUser: { sessionState: { isValid: true, user: { login: 'fixture-viewer' } } },
       McpAnalysisTrendsOverview: {
         analysisTrendsOverview: {
@@ -70,6 +78,7 @@ for (const line of inventory
   const [, rawName, effect, exposure, , , description] = line.split('|').map((part) => part.trim())
   if (exposure === 'H' || exposure === 'M' || (group !== 'A' && exposure === 'D')) continue
   const name = rawName.slice(1, -1)
+  if (name === 'list_authorized_communities') continue
   server.registerTool(
     name,
     {

@@ -33,7 +33,13 @@ it('discovers all tools and uses only the backend credential bound to each reque
               ),
           }),
         )
-        expect((await client.listTools()).tools).toHaveLength(5)
+        expect((await client.listTools()).tools).toHaveLength(6)
+        const rejected = await client.callTool({
+          name: 'list_authorized_communities',
+          arguments: { userId: 'another-user' },
+        })
+        expect(rejected.isError).toBe(true)
+
         const result = await client.callTool({ name: 'current_user', arguments: {} })
         expect(result.content).toEqual([{ type: 'text', text: JSON.stringify({ login }) }])
       } finally {

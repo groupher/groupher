@@ -65,15 +65,16 @@ async function verifyStdio(endpoint, cookie, community, login) {
   try {
     await client.connect(transport)
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 5)
+    assert.equal(tools.length, 6)
     for (const { name } of tools) {
-      const args = name === 'current_user' ? {} : { community }
+      const args = ['current_user', 'list_authorized_communities'].includes(name) ? {} : { community }
       if (name === 'community_analysis_pages') args.dimension = 'PATH'
       if (name === 'community_analysis_sources') args.dimension = 'DOMAIN'
       const reply = await client.callTool({ name, arguments: args })
       assert.notEqual(reply.isError, true, name)
       const data = JSON.parse(reply.content[0].text)
       if (name === 'current_user') assert.equal(data.login, login)
+      else if (name === 'list_authorized_communities') assert(Array.isArray(data.communities))
       else assert.equal(typeof Object.values(data)[0].status, 'string')
     }
   } finally {
@@ -845,7 +846,7 @@ async function main() {
       console.log('Hosted discovery delegation, revocation, entry quota and Insights passed')
       return
     }
-    assert.equal(list.result.tools.length, testFeedback ? 6 : 5)
+    assert.equal(list.result.tools.length, testFeedback ? 7 : 6)
     assert.equal(exchanges, beforeDiscovery, 'Discovery must not exchange a Phoenix delegation')
     const recordedIdentity = real
       ? once(observedCalls, 'current_user', { signal: AbortSignal.timeout(5000) })
@@ -1031,6 +1032,14 @@ async function main() {
     if (real) await verifyStdio(real, sessionCookie, community, expectedLogin)
     await authorize(sessionCookie, viewer, '', false, true)
     const single = await authorize(sessionCookie, viewer, '')
+    if (real) {
+      const identityOnly = await single.request('tools/call', {
+        name: 'list_authorized_communities', arguments: {},
+      })
+      const reply = (await identityOnly.json()).result
+      assert(!reply.isError)
+      assert.deepEqual(JSON.parse(reply.content[0].text), { communities: [] })
+    }
     assert.equal(
       (await tokenForm(revokePath, { token: single.access_token, token_type_hint: 'access_token' }))
         .status,
@@ -1275,7 +1284,17 @@ async function main() {
       ).json()
       assert.notEqual(stillAllowed.result.isError, true)
       const delegatedOverview = lastDelegatedRequest
+      const listCommunities = async () => {
+        const response = await request('tools/call', {
+          name: 'list_authorized_communities', arguments: {},
+        })
+        const payload = (await response.json()).result
+        assert(!payload.isError)
+        return JSON.parse(payload.content[0].text).communities.map(({ slug }) => slug)
+      }
+      assert.deepEqual(await listCommunities(), [community, otherCommunity].sort())
       await manageCredential('revokeCredentialGrant', firstCredential, community)
+      assert.deepEqual(await listCommunities(), [otherCommunity])
       assert.ok(Date.now() < delegatedOverview.claims.exp * 1000)
       assert.equal((await outbound(delegatedOverview.request)).status, 403)
       const otherGrant = await (

@@ -23,6 +23,7 @@ function fixtureWorker(resource: URL) {
           const field = document.match(/^\s*query .*?\{\s*(\w+)/s)?.[1]
           if (!field) throw new Error('Unexpected operation')
           const results: Record<string, unknown> = {
+            mcpAuthorizedCommunities: [],
             sessionState: { isValid: true, user: { login: 'cli-fixture' } },
             analysisTrendsOverview: {
               status: 'ok',

@@ -193,18 +193,19 @@ async function verifySdkClient(base) {
   await client.connect(new StreamableHTTPClientTransport(resource, { authProvider }))
   try {
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 5)
+    assert.equal(tools.length, 6)
     for (const { name } of tools) {
-      const args = name === 'current_user' ? {} : { community: 'home' }
+      const args = ['current_user', 'list_authorized_communities'].includes(name) ? {} : { community: 'home' }
       if (name.endsWith('_pages')) args.dimension = 'PATH'
       if (name.endsWith('_sources')) args.dimension = 'DOMAIN'
       const result = await client.callTool({ name, arguments: args })
       assert.notEqual(result.isError, true, name)
       const data = JSON.parse(result.content[0].text)
       if (name === 'current_user') assert.equal(data.login, 'cli-fixture')
+      else if (name === 'list_authorized_communities') assert(Array.isArray(data.communities))
       else assert.equal(Object.values(data)[0].status, 'ok')
     }
-    console.log('Official MCP JS SDK client: pre-registered OAuth, five tools passed.')
+    console.log('Official MCP JS SDK client: pre-registered OAuth, six tools passed.')
   } finally {
     await client.close()
   }
@@ -325,10 +326,10 @@ callback_url = "${callback}/${suffix}"
   const { data } = await rpc('mcpServerStatus/list', {})
   const server = data.find((entry) => entry.name === 'groupher-fixture')
   assert.ok(server)
-  assert.equal(Object.keys(server.tools).length, 5)
+  assert.equal(Object.keys(server.tools).length, 6)
   const { thread } = await rpc('thread/start', { cwd: folder, ephemeral: true })
   for (const tool of Object.keys(server.tools)) {
-    const input = tool === 'current_user' ? {} : { community: 'home' }
+    const input = ['current_user', 'list_authorized_communities'].includes(tool) ? {} : { community: 'home' }
     if (tool.endsWith('_pages')) input.dimension = 'PATH'
     if (tool.endsWith('_sources')) input.dimension = 'DOMAIN'
     const result = await rpc('mcpServer/tool/call', {
@@ -340,10 +341,11 @@ callback_url = "${callback}/${suffix}"
     assert.notEqual(result.isError, true, tool)
     const payload = JSON.parse(result.content[0].text)
     if (tool === 'current_user') assert.equal(payload.login, 'cli-fixture')
+    else if (tool === 'list_authorized_communities') assert(Array.isArray(payload.communities))
     else assert.equal(Object.values(payload)[0].status, 'ok')
   }
   console.log(
-    'Codex CLI pre-registered OAuth login and all five tools passed against the local fixture.',
+    'Codex CLI pre-registered OAuth login and all six tools passed against the local fixture.',
   )
 } finally {
   for (const child of [app, login]) {

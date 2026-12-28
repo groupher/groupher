@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { RequestInfo } from '@modelcontextprotocol/sdk/types.js'
+import { z } from 'zod'
 
 import { McpGraphqlError } from './client.ts'
 import { findSchema, runSchema, sourcesName, type createDiscoveryExperiment } from './discovery.ts'
@@ -48,14 +49,15 @@ export function createServer(
   for (const tool of TOOL_MANIFEST) {
     if (discovery && tool.name === sourcesName) continue
     const report = supportsFeedback(tool.name) ? feedback : undefined
+    const inputSchema = z.object(
+      report ? { ...tool.inputSchema, intent: feedbackIntent.optional() } : tool.inputSchema,
+    )
     server.registerTool(
       tool.name,
       {
         title: tool.title,
         description: report ? tool.description + feedbackDescription : tool.description,
-        inputSchema: report
-          ? { ...tool.inputSchema, intent: feedbackIntent.optional() }
-          : tool.inputSchema,
+        inputSchema: tool.strictInput ? inputSchema.strict() : inputSchema,
         annotations: tool.annotations,
       },
       async (input, extra) => {

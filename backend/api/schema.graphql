@@ -51,6 +51,9 @@ type RootQueryType {
   "Return the request's authentication state and the signed-in user, if any."
   sessionState: SessionState
 
+  "Communities available to the current MCP credential."
+  mcpAuthorizedCommunities: [McpAuthorizedCommunity!]!
+
   "List communities the specified user subscribes to."
   subscribedCommunities(login: String!, filter: UserListFilter, pagi: PagiInput): CommunityPage
 
@@ -12066,6 +12069,12 @@ type SessionState {
 
   "Subject identifying the signed-in user for delegated requests."
   delegationSubject: String
+}
+
+type McpAuthorizedCommunity {
+  slug: String!
+  title: String!
+  capabilities: [String!]!
 }
 
 type LinkedOauthAccount {

@@ -279,6 +279,12 @@ list_articles -> bounded pages -> filter -> rank -> top 10 -> model
 
 1D 验收覆盖同一文章或 Doc 绑定到两个社区。分别使用仅授权其中一方的凭据，核对命中、路径、发布版本和读回结果。撤销绑定后旧索引不得继续显示该侧片段、计数或另一社区的路径。评论与回复也要通过正式索引和可见性验证。
 
+### 1A 验收记录
+
+`list_authorized_communities` 已加入默认显式清单。来源是当前 MCP 凭据的 Grant，返回 slug、标题和有效动作键。服务端复用 Passport 的凭据上限和实时 Scope 校验，按 slug 排序。仅身份授权返回空列表。测试覆盖伪造 userId、普通 GraphQL 路由、有权限但未授予该凭据的社区，以及同一凭据撤销 Grant 后的读回。保留 Grant 但撤去用户实时权限时也会移除该社区。
+
+隔离环境的 HTTP 和 OAuth 验收通过。SQL 单次采样中，身份授权为 4 条，未读取社区 Passport。两条 Grant 为 7 条，其中全局 Passport 和社区管理事实各读取一次。样本为本地 fixture，未用于生产容量估算。
+
 ### 合同、监控和配额
 
 [合同生成器](../../../backend/mcp/test/generate-tools-contract.ts) 当前从同一 manifest 派生工具和监控合同。拆分后对外合同反映 SDK 实际入口，监控合同保留可识别的业务能力。同步更新 [跨端测试](../../../backend/api/test/groupher_server_web/mcp_manifest_contract_test.exs) 与 [请求样本](../../../backend/mcp/test/manifest-requests.ts)，逐个验证能力及每个受控分支产生的文档、变量和拒绝改名或投影变化的行为。不要只断言 run_query 已注册。

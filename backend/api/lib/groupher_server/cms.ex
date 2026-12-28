@@ -3362,6 +3362,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Gate.PassportAccess,
     as: :community_scope
 
+  @doc "列出当前 MCP 凭据仍可访问的社区和能力。"
+  defdelegate mcp_authorized_communities(actor),
+    to: __MODULE__.Gate.PassportAccess.Mcp,
+    as: :authorized_communities
+
   @doc "Pages Community Article Trash through the CMS Context boundary."
   defdelegate page_community_trash(community_ref, actor, thread, pagi),
     to: GroupherServer.CMS.Articles.CommunityTrash,

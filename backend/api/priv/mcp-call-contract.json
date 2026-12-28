@@ -5,6 +5,11 @@
     "feedback": false
   },
   {
+    "tool": "list_authorized_communities",
+    "summary": {},
+    "feedback": false
+  },
+  {
     "tool": "community_analysis_overview",
     "summary": {
       "days": [1, 90]

@@ -13,6 +13,7 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
   alias Absinthe.Phase.Parse
 
   @identity_name "CurrentUser"
+  @communities_name "McpAuthorizedCommunities"
   @analysis_name "McpAnalysisTrendsOverview"
   @analysis_pages_name "McpAnalysisTrendPages"
   @analysis_sources_name "McpAnalysisTrendSources"
@@ -120,6 +121,16 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
   }
   """
 
+  @communities_document """
+  query McpAuthorizedCommunities {
+    mcpAuthorizedCommunities {
+      slug
+      title
+      capabilities
+    }
+  }
+  """
+
   @discovery_name "McpCommunityCapabilities"
   @discovery_document """
   query McpCommunityCapabilities($community: String!) {
@@ -135,6 +146,7 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
 
   @operations %{
     @identity_name => {@identity_document, "identity.read"},
+    @communities_name => {@communities_document, "identity.read"},
     @analysis_name => {@analysis_document, "analysis.web.read"},
     @analysis_pages_name => {@analysis_pages_document, "analysis.web.read"},
     @analysis_sources_name => {@analysis_sources_document, "analysis.web.read"},
@@ -232,7 +244,7 @@ defmodule GroupherServerWeb.McpGraphql.Operation do
     end
   end
 
-  defp variables(params, @identity_name, _authorization) do
+  defp variables(params, name, _authorization) when name in [@identity_name, @communities_name] do
     case params["variables"] do
       nil -> {:ok, :matched}
       variables when is_map(variables) and map_size(variables) == 0 -> {:ok, :matched}
