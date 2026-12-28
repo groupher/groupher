@@ -11,6 +11,7 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
   alias CMS.Model.{
     Article,
     ArticleBindingTrash,
+    ArticleLifecycle,
     BindingInstance,
     CommunityAdmin,
     CommunityLifecycle
@@ -319,6 +320,26 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
     else
       _ -> {:error, :unavailable}
     end
+  end
+
+  @doc "复验首发扫描捕获的文章生命周期修订，跳过正在变更的行。"
+  def verify_article_lifecycles(versions) when map_size(versions) == 0, do: {:ok, :current}
+
+  def verify_article_lifecycles(versions) do
+    ids = Enum.map(versions, fn {"article:" <> id, _} -> id end)
+
+    current =
+      Repo.all(
+        from(a in ArticleLifecycle,
+          where: a.article_id in ^ids,
+          order_by: a.article_id,
+          lock: "FOR SHARE SKIP LOCKED",
+          select: {a.article_id, a.version}
+        )
+      )
+      |> Map.new(fn {id, version} -> {"article:#{id}", version} end)
+
+    if current == versions, do: {:ok, :current}, else: {:error, :stale_scan}
   end
 
   @doc "批量复验管理员首发原绑定的开放和社区隐藏状态。"

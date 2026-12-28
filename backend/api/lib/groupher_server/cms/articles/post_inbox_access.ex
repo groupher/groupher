@@ -9,7 +9,16 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
   alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo, Subs}
   alias Accounts.Model.User
   alias CMS.Articles.PostPublicationJoint
-  alias CMS.Model.{Article, BindingInstance, PostPublication}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBindingTrash,
+    ArticleLifecycle,
+    BindingInstance,
+    CommunityLifecycle,
+    PostPublication
+  }
+
   alias CMS.Model.Mentions.{Receipt, Relation}
   alias Messaging.DirectPreferences.Proof
   alias Subs.Model.{Condition, ConditionChannel, Match, RuleDomain, Subscription}
@@ -38,12 +47,18 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
          %User{} = viewer <- Repo.get(User, recipient),
          true <- Enum.all?(rows, &valid_row?/1),
          {:ok, facts} <- origins(rows, recipient, registry),
+         {:ok, dependencies} <- visibility_dependencies(facts),
          {:ok, targets} <- current_targets(viewer, facts),
          reasons = Enum.flat_map(rows, & &1.reasons),
          mentions <- mentions(recipient, reasons),
          matches <- subscriptions(recipient, reasons),
          {:ok, matches} <- topic_proofs(recipient, rows, matches) do
-      Enum.reduce_while(rows, {:ok, {MapSet.new(), %{}, %{}}}, fn row, result ->
+      versions =
+        Map.new(rows, fn %{notice_id: id, scope: {"binding", scope}} ->
+          {id, Map.fetch!(dependencies, scope)}
+        end)
+
+      Enum.reduce_while(rows, {:ok, {MapSet.new(), versions, %{}}}, fn row, result ->
         {fact, source} = Map.fetch!(facts, elem(row.occurrence, 1))
         proof(row, fact, source, targets[fact.occurrence_ref], mentions, matches, result)
       end)
@@ -112,6 +127,42 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
         source.meta.suboperation_ref == fact.suboperation_ref
     else
       _ -> false
+    end
+  end
+
+  defp visibility_dependencies(facts) do
+    ids = facts |> Map.values() |> Enum.map(fn {fact, _} -> fact.scope_ref end) |> Enum.uniq()
+
+    rows =
+      Repo.all(
+        from(i in BindingInstance,
+          join: a in ArticleLifecycle,
+          on: a.article_id == i.article_id,
+          join: c in CommunityLifecycle,
+          on: c.community_id == i.community_id,
+          left_join: trash in ArticleBindingTrash,
+          on: trash.binding_id == i.physical_binding_id,
+          where: i.id in ^ids,
+          select:
+            {i.id, i.article_id, a.version, i.community_id, c.version,
+             is_nil(i.closed_at) and is_nil(trash.id)}
+        )
+      )
+
+    dependencies =
+      Map.new(rows, fn {scope, article, article_version, community, community_version, open} ->
+        {scope,
+         %{
+           "article:#{article}" => article_version,
+           "binding:#{scope}" => if(open, do: 1, else: 2),
+           Integer.to_string(community) => community_version
+         }}
+      end)
+
+    if map_size(dependencies) == length(ids) do
+      {:ok, dependencies}
+    else
+      {:error, :unavailable}
     end
   end
 
@@ -249,7 +300,6 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
         if target_matches?(target, fact) and
              (:active in roles or (Map.get(row, :read, false) and :history in roles)) do
           id = row.notice_id
-          version = %{Integer.to_string(target.community_id) => target.version}
 
           location = %{
             thread: :post,
@@ -258,9 +308,7 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
             title: target.title
           }
 
-          {:ok,
-           {MapSet.put(visible, id), Map.put(versions, id, version),
-            Map.put(locations, id, location)}}
+          {:ok, {MapSet.put(visible, id), versions, Map.put(locations, id, location)}}
         else
           {:ok, {visible, versions, locations}}
         end

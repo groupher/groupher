@@ -66,7 +66,13 @@ defmodule GroupherServer.Messaging.NotificationAccess do
             String.starts_with?(key, "binding:")
           end)
 
-        with {:ok, :current} <-
+        {articles, communities} =
+          Map.split_with(communities, fn {key, _} ->
+            String.starts_with?(key, "article:")
+          end)
+
+        with {:ok, :current} <- NotificationSnapshot.verify_article_lifecycles(articles),
+             {:ok, :current} <-
                CMS.verify_article_inbox_community_versions(
                  Map.new(communities, fn {id, version} -> {String.to_integer(id), version} end)
                ) do
