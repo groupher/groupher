@@ -99,7 +99,7 @@ defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteDeliveryTest do
     second_event = vote(post, second)
     first_origin = Repo.get_by!(NoticeOrigin, fact_ref: first_event.fact_ref)
     second_origin = Repo.get_by!(NoticeOrigin, fact_ref: second_event.fact_ref)
-    Repo.update!(Ecto.Changeset.change(first_origin, thread: "unsupported"))
+    Repo.update!(Ecto.Changeset.change(first_origin, thread: "ticket"))
 
     candidates =
       for {id, origin} <- [{1, first_origin}, {2, second_origin}] do
