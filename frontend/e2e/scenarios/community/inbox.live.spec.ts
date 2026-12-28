@@ -44,6 +44,47 @@ async function data<T>(page: Page, query: string, variables: object = {}) {
   return response.body.data!
 }
 
+type Topic = {
+  subscriptionId: string
+  revision: number
+  conditionId: string
+  keyword: string
+  field: string
+  paused: boolean
+}
+
+async function updateDockerTopic(page: Page, community: string, current?: Topic) {
+  const fields = 'subscriptionId revision conditionId keyword field paused'
+  const result = await data<{ updatePostTopic: { current: Topic } }>(
+    page,
+    `mutation InboxTopic($community: String!, $command: ID!, $action: CommunitySubscriptionAction!,
+      $subscription: ID!, $revision: Int!, $condition: ID!, $keyword: String, $field: PostTopicField) {
+      updatePostTopic(community: $community, commandId: $command, action: $action,
+        subscriptionId: $subscription, revision: $revision, conditionId: $condition,
+        keyword: $keyword, field: $field) { current { ${fields} } }
+    }`,
+    {
+      community,
+      command: randomUUID(),
+      action: current ? 'PAUSE' : 'SELECT',
+      subscription: current?.subscriptionId ?? '0',
+      revision: current?.revision ?? 0,
+      condition: current?.conditionId ?? '0',
+      ...(current ? {} : { keyword: 'Docker', field: 'FULL_TEXT' }),
+    },
+  )
+  const topic = result.updatePostTopic.current
+  expect(topic).toMatchObject({ keyword: 'Docker', field: 'FULL_TEXT', paused: !!current })
+  expect(topic.revision).toBeGreaterThan(current?.revision ?? 0)
+  const readback = await data<{ ownPostTopics: Topic[] }>(
+    page,
+    `query InboxTopics($community: String!) { ownPostTopics(community: $community) { ${fields} } }`,
+    { community },
+  )
+  expect(readback.ownPostTopics).toEqual([topic])
+  return topic
+}
+
 async function publishDockerEdit(
   owner: Page,
   community: string,
@@ -279,12 +320,16 @@ test(
     }
 
     await test.step('Publish a Docker edit with a new mention and replay the same command', async () => {
+      const topic = await updateDockerTopic(recipient, users.community)
       await publishDockerEdit(owner, users.community, snapshot, login!)
       const mentions = await settledEntries(recipient, 'mentions', 2)
       const unread = mentions.filter((row) => !row.read)
       expect(unread).toHaveLength(1)
       expect(unread[0].readRef).toBeTruthy()
       references.push({ id: unread[0].id, reference: unread[0].readRef! })
+      await expectUnread(recipient, 1, 0)
+      const paused = await updateDockerTopic(recipient, users.community, topic)
+      expect(paused.conditionId).toBe(topic.conditionId)
       await expectUnread(recipient, 1, 0)
     })
 
