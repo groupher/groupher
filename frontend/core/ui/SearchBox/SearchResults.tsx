@@ -20,7 +20,7 @@ export default function SearchResults({ community, accountScope, onClose }: TPro
   const [text, setText] = useState('')
   const [thread, setThread] = useState<TArticleThread>('POST')
   const query = useInfiniteQuery(articleSearch(community, thread, text, accountScope))
-  const entries = query.data?.pages.flatMap((page) => page.entries) ?? []
+  const entries = query.isError ? [] : (query.data?.pages.flatMap((page) => page.entries) ?? [])
 
   return (
     <div className={s.wrapper}>
