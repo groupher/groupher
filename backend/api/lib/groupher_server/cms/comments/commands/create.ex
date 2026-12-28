@@ -78,7 +78,10 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end)
 
     confirm(fn result -> created_confirmation(result, article) end)
-    present(fn confirmation -> created_result(confirmation, article, command_id, community) end)
+
+    present(fn confirmation ->
+      created_result(confirmation, article, command_id, community, user)
+    end)
   end
 
   @pipeline operation: :comment_reply,
@@ -402,18 +405,19 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          %Confirmation{data: %{"comment_id" => result_key}},
          %Article{id: article_id, thread: :post},
          command_id,
-         %Community{} = community
+         %Community{} = community,
+         actor
        ) do
     with {comment_id, ""} when comment_id > 0 <- Integer.parse(result_key),
          {:ok, {comment, canonical_article}} <-
-           FrontDesk.post_comment_result(article_id, community, comment_id) do
+           FrontDesk.post_comment_result(article_id, community, comment_id, actor) do
       {:ok, comment_result(comment, canonical_article, command_id, canonical_article.community)}
     else
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
     end
   end
 
-  defp created_result(receipt, article, command_id, community) do
+  defp created_result(receipt, article, command_id, community, _actor) do
     replay_created(receipt, article, command_id, community)
   end
 
