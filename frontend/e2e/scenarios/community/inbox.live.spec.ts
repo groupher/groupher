@@ -9,7 +9,6 @@ import {
 } from '../../../../packages/contracts/src/auth'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
-import { seed } from '../../fixtures/seed'
 import { expect, test } from '../../fixtures/users'
 
 const scopes = {
@@ -342,7 +341,7 @@ test(
         name: /^(Direct mentions and comment replies|直接提及和评论回复)$/,
       })
       await expect(direct).toBeChecked()
-      await direct.uncheck()
+      await direct.click()
       const readPreferences = () =>
         data(
           recipient,
@@ -355,6 +354,7 @@ test(
         directPreferences: { enabled: false, generation: 1 },
         emailPreferences: { verified: false, enabled: false, revision: 0 },
       })
+      await expect(direct).not.toBeChecked()
       await expectUnread(recipient, 0, 0)
     })
 
@@ -448,13 +448,7 @@ test(
     await visitSignedIn(recipient, home)
     const reader = (await session(recipient)).user
     expect(reader).toBeTruthy()
-    const memberIdentity = await seed<{ id?: string; login: string }>(
-      users.community,
-      'user',
-      'create',
-      '--alias',
-      'member',
-    )
+    const memberIdentity = users.memberIdentity()
     expect(memberIdentity.login).toBe(reader!.login)
     expect(memberIdentity.id, 'Private membership requires a run-owned member ID').toBeDefined()
     expect(String(memberIdentity.id)).toMatch(/^[1-9]\d*$/)
