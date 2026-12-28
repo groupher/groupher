@@ -34,6 +34,57 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
     %{site: site, actor: actor, owner: owner}
   end
 
+  @topics """
+  query OwnPostTopics($community: String!) {
+    ownPostTopics(community: $community) { subscriptionId conditionId revision paused field keyword }
+  }
+  """
+
+  @update """
+  mutation UpdatePostTopic($community: String!, $commandId: ID!, $action: CommunitySubscriptionAction!,
+      $subscriptionId: ID!, $conditionId: ID!, $revision: Int!, $field: PostTopicField, $keyword: String) {
+    updatePostTopic(community: $community, commandId: $commandId, action: $action,
+      subscriptionId: $subscriptionId, conditionId: $conditionId, revision: $revision,
+      field: $field, keyword: $keyword) {
+      receipt { subscriptionId conditionId revision }
+      current { subscriptionId conditionId revision paused field keyword }
+    }
+  }
+  """
+
+  test "GraphQL 本人话题写后读回、重放及跨账号隔离", f do
+    conn = simu_conn(:user, f.actor)
+    scope = %{community: f.site.slug}
+
+    request =
+      Map.merge(scope, %{
+        commandId: Ecto.UUID.generate(),
+        action: "SELECT",
+        subscriptionId: "0",
+        conditionId: "0",
+        revision: 0,
+        field: "TITLE",
+        keyword: " Docker "
+      })
+
+    assert %{"receipt" => receipt, "current" => [topic]} = gq_mutation(conn, @update, request)
+    assert %{"field" => "TITLE", "keyword" => "Docker", "paused" => false} = topic
+    assert [^topic] = gq_query(conn, @topics, scope)
+    assert [] = gq_query(simu_conn(:user, f.owner), @topics, scope)
+
+    pause =
+      Map.merge(scope, %{
+        action: "PAUSE",
+        subscriptionId: topic["subscriptionId"],
+        conditionId: topic["conditionId"],
+        revision: topic["revision"]
+      })
+
+    assert %{"current" => [%{"paused" => true} = paused]} = gq_mutation(conn, @update, pause)
+    assert %{"receipt" => ^receipt, "current" => [^paused]} = gq_mutation(conn, @update, request)
+    assert [^paused] = gq_query(conn, @topics, scope)
+  end
+
   test "话题条件同容器独立修订，撤销末项结束关系，重放只返回当前选择", f do
     request = topic_request(f.site, "a")
     command = Ecto.UUID.generate()
