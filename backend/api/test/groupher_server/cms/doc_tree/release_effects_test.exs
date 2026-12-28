@@ -97,6 +97,25 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     article = %{f.article | community: f.community}
     alias GroupherServer.Subs
     assert {:ok, %{scope_ref: scope}} = Subs.post_choice(article, reader, :doc_release)
+    binding = Repo.get!(CMS.Model.BindingInstance, scope)
+
+    article_path = %{
+      community: f.community.slug,
+      thread: "DOC",
+      innerId:
+        to_string(Repo.get!(CMS.Model.ArticleBinding, binding.physical_binding_id).inner_id)
+    }
+
+    query = """
+    query PostSubscriptionChoice($article: ArticlePathInput!) {
+      postSubscriptionChoice(article: $article, option: DOC_RELEASE) { scopeRef current { revision } }
+    }
+    """
+
+    assert %{"scopeRef" => ref, "current" => nil} =
+             gq_query(simu_conn(:user, reader), query, %{article: article_path})
+
+    assert ref == to_string(scope)
 
     params = %{
       action: :select,

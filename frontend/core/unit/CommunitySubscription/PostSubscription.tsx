@@ -3,7 +3,13 @@ import useCommunity from '~/stores/community/hooks'
 
 import PostChoice from './PostChoice'
 
-export default function PostSubscription({ innerId }: { innerId: number }) {
+export default function PostSubscription({
+  innerId,
+  thread = 'POST',
+}: {
+  innerId: number
+  thread?: 'POST' | 'DOC'
+}) {
   const { accountScope } = useAccount()
   const { slug, subscriptionChoicesEnabled } = useCommunity()
   if (
@@ -16,6 +22,13 @@ export default function PostSubscription({ innerId }: { innerId: number }) {
     return null
 
   const props = { accountScope, community: slug, innerId }
+  if (thread === 'DOC') {
+    return (
+      <section key={JSON.stringify([accountScope, slug, innerId])} aria-label='文档订阅'>
+        <PostChoice {...props} option='DOC_RELEASE' />
+      </section>
+    )
+  }
   return (
     <section key={JSON.stringify([accountScope, slug, innerId])} aria-label='帖子订阅'>
       <PostChoice {...props} option='POST_COMMENT' />
