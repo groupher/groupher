@@ -37,6 +37,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
     require_suboperation: true
   )
 
+  event(:subs_ticket_scan,
+    required: @scope ++ [:cursor, :actor_id, :action, :activity_ref, :sequence],
+    identity: [:origin_ref, :cursor],
+    compare: (@scope -- [:origin_ref]) ++ [:actor_id, :action, :activity_ref, :sequence],
+    validator: :valid_ticket?,
+    require_suboperation: true
+  )
+
   event(:subs_post_resource_matched,
     required: [:match_ref, :source_ref],
     identity: [:match_ref],
@@ -45,7 +53,12 @@ defmodule GroupherServer.Subs.ResourceEvents do
     require_suboperation: true
   )
 
-  listen([:subs_post_resource_scan, :subs_post_solution_scan, :subs_post_resource_matched])
+  listen([
+    :subs_post_resource_scan,
+    :subs_post_solution_scan,
+    :subs_ticket_scan,
+    :subs_post_resource_matched
+  ])
 
   @doc "读取受控资源监听装配，原发生仍由 CMS 维护。"
   def registry! do
@@ -67,6 +80,40 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   else
     defp closed_registry!, do: raise(ArgumentError, "Post subscription delivery is disabled")
+  end
+
+  @doc "同一 Ticket 活动在真实业务事务中冻结一次规则边界。"
+  def register_ticket(original, instance, operation) do
+    if Subs.Config.resource_enabled?() do
+      with {:ok, domains} <- Subs.Query.available_boundaries([instance.community_ref]) do
+        case domains[instance.community_ref] do
+          %{post_enabled_from_boundary: start} = domain when is_integer(start) ->
+            payload =
+              scope(original.occurrence_ref, instance, domain)
+              |> Map.merge(Map.take(original, [:actor_id, :action, :activity_ref, :sequence]))
+
+            scan(
+              :subs_ticket_scan,
+              payload,
+              %{operation_ref: operation, occurred_at: original.occurred_at},
+              nil
+            )
+
+          _ ->
+            {:ok, :disabled}
+        end
+      end
+    else
+      {:ok, :disabled}
+    end
+  end
+
+  @doc false
+  def valid_ticket?(payload) do
+    valid_scan?(payload) and uuid?(payload.activity_ref) and
+      is_integer(payload.actor_id) and payload.actor_id > 0 and
+      is_integer(payload.sequence) and payload.sequence > 0 and
+      payload.action in ["published", "work_status_changed", "ticket_update"]
   end
 
   @doc "首次可见事务内只登记一个范围扫描，原评论身份与域边界不可替换。"
@@ -156,6 +203,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
       end
     else
       {:error, {:failed, :subs_disabled}}
+    end
+  end
+
+  defp apply_event(%{type: :subs_ticket_scan} = event) do
+    with {:ok, source} <- original(event),
+         {:ok, state} <- CMS.verify_ticket_subscription_in_transaction(source) do
+      {:ok, state}
     end
   end
 

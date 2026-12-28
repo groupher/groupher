@@ -58,6 +58,11 @@ defmodule GroupherServer.Subs do
   @doc "只在联合测试中打开公开 Post 资源扫描。"
   defdelegate resource_enabled?(), to: Subs.Config
 
+  @doc "在原 Ticket 活动事务中冻结订阅扫描来源。"
+  defdelegate register_ticket_resource_in_transaction(original, instance, operation),
+    to: Subs.ResourceEvents,
+    as: :register_ticket
+
   @doc "在 CMS 首次可见事务中冻结原规则域和扫描来源。"
   defdelegate register_post_resource_in_transaction(source, instance, domain),
     to: Subs.ResourceEvents,

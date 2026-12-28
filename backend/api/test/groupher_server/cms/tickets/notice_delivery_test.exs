@@ -12,9 +12,30 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   alias Messaging.NotificationRead
   alias Performance.SqlCapture
 
-  @moduletag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  if System.get_env("TEST_REF_ISOLATED") != "1" do
+    @moduletag :skip
+  end
 
-  setup do
+  setup context do
+    if context[:subscription_source] do
+      for key <- [
+            :subs_community_commands,
+            :post_publication_joint,
+            :post_resource_joint,
+            :post_comment_joint
+          ] do
+        old = Application.fetch_env(:groupher_server, key)
+        Application.put_env(:groupher_server, key, true)
+
+        on_exit(fn ->
+          case old do
+            {:ok, value} -> Application.put_env(:groupher_server, key, value)
+            :error -> Application.delete_env(:groupher_server, key)
+          end
+        end)
+      end
+    end
+
     key = :ticket_notice_joint
     previous = Application.fetch_env(:groupher_server, key)
     Application.put_env(:groupher_server, key, true)
@@ -70,6 +91,29 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     }
 
     ctx
+  end
+
+  @tag :subscription_source
+  test "真实 Ticket 发布只冻结一个订阅来源，重放沿用原活动及连续绑定", ctx do
+    command = Ecto.UUID.generate()
+    run = publication(ctx, command)
+    assert {:ok, _} = run.()
+    assert {:ok, _} = run.()
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    record = Repo.get_by!(Model.Event, type: "subs_ticket_scan", operation_ref: operation)
+    assert record.payload["action"] == "published"
+    assert record.payload["target_ref"] == ctx.ticket.id
+    assert record.payload["community_ref"] == ctx.site.ref
+    registry = GroupherServer.Subs.ResourceEvents.registry!()
+    assert {:ok, source} = EventHub.source_event(registry, record.id, :subs_ticket_scan, 1)
+
+    assert {:ok, {:ok, :current}} =
+             Repo.transaction(fn -> CMS.verify_ticket_subscription_in_transaction(source) end)
+
+    altered = %{source | payload: %{source.payload | sequence: source.payload.sequence + 1}}
+
+    assert {:ok, {:error, :invalid_ticket_notice}} =
+             Repo.transaction(fn -> CMS.verify_ticket_subscription_in_transaction(altered) end)
   end
 
   test "关闭 Ticket 范围时原 Outbox 交付冻结名单到统一收件箱", ctx do
