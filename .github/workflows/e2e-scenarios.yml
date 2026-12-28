@@ -122,9 +122,13 @@ jobs:
           if [ "$SCENARIO_INBOX" = 1 ]; then
             bun -e '
               const report = require("./full-e2e/e2e/report.json")
-              if (!report.samples.some(({ key, status }) =>
-                key === "community.account.inbox-isolation" && status === "passed"
-              )) throw new Error("Missing passing inbox isolation scenario")
+              for (const expected of [
+                "community.account.inbox-isolation",
+                "community.account.inbox-private-edit",
+              ]) {
+                if (!report.samples.some(({ key, status }) => key === expected && status === "passed"))
+                  throw new Error("Missing passing scenario " + expected)
+              }
             '
           fi
           if [ "$SCENARIO_BS3" = 1 ]; then

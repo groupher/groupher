@@ -1,6 +1,10 @@
 [
   {
     "id": "accounts.inbox",
-    "checks": { "e2e": { "tests": ["community.account.inbox-isolation"] } }
+    "checks": {
+      "e2e": {
+        "tests": ["community.account.inbox-isolation", "community.account.inbox-private-edit"]
+      }
+    }
   }
 ]
