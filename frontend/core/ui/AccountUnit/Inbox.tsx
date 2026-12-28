@@ -169,19 +169,21 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
                   </time>
                   {expanded === entry.id && <InboxDetail scope={scope} id={entry.id} />}
                 </div>
-                {entry.read
-                  ? t('inbox.read')
-                  : reference && (
-                      <button
-                        type='button'
-                        className={s.button}
-                        disabled={busy}
-                        aria-label={t('inbox.mark') + ' ' + label + ' ' + time}
-                        onClick={() => read(reference)}
-                      >
-                        {t('inbox.mark')}
-                      </button>
-                    )}
+                {entry.read ? (
+                  <span>{t('inbox.read')}</span>
+                ) : (
+                  reference && (
+                    <button
+                      type='button'
+                      className={s.button}
+                      disabled={busy}
+                      aria-label={t('inbox.mark') + ' ' + label + ' ' + time}
+                      onClick={() => read(reference)}
+                    >
+                      {t('inbox.mark')}
+                    </button>
+                  )
+                )}
               </li>
             )
           })}
