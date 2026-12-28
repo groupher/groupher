@@ -21,12 +21,6 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultArticleMentionTest do
       refute Application.get_env(:groupher_server, :post_publication_joint, false)
       refute Application.get_env(:groupher_server, :article_edit_mention_joint, false)
 
-      assert {:ok, _} =
-               Messaging.update_direct_preferences(recipient, Ecto.UUID.generate(), %{
-                 enabled: true,
-                 generation: 0
-               })
-
       body =
         mock_body_bag(
           Jason.encode!([

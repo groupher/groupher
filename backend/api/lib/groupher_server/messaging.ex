@@ -142,6 +142,11 @@ defmodule GroupherServer.Messaging do
   defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
 
   @doc """
+  读取本人直接提及与评论回复的站内偏好。
+  """
+  defdelegate direct_preferences(actor), to: Messaging.DirectPreferences, as: :current
+
+  @doc """
   受信本人设置直接提及站内偏好。
 
   ## Examples

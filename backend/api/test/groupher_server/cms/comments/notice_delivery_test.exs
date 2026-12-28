@@ -304,6 +304,18 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
+  test "未设置的父评论作者默认接收直属回复", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, user} = db_insert(:user)
+      {:ok, parent} = create(ctx, user, plain(), Ecto.UUID.generate())
+      {:ok, reply} = CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+      [event] = events(reply)
+      assert event.payload["recipient_id"] == user.id
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(user.id)
+    end)
+  end
+
   test "回复只指向直属被回复者，另外的 @ 保留提及依据", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, parent} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
@@ -564,14 +576,14 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
-  test "旧用户缺证进入有界等待，首次设置不追认原发生", ctx do
+  test "未设置用户默认接收提及，首次确认启用保留原依据", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, user} =
         db_insert(:user, login: "legacy_" <> String.slice(Ecto.UUID.generate(), 0, 12))
 
       {:ok, comment} = create(ctx, ctx.owner, body([user]), Ecto.UUID.generate())
       [original] = events(comment)
-      refute Map.has_key?(original.payload, "generation")
+      assert %{"generation" => 1, "enabled" => true} = original.payload
 
       assert {:ok, _} =
                Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
@@ -579,11 +591,8 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
                  generation: 0
                })
 
-      assert {:ok, [%{status: :pending}]} = consume(original)
-      work = Repo.get_by!(Model.WorkItem, event_id: original.id)
-      assert work.attempts == 1
-      assert work.last_error_code == "unknown_channel"
-      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
+      assert {:ok, [%{status: :completed}]} = consume(original)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(user.id)
     end)
   end
 
