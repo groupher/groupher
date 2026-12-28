@@ -8,7 +8,7 @@
 
 ## 受控入口与独立邮件选择
 
-社区和 Post 本人命令由 EventHub 的 post_subscriptions 写权控制。社区原关系仍需单独处置。帖子详情按当前社区绑定提供新评论和解答变化两项，GraphQL 先经 FrontDesk 解析路径，再由 CMS 核验读权限和连续绑定。变更携带原 scopeRef、关系 ID 与修订，重放核对当前权限。
+社区和 Post 本人命令由 EventHub 的 post_subscriptions 写权控制。社区原关系仍需单独处置。帖子详情按当前社区绑定提供新评论、解答变化和新引用，GraphQL 先经 FrontDesk 解析路径，再由 CMS 核验读权限和连续绑定。变更携带原 scopeRef、关系 ID 与修订，重放核对当前权限。
 
 邮件默认关闭。本人在现有关系上执行 ENABLE_EMAIL 或 DISABLE_EMAIL，独立维护渠道起点和代次。撤回后重新开启只覆盖新发生。原 Match 需通过 [邮件资格复核](../../../backend/api/lib/groupher_server/subs/email_authorization.ex)，投递还需账户验证、原账户代次和当前资源授权。部署默认关闭，邮件投递须另行核验各来源。
 
@@ -74,5 +74,5 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 
 - Doc 从已封存的发布成员取得原选版。使用 `postSubscriptionChoice` 和 `updatePostSubscription`，选项为 `DOC_RELEASE`。见[两次发布与原读证](../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)。
 - Ticket 通过 `ticketSubscriptionChoice` 和 `updateTicketSubscription` 按社区及公开编号解析目标。原发布、状态变化和公开进展按活动标识区分。见[原活动、角色与订阅撤销回归](../../../backend/api/test/groupher_server/cms/tickets/notice_delivery_test.exs)。
-- [Post 引用](../../../backend/api/lib/groupher_server/subs/post_reference.ex)按被引用文章的原绑定选条件，站内读证使用发起文章的原绑定和发布操作。[真实引用回归](../../../backend/api/test/groupher_server/cms/mentions_real_test.exs)覆盖重复链接、原实例删除与重建。当前为内部选项，待站内合并和撤销联验后开放。
+- [Post 引用](../../../backend/api/lib/groupher_server/subs/post_reference.ex)按被引用文章的原绑定选条件，站内读证使用发起文章的原绑定和发布操作。[真实引用回归](../../../backend/api/test/groupher_server/cms/mentions_real_test.exs)覆盖重复链接、原实例删除与重建。通过 `POST_REFERENCE` 管理。联合部署需同时包含站内合并、原实例读证和撤销重查。
 - [标签观察](../../../backend/api/lib/groupher_server/cms/articles/tags/match_facts.ex)只覆盖隔离写入，跨选版缺连续证据。Roadmap 进展目前只有 Ticket 原活动可核对。独立标签和 Roadmap 选项仍待来源确认。

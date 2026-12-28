@@ -24,13 +24,14 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
     if Subs.resource_enabled?() do
       with %BindingInstance{closed_at: nil} = instance <- Repo.get(BindingInstance, scope),
            {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
-           {:ok, _} <- publication(instance),
+           {:ok, %PostPublication{private_boundary: nil}} <- publication(instance),
            domain = Map.fetch!(domains, instance.community_ref) do
         case domain.post_enabled_from_boundary do
           nil -> {:ok, :disabled}
           _ -> Subs.register_post_resource_in_transaction(source, instance, domain)
         end
       else
+        {:ok, %PostPublication{}} -> {:ok, :outside}
         nil -> {:error, :resource_unverified}
         {:error, _} = error -> error
       end
@@ -55,7 +56,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
          {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
          {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
-         {:ok, publication} <- publication(instance),
+         {:ok, %PostPublication{private_boundary: nil} = publication} <- publication(instance),
          {:ok, proofs} <- PostPublications.verify([publication.occurrence_ref]),
          {:ok, %{log: log, actor_id: actor_id}} <- ResourceSolution.verify(data, source.meta),
          true <- log.community_id == instance.community_id do
@@ -86,6 +87,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
       {:ok, state, fact, Map.fetch!(domains, instance.community_ref)}
     else
       false -> {:error, :invalid_source}
+      {:ok, %PostPublication{}} -> {:error, :invalid_source}
       nil -> {:error, :resource_unverified}
       {:error, _} = error -> error
     end
@@ -113,7 +115,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
          {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
          {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
-         {:ok, publication} <- publication(instance),
+         {:ok, %PostPublication{private_boundary: nil} = publication} <- publication(instance),
          {:ok, state} <- visibility(opened, instance) do
       fact = %{
         target_ref: instance.article_id,
@@ -135,6 +137,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
       {:ok, state, fact, Map.fetch!(domains, instance.community_ref)}
     else
       false -> {:error, :invalid_source}
+      {:ok, %PostPublication{}} -> {:error, :invalid_source}
       nil -> {:error, :resource_unverified}
       {:error, _} = error -> error
     end

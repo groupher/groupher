@@ -3364,6 +3364,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   enum :post_subscription_option do
     value(:post_comment)
     value(:post_solution)
+    value(:post_reference)
     value(:doc_release)
   end
 

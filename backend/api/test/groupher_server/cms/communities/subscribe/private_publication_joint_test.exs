@@ -53,6 +53,41 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
              )
 
     fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    article = %{post | community: site}
+
+    for option <- [:post_comment, :post_solution, :post_reference] do
+      assert {:ok, nil} = Subs.post_choice(article, reader, option)
+      request = Map.merge(select, %{scope_ref: fact.scope_ref, option: option})
+      assert {:error, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
+    end
+
+    command = Ecto.UUID.generate()
+    body = mock_comment("private")
+
+    create = fn ->
+      CMS.Comments.create_comment(
+        site,
+        :post,
+        article_inner_id(post, site),
+        body,
+        reader,
+        command
+      )
+    end
+
+    assert {:ok, comment} = create.()
+    assert {:ok, %{id: id}} = create.()
+    assert id == comment.id
+    assert {:error, %{reason: :permission_denied}} =
+             CMS.Comments.accept_solution(comment, owner, Ecto.UUID.generate())
+
+    refute Repo.exists?(
+             from(e in Event,
+               where: e.type in ["subs_post_resource_scan", "subs_post_solution_scan"],
+               where: fragment("? ->> 'target_ref' = ?", e.payload, ^post.id)
+             )
+           )
+
     root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
     assert {:ok, source} = EventHub.source_event(registry, root.id, :post_first_visible, 1)
     assert {:ok, {:ok, :completed}} = Repo.transaction(fn -> PostPublicationScan.run(source) end)
@@ -70,6 +105,8 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
 
     assert {:ok, %{boundary: 3}} =
              CMS.update_private_membership(site, owner, Ecto.UUID.generate(), revoked)
+
+    assert {:error, _} = create.()
 
     recheck = Repo.get_by!(Event, type: "subs_match_recheck_scope", suboperation_ref: "member")
 

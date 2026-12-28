@@ -63,7 +63,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
 
   defp publication(scope, mode) do
     case Repo.get_by(PostPublication, scope_ref: scope) do
-      %PostPublication{} = publication -> {:ok, publication}
+      %PostPublication{private_boundary: nil} = publication -> {:ok, publication}
+      %PostPublication{} -> {:ok, :outside}
       nil when mode == :deletion -> {:ok, :outside}
       nil -> {:error, :resource_unverified}
     end

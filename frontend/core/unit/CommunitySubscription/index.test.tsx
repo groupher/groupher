@@ -200,6 +200,8 @@ test('帖子选项按账号及绑定独立读回，失败重试复用命令身�
     }
   })
   const view = render(panel())
+  expect(await screen.findByText('新引用 · 站内通知')).toBeVisible()
+  expect(state.request.mock.calls.map((call) => call[1].option)).toContain('POST_REFERENCE')
   fireEvent.click((await screen.findAllByText('订阅'))[0])
   await screen.findByRole('alert')
   await waitFor(() => expect(screen.getAllByText('订阅')[0]).toBeEnabled())
@@ -209,7 +211,7 @@ test('帖子选项按账号及绑定独立读回，失败重试复用命令身�
   expect(commands[0]).toBe(commands[1])
   state.accountScope = 'b'
   view.rerender(panel())
-  await waitFor(() => expect(screen.getAllByText('订阅')).toHaveLength(2))
+  await waitFor(() => expect(screen.getAllByText('订阅')).toHaveLength(3))
   expect(screen.queryByText('取消订阅')).toBeNull()
 })
 

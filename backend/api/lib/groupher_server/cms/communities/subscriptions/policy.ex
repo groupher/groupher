@@ -71,8 +71,14 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
       )
 
     case Repo.one(query) do
-      %PostPublication{scope_ref: scope} -> read_post(article, actor, scope)
-      nil -> {:error, :resource_unverified}
+      %PostPublication{private_boundary: nil, scope_ref: scope} ->
+        read_post(article, actor, scope)
+
+      %PostPublication{} ->
+        {:ok, :private_resource_unavailable}
+
+      nil ->
+        {:error, :resource_unverified}
     end
   end
 
@@ -124,7 +130,7 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
   end
 
   defp public_fact(article, scope) do
-    with %PostPublication{} = fact <-
+    with %PostPublication{private_boundary: nil} = fact <-
            Repo.get_by(PostPublication, target_ref: article.id, scope_ref: scope),
          {:ok, proofs} <- PostPublications.verify([fact.occurrence_ref]),
          %{status: :public, fact: ^fact} <- proofs[fact.occurrence_ref] do

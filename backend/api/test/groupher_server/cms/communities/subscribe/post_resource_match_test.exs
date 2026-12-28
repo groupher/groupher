@@ -109,6 +109,80 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     %{site: site, author: author, reader: reader, actor: actor, post: post, fact: fact}
   end
 
+  test "被引用选项通过公开路径独立选择，其他账号不能读取该关系", f do
+    article = %{
+      community: f.site.slug,
+      thread: "POST",
+      innerId: to_string(article_inner_id(f.post, f.site))
+    }
+
+    query = """
+    query PostSubscriptionChoice($article: ArticlePathInput!) {
+      postSubscriptionChoice(article: $article, option: POST_REFERENCE) {
+        scopeRef
+        current { subscriptionId revision }
+      }
+    }
+    """
+
+    mutation = """
+    mutation UpdatePostSubscription($article: ArticlePathInput!, $scopeRef: ID!, $commandId: ID!) {
+      updatePostSubscription(
+        article: $article, option: POST_REFERENCE, scopeRef: $scopeRef, commandId: $commandId,
+        action: SELECT, subscriptionId: "0", revision: 0
+      ) { current { subscriptionId revision } }
+    }
+    """
+
+    conn = simu_conn(:user, f.reader)
+    assert %{"scopeRef" => scope, "current" => nil} = gq_query(conn, query, %{article: article})
+    assert scope == to_string(f.fact.scope_ref)
+    args = %{article: article, scopeRef: scope, commandId: Ecto.UUID.generate()}
+    assert %{"current" => %{"revision" => 1} = chosen} = gq_query(conn, mutation, args)
+    assert %{"current" => ^chosen} = gq_query(conn, query, %{article: article})
+    assert %{"current" => nil} = gq_query(simu_conn(:user, f.actor), query, %{article: article})
+    assert {:ok, %{current: nil}} = Subs.post_choice(f.post, f.reader, :post_comment)
+  end
+
+  test "引用分页按原规则边界续扫，撤销与迟到选择不能穿透原发生", f do
+    chosen =
+      for _ <- 1..5 do
+        {:ok, reader} = db_insert(:user)
+        {reader, choose(f, reader, :post_reference)}
+      end
+
+    link = %{
+      "type" => "a",
+      "url" => "/#{f.site.slug}/post/#{article_inner_id(f.post, f.site)}",
+      "children" => [%{"text" => "reference"}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "id" => "body1", "children" => [link]}]))
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.author, command_id: command)
+
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    source = Repo.get_by!(Event, type: "subs_reference_scan", operation_ref: operation)
+    registry = Subs.ResourceEvents.registry!()
+    consume(source, registry, :isolated_subs_resource)
+    assert length(matches(source)) == 4
+
+    {reader, choice} = List.last(chosen)
+    revoke(f, reader, choice, :post_reference)
+    {:ok, late} = db_insert(:user)
+    choose(f, late, :post_reference)
+
+    next = Repo.get_by!(Event, type: "subs_reference_scan", causation_id: source.id)
+    consume(next, registry, :isolated_subs_resource)
+    assert {:ok, page} = EventHub.source_event(registry, next.id, :subs_reference_scan, 1)
+    assert {:ok, {:ok, :completed}} = Repo.transaction(fn -> Subs.ResourceEvents.handle(page, nil) end)
+
+    expected = chosen |> Enum.take(4) |> Enum.map(fn {user, _} -> user.id end) |> Enum.sort()
+    assert Enum.sort(Enum.map(matches(source), & &1.recipient_id)) == expected
+  end
+
   @tag :controlled
   test "受控装配从真实首发、评论和解答交付站内，并沿原工作恢复", f do
     assert {:ok, registry} = EventHub.live_registry(:post_subscriptions)
