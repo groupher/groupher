@@ -106,3 +106,9 @@
 Monitor 的 `monitor.source-retry` 场景明确执行仅 API Summary 的浏览器网络 abort 故障注入，Logs/MCP 保持真实请求，取消故障后点击重试并验证真实 API 响应。没有 mock 成功数据。
 
 平台 MCP 的常规场景只做可重复的真实产品 Preview 和当前人工处置控件检查。最后一次人工处置验收可显式设置 `MONITOR_E2E_RESOLVE=1`，对本 run 的受控问题执行实际 Resolve；若初态已处置且存在真实新复发，须先通过原产品入口审阅复发证据并 Reopen，再 Resolve。随后验证处置前真实 Evidence token 和真实列表游标因 `status_version` 换代而失效，并从 UI 回首页恢复。该模式会改变受控问题的人工状态，不强制重置生命周期，没有真实新复发时不能对已处置问题重复运行。正常可重复场景不设置此开关。
+
+### 收件箱托管验收
+
+`accounts.inbox` 由 [Full-stack scenarios](../.github/workflows/e2e-scenarios.yml) 的非 SSR、非 Load 作业执行。将该补丁应用到同一候选头后，由该头的 PR 工作流按现有 `Run browser scenarios` 步骤运行。托管 job 已配置独占 PostgreSQL、Seed 与账号清理。定向重跑应在同一托管准备步骤和环境中运行 `bun scripts/scenarios/run.mjs accounts.inbox --check e2e --head "$SCENARIO_HEAD" --output inbox-e2e`。
+
+用例从 home 社区的 Post 页操作真实账户菜单，写入使用本轮专属社区和账号。非 SSR 全栈步骤设置 `SCENARIO_INBOX=1`，仅在其隔离 Community 服务开启测试模式。直接提及偏好通过同一专属库的正式命令准备，评论及关注走产品入口。浏览器核对两类消息的原展示、标读和未读计数，再经真实 Auth 退出与 Seed 同域 Cookie 切号，检查旧详情及标读引用拒绝。成功后沿用现有 Seed 清理。该路径保留默认后端开关，也不会签署真实外发。

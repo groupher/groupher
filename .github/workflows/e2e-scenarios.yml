@@ -103,6 +103,7 @@ jobs:
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
           SCENARIO_BS2: ${{ !inputs.ssr_only && '1' || '0' }}
+          SCENARIO_INBOX: ${{ !inputs.ssr_only && '1' || '0' }}
           SCENARIO_BS3: ${{ !inputs.ssr_only && '1' || '0' }}
           SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # Bun test otherwise defaults NODE_ENV to test. The live services and

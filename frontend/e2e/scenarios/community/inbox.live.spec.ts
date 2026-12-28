@@ -1,0 +1,237 @@
+import { randomUUID } from 'node:crypto'
+
+import type { Page } from '@playwright/test'
+
+import {
+  GROUPHER_AUTH_CSRF_HEADER,
+  GROUPHER_AUTH_CSRF_VALUE,
+  GROUPHER_AUTH_TOKEN_COOKIE,
+} from '../../../../packages/contracts/src/auth'
+import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
+import { enableInboxMentions } from '../../fixtures/inbox-preferences'
+import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
+import { expect, test } from '../../fixtures/users'
+
+const scopes = {
+  mentions: { field: 'pagedMentions', tab: /^(Mentions|提及)(?:\s*\d+)?$/ },
+  notifications: { field: 'pagedNotifications', tab: /^(Notifications|通知)(?:\s*\d+)?$/ },
+} as const
+
+type Stream = keyof typeof scopes
+type Row = { id: string; read: boolean; readRef: string | null }
+
+async function graphql<T>(page: Page, query: string, variables: object = {}) {
+  return (await page.evaluate(
+    async ({ query, variables, csrf, value }) => {
+      const response = await fetch('/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [csrf]: value },
+        body: JSON.stringify({ query, variables }),
+      })
+      return { status: response.status, body: await response.json() }
+    },
+    { query, variables, csrf: GROUPHER_AUTH_CSRF_HEADER, value: GROUPHER_AUTH_CSRF_VALUE },
+  )) as {
+    status: number
+    body: { data?: T; errors?: unknown[] }
+  }
+}
+
+async function data<T>(page: Page, query: string, variables: object = {}) {
+  const response = await graphql<T>(page, query, variables)
+  expect(response.status).toBe(200)
+  expect(response.body.errors?.length ?? 0).toBe(0)
+  expect(response.body.data).toBeTruthy()
+  return response.body.data!
+}
+
+async function session(page: Page) {
+  return (
+    await data<{ sessionState: { isValid: boolean; user: { login: string } | null } }>(
+      page,
+      'query InboxSession { sessionState { isValid user { login } } }',
+    )
+  ).sessionState
+}
+
+async function entries(page: Page, stream: Stream) {
+  const field = scopes[stream].field
+  const result = await data<
+    Record<string, { pending: boolean; continuation: string | null; entries: Row[] }>
+  >(
+    page,
+    `query InboxStream($pagi: PagiInput!) {
+      ${field}(pagi: $pagi) { pending continuation entries { id read readRef } }
+    }`,
+    { pagi: { cursor: { first: 20 } } },
+  )
+  return result[field]
+}
+
+async function settledEntries(page: Page, stream: Stream, count: number) {
+  let rows: Row[] = []
+  await expect
+    .poll(
+      async () => {
+        const result = await entries(page, stream)
+        rows = result.entries
+        return {
+          pending: result.pending,
+          hasNext: Boolean(result.continuation),
+          size: rows.length,
+        }
+      },
+      { timeout: 25_000 },
+    )
+    .toEqual({ pending: false, hasNext: false, size: count })
+  return rows
+}
+
+async function assertDenied(page: Page, query: string, variables: object) {
+  const { status, body } = await graphql(page, query, variables)
+  expect(status === 401 || status === 403 || Boolean(body.errors?.length)).toBe(true)
+  expect(Object.values(body.data ?? {}).every((value) => value === null)).toBe(true)
+}
+
+const mark =
+  'mutation InboxConfirm($reference: String!) { markRead(reference: $reference) { state affectedCount } }'
+const detail = 'query InboxDetailCheck($id: ID!) { mailboxDetail(id: $id) { id read } }'
+
+async function expectUnread(page: Page, mentions: number, notifications: number) {
+  await expect
+    .poll(async () => {
+      const { me } = await data<{ me: { mailbox: object } }>(
+        page,
+        'query InboxSummaryCheck { me { mailbox { unreadMentionsCount unreadNotificationsCount } } }',
+      )
+      return me.mailbox
+    })
+    .toEqual({ unreadMentionsCount: mentions, unreadNotificationsCount: notifications })
+}
+
+test(
+  'the inbox owner marks both real streams, then logs out and switches accounts',
+  { annotation: { type: 'e2e-key', description: 'community.account.inbox-isolation' } },
+  async ({ users, sites }) => {
+    test.setTimeout(180_000)
+    const home = new URL('/home/post', sites.community).href
+    const owner = await users.open('owner')
+    const recipient = await users.open('member', true)
+
+    await visitSignedIn(recipient, home)
+    const original = await session(recipient)
+    expect(original.isValid).toBe(true)
+    const login = original.user?.login
+    expect(login).toBeTruthy()
+    expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
+    expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
+    await enableInboxMentions(users.community)
+
+    await preparePostList(owner, sites.community, users.community)
+    const { title } = await publishPost(owner, users.community)
+    await owner.reload()
+    const href = await owner.getByRole('link', { name: title, exact: true }).getAttribute('href')
+    expect(href).toMatch(/\/post\/\d+$/)
+    const article = {
+      community: users.community,
+      thread: 'POST' as const,
+      innerId: href!.split('/').pop()!,
+    }
+    await publish(owner, {
+      action: 'comment.create',
+      commandId: randomUUID(),
+      target: { article },
+      payload: {
+        content: {
+          format: 'plate',
+          value: [
+            {
+              type: 'p',
+              children: [
+                { text: 'Inbox fixture ' },
+                { type: 'mention', key: `user:${login}`, children: [{ text: login }] },
+              ],
+            },
+          ],
+        },
+      },
+    })
+    await data(
+      owner,
+      'mutation InboxFollow($login: String!) { follow(login: $login) { login viewerHasFollowed } }',
+      { login },
+    )
+
+    const references: Array<{ id: string; reference: string }> = []
+    const streams = ['mentions', 'notifications'] as const
+    const fixtures = await Promise.all(
+      streams.map((stream) => settledEntries(recipient, stream, 1)),
+    )
+    await expectUnread(recipient, 1, 1)
+    await openAccountMenu(recipient)
+    await recipient.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
+    const inbox = recipient.getByRole('region', { name: /^(Inbox|收件箱)$/ })
+    for (const [index, stream] of streams.entries()) {
+      const [row] = fixtures[index]
+      expect(row.read).toBe(false)
+      expect(row.readRef).toBeTruthy()
+      references.push({ id: row.id, reference: row.readRef! })
+      await inbox.getByRole('button', { name: scopes[stream].tab }).click()
+      const markButton = inbox.getByRole('button', { name: /^(Mark as read|标为已读)(?:\s|$)/ })
+      await markButton.click()
+      await expect(inbox.getByText(/^(Read|已读)$/)).toBeVisible()
+      expect(await settledEntries(recipient, stream, 1)).toMatchObject([{ id: row.id, read: true }])
+      expect(
+        (await data<{ mailboxDetail: Row }>(recipient, detail, { id: row.id })).mailboxDetail,
+      ).toMatchObject({ id: row.id, read: true })
+      await expectUnread(recipient, 0, stream === 'mentions' ? 1 : 0)
+    }
+
+    await recipient.goto(home)
+    await openAccountMenu(recipient)
+    const logout = recipient.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/auth/logout' &&
+        response.request().method() === 'POST',
+    )
+    await recipient.getByRole('button', { name: 'Log out', exact: true }).click()
+    expect((await logout).ok()).toBe(true)
+    await expect.poll(async () => (await session(recipient)).isValid).toBe(false)
+    await expect
+      .poll(async () =>
+        (await recipient.context().cookies(home)).some(
+          (cookie) => cookie.name === GROUPHER_AUTH_TOKEN_COOKIE,
+        ),
+      )
+      .toBe(false)
+    await assertDenied(recipient, detail, { id: references[0].id })
+
+    await users.signIn(recipient, 'limited', true)
+    await visitSignedIn(recipient, home)
+    const switched = await session(recipient)
+    expect(switched.isValid).toBe(true)
+    expect(switched.user?.login).toBeTruthy()
+    expect(switched.user?.login).not.toBe(login)
+    for (const stream of ['mentions', 'notifications'] as const) {
+      expect(await settledEntries(recipient, stream, 0)).toEqual([])
+    }
+    await expectUnread(recipient, 0, 0)
+    for (const { id, reference } of references) {
+      await assertDenied(recipient, detail, { id })
+      await assertDenied(recipient, mark, { reference })
+    }
+
+    await openAccountMenu(recipient)
+    await recipient.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
+    for (const stream of streams) {
+      await inbox.getByRole('button', { name: scopes[stream].tab }).click()
+      await expect(inbox.getByText(/^(No messages|暂无消息)$/)).toBeVisible()
+    }
+
+    await data(
+      owner,
+      'mutation InboxUnfollow($login: String!) { undoFollow(login: $login) { login } }',
+      { login },
+    )
+  },
+)
