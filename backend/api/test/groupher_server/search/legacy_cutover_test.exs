@@ -147,23 +147,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
   end
 
   test "周期重放重新打开已排空的统计交付，外部未决阻止封闭" do
-    {_, article, _, owner} = mock_article(:post)
-    root = Repo.get_by!(Event, resource_id: article.id, event: "article.published")
-    assert {:ok, :pass} = perform(root)
-
-    for event <-
-          Repo.all(
-            from(e in Event,
-              where: e.resource_id == ^article.id and e.event == "article.search_sync"
-            )
-          ) do
-      assert {:ok, :pass} = perform(event)
-    end
-
-    assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
-    GroupherServer.Test.PostUpvoteFixture.project!(article)
-    assert {:ok, [_ | _]} = Publications.run(:search)
-    assert {:ok, :pass} = drained(article.id)
+    article = settled_metrics_fixture()
     keys = from(k in DocumentKey, where: k.resource_identity == ^article.id)
 
     {count, _} =
@@ -183,6 +167,88 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert {:error, :legacy_pending} = drained(article.id)
     assert {:error, :delivery_unknown} = Platform.seal()
     refute Repo.exists?(from(d in Document, where: d.article_id == ^article.id))
+  end
+
+  test "实际周期回调遇到冻结不再登记，恢复后保留原领取进度" do
+    article = settled_metrics_fixture()
+
+    progress_query =
+      from(p in ConsumerProgress, where: p.target_ref == ^article.id and p.consumer == "search")
+
+    keys = from(k in DocumentKey, where: k.resource_identity == ^article.id)
+    age = DateTime.add(DateTime.utc_now(:second), -301, :second)
+    assert {count, _} = Repo.update_all(keys, set: [updated_at: age])
+    assert count > 0
+
+    before = Repo.one!(progress_query)
+    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    assert Repo.one!(progress_query).requested == before.requested + 1
+    assert {:ok, [claim]} = CMS.Outbox.InteractionProgress.claim_search_target(article.id)
+    assert claim.status == :claimed
+
+    target = %{
+      provider: "isolated",
+      account: "old-search",
+      environment: "test",
+      index: "articles"
+    }
+
+    assert {:ok, _} = Search.IndexOwnership.bind(target, Ecto.UUID.generate())
+    previous = Application.get_env(:groupher_server, :search_writer_target)
+
+    on_exit(fn ->
+      if previous do
+        Application.put_env(:groupher_server, :search_writer_target, previous)
+      else
+        Application.delete_env(:groupher_server, :search_writer_target)
+      end
+    end)
+
+    Application.put_env(:groupher_server, :search_writer_target, Map.put(target, :generation, 1))
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:search])
+    EventHub.install_registry!()
+    assert {:ok, _} = Search.IndexOwnership.freeze(target, 1, Ecto.UUID.generate())
+    assert {:ok, %{pending: %{progress: true}}} = Search.IndexOwnership.drain_status()
+
+    assert {:error, :legacy_pending} =
+             Search.IndexOwnership.take_over(target, 1, Ecto.UUID.generate())
+
+    writes = Platform.writes()
+    assert {:error, :legacy_frozen} = Indexer.upsert_article(:post, article.id)
+
+    for _ <- 1..2 do
+      assert {:noreply, nil} =
+               CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+
+      assert Repo.one!(progress_query) == claim
+      assert Platform.writes() == writes
+    end
+
+    assert {:ok, %{generation: 2}} =
+             Search.IndexOwnership.resume_legacy(target, 1, Ecto.UUID.generate())
+
+    assert Repo.one!(progress_query) == claim
+  end
+
+  defp settled_metrics_fixture do
+    {_, article, _, owner} = mock_article(:post)
+    root = Repo.get_by!(Event, resource_id: article.id, event: "article.published")
+    assert {:ok, :pass} = perform(root)
+
+    for event <-
+          Repo.all(
+            from(e in Event,
+              where: e.resource_id == ^article.id and e.event == "article.search_sync"
+            )
+          ) do
+      assert {:ok, :pass} = perform(event)
+    end
+
+    assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
+    GroupherServer.Test.PostUpvoteFixture.project!(article)
+    assert {:ok, [_ | _]} = Publications.run(:search)
+    assert {:ok, :pass} = drained(article.id)
+    article
   end
 
   defmodule Transport do

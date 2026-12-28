@@ -18,6 +18,8 @@ mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover
 
 GraphQL 的 `searchOwnedArticles` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。原 `searchArtiments` 继续服务旧合同，热门列表继续走领域 SQL。
 
+隔离演练可用 `Search.IndexOwnership.drain_status/0` 读取原代请求及整库待办的存在标记。其结果供定位，切换仍在写权锁内重验。原请求摘要和任务号保留在原记录。测试直接推进真实周期处理回调，覆盖到期记录、已领取进度在冻结与恢复时的保留；回调验证不包含实际等待一个生产定时周期。
+
 ## 正式放行条件
 
 | 条件             | 所需证据                                                                                                                                                                                                                                                                            |
