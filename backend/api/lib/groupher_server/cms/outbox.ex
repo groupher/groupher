@@ -587,10 +587,6 @@ defmodule GroupherServer.CMS.Outbox do
     GroupherServer.CMS.Articles.Effects.Outbox.payload_projection(event, data)
   end
 
-  defp payload_projection("comment.inbox_delivery", data) do
-    GroupherServer.CMS.Comments.NoticeOutbox.payload_projection(data)
-  end
-
   defp payload_projection(event, data) when event in ["mention.notify"] do
     GroupherServer.CMS.Mentions.Effects.payload_projection(event, data)
   end
@@ -605,6 +601,7 @@ defmodule GroupherServer.CMS.Outbox do
               "comment.changed",
               "comment.deleted",
               "comment.post_created",
+              "comment.inbox_delivery",
               "comment.replied",
               "comment.updated"
             ] do

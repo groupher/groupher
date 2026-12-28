@@ -188,6 +188,9 @@ defmodule GroupherServer.CMS.Comments.Effects do
           "count_changed"
         ])
 
+      "comment.inbox_delivery" ->
+        CMS.Comments.NoticeOutbox.payload_projection(data)
+
       "comment.post_created" ->
         CMS.Comments.PostCreated.payload_projection(data)
 

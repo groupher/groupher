@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
   @moduledoc "锁定已选版本的字段、原始候选和零查询边界。"
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, FrontDesk, Repo}
+  alias GroupherServer.{CMS, EventHub, FrontDesk, Messaging, Repo}
   alias CMS.Artiment.BodyBag
   alias CMS.ArtimentMentions.Parser
   alias CMS.Model.{Article, ArticleBody, ArticlePublicBody, Comment, CommentBody}
@@ -234,6 +234,12 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
                ~w(sha256:asset_demo sha256:asset_demo)
     end
 
+    assert {:ok, _} =
+             Messaging.update_direct_preferences(bob, Ecto.UUID.generate(), %{
+               enabled: true,
+               generation: 0
+             })
+
     assert {:ok, published_comment} =
              sample(:comment, json, fn ->
                CMS.Comments.create_comment(
@@ -266,8 +272,35 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert comment_mention.comment_version == stored.version
     assert comment_mention.comment_body_hash == stored.body_hash
     assert comment_mention.positions == mention.positions
-    assert event.data["mention_notification"]["instance_ids"] == [comment_mention.id]
-    assert event.data["mention_notification"]["selection_ref"] == stored.version
+    refute event.data["mention_notification"]
+
+    origin =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_comment_noticed",
+        operation_ref: event.operation_ref
+      )
+
+    assert %{
+             "comment_id" => comment_id,
+             "recipient_id" => recipient_id,
+             "relation_ref" => relation_ref,
+             "selection_ref" => version,
+             "body_hash" => hash
+           } = origin.payload
+
+    assert {comment_id, recipient_id, relation_ref, version, hash} ==
+             {published_comment.id, bob.id, comment_mention.id, stored.version, stored.body_hash}
+
+    assert %CMS.Outbox.Event{
+             operation_ref: operation,
+             data: %{"origin_ref" => origin_id}
+           } =
+             Repo.get_by!(CMS.Outbox.Event,
+               event: "comment.inbox_delivery",
+               resource_id: origin.id
+             )
+
+    assert {operation, origin_id} == {event.operation_ref, origin.id}
 
     assert %{body_digest: digest} =
              CMS.Snapshot.Query.load_summaries(:comment, :post, [published_comment.id])[
