@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { FEEDBACK_CATEGORIES, feedbackIntent, supportsFeedback } from '../src/feedback.ts'
 import { TOOL_MANIFEST } from '../src/manifest.ts'
+import { CAPABILITY_REGISTRY } from '../src/registry.ts'
 
 const contractPath = new URL('../../../packages/contracts/mcp/tools.contract.json', import.meta.url)
 const monitorContractPath = new URL('../../api/priv/mcp-call-contract.json', import.meta.url)
@@ -23,8 +24,8 @@ const tools = TOOL_MANIFEST.map((tool) => {
     optionalFeedback,
   }
 })
-const monitorTools = TOOL_MANIFEST.map((tool, index) => {
-  const properties = tools[index].inputSchema.properties
+const monitorTools = CAPABILITY_REGISTRY.map((tool) => {
+  const { properties } = z.toJSONSchema(z.object(tool.inputSchema), { io: 'input' })
   const summary = Object.fromEntries(
     (tool.summaryFields ?? []).map((field) => {
       const property = properties?.[field]

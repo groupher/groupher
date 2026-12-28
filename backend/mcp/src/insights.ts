@@ -7,7 +7,7 @@ import {
   type FeedbackIntent,
   type McpFeedbackOptions,
 } from './feedback.ts'
-import { TOOL_MANIFEST, type ToolManifestEntry } from './manifest.ts'
+import { CAPABILITY_REGISTRY, type Capability } from './registry.ts'
 
 type Result = 'success' | 'rejected' | 'failed' | 'unavailable' | 'unknown'
 type Stage = 'parameter' | 'authentication' | 'authorization' | 'quota' | 'execution' | 'delivery'
@@ -61,7 +61,7 @@ export interface PhoenixObservation {
 }
 
 const tools = new Map(
-  TOOL_MANIFEST.map((tool) => [
+  CAPABILITY_REGISTRY.map((tool) => [
     tool.name,
     {
       tool,
@@ -70,7 +70,9 @@ const tools = new Map(
     },
   ]),
 )
-const dimensions = new Set(TOOL_MANIFEST.flatMap((entry) => summaryDimension(entry)?.options ?? []))
+const dimensions = new Set(
+  CAPABILITY_REGISTRY.flatMap((entry) => summaryDimension(entry)?.options ?? []),
+)
 const isDimension = (value: unknown): value is string =>
   typeof value === 'string' && dimensions.has(value)
 const identifier = /^[A-Za-z0-9_.-]+$/
@@ -79,12 +81,12 @@ function boundedIdentifier(value: string | null | undefined, limit: number) {
   return value && value.length <= limit && identifier.test(value) ? value : undefined
 }
 
-function summaryDimension(tool: ToolManifestEntry) {
+function summaryDimension(tool: Capability) {
   const dimension = tool.inputSchema.dimension
   if (tool.summaryFields?.includes('dimension') && dimension instanceof z.ZodEnum) return dimension
 }
 
-function safeArguments(tool: ToolManifestEntry, schema: z.ZodObject, input: unknown) {
+function safeArguments(tool: Capability, schema: z.ZodObject, input: unknown) {
   const checked = schema.safeParse(input)
   const values =
     input && typeof input === 'object' && !Array.isArray(input)

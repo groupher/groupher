@@ -121,6 +121,8 @@ D 为零时不注册发现入口。现有五项全显式。假设 162 项中 R=1
 
 ### 0B 派生视图
 
+本阶段的实现以 [Registry](../../../backend/mcp/src/registry.ts) 装配五项现有只读能力，由 [manifest](../../../backend/mcp/src/manifest.ts) 派生直接工具视图。监控合同从 Registry 派生。五项现有能力仍全部显式注册，发现索引为空。固定操作各绑定一个能力，现有维度枚举共享同一个固定操作；多文档选择、按需分发以及对外版本摘要在对应能力接入时实现。
+
 ```text
 backend/api -> GRAPHQL_OPERATION_CONTRACT -> generated MCP bindings
                                                    |

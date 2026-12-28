@@ -1,6 +1,6 @@
 import { type GraphqlClient, unavailable } from './client.ts'
 import type { PhoenixObservation } from './insights.ts'
-import { TOOL_MANIFEST } from './manifest.ts'
+import { CAPABILITY_REGISTRY } from './registry.ts'
 
 export interface ToolHandlers {
   execute(
@@ -13,7 +13,7 @@ export interface ToolHandlers {
 export function createToolHandlers(client: GraphqlClient): ToolHandlers {
   return {
     async execute(name, input, observation) {
-      const tool = TOOL_MANIFEST.find((entry) => entry.name === name)
+      const tool = CAPABILITY_REGISTRY.find((entry) => entry.name === name)
 
       if (!tool) {
         throw new Error(`Unknown MCP tool: ${name}`)

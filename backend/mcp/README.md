@@ -19,7 +19,7 @@ pnpm --filter @groupher/mcp-server start
 
 ## 工具
 
-工具定义集中在 `src/manifest.ts`，服务按 manifest 注册和分发。每个条目包含名称、标题、描述、输入 schema、固定 GraphQL 文档和变量映射；固定 GraphQL 文档和权限标识来自 Phoenix 的固定操作清单。修改清单后，在 `backend/api` 运行 `mix mcp.export_operations` 更新 `src/operations.generated.ts`，可用 `mix mcp.export_operations --check` 只读检查。MCP 继续维护工具输入和结果校验、变量映射以及展示配置。
+`src/registry.ts` 将 MCP 工具元数据与 Phoenix 生成的固定文档和权限标识绑定。注册器使用 `src/manifest.ts` 派生的直接工具视图，执行与监控按能力名读取 Registry。修改清单后，在 `backend/api` 运行 `mix mcp.export_operations` 更新 `src/operations.generated.ts`，可用 `mix mcp.export_operations --check` 只读检查。MCP 继续维护工具输入和结果校验、变量映射以及展示配置。
 
 - `current_user`：返回 `{ "login": "..." }`，身份只来自 MCP 凭据。
 - `community_analysis_overview`：参数 `community`、可选 `days`，返回社区分析概览。
