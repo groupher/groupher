@@ -743,6 +743,8 @@ defmodule GroupherServer.Subs.TopicMatches do
            TopicRules.validate(row.topic_query, fact.community_ref, row.recipient_id),
          true <- :crypto.hash(:sha256, canonical) == row.topic_digest,
          true <- proof.resource_key == {:article, :post, fact.target_ref, fact.scope_ref},
+         true <-
+           proof.recipient_id == row.recipient_id and proof.community_ref == fact.community_ref,
          true <- proof.snapshot_id == fact.selection_ref and proof.anchor == fact.occurred_at,
          true <- row.topic_semantics == proof.matching_semantics_version,
          [%{"filter" => filter}] <- row.topic_query["sources"],
@@ -754,23 +756,26 @@ defmodule GroupherServer.Subs.TopicMatches do
     end
   end
 
+  defp version_covered?(row, proof, %{private_boundary: boundary} = fact)
+       when is_integer(boundary) do
+    proof[:source] == :private_snapshot and proof[:member_id] == row.member_id and
+      proof[:private_boundary] == boundary and revisions_covered?(proof, fact) and
+      proof.index_watermark == fact.article_revision
+  end
+
   defp version_covered?(%{topic_query: %{"text" => text}}, proof, fact) when text != "" do
-    keys = [:article_revision, :binding_revision, :resource_revision]
-
-    private? = is_integer(Map.get(fact, :private_boundary))
-
-    expected_source? =
-      if private?,
-        do: proof[:source] == :private_snapshot,
-        else: proof[:source] != :private_snapshot
-
-    expected_source? and Map.has_key?(fact, :article_revision) and
-      Map.take(proof, keys) == Map.take(fact, keys) and
-      is_binary(proof[:body_hash]) and is_integer(proof[:index_watermark]) and
+    proof[:source] != :private_snapshot and revisions_covered?(proof, fact) and
       proof.index_watermark >= fact.article_revision
   end
 
-  defp version_covered?(_, _, _), do: true
+  defp version_covered?(_, proof, _), do: proof[:source] != :private_snapshot
+
+  defp revisions_covered?(proof, fact) do
+    keys = [:article_revision, :binding_revision, :resource_revision]
+
+    Map.has_key?(fact, :article_revision) and Map.take(proof, keys) == Map.take(fact, keys) and
+      is_binary(proof[:body_hash]) and is_integer(proof[:index_watermark])
+  end
 
   # 首发快照只证明固定字段。标签、状态和其他可变输入缺权威连续历史时不得认领。
   defp frozen_fields?(%{"and" => children}), do: Enum.all?(children, &frozen_fields?/1)
