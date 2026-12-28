@@ -173,6 +173,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
   test "冻结跨过真实定时轮询零再生，恢复后只交付一次并确认原键" do
     configure_algolia({self(), "published"})
     article = settled_metrics_fixture()
+    due_article = settled_metrics_fixture()
 
     progress_query =
       from(p in ConsumerProgress, where: p.target_ref == ^article.id and p.consumer == "search")
@@ -187,6 +188,32 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert Repo.one!(progress_query).requested == before.requested + 1
     assert {:ok, [claim]} = CMS.Outbox.InteractionProgress.claim_search_target(article.id)
     assert claim.status == :claimed
+
+    due_progress =
+      Repo.get_by!(ConsumerProgress,
+        consumer: "search",
+        target_type: "article",
+        target_ref: due_article.id,
+        type: "upvote",
+        emotion: "fixed",
+        scope_ref: "stable"
+      )
+
+    assert due_progress.status == :pending
+    assert due_progress.requested == due_progress.applied
+    due_key = Repo.get_by!(DocumentKey, resource_identity: due_article.id)
+
+    assert {1, _} =
+             Repo.update_all(from(k in DocumentKey, where: k.id == ^due_key.id),
+               set: [updated_at: age]
+             )
+
+    due_key = Repo.reload!(due_key)
+
+    assert DateTime.compare(
+             due_key.updated_at,
+             DateTime.add(DateTime.utc_now(:second), -300, :second)
+           ) != :gt
 
     target = %{provider: "algolia", account: "isolated", environment: "test", index: "isolated"}
 
@@ -222,6 +249,8 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert_receive :search_reconcile, 35_000
     assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
     assert Repo.one!(progress_query) == claim
+    assert Repo.reload!(due_progress) == due_progress
+    assert Repo.reload!(due_key) == due_key
     refute_received {:submitted, _}
     before_keys = Repo.all(keys)
 
@@ -232,6 +261,14 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     Application.put_env(:groupher_server, :search_writer_target, Map.put(target, :generation, 2))
     Application.put_env(:groupher_server, :event_hub_live_scopes, [])
     EventHub.install_registry!()
+
+    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    regenerated = Repo.reload!(due_progress)
+    assert regenerated.status == :pending
+    assert regenerated.requested == due_progress.requested + 1
+    assert regenerated.applied == due_progress.applied
+    assert Repo.reload!(due_key) == due_key
+    assert Repo.one!(progress_query) == claim
 
     # Expire only this fixture's lease independently of timer delivery rounding.
     assert {1, _} = Repo.update_all(progress_query, set: [lease_until: age])
@@ -284,7 +321,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
 
     assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
     GroupherServer.Test.PostUpvoteFixture.project!(article)
-    assert {:ok, [_ | _]} = Publications.run(:search)
+    assert {:ok, [:delivered]} = Publications.run_search_target(article.id)
     assert {:ok, :pass} = drained(article.id)
     article
   end
