@@ -30,7 +30,8 @@ defmodule GroupherServer.Subs.Query do
   @doc "只返回请求社区当前连续绑定上的本人选项。"
   def post_choice(%{thread: thread} = article, %User{} = actor, option)
       when (thread == :post and option in [:post_comment, :post_solution]) or
-             (thread == :ticket and option == :ticket_activity) do
+             (thread == :ticket and option == :ticket_activity) or
+             (thread == :doc and option == :doc_release) do
     with true <- Subs.Config.resource_enabled?(),
          {:ok, fact} <- CMS.post_subscription_scope(article, actor),
          {:ok, selected} <- current(fact.community_ref, actor.id, fact.scope_ref, option) do
@@ -271,7 +272,7 @@ defmodule GroupherServer.Subs.Query do
       )
 
     query =
-      if option == :ticket_activity do
+      if option in [:ticket_activity, :doc_release] do
         where(query, [c, s], s.user_id != ^fact.actor_id)
       else
         query

@@ -9629,6 +9629,7 @@ type PrivateMembershipUpdate {
 enum PostSubscriptionOption {
   POST_COMMENT
   POST_SOLUTION
+  DOC_RELEASE
 }
 
 type PostSubscriptionChoice {

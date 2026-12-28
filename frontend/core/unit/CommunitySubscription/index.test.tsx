@@ -212,3 +212,19 @@ test('帖子选项按账号及绑定独立读回，失败重试复用命令身�
   await waitFor(() => expect(screen.getAllByText('订阅')).toHaveLength(2))
   expect(screen.queryByText('取消订阅')).toBeNull()
 })
+
+test('文档入口只请求当前文档发布选项', async () => {
+  state.request.mockResolvedValue({ postSubscriptionChoice: { scopeRef: '19', current: null } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <PostSubscription innerId={23} thread='DOC' />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('文档发布 · 站内通知')).toBeVisible()
+  expect(state.request).toHaveBeenCalledTimes(1)
+  expect(state.request.mock.calls[0][1]).toEqual({
+    article: { community: 'home', innerId: 23, thread: 'DOC' },
+    option: 'DOC_RELEASE',
+  })
+})

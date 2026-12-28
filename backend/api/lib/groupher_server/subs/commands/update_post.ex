@@ -50,7 +50,8 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
       when map_size(params) == 5 and
              action in [:select, :pause, :resume, :cancel, :enable_email, :disable_email] and
              ((thread == :post and option in [:post_comment, :post_solution]) or
-                (thread == :ticket and option == :ticket_activity)) and is_integer(scope) and
+                (thread == :ticket and option == :ticket_activity) or
+                (thread == :doc and option == :doc_release)) and is_integer(scope) and
              scope > 0 and
              is_integer(id) and id >= 0 and is_integer(revision) and revision >= 0 and
              is_integer(user_id) and user_id > 0 and is_binary(target) do

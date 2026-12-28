@@ -25,7 +25,13 @@ export default function PostChoice({ accountScope, community, innerId, option }:
   const s = useSalon()
   const client = useQueryClient()
   const pending = useRef<UpdatePostSubscriptionMutationVariables | null>(null)
-  const article = { community, innerId, thread: 'POST' as const }
+  const thread: 'DOC' | 'POST' = option === 'DOC_RELEASE' ? 'DOC' : 'POST'
+  const article = { community, innerId, thread }
+  const labels: Record<PostSubscriptionOption, string> = {
+    POST_COMMENT: '新评论',
+    POST_SOLUTION: '解答变化',
+    DOC_RELEASE: '文档发布',
+  }
   const queryKey = [...communitySubscriptionKeys.prefix(accountScope), 'post', article, option]
   const choice = useQuery({
     queryKey,
@@ -65,12 +71,12 @@ export default function PostChoice({ accountScope, community, innerId, option }:
     onSettled: () => invalidatePrefix(client, queryKey),
   })
 
-  if (choice.isError) return <p role='alert'>暂时无法读取帖子订阅</p>
+  if (choice.isError) return <p role='alert'>暂时无法读取订阅</p>
   if (!choice.data) return null
   const disabled = choice.isFetching || save.isPending
   return (
     <div className={s.actions}>
-      <span>{option === 'POST_COMMENT' ? '新评论' : '解答变化'} · 站内通知</span>
+      <span>{labels[option]} · 站内通知</span>
       {current && (
         <Button
           ghost

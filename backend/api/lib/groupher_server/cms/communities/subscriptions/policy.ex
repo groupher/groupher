@@ -38,7 +38,7 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
   end
 
   @doc "在原范围的社区和域锁下复核本人读权限。"
-  def authorize_post(%{thread: :ticket} = article, actor, scope) do
+  def authorize_post(%{thread: thread} = article, actor, scope) when thread in [:ticket, :doc] do
     with {:ok, fact} <- read_post(article, actor, scope),
          {:ok, _} <- MutationLock.lock_community_plan([article.id], [fact.community_id]),
          {:ok, _} <- Subs.lock_post_domain_in_transaction(fact.community_ref),
@@ -92,10 +92,14 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
     end
   end
 
+  def post_scope(%{thread: :doc, community: %Community{} = site} = article, actor) do
+    CMS.DocTree.Publish.SubscriptionSource.scope(site, article, actor)
+  end
+
   def post_scope(_, _), do: {:error, :resource_unverified}
 
   @doc "本人回执读回时重新验证原绑定和当前公开资格。"
-  def read_post(%{thread: :ticket} = article, actor, scope) do
+  def read_post(%{thread: thread} = article, actor, scope) when thread in [:ticket, :doc] do
     case post_scope(article, actor) do
       {:ok, %{scope_ref: ^scope} = fact} -> {:ok, fact}
       _ -> {:error, :resource_unverified}

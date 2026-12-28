@@ -7,6 +7,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { THREAD } from '~/const/thread'
 import ArticleQueryProvider from '~/query/ArticleQueryProvider'
 import ArticleFooter from '~/unit/ArticleView/ArticleFooter'
+import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import DocThread from '~/unit/DocThread'
 
 export const Route = createFileRoute('/$community/doc/$id/$slug')({
@@ -53,6 +54,7 @@ function DocArticle() {
     <ArticleQueryProvider community={community} innerId={id} thread={THREAD.DOC}>
       <>
         <DocThread article community={community} innerId={Number(id)} />
+        <PostSubscription thread='DOC' innerId={Number(id)} />
         <ArticleFooter />
       </>
     </ArticleQueryProvider>
