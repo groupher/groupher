@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 
 import type { TContentPublishCommand } from '../../../packages/contracts/src/content-publish'
-import { UpdateDashboardBaseInfoDocument } from '../../core/lib/graphql/generated/graphql'
+import {
+  type CreateAndPublishArticleMutation,
+  UpdateDashboardBaseInfoDocument,
+} from '../../core/lib/graphql/generated/graphql'
 import { updateDashboard } from './dashboard'
 
 /** The same-origin frontend endpoint takes its user identity from the browser cookie. */
@@ -24,13 +27,14 @@ export async function publish(page: Page, command: TContentPublishCommand) {
 export async function publishPost(page: Page, community: string) {
   const title = `Discussion ${community}`
   const markdown = `Published body for ${community}`
-  await publish(page, {
-    commandId: randomUUID(),
-    action: 'article.create_and_publish',
-    target: { community, thread: 'post' },
-    payload: { title, tagIds: [], content: { format: 'markdown', markdown } },
-  })
-  return { title, markdown }
+  const snapshot: NonNullable<CreateAndPublishArticleMutation['createAndPublishArticle']> =
+    await publish(page, {
+      commandId: randomUUID(),
+      action: 'article.create_and_publish',
+      target: { community, thread: 'post' },
+      payload: { title, tagIds: [], content: { format: 'markdown', markdown } },
+    })
+  return { title, markdown, snapshot }
 }
 
 /** Post list layouts display the community homepage in their sidebar. */

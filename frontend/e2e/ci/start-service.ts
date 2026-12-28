@@ -21,11 +21,7 @@ async function main() {
   const commands: Record<keyof typeof scenarioPorts, [string, string[], string]> = {
     phoenix: ['mix', ['phx.server'], 'backend/api'],
     auth: ['pnpm', ['exec', 'tsx', 'src/server.ts'], 'backend/auth'],
-    community: [
-      'pnpm',
-      ['run', 'dev:managed', ...(process.env.SCENARIO_INBOX === '1' ? ['--mode', 'test'] : [])],
-      'frontend/community',
-    ],
+    community: ['pnpm', ['run', 'dev:managed'], 'frontend/community'],
     workspace: ['pnpm', ['run', 'dev:managed'], 'frontend/workspace'],
   }
   const [command, args, cwd] = commands[id]
@@ -40,6 +36,12 @@ async function main() {
       DB_HOST: process.env.DB_HOST,
       DB_POOL_SIZE: process.env.DB_POOL_SIZE,
       E2E_AUTH_STACK: '1',
+      ...(id === 'phoenix' && process.env.SCENARIO_INBOX === '1'
+        ? {
+            EVENT_HUB_LIVE_SCOPES: 'direct_mentions,post_subscriptions,search,interaction',
+            EVENT_HUB_LIVE_TOPICS: 'true',
+          }
+        : {}),
       ...(id === 'auth' && process.env.SCENARIO_INBOX === '1'
         ? {
             AUTH_TEST_ALLOWED_ORIGINS: `http://community.groupher.localhost:${scenarioPorts.community}`,
