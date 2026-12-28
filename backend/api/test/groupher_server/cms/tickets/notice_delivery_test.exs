@@ -136,6 +136,11 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     assert {:ok, %{current: selected}} =
              Subs.update_post(article, ctx.late, Ecto.UUID.generate(), input)
 
+    assert {:ok, %{current: owner_choice}} =
+             Subs.update_post(article, ctx.owner, Ecto.UUID.generate(), input)
+
+    assert {:ok, _} = Subs.update_post(article, ctx.reader, Ecto.UUID.generate(), input)
+    assert {:ok, comment} = comment(ctx, ctx.reader)
     command = Ecto.UUID.generate()
     assert {:ok, _} = update(ctx, :public, nil, command)
     operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
@@ -148,6 +153,40 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
 
     match = Repo.get_by!(Subs.Model.Match, recipient_id: ctx.late.id, source_event_id: record.id)
     assert match.condition_option_type == :ticket_activity
+
+    owner_match =
+      Repo.get_by!(Subs.Model.Match, recipient_id: ctx.owner.id, source_event_id: record.id)
+
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(owner_match) end)
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    [role, reader_role] = events(command)
+    assert {:ok, [%{status: :completed}]} = consume(role)
+    assert {:ok, [%{status: :completed}]} = consume(reader_role)
+
+    reader_match =
+      Repo.get_by!(Subs.Model.Match, recipient_id: ctx.reader.id, source_event_id: record.id)
+
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(reader_match) end)
+
+    assert {:ok, %{entries: [%{id: reader_display}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, _} = CMS.Comments.delete_comment(comment, ctx.reader, Ecto.UUID.generate())
+    check = Repo.get_by!(Model.Event, causation_id: reader_role.id)
+    assert {:ok, [%{status: :completed}]} = consume(check)
+
+    assert {:ok, %{entries: [%{id: ^reader_display}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{entries: [%{id: owner_display}]}} =
+             Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+    assert {:ok, %{entries: [%{id: subscriber_display}]}} =
+             Messaging.inbox_page(ctx.late.id, :notification, 10, nil)
+
+    assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.late.id, to_string(subscriber_display))
+    assert is_binary(url)
+    assert {:error, _} = Messaging.inbox_detail(ctx.owner.id, to_string(subscriber_display))
 
     anchor = %{
       match_ref: match.match_ref,
@@ -198,6 +237,21 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
 
     assert {:ok, {:ok, %{^reason => %{authorized: false, revoked: true}}}} =
              evidence.(ctx.late.id)
+
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.late.id, :notification, 10, nil)
+
+    owner_cancel = %{
+      cancel
+      | subscription_id: owner_choice.subscription_id,
+        revision: owner_choice.revision
+    }
+
+    assert {:ok, _} = Subs.update_post(article, ctx.owner, Ecto.UUID.generate(), owner_cancel)
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(owner_match) end)
+
+    assert {:ok, %{entries: [%{id: ^owner_display}]}} =
+             Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
   end
 
   test "关闭 Ticket 范围时原 Outbox 交付冻结名单到统一收件箱", ctx do

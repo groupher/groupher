@@ -7,7 +7,7 @@ defmodule GroupherServer.Messaging.Attribution do
       CMS / Subs -> Notice + Reason -> Attribution -> 展示、待查、邮件资格与摘要差量
   """
 
-  @priority [:mention, :reply, :comment, :subscription]
+  @priority [:mention, :reply, :comment, :ticket, :subscription]
 
   @doc "任一身份未知时暂缓。明确无范围和共享发布分别用 :none 和 :shared。"
   def notice_key(recipient, scope, occurrence) do

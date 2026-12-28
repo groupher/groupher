@@ -61,6 +61,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Articles.MentionAudience,
     as: :verify
 
+  @doc "按原 Ticket 活动和收件人合并角色与订阅。"
+  defdelegate reconcile_ticket_subscription_in_transaction(source, recipient),
+    to: __MODULE__.Tickets.NoticeDelivery,
+    as: :reconcile_subscription
+
   @doc "按封存 Doc 原选版合并订阅与直接提及。"
   defdelegate reconcile_doc_subscription_in_transaction(source, recipient),
     to: __MODULE__.DocTree.Publish.SubscriptionInbox,
