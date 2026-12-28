@@ -72,6 +72,7 @@ defmodule GroupherServer.Subs.TopicScan do
     :subs_post_topic_scan_page,
     :subs_post_topic_pending_condition,
     :subs_post_topic_choice_changed,
+    :subs_match_recheck_scope,
     :subs_post_topic_recheck_page,
     :subs_post_topic_recheck_item,
     :subs_post_topic_restore_page,
@@ -132,19 +133,26 @@ defmodule GroupherServer.Subs.TopicScan do
     end
   end
 
+  defp dispatch(registry, %{type: :subs_match_recheck_scope, payload: scope} = root) do
+    if scope.scope_type in ["member", "module", "binding"] do
+      recheck(registry, root, nil)
+    else
+      {:ok, :outside}
+    end
+  end
+
   defp dispatch(registry, %{type: :subs_post_topic_choice_changed} = root) do
     recheck(registry, root, nil)
   end
 
   defp dispatch(registry, %{type: :subs_post_topic_recheck_page} = page) do
-    with {:ok, root} <-
-           original(registry, page, :subs_post_topic_choice_changed, page.payload.cursor) do
+    with {:ok, root} <- recheck_origin(registry, page, page.payload.cursor) do
       recheck(registry, root, page.payload.cursor)
     end
   end
 
   defp dispatch(registry, %{type: :subs_post_topic_recheck_item} = item) do
-    with {:ok, root} <- recheck_origin(registry, item),
+    with {:ok, root} <- recheck_origin(registry, item, item.payload.match_event_id),
          {:ok, event} <-
            EventHub.source_event(
              registry,
@@ -157,7 +165,7 @@ defmodule GroupherServer.Subs.TopicScan do
         :subs_post_topic_selection ->
           Subs.TopicInbox.reconcile_in_transaction(registry, event.id)
 
-        :subs_post_topic_choice_changed ->
+        type when type in [:subs_post_topic_choice_changed, :subs_match_recheck_scope] ->
           Subs.TopicInbox.recheck_in_transaction(registry, event.id)
       end
     else
@@ -249,14 +257,15 @@ defmodule GroupherServer.Subs.TopicScan do
 
   defp queue_existing(_, _, _), do: {:ok, :unchanged}
 
-  defp recheck_origin(registry, item) do
+  defp recheck_origin(registry, item, key) do
     type =
       case Repo.get(EventHub.Model.Event, item.payload.origin_id) do
         %{type: "subs_post_topic_selection"} -> :subs_post_topic_selection
+        %{type: "subs_match_recheck_scope"} -> :subs_match_recheck_scope
         _ -> :subs_post_topic_choice_changed
       end
 
-    original(registry, item, type, item.payload.match_event_id)
+    original(registry, item, type, key)
   end
 
   defp queue_pending(registry, root, claims) do

@@ -164,6 +164,218 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
              Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
   end
 
+  test "私有正文首次命中与编辑提及同次展示，撤权重入不能重领", f do
+    initial = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
+
+    assert {:ok, %{boundary: 1}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), initial)
+
+    grant = %{initial | action: :grant, user_id: f.actor.id, boundary: 1}
+
+    assert {:ok, %{receipt: %{"member_id" => member}, boundary: 2}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), grant)
+
+    rule = %{
+      "version" => 1,
+      "communities" => [f.site.ref],
+      "text" => "Docker",
+      "sources" => [
+        %{
+          "resource" => "artiment",
+          "filter" => %{"field" => "thread", "op" => "eq", "value" => "post"}
+        }
+      ]
+    }
+
+    select = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: rule}
+
+    assert {:ok, %{current: [topic]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), select)
+
+    attrs =
+      mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}, title: "Release"})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("initial")))
+
+    assert {:ok, %{article: article}} =
+             CMS.Articles.create_and_publish_article(f.site, :post, attrs, f.owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    original = Repo.get_by!(CMS.Model.PostPublication, target_ref: article.id)
+    assert original.private_boundary == 2
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: f.site.id)
+    assert %{state: :withdrawn} = index(binding)
+
+    first =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_selection",
+        business_key: key(binding.id, article.id)
+      )
+
+    assert {:ok, %{claims: before}} = claim(f.registry, first.id)
+    assert before[topic.condition_id] == :skip
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "m1",
+            children: [
+              %{text: "Docker "},
+              %{type: "mention", key: "user:#{f.actor.login}", children: [%{text: f.actor.login}]}
+            ]
+          }
+        ])
+      )
+
+    {public, edit} = edit_body(f, article, binding, original.selection_ref, body)
+
+    assert %{state: :withdrawn} = index(binding)
+    assert {:ok, %{claims: claims}} = claim(f.registry, edit.id)
+
+    assert %Match{topic_revision: 2, member_id: ^member, private_boundary: 2} =
+             match =
+             claims[topic.condition_id]
+
+    assert match.topic_evidence["source"] == "private_snapshot"
+    assert match.selection_ref == public.snapshot_id
+    assert {:ok, %{claims: replay}} = claim(f.registry, first.id)
+    assert replay[topic.condition_id].match_ref == match.match_ref
+
+    assert {:ok, :eligible} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    mention =
+      Repo.get_by!(Event,
+        type: "article_edit_mention_recorded",
+        operation_ref: match.operation_ref
+      )
+
+    topic_event =
+      Repo.get_by!(Event, type: "subs_post_topic_matched", suboperation_ref: match.match_ref)
+
+    {:ok, direct_registry} = EventHub.live_registry(:direct_mentions)
+
+    {:ok, original_mention} =
+      EventHub.source_event(direct_registry, mention.id, :article_edit_mention_recorded, 1)
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn ->
+               CMS.Articles.EditMention.handle(original_mention, %{item_key: "main"})
+             end)
+
+    assert {:ok, :mention} =
+             Repo.transact_result(fn ->
+               Subs.TopicInbox.reconcile_in_transaction(f.registry, topic_event.id)
+             end)
+
+    assert {:ok, %{entries: [%{id: id, read_ref: read_ref}]}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: []}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :notification, 10, nil)
+
+    assert {:ok, _} = GroupherServer.Messaging.inbox_detail(f.actor.id, to_string(id))
+
+    assert {:ok, %{affected_count: 1}} =
+             GroupherServer.Messaging.confirm_inbox(f.actor.id, read_ref)
+
+    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+
+    assert {:ok, %{boundary: 3}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), revoke)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    scope = Repo.get_by!(Event, type: "subs_match_recheck_scope", suboperation_ref: "member")
+    assert {:ok, root} = EventHub.source_event(f.registry, scope.id, :subs_match_recheck_scope, 1)
+    assert root.payload.scope_ref == member
+    assert {:ok, :completed} = Repo.transact_result(fn -> Subs.TopicScan.handle(root, nil) end)
+
+    item = Repo.get_by!(Event, type: "subs_post_topic_recheck_item", causation_id: scope.id)
+
+    assert {:ok, event} =
+             EventHub.source_event(f.registry, item.id, :subs_post_topic_recheck_item, 1)
+
+    assert {:ok, :completed} = Repo.transact_result(fn -> Subs.TopicScan.handle(event, nil) end)
+
+    assert {:ok, %{boundary: 4, receipt: %{"member_id" => renewed}}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    refute member == renewed
+
+    assert {:ok, %{current: [new_topic]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), select)
+
+    refute new_topic.condition_id == topic.condition_id
+    assert {:ok, %{claims: %{}}} = claim(f.registry, edit.id)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    assert {:error, _} = GroupherServer.Messaging.inbox_detail(f.actor.id, to_string(id))
+
+    assert {:ok, %{entries: []}} =
+             GroupherServer.Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+
+    next_body = mock_body_bag(mock_rich_text("Docker after rejoining"))
+    {next, third} = edit_body(f, article, binding, public.snapshot_id, next_body)
+    assert {:ok, %{claims: renewed_claims}} = claim(f.registry, third.id)
+
+    assert %Match{member_id: ^renewed, private_boundary: 4, topic_revision: 3} =
+             renewed_claims[new_topic.condition_id]
+
+    assert renewed_claims[new_topic.condition_id].selection_ref == next.snapshot_id
+    assert %{state: :withdrawn} = index(binding)
+  end
+
+  defp edit_body(f, article, binding, original_snapshot, body) do
+    copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               f.site,
+               copy.id,
+               %{body_bag: body},
+               copy.revision,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
+               :last_publish_time,
+               f.owner,
+               minutes: -60
+             )
+
+    assert {:ok, %{public: public}} =
+             CMS.Articles.publish_article(
+               article,
+               f.site,
+               %{working_copy_id: copy.id, revision: saved.revision},
+               original_snapshot,
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    edit =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_selection",
+        business_key: key(binding.id, article.id, public.snapshot_id)
+      )
+
+    {public, edit}
+  end
+
   defp claim(registry, id) do
     Repo.transact_result(fn -> Subs.claim_topic_page_in_transaction(registry, id, 0) end)
   end
