@@ -60,6 +60,10 @@ defmodule GroupherServer.CMS.Interactions.InboxOrigin do
   end
 
   defp record(%{action: :remove} = event) do
+    # Identity erasure takes the account lock before writing origins. Follow
+    # the same order and let the Receipt transaction bound a contended wait.
+    recipient = lock_recipient(event.author_user_ref)
+
     case Repo.one(
            from(r in NoticeOrigin, where: r.fact_ref == ^event.fact_ref, lock: "FOR UPDATE")
          ) do
@@ -67,20 +71,42 @@ defmodule GroupherServer.CMS.Interactions.InboxOrigin do
         {:ok, :erased}
 
       %NoticeOrigin{} = origin ->
-        with true <- same_target?(origin, event),
-             true <- is_nil(origin.removed_at),
-             {:ok, _} <- invalidate([origin.recipient_id]) do
-          origin
-          |> Ecto.Changeset.change(removed_at: event.occurred_at, remove_event_id: event.id)
-          |> Repo.update()
-        else
-          _ -> {:error, :interaction_notice_identity_conflict}
-        end
+        remove_origin(origin, event, recipient)
 
       nil ->
         {:error, :interaction_notice_origin_unavailable}
     end
   end
+
+  defp lock_recipient(recipient_id) do
+    Repo.one(
+      from(u in User,
+        where: u.id == ^recipient_id,
+        lock: "FOR NO KEY UPDATE",
+        select: u.id
+      )
+    )
+  end
+
+  defp remove_origin(origin, event, recipient) do
+    with true <- same_target?(origin, event) and is_nil(origin.removed_at),
+         {:ok, _} <- invalidate_recipient(origin, recipient) do
+      origin
+      |> Ecto.Changeset.change(removed_at: event.occurred_at, remove_event_id: event.id)
+      |> Repo.update()
+    else
+      false -> {:error, :interaction_notice_identity_conflict}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp invalidate_recipient(%NoticeOrigin{recipient_id: recipient}, recipient)
+       when is_integer(recipient) do
+    Messaging.invalidate_inbox_access_in_transaction([recipient], DateTime.utc_now())
+  end
+
+  defp invalidate_recipient(_origin, _recipient),
+    do: {:error, :interaction_inbox_recipient_unavailable}
 
   @doc "原范围关闭时只失效对应互动的原作者。"
   def closed(instances) do
