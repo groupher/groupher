@@ -83,6 +83,15 @@ export default function PostChoice({ accountScope, community, innerId, option }:
       <Button disabled={disabled} onClick={() => save.mutate(current ? 'CANCEL' : 'SELECT')}>
         {current ? '取消订阅' : '订阅'}
       </Button>
+      {current && (
+        <Button
+          ghost
+          disabled={disabled || (current.paused && !current.emailEnabled)}
+          onClick={() => save.mutate(current.emailEnabled ? 'DISABLE_EMAIL' : 'ENABLE_EMAIL')}
+        >
+          {current.emailEnabled ? '关闭邮件提醒' : '开启邮件提醒'}
+        </Button>
+      )}
       {save.isError && <p role='alert'>未能确认操作，请核对后重试</p>}
     </div>
   )

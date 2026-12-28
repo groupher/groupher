@@ -8,6 +8,7 @@ export const postSubscriptionChoice = graphql(`
         subscriptionId
         revision
         paused
+        emailEnabled
       }
     }
   }
@@ -40,6 +41,7 @@ export const updatePostSubscription = graphql(`
         subscriptionId
         revision
         paused
+        emailEnabled
       }
     }
   }

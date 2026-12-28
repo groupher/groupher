@@ -96,6 +96,15 @@ export default function Choice({ accountScope, community }: TProps) {
           {selected ? '确认订阅' : '取消订阅'}
         </Button>
       </div>
+      {current && (
+        <Button
+          ghost
+          disabled={disabled || (current.paused && !current.emailEnabled)}
+          onClick={() => save.mutate(current.emailEnabled ? 'DISABLE_EMAIL' : 'ENABLE_EMAIL')}
+        >
+          {current.emailEnabled ? '关闭邮件提醒' : '开启邮件提醒'}
+        </Button>
+      )}
       {save.isError && <p role='alert'>未能确认操作，请核对当前选择后重试</p>}
     </div>
   )

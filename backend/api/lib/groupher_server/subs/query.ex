@@ -183,6 +183,8 @@ defmodule GroupherServer.Subs.Query do
         on: c.subscription_id == s.id and c.community_ref == d.community_ref,
         join: ch in ConditionChannel,
         on: ch.condition_id == c.id,
+        left_join: email in ConditionChannel,
+        on: email.condition_id == c.id and email.channel_type == :email,
         where: d.community_ref == ^community_ref and is_nil(d.retired_at),
         where: s.user_id == ^user_id and is_nil(s.cancelled_at_boundary),
         where:
@@ -200,6 +202,7 @@ defmodule GroupherServer.Subs.Query do
           post_generation: d.post_generation,
           module_start: d.post_enabled_from_boundary,
           condition_start: c.active_from_boundary,
+          email_enabled: not is_nil(email.enabled_from_boundary),
           channel_start: ch.enabled_from_boundary
         }
       )

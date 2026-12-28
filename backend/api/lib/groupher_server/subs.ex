@@ -8,6 +8,16 @@ defmodule GroupherServer.Subs do
 
   alias GroupherServer.Subs
 
+  @doc "发送前复核原资源和本人邮件授权。"
+  defdelegate email_delivery_in_transaction(match_ref, recipient_id),
+    to: Subs.EmailAuthorization,
+    as: :delivery
+
+  @doc "复核本人原 Match 的连续邮件渠道，调用方另行核对资源与账号授权。"
+  defdelegate email_authorization_in_transaction(match_ref, recipient_id),
+    to: Subs.EmailAuthorization,
+    as: :verify
+
   @doc "读取公开 Post 订阅的受控装配状态。"
   defdelegate publication_enabled?(), to: Subs.Config
 

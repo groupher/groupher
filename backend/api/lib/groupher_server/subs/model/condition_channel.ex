@@ -14,7 +14,7 @@ defmodule GroupherServer.Subs.Model.ConditionChannel do
 
   schema "condition_channels" do
     field(:condition_id, :integer, primary_key: true)
-    field(:channel_type, Ecto.Enum, values: [:inbox], primary_key: true)
+    field(:channel_type, Ecto.Enum, values: [:inbox, :email], primary_key: true)
     field(:generation, :integer)
     field(:enabled_from_boundary, :integer)
   end

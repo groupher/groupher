@@ -8,6 +8,7 @@ export const communitySubscriptionChoice = graphql(`
         subscriptionId
         revision
         paused
+        emailEnabled
       }
     }
   }
@@ -36,6 +37,7 @@ export const updateCommunitySubscription = graphql(`
         subscriptionId
         revision
         paused
+        emailEnabled
       }
     }
   }

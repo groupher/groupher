@@ -295,6 +295,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
     %{
       subscription_id: current.subscription_id,
       revision: current.revision,
+      email_enabled: current.email_enabled,
       paused: is_nil(current.condition_start)
     }
   end

@@ -3359,6 +3359,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   enum :community_subscription_action do
+    value(:enable_email)
+    value(:disable_email)
     value(:select)
     value(:pause)
     value(:resume)
@@ -3366,6 +3368,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :community_subscription do
+    field(:email_enabled, non_null(:boolean))
     field(:subscription_id, non_null(:id))
     field(:revision, non_null(:integer))
     field(:paused, non_null(:boolean))

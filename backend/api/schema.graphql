@@ -9598,6 +9598,8 @@ type PostSubscriptionChoice {
 }
 
 enum CommunitySubscriptionAction {
+  ENABLE_EMAIL
+  DISABLE_EMAIL
   SELECT
   PAUSE
   RESUME
@@ -9605,6 +9607,7 @@ enum CommunitySubscriptionAction {
 }
 
 type CommunitySubscription {
+  emailEnabled: Boolean!
   subscriptionId: ID!
   revision: Int!
   paused: Boolean!
