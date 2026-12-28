@@ -22,7 +22,7 @@ type TProps = {
 const SearchBox: FC<TProps> = ({ testid = 'search-box', ...spacing }) => {
   const s = useSalon({ ...spacing })
 
-  const { slug } = useCommunity()
+  const { ref: communityRef = '' } = useCommunity()
   const { accountScope } = useAccount()
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
@@ -32,6 +32,7 @@ const SearchBox: FC<TProps> = ({ testid = 'search-box', ...spacing }) => {
       <button
         type='button'
         data-testid={testid}
+        disabled={!communityRef}
         className={s.wrapper}
         onClick={() => setOpen(true)}
       >
@@ -41,8 +42,8 @@ const SearchBox: FC<TProps> = ({ testid = 'search-box', ...spacing }) => {
       {open && (
         <Modal show showCloseBtn onClose={close}>
           <SearchResults
-            key={JSON.stringify([slug, accountScope])}
-            community={slug}
+            key={JSON.stringify([communityRef, accountScope])}
+            community={communityRef}
             accountScope={accountScope}
             onClose={close}
           />

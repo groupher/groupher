@@ -117,3 +117,7 @@ Monitor 的 `monitor.source-retry` 场景明确执行仅 API Summary 的浏览�
 - `community.account.inbox-private-edit` 通过本人 GraphQL 建立私有社区和成员实例，订阅 Docker 全文话题，编辑帖子并提及成员，核对单条未读、重放、暂停、撤权和重新加入。
 
 禁止压测期间，避免通过 PR、向 dev 或 main 推送及手动触发 [Scenario performance](../.github/workflows/scenario-performance.yml) 启动性能任务。[Scenario nightly](../.github/workflows/scenario-nightly.yml) 的定时和手动入口都会触发 Load 和性能作业。单独运行 Full-stack scenarios 时，只有 `load_only=true` 才进入 Load 分支。
+
+### 文章搜索托管验收
+
+`search.articles` 复用完整浏览器功能验收的隔离写权和 Seed。用例 `community.search.owned-articles` 通过社区搜索框提交真实查询，检查公开命中的当前路径，并在移入回收站后重新查询确认结果消失。仅在托管环境且 `SCENARIO_INBOX=1` 时执行。
