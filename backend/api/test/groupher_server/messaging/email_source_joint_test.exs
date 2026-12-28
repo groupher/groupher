@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
   alias GroupherServer.{CMS, EventHub, Messaging, Repo, Subs}
   alias Messaging.{EmailWorker, DeliveryProvider, DeliveryStore}
   alias CMS.Comments.NoticeFact
-  alias CMS.Model.{CommandReceipt, PostPublication}
+  alias CMS.Model.{Article, ArticlePublic, ArticleWorkingCopy, CommandReceipt, PostPublication}
   alias EventHub.Model.{Event, WorkItem}
   alias EventHub.{Runner, WorkItems}
   alias Subs.Commands.UpdatePost
@@ -15,6 +15,7 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
           :post_publication_joint,
           :post_comment_joint,
           :post_resource_joint,
+          :article_edit_mention_joint,
           :direct_preferences
         ] do
       old = Application.fetch_env(:groupher_server, key)
@@ -139,7 +140,59 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
     assert {:ok, %{state: :confirmed}} = EmailWorker.run_once(f.reader.id, :accept)
   end
 
+  test "地址代次中断取消旧排期，继续处理新发生", f do
+    {_, first} = create(f, mention(f.reader))
+    consume(direct(f, first.operation_ref), NoticeFact.registry!(), :post_comment_notice)
+    assert {:ok, %{revision: revision}} = Messaging.email_preferences(f.reader.id)
+
+    assert {:ok, %{revision: later}} =
+             Messaging.update_email_preferences(f.reader.id, false, revision)
+
+    assert {:ok, _} = Messaging.update_email_preferences(f.reader.id, true, later)
+    {_, second} = create(f, mention(f.reader))
+    consume(direct(f, second.operation_ref), NoticeFact.registry!(), :post_comment_notice)
+    assert {:ok, :skipped} = EmailWorker.run_once(f.reader.id, :accept)
+    assert {:ok, %{state: :confirmed}} = EmailWorker.run_once(f.reader.id, :accept)
+    assert {:ok, :idle} = EmailWorker.run_once(f.reader.id, :accept)
+  end
+
   defp enable_subscription(f), do: change(f, choose(f, f.reader), :enable_email)
+
+  test "文章编辑提及按原编辑实例只受理一次", f do
+    {community, view, _, editor} = mock_article(:post)
+    article = Repo.get!(Article, view.id)
+    draft = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+    public = Repo.get!(ArticlePublic, article.id)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               community,
+               draft.id,
+               %{body_bag: mention(f.reader)},
+               draft.revision,
+               editor,
+               Ecto.UUID.generate()
+             )
+
+    command = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               article,
+               community,
+               %{working_copy_id: draft.id, revision: saved.revision},
+               public.snapshot_id,
+               editor,
+               command
+             )
+
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    event = Repo.get_by!(Event, type: "article_edit_mention_recorded", operation_ref: operation)
+    consume(event, CMS.Articles.EditMention.registry!(), :article_edit_mention)
+    assert {:ok, %{state: :confirmed}} = EmailWorker.run_once(f.reader.id, :accept)
+    assert {:ok, :idle} = EmailWorker.run_once(f.reader.id, :accept)
+  end
 
   defp change(f, current, action) do
     assert {:ok, %{current: updated}} =

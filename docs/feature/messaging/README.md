@@ -10,9 +10,9 @@
 
 [邮箱验证与偏好](../../../backend/api/lib/groupher_server/messaging/delivery_route.ex)绑定当前账号地址和修订。隔离收件进程接收一次性令牌，15 分钟内确认后仍须显式启用。换址、关闭或重新启用使旧授权失效。缺凭据或未配置本机隔离供应商时拒绝签发和投递。
 
-[邮件队列](../../../backend/api/lib/groupher_server/messaging/email_queue.ex)在原发生事务保留首次同意或拒绝，按收件人和原 Notice 合并邮件理由。站内展示有独立资格。隔离环境由 [EmailWorker](../../../backend/api/lib/groupher_server/messaging/email_worker.ex) 单次领取即时项目，核对原授权和当前地址，使用固定私有模板。订阅单理由暂缓，等待 Match 和资源可见性联验。未知受理用 `reconcile_page/2` 按原账户和游标对账，缺证继续冻结。
+[邮件队列](../../../backend/api/lib/groupher_server/messaging/email_queue.ex)在原发生事务保留首次同意或拒绝，按收件人和原 Notice 合并邮件理由。站内展示有独立资格。隔离环境由 [EmailWorker](../../../backend/api/lib/groupher_server/messaging/email_worker.ex) 单次领取即时项目，核对直接消息或 Match 的原授权、当前资源权限和地址，使用固定私有模板。旧地址排期作废，暂时缺证可用 `recover_page/3` 重新核验。未知受理用 `reconcile_page/2` 按原账户和游标对账，缺证继续冻结。原尝试确认和账户回执摘要同事务提交。
 
-[账号验证测试](../../../backend/api/test/groupher_server/messaging/email_preferences_test.exs)及[队列测试](../../../backend/api/test/groupher_server/messaging/email_queue_test.exs)覆盖一次性验证、重放拒绝、无展示行及断连恢复。当前只在测试构建中启用隔离供应商，正式外发保持关闭。
+[账号验证测试](../../../backend/api/test/groupher_server/messaging/email_preferences_test.exs)、[队列测试](../../../backend/api/test/groupher_server/messaging/email_queue_test.exs)和[原来源联验](../../../backend/api/test/groupher_server/messaging/email_source_joint_test.exs)覆盖一次性验证、评论及订阅合并、重放拒绝、无展示行及断连恢复。当前只在测试构建中启用隔离供应商，正式外发保持关闭。
 
 ## 当前路径
 

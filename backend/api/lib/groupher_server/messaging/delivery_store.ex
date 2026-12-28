@@ -227,25 +227,51 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   def claim(_, _, _, _), do: {:error, :not_claimable}
 
+  @doc "领取前复核当前地址，旧排期作废且不占用后续扫描。"
+  def claim_notice(recipient, id, owner, now) do
+    transaction(fn ->
+      route = DeliveryRoute.current_in_transaction(recipient)
+      schedule = lock_items([id])
+      item = schedule.items[id]
+
+      unless item && is_nil(item.attempt) && item.eligibility == :planned &&
+               match?({^recipient, _, _, _, _, :email, "notice"}, item.business_key) do
+        Repo.rollback(:not_claimable)
+      end
+
+      case route do
+        {:ok, %{address_revision: revision}} when item.route == {recipient, revision, :private} ->
+          claim_locked(schedule, [id], owner, now, true)
+
+        _ ->
+          update_items([id], owner: nil, slot: nil, due_at: nil, eligibility: "invalid")
+          update_state([id], "cancelled")
+          :skipped
+      end
+    end)
+  end
+
   defp claim_due(ids, owner, now, enabled) do
     transaction(fn ->
-      schedule = lock_items(ids)
-
-      items =
-        Map.new(schedule.items, fn {id, item} ->
-          if is_nil(item.attempt) and item.claimed_at + @lease_seconds <= now do
-            {id, %{item | owner: nil}}
-          else
-            {id, item}
-          end
-        end)
-
-      {_, claim} =
-        result(DeliverySchedule.claim(%{schedule | items: items}, ids, owner, now, enabled))
-
-      update_items(ids, owner: owner, updated_at: DateTime.from_unix!(now))
-      Map.put(claim, :claimed_at, now)
+      claim_locked(lock_items(ids), ids, owner, now, enabled)
     end)
+  end
+
+  defp claim_locked(schedule, ids, owner, now, enabled) do
+    items =
+      Map.new(schedule.items, fn {id, item} ->
+        if is_nil(item.attempt) and item.claimed_at + @lease_seconds <= now do
+          {id, %{item | owner: nil}}
+        else
+          {id, item}
+        end
+      end)
+
+    {_, claim} =
+      result(DeliverySchedule.claim(%{schedule | items: items}, ids, owner, now, enabled))
+
+    update_items(ids, owner: owner, updated_at: DateTime.from_unix!(now))
+    Map.put(claim, :claimed_at, now)
   end
 
   @doc "从锁内读取当前证据，原子提交逐项分流、请求及归属。"
@@ -303,10 +329,14 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     end)
   end
 
-  defp validate_lease(schedule, %{claimed_at: start}, %{now: now})
-       when is_integer(start) and is_integer(now) and now >= start and
-              now < start + @lease_seconds do
-    unless Enum.all?(schedule.items, fn {_id, item} -> item.claimed_at == start end) do
+  @doc "首次调用沿用原领取窗口，过期后只可对账。"
+  def lease_valid?(start, now) do
+    is_integer(start) and is_integer(now) and now >= start and now < start + @lease_seconds
+  end
+
+  defp validate_lease(schedule, %{claimed_at: start}, %{now: now}) do
+    unless lease_valid?(start, now) and
+             Enum.all?(schedule.items, fn {_id, item} -> item.claimed_at == start end) do
       Repo.rollback(:stale_claim)
     end
   end
