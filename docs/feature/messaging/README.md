@@ -2,7 +2,7 @@
 
 > 状态：current
 
-本页记录当前代码入口。目标由 Messaging 统一维护展示、未读摘要及投递安排，Accounts 提供用户入口。候选分支按来源逐步接入统一收件箱，切换前按[Notification 与 Mentions](roadmap/messages.md)、[Accounts.Inbox 与 DeliveryMan](roadmap/inbox-and-delivery.md)、[实施与切换](../../migrations/messaging.md)验收。
+本页记录 #770 统一候选树 `4c20a11b9` 的实现。Messaging 维护原事实、消息展示和阅读确认，Accounts 与 GraphQL 提供本人入口。候选仍需同窗切换和运行联验。生产启用、真实外发和历史数据处置见[切换检查](../../migrations/messaging.md#770-候选切换检查)。
 
 ## 隔离邮件投递
 
@@ -12,40 +12,48 @@
 
 ## 当前路径
 
-隔离验证的 `Messaging.DirectPreferences` 根据原 Post 首发和直接提及凭据核对站内渠道。只有发生时与当前属于同一启用代次、设置操作一致且原提及未终止，才返回可用的渠道证据。缺证待查，停用、代次中断和提及撤销终止该依据。资源权限仍由 CMS 复核。
+| 来源                      | 候选写入口及默认传输                                                                                                                                                                                                                      | 受控或历史边界                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 关注和撤销                | [Fans.Effects](../../../backend/api/lib/groupher_server/accounts/fans/effects.ex)在原事务核实连续关系并写统一事实                                                                                                                         | 已启用的 EventHub 路由按同一原关系投递。只携带双方身份的旧任务明确失败，交停流核对。                      |
+| 请求与社区首发            | [Notify](../../../backend/api/lib/groupher_server/messaging/notify.ex)按原创建、结果及首发事实进入统一存储                                                                                                                                | 读取资格由当前领域 Gate 决定。旧任务必须具备原请求、原范围及原收件人据以恢复。                            |
+| Ticket 公开发生           | [Ticket 通知 Effects](../../../backend/api/lib/groupher_server/cms/tickets/effects/notifications.ex)同事务冻结原名单；范围关闭时由原 CMSOutboxTicket 交付冻结引用                                                                         | 受控范围走 EventHub。以持久原事件路由约束重放。无原名单的旧意图明确失败并隔离。                           |
+| Post 评论、回复、直接提及 | [评论原事实](../../../backend/api/lib/groupher_server/cms/comments/notice_fact.ex)冻结原绑定、角色、提及实例和偏好代次，经受信来源和 [Comment Outbox](../../../backend/api/lib/groupher_server/cms/comments/notice_outbox.ex)进入统一存储 | 按原评论发生归并回复与提及，编辑按独立发生核对。受控装配以相同原证复验。                                  |
+| Doc 评论提及              | 同一 Comment Outbox 按原稳定 Doc、逻辑绑定、评论和原提及证据交付；[Doc 读证](../../../backend/api/lib/groupher_server/cms/comments/doc_notice_access.ex)验证当前公开状态和原定位                                                          | 只覆盖真实 inline @。永久移除拒绝展示。未公开首次交付暂缓，生产未配置原等待期限时不放行恢复首次交付。     |
+| Blog / Changelog 评论提及 | 创建、回复、编辑新增 inline @ 均用该线程的原事件和原 R，经同一 [Comment Outbox](../../../backend/api/lib/groupher_server/cms/comments/notice_outbox.ex)交付；创建与回复各用原评论 ID，编辑新增 @ 用原编辑 UUID                            | 只支持直接提及。原收件人偏好和当前 Gate 同时有效才可交付。Post 的直接角色和资源订阅规则不扩展到这些线程。 |
+| 点赞和收藏                | [互动消费者](../../../backend/api/lib/groupher_server/cms/interactions/consumers/effects.ex)经 [InboxAccess](../../../backend/api/lib/groupher_server/cms/interactions/inbox_access.ex)核对原发生、演员、收件人和范围后写统一事实         | 表情没有通知资格。缺失社区上下文的普通收藏不能推成共享范围。                                              |
 
-隔离装配启用 `:direct_preferences` 后，受信本人通过 `Messaging.update_direct_preferences/3` 提交命令和预期代次。初次设置预期为 0，重放返回原回执。Post 首发事务按收件人升序锁定用户并冻结原提及的渠道证据。同一收件人多次被提及按原实例与范围区分。
-
-调用方先通过 `CMS.publication_mention_receipts/1` 批量查询原实例和撤销、撤回时间，再在授权事务内调用 `Messaging.direct_mention_evidence_in_transaction/1`，每批最多 500 项。结果按发生、范围、实例和收件人定位。缺证沿用有界退避，关闭再开不补发。旧用户初始设置来源和消费接线仍待确认，现役通知沿用原路径。
-
-独立评论联验同时启用 `:post_comment_joint` 和 `:direct_preferences`。`CMS.Comments.NoticeFact.registry!/0` 单独装配评论与回复工作。真实创建命令保存原绑定，首次公开时冻结直接角色、原提及实例及当时的站内偏好。普通评论取文章作者，回复取直属父评论作者。同一收件人的回复和 @ 共享一次发生，新增编辑提及另用 UUID。撤下 @ 后保留有效的直接角色及原已读结果。删除、审核变更和关闭渠道按原来源复核。消费重新核验原范围、当前权限和设置代次。缺证交由有界重试，关闭再开不补发。
-
-查阅[MSG0 入口和在途清单、MSG1.1 候选及反例](roadmap/msg0-msg1-1.md)。身份仍待 MG0 联审，纯裁决尚未接入生产路径。
+[直接提及偏好](../../../backend/api/lib/groupher_server/messaging/direct_preferences.ex)按原发生时启用代次和本人当前设置复核资格。关闭再开不补发。当前已确认历史在读侧复核当下权限，无需用首次交付期限判定。
 
 ```text
-Accounts.Fans / CMS
-   +-- follow / request / first publication -> NotificationStore
-   '-- interaction / direct mention --------> 旧写入口待退场
-GraphQL mailbox
-   '-- Accounts.Inbox -> ViewerInbox -> 授权扫描、摘要、标读
+原命令或受信任务 -> 原发生、原收件人、当前授权 -> 统一事实与展示
+本人 GraphQL -> Accounts.Inbox -> ViewerInbox -> 授权版摘要、分页、详情与标读
 ```
 
-- [Mailbox resolver](../../../backend/api/lib/groupher_server_web/resolvers/accounts/mailbox.ex)以登录用户作为收件人。分页、摘要和标读经 [Accounts.Inbox](../../../backend/api/lib/groupher_server/accounts/inbox.ex)进入 [ViewerInbox](../../../backend/api/lib/groupher_server/messaging/viewer_inbox.ex)。[混合入口回归](../../../backend/api/test/groupher_server_web/query/accounts/inbox_cutover_test.exs)覆盖旧引用失效与部分标读续作。
-- [Accounts.Mailbox](../../../backend/api/lib/groupher_server/accounts/mailbox.ex)仅为旧写入口维护未读投影和缓存失效。用户摘要由统一收件箱按原事实及当前授权计算。旧缓存及旧写入口待同窗退场。关注切换前须停领并对账缺少原关系标识的旧关注和撤销任务。
-- [SendNotice](../../../backend/api/lib/groupher_server/messaging/commands/send_notice.ex)区分独立命令和调用方持有事务的批量操作。前者在事务中更新摘要，提交后失效缓存。后者返回受影响收件人，外层负责同事务同步摘要和提交后失效。[Notify](../../../backend/api/lib/groupher_server/messaging/notify.ex)包含请求和首发的专门路径，逐类核对实际落库，不能把返回成功直接当作送达。
-- [Mentions.Persist](../../../backend/api/lib/groupher_server/messaging/mentions/persist.ex)按目标、内容版本与收件人防重。文章过滤作者自身，评论分支在该函数中不做同样过滤。修改前核对上游过滤和[提及测试](../../../backend/api/test/groupher_server/messaging/mention_test.exs)。
+### Blog、Changelog 和 Doc 的评论提及
 
-## 隔离读写与授权
+[批量读证](../../../backend/api/lib/groupher_server/cms/comments/notice_access.ex)按原事件声明的线程核对原 R、评论与父文章、原逻辑范围和物理绑定，并复验本人及当前公开 Gate。其他社区或镜像的可见性不能替代原绑定。墓碑、未公开内容与已失权详情不披露目标。有权时使用实际评论锚点。Blog 和 Changelog 的原绑定隐藏状态也进入扫描证明；恢复使旧扫描失效，重读仍有效的原条目和已提交的已读进度。
+
+Blog 与 Changelog 的平台和社区审核变化由 [NoticeFact](../../../backend/api/lib/groupher_server/cms/comments/notice_fact.ex)按原范围登记复核。邮件及其他外发仍未纳入本轮验收。原偏好或 R 被撤销时，不通过新设置或重新提及恢复旧事实。已确认历史在原关系、原范围与当前权限仍有效时恢复显示；普通权限恢复不触发未确认历史的首次交付。
+
+[等待证据](../../../backend/api/lib/groupher_server/cms/comments/doc_notice_wait.ex)按原事件记录。Doc 的隔离样本可以明确给出截止时间；该值不用于 Blog 或 Changelog。生产缺少原期限的等待项继续悬置，禁止根据旧 Outbox 的年龄推断截止时间或补发。审核恢复、真实队列和生产范围仍须同窗联验。
+
+### 本人查询与缓存
+
+[Mailbox resolver](../../../backend/api/lib/groupher_server_web/resolvers/accounts/mailbox.ex)只取登录上下文，经 [Accounts.Inbox](../../../backend/api/lib/groupher_server/accounts/inbox.ex)进入 [ViewerInbox](../../../backend/api/lib/groupher_server/messaging/viewer_inbox.ex)。`me.mailbox` 提供摘要，`pagedMentions`、`pagedNotifications` 各用不透明续查，`mailboxDetail` 按展示 ID 重新核对本人及目标，标读沿用服务端签发的 `readRef` 或分类操作编号。摘要、列表、详情及标读使用统一存储。新路径不从旧摘要缓存、Notices 或 Mentions 读回。
+
+[账户菜单指南](../../../frontend/core/ui/AccountUnit/README.md)说明测试挂载、重验与切号隔离。[混合入口回归](../../../backend/api/test/groupher_server_web/query/accounts/inbox_cutover_test.exs)覆盖跨人隔离、旧引用和部分标读重放。
+
+## 统一读写与授权
 
 [事实写入](../../../backend/api/lib/groupher_server/messaging/notification_store.ex)只接受上游已确认的身份和证据。批量认领事实，独立核算理由、展示与摘要。互动完整证据经 Attribution 裁决，先撤理由保留终局，同一回复同时提及只展示一条 Mention。换流保留 Single 和阅读结果。
 
-### 互动通知隔离联验
+### 互动通知
 
-仅测试构建显式开启 `:interaction_inbox_joint` 后，CMS 在有效 Upvote、Collect 的原事务中登记 `fact_ref`、原作者、演员、发生时间、目标和逻辑范围。带绑定的事件按 `BindingInstance.id` 固定原范围，无绑定的 Collect 才使用 `shared/0`。自操作没有收件人。专用 `InteractionQueue` 处理原事件和撤销，先撤后到保留终局，同演员再次操作使用新事实。隔离投影复用原分组、标读、扫描和未读摘要。
+候选的 CMS 在有效 Upvote、Collect 的原事务中登记 `fact_ref`、原作者、演员、发生时间、目标和逻辑范围。带绑定的事件按 `BindingInstance.id` 固定原范围，无绑定的 Collect 才使用 `shared/0`。自操作没有收件人。现有互动通知消费处理原事件和撤销，先撤后到保留终局，同演员再次操作使用新事实。当前投影复用原分组、标读、扫描和未读摘要。
 
 [互动授权](../../../backend/api/lib/groupher_server/cms/interactions/inbox_access.ex)按原事实核验当前演员、收件人、文章或评论 Gate 与逻辑范围。缺证拒绝整批，已证失权排除该成员。撤销和关闭范围在原事务中推进受影响收件人的授权修订。身份脱离清除来源与展示的个人引用，禁止迟到任务重新写入。参见[联合回归](../../../backend/api/test/groupher_server/messaging/interaction_inbox_test.exs)。
 
-该装配仍需补齐其他来源及统一切换条件。现役事件与通知路径照常运行，外发保持关闭。
+受控队列的容量、接管与部署仍须随切换验收。外发保持关闭。
 
 文章与评论表情只更新各自的互动事实和统计，无站内通知资格。旧表情通知任务仅确认终局，不补发、不复用点赞身份。切换前按 `consumer=notification`、`type=emotion` 和任务状态清点，核对待处理、已领取、失败及已交付记录。过期领取按原代次恢复后终止，历史已交付记录按来源审查，禁止按参与者批量撤销真实点赞。
 
@@ -55,7 +63,7 @@ GraphQL mailbox
 
 评论与回复统一按原评论 ID 认领发生。普通评论使用规范小写 Article UUID 作为分组目标，回复使用直接父评论的正整数 ID。内部目标引用按原字符串回读，回复用十进制。分组还须匹配收件人、逻辑范围和活动类型。[分组与标读回归](../../../backend/api/test/groupher_server/messaging/notification_store_test.exs)核对原目标、跨组隔离、重复确认及身份冲突。
 
-[评论读授权](../../../backend/api/lib/groupher_server/cms/comments/notice_access.ex)在隔离装配下按批核对原事件、逻辑绑定、当前可见范围、评论与父评论、收件人和提及凭据。列表、摘要和标读均复验；提及失效后，仅原回复或评论资格仍有效时允许回落。偏好关闭后重新开启不恢复原代次。缺少原证据时拒绝披露。
+[评论读授权](../../../backend/api/lib/groupher_server/cms/comments/notice_access.ex)按批核对原事件、逻辑绑定、当前可见范围、评论与父评论、收件人和提及凭据。列表、摘要和标读均复验；提及失效后，仅原回复或评论资格仍有效时允许回落。偏好关闭后重新开启不恢复原代次。缺少原证据时拒绝披露。
 
 [多依据回归](../../../backend/api/test/groupher_server/messaging/notification_attribution_test.exs)使用上游核准的原事实调用 NotificationStore.reconcile。绑定首发和编辑沿用原文章 UUID、逻辑范围实例、发生 UUID 与业务时间。直接提及和每条订阅分别引用连续提及实例与 Match。提交完整证据时已确认的站内理由可独立回落。仅邮件资格不产生站内行。未决高优先级返回 unresolved，交由待查。原 Match 终止用 withdraw_subscription，事实整体撤回用 withdraw。已读退订只在当前授权明确有效时保留历史，拒绝或未知均不能恢复隐藏行。具体合同与边界见[MSG4.4a](../../migrations/evidence/messaging-msg4-4a.md)。
 
@@ -127,8 +135,8 @@ GraphQL mailbox
 
 统一收件箱候选通过 GraphQL 的 `markRead` 和 `markReadAll` 返回 `state` 与 `affectedCount`。仅 `PENDING` 以原操作编号续作；`PARTIAL` 为不可续作的终态，计数只包含已提交的展示；`COMPLETE` 表示原操作完整完成。前端收到 `PARTIAL` 后清除当前账号的收件箱缓存并由活跃查询重新取数，避免在请求失败时沿用已撤权的展示或续查引用。[GraphQL 回归](../../../backend/api/test/groupher_server_web/query/accounts/inbox_cutover_test.exs)覆盖同编号重放及跨账号隔离。
 
-## 名称和数据现状
+## 历史表与退出条件
 
-[前序 Notices 计划](../../migrations/messaging-notices-refactor.md)记录 M1/M2 已有本地实现、尚未发布。其[迁移](../../../backend/api/priv/repo/migrations/20261118017000_cutover_messaging_notices.exs)将 notifications 重命名为 notices、action 改为 type，投递凭据改为 notice_dedup。代码中仍有 [Notifications.Query](../../../backend/api/lib/groupher_server/messaging/notifications/query.ex) 和 [Messaging.page_notifications](../../../backend/api/lib/groupher_server/messaging.ex) 的旧读路径。**两个 Schema 名称不代表同一数据库中同时存在两份可合并的通知数据。** 实际库版本、外部调用和发布情况须在 MSG0 核实。
+[前序 Notices 迁移](../../migrations/messaging-notices-refactor.md)记录历史表、旧 DTO 和防重凭据。本候选的统一入口使用事实、成员、展示和阅读收据。仓库保留的旧 Schema、helper 或待对账任务不能证明仍有有效业务读写者。上线前应逐一验证实际任务与调用方，尤其是历史回放和其他模块尚未覆盖的来源。旧表回收由独立的停流、对账和回退签核决定。
 
-当前通知合同来源是 [notice.contract.json](../../../packages/contracts/notice.contract.json)。[生成器](../../../packages/contracts/scripts/generate-notice-contract.mjs)、数据库约束、GraphQL 使用者及生成物要同批核对。新方案采用 Notification 业务名称，不恢复旧 action 字段或旧查询。
+[旧通知合同](../../../packages/contracts/notice.contract.json)只用于核对仍需解释的历史类型。当前站内读合同以 [GraphQL Mailbox schema](../../../backend/api/lib/groupher_server_web/schema/account/spec.ex)及生成客户端为准。
