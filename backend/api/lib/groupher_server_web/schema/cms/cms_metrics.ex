@@ -75,8 +75,16 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
     value(:relevance)
   end
 
+  @desc "当前公开绑定的文章详情定位。"
+  object :owned_article_search_path do
+    field(:community, non_null(:string))
+    field(:thread, non_null(:article_thread))
+    field(:inner_id, non_null(:id))
+  end
+
   object :owned_article_search_hit do
     field(:id, non_null(:id))
+    field(:path, non_null(:owned_article_search_path))
     field(:title, non_null(:string))
     field(:upvotes_count, non_null(:integer))
     field(:comments_count, non_null(:integer))

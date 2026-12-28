@@ -16,7 +16,11 @@ mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover
 
 当前 GraphQL [artiment 搜索入口](../../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex)继续走原平台。可信调用方用 [Search.OwnedArticles](../../../../backend/api/lib/groupher_server/search/owned_articles.ex) 显式执行文章全文查询及建议。该入口固定文章 provider，只接收全局搜索的服务端授权上下文。每次请求校验正式来源、已接管代次及可读重建版本，执行后复核同一版本。游标绑定代次和重建版本。评论正文参加来源和存储对账，评论的全文入口仍需单独完成产品、权限及查询验收。
 
-GraphQL 的 `searchOwnedArticles` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。原 `searchArtiments` 继续服务旧合同，热门列表继续走领域 SQL。
+GraphQL 的 `searchOwnedArticles` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。每条结果的 `id` 是数据库标识，`path` 由同一次 CMS 授权读取提供，包含社区 slug、文章线程和当前绑定的社区内编号，可直接作为四线程详情查询的 `ArticlePathInput`。全文查询继续按相关性和稳定键返回，实时票数与评论数单独回读。原 `searchArtiments` 继续服务旧合同，热门列表继续走领域 SQL。
+
+前端 `SearchBox` 当前只发出打开搜索抽屉的事件。四线程详情页面已经使用 `ArticlePathInput`，受控搜索暂未接到前端检索面板。现有入口固定文章类型并按线程和社区筛选。高亮尚无授权正文片段输出合同，当前返回公开标题和统计，不生成高亮 HTML。
+
+隔离演练可用 `Search.IndexOwnership.drain_status/0` 读取原代请求及整库待办的存在标记。每个标记由独立 SQL 语句读取，默认 READ COMMITTED 下各语句可见不同已提交状态，整份结果没有一致快照。切换仍在写权锁内重验。原请求摘要和任务号保留在原记录。隔离测试用生产回调安排 30 秒定时消息，冻结后接收并执行下一轮，核对到期且已结清的独立记录没有重新登记。恢复后同一到期记录重新登记，另一笔原领取进度及原文档键完成一次对账。测试进程接管消息处理，生产调度进程及周期配置保持原样。
 
 ## 正式放行条件
 

@@ -54,12 +54,20 @@ defmodule GroupherServer.Search.SwitchProofTest do
 
     assert {:ok, %{mode: :legacy}} = IndexOwnership.bind(@target, operation())
     configure_writer(1)
+
+    assert {:ok, attempt} =
+             Repo.transact_result(fn ->
+               IndexOwnership.prepare(@target, 1, operation(), "old", :upsert, %{
+                 keys: ["original"]
+               })
+             end)
+
     assert {:ok, %{mode: :draining}} = IndexOwnership.freeze(@target, 1, operation())
 
-    %{registry: registry}
+    %{registry: registry, attempt: attempt}
   end
 
-  test "四线程全量对账、独占投影、实时统计及停流恢复", %{registry: registry} do
+  test "四线程全量对账、独占投影、实时统计及停流恢复", %{registry: registry, attempt: attempt} do
     {post, blog, changelog, doc} =
       [:post, :blog, :changelog, :doc]
       |> Enum.map(&publish_fixture/1)
@@ -83,10 +91,35 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert {:ok, %{errors: [_ | _]}} = graphql_search(post.site)
     assert {:error, :source_unavailable} = Search.run_owned_articles(input, ctx, nil)
 
+    {status, drain_sql} =
+      Performance.SqlCapture.capture(post.site.ref, "接管待办清点", &IndexOwnership.drain_status/0)
+
+    assert {:ok, %{attempts: %{prepared: true}}} = status
+    assert drain_sql.queries != []
+    assert Enum.all?(drain_sql.queries, &(&1.verb == "SELECT"))
+    IO.inspect(Performance.SqlCapture.counts(drain_sql.queries), label: "接管待办 SQL")
+    assert {:error, :legacy_pending} = IndexOwnership.take_over(@target, 1, operation())
+    assert {:ok, sending} = IndexOwnership.start(@target, attempt)
+    assert {:ok, %{attempts: %{unknown: true}}} = IndexOwnership.drain_status()
+    assert {:error, :legacy_pending} = IndexOwnership.take_over(@target, 1, operation())
+    assert {:error, :stale_search_attempt} = IndexOwnership.start(@target, attempt)
+    assert {:ok, submitted} = IndexOwnership.submitted(@target, sending, "original-task")
+    assert {:ok, %{attempts: %{submitted: true}}} = IndexOwnership.drain_status()
+    assert {:error, :legacy_pending} = IndexOwnership.take_over(@target, 1, operation())
+    assert {:ok, confirmed} = IndexOwnership.confirmed(@target, submitted, "original-task")
+    assert confirmed.request_digest == attempt.request_digest
+
     assert {:ok, %{mode: :owned, generation: 2}} =
              IndexOwnership.take_over(@target, 1, operation())
 
     configure_writer(2)
+
+    assert {:ok, %{attempts: %{prepared: false, submitted: false, unknown: false}}} =
+             IndexOwnership.drain_status()
+
+    assert {:error, :search_writer_mismatch} =
+             IndexOwnership.confirmed(@target, submitted, "original-task")
+
     assert {:error, :legacy_frozen} = CMS.SearchArtiments.upsert([])
     assert {:error, :legacy_frozen} = CMS.SearchArtiments.delete([])
     assert {:error, :legacy_frozen} = CMS.SearchArtiments.update_metrics([])
@@ -154,6 +187,10 @@ defmodule GroupherServer.Search.SwitchProofTest do
             }} = graphql_search(post.site)
 
     assert is_binary(graphql_cursor)
+
+    for fixture <- fixtures do
+      assert_detail_path(fixture)
+    end
 
     assert {:ok, comment} =
              CMS.Comments.create_comment(
@@ -391,6 +428,43 @@ defmodule GroupherServer.Search.SwitchProofTest do
       assert %{key: {:article, :post, ^id, _}, upvotes_count: ^votes, comments_count: ^comments} =
                hit
     end
+  end
+
+  defp assert_detail_path(%{site: site, article: article}) do
+    thread = article.thread |> Atom.to_string() |> String.upcase()
+
+    document = """
+    query OwnedSearchPath($community: String!, $thread: ArticleThread!) {
+      searchOwnedArticles(text: "handoffneedle", communityRef: $community, thread: $thread) {
+        entries { id path { community thread innerId } }
+      }
+    }
+    """
+
+    variables = %{"community" => site.ref, "thread" => thread}
+
+    assert {:ok,
+            %{data: %{"searchOwnedArticles" => %{"entries" => [%{"id" => id, "path" => path}]}}}} =
+             Absinthe.run(document, GroupherServerWeb.Schema, variables: variables, context: %{})
+
+    assert id == article.id
+
+    assert path == %{
+             "community" => site.slug,
+             "thread" => thread,
+             "innerId" => to_string(article.inner_id)
+           }
+
+    detail_field = Atom.to_string(article.thread)
+
+    detail =
+      "query OwnedSearchDetail($article: ArticlePathInput!) { #{detail_field}(article: $article) { id } }"
+
+    assert {:ok, %{data: %{^detail_field => %{"id" => ^id}}}} =
+             Absinthe.run(detail, GroupherServerWeb.Schema,
+               variables: %{"article" => path},
+               context: %{}
+             )
   end
 
   defp graphql_search(site, cursor \\ nil) do
