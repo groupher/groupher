@@ -68,6 +68,11 @@ defmodule GroupherServer.Subs do
     to: Subs.MatchRechecks,
     as: :references_removed
 
+  @doc "按 P1 原发生复核引用、社区和首发话题订阅。"
+  defdelegate reconcile_reference_publication_in_transaction(fact, recipient),
+    to: Subs.MatchEvents,
+    as: :reference_publication
+
   @doc "按同一来源操作及绑定核对本人全部引用理由。"
   defdelegate reference_subscription_evidence_in_transaction(
                 operation_ref,

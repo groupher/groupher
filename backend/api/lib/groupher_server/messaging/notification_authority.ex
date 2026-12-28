@@ -9,6 +9,7 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
   @binding_limit 500
   @private_limit 128
   @article_limit 500
+  @reference_limit 500
   @deadline "request_expires_at"
 
   @doc "带社区版本证明的授权回调。"
@@ -80,14 +81,17 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
 
   defp valid?(proof)
        when is_map(proof) and
-              map_size(proof) <= @limit + @binding_limit + @private_limit + @article_limit + 1 do
+              map_size(proof) <=
+                @limit + @binding_limit + @private_limit + @article_limit + @reference_limit + 1 do
     bindings = Enum.count(proof, fn {key, _} -> match?("binding:" <> _, key) end)
     private = Enum.count(proof, fn {key, _} -> match?("private:" <> _, key) end)
     articles = Enum.count(proof, fn {key, _} -> match?("article:" <> _, key) end)
+    references = Enum.count(proof, fn {key, _} -> match?("reference:" <> _, key) end)
     deadlines = if Map.has_key?(proof, @deadline), do: 1, else: 0
 
     bindings <= @binding_limit and private <= @private_limit and articles <= @article_limit and
-      map_size(proof) - bindings - private - articles - deadlines <= @limit and
+      references <= @reference_limit and
+      map_size(proof) - bindings - private - articles - deadlines - references <= @limit and
       Enum.all?(proof, &valid_dependency?/1)
   end
 
@@ -97,6 +101,9 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
     case dependency do
       {@deadline, value} ->
         is_integer(value) and value > 0
+
+      {"reference:" <> id, state} when state in [1, 2] ->
+        Ecto.UUID.cast(id) == {:ok, id}
 
       {"article:" <> id, version} when is_integer(version) and version > 0 ->
         Ecto.UUID.cast(id) == {:ok, id}
