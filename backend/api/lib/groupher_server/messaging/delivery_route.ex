@@ -120,21 +120,23 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
 
   @doc "签发一次性挑战。仅隔离收件进程可获得令牌。"
   def request_verification(recipient) do
-    with {:ok, sink} <- verification_sink(),
+    with {:ok, %{sink: sink}} <- isolated_provider(),
          {:ok, {email, token}} <- Repo.transact_result(fn -> issue(recipient) end) do
       send(sink, {:email_verification, email, token})
       {:ok, %{requested: true}}
     end
   end
 
-  defp verification_sink do
+  @doc "仅允许本机隔离供应商，禁止远程进程和空凭据。"
+  def isolated_provider do
     config = Application.get_env(:groupher_server, :email_delivery, %{})
 
     case config do
       %{enabled: true, provider: "isolated", account: account, credential: credential, sink: sink}
       when @isolated and is_pid(sink) and is_binary(account) and is_binary(credential) ->
-        if String.trim(account) != "" and String.trim(credential) != "" and Process.alive?(sink) do
-          {:ok, sink}
+        if node(sink) == node() and String.valid?(account) and String.valid?(credential) and
+             String.trim(account) != "" and String.trim(credential) != "" and Process.alive?(sink) do
+          {:ok, config}
         else
           {:error, :provider_unavailable}
         end
@@ -375,11 +377,13 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
         prefix: "messaging",
         join: i in "email_attempt_items",
         prefix: "messaging",
-        on: i.delivery_id == d.id and i.attempt_id == ^id and i.reason == "mention",
+        on: i.delivery_id == d.id and i.attempt_id == ^id,
         join: r in "notice_reasons",
         prefix: "messaging",
         on: r.notice_id == d.notice_id,
-        where: d.id in ^ids and r.type == "mention" and r.role_state == "proven",
+        where: d.id in ^ids and r.role_state == "proven",
+        where:
+          i.reason == r.type or (i.reason == "interaction" and r.type in ["reply", "comment"]),
         where: r.authorization_state == "allowed" and is_nil(r.revoked_at),
         where: r.email_generation == ^channel_generation,
         order_by: [d.id, r.id],
@@ -387,6 +391,7 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
         select: {d.id, r.instance_ref, r.source_revision}
       )
     )
+    |> Enum.uniq_by(&elem(&1, 0))
   end
 
   defp digest(value), do: :crypto.hash(:sha256, :erlang.term_to_binary(value, [:deterministic]))

@@ -461,10 +461,21 @@ defmodule GroupherServer.Messaging do
   def request_email_verification(id), do: Messaging.DeliveryRoute.request_verification(id)
 
   @doc "确认本人当前邮箱的验证挑战。"
-  def confirm_email_verification(id, token), do: Messaging.DeliveryRoute.confirm_verification(id, token)
+  def confirm_email_verification(id, token),
+    do: Messaging.DeliveryRoute.confirm_verification(id, token)
 
   @doc "按本人当前修订更新邮件偏好。"
   def update_email_preferences(id, enabled, revision) do
     Messaging.DeliveryRoute.set_enabled(id, enabled, revision)
   end
+
+  @doc "随原发生冻结邮件授权，首次拒绝也保留。"
+  defdelegate freeze_email_source_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :freeze_in_transaction
+
+  @doc "复核原发生与当前邮件代次。"
+  defdelegate email_source_channel_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :channel_in_transaction
 end
