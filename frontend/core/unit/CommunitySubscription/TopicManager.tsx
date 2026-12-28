@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import type {
+  CommunitySubscriptionAction,
   OwnPostTopicsQuery,
   UpdatePostTopicMutationVariables,
 } from '~/graphql/generated/graphql'
@@ -68,7 +69,7 @@ export default function TopicManager({
 
   const current = topics.data[0]
   const busy = save.isPending || topics.isFetching
-  const change = (topic: Topic, action: 'PAUSE' | 'RESUME' | 'CANCEL') =>
+  const change = (topic: Topic, action: Exclude<CommunitySubscriptionAction, 'SELECT'>) =>
     save.mutate({
       community,
       action,
@@ -139,6 +140,13 @@ export default function TopicManager({
             onClick={() => change(topic, topic.paused ? 'RESUME' : 'PAUSE')}
           >
             {topic.paused ? '恢复' : '暂停'}
+          </Button>
+          <Button
+            ghost
+            disabled={busy || (topic.paused && !topic.emailEnabled)}
+            onClick={() => change(topic, topic.emailEnabled ? 'DISABLE_EMAIL' : 'ENABLE_EMAIL')}
+          >
+            {topic.emailEnabled ? '关闭邮件提醒' : '开启邮件提醒'}
           </Button>
           <Button ghost disabled={busy} onClick={() => change(topic, 'CANCEL')}>
             取消订阅
