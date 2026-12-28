@@ -524,11 +524,26 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   @doc "按原选版冻结的 Match 逐项复核，不能用当前选项补造理由。"
   def doc_evidence(snapshot_id, scope_ref, recipient_id) do
+    resource_evidence(:doc_release, :occurrence_ref, snapshot_id, scope_ref, recipient_id)
+  end
+
+  @doc "按原活动及绑定取回同一收件人的 Ticket 订阅理由。"
+  def ticket_evidence(occurrence_ref, scope_ref, recipient_id) do
+    resource_evidence(
+      :ticket_activity,
+      :resource_occurrence,
+      occurrence_ref,
+      scope_ref,
+      recipient_id
+    )
+  end
+
+  defp resource_evidence(option, identity, ref, scope_ref, recipient_id) do
     if Repo.in_transaction?() do
       matches =
         Repo.all(
           from(m in Match,
-            where: m.condition_option_type == :doc_release and m.occurrence_ref == ^snapshot_id,
+            where: m.condition_option_type == ^option and field(m, ^identity) == ^ref,
             where: m.scope_ref == ^scope_ref and m.recipient_id == ^recipient_id
           )
         )

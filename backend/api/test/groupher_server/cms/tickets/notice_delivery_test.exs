@@ -162,6 +162,24 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
       Repo.transaction(fn -> Subs.verify_ticket_reads_in_transaction(ctx.late.id, [anchor]) end)
     end
 
+    evidence = fn recipient ->
+      Repo.transaction(fn ->
+        Subs.ticket_subscription_evidence_in_transaction(
+          match.resource_occurrence,
+          scope,
+          recipient
+        )
+      end)
+    end
+
+    reason = {:subscription, match.match_ref}
+
+    assert {:ok, {:ok, %{^reason => %{authorized: true, revoked: false}}}} =
+             evidence.(ctx.late.id)
+
+    assert {:ok, {:ok, other}} = evidence.(ctx.actor.id)
+    assert other == %{}
+
     assert {:ok, {:ok, proofs}} = check.()
     assert %{access: :public, eligibility: :eligible} = proofs[match.match_ref]
 
@@ -177,6 +195,9 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
 
     assert {:ok, {:ok, proofs}} = check.()
     assert %{access: :public, eligibility: :terminated} = proofs[match.match_ref]
+
+    assert {:ok, {:ok, %{^reason => %{authorized: false, revoked: true}}}} =
+             evidence.(ctx.late.id)
   end
 
   test "关闭 Ticket 范围时原 Outbox 交付冻结名单到统一收件箱", ctx do

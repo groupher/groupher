@@ -68,6 +68,15 @@ defmodule GroupherServer.Subs do
     to: Subs.ResourceEvents,
     as: :doc_evidence
 
+  @doc "按原 Ticket 活动和绑定复核同一收件人的全部订阅理由。"
+  defdelegate ticket_subscription_evidence_in_transaction(
+                occurrence_ref,
+                scope_ref,
+                recipient_id
+              ),
+              to: Subs.ResourceEvents,
+              as: :ticket_evidence
+
   @doc "按本人原 Doc 发布读取订阅依据。"
   defdelegate verify_doc_reads_in_transaction(recipient, anchors),
     to: Subs.ResourceEvents,
