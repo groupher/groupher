@@ -74,7 +74,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
              ],
              operation_ref
            ),
-         {:ok, queue} <- reconcile(community, queue, plan, advanced?, actor, operation_ref) do
+         {:ok, queue} <- reconcile(community, queue, plan, advanced?, actor, operation_ref),
+         {:ok, _} <-
+           CMS.DocTree.Effects.recheck_comment_notices(community, plan.doc_ids, operation_ref) do
       {:ok,
        %{
          trash_action_id: action.hash_id,

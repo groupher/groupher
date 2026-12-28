@@ -39,11 +39,13 @@ defmodule GroupherServer.EventHub.Registry do
       unused: [
         post_comment_started: "原创建范围锚点",
         post_comment_opened: "首次可见凭据",
+        doc_comment_notice_deferred: "原 Doc 等待凭据",
         article_edit_mention_waiting: "等待原编辑范围首次合法公开"
       ],
       derived: [
         post_comment_review: :post_comment_review_page,
-        post_comment_review: :post_comment_notice_rechecked
+        post_comment_review: :post_comment_notice_rechecked,
+        post_comment_notice: :doc_comment_notice_deferred
       ]
     },
     interaction: %{
@@ -119,6 +121,7 @@ defmodule GroupherServer.EventHub.Registry do
         [
           post_comment_started: "原创建范围锚点",
           post_comment_opened: "首次可见凭据",
+          doc_comment_notice_deferred: "原 Doc 等待凭据",
           post_comment_noticed: "原事务已登记评论 Outbox",
           post_comment_notice_rechecked: "原事务已登记评论 Outbox",
           post_comment_review_page: "原事务已登记评论 Outbox"

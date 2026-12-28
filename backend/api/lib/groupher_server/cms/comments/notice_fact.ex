@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @identity [:comment_id, :recipient_id, :scope_ref, :occurrence_ref]
-  @optional [:relation_ref, :generation, :enabled, :preference_ref]
+  @optional [:relation_ref, :generation, :enabled, :preference_ref, :source_thread]
   @proof [
     :article_ref,
     :community_ref,
@@ -28,7 +28,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   event(:post_comment_started,
     required: @anchor,
     identity: [:comment_id],
-    compare: @anchor -- [:comment_id],
+    optional: [:source_thread],
+    compare: (@anchor -- [:comment_id]) ++ [:source_thread],
     validator: :valid_anchor?,
     require_suboperation: true,
     retention: :retain
@@ -37,7 +38,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   event(:post_comment_opened,
     required: @anchor ++ [:selection_ref, :body_hash],
     identity: [:comment_id],
-    compare: (@anchor -- [:comment_id]) ++ [:selection_ref, :body_hash],
+    optional: [:source_thread],
+    compare: (@anchor -- [:comment_id]) ++ [:selection_ref, :body_hash, :source_thread],
     validator: :valid_anchor?,
     require_suboperation: true,
     retention: :retain
@@ -65,11 +67,27 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   event(:post_comment_review_page,
     required: [:article_ref, :target_ref, :change_ref, :cursor],
     identity: [:article_ref, :target_ref, :change_ref, :cursor],
-    compare: [],
+    optional: [:community_id],
+    compare: [:community_id],
     validator: :valid_review_page?,
     require_suboperation: true,
     retention: :retain
   )
+
+  event(:doc_comment_notice_deferred,
+    required: [:origin_ref],
+    identity: [:origin_ref],
+    optional: [:expires_at],
+    compare: [:expires_at],
+    validator: :valid_doc_wait?,
+    require_suboperation: true,
+    retention: :retain
+  )
+
+  def valid_doc_wait?(data) do
+    is_binary(data.origin_ref) and Ecto.UUID.cast(data.origin_ref) == {:ok, data.origin_ref} and
+      (is_nil(data[:expires_at]) or (is_integer(data.expires_at) and data.expires_at > 0))
+  end
 
   defdelegate valid_review_page?(payload), to: CMS.Comments.NoticeReview, as: :valid?
 
@@ -87,7 +105,11 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
         EventHub.assemble_fixture!(
           [__MODULE__, CMS.Comments.NoticeDelivery, CMS.Comments.NoticeReview],
           [post_comment_notice: :runner, post_comment_review: :runner],
-          [post_comment_started: "原创建范围锚点", post_comment_opened: "首次可见凭据"],
+          [
+            post_comment_started: "原创建范围锚点",
+            post_comment_opened: "首次可见凭据",
+            doc_comment_notice_deferred: "原 Doc 等待凭据"
+          ],
           [],
           %{instance: "meh-07", build: "comment-v2"}
         )
@@ -100,7 +122,9 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   end
 
   @doc "Post 评论统一登记原事实。关闭 EventHub 时使用原 Outbox 传输。"
-  def enabled?(%Comment{thread: :post}), do: EventHub.comment_outbox_ready?()
+  def enabled?(%Comment{thread: thread}) when thread in [:post, :doc] do
+    EventHub.comment_outbox_ready?()
+  end
 
   def enabled?(_), do: false
 
@@ -116,6 +140,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
         [data.comment_id, data.scope_ref, data.actor_id, data.physical_binding_id],
         &(is_integer(&1) and &1 > 0)
       ) and
+      valid_thread?(data) and
       (not Map.has_key?(data, :selection_ref) or
          (is_integer(data.selection_ref) and data.selection_ref > 0 and is_binary(data.body_hash)))
   end
@@ -147,8 +172,15 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       (is_nil(data[:relation_ref]) or
          Ecto.UUID.cast(data.relation_ref) == {:ok, data.relation_ref}) and
       (data.role_recipient == data.recipient_id or not is_nil(data[:relation_ref])) and
+      valid_thread?(data) and (source_thread(data) == :post or not is_nil(data[:relation_ref])) and
       valid_occurrence?(data) and valid_channel?(data)
   end
+
+  @doc "只解释已核验事实的来源类型，早期事实缺省为 Post。"
+  def source_thread(%{source_thread: "doc"}), do: :doc
+  def source_thread(_), do: :post
+
+  defp valid_thread?(data), do: data[:source_thread] in [nil, "doc"]
 
   defp valid_occurrence?(data) do
     data.occurrence_ref == Integer.to_string(data.comment_id) or
@@ -202,7 +234,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   @doc "内容撤下或删除时只唤醒原创建事件已有的去向，不重建发生。"
   def recheck_in_transaction(comment, operation, changed) do
     if enabled?(comment) and changed != [] do
-      with {:ok, _} <- CMS.Comments.ResourceSubscription.recheck(comment, operation, changed) do
+      with {:ok, _} <- recheck_subscription(comment, operation, changed) do
         recheck(comment, operation, changed)
       end
     else
@@ -211,6 +243,18 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   end
 
   @recheck_page 50
+
+  defp recheck_subscription(%Comment{thread: :post} = comment, operation, changed) do
+    CMS.Comments.ResourceSubscription.recheck(comment, operation, changed)
+  end
+
+  defp recheck_subscription(_, _, _), do: {:ok, :outside}
+
+  defp recheck_subscription_review(%Comment{thread: :post} = comment, operation) do
+    Subs.recheck_post_review_in_transaction(comment.article_id, comment.id, operation)
+  end
+
+  defp recheck_subscription_review(_, _), do: {:ok, :outside}
 
   defp recheck(comment, operation, changed) do
     id = Integer.to_string(comment.id)
@@ -436,7 +480,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     if enabled?(comment) do
       with {:ok, _} <- NoticeReview.request(comment.article_id, comment.id, operation),
            {:ok, _} <-
-             Subs.recheck_post_review_in_transaction(comment.article_id, comment.id, operation),
+             recheck_subscription_review(comment, operation),
            {:ok, _} <- release_if_started(comment, operation) do
         release_replies(comment, operation)
       end
@@ -456,7 +500,63 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
   end
 
+  def finish_review(
+        %{target: %Article{thread: :doc} = article, scope_key: "community:" <> ref},
+        operation
+      ) do
+    case Integer.parse(ref) do
+      {id, ""} when id > 0 -> recheck_docs_in_transaction([article.id], id, operation)
+      _ -> {:error, :unverified_comment_source}
+    end
+  end
+
+  def finish_review(%{target: %Article{thread: :doc} = article}, operation) do
+    with {:ok, _} <- NoticeReview.request(article.id, article.id, operation) do
+      release_pending(article, operation)
+    end
+  end
+
   def finish_review(_, _), do: {:ok, :outside}
+
+  @doc "复核指定原讨论社区内的 Doc 评论，关闭的逻辑范围仍可核销。"
+  def recheck_docs_in_transaction([], _, _), do: {:ok, :outside}
+
+  def recheck_docs_in_transaction(article_refs, community_id, operation)
+      when is_list(article_refs) and is_integer(community_id) and community_id > 0 do
+    with true <- Repo.in_transaction?(),
+         {:ok, ^operation} <- Ecto.UUID.cast(operation) do
+      scope =
+        from(binding in BindingInstance,
+          where: binding.article_id in ^article_refs and binding.community_id == ^community_id,
+          select: fragment("?::text", binding.id)
+        )
+
+      waiting =
+        from(child in Comment,
+          as: :child,
+          where: child.article_id in ^article_refs and child.thread == :doc
+        )
+
+      with {:ok, _} <- request_doc_pages(article_refs, community_id, operation) do
+        release_pending_page(waiting, operation, 0, scope)
+      end
+    else
+      _ -> {:error, :unverified_comment_source}
+    end
+  end
+
+  def recheck_docs_in_transaction(_, _, _), do: {:error, :unverified_comment_source}
+
+  defp request_doc_pages(refs, community_id, operation) do
+    refs
+    |> Enum.uniq()
+    |> Enum.reduce_while({:ok, :checked}, fn article, result ->
+      case NoticeReview.request_doc(article, community_id, operation) do
+        {:ok, _} -> {:cont, result}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
 
   # 首次可见在审核事务内冻结，逐页只取仍未认领的原始范围。
   defp release_replies(parent, operation) do
@@ -476,7 +576,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     release_pending_page(candidates, operation, 0)
   end
 
-  defp release_pending_page(candidates, operation, after_id) do
+  defp release_pending_page(candidates, operation, after_id, scope \\ nil) do
     query =
       from([child: child] in candidates,
         join: anchor in EventHub.Model.Event,
@@ -507,6 +607,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
         select: {child, anchor}
       )
 
+    query = restrict_release_scope(query, scope)
     rows = Repo.all(query)
 
     with {:ok, _} <-
@@ -518,11 +619,19 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
            end) do
       if length(rows) == @recheck_page do
         {last, _} = List.last(rows)
-        release_pending_page(candidates, operation, last.id)
+        release_pending_page(candidates, operation, last.id, scope)
       else
         {:ok, :checked}
       end
     end
+  end
+
+  defp restrict_release_scope(query, nil), do: query
+
+  defp restrict_release_scope(query, scope) do
+    from([_, anchor] in query,
+      where: fragment("?->>'scope_ref'", anchor.payload) in subquery(scope)
+    )
   end
 
   defp release_if_started(comment, operation) do
@@ -581,6 +690,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           body_hash: comment.body.body_hash
         })
 
+      data = if comment.thread == :doc, do: Map.put(data, :source_thread, "doc"), else: data
+
       with {:ok, started} <- anchor(data, operation_ref, comment.inserted_at, type) do
         if started && visible?(comment, instance) do
           open(data, key, operation_ref, comment.inserted_at, type)
@@ -595,7 +706,12 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   end
 
   defp anchor(data, operation, occurred_at, :comment) do
-    marker(:post_comment_started, Map.take(data, @anchor), operation, occurred_at)
+    marker(
+      :post_comment_started,
+      Map.take(data, @anchor ++ [:source_thread]),
+      operation,
+      occurred_at
+    )
   end
 
   defp anchor(data, _, _, :edit) do
@@ -605,9 +721,11 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
       original ->
         expected =
-          Map.new(Map.take(data, @anchor), fn {key, value} -> {to_string(key), value} end)
+          Map.new(Map.take(data, @anchor ++ [:source_thread]), fn {key, value} ->
+            {to_string(key), value}
+          end)
 
-        stable = ~w(comment_id article_ref actor_id)
+        stable = ~w(comment_id article_ref actor_id source_thread)
 
         cond do
           original.payload == expected ->
@@ -626,7 +744,9 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
 
   defp visible?(comment, instance) do
     context =
-      CMS.Gate.Context.Scope.Comment.for_thread(:post, community_id: instance.community_id)
+      CMS.Gate.Context.Scope.Comment.for_thread(comment.thread,
+        community_id: instance.community_id
+      )
 
     query = CMS.Gate.scope(Comment, nil, :read, context)
     ids = Enum.uniq([comment.id, comment.reply_to_comment_id] -- [nil])
@@ -645,7 +765,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       Repo.get!(CMS.Model.Community, instance.community_id) |> Repo.preload(:dashboard)
 
     Enum.sort(visible) == Enum.sort(ids) and
-      CMS.Communities.Enable.allow_thread(community, :post) == {:ok, :post}
+      CMS.Communities.Enable.allow_thread(community, comment.thread) == {:ok, comment.thread}
   end
 
   @doc "原事务登记事实，再按原路由决定是否唤醒 Outbox。"
@@ -684,11 +804,11 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
         with {:ok, opened} <-
                marker(
                  :post_comment_opened,
-                 Map.take(data, @anchor ++ [:selection_ref, :body_hash]),
+                 Map.take(data, @anchor ++ [:selection_ref, :body_hash, :source_thread]),
                  operation,
                  time
                ),
-             {:ok, _} <- CMS.Comments.ResourceSubscription.register(opened, data) do
+             {:ok, _} <- register_subscription(opened, data) do
           attach(data, key, operation, :comment, Integer.to_string(data.comment_id), time)
         end
 
@@ -699,6 +819,12 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           attach(data, key, operation, :edit, Ecto.UUID.generate(), DateTime.utc_now(:second))
         end
     end
+  end
+
+  defp register_subscription(_, %{source_thread: "doc"}), do: {:ok, :outside}
+
+  defp register_subscription(opened, data) do
+    CMS.Comments.ResourceSubscription.register(opened, data)
   end
 
   # 审核解除只唤醒同一版本的原发生，不能把已认领实例再归给编辑。
@@ -735,7 +861,8 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   defp persist(data, receipts, operation_ref, occurred_at, type) do
     by_user = Map.new(receipts, &{&1.recipient_id, &1.instance_id})
 
-    direct = if type == :comment, do: [data.role_recipient], else: []
+    direct =
+      if type == :comment and source_thread(data) == :post, do: [data.role_recipient], else: []
 
     recipients =
       (direct ++ Map.keys(by_user))

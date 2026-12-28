@@ -140,6 +140,12 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              published,
              deleted,
              operation_ref
+           ),
+         {:ok, _} <-
+           CMS.DocTree.Effects.recheck_comment_notices(
+             community,
+             Enum.map(published, & &1.article_id) ++ deleted,
+             operation_ref
            ) do
       {:ok,
        %{

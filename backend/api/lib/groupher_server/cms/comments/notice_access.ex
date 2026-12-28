@@ -85,8 +85,18 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       event.meta.suboperation_ref == "#{data.scope_ref}:#{recipient}" and
       DateTime.compare(row.occurred_at, event.meta.occurred_at) == :eq and
       row.reasons != [] and Enum.all?(row.reasons, &valid_reason?(&1, data, type)) and
-      valid_presentation?(row, data)
+      valid_presentation?(row, data) and
+      (source_thread(data) == :post or doc_mention?(row))
   end
+
+  defp source_thread(%{source_thread: "doc"}), do: :doc
+  defp source_thread(_), do: :post
+
+  defp doc_mention?(%{shape: "single", stream: "mention", reasons: [{"mention", _, _}]}) do
+    true
+  end
+
+  defp doc_mention?(_), do: false
 
   defp valid_reason?({"mention", ref, generation}, data, _) do
     ref == data[:relation_ref] and generation == data[:generation]
@@ -221,18 +231,37 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
   defp gates(origins, scopes, communities, viewer) do
     origins
-    |> Enum.group_by(fn {_, event} -> scopes[event.payload.scope_ref].community_id end)
-    |> Enum.reduce_while({:ok, MapSet.new()}, fn {id, group}, {:ok, acc} ->
-      context = Scope.Comment.for_thread(:post, community_id: id)
-      ids = Enum.flat_map(group, fn {_, event} -> target_ids(event.payload) end)
+    |> Enum.group_by(fn {_, event} ->
+      {scopes[event.payload.scope_ref].community_id, source_thread(event.payload)}
+    end)
+    |> Enum.reduce_while({:ok, MapSet.new()}, fn {{id, thread}, group}, {:ok, acc} ->
+      context = Scope.Comment.for_thread(thread, community_id: id)
+
+      keys =
+        Enum.flat_map(group, fn {_, event} ->
+          physical = scopes[event.payload.scope_ref].physical_binding_id
+          Enum.map(target_ids(event.payload), &%{comment: &1, binding: physical})
+        end)
+        |> Enum.uniq()
+
+      types = %{comment: :integer, binding: :integer}
 
       with %Ecto.Query{} = query <- CMS.Gate.scope(Comment, viewer, :read, context),
            %Ecto.Query{} = public <- CMS.Gate.scope(Comment, nil, :read, context) do
+        query =
+          if thread == :doc do
+            where(query, [gate_comment_lifecycle: life], life.state == :visible)
+          else
+            query
+          end
+
         rows =
-          if CMS.Communities.Enable.allow_thread(communities[id], :post) == {:ok, :post} do
+          if CMS.Communities.Enable.allow_thread(communities[id], thread) == {:ok, thread} do
             Repo.all(
-              from(c in query,
-                where: c.id in ^ids and c.id in subquery(from(p in public, select: p.id)),
+              from([c, gate_comment_binding: binding] in query,
+                join: key in values(keys, types),
+                on: key.comment == c.id and key.binding == binding.id,
+                where: c.id in subquery(from(p in public, select: p.id)),
                 select: c.id
               )
             )
@@ -247,6 +276,7 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
     end)
   end
 
+  defp target_ids(%{source_thread: "doc"} = data), do: [data.comment_id]
   defp target_ids(%{role: "reply"} = data), do: [data.comment_id, data.target_ref]
   defp target_ids(data), do: [data.comment_id]
 
@@ -299,7 +329,8 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
     anchor = marker.payload
     fields = [:comment_id, :scope_ref, :article_ref, :actor_id, :physical_binding_id]
 
-    Map.take(data, fields) == Map.take(anchor, fields) and
+    source_thread(data) == source_thread(anchor) and
+      Map.take(data, fields) == Map.take(anchor, fields) and
       if data.occurrence_ref == Integer.to_string(data.comment_id) do
         marker.meta.operation_ref == event.meta.operation_ref and
           marker.meta.occurred_at == event.meta.occurred_at and
@@ -311,10 +342,10 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
   end
 
   defp target_valid?(data, {comment, body, author, parent}) do
-    comment.thread == :post and comment.article_id == data.article_ref and
+    comment.thread == source_thread(data) and comment.article_id == data.article_ref and
       comment.author_id == data.actor_id and body.version >= data.selection_ref and
       (body.version > data.selection_ref or body.body_hash == data.body_hash) and
-      role_valid?(data, comment, author, parent)
+      (source_thread(data) == :doc or role_valid?(data, comment, author, parent))
   end
 
   defp target_valid?(_, _), do: false

@@ -16,10 +16,8 @@ defmodule GroupherServer.CMS.InboxTarget do
   @doc "只接收已经过站内来源授权的事实。"
   def read(%User{} = viewer, %{source: source} = row) when source in ["comment", "edit"] do
     require_transaction(fn ->
-      with {:ok, data} <- comment_origin(viewer.id, row),
-           {:ok, community} <-
-             community(viewer, data.scope_ref, data.article_ref, data.physical_binding_id) do
-        comment_target(viewer, community, data.article_ref, data.comment_id)
+      with {:ok, data} <- comment_origin(viewer.id, row) do
+        comment_notice_target(viewer, row.notice_id, data)
       end
     end)
   end
@@ -59,6 +57,17 @@ defmodule GroupherServer.CMS.InboxTarget do
 
   defp require_transaction(read) do
     if Repo.in_transaction?(), do: read.(), else: {:error, :unavailable}
+  end
+
+  defp comment_notice_target(viewer, notice_id, %{source_thread: "doc"} = data) do
+    CMS.Comments.DocNoticeAccess.detail(viewer, Map.put(data, :notice_id, notice_id))
+  end
+
+  defp comment_notice_target(viewer, _, data) do
+    with {:ok, community} <-
+           community(viewer, data.scope_ref, data.article_ref, data.physical_binding_id) do
+      comment_target(viewer, community, data.article_ref, data.comment_id)
+    end
   end
 
   defp comment_origin(recipient, row) do

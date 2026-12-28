@@ -133,7 +133,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
            ),
          {:ok, queue} <-
            reconcile(community, queue, public, current, target_queue, actor, operation_ref),
-         {:ok, :pass} <- remove_trash(action, entries, docs) do
+         {:ok, :pass} <- remove_trash(action, entries, docs),
+         {:ok, _} <-
+           CMS.DocTree.Effects.recheck_comment_notices(community, restored_ids, operation_ref) do
       {:ok,
        %{
          tree_revision: queue.tree_lock_version,

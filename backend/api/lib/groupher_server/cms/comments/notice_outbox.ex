@@ -66,6 +66,7 @@ defmodule GroupherServer.CMS.Comments.NoticeOutbox do
     end)
     |> case do
       {:error, {:retry, :temporarily_hidden}} -> {:defer, 3600}
+      {:ok, :doc_mention_waiting} -> {:defer, 3600}
       result -> result
     end
   end

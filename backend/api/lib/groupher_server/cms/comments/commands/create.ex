@@ -370,7 +370,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
   defp complete_create_new(thread, article, comment, community, context, lifecycle) do
     %{command_id: command_id, operation_ref: operation_ref} = context
-    capture_mode = if thread == :post, do: :deferred, else: :direct
+    capture_mode = CMS.Comments.NoticeFact.capture_mode(comment, :direct)
 
     with {:ok, _active_article} <- update_active_timestamp(thread, article, comment),
          {:ok, _} <-
