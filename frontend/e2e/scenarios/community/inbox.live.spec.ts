@@ -9,6 +9,7 @@ import {
 } from '../../../../packages/contracts/src/auth'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
+import { seed } from '../../fixtures/seed'
 import { expect, test } from '../../fixtures/users'
 
 const scopes = {
@@ -32,14 +33,18 @@ async function graphql<T>(page: Page, query: string, variables: object = {}) {
     { query, variables, csrf: GROUPHER_AUTH_CSRF_HEADER, value: GROUPHER_AUTH_CSRF_VALUE },
   )) as {
     status: number
-    body: { data?: T; errors?: unknown[] }
+    body: { data?: T; errors?: Array<{ path?: string[]; extensions?: { code?: number } }> }
   }
 }
 
 async function data<T>(page: Page, query: string, variables: object = {}) {
   const response = await graphql<T>(page, query, variables)
   expect(response.status).toBe(200)
-  expect(response.body.errors?.length ?? 0).toBe(0)
+  const errors = (response.body.errors ?? []).map(({ path, extensions }) => ({
+    path,
+    code: extensions?.code,
+  }))
+  expect(errors, query.match(/(?:query|mutation) (\w+)/)?.[1]).toEqual([])
   expect(response.body.data).toBeTruthy()
   return response.body.data!
 }
@@ -157,9 +162,9 @@ async function publishDockerEdit(
 
 async function session(page: Page) {
   return (
-    await data<{ sessionState: { isValid: boolean; user: { id: string; login: string } | null } }>(
+    await data<{ sessionState: { isValid: boolean; user: { login: string } | null } }>(
       page,
-      'query InboxSession { sessionState { isValid user { id login } } }',
+      'query InboxSession { sessionState { isValid user { login } } }',
     )
   ).sessionState
 }
@@ -443,6 +448,16 @@ test(
     await visitSignedIn(recipient, home)
     const reader = (await session(recipient)).user
     expect(reader).toBeTruthy()
+    const memberIdentity = await seed<{ id?: string; login: string }>(
+      users.community,
+      'user',
+      'create',
+      '--alias',
+      'member',
+    )
+    expect(memberIdentity.login).toBe(reader!.login)
+    expect(memberIdentity.id, 'Private membership requires a run-owned member ID').toBeDefined()
+    expect(String(memberIdentity.id)).toMatch(/^[1-9]\d*$/)
     const community = users.community
     const mutation = `mutation InboxMembership($community: String!, $command: ID!,
       $action: PrivateMembershipAction!, $user: ID!, $member: ID!, $boundary: Int!) {
@@ -460,7 +475,7 @@ test(
         boundary,
         member,
         command: randomUUID(),
-        user: action === 'PRIVATE' ? '0' : reader!.id,
+        user: action === 'PRIVATE' ? '0' : String(memberIdentity.id),
       }
       const result = await data<{
         updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
