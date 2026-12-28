@@ -37,6 +37,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
     require_suboperation: true
   )
 
+  event(:subs_doc_release_scan,
+    required: @scope ++ [:cursor, :release_id, :actor_id, :snapshot_ref],
+    identity: [:release_id, :scope_ref, :cursor],
+    compare: (@scope -- [:scope_ref]) ++ [:actor_id, :snapshot_ref],
+    validator: :valid_doc?,
+    require_suboperation: true
+  )
+
   event(:subs_ticket_scan,
     required: @scope ++ [:cursor, :actor_id, :action, :activity_ref, :sequence],
     identity: [:origin_ref, :cursor],
@@ -57,6 +65,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
     :subs_post_resource_scan,
     :subs_post_solution_scan,
     :subs_ticket_scan,
+    :subs_doc_release_scan,
     :subs_post_resource_matched
   ])
 
@@ -80,6 +89,32 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   else
     defp closed_registry!, do: raise(ArgumentError, "Post subscription delivery is disabled")
+  end
+
+  @doc "每个已封存的 Doc 发布成员只登记一次原发生。"
+  def register_doc(release, member, instance, domain, operation) do
+    payload =
+      scope(member.snapshot_id, instance, domain)
+      |> Map.merge(%{
+        release_id: release.id,
+        actor_id: release.published_by_id,
+        snapshot_ref: member.snapshot_id
+      })
+
+    meta = %EventHub.Meta{
+      operation_ref: operation,
+      occurred_at: release.published_at,
+      suboperation_ref: "#{instance.id}:first"
+    }
+
+    EventHub.persist(registry!(), :subs_doc_release_scan, 1, payload, meta)
+  end
+
+  @doc false
+  def valid_doc?(payload) do
+    valid_scan?(payload) and payload.snapshot_ref == payload.origin_ref and
+      is_integer(payload.release_id) and payload.release_id > 0 and
+      is_integer(payload.actor_id) and payload.actor_id > 0
   end
 
   @doc "同一 Ticket 活动在真实业务事务中冻结一次规则边界。"
@@ -204,6 +239,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
     else
       {:error, {:failed, :subs_disabled}}
     end
+  end
+
+  defp apply_event(%{type: :subs_doc_release_scan, payload: %{cursor: "first"}} = event) do
+    CMS.verify_doc_subscription_in_transaction(event)
   end
 
   defp apply_event(%{type: :subs_ticket_scan} = event) do

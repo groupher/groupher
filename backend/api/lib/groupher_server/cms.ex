@@ -674,6 +674,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :read_post
 
+  @doc "复核封存发布的原文章、选版及连续绑定。"
+  defdelegate verify_doc_subscription_in_transaction(source),
+    to: __MODULE__.DocTree.Publish.SubscriptionSource,
+    as: :verify
+
   @doc "读取原 Ticket 活动与当前可见性。"
   defdelegate read_ticket_subscription_proof(source, match),
     to: __MODULE__.Tickets.NoticeAuthority,
