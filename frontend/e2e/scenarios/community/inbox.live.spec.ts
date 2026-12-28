@@ -44,6 +44,67 @@ async function data<T>(page: Page, query: string, variables: object = {}) {
   return response.body.data!
 }
 
+async function publishDockerEdit(
+  owner: Page,
+  community: string,
+  snapshot: { articleId: string; snapshotId: string },
+  login: string,
+) {
+  const { articleId, snapshotId } = snapshot
+  const { forkSnapshot } = await data<{
+    forkSnapshot: { workingCopy: { id: string; articleId: string; revision: number } }
+  }>(
+    owner,
+    `mutation InboxFork($snapshot: ID!, $community: String!, $scope: ID!, $command: ID!) {
+      forkSnapshot(snapshotId: $snapshot, community: $community, scopeType: "workspace",
+        scopeId: $scope, commandId: $command) { workingCopy { id articleId revision } }
+    }`,
+    { snapshot: snapshotId, community, scope: randomUUID(), command: randomUUID() },
+  )
+  const work = forkSnapshot.workingCopy
+  expect(work.articleId).toBe(articleId)
+  const saved = await publish(owner, {
+    action: 'article.working_copy.save',
+    commandId: randomUUID(),
+    target: { articleId, community, workingCopyId: work.id },
+    revision: work.revision,
+    payload: {
+      content: {
+        format: 'plate',
+        value: [
+          {
+            type: 'p',
+            children: [
+              { text: 'Docker ' },
+              { type: 'mention', key: `user:${login}`, children: [{ text: login }] },
+            ],
+          },
+        ],
+      },
+    },
+  })
+  const mutation = `mutation InboxPublishEdit($article: ID!, $community: String!,
+    $source: ArticleWorkingCopySourceInput!, $previous: ID!, $command: ID!) {
+    publishArticle(articleId: $article, community: $community, source: $source,
+      expectedPublicSnapshotId: $previous, commandId: $command) { snapshotId plainText }
+  }`
+  const variables = {
+    article: articleId,
+    community,
+    source: { workingCopyId: work.id, revision: saved.revision },
+    previous: snapshotId,
+    command: randomUUID(),
+  }
+  const edited = await data<{ publishArticle: { snapshotId: string; plainText: string } }>(
+    owner,
+    mutation,
+    variables,
+  )
+  expect(edited.publishArticle.snapshotId).not.toBe(snapshotId)
+  expect(edited.publishArticle.plainText).toContain('Docker')
+  expect(await data(owner, mutation, variables)).toEqual(edited)
+}
+
 async function session(page: Page) {
   return (
     await data<{ sessionState: { isValid: boolean; user: { login: string } | null } }>(
@@ -146,7 +207,7 @@ test(
     expect(publisher.isValid).toBe(true)
     const publisherLogin = publisher.user?.login
     expect(publisherLogin).toBeTruthy()
-    const { title } = await publishPost(owner, users.community)
+    const { title, snapshot } = await publishPost(owner, users.community)
     await owner.reload()
     const href = await owner.getByRole('link', { name: title, exact: true }).getAttribute('href')
     expect(href).toMatch(/\/post\/\d+$/)
@@ -216,6 +277,16 @@ test(
       ).toMatchObject({ id: row.id, read: true })
       await expectUnread(recipient, 0, stream === 'mentions' ? 1 : 0)
     }
+
+    await test.step('Publish a Docker edit with a new mention and replay the same command', async () => {
+      await publishDockerEdit(owner, users.community, snapshot, login!)
+      const mentions = await settledEntries(recipient, 'mentions', 2)
+      const unread = mentions.filter((row) => !row.read)
+      expect(unread).toHaveLength(1)
+      expect(unread[0].readRef).toBeTruthy()
+      references.push({ id: unread[0].id, reference: unread[0].readRef! })
+      await expectUnread(recipient, 1, 0)
+    })
 
     await recipient.goto(home)
     await openAccountMenu(recipient)
