@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
   use GroupherServer.TestMate, async: false
 
   alias GroupherServer.{CMS, EventHub, Messaging, Repo, Subs}
-  alias Messaging.{EmailWorker, DeliveryProvider, DeliveryStore}
+  alias Messaging.{EmailWorker, DeliveryProvider, DeliveryStore, EmailScheduler}
   alias CMS.Comments.NoticeFact
   alias CMS.Model.{Article, ArticlePublic, ArticleWorkingCopy, CommandReceipt, PostPublication}
   alias EventHub.Model.{Event, WorkItem}
@@ -87,6 +87,10 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
     assert {:ok, %{state: :unknown, identity: identity, items: [^delivery]}} =
              EmailWorker.run_once(f.reader.id, :disconnect)
 
+    assert_receive {:email_delivery, "joint-email@example.invalid", message}
+    assert message.reauthorize_path == "/inbox"
+    refute String.contains?(message.body, f.reader.login)
+
     assert {:ok, :idle} = EmailWorker.run_once(f.reader.id, :accept)
 
     assert {:ok, [{_, {:ok, %{identity: ^identity, state: :confirmed}}}]} =
@@ -111,7 +115,50 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
     assert {:ok, _} = EventHub.handoff(NoticeFact.registry!(), event.id, %{})
     assert {:ok, _} = EventHub.handoff(Subs.ResourceEvents.registry!(), match.id, %{})
     assert {:ok, :idle} = EmailWorker.run_once(f.reader.id, :accept)
+    refute_received {:email_delivery, _, _}
     assert {:ok, %{entries: [_]}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+  end
+
+  @tag :tmp_dir
+  test "调度恢复原供应商受理，缺凭据时拒绝领取，关闭时停止", f do
+    config = Application.fetch_env!(:groupher_server, :email_delivery)
+    scheduler = %{enabled: true, interval_ms: 1000, batch_size: 10}
+    assert {:error, :scheduler_disabled} = EmailScheduler.start_link([])
+    Application.put_env(:groupher_server, :email_delivery, Map.put(config, :scheduler, scheduler))
+    assert {:error, :scheduler_disabled} = EmailScheduler.start_link([])
+    path = Path.join(f.tmp_dir, "isolated-mail.dets")
+    {:ok, ledger} = DeliveryProvider.start_link(:new, path)
+    config = Map.merge(config, %{scheduler: scheduler, ledger: ledger})
+    Application.put_env(:groupher_server, :email_delivery, Map.delete(config, :credential))
+    assert {:error, :scheduler_disabled} = EmailScheduler.start_link([])
+    {_, scan} = create(f, mention(f.reader))
+    consume(direct(f, scan.operation_ref), NoticeFact.registry!(), :post_comment_notice)
+    assert {:error, :provider_unavailable} = EmailWorker.dispatch_page(0, 10)
+    refute_received {:email_delivery, _, _}
+    Application.put_env(:groupher_server, :email_delivery, config)
+
+    assert {:ok, %{state: :unknown, identity: identity}} =
+             EmailWorker.run_once(f.reader.id, :disconnect)
+
+    assert_receive {:email_delivery, "joint-email@example.invalid", _}
+    assert {:ok, :closed} = DeliveryProvider.close(ledger)
+    {:ok, restored} = DeliveryProvider.start_link(:restore, path)
+    config = %{config | ledger: restored}
+    Application.put_env(:groupher_server, :email_delivery, config)
+    {_, fresh} = create(f, mention(f.reader))
+    consume(direct(f, fresh.operation_ref), NoticeFact.registry!(), :post_comment_notice)
+    {:ok, pid} = EmailScheduler.start_link([])
+    Ecto.Adapters.SQL.Sandbox.allow(Repo, self(), pid)
+    assert_receive {:email_delivery, "joint-email@example.invalid", _}, 5000
+    assert %{dispatch: cursor} = :sys.get_state(pid)
+    assert cursor > 0
+    assert {:ok, %{state: :confirmed}} = DeliveryStore.proof(identity)
+    assert {:ok, []} = EmailWorker.reconcile_page(0, 10)
+    refute_received {:email_delivery, _, _}
+    ref = Process.monitor(pid)
+    Application.put_env(:groupher_server, :email_delivery, %{config | enabled: false})
+    assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 5000
+    assert {:ok, :closed} = DeliveryProvider.close(restored)
   end
 
   test "独立 Match 原授权允许邮件，关闭后再开启拒绝旧发生", f do

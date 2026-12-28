@@ -154,12 +154,33 @@ defmodule GroupherServer.Subs.TopicMatches do
   def recheck_page(registry, event_id, cursor) do
     with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
          true <- is_nil(cursor) or Ecto.UUID.cast(cursor) == {:ok, cursor},
-         {:ok, event} <-
-           EventHub.source_event(registry, event_id, :subs_post_topic_choice_changed, 1),
-         true <- event.meta.suboperation_ref == to_string(event.payload.condition_id) do
+         {:ok, event} <- recheck_source_event(registry, event_id) do
       load_recheck_page(event.payload, cursor)
     else
       _ -> {:error, :topic_recheck_unverified}
+    end
+  end
+
+  defp recheck_source_event(registry, id) do
+    case Repo.get(EventHub.Model.Event, id) do
+      %{type: "subs_match_recheck_scope"} ->
+        with {:ok, event} <- EventHub.source_event(registry, id, :subs_match_recheck_scope, 1),
+             true <- event.payload.scope_type in ["member", "module", "binding"],
+             true <- event.meta.suboperation_ref == event.payload.scope_type,
+             true <- event.meta.operation_ref == event.payload.change_ref do
+          {:ok, event}
+        else
+          _ -> {:error, :topic_recheck_unverified}
+        end
+
+      _ ->
+        with {:ok, event} <-
+               EventHub.source_event(registry, id, :subs_post_topic_choice_changed, 1),
+             true <- event.meta.suboperation_ref == to_string(event.payload.condition_id) do
+          {:ok, event}
+        else
+          _ -> {:error, :topic_recheck_unverified}
+        end
     end
   end
 
@@ -211,6 +232,27 @@ defmodule GroupherServer.Subs.TopicMatches do
     )
   end
 
+  defp scoped_matches(%{scope_type: "member", scope_ref: id}) do
+    from(m in Match, where: m.authorization_type == :public_post_topic and m.member_id == ^id)
+  end
+
+  defp scoped_matches(%{scope_type: "module", scope_ref: ref, generation: generation}) do
+    from(m in Match,
+      where:
+        m.authorization_type == :public_post_topic and
+          m.community_ref == ^ref and m.post_generation == ^generation
+    )
+  end
+
+  defp scoped_matches(%{scope_type: "binding", scope_ref: operation}) do
+    from(m in Match,
+      join: instance in CMS.Model.BindingInstance,
+      on: instance.id == m.scope_ref,
+      where:
+        m.authorization_type == :public_post_topic and instance.close_operation_ref == ^operation
+    )
+  end
+
   defp scoped_matches(scope) do
     from(m in Match,
       where: m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
@@ -232,11 +274,6 @@ defmodule GroupherServer.Subs.TopicMatches do
             e.type == "subs_post_topic_matched" and e.payload_version == 1 and
               e.causation_id == m.source_event_id and
               e.suboperation_ref == type(m.match_ref, :string),
-          where:
-            m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
-          where:
-            m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
-          where: m.community_ref == ^scope.community_ref and m.rule_boundary < ^scope.boundary,
           where: m.match_ref > ^first_ref,
           order_by: m.match_ref,
           limit: ^(limit + 1),
@@ -290,10 +327,13 @@ defmodule GroupherServer.Subs.TopicMatches do
            Subs.TopicHistory.load(registry, saved.topic_evidence["publication_ref"], :delivery),
          %{fact: fact, domain: domain} = origin <- Enum.at(history, saved.topic_revision - 1),
          true <- original?(saved, fact) and origin.root.id == saved.source_event_id,
-         {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id),
-         row = Enum.find(rows, &(&1.condition_id == saved.condition_id)),
          {:ok, status} <-
-           recheck_membership(saved, fact, fn -> recheck_history(saved, row, history) end) do
+           recheck_membership(saved, fact, fn ->
+             with {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id) do
+               row = Enum.find(rows, &(&1.condition_id == saved.condition_id))
+               recheck_history(saved, row, history)
+             end
+           end) do
       {:ok,
        %{
          fact: fact,
@@ -353,7 +393,7 @@ defmodule GroupherServer.Subs.TopicMatches do
 
       row.subscription_id != saved.subscription_id or row.active_period != saved.active_period or
         row.channel_generation != saved.channel_generation or
-        row.channel_start != saved.channel_start ->
+          row.channel_start != saved.channel_start ->
         {:ok, :terminated}
 
       row.paused ->
@@ -563,7 +603,13 @@ defmodule GroupherServer.Subs.TopicMatches do
     resource =
       Map.merge(
         resource,
-        Map.take(fact, [:article_revision, :binding_revision, :resource_revision])
+        Map.take(fact, [
+          :article_revision,
+          :binding_revision,
+          :resource_revision,
+          :community_id,
+          :private_boundary
+        ])
       )
 
     ctx = %Search.Ctx{
@@ -577,7 +623,12 @@ defmodule GroupherServer.Subs.TopicMatches do
 
     candidates =
       Enum.map(rows, fn row ->
-        %{key: to_string(row.condition_id), actor: row.recipient_id, query: row.topic_query}
+        %{
+          key: to_string(row.condition_id),
+          actor: row.recipient_id,
+          query: row.topic_query,
+          member_id: Map.get(row, :member_id)
+        }
       end)
 
     Search.match_many(resource, candidates, ctx)
@@ -617,6 +668,14 @@ defmodule GroupherServer.Subs.TopicMatches do
         case results[key] do
           {:ok, {outcome, proof}} ->
             {version, outcome, coverage(row, proof, Map.merge(version.fact, version.versions))}
+
+          {:ok, :inaccessible} ->
+            # 新成员不读取加入前的原文。已核验的成员断点截断连续后缀。
+            if Subs.TopicMembership.status(row, version.fact) == :revoked do
+              {version, :not_matched, :verified}
+            else
+              {version, :not_ready, :unverified}
+            end
 
           _ ->
             {version, :not_ready, :unverified}
@@ -684,6 +743,8 @@ defmodule GroupherServer.Subs.TopicMatches do
            TopicRules.validate(row.topic_query, fact.community_ref, row.recipient_id),
          true <- :crypto.hash(:sha256, canonical) == row.topic_digest,
          true <- proof.resource_key == {:article, :post, fact.target_ref, fact.scope_ref},
+         true <-
+           proof.recipient_id == row.recipient_id and proof.community_ref == fact.community_ref,
          true <- proof.snapshot_id == fact.selection_ref and proof.anchor == fact.occurred_at,
          true <- row.topic_semantics == proof.matching_semantics_version,
          [%{"filter" => filter}] <- row.topic_query["sources"],
@@ -695,15 +756,26 @@ defmodule GroupherServer.Subs.TopicMatches do
     end
   end
 
-  defp version_covered?(%{topic_query: %{"text" => text}}, proof, fact) when text != "" do
-    keys = [:article_revision, :binding_revision, :resource_revision]
+  defp version_covered?(row, proof, %{private_boundary: boundary} = fact)
+       when is_integer(boundary) do
+    proof[:source] == :private_snapshot and proof[:member_id] == row.member_id and
+      proof[:private_boundary] == boundary and revisions_covered?(proof, fact) and
+      proof.index_watermark == fact.article_revision
+  end
 
-    Map.has_key?(fact, :article_revision) and Map.take(proof, keys) == Map.take(fact, keys) and
-      is_binary(proof[:body_hash]) and is_integer(proof[:index_watermark]) and
+  defp version_covered?(%{topic_query: %{"text" => text}}, proof, fact) when text != "" do
+    proof[:source] != :private_snapshot and revisions_covered?(proof, fact) and
       proof.index_watermark >= fact.article_revision
   end
 
-  defp version_covered?(_, _, _), do: true
+  defp version_covered?(_, proof, _), do: proof[:source] != :private_snapshot
+
+  defp revisions_covered?(proof, fact) do
+    keys = [:article_revision, :binding_revision, :resource_revision]
+
+    Map.has_key?(fact, :article_revision) and Map.take(proof, keys) == Map.take(fact, keys) and
+      is_binary(proof[:body_hash]) and is_integer(proof[:index_watermark])
+  end
 
   # 首发快照只证明固定字段。标签、状态和其他可变输入缺权威连续历史时不得认领。
   defp frozen_fields?(%{"and" => children}), do: Enum.all?(children, &frozen_fields?/1)
@@ -759,6 +831,13 @@ defmodule GroupherServer.Subs.TopicMatches do
                 Map.new(version.versions, fn {key, value} -> {to_string(key), value} end),
               "body_hash" => proof[:body_hash]
             })
+
+          evidence =
+            if proof[:source] == :private_snapshot do
+              Map.put(evidence, "source", "private_snapshot")
+            else
+              evidence
+            end
 
           %{attrs | topic_revision: version.revision, topic_evidence: evidence}
       end

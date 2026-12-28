@@ -28,9 +28,7 @@ defmodule GroupherServer.Search.TopicIndex do
           article_revision: article,
           binding_revision: binding,
           resource_revision: revision,
-          body_hash:
-            :crypto.hash(:sha256, :erlang.term_to_binary({title, body}))
-            |> Base.encode16(case: :lower),
+          body_hash: body_hash(title, body),
           index_watermark: watermark
         }}}
     else
@@ -41,6 +39,18 @@ defmodule GroupherServer.Search.TopicIndex do
   end
 
   def match(_, _, _), do: :not_ready
+
+  @doc false
+  def body_hash(title, body) do
+    :crypto.hash(:sha256, :erlang.term_to_binary({title, body})) |> Base.encode16(case: :lower)
+  end
+
+  @doc "私有话题只在本次授权的原快照上执行词法判断，不读取或写入公共索引。"
+  def private_match(resource, %{title: title, body: body}, text) do
+    hits(resource, title, body, text)
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :source_unavailable}
+  end
 
   defp source(resource, current_snapshot) do
     from(d in Document,
@@ -92,10 +102,8 @@ defmodule GroupherServer.Search.TopicIndex do
              )
            ) do
       base =
-        from(d in Document,
-          where:
-            d.type == :article and d.thread == :post and d.resource_ref == ^resource.article_id,
-          where: d.scope_ref == ^resource.scope_ref,
+        from(s in ArticleSnapshot,
+          where: s.id == ^resource.snapshot_id and s.article_id == ^resource.article_id,
           select: %{title: type(^row.title, :string), body: type(^row.plain_text, :string)}
         )
 

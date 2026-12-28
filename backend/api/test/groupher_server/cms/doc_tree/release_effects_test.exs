@@ -126,7 +126,12 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     }
 
     assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), params)
-    second = publish_title(f, "New public version")
+    body = mock_body_bag(Jason.encode!([
+      %{type: "p", id: "m1", children: [
+        %{type: "mention", key: "user:#{reader.login}", children: [%{text: reader.login}]}
+      ]}
+    ]))
+    second = publish_title(f, "New public version", %{body_bag: body})
     refute first.release_id == second.release_id
 
     for release <- [first, second] do
@@ -185,6 +190,15 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
                  end)
 
         assert %{inbox: {1, 1}} = evidence[{:subscription, match.match_ref}]
+        assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(match) end)
+        assert {:ok, %{entries: [_]}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
+        assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
+        choice = Subs.post_choice(article, reader, :doc_release)
+        assert {:ok, %{current: selected}} = choice
+        cancel = %{params | action: :cancel, subscription_id: selected.subscription_id, revision: selected.revision}
+        assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), cancel)
+        assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(match) end)
+        assert {:ok, %{entries: [_]}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
       end
 
       invalid = %{event | payload: %{event.payload | snapshot_ref: Ecto.UUID.generate()}}

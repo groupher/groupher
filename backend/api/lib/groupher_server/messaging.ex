@@ -37,6 +37,11 @@ defmodule GroupherServer.Messaging do
     to: Messaging.EditInbox,
     as: :reconcile_in_transaction
 
+  @doc "终止已核验的整条文章选版发生。"
+  def withdraw_article_edit_mention_in_transaction(fact) do
+    NotificationStore.withdraw(%{fact | proof: :withdrawn})
+  end
+
   @doc """
   按 CMS 已核实的原评论、回复或编辑发生更新展示。
 

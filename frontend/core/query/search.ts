@@ -4,6 +4,7 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import { searchOwnedArticles } from '~/schemas/pages/search'
 import type { TArticleThread } from '~/spec'
 
+/** 按账号、社区、线程和搜索词隔离结果，使用服务端游标续查文章。 */
 export const articleSearch = (
   communityRef: string,
   thread: TArticleThread,

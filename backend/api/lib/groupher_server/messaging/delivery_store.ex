@@ -210,33 +210,46 @@ defmodule GroupherServer.Messaging.DeliveryStore do
              limit in 1..100 do
     rows =
       Repo.all(
-        from(d in "notice_deliveries",
-          prefix: "messaging",
-          join: n in "notice_facts",
-          prefix: "messaging",
-          on: n.id == d.notice_id,
-          join: e in "email_deliveries",
-          prefix: "messaging",
-          on: e.delivery_id == d.id,
-          where:
-            n.recipient_id == ^recipient and is_nil(n.withdrawn_at) and d.id > ^after_id and
-              d.state == "cancelled",
-          where: e.eligibility == "deferred" and is_nil(e.attempt_id),
-          order_by: d.id,
-          limit: ^limit,
-          select: %{
-            id: d.id,
-            notice_id: d.notice_id,
-            scope: d.delivery_scope,
-            revision: d.generation
-          }
-        )
+        from([_, n, _] in deferred_query(after_id, limit), where: n.recipient_id == ^recipient)
       )
 
     {:ok, rows}
   end
 
   def scan_deferred(_, _, _), do: {:error, :invalid_scan}
+
+  @doc "仅补扫无冻结尝试的原通知，不将未知包重新入队。"
+  def scan_deferred_page(after_id, limit)
+      when is_integer(after_id) and after_id >= 0 and limit in 1..100 do
+    rows =
+      Repo.all(
+        from([d, n, _] in deferred_query(after_id, limit),
+          where: d.delivery_scope == "notice",
+          select_merge: %{recipient: n.recipient_id}
+        )
+      )
+
+    {:ok, rows}
+  end
+
+  def scan_deferred_page(_, _), do: {:error, :invalid_scan}
+
+  defp deferred_query(after_id, limit) do
+    from(d in "notice_deliveries",
+      prefix: "messaging",
+      join: n in "notice_facts",
+      prefix: "messaging",
+      on: n.id == d.notice_id,
+      join: e in "email_deliveries",
+      prefix: "messaging",
+      on: e.delivery_id == d.id,
+      where: is_nil(n.withdrawn_at) and d.id > ^after_id and d.state == "cancelled",
+      where: e.eligibility == "deferred" and is_nil(e.attempt_id),
+      order_by: d.id,
+      limit: ^limit,
+      select: %{id: d.id, notice_id: d.notice_id, scope: d.delivery_scope, revision: d.generation}
+    )
+  end
 
   @doc "同一批按投递 ID 顺序加锁。未冻结领取在 30 秒后过期，重排立即作废旧领取。"
   def claim(ids, owner, now, enabled)
