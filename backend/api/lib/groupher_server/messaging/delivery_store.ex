@@ -456,6 +456,8 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       updated = result(DeliveryAttempt.observe(attempt, event))
 
       if updated != attempt do
+        if updated.state == :confirmed, do: store_receipt(id, event)
+
         {outcome, delay} =
           case updated.outcome do
             {:rate_limited, seconds} -> {"rate_limited", seconds}
@@ -477,6 +479,16 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
       updated
     end)
+  end
+
+  defp store_receipt(id, {{:email, account, _, _}, {:accepted, reference}}) do
+    digest = :crypto.hash(:sha256, :erlang.term_to_binary({account, reference}, [:deterministic]))
+    row = %{attempt_id: id, receipt_digest: digest, inserted_at: now()}
+
+    case Repo.insert_all("email_receipts", [row], prefix: "messaging", on_conflict: :nothing) do
+      {1, nil} -> {:ok, :recorded}
+      _ -> Repo.rollback(:receipt_conflict)
+    end
   end
 
   defp update_attempt(id, changes) do
