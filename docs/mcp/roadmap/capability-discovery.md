@@ -181,7 +181,7 @@ Agent              MCP                         Phoenix
 
 ### 0C 隔离原型与验证记录
 
-隔离原型只让 `community_analysis_sources` 进入发现目录。测试 runner 通过 stdio 或 HTTP SDK 调用，Phoenix 测试监听器单独启用 `mcp_discovery_experiment`。普通启动仍注册原有五项。试验中的 `find_queries` 支持检索摘要和按名详情，单项目录无需分页。失去社区分析权限时，内部查询返回授权错误。托管 Worker、Auth 委托、HTTP 入口总量限制和 Insights 分发事件仍待在托管实验接入。
+隔离原型只让 `community_analysis_sources` 进入发现目录。测试 runner 通过 stdio 或 HTTP SDK 调用，Phoenix 测试监听器单独启用 `mcp_discovery_experiment`。普通启动仍注册原有五项。试验中的 `find_queries` 支持检索摘要和按名详情，单项目录无需分页。失去社区分析权限时，内部查询返回授权错误。托管 Worker、独立 Auth、入口总限流及 Insights 已在本地托管实验验证，见[托管验收和 0D 协议对照](discovery-benchmark.md)。
 
 ```text
 find_queries -> McpCommunityCapabilities -> discovery:credential_id
@@ -303,6 +303,8 @@ entry limiter -> tools/list                   -> no Phoenix query
 0C 为托管 HTTP 入口设计统一总量限制，覆盖协议请求和两类调用，按已验证的授权身份计数。此项是实验新增要求。stdio 与直连源站不依赖该限制。按[远程托管流程](remote-hosting.md)，tools/list 不请求委托。托管 find_queries 访问 Phoenix 也需查询委托，单列 Auth 发行次数与限流，验证委托耗尽时阻止下游调用。独立源站桶无法隔离 Auth 或入口总量耗尽的影响。源站按已验证的固定 Operation 选择计额类别，禁止客户端指定。扩展 [Policy](../../../backend/api/lib/groupher_server_web/mcp_graphql/policy.ex) 和 [Quota](../../../backend/api/lib/groupher_server_web/mcp_graphql/quota.ex)，权限查询每次只扣独立 discovery 桶一次，按凭据跨社区共享。实验初值每 UTC 分钟 30 次，可独立配置。业务桶沿用[现行规则](../authorization.md#源站共享额度)，默认 60 次。认证、固定文档和名单拒绝不扣源站额度。验证数据库桶类型约束、跨副本原子扣减与清理。限流返回 429 和剩余窗口秒数，计数不可用返回 503。分别测试仅源站发现桶耗尽仍可执行业务、发现成功但业务限流、入口耗尽两者均拒绝，以及两个并发 HTTP 客户端互不串用权限与结果。
 
 ### 如何判断值得上线
+
+[0D 对照报告](discovery-benchmark.md)已记录真实托管协议样本和大目录模拟。真实模型与客户端延迟加载仍待复验。
 
 1. A 全显式、B 完整发现、C 分级发现，按客户端版本和原生延迟加载开关分层。使用相同模型、能力集合、授权、数据与任务。5 项跑真实基线和 sources 隔离变体，30、60、162 项用模拟目录压力测试，标注实际写入占比。A 组也执行相同合并和延期规则。
 2. 固定概览、渠道来源、未授权社区三类回归。增加多轮任务「汇总近七天反馈，读讨论和评论，再核对公开工单」。未落地能力只用夹具。每组区分冷启动和同会话重复，预先固定重复次数和正确答案。
