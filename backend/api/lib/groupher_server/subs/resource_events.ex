@@ -208,8 +208,17 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp apply_event(%{type: :subs_ticket_scan} = event) do
     with {:ok, source} <- original(event),
-         {:ok, state} <- CMS.verify_ticket_subscription_in_transaction(source) do
-      {:ok, state}
+         {:ok, :current, fact, domain} <- Subs.TicketActivity.locked(source),
+         {:ok, after_id} <- cursor(event.payload.cursor),
+         {:ok, next} <- Subs.Persist.ResourceMatches.claim_page(fact, domain, source.id, after_id) do
+      if next do
+        scan(event.type, %{event.payload | cursor: Integer.to_string(next)}, event.meta, event.id)
+      else
+        {:ok, :finished}
+      end
+    else
+      {:ok, :terminated, _, _} -> {:ok, :terminated}
+      {:error, _} = error -> error
     end
   end
 
@@ -328,6 +337,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
+  defp verified(%Match{condition_option_type: :ticket_activity} = match) do
+    Subs.TicketActivity.verify(match)
+  end
+
   defp verified(match) do
     type =
       if String.starts_with?(match.resource_occurrence, "solution:"),
@@ -381,6 +394,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end)
   end
 
+  @doc "按本人原绑定和活动读取 Ticket 依据。"
+  def verify_ticket_reads(recipient, anchors),
+    do: verify_reads(recipient, anchors, :ticket_activity)
+
   @doc "读侧分别返回原条件资格与当前资源可见性，不获取 CMS 写锁。"
   def verify_solution_reads(recipient, anchors) do
     verify_reads(recipient, anchors, :post_solution)
@@ -409,6 +426,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp verify_reads(_, _, _), do: {:error, :resource_unverified}
 
+  defp resource_proofs(:ticket_activity, matches), do: Subs.TicketActivity.read_proofs(matches)
   defp resource_proofs(:post_solution, matches), do: CMS.read_post_solution_proofs(matches)
   defp resource_proofs(:post_comment, matches), do: CMS.read_post_comment_proofs(matches)
 
@@ -429,6 +447,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   defp valid_read_anchor?(_, _), do: false
+
+  defp valid_occurrence?(ref, :ticket_activity) when is_binary(ref) do
+    case String.split(ref, ":", parts: 2) do
+      [kind, id] when kind in ["published", "work_status_changed", "ticket_update"] -> uuid?(id)
+      _ -> false
+    end
+  end
 
   defp valid_occurrence?("solution:" <> ref, :post_solution), do: uuid?(ref)
 

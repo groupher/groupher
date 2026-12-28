@@ -58,6 +58,11 @@ defmodule GroupherServer.Subs do
   @doc "只在联合测试中打开公开 Post 资源扫描。"
   defdelegate resource_enabled?(), to: Subs.Config
 
+  @doc "按收件人和原 Ticket 发生复核订阅依据。"
+  defdelegate verify_ticket_reads_in_transaction(recipient, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_ticket_reads
+
   @doc "在原 Ticket 活动事务中冻结订阅扫描来源。"
   defdelegate register_ticket_resource_in_transaction(original, instance, operation),
     to: Subs.ResourceEvents,

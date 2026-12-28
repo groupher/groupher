@@ -84,6 +84,32 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
     end
   end
 
+  @doc "读取原 Ticket 活动、当前 Gate 和连续绑定，不获取写锁。"
+  def subscription_proof(%{type: :subs_ticket_scan, payload: data, meta: meta}, match) do
+    original = Map.merge(data, %{ticket_ref: data.target_ref, occurrence_ref: data.origin_ref})
+
+    with true <- match.target_ref == data.target_ref and match.scope_ref == data.scope_ref,
+         true <-
+           match.operation_ref == meta.operation_ref and match.occurred_at == meta.occurred_at,
+         true <-
+           match.selection_ref == data.activity_ref and match.occurrence_ref == data.origin_ref,
+         true <-
+           match.community_ref == data.community_ref and match.rule_boundary == data.boundary,
+         true <-
+           match.post_generation == data.generation and
+             match.post_enabled_from_boundary == data.enabled_from,
+         {:ok, state} <- verify(original, meta),
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+         %Community{} = site <- Repo.get(Community, instance.community_id),
+         %User{} = viewer <- Repo.get(User, match.recipient_id),
+         {:ok, current} <- ticket_scope(data.target_ref, site, viewer) do
+      access = if state == :current and current == instance, do: :public, else: :terminated
+      {:ok, %{access: access, actor_id: data.actor_id, versions: %{}}}
+    else
+      _ -> {:error, :invalid_ticket_notice}
+    end
+  end
+
   @doc "核对受信命令主体、原活动、原公开更新和终止记录。"
   def verify(data, meta) do
     activity = Repo.get_by(TicketLog, event_ref: data.activity_ref)

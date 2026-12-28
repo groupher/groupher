@@ -19,7 +19,7 @@ defmodule GroupherServer.Subs.Model.Condition do
     field(:resource_scope_ref, :integer, default: 0)
 
     field(:option_type, Ecto.Enum,
-      values: [:post_publication, :post_comment, :post_solution, :post_topic]
+      values: [:post_publication, :post_comment, :post_solution, :post_topic, :ticket_activity]
     )
 
     field(:topic_query, :map)

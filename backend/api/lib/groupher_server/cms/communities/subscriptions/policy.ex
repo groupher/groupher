@@ -38,6 +38,15 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
   end
 
   @doc "在原范围的社区和域锁下复核本人读权限。"
+  def authorize_post(%{thread: :ticket} = article, actor, scope) do
+    with {:ok, fact} <- read_post(article, actor, scope),
+         {:ok, _} <- MutationLock.lock_community_plan([article.id], [fact.community_id]),
+         {:ok, _} <- Subs.lock_post_domain_in_transaction(fact.community_ref),
+         {:ok, _} <- CMS.Gate.check_in_transaction(actor, :read, article.community) do
+      read_post(article, actor, scope)
+    end
+  end
+
   def authorize_post(article, actor, scope) do
     with {:ok, fact} <- public_fact(article, scope),
          {:ok, _} <- MutationLock.lock_community_plan([article.id], [fact.community_id]),
@@ -67,9 +76,32 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
     end
   end
 
+  def post_scope(%{thread: :ticket, community: %Community{} = site} = article, actor) do
+    with {:ok, %CMS.Model.BindingInstance{} = instance} <-
+           CMS.Tickets.NoticeAuthority.ticket_scope(article.id, site, actor),
+         {:ok, ^instance} <- CMS.Tickets.NoticeAuthority.ticket_scope(article.id, site, nil) do
+      {:ok,
+       %{
+         scope_ref: instance.id,
+         community_ref: instance.community_ref,
+         community_id: instance.community_id,
+         target_ref: article.id
+       }}
+    else
+      _ -> {:error, :resource_unverified}
+    end
+  end
+
   def post_scope(_, _), do: {:error, :resource_unverified}
 
   @doc "本人回执读回时重新验证原绑定和当前公开资格。"
+  def read_post(%{thread: :ticket} = article, actor, scope) do
+    case post_scope(article, actor) do
+      {:ok, %{scope_ref: ^scope} = fact} -> {:ok, fact}
+      _ -> {:error, :resource_unverified}
+    end
+  end
+
   def read_post(article, actor, scope) do
     with {:ok, fact} <- public_fact(article, scope),
          {:ok, _} <- read_allowed(actor, article, fact) do

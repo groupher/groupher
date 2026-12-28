@@ -28,8 +28,9 @@ defmodule GroupherServer.Subs.Query do
   def current_for_actor(_, _), do: {:error, :invalid_subscription_request}
 
   @doc "只返回请求社区当前连续绑定上的本人选项。"
-  def post_choice(article, %User{} = actor, option)
-      when option in [:post_comment, :post_solution] do
+  def post_choice(%{thread: thread} = article, %User{} = actor, option)
+      when (thread == :post and option in [:post_comment, :post_solution]) or
+             (thread == :ticket and option == :ticket_activity) do
     with true <- Subs.Config.resource_enabled?(),
          {:ok, fact} <- CMS.post_subscription_scope(article, actor),
          {:ok, selected} <- current(fact.community_ref, actor.id, fact.scope_ref, option) do
@@ -268,6 +269,13 @@ defmodule GroupherServer.Subs.Query do
           channel_start: ch.enabled_from_boundary
         }
       )
+
+    query =
+      if option == :ticket_activity do
+        where(query, [c, s], s.user_id != ^fact.actor_id)
+      else
+        query
+      end
 
     query =
       if option == :post_topic do
