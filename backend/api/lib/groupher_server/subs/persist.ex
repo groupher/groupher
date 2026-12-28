@@ -83,7 +83,7 @@ defmodule GroupherServer.Subs.Persist do
   @doc "只在本人命令变更阶段写入已校验的原 Post 范围和单项选择。"
   def change_post(ref, user_id, %{scope: scope, option: option} = resource, params)
       when is_integer(scope) and scope > 0 and
-             option in [:post_comment, :post_solution, :ticket_activity] do
+             option in [:post_comment, :post_solution, :ticket_activity, :doc_release] do
     change_choice(ref, user_id, resource, params)
   end
 

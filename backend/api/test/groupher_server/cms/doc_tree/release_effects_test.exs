@@ -80,28 +80,81 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     key = :event_hub_live_scopes
     old = Application.fetch_env(:groupher_server, key)
     Application.put_env(:groupher_server, key, [:direct_mentions, :post_subscriptions])
+
     on_exit(fn ->
       case old do
         {:ok, value} -> Application.put_env(:groupher_server, key, value)
         :error -> Application.delete_env(:groupher_server, key)
       end
+
       EventHub.install_registry!()
     end)
 
     registry = EventHub.install_registry!()
     f = prepare_release(:publication)
     first = publish_pending(f)
+    {:ok, reader} = db_insert(:user)
+    article = %{f.article | community: f.community}
+    alias GroupherServer.Subs
+    assert {:ok, %{scope_ref: scope}} = Subs.post_choice(article, reader, :doc_release)
+
+    params = %{
+      action: :select,
+      subscription_id: 0,
+      revision: 0,
+      option: :doc_release,
+      scope_ref: scope
+    }
+
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), params)
     second = publish_title(f, "New public version")
     refute first.release_id == second.release_id
+
     for release <- [first, second] do
       operation = Repo.get_by!(CommandReceipt, command_id: release.command_id).operation_ref
-      source = Repo.get_by!(EventHub.Model.Event, type: "subs_doc_release_scan", operation_ref: operation)
+
+      source =
+        Repo.get_by!(EventHub.Model.Event,
+          type: "subs_doc_release_scan",
+          operation_ref: operation
+        )
+
       assert source.payload["release_id"] == release.release_id
       assert source.payload["snapshot_ref"] == release.snapshot_id
       assert {:ok, event} = EventHub.source_event(registry, source.id, :subs_doc_release_scan, 1)
+
       assert {:ok, {:ok, :current}} =
                Repo.transaction(fn -> CMS.verify_doc_subscription_in_transaction(event) end)
+
+      assert {:ok, {:ok, :completed}} =
+               Repo.transaction(fn -> Subs.ResourceEvents.handle(event, nil) end)
+
+      match = Repo.get_by(Subs.Model.Match, source_event_id: source.id, recipient_id: reader.id)
+
+      if release == first do
+        assert is_nil(match)
+      else
+        assert match.condition_option_type == :doc_release
+
+        anchor = %{
+          match_ref: match.match_ref,
+          scope_ref: scope,
+          actor_id: f.actor.id,
+          occurrence_ref: match.resource_occurrence,
+          occurred_at: match.occurred_at,
+          generation: match.channel_generation
+        }
+
+        assert {:ok, {:ok, proofs}} =
+                 Repo.transaction(fn ->
+                   Subs.verify_doc_reads_in_transaction(reader.id, [anchor])
+                 end)
+
+        assert %{access: :public, eligibility: :eligible} = proofs[match.match_ref]
+      end
+
       invalid = %{event | payload: %{event.payload | snapshot_ref: Ecto.UUID.generate()}}
+
       assert {:ok, {:error, :doc_subscription_unverified}} =
                Repo.transaction(fn -> CMS.verify_doc_subscription_in_transaction(invalid) end)
     end

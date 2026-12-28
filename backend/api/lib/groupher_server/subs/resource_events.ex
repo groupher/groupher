@@ -241,8 +241,28 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
-  defp apply_event(%{type: :subs_doc_release_scan, payload: %{cursor: "first"}} = event) do
-    CMS.verify_doc_subscription_in_transaction(event)
+  defp apply_event(%{type: :subs_doc_release_scan} = event) do
+    with {:ok, source} <- original(event),
+         {:ok, :current, fact, domain} <- Subs.DocRelease.locked(source),
+         {:ok, after_id} <- cursor(event.payload.cursor),
+         {:ok, next} <- Subs.Persist.ResourceMatches.claim_page(fact, domain, source.id, after_id) do
+      if next do
+        payload = %{event.payload | cursor: Integer.to_string(next)}
+
+        meta = %{
+          event.meta
+          | suboperation_ref: "#{payload.scope_ref}:#{next}",
+            causation_id: event.id
+        }
+
+        EventHub.persist(registry!(), event.type, 1, payload, meta)
+      else
+        {:ok, :finished}
+      end
+    else
+      {:ok, :terminated, _, _} -> {:ok, :terminated}
+      {:error, _} = error -> error
+    end
   end
 
   defp apply_event(%{type: :subs_ticket_scan} = event) do
@@ -292,6 +312,23 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   defp original(%{payload: %{cursor: "first"}} = source), do: {:ok, source}
+
+  defp original(%{type: :subs_doc_release_scan, payload: payload, meta: meta}) do
+    key = Jason.encode!([payload.release_id, payload.scope_ref, "first"])
+
+    with %EventHub.Model.Event{id: id} <-
+           Repo.get_by(EventHub.Model.Event, type: "subs_doc_release_scan", business_key: key),
+         {:ok, source} <- EventHub.source_event(registry!(), id, :subs_doc_release_scan, 1),
+         true <- Map.delete(source.payload, :cursor) == Map.delete(payload, :cursor),
+         true <-
+           meta.operation_ref == source.meta.operation_ref and
+             meta.occurred_at == source.meta.occurred_at,
+         true <- meta.suboperation_ref == "#{payload.scope_ref}:#{payload.cursor}" do
+      {:ok, source}
+    else
+      _ -> {:error, :resource_unverified}
+    end
+  end
 
   defp original(%{type: type, payload: payload, meta: meta}) do
     with {:ok, source} <- root(type, payload.origin_ref),
@@ -376,6 +413,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
+  defp verified(%Match{condition_option_type: :doc_release} = match) do
+    Subs.DocRelease.verify(match)
+  end
+
   defp verified(%Match{condition_option_type: :ticket_activity} = match) do
     Subs.TicketActivity.verify(match)
   end
@@ -433,6 +474,9 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end)
   end
 
+  @doc "读取原 Doc 发布的订阅依据。"
+  def verify_doc_reads(recipient, anchors), do: verify_reads(recipient, anchors, :doc_release)
+
   @doc "按本人原绑定和活动读取 Ticket 依据。"
   def verify_ticket_reads(recipient, anchors),
     do: verify_reads(recipient, anchors, :ticket_activity)
@@ -465,6 +509,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp verify_reads(_, _, _), do: {:error, :resource_unverified}
 
+  defp resource_proofs(:doc_release, matches), do: Subs.DocRelease.read_proofs(matches)
   defp resource_proofs(:ticket_activity, matches), do: Subs.TicketActivity.read_proofs(matches)
   defp resource_proofs(:post_solution, matches), do: CMS.read_post_solution_proofs(matches)
   defp resource_proofs(:post_comment, matches), do: CMS.read_post_comment_proofs(matches)
@@ -486,6 +531,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   defp valid_read_anchor?(_, _), do: false
+
+  defp valid_occurrence?("doc:" <> value, :doc_release) do
+    case String.split(value, ":", parts: 2) do
+      [release, id] -> match?({:ok, n} when n > 0, cursor(release)) and uuid?(id)
+      _ -> false
+    end
+  end
 
   defp valid_occurrence?(ref, :ticket_activity) when is_binary(ref) do
     case String.split(ref, ":", parts: 2) do
