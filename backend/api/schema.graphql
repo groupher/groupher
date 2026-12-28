@@ -389,6 +389,8 @@ type RootQueryType {
   "communities with pagination info"
   pagedCommunities(filter: CommunitiesFilter, pagi: PagiInput): CommunityPage
 
+  postSubscriptionChoice(article: ArticlePathInput!, option: PostSubscriptionOption!): PostSubscriptionChoice
+
   "本人在当前社区可选择的公开 Post 站内提醒。"
   communitySubscriptionChoice(community: String!): CommunitySubscriptionChoice
 
@@ -1190,6 +1192,10 @@ type RootMutationType {
 
   "unset category to a community"
   unsetCategory(commandId: ID!, community: String!, categoryId: ID!): Community
+
+  updatePostSubscription(
+    article: ArticlePathInput!, option: PostSubscriptionOption!, scopeRef: ID!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!
+  ): CommunitySubscriptionUpdate
 
   "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"
   updateCommunitySubscription(
@@ -9579,6 +9585,16 @@ type Dsb {
 
   "Enabled analytics configurations that passed provider validation."
   enabledThirdPartyAnalytics: [DsbThirdPartyAnalytics]
+}
+
+enum PostSubscriptionOption {
+  POST_COMMENT
+  POST_SOLUTION
+}
+
+type PostSubscriptionChoice {
+  scopeRef: ID!
+  current: CommunitySubscription
 }
 
 enum CommunitySubscriptionAction {

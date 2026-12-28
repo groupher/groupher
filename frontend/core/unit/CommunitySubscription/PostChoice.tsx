@@ -1,0 +1,89 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
+
+import { browserGraphQLRequest } from '~/graphql/client'
+import type {
+  CommunitySubscriptionAction,
+  PostSubscriptionOption,
+  UpdatePostSubscriptionMutationVariables,
+} from '~/graphql/generated/graphql'
+import { communitySubscriptionKeys } from '~/query/communitySubscription'
+import { invalidatePrefix } from '~/query/invalidation'
+import { postSubscriptionChoice, updatePostSubscription } from '~/schemas/pages/postSubscription'
+import Button from '~/ui/Buttons/Button'
+
+import useSalon from './salon/choice'
+
+type TProps = {
+  accountScope: string
+  community: string
+  innerId: number
+  option: PostSubscriptionOption
+}
+
+export default function PostChoice({ accountScope, community, innerId, option }: TProps) {
+  const s = useSalon()
+  const client = useQueryClient()
+  const pending = useRef<UpdatePostSubscriptionMutationVariables | null>(null)
+  const article = { community, innerId, thread: 'POST' as const }
+  const queryKey = [...communitySubscriptionKeys.prefix(accountScope), 'post', article, option]
+  const choice = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) =>
+      (
+        await browserGraphQLRequest(
+          postSubscriptionChoice,
+          { article, option },
+          { accountScope, signal },
+        )
+      ).postSubscriptionChoice,
+  })
+  const current = choice.data?.current
+  const save = useMutation({
+    mutationFn: async (action: CommunitySubscriptionAction) => {
+      if (!choice.data) throw new Error('缺少当前绑定')
+      const { scopeRef } = choice.data
+      const subscriptionId = current?.subscriptionId ?? '0'
+      const revision = current?.revision ?? 0
+      const prior = pending.current
+      const commandId =
+        prior &&
+        prior.action === action &&
+        prior.scopeRef === scopeRef &&
+        prior.subscriptionId === subscriptionId &&
+        prior.revision === revision
+          ? prior.commandId
+          : crypto.randomUUID()
+      const variables = { article, option, scopeRef, subscriptionId, revision, action, commandId }
+      pending.current = variables
+      const result = await browserGraphQLRequest(updatePostSubscription, variables, {
+        accountScope,
+      })
+      if (!result.updatePostSubscription) throw new Error('订阅变更未确认')
+      pending.current = null
+    },
+    onSettled: () => invalidatePrefix(client, queryKey),
+  })
+
+  if (choice.isError) return <p role='alert'>暂时无法读取帖子订阅</p>
+  if (!choice.data) return null
+  const disabled = choice.isFetching || save.isPending
+  return (
+    <div className={s.actions}>
+      <span>{option === 'POST_COMMENT' ? '新评论' : '解答变化'} · 站内通知</span>
+      {current && (
+        <Button
+          ghost
+          disabled={disabled}
+          onClick={() => save.mutate(current.paused ? 'RESUME' : 'PAUSE')}
+        >
+          {current.paused ? '恢复' : '暂停'}
+        </Button>
+      )}
+      <Button disabled={disabled} onClick={() => save.mutate(current ? 'CANCEL' : 'SELECT')}>
+        {current ? '取消订阅' : '订阅'}
+      </Button>
+      {save.isError && <p role='alert'>未能确认操作，请核对后重试</p>}
+    </div>
+  )
+}
