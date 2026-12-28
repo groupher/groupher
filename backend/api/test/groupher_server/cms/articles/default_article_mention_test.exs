@@ -12,6 +12,70 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultArticleMentionTest do
     :ok
   end
 
+  test "私有编辑提及只对原成员实例可读，重新加入不恢复旧消息" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, recipient} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+    initial = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+    assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), initial)
+    grant = %{initial | action: :grant, user_id: recipient.id, boundary: 1}
+
+    assert {:ok, %{receipt: %{"member_id" => member}}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    assert {:ok, %{article: view}} =
+             change(
+               :publication,
+               site,
+               nil,
+               attrs,
+               owner,
+               mock_comment("plain"),
+               Ecto.UUID.generate()
+             )
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "m1",
+            children: [
+              %{
+                type: "mention",
+                key: "user:#{recipient.login}",
+                children: [%{text: recipient.login}]
+              }
+            ]
+          }
+        ])
+      )
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = change(:edit, site, view, attrs, owner, body, command)
+    job = notice_job(command)
+    assert {:ok, :pass} = deliver(job)
+    assert {:ok, %{entries: [%{id: id}]}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+    assert {:ok, _} = Messaging.inbox_detail(recipient.id, to_string(id))
+
+    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+    assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), revoke)
+    assert {:error, _} = Messaging.inbox_detail(recipient.id, to_string(id))
+
+    assert {:ok, _} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    assert {:error, _} = Messaging.inbox_detail(recipient.id, to_string(id))
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+    assert {:ok, :pass} = deliver(job)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+  end
+
   test "只启用直接提及时 Post 首发一次交接，旧传输没有待办" do
     key = :event_hub_live_scopes
     previous = Application.fetch_env!(:groupher_server, key)

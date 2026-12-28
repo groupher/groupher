@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Articles.PublicationMentionSource do
 
   @identity [:instance_ref, :scope_ref]
   @original [:article_ref, :thread, :selection_ref, :recipient_id, :actor_id, :occurrence_ref]
-  @channel [:generation, :enabled, :preference_ref]
+  @channel [:generation, :enabled, :preference_ref, :private_boundary, :private_member_id]
 
   event(:article_publication_mention_waiting,
     required: @identity ++ @original,
