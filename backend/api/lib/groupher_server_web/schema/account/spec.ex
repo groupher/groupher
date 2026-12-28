@@ -164,6 +164,12 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
     timestamp_fields()
   end
 
+  object :direct_preferences do
+    field(:enabled, non_null(:boolean))
+    @desc "Zero until the viewer first saves this setting."
+    field(:generation, non_null(:integer))
+  end
+
   object :mailbox_status do
     @desc "Whether the viewer has no unread mentions or notifications."
     field(:is_empty, :boolean)

@@ -11,6 +11,41 @@ defmodule GroupherServer.Test.Query.Accounts.Mailbox do
   }
   """
 
+  test "本人默认启用，拒绝后重放原回执，其他账号独立" do
+    {:ok, user} = db_insert(:user)
+    {:ok, other} = db_insert(:user)
+    conn = simu_conn(:user, user)
+    query = "query { directPreferences { enabled generation } }"
+
+    mutation = """
+    mutation UpdateDirectPreferences($commandId: ID!) {
+      updateDirectPreferences(commandId: $commandId, enabled: false, generation: 0) {
+        enabled generation
+      }
+    }
+    """
+
+    default = %{"enabled" => true, "generation" => 0}
+    assert ^default = sample("read", fn -> gq_query(conn, query) end)
+    vars = %{commandId: Ecto.UUID.generate()}
+    denied = %{"enabled" => false, "generation" => 1}
+    assert ^denied = sample("write", fn -> gq_mutation(conn, mutation, vars) end)
+    assert ^denied = sample("replay", fn -> gq_mutation(conn, mutation, vars) end)
+    assert ^denied = gq_query(conn, query)
+    assert ^default = gq_query(simu_conn(:user, other), query)
+  end
+
+  defp sample(operation, run) do
+    alias GroupherServer.Performance.SqlCapture
+    {result, sample} = SqlCapture.capture("direct-preferences", operation, run)
+
+    IO.inspect({operation, SqlCapture.counts(sample.queries), sample.elapsedUs},
+      label: "Direct preferences SQL"
+    )
+
+    result
+  end
+
   test "update_status_many returns error when any user update fails" do
     assert {:error, %ErrorCat.Error{reason: :not_exist}} =
              Accounts.Mailbox.update_status_many([-1])
