@@ -14,6 +14,7 @@ test('话题写入失败后重试复用命令，确认后读回，切换账号�
     subscriptionId: '2',
     revision: 1,
     paused: false,
+    emailEnabled: false,
     keyword: 'Docker',
     field: 'FULL_TEXT',
   }
@@ -26,6 +27,10 @@ test('话题写入失败后重试复用命令，确认后读回，切换账号�
       throw new Error('timeout')
     }
     saved = true
+    if (variables.action === 'ENABLE_EMAIL' || variables.action === 'DISABLE_EMAIL') {
+      topic.emailEnabled = variables.action === 'ENABLE_EMAIL'
+      topic.revision += 1
+    }
     return { updatePostTopic: { current: [topic], receipt: topic } }
   })
   const panel = (accountScope: string) => (
@@ -44,6 +49,16 @@ test('话题写入失败后重试复用命令，确认后读回，切换账号�
   const writes = request.mock.calls.filter(([, variables]) => variables.action)
   expect(writes).toHaveLength(2)
   expect(writes[0][1]).toEqual(writes[1][1])
+  fireEvent.click(screen.getByText('开启邮件提醒'))
+  fireEvent.click(await screen.findByText('关闭邮件提醒'))
+  await screen.findByText('开启邮件提醒')
+  const mail = request.mock.calls.filter(([, variables]) => variables.action?.endsWith('_EMAIL'))
+  expect(
+    mail.map(([, { action, conditionId, revision }]) => [action, conditionId, revision]),
+  ).toEqual([
+    ['ENABLE_EMAIL', '3', 1],
+    ['DISABLE_EMAIL', '3', 2],
+  ])
   view.rerender(panel('b'))
   await screen.findByLabelText('关键词')
   expect(screen.queryByText(/全文 · Docker/)).toBeNull()

@@ -7,6 +7,7 @@ export const ownPostTopics = graphql(`
       conditionId
       revision
       paused
+      emailEnabled
       keyword
       field
     }
@@ -39,6 +40,7 @@ export const updatePostTopic = graphql(`
         conditionId
         revision
         paused
+        emailEnabled
         keyword
         field
       }
