@@ -51,7 +51,7 @@ Blog 与 Changelog 的平台和社区审核变化由 [NoticeFact](../../../backe
 
 候选的 CMS 在有效 Upvote、Collect 的原事务中登记 `fact_ref`、原作者、演员、发生时间、目标和逻辑范围。带绑定的事件按 `BindingInstance.id` 固定原范围，无绑定的 Collect 才使用 `shared/0`。自操作没有收件人。现有互动通知消费处理原事件和撤销，先撤后到保留终局，同演员再次操作使用新事实。当前投影复用原分组、标读、扫描和未读摘要。
 
-[互动授权](../../../backend/api/lib/groupher_server/cms/interactions/inbox_access.ex)按原事实核验当前演员、收件人、文章或评论 Gate 与逻辑范围。缺证拒绝整批，已证失权排除该成员。撤销和关闭范围在原事务中推进受影响收件人的授权修订。身份脱离清除来源与展示的个人引用，禁止迟到任务重新写入。参见[联合回归](../../../backend/api/test/groupher_server/messaging/interaction_inbox_test.exs)。
+[互动授权](../../../backend/api/lib/groupher_server/cms/interactions/inbox_access.ex)按原事实核验当前演员、收件人、文章或评论 Gate 与逻辑范围。缺证拒绝整批，已证失权排除该成员。撤销和关闭范围在原事务中推进受影响收件人的授权修订。身份脱离清除来源、统一展示及旧历史通知中的个人引用，推进收件人授权修订，并在提交后失效被脱离账号的资料缓存。旧邮箱投影停止重算，迟到任务不能恢复已清除的身份。参见[联合回归](../../../backend/api/test/groupher_server/messaging/interaction_inbox_test.exs)。
 
 受控队列的容量、接管与部署仍须随切换验收。外发保持关闭。
 
