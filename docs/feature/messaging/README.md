@@ -28,6 +28,8 @@
 
 [站内直接通知偏好](../../../backend/api/lib/groupher_server/messaging/direct_preferences.ex)覆盖直接提及和评论回复。普通账号默认启用。新发生在收件人锁内冻结首个正代次和账号专属标识，旧缺证仍待核验。首次确认启用延续原区间，关闭终止原资格，重新开启只影响新发生。已确认历史按来源和当前权限复核。
 
+Post 编辑把直接提及和话题命中归并到同一收件人、绑定及编辑操作。原 Match 继续指向选版事件，读取分别复核原提及和订阅依据，任一有效理由均可保留同一展示。私有成员凭据在原发生时冻结，撤销再加入不恢复原资格。站内扫描按私有边界复验。参见[编辑联合回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/mixed_edit_inbox_test.exs)及[直接提及回归](../../../backend/api/test/groupher_server/cms/articles/default_article_mention_test.exs)。
+
 本人通过 `directPreferences { enabled generation }` 读取设置，未显式保存时版本为 0。用 `updateDirectPreferences(enabled: false, generation: 0, commandId: "UUID") { enabled generation }` 提交，重试复用命令 ID，回执返回原操作结果。站内设置独立于邮件授权。参见[账号回归](../../../backend/api/test/groupher_server_web/query/accounts/mailbox_test.exs)及[评论回归](../../../backend/api/test/groupher_server/cms/comments/notice_delivery_test.exs)。
 
 ```text
