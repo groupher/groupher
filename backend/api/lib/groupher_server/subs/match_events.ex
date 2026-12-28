@@ -20,6 +20,7 @@ defmodule GroupherServer.Subs.MatchEvents do
 
   import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Messaging, Repo, Subs}
+  alias EventHub.Model.Event
   alias Subs.Model.Match
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias Subs.Persist.Matches
@@ -127,7 +128,7 @@ defmodule GroupherServer.Subs.MatchEvents do
         %{status: :public, domain: {:ok, domains}} ->
           with {:ok, mode} <- direct_projection_mode(source, type),
                {:ok, domain} <- Map.fetch(domains, fact.community_ref),
-               {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain) do
+               {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, false) do
             project(fact, recipient, matches, groups, receipts, mode)
           end
 
@@ -147,10 +148,12 @@ defmodule GroupherServer.Subs.MatchEvents do
   @doc "复核同一收件人与原发生的已写入订阅依据，再统一投影。"
   def project_recipient(%{author_id: id}, _, %{recipient_id: id}), do: {:ok, :self_authored}
 
-  def project_recipient(fact, domain, %{source_event_id: source_id, recipient_id: recipient}) do
+  def project_recipient(fact, domain, %Match{source_event_id: source_id, recipient_id: recipient} = match) do
     key = {fact.occurrence_ref, fact.scope_ref, recipient}
 
-    with {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain),
+    topic_delivery? = match.authorization_type == :public_post_topic
+
+    with {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, topic_delivery?),
          {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
          {:ok, receipts} <- Map.fetch(groups, key) do
       project(fact, recipient, matches, groups, receipts, :continuous)
@@ -160,9 +163,9 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
-  defp recipient_matches(source_id, recipient, fact, domain) do
-    types =
-      if Subs.Config.topics_enabled?(), do: [:public_post, :public_post_topic], else: [:public_post]
+  defp recipient_matches(source_id, recipient, fact, domain, topic_delivery?) do
+    topics? = Subs.Config.topics_enabled?() and (topic_delivery? or topic_routed?(source_id))
+    types = if topics?, do: [:public_post, :public_post_topic], else: [:public_post]
 
     matches =
       Repo.all(
@@ -173,10 +176,66 @@ defmodule GroupherServer.Subs.MatchEvents do
       )
 
     if Enum.all?(matches, &(&1.source_event_id == source_id and &1.scope_ref == fact.scope_ref)) do
-      verify_matches(matches, fact, domain)
+      with {:ok, admitted} <- delivery_matches(matches, source_id) do
+        verify_matches(admitted, fact, domain)
+      end
     else
       {:error, :match_conflict}
     end
+  end
+
+  defp topic_routed?(source_id) do
+    case Repo.get(Event, source_id) do
+      %Event{type: "post_first_visible", expected_routes: routes} ->
+        runner_route?(routes, "controlled_topic_scan")
+
+      _ ->
+        false
+    end
+  end
+
+  defp delivery_matches(matches, source_id) do
+    {topics, community} = Enum.split_with(matches, &(&1.authorization_type == :public_post_topic))
+    refs = Enum.map(topics, & &1.match_ref)
+
+    if refs == [] do
+      {:ok, community}
+    else
+      events =
+        Repo.all(
+          from(e in Event,
+            where: e.type == "subs_post_topic_matched" and e.payload_version == 1,
+            where: e.causation_id == ^source_id and e.suboperation_ref in ^refs
+          )
+        )
+        |> Enum.group_by(& &1.suboperation_ref)
+
+      Enum.reduce_while(topics, {:ok, community}, fn match, {:ok, admitted} ->
+        case events[match.match_ref] do
+          [event] ->
+            cond do
+              not Subs.TopicEvents.valid_stored_record?(event, match) ->
+                {:halt, {:error, :topic_source_unverified}}
+
+              runner_route?(event.expected_routes, "isolated_topic_inbox") ->
+                {:cont, {:ok, [match | admitted]}}
+
+              is_binary(event.expected_routes["unused_reason"]) ->
+                {:cont, {:ok, admitted}}
+
+              true ->
+                {:halt, {:error, :topic_source_unverified}}
+            end
+
+          _ ->
+            {:halt, {:error, :topic_source_unverified}}
+        end
+      end)
+    end
+  end
+
+  defp runner_route?(routes, key) do
+    match?(%{"execution" => "runner", "isolated" => true}, get_in(routes, ["listeners", key]))
   end
 
   defp project(%{author_id: id}, id, _, _, _, _), do: {:ok, :self_authored}

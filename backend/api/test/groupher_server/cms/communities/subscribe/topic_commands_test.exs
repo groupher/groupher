@@ -440,6 +440,14 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
 
     [%Match{authorization_type: :public_post_topic} = topic] = Map.values(claims)
 
+    refute Map.has_key?(root.expected_routes["listeners"], "controlled_topic_scan")
+
+    assert %EventHub.Model.Event{expected_routes: %{"unused_reason" => _}} =
+             Repo.get_by!(EventHub.Model.Event,
+               type: "subs_post_topic_matched",
+               suboperation_ref: topic.match_ref
+             )
+
     registry = CMS.Articles.PostPublicationJoint.registry!()
     assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
     assert {:ok, [_]} = EventHub.consume(registry, :subs_post_publication, 0, 1)
