@@ -35,6 +35,32 @@ defmodule GroupherServer.Test.Query.CMS.Search do
     {:ok, ~m(guest_conn user)a}
   end
 
+  test "owned article search validates article threads before resolving" do
+    schema = GroupherServerWeb.Schema
+
+    assert {:ok, %{data: %{"__type" => %{"enumValues" => threads}}}} =
+             Absinthe.run(~s|{ __type(name: "ArticleThread") { enumValues { name } } }|, schema)
+
+    assert Enum.sort(Enum.map(threads, & &1["name"])) == ~w(BLOG CHANGELOG DOC POST)
+
+    for thread <- ~w(KANBAN ACCOUNT) do
+      query = """
+      {
+        searchOwnedArticles(text: "test", communityRef: "test", thread: #{thread}) {
+          entries { id }
+        }
+      }
+      """
+
+      assert {:ok, %{errors: [%{message: message} = error]} = result} =
+               Absinthe.run(query, schema)
+
+      assert message =~ ~s(Argument "thread" has invalid value #{thread})
+      refute Map.has_key?(error, :path)
+      refute Map.has_key?(result, :data)
+    end
+  end
+
   describe "[cms search artiments query]" do
     test "search Article by full text returns unified hits", ~m(guest_conn)a do
       variables = %{query: %{text: "react"}}

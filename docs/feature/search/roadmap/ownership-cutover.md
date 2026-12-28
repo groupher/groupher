@@ -16,6 +16,8 @@ mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover
 
 当前 GraphQL [artiment 搜索入口](../../../../backend/api/lib/groupher_server_web/resolvers/cms/search.ex)继续走原平台。可信调用方用 [Search.OwnedArticles](../../../../backend/api/lib/groupher_server/search/owned_articles.ex) 显式执行文章全文查询及建议。该入口固定文章 provider，只接收全局搜索的服务端授权上下文。每次请求校验正式来源、已接管代次及可读重建版本，执行后复核同一版本。游标绑定代次和重建版本。评论正文参加来源和存储对账，评论的全文入口仍需单独完成产品、权限及查询验收。
 
+GraphQL 的 `searchOwnedArticles` 是单社区文章全文入口。请求参数只包含检索条件和向前游标，身份取自服务端认证上下文，社区范围仍经 CMS 当次授权。接管缺证时返回错误。原 `searchArtiments` 继续服务旧合同，热门列表继续走领域 SQL。
+
 ## 正式放行条件
 
 | 条件             | 所需证据                                                                                                                                                                                                                                                                            |
