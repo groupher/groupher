@@ -21,11 +21,7 @@ async function main() {
   const commands: Record<keyof typeof scenarioPorts, [string, string[], string]> = {
     phoenix: ['mix', ['phx.server'], 'backend/api'],
     auth: ['pnpm', ['exec', 'tsx', 'src/server.ts'], 'backend/auth'],
-    community: [
-      'pnpm',
-      ['run', 'dev:managed', ...(process.env.SCENARIO_INBOX === '1' ? ['--mode', 'test'] : [])],
-      'frontend/community',
-    ],
+    community: ['pnpm', ['run', 'dev:managed'], 'frontend/community'],
     workspace: ['pnpm', ['run', 'dev:managed'], 'frontend/workspace'],
   }
   const [command, args, cwd] = commands[id]

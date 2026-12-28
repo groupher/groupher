@@ -8,7 +8,6 @@ import {
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
-import { enableInboxMentions } from '../../fixtures/inbox-preferences'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
 
@@ -135,7 +134,12 @@ test(
     expect(login).toBeTruthy()
     expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
     expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
-    await enableInboxMentions(users.community)
+
+    const preferences = await data<{ directPreferences: { enabled: boolean; generation: number } }>(
+      recipient,
+      'query InboxDefaults { directPreferences { enabled generation } }',
+    )
+    expect(preferences.directPreferences).toEqual({ enabled: true, generation: 0 })
 
     await preparePostList(owner, sites.community, users.community)
     const publisher = await session(owner)
@@ -162,7 +166,7 @@ test(
             {
               type: 'p',
               children: [
-                { text: 'Inbox fixture ' },
+                { text: 'Inbox mention ' },
                 { type: 'mention', key: `user:${login}`, children: [{ text: login }] },
               ],
             },
@@ -170,11 +174,23 @@ test(
         },
       },
     })
-    await data(
-      owner,
-      'mutation InboxFollow($login: String!) { follow(login: $login) { login viewerHasFollowed } }',
-      { login },
-    )
+    const parent = await publish(recipient, {
+      action: 'comment.create',
+      commandId: randomUUID(),
+      target: { article },
+      payload: { content: { format: 'markdown', markdown: 'Question for the author' } },
+    })
+    const parentId = String(parent.comment.innerId)
+    expect(parentId).toMatch(/^[1-9]\d*$/)
+    const reply = {
+      action: 'comment.create',
+      commandId: randomUUID(),
+      target: { article, parentId },
+      payload: { content: { format: 'markdown', markdown: 'Reply to the member' } },
+    } as const
+    const first = await publish(owner, reply)
+    const replay = await publish(owner, reply)
+    expect(replay.comment.innerId).toBe(first.comment.innerId)
 
     const references: Array<{ id: string; reference: string }> = []
     const streams = ['mentions', 'notifications'] as const
@@ -276,11 +292,5 @@ test(
       { id: publication.id, read: true },
     ])
     await expectUnread(recipient, 0, 0)
-
-    await data(
-      owner,
-      'mutation InboxUnfollow($login: String!) { undoFollow(login: $login) { login } }',
-      { login },
-    )
   },
 )
