@@ -119,7 +119,7 @@ mix test test/groupher_server/event_hub_test.exs
 
 ## 盘点与放行
 
-[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由及指定门面委派。同文件替换不同调用时分别报告缺失和新增。动态分派、同名调用移位及未登记的别名需人工核对。
+[清单](../../migrations/event-hub-inventory.json)按来源和工作分类，公共字段由 common 继承。outbox 的 key 是资源键之外的去重维度。interaction 的目标按消费者、目标类型、目标、变化类型、情绪和范围分组。索引来自独立测试库，省略单列 id 主键。根目录运行 pnpm report:event-hub 和 bun test scripts/report-event-hub.test.mjs。报告按文件和调用名称分别比较次数，检查静态路由、EventHub.persist 和指定门面委派。运行 `pnpm report:event-hub --strict` 时，缺失、未知、重复或无归属入口返回非零状态。动态分派、同名调用移位及未登记的别名需人工核对。
 
 Home 会话只读取登录状态、用户和委托身份。默认推荐独立查询公开社区，主动订阅与取消遵循读权限。评论及互动均已移除隐式写入。见 [S1.1 切换记录](../../migrations/subs-s1-1.md)。
 
