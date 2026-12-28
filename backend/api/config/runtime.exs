@@ -450,6 +450,47 @@ if config_env() in [:prod, :seed_prod] do
   #   included_environments: [:prod]
 end
 
+# 接管的写权身份须与持久代次共同核对。
+scopes =
+  System.get_env("EVENT_HUB_LIVE_SCOPES", "") |> String.split(",") |> Enum.map(&String.trim/1)
+
+if config_env() in [:prod, :dev] and "search" in scopes do
+  enabled =
+    System.get_env("SEARCH_ARTIMENTS_ENABLED", "true") |> String.trim() |> String.downcase()
+
+  unless enabled in ["false", "0", "no", "off"] do
+    raise "搜索接管前必须关闭旧供应商入口"
+  end
+
+  generation = System.fetch_env!("SEARCH_WRITER_GENERATION")
+
+  case Integer.parse(generation) do
+    {value, ""} when value > 0 ->
+      target = %{
+        provider: "algolia",
+        account: System.fetch_env!("ALGOLIA_APPLICATION_ID"),
+        environment: System.fetch_env!("SEARCH_WRITER_ENVIRONMENT"),
+        index: System.fetch_env!("ALGOLIA_INDEX_NAME"),
+        generation: value
+      }
+
+      unless Enum.all?(
+               [target.account, target.environment, target.index],
+               &(String.trim(&1) != "")
+             ) do
+        raise "搜索写权身份不能为空"
+      end
+
+      config :groupher_server, :search_writer_target, target
+
+      config :groupher_server, :search_artiments,
+        platform: GroupherServer.CMS.SearchArtiments.Disabled
+
+    _ ->
+      raise "SEARCH_WRITER_GENERATION 必须为正整数"
+  end
+end
+
 # 仅 Dev Hub 托管的单 Worker 可以声明本机完整覆盖；生产 isolate 不作此推断。
 if endpoint = System.get_env("MCP_PRODUCER_HEALTH_ENDPOINT") do
   uri = URI.parse(endpoint)
