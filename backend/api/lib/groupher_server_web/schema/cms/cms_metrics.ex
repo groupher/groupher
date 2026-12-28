@@ -75,6 +75,21 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
     value(:relevance)
   end
 
+  object :owned_article_search_hit do
+    field(:id, non_null(:id))
+    field(:title, non_null(:string))
+    field(:upvotes_count, non_null(:integer))
+    field(:comments_count, non_null(:integer))
+  end
+
+  object :owned_article_search_page do
+    field(:entries, non_null(list_of(non_null(:owned_article_search_hit))))
+    field(:start_cursor, :string)
+    field(:end_cursor, :string)
+    field(:has_previous_page, non_null(:boolean))
+    field(:has_next_page, non_null(:boolean))
+  end
+
   input_object :search_artiments_scope_input do
     @desc "Restrict the search to this community reference."
     field(:community_ref, :string)

@@ -529,6 +529,9 @@ type RootQueryType {
   "Search Article and Comment content through the unified Artiment index"
   searchArtiments(query: SearchArtimentsQueryInput!, pagi: PagiInput): SearchArtimentPage!
 
+  "Search public articles in the owned index for one community."
+  searchOwnedArticles(text: String!, communityRef: String!, thread: Thread!, pagi: PagiInput): OwnedArticleSearchPage
+
   "List users who have upvoted the article."
   upvotedUsers(
     "Community, thread and local ID of the article."
@@ -10958,6 +10961,21 @@ enum SearchArtimentType {
 enum SearchArtimentSort {
   "Rank matches by relevance to the search text."
   RELEVANCE
+}
+
+type OwnedArticleSearchHit {
+  id: ID!
+  title: String!
+  upvotesCount: Int!
+  commentsCount: Int!
+}
+
+type OwnedArticleSearchPage {
+  entries: [OwnedArticleSearchHit!]!
+  startCursor: String
+  endCursor: String
+  hasPreviousPage: Boolean!
+  hasNextPage: Boolean!
 }
 
 input SearchArtimentsScopeInput {
