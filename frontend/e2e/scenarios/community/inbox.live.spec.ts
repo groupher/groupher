@@ -7,7 +7,7 @@ import {
   GROUPHER_AUTH_CSRF_VALUE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
-import { inboxEvidence } from '../../ci/inbox-evidence'
+import { inboxEvidence, privateEditEvidence } from '../../ci/inbox-evidence'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
@@ -159,7 +159,7 @@ async function publishDockerEdit(
   expect(edited.publishArticle.snapshotId).not.toBe(snapshotId)
   expect(edited.publishArticle.plainText).toContain('Docker')
   expect(await data(owner, mutation, variables)).toEqual(edited)
-  return publishedAt
+  return { publishedAt, command: variables.command }
 }
 
 async function session(page: Page) {
@@ -507,17 +507,43 @@ test(
 
     const { snapshot } = await publishPost(owner, community)
     const topic = await updateDockerTopic(recipient, community)
-    const publishedAt = await publishDockerEdit(owner, community, snapshot, reader!.login)
+    const { publishedAt, command } = await publishDockerEdit(
+      owner,
+      community,
+      snapshot,
+      reader!.login,
+    )
+    const deadline = publishedAt + 135_000
     // A minute sweep can dispatch the edit, then the next sweep dispatches the derived topic match.
-    const [mention] = await settledEntries(recipient, 'mentions', 1, 135_000)
+    const [mention] = await settledEntries(
+      recipient,
+      'mentions',
+      1,
+      Math.max(1, deadline - performance.now()),
+    )
     await test.info().attach('inbox.private-arrival', {
       contentType: 'application/json',
       body: JSON.stringify({ firstVisibleMs: Math.round(performance.now() - publishedAt) }),
     })
     expect(mention.readRef).toBeTruthy()
     await expectUnread(recipient, 1, 0)
+    const merged = await privateEditEvidence(
+      community,
+      command,
+      member.memberId,
+      topic.conditionId,
+      mention.id,
+      deadline,
+    )
+    expect(merged, 'Original mention and topic Match must share the observed message').toBe(true)
+    await test.info().attach('inbox.private-merge', {
+      contentType: 'application/json',
+      body: JSON.stringify({ merged, verifiedMs: Math.round(performance.now() - publishedAt) }),
+    })
     const paused = await updateDockerTopic(recipient, community, topic)
     expect(paused.conditionId).toBe(topic.conditionId)
+    expect(await settledEntries(recipient, 'mentions', 1)).toMatchObject([{ id: mention.id }])
+    expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
     await expectUnread(recipient, 1, 0)
 
     await change('REVOKE', 2, member.memberId)
@@ -527,6 +553,13 @@ test(
     await expectUnread(recipient, 0, 0)
     const renewed = await change('GRANT', 3)
     expect(renewed.memberId).not.toBe(member.memberId)
+    expect(await data(recipient, readCommunity, { slug: community })).toEqual({
+      community: { slug: community },
+    })
+    await assertDenied(recipient, detail, { id: mention.id })
+    await assertDenied(recipient, mark, { reference: mention.readRef })
+    expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
+    expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
     await expectUnread(recipient, 0, 0)
   },
 )

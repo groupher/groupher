@@ -32,7 +32,7 @@ export default class ScenarioReporter implements Reporter {
         .filter(
           ({ name, body }) =>
             body &&
-            /^(post\.(upvote|undo-upvote)|ssr\.post\.detail|comment\.page|inbox\.delivery|inbox\.private-arrival)$/.test(
+            /^(post\.(upvote|undo-upvote)|ssr\.post\.detail|comment\.page|inbox\.delivery|inbox\.private-arrival|inbox\.private-merge)$/.test(
               name,
             ),
         )
