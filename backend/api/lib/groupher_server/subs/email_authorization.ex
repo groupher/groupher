@@ -29,7 +29,7 @@ defmodule GroupherServer.Subs.EmailAuthorization do
     Subs.TopicMatches.verify_delivery(match)
   end
 
-  defp visible(%Match{} = match) do
+  defp visible(%Match{authorization_type: :public_post} = match) do
     with {:ok, root} <-
            EventHub.source_event(
              PostPublicationJoint.registry!(),
@@ -38,10 +38,7 @@ defmodule GroupherServer.Subs.EmailAuthorization do
              1
            ),
          {:ok, fact, domain} <- PostPublicationScan.locked_source(root) do
-      case match.authorization_type do
-        :public_post -> Subs.Persist.Matches.verify_delivery(match, fact, domain)
-        :public_post_topic -> Subs.TopicMatches.recovery_eligibility(match, fact, domain)
-      end
+      Subs.Persist.Matches.verify_delivery(match, fact, domain)
     end
   end
 
