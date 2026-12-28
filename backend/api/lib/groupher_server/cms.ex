@@ -16,6 +16,21 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "读取并核对指向原 Post 首发的恢复证据。"
+  defdelegate recover_post_subscription_source(registry, event),
+    to: __MODULE__.Articles.PostRecovery,
+    as: :recover_source
+
+  @doc "核验原 Post 首发的恢复截止。"
+  defdelegate verify_post_subscription_recovery_deadline(root),
+    to: __MODULE__.Articles.PostRecovery,
+    as: :within_deadline
+
+  @doc "核验 Post 订阅首次交付的连续资格。"
+  defdelegate post_subscription_first_delivery_boundary(evidence),
+    to: __MODULE__.Articles.PostPublicationScan,
+    as: :first_delivery_boundary
+
   @doc "在收件人锁内按评论原发生、角色和提及凭据复核当前权限。"
   defdelegate comment_inbox_proofs(recipient, rows),
     to: __MODULE__.Comments.NoticeAccess,

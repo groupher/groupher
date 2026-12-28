@@ -48,6 +48,45 @@ defmodule GroupherServer.EventHub.Registry do
         post_comment_notice: :doc_comment_notice_deferred
       ]
     },
+    post_subscriptions: %{
+      modules: [
+        GroupherServer.CMS.Articles.PostPublicationEvents,
+        GroupherServer.CMS.Articles.PostDirectEvents,
+        GroupherServer.Subs.MatchEvents,
+        GroupherServer.Subs.MatchRechecks,
+        GroupherServer.Subs.ResourceEvents,
+        GroupherServer.Subs.TopicEvents,
+        GroupherServer.Subs.TopicInbox,
+        GroupherServer.Subs.TopicScan
+      ],
+      execution: [
+        subs_post_publication: :runner,
+        isolated_post_direct: :runner,
+        isolated_subs_inbox: :runner,
+        isolated_subs_recheck: :runner,
+        isolated_subs_resource: :runner,
+        isolated_topic_inbox: :runner,
+        controlled_topic_scan: :runner
+      ],
+      unused: [],
+      derived: [
+        subs_post_publication: :subs_post_scan_page,
+        subs_post_publication: :subs_post_restored,
+        subs_post_publication: :subs_post_recovery_match,
+        subs_post_publication: :subs_match_created,
+        isolated_subs_recheck: :subs_match_recheck_page,
+        isolated_subs_recheck: :subs_match_recheck,
+        isolated_subs_resource: :subs_post_resource_matched,
+        controlled_topic_scan: :subs_post_topic_matched,
+        controlled_topic_scan: :subs_post_topic_restore_page,
+        controlled_topic_scan: :subs_post_topic_restore_condition,
+        controlled_topic_scan: :subs_post_topic_restore_match,
+        controlled_topic_scan: :subs_post_topic_scan_page,
+        controlled_topic_scan: :subs_post_topic_pending_condition,
+        controlled_topic_scan: :subs_post_topic_recheck_page,
+        controlled_topic_scan: :subs_post_topic_recheck_item
+      ]
+    },
     interaction: %{
       modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
       execution: [interaction_dispatch: :interaction],
@@ -88,12 +127,19 @@ defmodule GroupherServer.EventHub.Registry do
                        @declaration_modules,
                        GroupherServer.CMS.Articles.EditMentionSource
                      )
+  @topic_modules [
+    GroupherServer.Subs.TopicEvents,
+    GroupherServer.Subs.TopicInbox,
+    GroupherServer.Subs.TopicScan
+  ]
+  @topic_listeners [:controlled_topic_scan, :isolated_topic_inbox]
   @test_build Application.compile_env(:groupher_server, :env) == :test
   @release_build Application.compile_env(:groupher_server, :env) == :prod
   @snapshot {__MODULE__, :registry}
   @ticket_outbox {__MODULE__, :ticket_outbox}
   @comment_outbox {__MODULE__, :comment_outbox}
   @follow_basis {__MODULE__, :follow_basis}
+  @post_subscription_sources {__MODULE__, :post_subscription_sources}
 
   @doc "启动时固定正式装配，禁止运行中由领域模块各自重建。"
   def install! do
@@ -163,6 +209,29 @@ defmodule GroupherServer.EventHub.Registry do
   @doc "确认评论原事实装配已完成启动。"
   def comment_outbox_ready?, do: :persistent_term.get(@comment_outbox, nil) != nil
 
+  @doc false
+  def verify_source(registry, %GroupherServer.EventHub.Model.Event{} = record) do
+    with {:ok, contract} <- event(registry, record.type, record.payload_version),
+         {:ok, routes} <- routes(registry, contract),
+         true <- routes == record.expected_routes do
+      GroupherServer.EventHub.Persist.runtime_event(contract, record)
+    else
+      _ -> {:error, :invalid_source}
+    end
+  end
+
+  @doc "读取停流后保留的 Post 首发证据，未装配执行监听器。"
+  def verify_post_subscription_source(record) do
+    @post_subscription_sources
+    |> :persistent_term.get()
+    |> Enum.find_value({:error, :invalid_source}, fn registry ->
+      case verify_source(registry, record) do
+        {:ok, _} = verified -> verified
+        {:error, _} -> nil
+      end
+    end)
+  end
+
   @doc "只读取 Ticket Outbox 取证装配，不注册执行监听器。"
   def ticket_outbox!, do: :persistent_term.get(@ticket_outbox)
 
@@ -216,6 +285,22 @@ defmodule GroupherServer.EventHub.Registry do
     check!(is_list(scopes) and Enum.uniq(scopes) == scopes, "invalid live scopes")
     check!(scopes -- Map.keys(@scopes) == [], "unknown live scope")
     check_release!(scopes)
+    recovery_seconds = Application.get_env(:groupher_server, :post_subscription_recovery_seconds)
+
+    check!(
+      is_nil(recovery_seconds) or
+        (is_integer(recovery_seconds) and recovery_seconds > 0 and :post_subscriptions in scopes),
+      "invalid post_subscription_recovery_seconds"
+    )
+
+    topics? = Application.get_env(:groupher_server, :event_hub_live_topics, false)
+    check!(is_boolean(topics?) and (not topics? or :post_subscriptions in scopes),
+      "topics require post_subscriptions")
+
+    check!(
+      :post_subscriptions not in scopes or :direct_mentions in scopes,
+      "post_subscriptions requires direct_mentions"
+    )
 
     check!(
       Enum.all?(@modules, &(not &1.__event_hub__().test_only)),
@@ -225,25 +310,45 @@ defmodule GroupherServer.EventHub.Registry do
     version = Application.spec(:groupher_server, :vsn)
     modules = [__MODULE__ | @modules]
     hashes = Enum.map(modules, & &1.module_info(:md5))
-    fingerprint = :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes}))
+    fingerprint = :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes, topics?, recovery_seconds}))
 
     identity = %{
       instance: to_string(node()),
       build: "#{version}-#{Base.encode16(fingerprint, case: :lower)}"
     }
 
-    full = assemble_scopes!(Map.keys(@scopes), identity)
-    active = if scopes == Map.keys(@scopes), do: full, else: assemble_scopes!(scopes, identity)
-    Map.put(active, :scopes, scopes)
+    read_registries =
+      Enum.map([false, true], fn enabled ->
+        assembled = assemble_scopes!([:post_subscriptions], identity, enabled)
+        events = Map.take(assembled.events, [:post_first_visible, :subs_post_scan_page])
+        listeners = assembled.listeners
+
+        %{events: events, event_names: names(events), listeners: listeners, listener_names: names(listeners)}
+      end)
+
+    :persistent_term.put(@post_subscription_sources, read_registries)
+
+    active = assemble_scopes!(scopes, identity, topics?)
+    Map.merge(active, %{scopes: scopes, post_topics: topics?, post_recovery_seconds: recovery_seconds})
   end
 
-  defp assemble_scopes!(scopes, identity) do
+  defp assemble_scopes!(scopes, identity, topics? \\ false) do
     selected = Enum.map(scopes, &Map.fetch!(@scopes, &1))
     modules = Enum.flat_map(selected, & &1.modules)
     execution = Enum.flat_map(selected, & &1.execution)
     unused = Enum.flat_map(selected, & &1.unused)
     derived = Enum.flat_map(selected, & &1.derived)
-    assemble!(modules, execution, unused, derived, identity)
+    if topics? do
+      assemble!(modules, execution, unused, derived, identity)
+    else
+      assemble!(
+        modules -- @topic_modules,
+        Keyword.drop(execution, @topic_listeners),
+        unused,
+        Keyword.drop(derived, @topic_listeners),
+        identity
+      )
+    end
   end
 
   @doc "检查命令和 CI 独立核对应用模块清单。"

@@ -8,6 +8,27 @@ defmodule GroupherServer.Subs do
 
   alias GroupherServer.Subs
 
+  @doc "读取公开 Post 订阅的受控装配状态。"
+  defdelegate publication_enabled?(), to: Subs.Config
+
+  @doc "读取本次受控执行是否启用。"
+  defdelegate publication_live?(), to: Subs.Config, as: :live?
+
+  @doc "根据原路由登记话题恢复工作。"
+  defdelegate register_topic_recovery(registry, recovery, original_routes),
+    to: Subs.TopicScan,
+    as: :register_recovery
+
+  @doc "在领取事务中恢复原话题匹配的站内投影。"
+  defdelegate recover_topic_match_in_transaction(fact, domain, match),
+    to: Subs.TopicInbox,
+    as: :recover_in_transaction
+
+  @doc "在领取事务中恢复原社区匹配的站内投影。"
+  defdelegate recover_publication_match_in_transaction(match, fact, domain),
+    to: Subs.MatchEvents,
+    as: :recover_in_transaction
+
   @doc "只在显式隔离测试中开启新命令。"
   defdelegate enabled?(), to: Subs.Config
 

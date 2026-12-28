@@ -12,10 +12,11 @@ defmodule GroupherServer.Test.Subs.TopicRecheckProbe do
 
   @doc "装配已经登记的话题事件与验收监听器。"
   def registry! do
-    EventHub.assemble_isolated!(
+    EventHub.assemble_fixture!(
       [Subs.TopicEvents, __MODULE__],
       [isolated_topic_recheck_probe: :runner],
       [subs_post_topic_matched: "isolated topic evidence only"],
+      [],
       %{instance: "meh-09", build: "topic-recheck-probe"}
     )
   end

@@ -12,7 +12,58 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
   alias Subs.Commands.UpdatePost
   alias Subs.Model.Match
 
-  setup do
+  setup tags do
+    if tags[:controlled] do
+      previous = Application.fetch_env!(:groupher_server, :event_hub_live_scopes)
+      previous_topics = Application.fetch_env(:groupher_server, :event_hub_live_topics)
+      previous_window = Application.fetch_env(:groupher_server, :post_subscription_recovery_seconds)
+      refute Subs.enabled?()
+      refute Subs.resource_enabled?()
+      assert {:error, :event_hub_disabled} = EventHub.live_registry(:post_subscriptions)
+
+      on_exit(fn ->
+        Application.put_env(:groupher_server, :event_hub_live_scopes, previous)
+        case previous_topics do
+          {:ok, value} -> Application.put_env(:groupher_server, :event_hub_live_topics, value)
+          :error -> Application.delete_env(:groupher_server, :event_hub_live_topics)
+        end
+
+        case previous_window do
+          {:ok, value} -> Application.put_env(:groupher_server, :post_subscription_recovery_seconds, value)
+          :error -> Application.delete_env(:groupher_server, :post_subscription_recovery_seconds)
+        end
+
+        EventHub.Registry.install!()
+      end)
+
+      Application.put_env(:groupher_server, :event_hub_live_topics, true)
+
+      assert_raise ArgumentError, "topics require post_subscriptions", fn ->
+        EventHub.Registry.install!()
+      end
+
+      Application.put_env(:groupher_server, :event_hub_live_scopes, [:post_subscriptions])
+
+      assert_raise ArgumentError, "post_subscriptions requires direct_mentions", fn ->
+        EventHub.Registry.install!()
+      end
+
+      Application.put_env(:groupher_server, :event_hub_live_scopes, [
+        :direct_mentions,
+        :post_subscriptions
+      ])
+
+      EventHub.Registry.install!()
+      assert Subs.resource_enabled?()
+      assert Subs.Config.topics_enabled?()
+    else
+      enable_fixture()
+    end
+
+    fixture()
+  end
+
+  defp enable_fixture do
     for key <- [
           :subs_community_commands,
           :post_publication_joint,
@@ -31,6 +82,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
       end)
     end
 
+  end
+
+  defp fixture do
     {:ok, author} = db_insert(:user)
     {:ok, reader} = db_insert(:user)
     {:ok, actor} = db_insert(:user)
@@ -53,6 +107,525 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
 
     fact = Repo.get_by!(PostPublication, target_ref: post.id)
     %{site: site, author: author, reader: reader, actor: actor, post: post, fact: fact}
+  end
+
+  @tag :controlled
+  test "受控装配从真实首发、评论和解答交付站内，并沿原工作恢复", f do
+    assert {:ok, registry} = EventHub.live_registry(:post_subscriptions)
+    assert {:ok, ^registry} = EventHub.live_registry(:direct_mentions)
+    assert ^registry = PostPublicationJoint.registry!()
+    assert ^registry = Subs.ResourceEvents.registry!()
+
+    assert {:ok, _} =
+             Subs.update_community(f.site, f.reader, Ecto.UUID.generate(), %{
+               action: :select,
+               subscription_id: 0,
+               revision: 0
+             })
+
+    assert {:error, :legacy_subscriptions_disabled} =
+             CMS.Communities.Subscriptions.Persist.subscribe(f.site, f.reader)
+
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+    command = Ecto.UUID.generate()
+
+    publish = fn ->
+      create_published_article(f.site, :post, attrs, f.author, command_id: command)
+    end
+
+    assert {:ok, published} = publish.()
+    assert {:ok, %{id: id}} = publish.()
+    assert id == published.id
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: receipt.operation_ref)
+
+    assert %{"listeners" => listeners} = root.expected_routes
+    assert Enum.sort(Map.keys(listeners)) == ["controlled_topic_scan", "subs_post_publication"]
+
+    consume(root, registry, :controlled_topic_scan)
+    consume(root, registry, :subs_post_publication)
+    assert %{id: delivery_id} =
+             delivery = Repo.get_by!(Event, type: "subs_match_created", causation_id: root.id)
+
+    assert {:ok, handoff} = EventHub.handoff(registry, delivery_id, %{})
+    work = Repo.get_by!(WorkItem, event_id: delivery.id, listener_key: "isolated_subs_inbox")
+    assert {:ok, lost} = WorkItems.claim(work.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(lost, lease_until: DateTime.add(DateTime.utc_now(:second), -1))
+    )
+
+    assert ^registry = EventHub.Registry.install!()
+    assert {:ok, ^handoff} = EventHub.handoff(registry, delivery_id, %{})
+    assert {:error, :stale_claim} = Runner.run(registry, :isolated_subs_inbox, [lost])
+    consume(delivery, registry, :isolated_subs_inbox)
+    assert Repo.get!(WorkItem, work.id).claim_generation == lost.claim_generation + 1
+    assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
+
+    choose(f, f.reader)
+    {:ok, _} =
+      CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
+
+    {comment, source} = create(f, mock_comment("controlled comment"))
+
+    refute Repo.get_by(CMS.Outbox.Event,
+             event: "comment.inbox_delivery",
+             operation_ref: source.operation_ref
+           )
+
+    consume(source, registry, :isolated_subs_resource)
+    comment_delivery =
+      Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
+
+    consume(comment_delivery, registry, :isolated_subs_resource)
+    assert {:ok, %{notification: 2, mention: 0}} = NotificationRead.summary(f.reader.id)
+
+    choose(f, f.reader, :post_solution)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Comments.accept_solution(comment, f.author, command)
+    assert {:ok, _} = CMS.Comments.accept_solution(comment, f.author, command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    source =
+      Repo.get_by!(Event, type: "subs_post_solution_scan", operation_ref: receipt.operation_ref)
+
+    consume(source, registry, :isolated_subs_resource)
+    solution_delivery =
+      Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
+
+    consume(solution_delivery, registry, :isolated_subs_resource)
+    assert {:ok, %{notification: 3, mention: 0}} = NotificationRead.summary(f.reader.id)
+    assert {:ok, %{entries: entries}} = Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+    assert length(entries) == 3
+
+    Application.delete_env(:groupher_server, :event_hub_live_topics)
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:follow, :direct_mentions])
+    EventHub.Registry.install!()
+    refute Subs.enabled?()
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:post_subscriptions)
+    assert {:ok, %{type: :post_first_visible}} = PostPublicationJoint.verify_source(root)
+  end
+
+  @tag :controlled
+  test "无订阅的直接提及沿受控 P1 交付且不登记默认 Outbox", f do
+    registry = PostPublicationJoint.registry!()
+    mention = %{
+      "type" => "mention",
+      "key" => "user:#{f.reader.login}",
+      "children" => [%{"text" => f.reader.login}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [mention]}]))
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, post} =
+             create_published_article(f.site, :post, attrs, f.author, command_id: command)
+
+    assert {:ok, %{id: id}} =
+             create_published_article(f.site, :post, attrs, f.author, command_id: command)
+
+    assert id == post.id
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    key = Jason.encode!([fact.occurrence_ref])
+    root = Repo.get_by!(Event, type: "post_first_visible", business_key: key)
+
+    assert %{"listeners" => %{"subs_post_publication" => _}} = root.expected_routes
+
+    refute Repo.get_by(CMS.Outbox.Event,
+             event: "article.inbox_delivery",
+             operation_ref: root.operation_ref
+           )
+
+    refute Repo.get_by(Event, type: "article_first_mention_delivery", causation_id: root.id)
+    consume(root, registry, :subs_post_publication)
+    assert matches(root) == []
+
+    direct = Repo.get_by!(Event, type: "post_direct_requested", causation_id: root.id)
+    consume(direct, registry, :isolated_post_direct)
+    assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+    assert {:ok, %{entries: [_]}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+  end
+
+  @tag :controlled
+  test "公开 Post 归档后原首发扫描仍可交付", f do
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, _} = select_community(f.site, f.reader)
+    {post, root} = publish_with_deadline(f)
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+
+    assert {:ok, %{state: :archived}} =
+             CMS.Articles.Lifecycle.transition(post, :archived, fact.article_lifecycle_version)
+
+    consume(root, registry, :subs_post_publication)
+    [match] = matches(root)
+    delivery = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+    consume(delivery, registry, :isolated_subs_inbox)
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(f.reader.id)
+  end
+
+  @tag :controlled
+  test "恢复后撤销提及将原通知移回订阅流", f do
+    registry = PostPublicationJoint.registry!()
+    assert {:ok, _} = select_community(f.site, f.reader)
+
+    mention = %{
+      "type" => "mention",
+      "key" => "user:#{f.reader.login}",
+      "children" => [%{"text" => f.reader.login}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [mention]}]))
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+
+    assert {:ok, post} =
+             create_published_article(f.site, :post, attrs, f.author, command_id: Ecto.UUID.generate())
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
+    consume(root, registry, :subs_post_publication)
+    direct = Repo.get_by!(Event, type: "post_direct_requested", causation_id: root.id)
+    consume(direct, registry, :isolated_post_direct)
+    assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+
+    article = Repo.get!(CMS.Model.Article, post.id)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.site)
+    restore_post(f, item)
+    work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+    body = mock_body_bag(mock_rich_text("撤销原提及"))
+
+    assert {:ok, edited} =
+             CMS.Articles.save_working_copy(
+               article, f.site, work.id, %{body_bag: body}, work.revision, f.author, Ecto.UUID.generate()
+             )
+
+    assert {:ok, _} =
+             CMS.Articles.publish_article(
+               article, f.site, %{working_copy_id: work.id, revision: edited.revision},
+               fact.selection_ref, f.author, Ecto.UUID.generate()
+             )
+
+    assert {:ok, groups} = CMS.publication_mention_receipts([{fact, f.reader.id}])
+    assert [%{revoked_at: %DateTime{}, instance_id: instance}] =
+             Map.fetch!(groups, {fact.occurrence_ref, fact.scope_ref, f.reader.id})
+
+    revoked = Repo.get_by!(Event, type: "post_direct_revoked", suboperation_ref: instance)
+    consume(revoked, registry, :isolated_post_direct)
+    assert {:ok, %{mention: 0, notification: 1}} = NotificationRead.summary(f.reader.id)
+  end
+
+  @tag :controlled
+  test "启用受控装配后关闭既有默认 P1，原 Outbox 继续处理无订阅提及", f do
+    active = PostPublicationJoint.registry!()
+    Application.put_env(:groupher_server, :event_hub_live_topics, false)
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:follow])
+    EventHub.Registry.install!()
+
+    mention = %{
+      "type" => "mention",
+      "key" => "user:#{f.reader.login}",
+      "children" => [%{"text" => f.reader.login}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => [mention]}]))
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, post} =
+             create_published_article(f.site, :post, attrs, f.author, command_id: command)
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
+    assert %{"unused_reason" => "原站内首发事实"} = root.expected_routes
+
+    outbox =
+      Repo.get_by!(CMS.Outbox.Event,
+        event: "article.inbox_delivery",
+        operation_ref: root.operation_ref
+      )
+
+    assert {:ok, _} = CMS.Articles.MentionOutbox.deliver(outbox)
+    assert {:ok, %{entries: [_]}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, active.scopes)
+    Application.put_env(:groupher_server, :event_hub_live_topics, active.post_topics)
+    EventHub.Registry.install!()
+
+    assert {:ok, %{entries: [_]}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+    {:ok, destination} = mock_community(f.author)
+    move = Ecto.UUID.generate()
+
+    assert {:ok, _} = CMS.Articles.move(f.site, destination, post.id, [], f.author, move)
+    assert {:ok, _} = CMS.Articles.move(f.site, destination, post.id, [], f.author, move)
+    receipt = Repo.get_by!(CommandReceipt, command_id: move)
+
+    withdrawal =
+      Repo.get_by!(CMS.Outbox.Event,
+        event: "article.inbox_delivery",
+        operation_ref: receipt.operation_ref
+      )
+
+    refute Repo.get_by(Event, type: "post_direct_scope_closed", operation_ref: receipt.operation_ref)
+    assert {:ok, _} = CMS.Articles.MentionOutbox.deliver(withdrawal)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+    assert Repo.get!(Event, root.id) == root
+  end
+
+  @tag :controlled
+  test "实际回收后旧扫描耗尽，缺少原恢复截止时真实恢复不补发", f do
+    registry = PostPublicationJoint.registry!()
+
+    readers =
+      for _ <- 1..6 do
+        {:ok, user} = db_insert(:user)
+        assert {:ok, %{current: current}} = select_community(f.site, user)
+        {user, current}
+      end
+
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+
+    assert {:ok, post} =
+             create_published_article(f.site, :post, attrs, f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
+    consume(root, registry, :subs_post_publication)
+    originals = matches(root)
+    assert length(originals) == 4
+    page = Repo.get_by!(Event, type: "subs_post_scan_page", causation_id: root.id)
+    assert {:ok, _} = EventHub.handoff(registry, page.id, %{})
+    work = Repo.get_by!(WorkItem, event_id: page.id, listener_key: "subs_post_publication")
+
+    article = Repo.get!(CMS.Model.Article, fact.target_ref)
+    assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.site)
+
+    for attempt <- 1..8 do
+      row = Repo.get!(WorkItem, work.id)
+
+      Repo.update!(
+        Ecto.Changeset.change(row, available_at: DateTime.add(DateTime.utc_now(:second), -1))
+      )
+
+      assert {:ok, claim} = WorkItems.claim(work.id)
+      assert {:ok, [result]} = Runner.run(registry, :subs_post_publication, [claim])
+      assert result.attempts == attempt
+      assert result.status == if(attempt == 8, do: :failed, else: :pending)
+    end
+
+    {withdrawn, choice} =
+      Enum.find(readers, fn {user, _} ->
+        Enum.any?(originals, &(&1.recipient_id == user.id))
+      end)
+
+    assert {:ok, _} =
+             Subs.update_community(f.site, withdrawn, Ecto.UUID.generate(), %{
+               action: :cancel,
+               subscription_id: choice.subscription_id,
+               revision: choice.revision
+             })
+
+    assert {:ok, _} = select_community(f.site, withdrawn)
+    assert {:ok, late} = db_insert(:user)
+    assert {:ok, _} = select_community(f.site, late)
+
+    command = Ecto.UUID.generate()
+
+    for _ <- 1..2 do
+      assert {:ok, %{id: id}} =
+               CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+                 command_id: command,
+                 community_id: f.site.id,
+                 thread: :post
+               )
+
+      assert id == post.id
+    end
+
+    assert {:ok, states} = CMS.Articles.PostPublications.verify([fact.occurrence_ref])
+    assert %{original_visibility?: false, status: :public} = states[fact.occurrence_ref]
+
+    assert Repo.get!(WorkItem, work.id).status == :failed
+    assert {:ok, _} = EventHub.handoff(registry, page.id, %{})
+    assert Repo.get!(WorkItem, work.id).status == :failed
+    assert matches(root) == originals
+    assert Repo.get!(PostPublication, fact.occurrence_ref) == fact
+
+    for match <- originals do
+      delivery =
+        Repo.get_by!(Event,
+          type: "subs_match_created",
+          business_key: Jason.encode!([match.match_ref])
+        )
+      assert {:ok, _} = EventHub.handoff(registry, delivery.id, %{})
+      row = Repo.get_by!(WorkItem, event_id: delivery.id, listener_key: "isolated_subs_inbox")
+      assert {:ok, claim} = WorkItems.claim(row.id)
+      assert {:ok, [%WorkItem{status: :pending, last_error_code: "post_recovery_deadline_unverified"}]} =
+               Runner.run(registry, :isolated_subs_inbox, [claim])
+
+      assert {:ok, %{notification: 0}} = NotificationRead.summary(match.recipient_id)
+    end
+
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(late.id)
+  end
+
+  @tag :controlled
+  test "真实恢复按原 P1 的绝对截止续页，重放不补收已撤权或迟到账号", f do
+    assert_raise ArgumentError, "invalid post_subscription_recovery_seconds", fn ->
+      recovery_snapshot(0)
+    end
+
+    registry = recovery_snapshot(120)
+
+    readers =
+      for _ <- 1..6 do
+        {:ok, user} = db_insert(:user)
+        assert {:ok, %{current: choice}} = select_community(f.site, user)
+        {user, choice}
+      end
+
+    {post, root} = publish_with_deadline(f)
+    assert root.payload["recovery_deadline"] == DateTime.to_unix(root.occurred_at) + 120
+    assert {:ok, source} = EventHub.source_event(registry, root.id, :post_first_visible, 1)
+    changed = Map.update!(source.payload, :recovery_deadline, &(&1 + 1))
+    assert {:error, :event_conflict} =
+             Repo.transact_result(fn ->
+               EventHub.persist(registry, :post_first_visible, 1, changed, source.meta)
+             end)
+
+    consume(root, registry, :subs_post_publication)
+    originals = matches(root)
+    assert length(originals) == 4
+
+    {withdrawn, choice} =
+      Enum.find(readers, fn {user, _} -> Enum.any?(originals, &(&1.recipient_id == user.id)) end)
+
+    assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
+
+    assert {:ok, _} =
+             Subs.update_community(f.site, withdrawn, Ecto.UUID.generate(), %{
+               action: :cancel,
+               subscription_id: choice.subscription_id,
+               revision: choice.revision
+             })
+
+    assert {:ok, _} = select_community(f.site, withdrawn)
+    {:ok, late} = db_insert(:user)
+    assert {:ok, _} = select_community(f.site, late)
+
+    # 启动快照变更不能覆盖已捕获的原截止。
+    registry = recovery_snapshot(nil)
+    receipt = restore_post(f, item)
+    recovered =
+      Repo.get_by!(Event, type: "subs_post_restored", operation_ref: receipt.operation_ref)
+
+    assert recovered.causation_id == root.id
+
+    stopped_page = Repo.get_by!(Event, type: "subs_post_scan_page", causation_id: root.id)
+    assert {:ok, _} = EventHub.handoff(registry, stopped_page.id, %{})
+    stopped = Repo.get_by!(WorkItem, event_id: stopped_page.id, listener_key: "subs_post_publication")
+    assert {:ok, claim} = WorkItems.claim(stopped.id)
+    assert {:ok, [%WorkItem{status: :pending}]} = Runner.run(registry, :subs_post_publication, [claim])
+
+    consume(recovered, registry, :subs_post_publication)
+    page = Repo.get_by!(Event, type: "subs_post_restored", causation_id: recovered.id)
+    assert page.payload["cursor"] > 0
+    consume(page, registry, :subs_post_publication)
+    assert {:ok, _} = EventHub.handoff(registry, recovered.id, %{})
+
+    deliveries =
+      Repo.all(
+        from(e in Event,
+          where: e.type == "subs_post_recovery_match" and e.operation_ref == ^receipt.operation_ref
+        )
+      )
+
+    assert length(deliveries) == 5
+
+    for delivery <- deliveries do
+      consume(delivery, registry, :subs_post_publication)
+      assert {:ok, _} = EventHub.handoff(registry, delivery.id, %{})
+    end
+
+    for match <- matches(root) -- originals do
+      ordinary = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+      consume(ordinary, registry, :isolated_subs_inbox)
+    end
+
+    original_cutoff = root.payload["recovery_deadline"]
+    assert Repo.get!(Event, root.id).payload["recovery_deadline"] == original_cutoff
+
+    for {user, _} <- readers do
+      count = if user.id == withdrawn.id, do: 0, else: 1
+      assert {:ok, %{notification: ^count}} = NotificationRead.summary(user.id)
+    end
+
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(late.id)
+    assert Enum.all?(matches(root), &(&1.source_event_id == root.id))
+  end
+
+  @tag :controlled
+  test "已过原 UTC 截止的真实恢复不登记工作，配置变长也不续期", f do
+    recovery_snapshot(1)
+    {:ok, reader} = db_insert(:user)
+    assert {:ok, _} = select_community(f.site, reader)
+    {post, root} = publish_with_deadline(f)
+    deadline = root.payload["recovery_deadline"]
+    assert deadline == DateTime.to_unix(root.occurred_at) + 1
+    assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
+
+    recovery_snapshot(120)
+    remaining = deadline * 1000 - DateTime.to_unix(DateTime.utc_now(), :millisecond)
+    if remaining > 0, do: Process.sleep(remaining)
+
+    receipt = restore_post(f, item)
+    refute Repo.get_by(Event, type: "subs_post_restored", operation_ref: receipt.operation_ref)
+    assert matches(root) == []
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(reader.id)
+  end
+
+  defp recovery_snapshot(seconds) do
+    Application.put_env(:groupher_server, :post_subscription_recovery_seconds, seconds)
+    EventHub.Registry.install!()
+  end
+
+  defp publish_with_deadline(f) do
+    attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
+
+    assert {:ok, published} =
+             create_published_article(f.site, :post, attrs, f.author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    fact = Repo.get_by!(PostPublication, target_ref: published.id)
+    root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
+    {Repo.get!(CMS.Model.Article, published.id), root}
+  end
+
+  defp restore_post(f, item) do
+    command = Ecto.UUID.generate()
+
+    for _ <- 1..2 do
+      assert {:ok, _} =
+               CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+                 command_id: command,
+                 community_id: f.site.id,
+                 thread: :post
+               )
+    end
+
+    Repo.get_by!(CommandReceipt, command_id: command)
+  end
+
+  defp select_community(site, user) do
+    Subs.update_community(site, user, Ecto.UUID.generate(), %{
+      action: :select,
+      subscription_id: 0,
+      revision: 0
+    })
   end
 
   for order <- [:direct_first, :match_first] do

@@ -4,13 +4,12 @@ defmodule GroupherServer.Subs.TopicEvents do
 
       首次 Match -> TopicEvents -> 隔离 EventHub 交接
   """
-  use GroupherServer.EventHub, test_only: true
+  use GroupherServer.EventHub
 
   alias GroupherServer.{EventHub, Subs}
   alias EventHub.Meta
   alias Subs.Model.Match
 
-  @test_build Application.compile_env(:groupher_server, :env) == :test
   @payload [:match_ref, :recipient_id, :scope_ref, :occurrence_ref, :target_ref]
 
   event(:subs_post_topic_matched,
@@ -30,43 +29,53 @@ defmodule GroupherServer.Subs.TopicEvents do
   )
 
   @doc "仅隔离验收，消息消费须另行接入。"
-  def registry! do
-    EventHub.assemble_isolated!(
-      [__MODULE__],
-      [],
-      [
-        subs_post_topic_matched: "isolated topic evidence only",
-        subs_post_topic_choice_changed: "isolated topic recheck evidence only"
-      ],
-      %{instance: "meh-09", build: "topic-v1"}
-    )
+  if Application.compile_env(:groupher_server, :env) == :test do
+    def registry! do
+      EventHub.assemble_fixture!(
+        [__MODULE__],
+        [],
+        [
+          subs_post_topic_matched: "isolated topic evidence only",
+          subs_post_topic_choice_changed: "isolated topic recheck evidence only"
+        ],
+        [],
+        %{instance: "meh-09", build: "topic-v1"}
+      )
+    end
+  else
+    def registry!, do: raise(ArgumentError, "controlled topic snapshot unavailable")
   end
 
   @doc "本人变更与原话题重查范围在同一事务登记。"
   def choice_changed(action, community, recipient, result, operation)
 
-  if @test_build do
-    def choice_changed(action, community, recipient, result, operation)
-        when action in [:pause, :resume, :cancel] do
-      payload =
-        result
-        |> Map.take([:subscription_id, :condition_id, :boundary])
-        |> Map.merge(%{
-          community_ref: community,
-          recipient_id: recipient,
-          action: to_string(action)
-        })
+  def choice_changed(action, community, recipient, result, operation)
+      when action in [:pause, :resume, :cancel] do
+    payload =
+      result
+      |> Map.take([:subscription_id, :condition_id, :boundary])
+      |> Map.merge(%{
+        community_ref: community,
+        recipient_id: recipient,
+        action: to_string(action)
+      })
 
-      meta = %Meta{
-        operation_ref: operation,
-        suboperation_ref: to_string(payload.condition_id),
-        occurred_at: DateTime.utc_now(:second)
-      }
+    meta = %Meta{
+      operation_ref: operation,
+      suboperation_ref: to_string(payload.condition_id),
+      occurred_at: DateTime.utc_now(:second)
+    }
 
+    if Subs.Config.topics_enabled?() do
       registry =
-        Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+        case EventHub.live_registry(:post_subscriptions) do
+          {:ok, %{post_topics: true} = live} -> live
+          _ -> Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+        end
 
       EventHub.persist(registry, :subs_post_topic_choice_changed, 1, payload, meta)
+    else
+      {:ok, :unchanged}
     end
   end
 

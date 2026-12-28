@@ -19,7 +19,7 @@ defmodule GroupherServer.Subs.TopicReads do
   def verify(recipient, anchors)
       when is_integer(recipient) and recipient > 0 and is_list(anchors) and
              length(anchors) in 1..100 do
-    with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
+    with true <- Repo.in_transaction?(),
          true <- Enum.all?(anchors, &valid_anchor?/1),
          input = Map.new(anchors, &{&1.match_ref, &1}),
          true <- map_size(input) == length(anchors),
@@ -143,7 +143,8 @@ defmodule GroupherServer.Subs.TopicReads do
   defp valid_p1?(event, fact) do
     payload = Map.new(@p1_payload, &{Atom.to_string(&1), Map.fetch!(fact, &1)})
 
-    event.payload == payload and event.business_key == Jason.encode!([fact.occurrence_ref]) and
+    Map.delete(event.payload, "recovery_deadline") == payload and
+      event.business_key == Jason.encode!([fact.occurrence_ref]) and
       event.operation_ref == fact.operation_ref and
       event.suboperation_ref == fact.suboperation_ref and
       DateTime.compare(event.occurred_at, fact.occurred_at) == :eq and is_nil(event.causation_id)

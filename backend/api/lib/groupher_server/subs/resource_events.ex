@@ -1,10 +1,10 @@
 defmodule GroupherServer.Subs.ResourceEvents do
   @moduledoc """
-  仅在隔离事务中处理原评论首次可见和真实解答变化，按原条件逐页登记 Match。
+  在受控装配中处理原评论首次可见和真实解答变化，按原条件逐页登记 Match。
 
       CMS 原发生 -> 原边界 -> 条件页 -> 站内依据
   """
-  use GroupherServer.EventHub, key: :isolated_subs_resource, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :isolated_subs_resource, isolated: true
 
   import Ecto.Query
 
@@ -47,14 +47,26 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   listen([:subs_post_resource_scan, :subs_post_solution_scan, :subs_post_resource_matched])
 
-  @doc "独立装配资源监听器，原发生仍由 CMS 维护。"
+  @doc "读取受控资源监听装配，原发生仍由 CMS 维护。"
   def registry! do
-    EventHub.assemble_isolated!(
-      [__MODULE__],
-      [isolated_subs_resource: :runner],
-      [],
-      %{instance: "meh-08", build: "resource-v1"}
-    )
+    case EventHub.live_registry(:post_subscriptions) do
+      {:ok, registry} -> registry
+      {:error, :event_hub_disabled} -> closed_registry!()
+    end
+  end
+
+  if Application.compile_env(:groupher_server, :env) == :test do
+    defp closed_registry! do
+      EventHub.assemble_fixture!(
+        [__MODULE__],
+        [isolated_subs_resource: :runner],
+        [],
+        [],
+        %{instance: "meh-08", build: "resource-v1"}
+      )
+    end
+  else
+    defp closed_registry!, do: raise(ArgumentError, "Post subscription delivery is disabled")
   end
 
   @doc "首次可见事务内只登记一个范围扫描，原评论身份与域边界不可替换。"

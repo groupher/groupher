@@ -1,10 +1,10 @@
 defmodule GroupherServer.Subs.MatchRechecks do
   @moduledoc """
-  隔离装配中的主动撤权。原命令只登记重查，监听器按原事实复核并撤销单条依据。
+  受控装配中的主动撤权。原命令只登记重查，监听器按原事实复核并撤销单条依据。
 
       区间或范围终止 -> EventHub -> 原 Match 和 P1 -> 站内撤销
   """
-  use GroupherServer.EventHub, key: :isolated_subs_recheck, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :isolated_subs_recheck, isolated: true
 
   import Ecto.Query
 
@@ -13,7 +13,6 @@ defmodule GroupherServer.Subs.MatchRechecks do
   alias Subs.Model.Match
   alias Subs.Persist.Matches
 
-  @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @page_size 4
 
@@ -89,41 +88,36 @@ defmodule GroupherServer.Subs.MatchRechecks do
   end
 
   defp enabled? do
-    @test_build and Application.get_env(:groupher_server, :post_publication_joint, false)
+    Subs.Config.publication_enabled?()
   end
 
   defp enqueue(type, ref, generation, operation_ref, time \\ DateTime.utc_now(:second))
 
-  # 只在测试构建接入动态装配，生产命令图不依赖隔离 registry。
-  if @test_build do
-    defp enqueue(type, ref, generation, operation_ref, time) do
-      if enabled?() do
-        payload = %{
-          scope_type: type,
-          scope_ref: ref,
-          generation: generation,
-          change_ref: operation_ref
-        }
+  defp enqueue(type, ref, generation, operation_ref, time) do
+    if enabled?() do
+      payload = %{
+        scope_type: type,
+        scope_ref: ref,
+        generation: generation,
+        change_ref: operation_ref
+      }
 
-        meta = %EventHub.Meta{
-          operation_ref: operation_ref,
-          suboperation_ref: type,
-          occurred_at: time
-        }
+      meta = %EventHub.Meta{
+        operation_ref: operation_ref,
+        suboperation_ref: type,
+        occurred_at: time
+      }
 
-        EventHub.persist(
-          PostPublicationJoint.registry!(),
-          :subs_match_recheck_scope,
-          1,
-          payload,
-          meta
-        )
-      else
-        {:ok, :disabled}
-      end
+      EventHub.persist(
+        PostPublicationJoint.registry!(),
+        :subs_match_recheck_scope,
+        1,
+        payload,
+        meta
+      )
+    else
+      {:ok, :disabled}
     end
-  else
-    defp enqueue(_, _, _, _, _), do: {:ok, :disabled}
   end
 
   @doc false
