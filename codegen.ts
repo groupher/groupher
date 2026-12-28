@@ -8,6 +8,7 @@ export const sharedDocuments = [
   'frontend/core/schemas/pages/article.fragments.ts',
   'frontend/core/schemas/pages/articleStats.ts',
   'frontend/core/schemas/pages/post.ts',
+  'frontend/core/schemas/pages/search.ts',
   'frontend/core/schemas/pages/blog.ts',
   'frontend/core/schemas/pages/ticket.ts',
   'frontend/core/schemas/pages/ticketFeedback.ts',
