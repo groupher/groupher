@@ -119,6 +119,14 @@ jobs:
             test -s .playwright/scenarios/bs2-ci/bs2.github.identity/bs2.github.identity/report.json
             test -s .playwright/scenarios/bs2-ci/bs2.github.interrupt/recovery.json
           fi
+          if [ "$SCENARIO_INBOX" = 1 ]; then
+            bun -e '
+              const report = require("./full-e2e/e2e/report.json")
+              if (!report.samples.some(({ key, status }) =>
+                key === "community.account.inbox-isolation" && status === "passed"
+              )) throw new Error("Missing passing inbox isolation scenario")
+            '
+          fi
           if [ "$SCENARIO_BS3" = 1 ]; then
             test -s .playwright/scenarios/bs3-ci/summary.json
           fi

@@ -33,6 +33,16 @@ const globalPaths = [
   '.github/workflows/scenario-nightly.yml',
 ]
 const domains = {
+  'accounts.json': [
+    'frontend/core/ui/AccountUnit',
+    'frontend/core/query/inbox',
+    'frontend/core/query/inboxOperation',
+    'frontend/core/stores/account',
+    'backend/api/lib/groupher_server/accounts',
+    'backend/api/lib/groupher_server/messaging',
+    'backend/api/lib/groupher_server_web/resolvers/accounts',
+    'backend/api/lib/groupher_server_web/schema/account',
+  ],
   'landing.json': ['frontend/landing'],
   'assets.json': [
     'frontend/workspace/src/routes/$community/assets.tsx',

@@ -36,6 +36,35 @@ const entries = [
 ]
 const choose = (files = [], options = {}) => makePlan({ entries, units, files, ...options })
 
+test('收件箱领域变更选择真实双账号执行键，无关路径不触发', () => {
+  const [entry] = JSON.parse(
+    readFileSync(new URL('../../scenarios/registry/accounts.json', import.meta.url)),
+  )
+  const key = 'community.account.inbox-isolation'
+  const source = 'community/inbox.live.spec.ts:114'
+  const select = (...files) =>
+    makePlan({
+      entries: [{ ...entry, registry: 'accounts.json' }],
+      units: { e2e: new Map([e2e(key, source)]) },
+      files,
+    })
+
+  for (const file of [
+    'frontend/core/ui/AccountUnit/Inbox.tsx',
+    'frontend/core/query/inboxOperation.ts',
+    'backend/api/lib/groupher_server/messaging/notification_read.ex',
+    'backend/api/lib/groupher_server_web/schema/account/account_mutations.ex',
+    'backend/api/schema.graphql',
+    'frontend/e2e/scenarios/community/inbox.live.spec.ts',
+  ]) {
+    const plan = select(file)
+    assert.deepEqual(plan.scenarios, { 'accounts.inbox': { e2e: [key] } })
+    assert.deepEqual(Object.keys(plan.selected.e2e), [key])
+  }
+
+  assert.deepEqual(select('docs/feature/messaging/roadmap/inbox-and-delivery.md').selected, {})
+})
+
 test('候选删除 SQL 预算后仍按基线选择，现存分区的解析及读取错误继续抛出', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'scenario-budgets-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))

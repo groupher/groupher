@@ -1,13 +1,6 @@
 [
   {
     "id": "accounts.inbox",
-    "triggers": [
-      "frontend/core/ui/AccountUnit",
-      "frontend/core/query/inbox.ts",
-      "frontend/core/stores/account",
-      "backend/api/lib/groupher_server/accounts",
-      "backend/api/lib/groupher_server/messaging"
-    ],
     "checks": { "e2e": { "tests": ["community.account.inbox-isolation"] } }
   }
 ]
