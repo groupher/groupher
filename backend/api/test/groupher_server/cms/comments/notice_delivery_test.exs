@@ -208,6 +208,24 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
       assert {:ok, [%{status: :completed}]} = consume(change)
 
+      occurrence = Integer.to_string(reply.id)
+      recipient = ctx.owner.id
+
+      assert [{generation, nil}] =
+               Repo.all(
+                 from(n in "notice_facts",
+                   prefix: "messaging",
+                   join: r in "notice_reasons",
+                   prefix: "messaging",
+                   on: r.notice_id == n.id,
+                   where: n.recipient_id == ^recipient and n.occurrence_ref == ^occurrence,
+                   where: r.type == "reply" and is_nil(r.revoked_at),
+                   select: {r.inbox_generation, r.email_generation}
+                 )
+               )
+
+      assert is_integer(generation)
+
       assert {:ok, %{entries: [%{id: ^original}]}} =
                NotificationRead.page(ctx.owner.id, "notification", 10, nil, 1, authorize)
 

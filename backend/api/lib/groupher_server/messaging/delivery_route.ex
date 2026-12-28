@@ -10,33 +10,44 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
   alias GroupherServer.{Accounts, Repo}
   alias Accounts.Model.User
 
+  @isolated Mix.env() == :test
+
   @doc "受控登记。原意图相同的重放只读，地址变更或迟到操作不能复活旧证明。"
   def register(recipient, expected_revision, address, enabled, operation_ref)
       when is_integer(recipient) and recipient > 0 and is_integer(expected_revision) and
              expected_revision >= 0 and is_binary(address) and is_boolean(enabled) do
-    with true <- isolated?(),
-         {:ok, operation} <- Ecto.UUID.dump(operation_ref) do
-      Repo.transact_result(fn ->
-        {email, previous} = lock(recipient)
-        intent = digest({recipient, expected_revision, address, enabled})
-
-        register_locked(
-          recipient,
-          email,
-          previous,
-          expected_revision,
-          address,
-          enabled,
-          operation,
-          intent
-        )
-      end)
+    if @isolated do
+      register_isolated(recipient, expected_revision, address, enabled, operation_ref)
     else
-      _ -> {:error, :route_denied}
+      {:error, :route_denied}
     end
   end
 
   def register(_, _, _, _, _), do: {:error, :route_denied}
+
+  defp register_isolated(recipient, expected_revision, address, enabled, operation_ref) do
+    case Ecto.UUID.dump(operation_ref) do
+      {:ok, operation} ->
+        Repo.transact_result(fn ->
+          {email, previous} = lock(recipient)
+          intent = digest({recipient, expected_revision, address, enabled})
+
+          register_locked(
+            recipient,
+            email,
+            previous,
+            expected_revision,
+            address,
+            enabled,
+            operation,
+            intent
+          )
+        end)
+
+      :error ->
+        {:error, :route_denied}
+    end
+  end
 
   defp register_locked(_, email, _, _, address, _, _, _) when email != address or address == "" do
     {:error, :address_mismatch}
@@ -92,7 +103,7 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
 
   @doc "在同一事务中先锁账号，再锁地址证明。缺失、撤销、换址或关闭均拒绝。"
   def current_in_transaction(recipient) do
-    if isolated?() and Repo.in_transaction?() do
+    if @isolated and Repo.in_transaction?() do
       case lock(recipient) do
         {email, %{enabled: true, verified_at: %DateTime{}} = row}
         when is_binary(email) and email != "" ->
@@ -229,6 +240,5 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
     )
   end
 
-  defp isolated?, do: Application.get_env(:groupher_server, :env) == :test
   defp digest(value), do: :crypto.hash(:sha256, :erlang.term_to_binary(value, [:deterministic]))
 end

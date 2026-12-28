@@ -6,7 +6,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   use GroupherServer.TestMate, async: false
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{EventHub, Jobs, Messaging, Performance, ReviewBot, Subs}
+  alias GroupherServer.{Accounts, EventHub, Jobs, Messaging, Performance, ReviewBot, Subs}
+  alias Accounts.Model.User
+  alias Messaging.{DeliveryRoute, DeliveryStore}
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias CMS.Model.{ArticleEvent, BindingInstance, CommandReceipt, PostPublication}
   alias CMS.Model.Mentions.{Receipt, Relation}
@@ -573,6 +575,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, [%{id: message}]} =
                Messaging.NotificationStore.page(f.reader.id, 10, "mention")
 
+      assert_inbox_only(f.reader.id)
+
       id = Ecto.UUID.generate()
       assert {:ok, %{current: paused}} = change_choice(f.community, f.reader, f.rule, :pause, id)
       assert {:ok, _} = change_choice(f.community, f.reader, paused, :resume)
@@ -585,6 +589,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       )
 
       assert {:ok, :mention} = deliver_direct(event.causation_id, f.reader)
+      notice_id = assert_inbox_only(f.reader.id)
+      assert_mail_freeze_denied(f.reader.id, notice_id)
 
       assert {:ok, [%{id: ^message, unread: true}]} =
                Messaging.NotificationStore.page(f.reader.id, 10, "mention")
@@ -629,6 +635,55 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert [%Receipt{revoked_at: %DateTime{}}] =
                rows[{fact.occurrence_ref, fact.scope_ref, f.reader.id}]
     end
+  end
+
+  defp assert_inbox_only(recipient) do
+    notice_id =
+      Repo.one!(
+        from(n in "notice_facts",
+          prefix: "messaging",
+          where: n.recipient_id == ^recipient,
+          select: n.id
+        )
+      )
+
+    reasons =
+      Repo.all(
+        from(r in "notice_reasons",
+          prefix: "messaging",
+          where: r.notice_id == ^notice_id,
+          select: {r.type, r.inbox_generation, r.email_generation}
+        )
+      )
+
+    assert Enum.any?(reasons, fn {type, inbox, _} -> type == "mention" and is_integer(inbox) end)
+    assert Enum.any?(reasons, fn {type, _, _} -> type == "subscription" end)
+    assert Enum.all?(reasons, fn {_, _, email} -> is_nil(email) end)
+    notice_id
+  end
+
+  defp assert_mail_freeze_denied(recipient, notice_id) do
+    email = Repo.get!(User, recipient).email
+
+    assert {:ok, _} =
+             DeliveryRoute.register(recipient, 0, email, true, Ecto.UUID.generate())
+
+    route = {recipient, 1, :private}
+    assert {:ok, id} = DeliveryStore.plan(notice_id, "shared", 1, route, %{daily: 10})
+    assert {:ok, claim} = DeliveryStore.claim([id], "worker", 10, true)
+    identity = {:email, "isolated", String.replace(Ecto.UUID.generate(), "-", ""), 1}
+
+    proof = %{
+      now: 10,
+      channel_enabled: true,
+      routes: %{id => route},
+      proofs: %{id => %{revision: 1, continuity: 1, reasons: %{mention: :eligible}}}
+    }
+
+    assert {:error, :reconcile_only} =
+             DeliveryStore.freeze_verified(recipient, claim, identity, "request", fn -> proof end)
+
+    assert {:error, :attempt_mismatch} = DeliveryStore.proof(identity)
   end
 
   defp remove_direct(f, fact) do
