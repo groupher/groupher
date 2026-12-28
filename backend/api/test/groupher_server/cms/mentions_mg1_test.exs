@@ -168,7 +168,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
   test "父资源永久清理覆盖来边、出边和子评论，保留旧实例的撤销凭据", ctx do
     source = selected(ctx.post, ctx.community)
     assert {:ok, %{current: [row]}} = capture(source)
-    assert {:ok, [_]} = attach(source, publication(source, @p1))
+    assert %Receipt{occurrence_type: :publication} = Repo.get_by!(Receipt, instance_id: row.id)
 
     {_, other, _, _} = mock_article(:blog, ctx.community, ctx.author)
     incoming = selected(other, ctx.community)
@@ -216,17 +216,15 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
 
   test "两处引用共用 R，首次公开只关联一次，重放和冲突均不覆盖原事实", ctx do
     selection = selected(ctx.post, ctx.community)
-    fact = publication(selection, @p1)
 
     assert {:ok, %{current: [row], removed: []}} = capture(selection)
     assert row.occurrences_count == 2
     assert row.target_user_id == ctx.bob.id
     assert Enum.map(row.positions["items"], & &1["path"]) == [[0, 0], [0, 1]]
-    refute Repo.get_by(Receipt, instance_id: row.id)
-    assert {:ok, [receipt]} = attach(selection, fact)
-    assert receipt.instance_id == row.id
-    assert receipt.occurrence_ref == @p1
+    assert [receipt] = Repo.all(from(r in Receipt, where: r.instance_id == ^row.id))
+    assert receipt.occurrence_type == :publication
     assert receipt.scope_ref == selection.binding_ref
+    fact = %{publication(selection, receipt.occurrence_ref) | occurred_at: receipt.occurred_at}
     assert {:ok, []} = attach(selection, fact)
 
     assert {:error, :conflicting_mention_occurrence} =
@@ -240,25 +238,35 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert {:ok, %{current: [again]}} = capture(selection)
     assert again.id == row.id
     assert again.first_seen_at == row.first_seen_at
-    assert Repo.get_by!(Receipt, instance_id: row.id).occurrence_ref == @p1
+    assert Repo.get_by!(Receipt, instance_id: row.id).occurrence_ref == receipt.occurrence_ref
   end
 
   test "来源拒绝后整笔回滚，原绑定和选版不匹配时无关系残留", ctx do
-    selection = selected(ctx.post, ctx.community)
+    {:ok, destination} = mock_community(ctx.author)
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               BindingPersist.mirror(ctx.post, destination, Ecto.UUID.generate())
+             end)
+
+    selection = selected(ctx.post, destination)
     fact = publication(selection, @p1)
     before = Repo.get_by!(Relation, source_article_id: ctx.post.id)
+    original = Repo.get_by!(Receipt, instance_id: before.id)
+    refute Repo.get_by(Receipt, instance_id: before.id, scope_ref: selection.binding_ref)
 
     assert {:error, :source_rejected} =
              Repo.transact_result(fn ->
                with {:ok, _} <- Mentions.capture_in_transaction(selection),
-                    {:ok, _} <-
+                    {:ok, [_]} <-
                       Mentions.attach_occurrence_in_transaction(selection.selection_key, fact) do
                  {:error, :source_rejected}
                end
              end)
 
     assert Repo.get_by!(Relation, source_article_id: ctx.post.id) == before
-    refute Repo.get_by(Receipt, source_ref: ctx.post.id)
+    assert [^original] = Repo.all(from(r in Receipt, where: r.instance_id == ^before.id))
+    refute Repo.get_by(Receipt, instance_id: before.id, scope_ref: selection.binding_ref)
     assert {:error, :stale_mention_selection} = capture(%{selection | community_id: 0})
 
     assert {:error, :unconfirmed_mention_fact} =
@@ -268,9 +276,11 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
   test "同一物理行 X→Y→X 采用独立逻辑实例，旧事实不能复活", ctx do
     {:ok, destination} = mock_community(ctx.author)
     original = selected(ctx.post, ctx.community)
-    fact = publication(original, @p1)
     assert {:ok, %{current: [row]}} = capture(original)
-    assert {:ok, [_]} = attach(original, fact)
+    receipt = Repo.get_by!(Receipt, instance_id: row.id, scope_ref: original.binding_ref)
+    occurrence = receipt.occurrence_ref
+    fact = %{publication(original, occurrence) | occurred_at: receipt.occurred_at}
+    assert {:ok, []} = attach(original, fact)
 
     assert {:ok, _} = move(ctx.post, ctx.community, destination, original.binding_ref)
     focus = {:article, ctx.post.id}
@@ -303,7 +313,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert length(Enum.uniq([original.binding_ref, middle.binding_ref, returned.binding_ref])) ==
              3
 
-    assert [%Receipt{scope_ref: prior, occurrence_ref: @p1, withdrawn_at: %DateTime{}}] =
+    assert [%Receipt{scope_ref: prior, occurrence_ref: ^occurrence, withdrawn_at: %DateTime{}}] =
              Repo.all(from(r in Receipt, where: r.instance_id == ^row.id))
 
     assert prior == original.binding_ref
