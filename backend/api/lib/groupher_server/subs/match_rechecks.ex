@@ -73,6 +73,20 @@ defmodule GroupherServer.Subs.MatchRechecks do
     end
   end
 
+  @doc "仅重查本次删除的原引用实例，避免同目标新引用继承原理由。"
+  def references_removed(ids, operation_ref) do
+    if Subs.Config.resource_enabled?() do
+      Enum.reduce_while(ids, {:ok, :unchanged}, fn id, _ ->
+        case enqueue("reference", id, 0, operation_ref) do
+          {:ok, _} -> {:cont, {:ok, :registered}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    else
+      {:ok, :disabled}
+    end
+  end
+
   @doc "审核变化只登记原目标的范围意图，不依赖直接收件人。"
   def review_changed(article_id, comment_id, operation_ref) do
     if Subs.Config.resource_enabled?() do
@@ -131,6 +145,7 @@ defmodule GroupherServer.Subs.MatchRechecks do
       }) do
     uuid?(change) and is_integer(generation) and generation >= 0 and
       case type do
+        "reference" -> uuid?(ref) and generation == 0
         "resource_review" -> uuid?(ref)
         "comment" -> is_integer(ref) and ref > 0 and generation > 0
         "member" -> is_integer(ref) and ref > 0 and generation == 0
@@ -231,6 +246,12 @@ defmodule GroupherServer.Subs.MatchRechecks do
     from(m in Match,
       where: m.target_ref == ^target and m.authorization_type == :public_post_resource,
       where: m.resource_occurrence == ^Integer.to_string(id)
+    )
+  end
+
+  defp scoped(%{scope_type: "reference", scope_ref: id}) do
+    from(m in Match,
+      where: m.condition_option_type == :post_reference and m.occurrence_ref == ^id
     )
   end
 

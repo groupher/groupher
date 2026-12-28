@@ -63,6 +63,25 @@ defmodule GroupherServer.Subs do
     to: Subs.ResourceEvents,
     as: :register_reference
 
+  @doc "按原引用实例登记撤销重查。"
+  defdelegate references_removed_in_transaction(ids, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :references_removed
+
+  @doc "按同一来源操作及绑定核对本人全部引用理由。"
+  defdelegate reference_subscription_evidence_in_transaction(
+                operation_ref,
+                source_scope,
+                recipient_id
+              ),
+              to: Subs.ResourceEvents,
+              as: :reference_evidence
+
+  @doc "按本人原引用的来源绑定和发表操作复核两端可见性。"
+  defdelegate verify_reference_reads_in_transaction(recipient, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_reference_reads
+
   @doc "按原 Doc 选版和绑定复核同一收件人的全部订阅理由。"
   defdelegate doc_subscription_evidence_in_transaction(snapshot_id, scope_ref, recipient_id),
     to: Subs.ResourceEvents,
