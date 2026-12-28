@@ -8,15 +8,21 @@ defmodule GroupherServer.EventHub.Schedule do
   import Ecto.Query
 
   alias GroupherServer.{EventHub, Repo}
-  alias EventHub.{Batch, Model}
+  alias EventHub.{Batch, Handoff, Model}
 
   @max_roles 100
 
   @doc "补扫普通来源，交接已提交后才返回下游唤醒依据。"
-  def sweep(%{events: events}) when map_size(events) == 0, do: {:ok, []}
-
   def sweep(registry) do
-    with {:ok, _} <- Batch.dispatch(registry, 100) do
+    with {:ok, {roles, _}} <- sweep_batch(registry), do: {:ok, roles}
+  end
+
+  @doc "仅在本轮已处理来源且仍有到期来源时请求后继，避免空扫或锁冲突自旋。"
+  def sweep_batch(%{events: events}) when map_size(events) == 0, do: {:ok, {[], false}}
+
+  def sweep_batch(registry) do
+    with {:ok, result} <- Batch.dispatch(registry, 100),
+         {:ok, more?} <- more_due(result) do
       listeners =
         for {key, listener} <- registry.listeners,
             listener.execution != :interaction,
@@ -28,8 +34,14 @@ defmodule GroupherServer.EventHub.Schedule do
           Map.put(role, :isolated, listener.isolated)
         end
 
-      {:ok, roles}
+      {:ok, {roles, more?}}
     end
+  end
+
+  defp more_due(%{dispatched: [], isolated: []}), do: {:ok, false}
+
+  defp more_due(_) do
+    with {:ok, ids} <- Handoff.due(1), do: {:ok, ids != []}
   end
 
   defp due_roles(listeners) do

@@ -146,6 +146,8 @@ defmodule GroupherServer.Subs.MatchEvents do
     end
   end
 
+  defp project(%{author_id: id}, id, _, _, _), do: {:ok, :self_authored}
+
   defp project(fact, recipient, matches, groups, receipts) do
     with {:ok, evidence} <- direct_evidence(fact, receipts) do
       Messaging.reconcile_isolated_post_in_transaction(

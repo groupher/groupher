@@ -16,6 +16,65 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc "在收件人锁内按评论原发生、角色和提及凭据复核当前权限。"
+  defdelegate comment_inbox_proofs(recipient, rows),
+    to: __MODULE__.Comments.NoticeAccess,
+    as: :visible
+
+  @doc "按原 P1、R 和 Match 核对同一收件人的站内资格与定位。"
+  defdelegate post_inbox_proofs(recipient, rows),
+    to: __MODULE__.Articles.PostInboxAccess,
+    as: :proofs
+
+  @doc "按原编辑 R 的持久事件确定文章编辑候选。"
+  defdelegate article_edit_inbox_notice_ids(recipient, rows),
+    to: __MODULE__.Articles.EditMention,
+    as: :inbox_notice_ids
+
+  @doc "在收件人锁内复核原编辑证据和所在范围。"
+  def article_edit_inbox_proofs(recipient, rows) do
+    if __MODULE__.Articles.EditMention.enabled?() do
+      __MODULE__.Articles.EditMention.proofs(recipient, rows, nil)
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  @doc "在收件人锁内核对原解答范围的社区版本。"
+  defdelegate solution_inbox_scope_versions(candidates),
+    to: __MODULE__.Comments.SolutionInboxAccess,
+    as: :scope_versions
+
+  @doc "按收件人当前 Gate 核准原解答来源。"
+  defdelegate solution_inbox_viewer_proofs(recipient, proofs),
+    to: __MODULE__.Comments.SolutionInboxAccess,
+    as: :visible
+
+  @doc """
+  在隔离请求装配内校验持久原发生和原收件人。
+
+  ## Examples
+
+      CMS.verify_request_inbox_sources(recipient_id, candidates)
+  """
+  def verify_request_inbox_sources(recipient, rows) do
+    if __MODULE__.RequestFacts.enabled?() do
+      __MODULE__.RequestFacts.verify_inbox(recipient, rows)
+    else
+      {:ok, :outside}
+    end
+  end
+
+  @doc "收件人锁内按原 Ticket 发生和本人原角色核对当前授权。"
+  defdelegate ticket_inbox_proofs(recipient, rows),
+    to: __MODULE__.Tickets.NoticeAccess,
+    as: :visible
+
+  @doc "收件人锁内核实原互动与当前可读范围。"
+  defdelegate interaction_inbox_proofs(recipient, rows),
+    to: __MODULE__.Interactions.InboxAccess,
+    as: :visible
+
   @doc "按本人关闭操作复核原评论及回复来源。"
   defdelegate direct_comment_preference_closed_in_transaction(
                 recipient,
@@ -283,6 +342,22 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Communities.Admins,
     as: :request_scope
 
+  @doc "在收件人锁内验证管理员请求创建通知的持久证明。"
+  defdelegate verify_community_admin_request_creation(
+                id,
+                community_id,
+                revision,
+                recipient,
+                action
+              ),
+              to: GroupherServer.CMS.Communities.Admins.Requests.InboxAccess,
+              as: :verify_creation
+
+  @doc "在隔离收件箱中批量复核管理员请求的原始事实及当前准入。"
+  defdelegate community_admin_inbox_proofs(viewer, occurrences),
+    to: GroupherServer.CMS.Communities.Admins.Requests.InboxAccess,
+    as: :proofs
+
   @doc "Creates a Community Admin invite or application."
   defdelegate create_community_admin_request(
                 community_ref,
@@ -378,6 +453,39 @@ defmodule GroupherServer.CMS do
   defdelegate article_co_author_request_scope(request_id, article_id),
     to: GroupherServer.CMS.Articles.CoAuthors,
     as: :request_scope
+
+  @doc """
+  为隔离收件箱复核原请求并取社区修订。
+
+  ## Examples
+
+      CMS.article_co_author_inbox_proofs(viewer, [{request_id, revision, :created}])
+  """
+  defdelegate article_co_author_inbox_proofs(viewer, occurrences),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :inbox_request_proofs
+
+  @doc """
+  在原读取事务中复核已签发的社区修订。
+
+  ## Examples
+
+      CMS.verify_article_inbox_community_versions(%{community_id => version})
+  """
+  defdelegate verify_article_inbox_community_versions(versions),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :verify_community_versions
+
+  @doc "在全局权限写事务中复核审核读取权对共同作者请求的影响。"
+  defdelegate change_co_author_review_permission(
+                user_id,
+                scope,
+                before,
+                after_permissions,
+                change
+              ),
+              to: GroupherServer.CMS.Articles.CoAuthors.ReviewAccess,
+              as: :change_permission
 
   @doc "Lists the authenticated actor's own Article co-author memberships."
   defdelegate list_own_article_co_author_memberships(actor),
@@ -1686,11 +1794,6 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Mentions.Public,
     as: :page
 
-  @doc "核对指定收件人是否持有同首发、同连续范围的直接提及凭据。"
-  defdelegate publication_mention_receipt?(occurrence_ref, scope_ref, recipient_id),
-    to: GroupherServer.CMS.Mentions.Query,
-    as: :publication_receipt?
-
   @doc "Reads Artiment status independently of graph relationships."
   defdelegate artiment_status(community, locator),
     to: GroupherServer.CMS.FrontDesk,
@@ -2970,6 +3073,12 @@ defmodule GroupherServer.CMS do
   defdelegate front_desk_comment(arg1, arg2, arg3),
     to: GroupherServer.CMS.FrontDesk,
     as: :comment
+
+  @doc "复核已获站内授权的原发生，返回当前公开定位。"
+  defdelegate inbox_target(viewer, fact), to: __MODULE__.InboxTarget, as: :read
+
+  @doc "从已经授权的文章和社区定位生成前台链接。"
+  defdelegate front_desk_article_url(target), to: __MODULE__.FrontDesk, as: :article_url
 
   @doc "读取与 ArticleLite 列表一致的发布摘要。"
   defdelegate front_desk_article_lite(ref), to: GroupherServer.CMS.FrontDesk, as: :article_lite

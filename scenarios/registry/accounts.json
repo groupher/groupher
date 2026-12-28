@@ -1,0 +1,6 @@
+[
+  {
+    "id": "accounts.inbox",
+    "checks": { "e2e": { "tests": ["community.account.inbox-isolation"] } }
+  }
+]

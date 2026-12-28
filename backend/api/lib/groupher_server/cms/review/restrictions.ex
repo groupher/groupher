@@ -6,6 +6,7 @@ defmodule GroupherServer.CMS.Review.Restrictions do
   """
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.CoAuthors.ReviewAccess
   alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, CommentLifecycle, Community}
   alias CMS.ReviewBlocks
 
@@ -15,17 +16,20 @@ defmodule GroupherServer.CMS.Review.Restrictions do
     with {:ok, :pass} <- require_transaction(),
          {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
          {:ok, _schema, target} <- ReviewBlocks.scope_target(lifecycle, attrs),
-         {:ok, :pass} <- admit(lifecycle, target),
-         {:ok, restriction} <-
-           ReviewBlocks.apply(lifecycle, Map.put(attrs, :operation_ref, operation_ref)),
-         {:ok, :pass} <-
-           hold_tickets_linked_to_review_block(
-             lifecycle,
-             target,
-             Map.get(attrs, :actor),
-             operation_ref
-           ) do
-      {:ok, restriction}
+         {:ok, :pass} <- admit(lifecycle, target) do
+      ReviewAccess.change_restriction(lifecycle, target.community_id, fn ->
+        with {:ok, restriction} <-
+               ReviewBlocks.apply(lifecycle, Map.put(attrs, :operation_ref, operation_ref)),
+             {:ok, :pass} <-
+               hold_tickets_linked_to_review_block(
+                 lifecycle,
+                 target,
+                 Map.get(attrs, :actor),
+                 operation_ref
+               ) do
+          {:ok, restriction}
+        end
+      end)
     end
   end
 
@@ -35,11 +39,13 @@ defmodule GroupherServer.CMS.Review.Restrictions do
   def end_blocks(lifecycle, scope_key, ids, operation_ref, resolution) do
     with {:ok, :pass} <- require_transaction(),
          {:ok, _schema, target} <- ReviewBlocks.scope_target(lifecycle, %{scope_key: scope_key}),
-         {:ok, :pass} <- admit(lifecycle, target),
-         {:ok, :pass} <-
-           ReviewBlocks.end_blocks(lifecycle, scope_key, ids, operation_ref, resolution),
-         {:ok, :pass} <- reconcile_ticket_review_block(lifecycle, target, nil, operation_ref) do
-      {:ok, :pass}
+         {:ok, :pass} <- admit(lifecycle, target) do
+      ReviewAccess.change_restriction(lifecycle, target.community_id, fn ->
+        with {:ok, :pass} <-
+               ReviewBlocks.end_blocks(lifecycle, scope_key, ids, operation_ref, resolution) do
+          reconcile_ticket_review_block(lifecycle, target, nil, operation_ref)
+        end
+      end)
     end
   end
 

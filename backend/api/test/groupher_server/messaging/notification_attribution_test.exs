@@ -51,7 +51,7 @@ defmodule GroupherServer.Test.Messaging.NotificationAttributionTest do
         @subscription => channel(mask, 4)
       }
 
-      target = if role == :comment, do: Ecto.UUID.generate(), else: id
+      target = if role == :comment, do: ctx.event.target_ref, else: id
       event = %{ctx.event | source: {:comment, id, role, target, evidence}}
 
       expected =

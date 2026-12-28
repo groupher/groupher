@@ -2,7 +2,7 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
   @moduledoc "锁定已选版本的字段、原始候选和零查询边界。"
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, FrontDesk, Repo}
+  alias GroupherServer.{CMS, EventHub, FrontDesk, Messaging, Repo}
   alias CMS.Artiment.BodyBag
   alias CMS.ArtimentMentions.Parser
   alias CMS.Model.{Article, ArticleBody, ArticlePublicBody, Comment, CommentBody}
@@ -199,11 +199,62 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert mention.occurrences_count == 2
     assert Enum.map(mention.positions["items"], & &1["path"]) == [[0, 0], [0, 2]]
 
-    notification =
-      Repo.get_by!(CMS.Outbox.Event, event: "mention.notify", resource_id: "post:#{post.id}")
+    receipt = Repo.get_by!(CMS.Model.Mentions.Receipt, instance_id: mention.id)
+    assert receipt.scope_type == :binding
 
-    assert notification.data["instance_ids"] == [mention.id]
-    assert notification.data["selection_ref"] == snapshot.id
+    publication =
+      Repo.get_by!(CMS.Model.PostPublication, target_ref: post.id, community_id: community.id)
+
+    assert receipt.scope_ref == publication.scope_ref
+    assert receipt.occurrence_ref == publication.occurrence_ref
+    assert receipt.source_type == :post
+    assert receipt.source_ref == post.id
+    assert receipt.selection_ref == snapshot.id
+    assert receipt.recipient_id == bob.id
+    assert receipt.occurrence_type == :publication
+
+    origin =
+      Repo.one!(
+        from(e in EventHub.Model.Event,
+          where:
+            e.type == "post_first_visible" and
+              fragment("?->>'occurrence_ref'", e.payload) == ^receipt.occurrence_ref
+        )
+      )
+
+    assert %{
+             "target_ref" => target_ref,
+             "selection_ref" => selection_ref,
+             "scope_ref" => scope_ref
+           } = origin.payload
+
+    assert {target_ref, selection_ref, scope_ref} ==
+             {post.id, snapshot.id, receipt.scope_ref}
+
+    delivery =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "article_first_mention_delivery",
+        causation_id: origin.id
+      )
+
+    assert delivery.operation_ref == origin.operation_ref
+
+    assert delivery.payload == %{
+             "origin_ref" => origin.id,
+             "recipient_id" => bob.id,
+             "change_ref" => origin.operation_ref
+           }
+
+    outbox =
+      Repo.get_by!(CMS.Outbox.Event, event: "article.inbox_delivery", resource_id: delivery.id)
+
+    assert outbox.operation_ref == origin.operation_ref
+    assert outbox.worker == inspect(GroupherServer.Jobs.CMSMentionNotifier)
+    assert outbox.resource_type == "article_notice"
+    assert outbox.dedupe_key == CMS.Outbox.DedupeKey.encode([delivery.id])
+    assert outbox.data == %{"origin_ref" => delivery.id}
+
+    refute Repo.get_by(CMS.Outbox.Event, event: "mention.notify", resource_id: "post:#{post.id}")
 
     assert [%{immutable_version: "sha256:asset_demo"}, %{immutable_version: "sha256:asset_demo"}] =
              CMS.Review.Media.article_snapshot_images(snapshot.id, :all)
@@ -233,6 +284,12 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
       assert Enum.map(request.payload["images"], & &1["immutable_version"]) ==
                ~w(sha256:asset_demo sha256:asset_demo)
     end
+
+    assert {:ok, _} =
+             Messaging.update_direct_preferences(bob, Ecto.UUID.generate(), %{
+               enabled: true,
+               generation: 0
+             })
 
     assert {:ok, published_comment} =
              sample(:comment, json, fn ->
@@ -266,8 +323,35 @@ defmodule GroupherServer.Test.CMS.FrontDeskProjectTest do
     assert comment_mention.comment_version == stored.version
     assert comment_mention.comment_body_hash == stored.body_hash
     assert comment_mention.positions == mention.positions
-    assert event.data["mention_notification"]["instance_ids"] == [comment_mention.id]
-    assert event.data["mention_notification"]["selection_ref"] == stored.version
+    refute event.data["mention_notification"]
+
+    origin =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_comment_noticed",
+        operation_ref: event.operation_ref
+      )
+
+    assert %{
+             "comment_id" => comment_id,
+             "recipient_id" => recipient_id,
+             "relation_ref" => relation_ref,
+             "selection_ref" => version,
+             "body_hash" => hash
+           } = origin.payload
+
+    assert {comment_id, recipient_id, relation_ref, version, hash} ==
+             {published_comment.id, bob.id, comment_mention.id, stored.version, stored.body_hash}
+
+    assert %CMS.Outbox.Event{
+             operation_ref: operation,
+             data: %{"origin_ref" => origin_id}
+           } =
+             Repo.get_by!(CMS.Outbox.Event,
+               event: "comment.inbox_delivery",
+               resource_id: origin.id
+             )
+
+    assert {operation, origin_id} == {event.operation_ref, origin.id}
 
     assert %{body_digest: digest} =
              CMS.Snapshot.Query.load_summaries(:comment, :post, [published_comment.id])[

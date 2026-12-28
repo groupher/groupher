@@ -7,7 +7,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, Messaging, Repo, Subs}
+  alias GroupherServer.{Accounts, CMS, Messaging, Repo, Subs}
   alias Accounts.Model.User
   alias Messaging.{Attribution, NoticeContract, NotificationScan}
 
@@ -87,7 +87,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
   @doc "隔离事务内按原 Ticket 发生写入或终止单条站内展示。"
   def record_ticket_notice_in_transaction(%{source: {:ticket, _, _, _}} = fact) do
-    if ticket_enabled?() and Repo.in_transaction?() do
+    if Repo.in_transaction?() do
       case fact.proof do
         :confirmed ->
           case create_batch([fact]) do
@@ -102,13 +102,8 @@ defmodule GroupherServer.Messaging.NotificationStore do
           {:error, :invalid_fact}
       end
     else
-      {:error, :isolated_ticket_notice_disabled}
+      {:error, :transaction_required}
     end
-  end
-
-  defp ticket_enabled? do
-    @test_build and
-      Application.get_env(:groupher_server, :ticket_notice_joint, false)
   end
 
   @doc "校验原创建证据，并在原事务内写入或终止对应关系实例。"
@@ -158,6 +153,90 @@ defmodule GroupherServer.Messaging.NotificationStore do
     else
       false -> {:error, :invalid_fact}
       error -> error
+    end
+  end
+
+  @doc "按原互动发生批量交接，先撤销再创建。只接受当前来源核验通过的完整批次。"
+  def interaction_batch(events) when is_list(events) and length(events) <= 200 do
+    with true <- Repo.in_transaction?(),
+         true <- Enum.all?(events, &match?(%{proof: _}, &1)),
+         {withdrawals, additions} = Enum.split_with(events, &(&1.proof == :withdrawn)),
+         {:ok, removed} <- normalize_batch(withdrawals, :withdrawn),
+         {:ok, added} <- normalize_batch(additions, :confirmed),
+         true <- length(removed) + length(added) == length(events),
+         true <- Enum.all?(removed ++ added, &interaction_fact?/1),
+         {:ok, result} <-
+           persist(removed ++ added, fn _, now ->
+             withdraw_interactions(removed, now)
+             create_batch_locked(added, now)
+             :delivered
+           end) do
+      {:ok, result}
+    else
+      false -> {:error, :invalid_fact}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp interaction_fact?(fact) do
+    fact.occurrence_type == "interaction" and fact.actor_id != fact.recipient_id
+  end
+
+  defp withdraw_interactions([], _), do: :unchanged
+
+  defp withdraw_interactions(facts, now) do
+    distinct = Enum.uniq_by(facts, &key/1)
+
+    attrs =
+      for fact <- distinct do
+        Map.take(fact, [:occurred_at | @identity])
+        |> Map.put(:withdrawn_at, now)
+        |> timestamps(now)
+      end
+
+    Repo.insert_all("notice_facts", attrs, prefix: @prefix, on_conflict: :nothing)
+    existing = load_existing(distinct)
+
+    affected =
+      for fact <- facts, [row | _] = rows <- [Map.fetch!(existing, key(fact))] do
+        verify_occurred_at(row, fact)
+        if is_nil(row.withdrawn_at), do: verify_occurrence(rows, fact)
+        {fact.recipient_id, row.notice_id, row.withdrawn_at}
+      end
+
+    active = Enum.uniq(for {recipient, id, nil} <- affected, do: {recipient, id})
+
+    if active != [] do
+      for recipient <- Enum.uniq(Enum.map(active, &elem(&1, 0))) do
+        NotificationScan.invalidate(recipient, now)
+      end
+
+      retire_notices(Enum.map(active, &elem(&1, 1)), now)
+    end
+  end
+
+  @doc "在收件人锁内验证管理员请求创建事实；旧事件重放不再投递。"
+  def create_admin_request_notice(
+        %{
+          source: {:request, :community_admin, id, revision, :created, action},
+          scope: {:community, community_id},
+          recipient_id: recipient
+        } = event
+      ) do
+    with {:ok, facts} <- normalize_batch([event], :confirmed) do
+      persist(facts, fn locked, now ->
+        case CMS.verify_community_admin_request_creation(
+               id,
+               community_id,
+               revision,
+               recipient,
+               action
+             ) do
+          {:ok, :current} -> create_batch_locked(locked, now)
+          {:ok, :superseded} -> [:replayed]
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
     end
   end
 
@@ -979,7 +1058,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp identity({:ticket, type, ref, sequence}, :binding, _)
        when type in [:published, :work_status_changed, :ticket_update] and is_binary(ref) and
               sequence in 1..@max_id do
-    if ticket_enabled?() and byte_size(ref) == 36 and Ecto.UUID.cast(ref) == {:ok, ref} do
+    if byte_size(ref) == 36 and Ecto.UUID.cast(ref) == {:ok, ref} do
       {"ticket", "#{type}:#{ref}", nil}
     end
   end
@@ -992,16 +1071,26 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp identity({type, instance, target, id}, scope, _)
        when type in @activity_types and type in [:upvote, :collect] and
               scope in [:shared, :binding] and
-              target in [:article, :comment] and id in 1..@max_id and is_binary(instance) do
-    if byte_size(instance) <= 128 and
-         Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, instance) and
-         String.downcase(instance) != "unknown" do
+              target in [:article, :comment] and is_binary(instance) do
+    with true <- byte_size(instance) <= 128,
+         true <- Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, instance),
+         true <- String.downcase(instance) != "unknown",
+         {:ok, ref} <- interaction_target(target, id) do
       {"interaction", instance,
-       %{group_type: to_string(type), target_type: to_string(target), target_ref: to_string(id)}}
+       %{group_type: to_string(type), target_type: to_string(target), target_ref: ref}}
+    else
+      _ -> nil
     end
   end
 
   defp identity(_, _, _), do: nil
+
+  defp interaction_target(:article, id) when is_binary(id) and byte_size(id) == 36 do
+    if Ecto.UUID.cast(id) == {:ok, id}, do: {:ok, id}, else: {:error, :invalid_target}
+  end
+
+  defp interaction_target(:comment, id) when id in 1..@max_id, do: {:ok, to_string(id)}
+  defp interaction_target(_, _), do: {:error, :invalid_target}
 
   defp generations({:comment, _, _, _, evidence}, reasons) do
     Map.new(reasons, fn {type, ref} = key ->
@@ -1167,6 +1256,8 @@ defmodule GroupherServer.Messaging.NotificationStore do
     by_key = Map.new(distinct, &{key(&1), &1})
     distinct = facts |> Enum.uniq_by(&key/1) |> Enum.map(&Map.fetch!(by_key, key(&1)))
 
+    ensure_interaction_actors(distinct)
+
     inputs =
       Enum.map(distinct, fn fact ->
         timestamps(Map.take(fact, [:occurred_at | @identity]), now)
@@ -1220,6 +1311,25 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
     write_fresh(fresh ++ resumed, now)
     results
+  end
+
+  defp ensure_interaction_actors(facts) do
+    actors =
+      for %{occurrence_type: "interaction", actor_id: id} <- facts, uniq: true, do: id
+
+    if actors != [] do
+      active =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^actors and is_nil(u.interaction_detached_at),
+            order_by: u.id,
+            select: u.id,
+            lock: "FOR SHARE SKIP LOCKED"
+          )
+        )
+
+      if active != Enum.sort(actors), do: Repo.rollback(:interaction_actor_unavailable)
+    end
   end
 
   defp key(fact), do: Map.take(fact, @identity)
@@ -1284,7 +1394,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp verify_occurred_at(row, %{occurrence_type: type} = fact)
-       when type in ["follow", "publication", "edit", "comment", "ticket"] do
+       when type in ["follow", "publication", "edit", "comment", "interaction", "ticket"] do
     if DateTime.compare(row.occurred_at, fact.occurred_at) != :eq do
       Repo.rollback(:identity_conflict)
     end
@@ -1580,6 +1690,84 @@ defmodule GroupherServer.Messaging.NotificationStore do
     )
   end
 
+  @doc "仅在原身份退出事务中终止互动事实，保留原发生及阅读凭据。"
+  def detach_actor_in_transaction(%User{id: actor, interaction_detached_at: time})
+      when not is_nil(time) do
+    if Repo.in_transaction?() do
+      rows =
+        Repo.all(
+          from(m in "message_members",
+            join: n in "notice_facts",
+            on: n.id == m.notice_id,
+            where:
+              (m.actor_id == ^actor or m.recipient_id == ^actor) and
+                n.occurrence_type == "interaction",
+            select: {m.recipient_id, m.notice_id},
+            order_by: [m.recipient_id, m.notice_id]
+          ),
+          prefix: @prefix
+        )
+
+      recipients = Enum.uniq(Enum.map(rows, &elem(&1, 0)))
+
+      locked =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^recipients,
+            select: u.id,
+            order_by: u.id,
+            lock: "FOR NO KEY UPDATE SKIP LOCKED"
+          )
+        )
+
+      if locked == recipients do
+        with {:ok, :retired} <- retire_and_redact(rows, actor, DateTime.utc_now()) do
+          {:ok, recipients}
+        end
+      else
+        {:error, :interaction_identity_cleanup_busy}
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  def detach_actor_in_transaction(_), do: {:error, :interaction_identity_active}
+
+  @doc "调用方已持有原收件人锁。按已核实的原事实撤回并清理参与者投影。"
+  def retire_and_redact([], _, _), do: {:ok, :retired}
+
+  def retire_and_redact(rows, actor, now) do
+    recipients = Enum.uniq(Enum.map(rows, &elem(&1, 0)))
+    ids = Enum.map(rows, &elem(&1, 1))
+
+    with {:ok, :invalidated} <-
+           NotificationScan.invalidate_access_in_transaction(recipients, now) do
+      retire_notices(ids, now)
+
+      {_, messages} =
+        Repo.update_all(
+          from(m in "message_members",
+            where: m.notice_id in ^ids and (m.actor_id == ^actor or m.recipient_id == ^actor),
+            select: m.message_id
+          ),
+          [set: [actor_id: nil, updated_at: now]],
+          prefix: @prefix
+        )
+
+      Repo.delete_all(
+        from(a in "inbox_scan_actors",
+          join: m in "messages",
+          on: m.id == a.message_id,
+          where: a.message_id in ^messages and (a.actor_id == ^actor or m.recipient_id == ^actor)
+        ),
+        prefix: @prefix
+      )
+
+      {:ok, :retired}
+    end
+  end
+
   defp retire(fact, now) do
     case claim(fact, now, now) do
       {:new, _} ->
@@ -1587,35 +1775,41 @@ defmodule GroupherServer.Messaging.NotificationStore do
 
       {:existing, %{withdrawn_at: nil, id: id}} ->
         NotificationScan.invalidate(fact.recipient_id, now)
-        update_row("notice_facts", id, withdrawn_at: now, updated_at: now)
-        Repo.delete_all(from(w in "notice_waits", where: w.notice_id == ^id), prefix: @prefix)
-
-        {_, _} =
-          Repo.update_all(
-            from(r in "notice_reasons", where: r.notice_id == ^id and is_nil(r.revoked_at)),
-            [set: [revoked_at: now, updated_at: now]],
-            prefix: @prefix
-          )
-
-        result =
-          Repo.update_all(
-            from(m in "message_members",
-              where: m.notice_id == ^id and m.active,
-              select: %{message_id: m.message_id}
-            ),
-            [set: [active: false, visible: false, withdrawn_at: now, updated_at: now]],
-            prefix: @prefix
-          )
-
-        case result do
-          {1, [%{message_id: message_id}]} -> refresh(fact.recipient_id, message_id, now)
-          {0, []} -> nil
-        end
-
+        retire_notices([id], now)
         :withdrawn
 
       {:existing, _} ->
         :replayed
+    end
+  end
+
+  defp retire_notices(ids, now) do
+    Repo.update_all(
+      from(n in "notice_facts", where: n.id in ^ids and is_nil(n.withdrawn_at)),
+      [set: [withdrawn_at: now, updated_at: now]],
+      prefix: @prefix
+    )
+
+    Repo.delete_all(from(w in "notice_waits", where: w.notice_id in ^ids), prefix: @prefix)
+
+    Repo.update_all(
+      from(r in "notice_reasons", where: r.notice_id in ^ids and is_nil(r.revoked_at)),
+      [set: [revoked_at: now, updated_at: now]],
+      prefix: @prefix
+    )
+
+    {_, affected} =
+      Repo.update_all(
+        from(m in "message_members",
+          where: m.notice_id in ^ids and m.active,
+          select: {m.recipient_id, m.message_id}
+        ),
+        [set: [active: false, visible: false, withdrawn_at: now, updated_at: now]],
+        prefix: @prefix
+      )
+
+    for {recipient, message} <- Enum.uniq(affected) do
+      refresh(recipient, message, now)
     end
   end
 

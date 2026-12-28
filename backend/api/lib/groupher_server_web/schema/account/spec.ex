@@ -178,63 +178,57 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
     field(:unread_notifications_count, :integer)
   end
 
-  object :mailbox_mention do
-    @desc "Identifier of the mention in the mailbox."
-    field(:id, :id)
-
-    @desc "Content thread associated with the mention."
-    field(:thread, :thread)
-
-    @desc "Identifier of the article associated with the mention."
-    field(:article_id, :id)
-
-    @desc "Title recorded with the mention."
-    field(:title, :string)
-
-    @desc "Identifier of the comment, for mentions made in a comment."
-    field(:comment_id, :id)
-
-    @desc "Whether the recipient has read the mention."
-    field(:read, :boolean)
-
-    @desc "Identifiers of content blocks containing the mention."
-    field(:block_linker, list_of(:string))
-
-    @desc "User who made the mention."
-    field(:user, :common_user)
-
-    timestamp_fields()
+  object :mailbox_entry do
+    @desc "Identity of the visible display."
+    field(:id, non_null(:id))
+    @desc "Latest authorized activity time."
+    field(:activity_at, non_null(:datetime))
+    @desc "Activity type for grouped entries."
+    field(:activity_type, :string)
+    @desc "Distinct actors counted in the visible display."
+    field(:actor_count, non_null(:integer))
+    @desc "Whether the visible display has been read."
+    field(:read, non_null(:boolean))
+    @desc "Opaque confirmation reference when current eligibility covers this display."
+    field(:read_ref, :string)
   end
 
-  object :mailbox_notification do
-    @desc "Identifier of the notification in the mailbox."
-    field(:id, :id)
-
-    @desc "Action that triggered the notification."
-    field(:action, :string)
-
-    @desc "Content thread associated with the notification, if any."
-    field(:thread, :thread)
-
-    @desc "Identifier of the related article, if any."
-    field(:article_id, :id)
-
-    @desc "Title recorded for the notification."
+  object :mailbox_detail do
+    field(:id, non_null(:id))
+    field(:activity_at, non_null(:datetime))
+    field(:activity_type, :string)
+    field(:actor_count, non_null(:integer))
+    field(:read, non_null(:boolean))
+    @desc "Public profile of the latest authorized actor."
+    field(:actor, :mailbox_actor)
+    @desc "Current status of a request visible to this viewer."
+    field(:request_status, :string)
+    @desc "Authorized publication title when available."
     field(:title, :string)
+    @desc "Canonical authorized destination when available."
+    field(:url, :string)
+  end
 
-    @desc "Identifier of the related comment, if any."
-    field(:comment_id, :id)
+  object :mailbox_actor do
+    field(:login, non_null(:string))
+    field(:nickname, non_null(:string))
+    field(:avatar, :string)
+  end
 
-    @desc "Whether the recipient has read the notification."
-    field(:read, :boolean)
+  object :mailbox_read_result do
+    @desc "Number of confirmed displays so far for this operation."
+    field(:affected_count, non_null(:integer))
+    @desc "The outcome of the original read operation."
+    field(:state, non_null(:mailbox_read_state))
+  end
 
-    @desc "Users recorded as actors for this notification."
-    field(:from_users, list_of(:common_user))
-
-    @desc "Number of actors recorded for this notification."
-    field(:from_users_count, :integer)
-
-    timestamp_fields()
+  enum :mailbox_read_state do
+    @desc "The same operation needs another bounded call."
+    value(:pending)
+    @desc "Terminal partial result. Replaying this operation returns the same committed count."
+    value(:partial)
+    @desc "The original operation finished."
+    value(:complete)
   end
 
   object :github_profile do
@@ -505,16 +499,13 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
     pagi_fields()
   end
 
-  object :paged_mailbox_mentions do
-    @desc "Mentions matching the requested read state on this page."
-    field(:entries, list_of(:mailbox_mention))
-    pagi_fields()
-  end
-
-  object :paged_mailbox_notifications do
-    @desc "Notifications matching the requested read state on this page."
-    field(:entries, list_of(:mailbox_notification))
-    pagi_fields()
+  object :mailbox_page do
+    @desc "Authorized displays in descending activity order."
+    field(:entries, non_null(list_of(non_null(:mailbox_entry))))
+    @desc "Whether work remains before the first page becomes available."
+    field(:pending, non_null(:boolean))
+    @desc "Opaque continuation for the scan or the next visible page."
+    field(:continuation, :string)
   end
 
   enum :mailbox_type do

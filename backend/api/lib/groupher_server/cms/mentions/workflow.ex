@@ -10,9 +10,13 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
   alias CMS.Mentions.{Effects, Persist, Projection, Query}
 
   def capture_article_in_transaction(public, snapshot, binding, operation_ref) do
+    capture_article_in_transaction(public, snapshot, binding, operation_ref, :direct)
+  end
+
+  def capture_article_in_transaction(public, snapshot, binding, operation_ref, mode) do
     with {:ok, scope} <- Query.active_scope(binding),
          {:ok, selection} <- Projection.article(public, snapshot, scope, operation_ref) do
-      capture_in_transaction(selection)
+      capture_in_transaction(selection, mode)
     end
   end
 
@@ -39,7 +43,8 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
          {:ok, targets} <- Query.targets(selection),
          {:ok, result} <- Persist.sync(selection, current, targets),
          {:ok, _} <- CMS.Articles.PostDirectEvents.revoked(selection, result.removed),
-         {:ok, notice} <- Effects.capture(selection, source, current, result.current, mode) do
+         {:ok, _} <- CMS.Articles.FirstMention.revoked(selection, result.removed),
+         {:ok, notice} <- notification(selection, source, current, result, mode) do
       {:ok, Map.put(result, :notice, notice)}
     else
       false -> {:error, :mention_capture_requires_transaction}
@@ -48,6 +53,18 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
   end
 
   def capture_in_transaction(_, _), do: {:error, :invalid_mention_selection}
+
+  defp notification(selection, source, prior, result, {:publication, actor}) do
+    CMS.Articles.EditMention.capture(selection, source, prior, result, actor, :publication)
+  end
+
+  defp notification(selection, source, prior, result, {:edit, editor}) do
+    CMS.Articles.EditMention.capture(selection, source, prior, result, editor)
+  end
+
+  defp notification(selection, source, prior, result, mode) do
+    Effects.capture(selection, source, prior, result.current, mode)
+  end
 
   def refresh_comment_scope_in_transaction(
         %{selection_key: {:comment, id, request, version}, current: rows},

@@ -12,13 +12,25 @@ defmodule GroupherServer.CMS.Articles.PermanentArticle do
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.{CollectFolder, CollectFolderEntry}
-  alias CMS.Model.{Article, ArticleBinding, ArticleCoAuthor, ArticleCoAuthorRequest}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    ArticleCoAuthor,
+    ArticleCoAuthorEvent,
+    ArticleCoAuthorRequest
+  }
+
   alias CMS.Tickets.Model.Source
 
   @doc false
   def prepare_delete(%Article{id: article_id}) do
     if Repo.in_transaction?() do
       with {:ok, :pass} <- remove_collect_folder_entries(article_id) do
+        Repo.delete_all(
+          from(event in ArticleCoAuthorEvent, where: event.article_id == ^article_id)
+        )
+
         Repo.delete_all(
           from(request in ArticleCoAuthorRequest, where: request.article_id == ^article_id)
         )

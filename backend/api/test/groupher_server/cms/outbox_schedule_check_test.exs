@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.CMS.OutboxScheduleCheckTest do
   alias GroupherServer.{CMS, Jobs}
   alias Ecto.Adapters.SQL.Sandbox
   alias CMS.Outbox.{Event, ScheduleCheck, ScheduleConfig}
-  alias Jobs.CMSOutboxArticle
+  alias Jobs.{CMSMentionNotifier, CMSOutboxArticle}
 
   setup do
     Repo.update_all(
@@ -75,6 +75,73 @@ defmodule GroupherServer.Test.CMS.OutboxScheduleCheckTest do
     assert dedupe_key == event.dedupe_key
     assert worker_name == inspect(CMSOutboxArticle)
     assert data == event.data
+  end
+
+  test "100 条旧提及不会挤占新评论、文章提及或其他任务的自动补扫" do
+    now = DateTime.utc_now(:second)
+    old = DateTime.add(now, -900, :second)
+
+    historical =
+      for _ <- 1..100 do
+        event = legacy_mention_event(old)
+        assert {:ok, job} = CMSMentionNotifier.new(%{event_id: event.id}) |> Oban.insert()
+
+        assert {:cancel, :mention_origin_unverified} =
+                 CMSMentionNotifier.perform(Repo.get!(Oban.Job, job.id))
+
+        assert :ok = Oban.cancel_job(job.id)
+        assert %Oban.Job{state: "cancelled"} = Repo.get!(Oban.Job, job.id)
+        {Repo.get!(Event, event.id), job.id}
+      end
+
+    origin = Ecto.UUID.generate()
+
+    attrs = %{
+      event: "comment.inbox_delivery",
+      worker: CMSMentionNotifier,
+      resource_type: "comment_notice",
+      resource_id: origin,
+      operation_ref: Ecto.UUID.generate(),
+      dedupe_key: "comment-repair-#{origin}",
+      data: %{"origin_ref" => origin}
+    }
+
+    assert {:ok, comment} = Repo.transact_result(fn -> CMS.Outbox.send(attrs) end)
+
+    article_origin = Ecto.UUID.generate()
+
+    article_attrs = %{
+      attrs
+      | event: "article.inbox_delivery",
+        resource_type: "article_notice",
+        resource_id: article_origin,
+        operation_ref: Ecto.UUID.generate(),
+        dedupe_key: CMS.Outbox.DedupeKey.encode([article_origin]),
+        data: %{"origin_ref" => article_origin}
+    }
+
+    assert {:ok, article_notice} = Repo.transact_result(fn -> CMS.Outbox.send(article_attrs) end)
+    assert {:ok, article} = send_event()
+    stale = DateTime.add(now, -600, :second)
+    make_stale(comment, stale)
+    make_stale(article_notice, stale)
+    make_stale(article, stale)
+
+    assert {:ok, %{outcome: :checked, scanned: 3, schedule_missing: 3, repaired: 3}} =
+             with_jobs_enabled(&ScheduleCheck.reconcile/0)
+
+    worker = inspect(CMSMentionNotifier)
+    assert [%Oban.Job{state: "available", worker: ^worker}] = jobs_for(comment)
+    assert [%Oban.Job{state: "available", worker: ^worker}] = jobs_for(article_notice)
+    assert [%Oban.Job{state: "available"}] = jobs_for(article)
+
+    assert {:ok, %{outcome: :checked, scanned: 0, schedule_missing: 0, repaired: 0}} =
+             with_jobs_enabled(&ScheduleCheck.reconcile/0)
+
+    for {original, job_id} <- historical do
+      assert Repo.get!(Event, original.id) == original
+      assert [%Oban.Job{id: ^job_id, state: "cancelled"}] = jobs_for(original)
+    end
   end
 
   test "repairs retrying events only after available_at exceeds the grace period" do
@@ -196,6 +263,26 @@ defmodule GroupherServer.Test.CMS.OutboxScheduleCheckTest do
       assert Enum.sum(Enum.map(results, fn {:ok, result} -> result.repaired end)) == 1
       assert length(committed_jobs_for(event)) == 1
     end)
+  end
+
+  defp legacy_mention_event(available_at) do
+    data = %{
+      "source_type" => "post",
+      "source_ref" => Ecto.UUID.generate(),
+      "binding_id" => 1,
+      "community_id" => 1,
+      "binding_ref" => 1,
+      "selection_ref" => Ecto.UUID.generate(),
+      "body_hash" => nil,
+      "instance_ids" => [Ecto.UUID.generate()]
+    }
+
+    assert {:ok, event} =
+             Repo.transact_result(fn ->
+               CMS.Mentions.Effects.enqueue(data, Ecto.UUID.generate())
+             end)
+
+    make_stale(event, available_at)
   end
 
   defp send_event do

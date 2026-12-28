@@ -94,9 +94,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.DecideRequest do
     with %ArticleCoAuthorRequest{} = candidate <-
            Repo.get_by(ArticleCoAuthorRequest, id: request_id, article_id: article.id),
          users = Enum.uniq([actor.id, candidate.subject_user_id, candidate.created_by_id]),
-         {:ok, locked} <- Locks.lock(article.id, users, [candidate.id]),
+         {:ok, %{owner: owner} = locked} <- Locks.lock(article.id, users, [candidate.id]),
          [request] <- locked.requests,
-         {:ok, owner} <- owner_user(locked.article),
          {:ok, :pass} <- authorize_decision(request, actor, owner),
          {:ok, result} <-
            decide_or_expire(
@@ -114,19 +113,6 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.DecideRequest do
       nil -> {:error, :request_not_found}
       {:error, _} = error -> error
       _ -> {:error, :invalid_article_co_author_request}
-    end
-  end
-
-  defp owner_user(%Article{author_id: author_id}) do
-    case Repo.get(Author, author_id) do
-      %Author{user_id: id} when is_integer(id) ->
-        case Repo.get(User, id) do
-          %User{} = owner -> {:ok, owner}
-          nil -> {:error, :article_owner_not_found}
-        end
-
-      _ ->
-        {:error, :article_owner_not_found}
     end
   end
 
@@ -181,11 +167,11 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.DecideRequest do
              operation_index: 0
            }),
          {:ok, _} <-
-           Effects.request_notice(
+           Effects.request_closed(
              expired,
-             :expired,
              :system,
              Enum.uniq([expired.subject_user_id, owner.id]),
+             owner,
              operation
            ) do
       {:ok, expired}
@@ -236,7 +222,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.DecideRequest do
              operation
            ),
          recipient <- if(request.type == :invite, do: owner.id, else: request.subject_user_id),
-         {:ok, _} <- Effects.request_notice(decided, :decided, actor, [recipient], operation) do
+         {:ok, _} <- Effects.request_closed(decided, actor, [recipient], owner, operation) do
       {:ok, {decided, member}}
     end
   end

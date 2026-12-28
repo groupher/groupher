@@ -119,6 +119,17 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Fans,
     as: :mark_viewer_follow_status
 
+  @doc "按原关注实例批量复核收件人当前可见的站内事实。"
+  defdelegate visible_follow_notices(recipient, candidates),
+    to: GroupherServer.Accounts.Fans.MailboxAccess,
+    as: :visible
+
+  defdelegate inbox_summary(viewer), to: __MODULE__.Inbox, as: :summary
+  defdelegate inbox_detail(viewer, id), to: __MODULE__.Inbox, as: :detail
+  defdelegate inbox_page(viewer, stream, position), to: __MODULE__.Inbox, as: :page
+  defdelegate confirm_inbox(viewer, reference), to: __MODULE__.Inbox, as: :confirm
+  defdelegate confirm_all_inbox(viewer, stream, operation), to: __MODULE__.Inbox, as: :all
+
   @doc "Returns the Accounts Dataloader source used by the GraphQL adapter."
   @spec dataloader_source() :: Dataloader.Ecto.t()
   defdelegate dataloader_source(), to: Query
@@ -268,9 +279,6 @@ defmodule GroupherServer.Accounts do
   defdelegate mailbox_invalidate_users(arg1),
     to: GroupherServer.Accounts.Mailbox,
     as: :invalidate_users
-
-  @doc "Delegates GroupherServer.Accounts.Mailbox.status/1 through the Accounts Context boundary."
-  defdelegate mailbox_status(arg1), to: GroupherServer.Accounts.Mailbox, as: :status
 
   @doc "Delegates GroupherServer.Accounts.Mailbox.update_status_many_in_transaction/1 through the Accounts Context boundary."
   defdelegate mailbox_update_status_many_in_transaction(arg1),

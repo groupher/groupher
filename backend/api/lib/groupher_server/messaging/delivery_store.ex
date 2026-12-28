@@ -22,6 +22,7 @@ defmodule GroupherServer.Messaging.DeliveryStore do
     "response_lost" => :response_lost,
     "unclassified" => :unclassified
   }
+  @isolated Mix.env() == :test
   @disclosures %{"private" => :private, "public" => :public}
   @eligibilities %{"planned" => :planned, "invalid" => :invalid, "deferred" => :deferred}
   @frequencies %{"immediate" => :immediate, "daily" => :daily, "weekly" => :weekly}
@@ -238,13 +239,21 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   @doc "从锁内读取当前证据，原子提交逐项分流、请求及归属。"
   def freeze(claim, identity, request_ref, current) do
-    freeze_with_route(claim, identity, request_ref, current, nil)
+    freeze_isolated(claim, identity, request_ref, current, nil)
   end
 
   @doc "隔离授权路径先锁本人账户和地址，再核对每项原始邮件资格。"
   def freeze_verified(recipient, claim, identity, request_ref, current)
       when is_integer(recipient) do
-    freeze_with_route(claim, identity, request_ref, current, recipient)
+    freeze_isolated(claim, identity, request_ref, current, recipient)
+  end
+
+  defp freeze_isolated(claim, identity, request_ref, current, recipient) do
+    if @isolated do
+      freeze_with_route(claim, identity, request_ref, current, recipient)
+    else
+      {:error, :route_denied}
+    end
   end
 
   defp freeze_with_route(claim, identity, request_ref, current, recipient) do
@@ -367,12 +376,12 @@ defmodule GroupherServer.Messaging.DeliveryStore do
 
   @doc "首次领取独立提交。第二次复核后只调用同步内存替身，失联只允许原键对账。"
   def invoke(identity, current, provider) do
-    invoke_with_route(identity, current, provider, nil)
+    invoke_isolated(identity, current, provider, nil)
   end
 
   @doc "仅限同步内存替身。两次复核都须匹配冻结时的账户、地址及原始资格。"
   def invoke_verified(recipient, identity, current, provider) when is_integer(recipient) do
-    invoke_with_route(identity, current, provider, recipient)
+    invoke_isolated(identity, current, provider, recipient)
   end
 
   @doc "只读复核冻结记录和原始资格，不领取、不调用供应商。"
@@ -382,6 +391,14 @@ defmodule GroupherServer.Messaging.DeliveryStore do
       verify_request(schedule, attempt, evidence)
       :verified
     end)
+  end
+
+  defp invoke_isolated(identity, current, provider, recipient) do
+    if @isolated do
+      invoke_with_route(identity, current, provider, recipient)
+    else
+      {:error, :route_denied}
+    end
   end
 
   defp invoke_with_route(identity, current, provider, recipient) do

@@ -6,11 +6,47 @@ defmodule GroupherServer.EventHub.Registry do
   """
 
   @scopes %{
+    follow: %{
+      modules: [GroupherServer.Accounts.Fans.Fact, GroupherServer.Accounts.Fans.Delivery],
+      execution: [follow_notice: :runner],
+      unused: [],
+      derived: []
+    },
+    ticket_notice: %{
+      modules: [GroupherServer.CMS.Tickets.NoticeFact, GroupherServer.CMS.Tickets.NoticeDelivery],
+      execution: [ticket_notice: :runner],
+      unused: [ticket_notice_basis: "原收件人的角色凭据分页"],
+      derived: []
+    },
     search: %{
       modules: [GroupherServer.CMS.SearchArtiments.SourceEvents],
       execution: [artiment_search: :runner],
       unused: [],
       derived: [artiment_search: :artiment_search_page, artiment_search: :artiment_search_module]
+    },
+    direct_mentions: %{
+      modules: [
+        GroupherServer.CMS.Comments.NoticeFact,
+        GroupherServer.CMS.Comments.NoticeDelivery,
+        GroupherServer.CMS.Comments.NoticeReview,
+        GroupherServer.CMS.Articles.EditMention
+      ],
+      execution: [
+        post_comment_notice: :runner,
+        post_comment_review: :runner,
+        article_edit_mention: :runner
+      ],
+      unused: [
+        post_comment_started: "原创建范围锚点",
+        post_comment_opened: "首次可见凭据",
+        doc_comment_notice_deferred: "原 Doc 等待凭据",
+        article_edit_mention_waiting: "等待原编辑范围首次合法公开"
+      ],
+      derived: [
+        post_comment_review: :post_comment_review_page,
+        post_comment_review: :post_comment_notice_rechecked,
+        post_comment_notice: :doc_comment_notice_deferred
+      ]
     },
     interaction: %{
       modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
@@ -38,17 +74,100 @@ defmodule GroupherServer.EventHub.Registry do
     }
   }
 
+  @comment_outbox_modules [
+    GroupherServer.CMS.Comments.NoticeFact,
+    GroupherServer.CMS.Articles.EditMentionSource,
+    GroupherServer.CMS.Articles.FirstMention,
+    GroupherServer.CMS.Articles.PublicationMentionSource
+  ]
+
   @modules Enum.flat_map(@scopes, fn {_, scope} -> scope.modules end)
+  @declaration_modules Enum.uniq(@modules ++ @comment_outbox_modules)
+  # EditMentionSource 声明默认路由，合同沿用 EditMention 的验证器。
+  @validator_modules List.delete(
+                       @declaration_modules,
+                       GroupherServer.CMS.Articles.EditMentionSource
+                     )
   @test_build Application.compile_env(:groupher_server, :env) == :test
   @release_build Application.compile_env(:groupher_server, :env) == :prod
   @snapshot {__MODULE__, :registry}
+  @ticket_outbox {__MODULE__, :ticket_outbox}
+  @comment_outbox {__MODULE__, :comment_outbox}
+  @follow_basis {__MODULE__, :follow_basis}
 
   @doc "启动时固定正式装配，禁止运行中由领域模块各自重建。"
   def install! do
     registry = build!()
+
+    identity = %{instance: "accounts-follow", build: "follow-basis-v1"}
+
+    local =
+      assemble!(
+        [GroupherServer.Accounts.Fans.Fact],
+        [],
+        [user_followed: "原事务交付", user_unfollowed: "原事务撤销"],
+        [],
+        identity
+      )
+
+    :persistent_term.put(@follow_basis, {local, assemble_scopes!([:follow], identity)})
+
+    ticket_outbox =
+      assemble!(
+        [GroupherServer.CMS.Tickets.NoticeFact],
+        [],
+        [
+          ticket_noticed: "原事务已登记 Ticket Outbox",
+          ticket_notice_basis: "原收件人的角色凭据分页",
+          ticket_notice_rechecked: "原事务已登记 Ticket Outbox"
+        ],
+        [],
+        %{instance: "ticket-outbox", build: "ticket-v2"}
+      )
+
+    :persistent_term.put(@ticket_outbox, ticket_outbox)
+
+    comment_outbox =
+      assemble!(
+        @comment_outbox_modules,
+        [],
+        [
+          post_first_visible: "原站内首发事实",
+          article_first_mention_delivery: "原事务已登记文章 Outbox",
+          article_first_mention_suspended: "原首发未证等待期限",
+          article_publication_mention_waiting: "原发布等待公开",
+          article_publication_mention_recorded: "原事务已登记文章 Outbox",
+          article_publication_mention_retracted: "原事务已登记文章 Outbox",
+          article_edit_mention_waiting: "原编辑等待公开",
+          article_edit_mention_recorded: "原事务已登记文章 Outbox",
+          article_edit_mention_retracted: "原事务已登记文章 Outbox",
+          post_comment_started: "原创建范围锚点",
+          post_comment_opened: "首次可见凭据",
+          doc_comment_notice_deferred: "原 Doc 等待凭据",
+          post_comment_noticed: "原事务已登记评论 Outbox",
+          post_comment_notice_rechecked: "原事务已登记评论 Outbox",
+          post_comment_review_page: "原事务已登记评论 Outbox"
+        ],
+        [],
+        %{instance: "comment-outbox", build: "post-comment-v1"}
+      )
+
+    :persistent_term.put(@comment_outbox, comment_outbox)
     :persistent_term.put(@snapshot, registry)
     registry
   end
+
+  @doc "只读取评论 Outbox 的原事实装配，不注册执行监听器。"
+  def comment_outbox!, do: :persistent_term.get(@comment_outbox)
+
+  @doc "确认评论原事实装配已完成启动。"
+  def comment_outbox_ready?, do: :persistent_term.get(@comment_outbox, nil) != nil
+
+  @doc "只读取 Ticket Outbox 取证装配，不注册执行监听器。"
+  def ticket_outbox!, do: :persistent_term.get(@ticket_outbox)
+
+  @doc "读取关注原事实的事务交付和 EventHub 交付装配。"
+  def follow_basis!, do: :persistent_term.get(@follow_basis)
 
   @doc "只读取启动快照，离线检查命令须先执行静态装配。"
   def current!, do: :persistent_term.get(@snapshot)
@@ -66,7 +185,7 @@ defmodule GroupherServer.EventHub.Registry do
   end
 
   @doc false
-  def validate(%{module: module, type: type}, payload) when module in @modules do
+  def validate(%{module: module, type: type}, payload) when module in @validator_modules do
     validate_declared(module, type, payload)
   end
 
@@ -78,7 +197,7 @@ defmodule GroupherServer.EventHub.Registry do
     def validate(_, _), do: false
   end
 
-  for module <- @modules do
+  for module <- @validator_modules do
     defp validate_declared(unquote(module), type, payload) do
       unquote(module).__event_hub_validate__(type, payload)
     end
@@ -129,7 +248,10 @@ defmodule GroupherServer.EventHub.Registry do
 
   @doc "检查命令和 CI 独立核对应用模块清单。"
   def check_declarations! do
-    check_declarations!(Application.spec(:groupher_server, :modules), @modules)
+    check_declarations!(
+      Application.spec(:groupher_server, :modules),
+      @declaration_modules
+    )
   end
 
   def check_declarations!(available, registered) do

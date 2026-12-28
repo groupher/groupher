@@ -156,7 +156,6 @@ defmodule GroupherServer.CMS.Articles.PostDirectEvents do
         _ -> {:error, :direct_source_unavailable}
       end
     end
-
   else
     def register(_, _), do: {:ok, :disabled}
     def revoked(_, _), do: {:ok, :unchanged}

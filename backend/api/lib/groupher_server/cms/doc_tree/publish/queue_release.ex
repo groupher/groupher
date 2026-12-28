@@ -102,6 +102,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          {:ok, :pass} <-
            remove_publications(community, deleted, lifecycles, now, operation_ref, actor),
          {:ok, _} <- PublicTree.apply(community, queue, revision, plan),
+         {:ok, _} <- capture_public_mentions(community, published, actor, operation_ref),
          {:ok, :pass} <-
            CMS.Tickets.SourceVisibility.update_docs_in_transaction(
              community,
@@ -139,6 +140,12 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              recorded.release,
              published,
              deleted,
+             operation_ref
+           ),
+         {:ok, _} <-
+           CMS.DocTree.Effects.recheck_comment_notices(
+             community,
+             Enum.map(published, & &1.article_id) ++ deleted,
              operation_ref
            ) do
       {:ok,
@@ -267,13 +274,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              Lifecycle.published(lifecycles[row.article.id], first_publish?, now),
            {:ok, _} <- update_article_state(row.article, current, selected.snapshot, now),
            {:ok, _} <-
-             Mentions.capture_article_in_transaction(
-               selected.public,
-               Repo.preload(selected.snapshot, :body),
-               binding,
-               operation_ref
-             ),
-           {:ok, _} <-
              register_review(
                row.article,
                selected.snapshot,
@@ -295,9 +295,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                operation_ref: operation_ref,
                operation_index: index,
                metadata: %{snapshot_id: selected.snapshot.id}
-             ),
-           {:ok, _} <-
-             {:ok, :pass} do
+             ) do
         publication = %{
           article_id: row.article.id,
           snapshot_id: selected.snapshot.id,
@@ -314,6 +312,34 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
       {:ok, items} -> {:ok, Enum.reverse(items)}
       error -> error
     end
+  end
+
+  defp capture_public_mentions(community, publications, actor, operation) do
+    Enum.reduce_while(publications, {:ok, :captured}, fn publication, result ->
+      public = Repo.get!(ArticlePublic, publication.article_id)
+
+      snapshot =
+        Repo.get!(CMS.Model.ArticleSnapshot, publication.snapshot_id) |> Repo.preload(:body)
+
+      binding =
+        Repo.get_by!(ArticleBinding,
+          article_id: publication.article_id,
+          community_id: community.id
+        )
+
+      type = if publication.first_publish?, do: :publication, else: :edit
+
+      case Mentions.capture_article_in_transaction(
+             public,
+             snapshot,
+             binding,
+             operation,
+             {type, actor.id}
+           ) do
+        {:ok, _} -> {:cont, result}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   defp update_publication_counts(community, article_ids) do
@@ -480,6 +506,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                       community,
                       snapshot,
                       release.published_by_id,
+                      release.published_at,
                       operation_ref
                     ) do
                {:cont, {:ok, :pass}}
@@ -508,6 +535,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          community,
          snapshot,
          actor_id,
+         occurred_at,
          operation_ref
        ) do
     CMS.Articles.Effects.enqueue_first_publish_notification(
@@ -515,6 +543,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
       community,
       snapshot,
       actor_id,
+      occurred_at,
       operation_ref
     )
   end
@@ -525,6 +554,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          _community,
          _snapshot,
          _actor_id,
+         _occurred_at,
          _operation_ref
        ) do
     {:ok, :unchanged}

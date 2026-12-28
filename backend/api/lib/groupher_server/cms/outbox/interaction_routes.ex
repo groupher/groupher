@@ -41,8 +41,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionRoutes do
         ticket_sources
       ) do
     roles = article_feedback_roles(event, ticket_sources)
-    roles = if action == :add, do: ["achievement", "notification" | roles], else: roles
-    {:ok, roles}
+    roles = if action == :add, do: ["achievement" | roles], else: roles
+    {:ok, ["notification" | roles]}
   end
 
   def consumers(%{target_type: :article, type: :emotion} = event, ticket_sources) do
@@ -54,11 +54,11 @@ defmodule GroupherServer.CMS.Outbox.InteractionRoutes do
   end
 
   def consumers(
-        %{target_type: :comment, type: type, action: action},
+        %{target_type: :comment, type: type},
         _ticket_sources
       )
       when type in [:upvote, :emotion] do
-    {:ok, if(action == :add, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
+    {:ok, if(type == :upvote, do: ["stats", "ticket", "notification"], else: ["stats", "ticket"])}
   end
 
   def consumers(event, _ticket_sources) do

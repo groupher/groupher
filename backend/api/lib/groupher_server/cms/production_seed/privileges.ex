@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
   """
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Passport, Repo}
+  alias GroupherServer.{Accounts, CMS, Messaging, Passport, Repo}
   alias Accounts.Model.User
   alias CMS.Articles.MutationLock
 
@@ -77,9 +77,13 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
                 admin
 
               cleaned_owned_admin?(admin, slug) ->
-                admin
-                |> Ecto.Changeset.change(is_lord: true, revision: admin.revision + 1)
-                |> Repo.update!()
+                restored =
+                  admin
+                  |> Ecto.Changeset.change(is_lord: true, revision: admin.revision + 1)
+                  |> Repo.update!()
+
+                {:ok, :invalidated} = invalidate_lords!([admin.user_id])
+                restored
 
               true ->
                 Repo.rollback(:seed_unexpected_permissions)
@@ -151,7 +155,20 @@ defmodule GroupherServer.CMS.ProductionSeed.Privileges do
       )
 
     if count != length(ids), do: Repo.rollback(:seed_permissions_changed)
+
+    {:ok, _} =
+      invalidate_lords!(for row <- Map.values(expected), row["isLord"], do: row["userId"])
+
     {:ok, :pass}
+  end
+
+  defp invalidate_lords!([]), do: {:ok, :unchanged}
+
+  defp invalidate_lords!(ids) do
+    case Messaging.invalidate_inbox_access_in_transaction(ids, DateTime.utc_now()) do
+      {:ok, :invalidated} = result -> result
+      {:error, reason} -> Repo.rollback(reason)
+    end
   end
 
   defdelegate with_temporary_root!(user_id, fun), to: Passport, as: :with_seed_root!

@@ -74,7 +74,9 @@ defmodule GroupherServer.Subs.TopicReads do
             topic.causation_id == m.source_event_id and
             topic.suboperation_ref == type(m.match_ref, :string),
         join: p1 in Event,
-        on: p1.id == m.source_event_id and p1.type == "post_first_visible" and p1.payload_version == 1,
+        on:
+          p1.id == m.source_event_id and p1.type == "post_first_visible" and
+            p1.payload_version == 1,
         join: history in subquery(Subs.TopicMatches.selection_history_query()),
         on: history.occurrence_ref == m.occurrence_ref,
         where:
@@ -142,7 +144,8 @@ defmodule GroupherServer.Subs.TopicReads do
     payload = Map.new(@p1_payload, &{Atom.to_string(&1), Map.fetch!(fact, &1)})
 
     event.payload == payload and event.business_key == Jason.encode!([fact.occurrence_ref]) and
-      event.operation_ref == fact.operation_ref and event.suboperation_ref == fact.suboperation_ref and
+      event.operation_ref == fact.operation_ref and
+      event.suboperation_ref == fact.suboperation_ref and
       DateTime.compare(event.occurred_at, fact.occurred_at) == :eq and is_nil(event.causation_id)
   end
 

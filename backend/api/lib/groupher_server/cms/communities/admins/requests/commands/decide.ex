@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Communities.{Admins.Effects, Count}
-  alias CMS.Communities.Admins.Requests.{Expiration, Locks, Rules}
+  alias CMS.Communities.Admins.Requests.{Expiration, InboxAccess, Locks, Rules}
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
   alias CMS.Gate.PassportAccess.Scope.CommunityGrant
 
@@ -100,8 +100,9 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
                select: a.user_id
              )
            ),
-         users = Enum.uniq([actor.id, candidate.subject_user_id, candidate.created_by_id | lords]),
-         {:ok, locked} <- Locks.lock(community.id, users, [candidate.id]),
+         users = [actor.id, candidate.subject_user_id, candidate.created_by_id | lords],
+         {:ok, locked} <-
+           Locks.lock(community.id, users ++ InboxAccess.lock_ids(candidate), [candidate.id]),
          [request] <- locked.requests,
          {:ok, :pass} <- authorize_decision(locked.community, request, actor),
          {:ok, result} <-
@@ -163,6 +164,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Decide do
              revision: request.revision + 1
            })
            |> Repo.update(),
+         {:ok, _} <- InboxAccess.invalidate(request, now),
          {:ok, :pass} <-
            member_activity(
              locked.community,

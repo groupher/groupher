@@ -60,6 +60,7 @@ export const sharedDocuments = [
   'frontend/core/unit/DsbThread/CMS/Docs/Import/schema.ts',
   'frontend/core/unit/DsbThread/CMS/Docs/Import/fragments.ts',
   'frontend/core/query/viewer.ts',
+  'frontend/core/query/inbox.ts',
   'frontend/core/query/memberPreview.ts',
   'frontend/core/query/viewTracker.ts',
   'frontend/core/query/mentionsGraph.ts',

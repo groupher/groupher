@@ -98,20 +98,23 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
       resolve(&R.Accounts.Profiles.default_community_suggestions/3)
     end
 
-    @desc "List the viewer's mailbox mentions by read state; defaults to unread."
-    field :paged_mentions, :paged_mailbox_mentions do
-      pagi()
-      arg(:filter, :mailbox_mentions_filter)
+    @desc "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
+    field :mailbox_detail, :mailbox_detail do
+      arg(:id, non_null(:id))
+      middleware(M.Authorize, :login)
+      resolve(&R.Accounts.Mailbox.mailbox_detail/3)
+    end
 
+    @desc "Read the signed-in viewer’s mentions. Continue a pending scan with the returned cursor."
+    field :paged_mentions, :mailbox_page do
+      pagi()
       middleware(M.Authorize, :login)
       resolve(&R.Accounts.Mailbox.paged_mailbox_mentions/3)
     end
 
-    @desc "List the viewer's mailbox notifications by read state; defaults to unread."
-    field :paged_notifications, :paged_mailbox_notifications do
+    @desc "Read the signed-in viewer’s notifications. Continue a pending scan with the returned cursor."
+    field :paged_notifications, :mailbox_page do
       pagi()
-      arg(:filter, :mailbox_notifications_filter)
-
       middleware(M.Authorize, :login)
       resolve(&R.Accounts.Mailbox.paged_mailbox_notifications/3)
     end

@@ -51,7 +51,11 @@ defmodule GroupherServer.Subs.TopicEvents do
       payload =
         result
         |> Map.take([:subscription_id, :condition_id, :boundary])
-        |> Map.merge(%{community_ref: community, recipient_id: recipient, action: to_string(action)})
+        |> Map.merge(%{
+          community_ref: community,
+          recipient_id: recipient,
+          action: to_string(action)
+        })
 
       meta = %Meta{
         operation_ref: operation,
@@ -59,7 +63,9 @@ defmodule GroupherServer.Subs.TopicEvents do
         occurred_at: DateTime.utc_now(:second)
       }
 
-      registry = Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+      registry =
+        Application.get_env(:groupher_server, :isolated_topic_recheck_registry) || registry!()
+
       EventHub.persist(registry, :subs_post_topic_choice_changed, 1, payload, meta)
     end
   end

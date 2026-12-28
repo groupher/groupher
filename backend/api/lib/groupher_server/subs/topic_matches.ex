@@ -43,7 +43,8 @@ defmodule GroupherServer.Subs.TopicMatches do
   def recheck_page(registry, event_id, cursor) do
     with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
          true <- is_nil(cursor) or Ecto.UUID.cast(cursor) == {:ok, cursor},
-         {:ok, event} <- EventHub.source_event(registry, event_id, :subs_post_topic_choice_changed, 1),
+         {:ok, event} <-
+           EventHub.source_event(registry, event_id, :subs_post_topic_choice_changed, 1),
          true <- event.meta.suboperation_ref == to_string(event.payload.condition_id) do
       load_recheck_page(event.payload, cursor)
     else
@@ -61,9 +62,12 @@ defmodule GroupherServer.Subs.TopicMatches do
           left_join: e in EventHub.Model.Event,
           on:
             e.type == "subs_post_topic_matched" and e.payload_version == 1 and
-              e.causation_id == m.source_event_id and e.suboperation_ref == type(m.match_ref, :string),
-          where: m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
-          where: m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
+              e.causation_id == m.source_event_id and
+              e.suboperation_ref == type(m.match_ref, :string),
+          where:
+            m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
+          where:
+            m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
           where: m.community_ref == ^scope.community_ref and m.rule_boundary < ^scope.boundary,
           where: m.match_ref > ^first_ref,
           order_by: m.match_ref,
@@ -79,6 +83,14 @@ defmodule GroupherServer.Subs.TopicMatches do
 
   @doc "从原话题交接重新核验当前收件人、活动期和固定输入。"
   def verify(registry, event_id) do
+    case delivery_evidence(registry, event_id) do
+      {:ok, %{eligibility: status}} -> {:ok, status}
+      {:error, _} -> {:ok, :pending}
+    end
+  end
+
+  @doc "仅在原来源锁下返回站内交接所需的不可变事实。"
+  def delivery_evidence(registry, event_id) do
     with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
          {:ok, event} <- EventHub.source_event(registry, event_id, :subs_post_topic_matched, 1),
          %Match{authorization_type: :public_post_topic} = saved <-
@@ -92,10 +104,11 @@ defmodule GroupherServer.Subs.TopicMatches do
              1
            ),
          {:ok, %{fact: fact} = evidence} <- PostPublicationScan.locked_evidence(root),
-         true <- original?(saved, fact) do
-      recheck_source(saved, evidence)
+         true <- original?(saved, fact),
+         {:ok, status} <- recheck_source(saved, evidence) do
+      {:ok, %{fact: fact, match: saved, eligibility: status}}
     else
-      _ -> {:ok, :pending}
+      _ -> {:error, :topic_source_unverified}
     end
   end
 
@@ -172,7 +185,10 @@ defmodule GroupherServer.Subs.TopicMatches do
           selection.operation_ref == publication.selection_operation_ref and
           selection.after_snapshot_id == publication.selection_ref and
           selection.source_community_id == publication.community_id,
-      select: %{occurrence_ref: publication.occurrence_ref, republished: exists(subquery(later_publishes))}
+      select: %{
+        occurrence_ref: publication.occurrence_ref,
+        republished: exists(subquery(later_publishes))
+      }
     )
   end
 

@@ -100,6 +100,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
     assert reasons(comment, f.reader) == ["subscription"]
 
+    assert {:ok, %{entries: [%{id: display, read_ref: reference}]}} =
+             Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+
     anchor = %{
       match_ref: match.match_ref,
       scope_ref: match.scope_ref,
@@ -141,6 +144,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert Repo.reload!(lifecycle).state == :visible
     assert {:ok, held} = verify.(f.reader.id, [anchor])
     assert %{access: :unavailable, eligibility: :eligible} = held[match.match_ref]
+    assert {:error, %{reason: :inbox_unavailable}} =
+             Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.confirm_inbox(f.reader.id, reference)
 
     assert {:ok, _} =
              Repo.transact_result(fn ->
@@ -154,6 +160,8 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
              end)
 
     assert {:ok, ^proofs} = verify.(f.reader.id, [anchor])
+    assert {:ok, %{entries: [%{id: ^display}]}} =
+             Messaging.inbox_page(f.reader.id, :notification, 10, nil)
 
     revoke(f, f.reader, selected)
     assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
@@ -177,6 +185,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     consume(event, Subs.ResourceEvents.registry!(), :isolated_subs_resource)
     assert reasons(comment, f.reader) == ["mention", "subscription"]
     assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(f.reader.id)
+
+    assert {:ok, %{entries: [%{id: display}]}} =
+             Messaging.inbox_page(f.reader.id, :mention, 10, nil)
 
     command = Ecto.UUID.generate()
 
@@ -202,6 +213,12 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     consume(recheck, NoticeFact.registry!(), :post_comment_notice)
     assert reasons(comment, f.reader) == ["subscription"]
     assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
+
+    assert {:ok, %{entries: [%{id: ^display, read_ref: reference}]}} =
+             Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{state: :complete, affected_count: 1}} =
+             Messaging.confirm_inbox(f.reader.id, reference)
 
     deleted = Ecto.UUID.generate()
     assert {:ok, _} = CMS.Comments.delete_comment(comment, f.actor, deleted)
@@ -330,8 +347,12 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
 
       if action == :reject do
         assert {:ok, %{entries: []}} = read.()
+        assert {:ok, %{entries: []}} = Messaging.inbox_page(f.reader.id, :notification, 10, nil)
       else
         assert {:ok, %{entries: [%{id: ^id, unread: false}]}} = read.()
+
+        assert {:ok, %{entries: [%{id: ^id, read: true}]}} =
+                 Messaging.inbox_page(f.reader.id, :notification, 10, nil)
       end
     end
 
@@ -500,11 +521,14 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
              operation_ref: receipt.operation_ref
            )
 
-    authorize = fn ids -> {:ok, 1, MapSet.new(ids)} end
-    page = fn -> NotificationRead.page(f.reader.id, "notification", 10, nil, 1, authorize) end
-    assert {:ok, %{entries: [%{id: id, read_ref: ref} | _]}} = page.()
-    assert {:error, _} = NotificationRead.confirm(f.actor.id, ref, authorize)
-    assert {:ok, 1} = NotificationRead.confirm(f.reader.id, ref, authorize)
+    assert {:ok, %{entries: [latest | _]}} =
+             Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{unread_total_count: 3}} = Messaging.inbox_summary(f.reader.id)
+    assert {:error, _} = Messaging.confirm_inbox(f.actor.id, latest.read_ref)
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(f.reader.id, latest.read_ref)
+    assert {:ok, %{affected_count: 0}} = Messaging.confirm_inbox(f.reader.id, latest.read_ref)
+    assert {:ok, %{unread_total_count: 2}} = Messaging.inbox_summary(f.reader.id)
 
     revoke(f, f.reader, selected, :post_solution)
     assert {:ok, historical_proofs} = verify.(anchors)
@@ -513,6 +537,14 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert Enum.all?(historical_proofs, fn {_, proof} ->
              proof.access == :public and proof.eligibility == :terminated
            end)
+
+    assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
+
+    assert {:ok, %{entries: [%{id: id, read: true}]}} =
+             Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+
+    assert id == latest.id
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(f.reader.id)
 
     {:ok, reviewer} = db_insert(:user)
 
@@ -526,7 +558,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
 
     for {action, access, entries} <- [
           {:reject, :unavailable, []},
-          {:approve, :public, [%{id: id, unread: false}]}
+          {:approve, :public, [%{id: latest.id, read: true}]}
         ] do
       assert {:ok, _} =
                CMS.decide_review_target(
@@ -546,11 +578,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
         assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
       end
 
-      assert {:ok, %{entries: actual}} = page.()
-      assert Enum.map(actual, &Map.take(&1, [:id, :unread])) == entries
+      assert {:ok, %{entries: actual}} = Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+      assert Enum.map(actual, &Map.take(&1, [:id, :read])) == entries
     end
-
-    assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
   end
 
   test "删除当前解答从同一删除回执交接一次撤销，未采纳评论无解答发生", f do

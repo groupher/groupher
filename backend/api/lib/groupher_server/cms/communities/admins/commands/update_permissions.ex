@@ -7,6 +7,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.UpdatePermissions do
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
+  alias CMS.Articles.CoAuthors.ReviewAccess
   alias CMS.Model.{Community, CommunityAdmin}
   alias CMS.Communities.Admins.Requests.Locks
 
@@ -100,9 +101,17 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.UpdatePermissions do
   end
 
   defp update_member(%CommunityAdmin{revision: current} = member, permissions, current) do
-    member
-    |> CommunityAdmin.changeset(%{permissions: permissions, revision: current + 1})
-    |> Repo.update()
+    ReviewAccess.change_permission(
+      member.user_id,
+      member.community_id,
+      member.permissions,
+      permissions,
+      fn ->
+        member
+        |> CommunityAdmin.changeset(%{permissions: permissions, revision: current + 1})
+        |> Repo.update()
+      end
+    )
   end
 
   defp update_member(%CommunityAdmin{}, _permissions, _revision) do

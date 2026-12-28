@@ -1,0 +1,330 @@
+defmodule GroupherServer.Test.CMS.Articles.DefaultArticleMentionTest do
+  use GroupherServer.TestMate, async: false
+
+  import Ecto.Query
+
+  alias GroupherServer.{EventHub, Jobs, Messaging}
+  alias CMS.Model.{Article, ArticlePublic, ArticleWorkingCopy}
+  alias CMS.Outbox.Event
+
+  setup do
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+    :ok
+  end
+
+  for entry <- [:publication, :edit] do
+    test "默认文章提及 #{entry} 到达本人统一 Inbox" do
+      {community, view, attrs, editor} = mock_article(:post)
+      {:ok, recipient} = db_insert(:user)
+
+      assert {:error, :event_hub_disabled} = EventHub.live_registry(:direct_mentions)
+      refute Application.get_env(:groupher_server, :post_publication_joint, false)
+      refute Application.get_env(:groupher_server, :article_edit_mention_joint, false)
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(recipient, Ecto.UUID.generate(), %{
+                 enabled: true,
+                 generation: 0
+               })
+
+      body =
+        mock_body_bag(
+          Jason.encode!([
+            %{
+              type: "p",
+              id: "m1",
+              children: [
+                %{
+                  type: "mention",
+                  key: "user:#{recipient.login}",
+                  children: [%{text: recipient.login}]
+                }
+              ]
+            }
+          ])
+        )
+
+      command = Ecto.UUID.generate()
+
+      assert {:ok, _} =
+               with_wakeup(fn ->
+                 change(unquote(entry), community, view, attrs, editor, body, command)
+               end)
+
+      job = notice_job(command)
+      worker = inspect(Jobs.CMSMentionNotifier)
+
+      assert [%Oban.Job{worker: ^worker, state: "available"} = scheduled] =
+               Repo.all(from(j in Oban.Job, where: j.args["event_id"] == ^job.id))
+
+      assert {:ok, :pass} = Jobs.CMSMentionNotifier.perform(scheduled)
+
+      assert {:ok, %{entries: [_]}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+      assert {:ok, :pass} = deliver(job)
+
+      assert {:ok, %{entries: [%{read_ref: ref}]}} =
+               Messaging.inbox_page(recipient.id, :mention, 10, nil)
+
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(editor.id, :mention, 10, nil)
+      assert {:error, _} = Messaging.confirm_inbox(editor.id, ref)
+      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(recipient.id, ref)
+      article = source_article(job)
+      command = Ecto.UUID.generate()
+
+      assert {:ok, _} =
+               change(
+                 :edit,
+                 community,
+                 article,
+                 attrs,
+                 editor,
+                 mock_comment("plain text"),
+                 command
+               )
+
+      assert {:ok, :pass} = command |> notice_job() |> deliver()
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+      assert {:ok, :pass} = deliver(job)
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+    end
+  end
+
+  for entry <- [:publication, :edit] do
+    test "默认 #{entry} 回滚不留原工作，渠道关闭再开拒绝迟到发送" do
+      {community, view, attrs, editor} = mock_article(:post)
+      {:ok, recipient} = db_insert(:user)
+      set_channel(recipient, true, 0)
+
+      body =
+        mock_body_bag(
+          Jason.encode!([
+            %{
+              type: "p",
+              id: "m2",
+              children: [
+                %{
+                  type: "mention",
+                  key: "user:#{recipient.login}",
+                  children: [%{text: recipient.login}]
+                }
+              ]
+            }
+          ])
+        )
+
+      command = Ecto.UUID.generate()
+
+      assert {:error, {source_id, job_id}} =
+               Repo.transact_result(fn ->
+                 assert {:ok, _} =
+                          change(unquote(entry), community, view, attrs, editor, body, command)
+
+                 job = notice_job(command)
+                 assert Repo.get(EventHub.Model.Event, job.resource_id)
+                 {:error, {job.resource_id, job.id}}
+               end)
+
+      refute Repo.get_by(CMS.Model.CommandReceipt, command_id: command)
+      refute Repo.get(EventHub.Model.Event, source_id)
+      refute Repo.get(Event, job_id)
+
+      replacement = Ecto.UUID.generate()
+      assert {:ok, _} = change(unquote(entry), community, view, attrs, editor, body, replacement)
+      job = notice_job(replacement)
+      set_channel(recipient, false, 1)
+      set_channel(recipient, true, 2)
+      assert {:ok, :pass} = deliver(job)
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+    end
+  end
+
+  test "默认无直接提及的 Post 不登记 P1，编辑新增提及只登记原编辑发生" do
+    {community, article, attrs, editor} = mock_article(:post)
+    {:ok, recipient} = db_insert(:user)
+    set_channel(recipient, true, 0)
+    refute Repo.get_by(CMS.Model.PostPublication, target_ref: article.id)
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "late-mention",
+            children: [
+              %{
+                type: "mention",
+                key: "user:#{recipient.login}",
+                children: [%{text: recipient.login}]
+              }
+            ]
+          }
+        ])
+      )
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = change(:edit, community, article, attrs, editor, body, command)
+    refute Repo.get_by(CMS.Model.PostPublication, target_ref: article.id)
+    job = notice_job(command)
+
+    assert Repo.get!(EventHub.Model.Event, job.resource_id).type ==
+             "article_edit_mention_recorded"
+
+    assert {:ok, :pass} = deliver(job)
+    assert {:ok, %{entries: [_]}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+  end
+
+  test "Post 隐藏时未达的首发提及缺期限保持悬置，已读历史可恢复" do
+    {community, view, attrs, editor} = mock_article(:post)
+    {:ok, history} = db_insert(:user)
+    {:ok, pending} = db_insert(:user)
+    set_channel(history, true, 0)
+    set_channel(pending, true, 0)
+
+    mentions =
+      Enum.map([history, pending], fn user ->
+        %{type: "mention", key: "user:#{user.login}", children: [%{text: user.login}]}
+      end)
+
+    body = mock_body_bag(Jason.encode!([%{type: "p", id: "m3", children: mentions}]))
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = change(:publication, community, view, attrs, editor, body, command)
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+
+    jobs =
+      Map.new(
+        Repo.all_by(Event, operation_ref: operation, event: "article.inbox_delivery"),
+        fn job ->
+          event = Repo.get!(EventHub.Model.Event, job.resource_id)
+          {event.payload["recipient_id"], job}
+        end
+      )
+
+    assert map_size(jobs) == 2
+    old = Map.fetch!(jobs, history.id)
+    delayed = Map.fetch!(jobs, pending.id)
+    assert {:ok, :pass} = deliver(old)
+
+    assert {:ok, %{entries: [%{id: display, read_ref: ref}]}} =
+             Messaging.inbox_page(history.id, :mention, 10, nil)
+
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(history.id, ref)
+    article = source_article(delayed)
+
+    assert {:ok, item} =
+             CMS.hide_community_trash(
+               community.slug,
+               :post,
+               article.id,
+               editor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, :history} = CMS.Articles.MentionOutbox.deliver(old)
+    assert {:ok, :pass} = deliver(delayed)
+    delayed_origin = Repo.get!(EventHub.Model.Event, delayed.resource_id).payload["origin_ref"]
+
+    assert Repo.get_by!(EventHub.Model.Event,
+             type: "article_first_mention_suspended",
+             business_key: Jason.encode!([delayed_origin, pending.id])
+           )
+
+    refute Repo.get_by(EventHub.Model.Event,
+             type: "article_first_mention_suspended",
+             business_key: Jason.encode!([delayed_origin, history.id])
+           )
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(history.id, :mention, 10, nil)
+
+    assert {:ok, _} =
+             CMS.restore_community_trash(
+               community.slug,
+               :post,
+               article.id,
+               item.id,
+               item.record_revision,
+               editor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, :suspended} = CMS.Articles.MentionOutbox.deliver(delayed)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(pending.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: [%{id: ^display, read: true}]}} =
+             Messaging.inbox_page(history.id, :mention, 10, nil)
+  end
+
+  defp with_wakeup(action) do
+    previous = Application.get_env(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+
+    try do
+      action.()
+    after
+      Application.put_env(:groupher_server, :env, previous)
+    end
+  end
+
+  defp set_channel(recipient, enabled, generation) do
+    assert {:ok, _} =
+             Messaging.update_direct_preferences(recipient, Ecto.UUID.generate(), %{
+               enabled: enabled,
+               generation: generation
+             })
+  end
+
+  defp notice_job(command) do
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+    Repo.get_by!(Event, operation_ref: operation, event: "article.inbox_delivery")
+  end
+
+  defp source_article(job) do
+    stored = Repo.get!(EventHub.Model.Event, job.resource_id)
+
+    case stored.payload do
+      %{"article_ref" => article} ->
+        Repo.get!(Article, article)
+
+      %{"origin_ref" => id} ->
+        Repo.get!(Article, Repo.get!(EventHub.Model.Event, id).payload["target_ref"])
+    end
+  end
+
+  defp deliver(job) do
+    Jobs.CMSMentionNotifier.perform(%Oban.Job{
+      args: %{"event_id" => job.id},
+      attempt: 1,
+      max_attempts: 5
+    })
+  end
+
+  defp change(:publication, community, _, attrs, editor, body, command) do
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    CMS.Articles.create_and_publish_article(community, :post, attrs, editor, command_id: command)
+  end
+
+  defp change(:edit, community, view, _, editor, body, command) do
+    article = Repo.get!(Article, view.id)
+    draft = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+    public = Repo.get!(ArticlePublic, article.id)
+
+    assert {:ok, saved} =
+             CMS.Articles.save_working_copy(
+               article,
+               community,
+               draft.id,
+               %{body_bag: body},
+               draft.revision,
+               editor,
+               Ecto.UUID.generate()
+             )
+
+    CMS.Articles.publish_article(
+      article,
+      community,
+      %{working_copy_id: draft.id, revision: saved.revision},
+      public.snapshot_id,
+      editor,
+      command
+    )
+  end
+end

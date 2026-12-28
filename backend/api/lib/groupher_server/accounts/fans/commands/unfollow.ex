@@ -23,7 +23,7 @@ defmodule GroupherServer.Accounts.Fans.Commands.Unfollow do
            {:ok, target_user} <- Persist.update_follow_info(target_user, user, :remove),
            {:ok, _achievement} <- record_achievement(target_user, :dec),
            {:ok, _event} <- Effects.enqueue_event(fact) do
-        {:ok, %{user: user, target_user: target_user}}
+        {:ok, %{user: user, target_user: target_user, operation_ref: operation_ref}}
       else
         {:error, {:delete_follower_failed, _reason}} ->
           {:error, ErrorCat.already_did("already unfollowed")}
@@ -34,7 +34,7 @@ defmodule GroupherServer.Accounts.Fans.Commands.Unfollow do
     end)
 
     present(fn %{user: user, target_user: target_user} = result ->
-      _ = Effects.revalidate_users([user, target_user])
+      _ = Effects.after_commit([user, target_user], result.operation_ref)
       {:ok, result.target_user}
     end)
   end

@@ -6,6 +6,8 @@ defmodule GroupherServer.CMS.Outbox.ScheduleCheck do
   owner rechecks their lease and matching Oban jobs and inserts a replacement
   wakeup in the same transaction.
 
+  已隔离的旧提及保留原 Outbox 事实，自动补扫不重新安排这类唤醒。
+
       Oban Cron -> ScheduleCheck -> stale event + missing job -> locked repair
   """
 
@@ -89,6 +91,7 @@ defmodule GroupherServer.CMS.Outbox.ScheduleCheck do
       from(event in Event,
         as: :event,
         where: not event.wakeup_pending,
+        where: event.event != "mention.notify",
         where:
           (event.status in [:waiting, :retrying] and event.available_at <= ^waiting_cutoff) or
             (event.status == :running and

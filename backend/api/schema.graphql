@@ -57,11 +57,14 @@ type RootQueryType {
   "Suggest a limited set of communities for discovery, including Home when visible."
   defaultCommunitySuggestions: [Community!]!
 
-  "List the viewer's mailbox mentions by read state; defaults to unread."
-  pagedMentions(pagi: PagiInput, filter: MailboxMentionsFilter): PagedMailboxMentions
+  "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
+  mailboxDetail(id: ID!): MailboxDetail
 
-  "List the viewer's mailbox notifications by read state; defaults to unread."
-  pagedNotifications(pagi: PagiInput, filter: MailboxNotificationsFilter): PagedMailboxNotifications
+  "Read the signed-in viewer’s mentions. Continue a pending scan with the returned cursor."
+  pagedMentions(pagi: PagiInput): MailboxPage
+
+  "Read the signed-in viewer’s notifications. Continue a pending scan with the returned cursor."
+  pagedNotifications(pagi: PagiInput): MailboxPage
 
   "List accounts that follow the specified user."
   pagedFollowers(login: String!, filter: UserListFilter, pagi: PagiInput): UserPage
@@ -846,11 +849,11 @@ type RootMutationType {
   "Remove the specified article from a collection folder and return the collection result."
   removeFromCollect(article: ArticlePathInput!, folderId: ID!, commandId: ID!): ArticleCollectResult
 
-  "Mark the selected mentions or notifications in the viewer's mailbox as read."
-  markRead(ids: [ID], type: MailboxType = MENTION): Done
+  "Confirm only the display and reading boundary in the viewer’s signed reference."
+  markRead(reference: String!): MailboxReadResult
 
-  "Mark all messages of the selected type in the viewer's mailbox as read."
-  markReadAll(type: MailboxType = MENTION): Done
+  "Confirm one mailbox stream, resuming with the same operation until complete."
+  markReadAll(type: MailboxType!, operationRef: String!): MailboxReadResult
 
   "Create an Application-scoped Community Logo upload intent"
   createCommunityApplicationLogoUploadIntent(input: ApplicationLogoUploadInput!): ApplicationLogoUploadIntent!
@@ -12259,71 +12262,73 @@ type MailboxStatus {
   unreadNotificationsCount: Int
 }
 
-type MailboxMention {
-  "Identifier of the mention in the mailbox."
-  id: ID
+type MailboxEntry {
+  "Identity of the visible display."
+  id: ID!
 
-  "Content thread associated with the mention."
-  thread: Thread
+  "Latest authorized activity time."
+  activityAt: DateTime!
 
-  "Identifier of the article associated with the mention."
-  articleId: ID
+  "Activity type for grouped entries."
+  activityType: String
 
-  "Title recorded with the mention."
-  title: String
+  "Distinct actors counted in the visible display."
+  actorCount: Int!
 
-  "Identifier of the comment, for mentions made in a comment."
-  commentId: ID
+  "Whether the visible display has been read."
+  read: Boolean!
 
-  "Whether the recipient has read the mention."
-  read: Boolean
-
-  "Identifiers of content blocks containing the mention."
-  blockLinker: [String]
-
-  "User who made the mention."
-  user: CommonUser
-
-  "Creation timestamp for this record."
-  insertedAt: DateTime
-
-  "Most recent update timestamp for this record."
-  updatedAt: DateTime
+  "Opaque confirmation reference when current eligibility covers this display."
+  readRef: String
 }
 
-type MailboxNotification {
-  "Identifier of the notification in the mailbox."
-  id: ID
+type MailboxDetail {
+  id: ID!
 
-  "Action that triggered the notification."
-  action: String
+  activityAt: DateTime!
 
-  "Content thread associated with the notification, if any."
-  thread: Thread
+  activityType: String
 
-  "Identifier of the related article, if any."
-  articleId: ID
+  actorCount: Int!
 
-  "Title recorded for the notification."
+  read: Boolean!
+
+  "Public profile of the latest authorized actor."
+  actor: MailboxActor
+
+  "Current status of a request visible to this viewer."
+  requestStatus: String
+
+  "Authorized publication title when available."
   title: String
 
-  "Identifier of the related comment, if any."
-  commentId: ID
+  "Canonical authorized destination when available."
+  url: String
+}
 
-  "Whether the recipient has read the notification."
-  read: Boolean
+type MailboxActor {
+  login: String!
+  nickname: String!
+  avatar: String
+}
 
-  "Users recorded as actors for this notification."
-  fromUsers: [CommonUser]
+type MailboxReadResult {
+  "Number of confirmed displays so far for this operation."
+  affectedCount: Int!
 
-  "Number of actors recorded for this notification."
-  fromUsersCount: Int
+  "The outcome of the original read operation."
+  state: MailboxReadState!
+}
 
-  "Creation timestamp for this record."
-  insertedAt: DateTime
+enum MailboxReadState {
+  "The same operation needs another bounded call."
+  PENDING
 
-  "Most recent update timestamp for this record."
-  updatedAt: DateTime
+  "Terminal partial result. Replaying this operation returns the same committed count."
+  PARTIAL
+
+  "The original operation finished."
+  COMPLETE
 }
 
 type SocialMap {
@@ -12590,20 +12595,15 @@ type UserPage {
   pageInfo: PageInfo!
 }
 
-type PagedMailboxMentions {
-  "Mentions matching the requested read state on this page."
-  entries: [MailboxMention]
+type MailboxPage {
+  "Authorized displays in descending activity order."
+  entries: [MailboxEntry!]!
 
-  "Pagination metadata for this result page."
-  pageInfo: PageInfo!
-}
+  "Whether work remains before the first page becomes available."
+  pending: Boolean!
 
-type PagedMailboxNotifications {
-  "Notifications matching the requested read state on this page."
-  entries: [MailboxNotification]
-
-  "Pagination metadata for this result page."
-  pageInfo: PageInfo!
+  "Opaque continuation for the scan or the next visible page."
+  continuation: String
 }
 
 enum MailboxType {
@@ -12612,16 +12612,6 @@ enum MailboxType {
 
   "Activity notifications addressed to the viewer."
   NOTIFICATION
-}
-
-input MailboxMentionsFilter {
-  "Selects read mentions when true and unread mentions when false."
-  read: Boolean = false
-}
-
-input MailboxNotificationsFilter {
-  "Selects read notifications when true and unread notifications when false."
-  read: Boolean = false
 }
 
 input UserListFilter {

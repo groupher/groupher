@@ -574,6 +574,8 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
       |> Enum.filter(&(&1.type == :receipt_pipeline))
       |> MapSet.new(&function_key/1)
 
+    adjacency = GraphAnalyzer.static_adjacency(graph.edges)
+
     stage_scopes
     |> Enum.flat_map(fn %{pipeline: pipeline, stage: stage, edges: stage_edges} ->
       roots =
@@ -582,7 +584,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
         |> Enum.map(& &1.to)
         |> MapSet.new()
 
-      reachable = reachable_keys(roots, graph.edges, graph.function_keys)
+      reachable = GraphAnalyzer.reachable_keys(roots, adjacency, graph.function_keys)
 
       gate_targets
       |> MapSet.intersection(reachable)

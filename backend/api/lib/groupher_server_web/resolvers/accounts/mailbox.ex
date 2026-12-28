@@ -1,43 +1,41 @@
 defmodule GroupherServerWeb.Resolvers.Accounts.Mailbox do
   @moduledoc """
-  Adapts mailbox GraphQL fields to Accounts and Messaging.
+  只从登录上下文读取收件人，交由账户门面查询或确认站内消息。
 
-      GraphQL mailbox field -> this resolver -> Accounts status / Messaging inbox
+      GraphQL 登录上下文 -> Accounts 门面 -> 本人消息读写
   """
-  import ShortMaps
-  alias GroupherServer.{Accounts, Messaging, Pagi}
 
-  @doc "Returns unread totals for the signed-in user's mailbox, not the parent profile."
-  def mailbox_status(_root, _args, %{context: %{cur_user: cur_user}}) do
-    Accounts.mailbox_status(cur_user)
+  alias GroupherServer.{Accounts, Pagi}
+
+  def mailbox_status(_root, _args, %{context: %{cur_user: viewer}}) do
+    Accounts.inbox_summary(viewer)
   end
 
-  @doc "Marks the selected message IDs as read in the viewer's mailbox of the given type."
-  def mark_read(_root, ~m(type ids)a, %{context: %{cur_user: cur_user}}) do
-    Messaging.mark_messages_read(type, ids, cur_user)
+  def mailbox_detail(_root, %{id: id}, %{context: %{cur_user: viewer}}) do
+    Accounts.inbox_detail(viewer, id)
   end
 
-  @doc "Marks all unread messages of the given type as read for the viewer."
-  def mark_read_all(_root, ~m(type)a, %{context: %{cur_user: cur_user}}) do
-    Messaging.mark_all_messages_read(type, cur_user)
+  def mark_read(_root, %{reference: reference}, %{context: %{cur_user: viewer}}) do
+    Accounts.confirm_inbox(viewer, reference)
   end
 
-  @doc "Lists the viewer's mentions by read state, validating pagination before the mailbox query."
-  def paged_mailbox_mentions(_root, args, %{context: %{cur_user: cur_user}}) do
-    with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      Messaging.page_messages(:mention, cur_user, Map.get(args, :filter) || %{}, pagi)
-    end
+  def mark_read_all(_root, %{type: type, operation_ref: operation}, %{
+        context: %{cur_user: viewer}
+      }) do
+    Accounts.confirm_all_inbox(viewer, type, operation)
   end
 
-  @doc "Lists the viewer's notifications by read state, validating pagination before the mailbox query."
-  def paged_mailbox_notifications(_root, args, %{context: %{cur_user: cur_user}}) do
-    with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      Messaging.page_messages(
-        :notification,
-        cur_user,
-        Map.get(args, :filter) || %{},
-        pagi
-      )
+  def paged_mailbox_mentions(_root, args, %{context: %{cur_user: viewer}}) do
+    page(viewer, :mention, args)
+  end
+
+  def paged_mailbox_notifications(_root, args, %{context: %{cur_user: viewer}}) do
+    page(viewer, :notification, args)
+  end
+
+  defp page(viewer, stream, args) do
+    with {:ok, position} <- Pagi.from_input(Map.get(args, :pagi, %{cursor: %{}})) do
+      Accounts.inbox_page(viewer, stream, position)
     end
   end
 end

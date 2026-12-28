@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Activity, CMS, EventHub, Messaging, Performance, Repo}
+  alias GroupherServer.{Activity, CMS, EventHub, Jobs, Messaging, Performance, Repo}
   alias Activity.Model.TicketLog
   alias CMS.Model.{BindingInstance, CommandReceipt, CommunityAdmin, TicketUpdate}
   alias CMS.Tickets.NoticeFact
@@ -72,6 +72,103 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     ctx
   end
 
+  test "关闭 Ticket 范围时原 Outbox 交付冻结名单到统一收件箱", ctx do
+    Application.put_env(:groupher_server, :ticket_notice_joint, false)
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:ticket_notice)
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+
+    assert {:ok, _} = comment(ctx, ctx.reader)
+    command = Ecto.UUID.generate()
+    previous = Application.fetch_env!(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+
+    try do
+      assert {:ok, _} = publish(ctx, command)
+    after
+      Application.put_env(:groupher_server, :env, previous)
+    end
+
+    [_owner, reader] = events(command)
+    assert NoticeFact.outbox_routes?(reader.expected_routes)
+    assert {:ok, _} = comment(ctx, ctx.late)
+
+    intent =
+      Repo.one!(
+        from(e in CMS.Outbox.Event,
+          where:
+            e.event == "ticket.inbox_delivery" and
+              fragment("?->>'origin_ref' = ?", e.data, ^reader.id)
+        )
+      )
+
+    job =
+      Repo.one!(
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.CMSOutboxTicket" and
+              fragment("?->>'event_id' = ?", j.args, ^intent.id)
+        )
+      )
+
+    assert {:ok, :pass} = Jobs.CMSOutboxTicket.perform(job)
+    assert {:ok, :pass} = Jobs.CMSOutboxTicket.perform(job)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.reader.id, ref)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.late.id, :notification, 10, nil)
+  end
+
+  test "候选正式装配由原命令唤醒并通过工作队列写统一收件箱", ctx do
+    scopes = Application.fetch_env!(:groupher_server, :event_hub_live_scopes)
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:ticket_notice])
+    EventHub.install_registry!()
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
+      EventHub.install_registry!()
+    end)
+
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+
+    assert {:ok, _} = comment(ctx, ctx.reader)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(ctx, command)
+    [_owner, reader] = events(command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
+    wake =
+      Repo.one!(
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.EventHubWake" and
+              fragment("?->>'operation_ref' = ?", j.args, ^receipt.operation_ref)
+        )
+      )
+
+    assert {:ok, _} = Jobs.EventHubWake.perform(wake)
+    item = Repo.get_by!(Model.WorkItem, event_id: reader.id, listener_key: "ticket_notice")
+
+    worker =
+      Repo.one!(
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.EventHubConsume" and
+              fragment("?->>'listener' = 'ticket_notice'", j.args) and
+              fragment("?->>'partition' = ?", j.args, ^to_string(item.partition))
+        )
+      )
+
+    assert {:ok, _} = Jobs.EventHubConsume.perform(worker)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.reader.id, ref)
+    assert {:ok, %{affected_count: 0}} = Messaging.confirm_inbox(ctx.reader.id, ref)
+  end
+
   test "发布固定名单与角色，排除操作者和后来参与者", ctx do
     {:ok, _} = comment(ctx, ctx.owner)
     {:ok, _} = comment(ctx, ctx.reader)
@@ -108,6 +205,13 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     assert {:ok, %{notification: 1}} = NotificationRead.summary(ctx.reader.id)
     assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.late.id)
     assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.actor.id)
+
+    assert {:ok, %{entries: [%{id: id}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.reader.id, to_string(id))
+    assert url == "/#{ctx.site.slug}/ticket/#{ticket.inner_id}"
+    assert {:error, _} = Messaging.inbox_detail(ctx.late.id, to_string(id))
   end
 
   test "同一操作跨秒复验保留首次时间，评论与父 Post 双重关联只登记一次", ctx do
@@ -167,11 +271,82 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     [_owner, reader] = events(command)
     assert {:ok, [%{status: :completed}]} = consume(reader)
     assert {:ok, %{notification: 1}} = NotificationRead.summary(ctx.reader.id)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
     assert {:ok, _} = CMS.Comments.delete_comment(comment, ctx.reader, Ecto.UUID.generate())
     assert {:ok, _} = comment(ctx, ctx.reader)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.reader.id)
+    assert {:error, _} = Messaging.confirm_inbox(ctx.reader.id, ref)
     check = Repo.get_by!(Model.Event, causation_id: reader.id)
     assert {:ok, [%{status: :completed}]} = consume(check)
     assert {:ok, %{notification: 0}} = NotificationRead.summary(ctx.reader.id)
+  end
+
+  test "原名单交付到统一读侧，独立发生逐条标读，拒绝跨收件人引用", ctx do
+    {:ok, _} = comment(ctx, ctx.reader)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(ctx, command)
+    [_owner, reader] = events(command)
+    assert {:ok, [%{status: :completed}]} = consume(reader)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:error, _} = Messaging.confirm_inbox(ctx.late.id, ref)
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.reader.id)
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.reader.id, ref)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.reader.id)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.late.id, :notification, 10, nil)
+  end
+
+  test "已交付 Ticket 的原理由代次与原事件不符时整批拒绝", ctx do
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(ctx, command)
+    [owner] = events(command)
+    assert {:ok, [%{status: :completed}]} = consume(owner)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+    query =
+      from(r in "notice_reasons",
+        where:
+          r.type == "ticket" and
+            r.instance_ref == ^("published:" <> owner.payload["occurrence_ref"])
+      )
+
+    assert {1, _} = Repo.update_all(query, [inc: [inbox_generation: 1]], prefix: "messaging")
+    assert {:error, _} = Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.inbox_summary(ctx.owner.id)
+    assert {:error, _} = Messaging.confirm_inbox(ctx.owner.id, ref)
+  end
+
+  test "同一收件人的多条公开进展批量核验，首次发生独立展示", ctx do
+    assert {:ok, _} = publish(ctx, Ecto.UUID.generate())
+
+    for _ <- 1..3 do
+      command = Ecto.UUID.generate()
+      assert {:ok, _} = update(ctx, :public, nil, command)
+      [event] = events(command)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+    end
+
+    {result, sample} =
+      SqlCapture.capture("ticket", "viewer", fn ->
+        Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+      end)
+
+    assert {:ok, %{entries: entries}} = result
+    assert length(entries) == 3
+    assert {:ok, %{unread_total_count: 3}} = Messaging.inbox_summary(ctx.owner.id)
+
+    if System.get_env("MEH04_SOURCE_SQL") == "1" do
+      IO.inspect({SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+        label: "ticket inbox SQL"
+      )
+    end
   end
 
   test "首次接收前撤权，重查先于原事件也不能补发", ctx do
@@ -276,6 +451,48 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
 
     assert {:error, :invalid_ticket_notice} =
              NoticeFact.audience(%{event.payload | basis_count: 205}, event.meta)
+  end
+
+  test "已展示收件人的后续页缺失时拒绝读，补齐后按原角色复核", ctx do
+    {:ok, _} = comment(ctx, ctx.reader)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = publish(ctx, command)
+    [_owner, record] = events(command)
+    assert {:ok, [%{status: :completed}]} = consume(record)
+    registry = NoticeFact.registry!()
+    assert {:ok, original} = EventHub.source_event(registry, record.id, :ticket_noticed, 1)
+    [live] = Jason.decode!(original.payload.basis)
+
+    # 仅变更隔离夹具，原事件身份、真实名单角色、活动与命令均来自实际发布。
+    missing = for id <- 1..96, do: [ctx.post.id, Ecto.UUID.generate(), 1, "comment", id]
+
+    assert {:ok, %{pages: [first, second], count: 97, digest: digest}} =
+             NoticeFact.pages([live | missing])
+
+    payload =
+      Map.merge(record.payload, %{"basis" => first, "basis_count" => 97, "basis_digest" => digest})
+
+    {1, _} =
+      Repo.update_all(from(e in Model.Event, where: e.id == ^record.id), set: [payload: payload])
+
+    assert {:error, _} = Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.inbox_summary(ctx.reader.id)
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               EventHub.persist(
+                 registry,
+                 :ticket_notice_basis,
+                 1,
+                 %{origin_ref: record.id, page: 2, recipient_id: ctx.reader.id, basis: second},
+                 %{original.meta | causation_id: record.id}
+               )
+             end)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.reader.id, ref)
   end
 
   test "多收件人按原名单逐人投递，重放不重复", ctx do
