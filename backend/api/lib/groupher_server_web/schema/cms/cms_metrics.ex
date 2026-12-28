@@ -82,16 +82,53 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
     field(:inner_id, non_null(:id))
   end
 
+  @desc "一段纯文本及其匹配状态。"
+  object :owned_article_search_segment do
+    field(:text, non_null(:string))
+    field(:matched, non_null(:boolean))
+  end
+
+  @desc "当前公开选版中的纯文本高亮。"
+  object :owned_article_search_highlight do
+    field(:field, non_null(:search_highlight_field))
+    field(:segments, non_null(list_of(non_null(:owned_article_search_segment))))
+  end
+
   object :owned_article_search_hit do
     field(:id, non_null(:id))
     field(:path, non_null(:owned_article_search_path))
     field(:title, non_null(:string))
+    field(:digest, non_null(:string))
+    field(:highlights, non_null(list_of(non_null(:owned_article_search_highlight))))
     field(:upvotes_count, non_null(:integer))
     field(:comments_count, non_null(:integer))
   end
 
   object :owned_article_search_page do
     field(:entries, non_null(list_of(non_null(:owned_article_search_hit))))
+    field(:start_cursor, :string)
+    field(:end_cursor, :string)
+    field(:has_previous_page, non_null(:boolean))
+    field(:has_next_page, non_null(:boolean))
+  end
+
+  @desc "当前社区中的评论及文章定位。"
+  object :owned_comment_search_path do
+    field(:article, non_null(:owned_article_search_path))
+    field(:inner_id, non_null(:id))
+  end
+
+  object :owned_comment_search_hit do
+    field(:id, non_null(:id))
+    field(:author_id, non_null(:id))
+
+    field :path, non_null(:owned_comment_search_path) do
+      resolve(fn hit, _, _ -> {:ok, %{article: hit.path, inner_id: hit.inner_id}} end)
+    end
+  end
+
+  object :owned_comment_search_page do
+    field(:entries, non_null(list_of(non_null(:owned_comment_search_hit))))
     field(:start_cursor, :string)
     field(:end_cursor, :string)
     field(:has_previous_page, non_null(:boolean))

@@ -1,6 +1,6 @@
-defmodule GroupherServer.Search.OwnedArticles do
+defmodule GroupherServer.Search.OwnedArtiments do
   @moduledoc """
-  已接管索引的可信文章全文入口。调用方提供服务端授权上下文。
+  已接管索引的可信文章与评论全文入口。调用方提供服务端授权上下文。
 
       公开入口上下文 -> 已接管索引版本 -> CMS 确认及实时统计
   """
@@ -8,14 +8,15 @@ defmodule GroupherServer.Search.OwnedArticles do
   @behaviour GroupherServer.Search.Provider
 
   alias GroupherServer.Search
-  alias Search.{ArticleIndex, Ctx, Execution, IndexOwnership, PgArticles, Query, Registry}
+  alias Search.{ArticleIndex, CommentIndex, Ctx, Execution, IndexOwnership}
+  alias Search.{PgArticles, PgComments, Query, Registry}
 
-  @doc "执行文章全文分页，整个调用只交付同一接管版本的结果。"
+  @doc "执行文章或评论全文分页，整个调用只交付同一接管版本的结果。"
   def run(input, ctx, pagi) do
     read(input, ctx, fn query, trusted -> Execution.run(query, trusted, pagi) end)
   end
 
-  @doc "执行文章全文建议，沿用接管校验和 CMS 当前授权。"
+  @doc "执行全文建议，沿用接管校验和 CMS 当前授权。"
   def suggest_public(input, ctx) do
     read(input, ctx, &Execution.suggest/2)
   end
@@ -27,10 +28,16 @@ defmodule GroupherServer.Search.OwnedArticles do
   end
 
   @impl true
-  defdelegate search_capabilities(ctx), to: ArticleIndex
+  defdelegate search_capabilities(ctx), to: GroupherServer.CMS
 
   @impl true
-  defdelegate search(query, ctx, candidates), to: ArticleIndex
+  def search(query, ctx, candidates) do
+    case resource_type(query) do
+      [:article] -> ArticleIndex.search(query, ctx, candidates)
+      [:comment] -> CommentIndex.search(query, ctx, candidates)
+      _ -> {:error, :capability_unavailable}
+    end
+  end
 
   @impl true
   defdelegate suggest(query, ctx), to: ArticleIndex
@@ -50,7 +57,19 @@ defmodule GroupherServer.Search.OwnedArticles do
   end
 
   @doc false
-  defdelegate fetch(query, ctx, position, size), to: PgArticles
+  def fetch(query, ctx, position, size) do
+    case resource_type(query) do
+      [:article] -> PgArticles.fetch(query, ctx, position, size)
+      [:comment] -> PgComments.fetch(query, ctx, position, size)
+      _ -> {:error, :capability_unavailable}
+    end
+  end
+
+  defp resource_type(query) do
+    query.scopes
+    |> Enum.map(& &1.selectors.type)
+    |> Enum.uniq()
+  end
 
   defp read(input, %Ctx{entry: :global, purpose: :global_search} = ctx, execute) do
     ctx = Ctx.start(ctx)
