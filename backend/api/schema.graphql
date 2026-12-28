@@ -57,6 +57,9 @@ type RootQueryType {
   "Suggest a limited set of communities for discovery, including Home when visible."
   defaultCommunitySuggestions: [Community!]!
 
+  "Read the viewer’s in-app settings for direct mentions and comment replies."
+  directPreferences: DirectPreferences
+
   "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
   mailboxDetail(id: ID!): MailboxDetail
 
@@ -149,6 +152,11 @@ type RootQueryType {
     "Article thread selected by this query."
     thread: DocThread = DOC
   ): DocPage
+
+  emailPreferences: EmailPreferences
+
+  "本人在当前社区的未结束话题条件。"
+  ownPostTopics(community: String!): [PostTopic!]!
 
   "社区诊断日志"
   pagedCommunityLogs(community: String!, filter: CommunityLogFilter, cursor: String): CommunityLogs
@@ -851,11 +859,20 @@ type RootMutationType {
   "Remove the specified article from a collection folder and return the collection result."
   removeFromCollect(article: ArticlePathInput!, folderId: ID!, commandId: ID!): ArticleCollectResult
 
+  "Update the viewer’s in-app settings using the last observed generation."
+  updateDirectPreferences(enabled: Boolean!, generation: Int!, commandId: ID!): DirectPreferences
+
   "Confirm only the display and reading boundary in the viewer’s signed reference."
   markRead(reference: String!): MailboxReadResult
 
   "Confirm one mailbox stream, resuming with the same operation until complete."
   markReadAll(type: MailboxType!, operationRef: String!): MailboxReadResult
+
+  requestEmailVerification: EmailVerificationRequest
+
+  confirmEmailVerification(token: String!): EmailPreferences
+
+  updateEmailPreferences(enabled: Boolean!, revision: Int!): EmailPreferences
 
   "社区所有者按当前边界建立私有社区、授予或撤销成员实例。"
   updatePrivateMembership(
@@ -996,6 +1013,11 @@ type RootMutationType {
 
   "Leave the current user's Article co-author membership"
   leaveArticleCoAuthors(articleId: ID!, revision: Int!, commandId: ID!): ArticleCoAuthor!
+
+  "本人创建、暂停、恢复或取消单个话题条件。"
+  updatePostTopic(
+    community: String!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, conditionId: ID!, revision: Int!, field: PostTopicField, keyword: String
+  ): PostTopicUpdate
 
   "Create a stable Article and its default mutable WorkingCopy"
   createArticle(
@@ -9631,6 +9653,7 @@ type CommunitySubscription {
 }
 
 type CommunitySubscriptionChoice {
+  topicAvailable: Boolean!
   postAvailable: Boolean!
   current: CommunitySubscription
 }
@@ -10833,6 +10856,31 @@ enum DocsDiffBaseline {
 
   "Compare against the approval baseline."
   APPROVAL
+}
+
+enum PostTopicField {
+  TITLE
+  FULL_TEXT
+}
+
+type PostTopicReceipt {
+  subscriptionId: ID!
+  conditionId: ID!
+  revision: Int!
+}
+
+type PostTopic {
+  subscriptionId: ID!
+  conditionId: ID!
+  revision: Int!
+  paused: Boolean!
+  keyword: String
+  field: PostTopicField
+}
+
+type PostTopicUpdate {
+  current: [PostTopic!]!
+  receipt: PostTopicReceipt!
 }
 
 "Fields shared by posts, blog articles, changelogs and Docs."
@@ -12156,6 +12204,16 @@ type WidgetInstallation {
   enabled: Boolean!
 }
 
+type EmailPreferences {
+  verified: Boolean!
+  enabled: Boolean!
+  revision: Int!
+}
+
+type EmailVerificationRequest {
+  requested: Boolean!
+}
+
 type SessionState {
   "Account authenticated for this request, if any."
   user: User
@@ -12282,6 +12340,13 @@ type User {
 
   "Most recent update timestamp for this record."
   updatedAt: DateTime
+}
+
+type DirectPreferences {
+  enabled: Boolean!
+
+  "Zero until the viewer first saves this setting."
+  generation: Int!
 }
 
 type MailboxStatus {
