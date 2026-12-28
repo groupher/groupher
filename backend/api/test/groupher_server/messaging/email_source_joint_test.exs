@@ -137,7 +137,9 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
     {_, scan} = create(f, mention(f.reader))
     consume(direct(f, scan.operation_ref), NoticeFact.registry!(), :post_comment_notice)
     assert {:ok, %{entries: []}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
-    assert {:ok, %{state: :confirmed}} = EmailWorker.run_once(f.reader.id, :accept)
+    assert {:ok, [id]} = DeliveryStore.scan_due(f.reader.id, System.system_time(:second), 1)
+    assert {:ok, [{^id, {:ok, %{state: :confirmed}}}]} = EmailWorker.dispatch_page(id - 1, 1)
+    assert {:ok, :idle} = EmailWorker.run_once(f.reader.id, :accept)
   end
 
   test "地址代次中断取消旧排期，继续处理新发生", f do

@@ -73,9 +73,27 @@ defmodule GroupherServer.Messaging.EmailWorker do
   @doc "只在明确授权的本机隔离供应商上处理一个到期项目。"
   def run_once(recipient, reply)
       when reply in [:accept, :disconnect, :unknown, :permanent_rejection, :credentials_expired] do
-    with {:ok, %{account: account} = config} <- provider(),
-         {:ok, [id]} <- DeliveryStore.scan_due(recipient, System.system_time(:second), 1),
-         {:ok, %{revisions: _} = claim} <-
+    with {:ok, config} <- provider(),
+         {:ok, [id]} <- DeliveryStore.scan_due(recipient, System.system_time(:second), 1) do
+      dispatch(config, recipient, id, reply)
+    else
+      {:ok, []} -> {:ok, :idle}
+      error -> error
+    end
+  end
+
+  @doc "重启后按持久游标领取到期项目，单项失败不阻止其他收件人。"
+  def dispatch_page(after_id, limit) do
+    with {:ok, config} <- provider(),
+         {:ok, rows} <-
+           DeliveryStore.scan_notice_page(after_id, System.system_time(:second), limit) do
+      {:ok,
+       Enum.map(rows, fn {id, recipient} -> {id, dispatch(config, recipient, id, :accept)} end)}
+    end
+  end
+
+  defp dispatch(%{account: account} = config, recipient, id, reply) do
+    with {:ok, %{revisions: _} = claim} <-
            DeliveryStore.claim_notice(recipient, id, key(), System.system_time(:second)) do
       identity = {:email, account, key(), claim.revisions[id]}
       request = key()
@@ -96,7 +114,6 @@ defmodule GroupherServer.Messaging.EmailWorker do
           error
       end
     else
-      {:ok, []} -> {:ok, :idle}
       {:ok, :skipped} -> {:ok, :skipped}
       {:error, _} = error -> error
       _ -> {:error, :provider_unavailable}

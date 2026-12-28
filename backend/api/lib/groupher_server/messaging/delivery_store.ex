@@ -152,26 +152,11 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   @doc "同一收件人的到期候选。候选不授予领取权限，调用方须按目标和窗口重新组包。"
   def scan_due(recipient, now, limit)
       when is_integer(recipient) and recipient > 0 and is_integer(now) and limit in 1..100 do
-    due_at = DateTime.from_unix!(now)
-    cutoff = DateTime.from_unix!(now - @lease_seconds)
-
     ids =
       Repo.all(
-        from(d in "notice_deliveries",
-          prefix: "messaging",
-          join: n in "notice_facts",
-          prefix: "messaging",
-          on: n.id == d.notice_id,
-          join: e in "email_deliveries",
-          prefix: "messaging",
-          on: e.delivery_id == d.id,
-          where:
-            n.recipient_id == ^recipient and is_nil(n.withdrawn_at) and d.state == "pending" and
-              e.eligibility == "planned",
-          where: is_nil(e.attempt_id) and e.due_at <= ^due_at,
-          where: is_nil(e.owner) or e.updated_at <= ^cutoff,
+        from([d, n, e] in due_query(now, limit),
+          where: n.recipient_id == ^recipient,
           order_by: [e.due_at, d.id],
-          limit: ^limit,
           select: d.id
         )
       )
@@ -180,6 +165,44 @@ defmodule GroupherServer.Messaging.DeliveryStore do
   end
 
   def scan_due(_, _, _), do: {:error, :invalid_scan}
+
+  @doc "按稳定投递游标恢复到期项目，返回收件人和原投递 ID。"
+  def scan_notice_page(after_id, now, limit)
+      when is_integer(after_id) and after_id >= 0 and is_integer(now) and limit in 1..100 do
+    rows =
+      Repo.all(
+        from([d, n, _] in due_query(now, limit),
+          where: d.delivery_scope == "notice" and d.id > ^after_id,
+          order_by: d.id,
+          select: {d.id, n.recipient_id}
+        )
+      )
+
+    {:ok, rows}
+  end
+
+  def scan_notice_page(_, _, _), do: {:error, :invalid_scan}
+
+  defp due_query(now, limit) do
+    due_at = DateTime.from_unix!(now)
+    cutoff = DateTime.from_unix!(now - @lease_seconds)
+
+    from(d in "notice_deliveries",
+      prefix: "messaging",
+      join: n in "notice_facts",
+      prefix: "messaging",
+      on: n.id == d.notice_id,
+      join: e in "email_deliveries",
+      prefix: "messaging",
+      on: e.delivery_id == d.id,
+      where:
+        is_nil(n.withdrawn_at) and d.state == "pending" and
+          e.eligibility == "planned",
+      where: is_nil(e.attempt_id) and e.due_at <= ^due_at,
+      where: is_nil(e.owner) or e.updated_at <= ^cutoff,
+      limit: ^limit
+    )
+  end
 
   @doc "按投递 ID 分页找待复核项目，重排须提供新修订及当前依据。"
   def scan_deferred(recipient, after_id, limit)
