@@ -5,7 +5,15 @@ defmodule GroupherServer.Messaging.EmailWorker do
   """
   import Ecto.Query
   alias GroupherServer.{Messaging, Repo}
-  alias Messaging.{DeliveryProvider, DeliveryRoute, DeliveryStore, EmailQueue}
+  alias Messaging.{DeliveryProvider, DeliveryRoute, DeliveryStore, EmailAdapter, EmailQueue}
+
+  @doc "按投递游标跨收件人补扫暂时缺证的项目。"
+  def recover_due_page(after_id, limit) do
+    with {:ok, config} <- provider(),
+         {:ok, rows} <- DeliveryStore.scan_deferred_page(after_id, limit) do
+      {:ok, Enum.map(rows, &recover_item(&1.recipient, &1, config))}
+    end
+  end
 
   @doc "补扫暂时缺证的项目。恢复时只按原授权再次排期，未知尝试始终留给对账。"
   def recover_page(recipient, after_id, limit) do
@@ -60,15 +68,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
     end
   end
 
-  defp provider do
-    with {:ok, %{ledger: ledger, account: account} = config} <- DeliveryRoute.isolated_provider(),
-         true <- is_pid(ledger) and node(ledger) == node() and Process.alive?(ledger),
-         true <- Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,127}\z/, account) do
-      {:ok, config}
-    else
-      _ -> {:error, :provider_unavailable}
-    end
-  end
+  defp provider, do: EmailAdapter.current()
 
   @doc "只在明确授权的本机隔离供应商上处理一个到期项目。"
   def run_once(recipient, reply)
@@ -122,7 +122,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
 
   defp key, do: Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
 
-  defp submit(%{ledger: ledger} = config, recipient, attempt, current, reply, claimed_at) do
+  defp submit(config, recipient, attempt, current, reply, claimed_at) do
     check = fn ->
       proof = current.()
       [id] = attempt.items
@@ -140,10 +140,7 @@ defmodule GroupherServer.Messaging.EmailWorker do
       }
     end
 
-    with {:ok, response} <-
-           DeliveryProvider.submit_verified(ledger, recipient, attempt.identity, check, reply) do
-      DeliveryProvider.response(ledger, attempt.identity, response)
-    end
+    EmailAdapter.submit(config, recipient, attempt.identity, check, reply)
   end
 
   defp evidence(recipient, id, revision, config, route) do

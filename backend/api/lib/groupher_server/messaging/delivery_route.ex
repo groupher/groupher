@@ -252,6 +252,16 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
     {:ok, settings(email, Map.merge(row, changes))}
   end
 
+  @doc "仅在隔离提交事务内取得已验证地址，用后立即丢弃。"
+  def destination_in_transaction(recipient) do
+    if Repo.in_transaction?() do
+      {email, row} = lock(recipient)
+      if settings(email, row).enabled, do: {:ok, email}, else: {:error, :route_denied}
+    else
+      {:error, :transaction_required}
+    end
+  end
+
   @doc "在同一事务中先锁账号，再锁地址证明。缺失、撤销、换址或关闭均拒绝。"
   def current_in_transaction(recipient) do
     if Repo.in_transaction?() do
@@ -269,6 +279,47 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
       end
     else
       {:error, :route_denied}
+    end
+  end
+
+  @doc "批量锁定原账号及地址证明，统一按收件人顺序复核。"
+  def generations_in_transaction(recipients)
+      when is_list(recipients) and length(recipients) <= 500 do
+    if Repo.in_transaction?() do
+      emails =
+        Repo.all(
+          from(u in User,
+            where: u.id in ^recipients,
+            order_by: u.id,
+            lock: "FOR NO KEY UPDATE",
+            select: {u.id, u.email}
+          )
+        )
+        |> Map.new()
+
+      rows =
+        Repo.all(
+          from(p in "email_route_proofs",
+            prefix: "messaging",
+            where: p.recipient_id in ^recipients,
+            order_by: p.recipient_id,
+            lock: "FOR UPDATE",
+            select:
+              {p.recipient_id, p.address_fingerprint, p.verified_at, p.enabled,
+               p.channel_generation}
+          )
+        )
+
+      generations =
+        for {recipient, fingerprint, %DateTime{}, true, generation} <- rows,
+            is_binary(emails[recipient]) and emails[recipient] != "" and
+              digest(emails[recipient]) == fingerprint,
+            into: %{},
+            do: {recipient, generation}
+
+      {:ok, generations}
+    else
+      {:error, :transaction_required}
     end
   end
 

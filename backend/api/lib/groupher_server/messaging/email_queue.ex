@@ -48,30 +48,47 @@ defmodule GroupherServer.Messaging.EmailQueue do
 
   @doc "同一收件人的多个原发生共用本次渠道复核，缺证仍拒绝。"
   def channels_in_transaction(pairs) when is_list(pairs) and length(pairs) <= 500 do
-    if Repo.in_transaction?() do
-      recipients = pairs |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort()
-      keys = Enum.map(pairs, fn {_, source} -> key(source) end)
-      current = Map.new(recipients, &{&1, generation(&1)})
-
-      origins =
-        Repo.all(
-          from(g in "email_source_grants",
-            prefix: "messaging",
-            where: g.recipient_id in ^recipients and g.source_key in ^keys,
-            select: {{g.recipient_id, g.source_key}, g.generation}
-          )
-        )
-        |> Map.new()
-
-      {:ok,
-       Map.new(pairs, fn {recipient, source} = pair ->
-         value = current[recipient]
-         original = origins[{recipient, key(source)}]
-         {pair, if(value && value == original, do: {value, value})}
-       end)}
+    with true <- Repo.in_transaction?(),
+         true <- Enum.all?(pairs, &match?({id, _} when is_integer(id) and id > 0, &1)) do
+      read_channels(Enum.uniq(pairs))
     else
-      {:error, :transaction_required}
+      false ->
+        if Repo.in_transaction?(),
+          do: {:error, :invalid_sources},
+          else: {:error, :transaction_required}
     end
+  end
+
+  def channels_in_transaction(_), do: {:error, :invalid_sources}
+  defp read_channels([]), do: {:ok, %{}}
+
+  defp read_channels(pairs) do
+    recipients = pairs |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort()
+
+    keys =
+      Enum.map(pairs, fn {recipient, source} ->
+        %{recipient_id: recipient, source_key: key(source)}
+      end)
+
+    {:ok, current} = DeliveryRoute.generations_in_transaction(recipients)
+
+    origins =
+      Repo.all(
+        from(g in "email_source_grants",
+          prefix: "messaging",
+          join: source in values(keys, %{recipient_id: :integer, source_key: :binary}),
+          on: g.recipient_id == source.recipient_id and g.source_key == source.source_key,
+          select: {{g.recipient_id, g.source_key}, g.generation}
+        )
+      )
+      |> Map.new()
+
+    {:ok,
+     Map.new(pairs, fn {recipient, source} = pair ->
+       value = current[recipient]
+       original = origins[{recipient, key(source)}]
+       {pair, if(value && value == original, do: {value, value})}
+     end)}
   end
 
   defp key(source), do: :crypto.hash(:sha256, :erlang.term_to_binary(source, [:deterministic]))
