@@ -453,4 +453,18 @@ defmodule GroupherServer.Messaging do
       Messaging.notify(:comment_created, %{comment_id: comment.id})
   """
   def notify(event, payload), do: Notify.dispatch(event, payload)
+
+  @doc "读取本人邮箱验证与邮件选择。"
+  def email_preferences(id), do: Messaging.DeliveryRoute.preferences(id)
+
+  @doc "向当前账号邮箱签发一次性验证挑战。"
+  def request_email_verification(id), do: Messaging.DeliveryRoute.request_verification(id)
+
+  @doc "确认本人当前邮箱的验证挑战。"
+  def confirm_email_verification(id, token), do: Messaging.DeliveryRoute.confirm_verification(id, token)
+
+  @doc "按本人当前修订更新邮件偏好。"
+  def update_email_preferences(id, enabled, revision) do
+    Messaging.DeliveryRoute.set_enabled(id, enabled, revision)
+  end
 end

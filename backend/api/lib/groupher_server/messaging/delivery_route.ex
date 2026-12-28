@@ -101,9 +101,158 @@ defmodule GroupherServer.Messaging.DeliveryRoute do
   defp generation(%{enabled: enabled, channel_generation: generation}, enabled), do: generation
   defp generation(row, _), do: row.channel_generation + 1
 
+  @doc "本人邮件设置。账号邮箱本身不构成验证证明。"
+  def preferences(recipient) do
+    Repo.transact_result(fn ->
+      {email, row} = lock(recipient)
+      {:ok, settings(email, row)}
+    end)
+  end
+
+  defp settings(_, nil), do: %{verified: false, enabled: false, revision: 0}
+
+  defp settings(email, row) do
+    verified =
+      is_binary(email) and row.verified_at != nil and digest(email) == row.address_fingerprint
+
+    %{verified: verified, enabled: verified and row.enabled, revision: row.address_revision}
+  end
+
+  @doc "签发一次性挑战。仅隔离收件进程可获得令牌。"
+  def request_verification(recipient) do
+    with {:ok, sink} <- verification_sink(),
+         {:ok, {email, token}} <- Repo.transact_result(fn -> issue(recipient) end) do
+      send(sink, {:email_verification, email, token})
+      {:ok, %{requested: true}}
+    end
+  end
+
+  defp verification_sink do
+    config = Application.get_env(:groupher_server, :email_delivery, %{})
+
+    case config do
+      %{enabled: true, provider: "isolated", account: account, credential: credential, sink: sink}
+      when @isolated and is_pid(sink) and is_binary(account) and is_binary(credential) ->
+        if String.trim(account) != "" and String.trim(credential) != "" and Process.alive?(sink) do
+          {:ok, sink}
+        else
+          {:error, :provider_unavailable}
+        end
+
+      _ ->
+        {:error, :provider_unavailable}
+    end
+  end
+
+  defp issue(recipient) do
+    {email, row} = lock(recipient)
+    current = settings(email, row)
+
+    cond do
+      current.verified ->
+        {:error, :already_verified}
+
+      not is_binary(email) or byte_size(email) > 254 or
+          not Regex.match?(~r/\A[^\s@]+@[^\s@]+\z/, email) ->
+        {:error, :address_mismatch}
+
+      true ->
+        token = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+        now = DateTime.utc_now(:second)
+        revision = current.revision + 1
+
+        proof = %{
+          recipient_id: recipient,
+          address_fingerprint: digest(email),
+          address_revision: revision,
+          channel_generation: if(row, do: row.channel_generation + 1, else: 1),
+          enabled: false,
+          verified_at: nil,
+          operation_ref: Ecto.UUID.bingenerate(),
+          intent_fingerprint: digest({recipient, revision}),
+          updated_at: now
+        }
+
+        challenge = %{
+          recipient_id: recipient,
+          revision: revision,
+          token_digest: digest(token),
+          expires_at: DateTime.add(now, 900)
+        }
+
+        upsert("email_route_proofs", proof)
+        upsert("email_challenges", challenge)
+        {:ok, {email, token}}
+    end
+  end
+
+  defp upsert(table, fields) do
+    {1, nil} =
+      Repo.insert_all(table, [fields],
+        prefix: "messaging",
+        conflict_target: [:recipient_id],
+        on_conflict: {:replace, Map.keys(fields) -- [:recipient_id]}
+      )
+  end
+
+  @doc "在账号锁内消费挑战，换址、过期和重复消费均拒绝。"
+  def confirm_verification(recipient, token) when is_binary(token) and byte_size(token) == 43 do
+    Repo.transact_result(fn ->
+      {email, row} = lock(recipient)
+      now = DateTime.utc_now(:second)
+
+      challenge =
+        from(c in "email_challenges",
+          prefix: "messaging",
+          where:
+            c.recipient_id == ^recipient and c.token_digest == ^digest(token) and
+              c.expires_at > ^now and c.revision == ^settings(email, row).revision
+        )
+
+      if row && row.address_fingerprint == digest(email) && Repo.delete_all(challenge) == {1, nil} do
+        update_settings(recipient, email, row, false, now)
+      else
+        {:error, :invalid_challenge}
+      end
+    end)
+  end
+
+  def confirm_verification(_, _), do: {:error, :invalid_challenge}
+
+  @doc "仅已验证地址可启用。旧修订不能覆盖新选择。"
+  def set_enabled(recipient, enabled, revision) when is_boolean(enabled) do
+    Repo.transact_result(fn ->
+      {email, row} = lock(recipient)
+      current = settings(email, row)
+
+      cond do
+        current.revision != revision -> {:error, :stale_route}
+        not current.verified -> {:error, :route_denied}
+        current.enabled == enabled -> {:ok, current}
+        true -> update_settings(recipient, email, row, enabled, row.verified_at)
+      end
+    end)
+  end
+
+  defp update_settings(recipient, email, row, enabled, verified_at) do
+    changes = %{
+      enabled: enabled,
+      verified_at: verified_at,
+      updated_at: DateTime.utc_now(:second),
+      address_revision: row.address_revision + 1,
+      channel_generation: row.channel_generation + 1
+    }
+
+    query =
+      from(p in "email_route_proofs", prefix: "messaging", where: p.recipient_id == ^recipient)
+
+    {1, nil} = Repo.update_all(query, set: Map.to_list(changes))
+    {:ok, settings(email, Map.merge(row, changes))}
+  end
+
   @doc "在同一事务中先锁账号，再锁地址证明。缺失、撤销、换址或关闭均拒绝。"
   def current_in_transaction(recipient) do
-    if @isolated and Repo.in_transaction?() do
+    if Repo.in_transaction?() do
       case lock(recipient) do
         {email, %{enabled: true, verified_at: %DateTime{}} = row}
         when is_binary(email) and email != "" ->
