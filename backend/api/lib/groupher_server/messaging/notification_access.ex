@@ -404,9 +404,11 @@ defmodule GroupherServer.Messaging.NotificationAccess do
           type in ["edit", "publication"],
           do: id
 
+    ticket_ids = for %{occurrence: {"ticket", _}, notice_id: id} <- rows, do: id
+
     read_post_ids =
       for %{occurrence: {type, _}, scope: {"binding", _}, read: true, notice_id: id} <- rows,
-          type in ["publication", "edit"],
+          type in ["publication", "edit", "ticket"],
           do: id
 
     confirmed =
@@ -415,7 +417,8 @@ defmodule GroupherServer.Messaging.NotificationAccess do
           where: r.notice_id in ^ids and not is_nil(r.confirmed_at),
           where:
             is_nil(r.revoked_at) or (r.notice_id in ^article_mention_ids and r.type == "mention") or
-              (r.notice_id in ^read_post_ids and r.type == "subscription"),
+              (r.notice_id in ^read_post_ids and r.type == "subscription") or
+              (r.notice_id in ^ticket_ids and r.type in ["ticket", "subscription"]),
           select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation, r.revoked_at}
         ),
         prefix: "messaging"
@@ -559,31 +562,29 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   defp ticket_access(_, []), do: {:ok, MapSet.new(), %{}}
 
   defp ticket_access(recipient, rows) do
-    ids = Enum.map(rows, & &1.notice_id)
+    rows = with_confirmed_reasons(rows)
 
-    reasons =
-      Repo.all(
-        from(r in "notice_reasons",
-          where: r.notice_id in ^ids and is_nil(r.revoked_at),
-          select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation}
-        ),
-        prefix: "messaging"
-      )
+    roles =
+      for row <- rows, {"ticket", ref, sequence} <- row.reasons do
+        Map.merge(row, %{reason_ref: ref, sequence: sequence})
+      end
 
-    evidence = Enum.group_by(reasons, &elem(&1, 0))
+    subscribed = edit_reasons(rows, &topic_reason?/1)
 
-    with true <- length(reasons) == length(rows),
-         true <-
-           Enum.all?(rows, fn row ->
-             match?([{_, "ticket", _, _}], evidence[row.notice_id])
-           end) do
-      candidates =
-        Enum.map(rows, fn row ->
-          [{_, _, ref, sequence}] = evidence[row.notice_id]
-          Map.merge(row, %{reason_ref: ref, sequence: sequence})
-        end)
+    with true <- Enum.all?(rows, &(&1.reasons != [] or &1.revoked_evidence)),
+         {:ok, role_ids, role_versions} <- CMS.ticket_inbox_proofs(recipient, roles),
+         {:ok, origins} <- resource_origins(subscribed, "ticket"),
+         {:ok, versions} <- CMS.solution_inbox_scope_versions(origins),
+         {:ok, proofs} <-
+           resource_proofs(recipient, origins, &Subs.verify_ticket_reads_in_transaction/2) do
+      ids =
+        for {row, anchor, revoked} <- origins,
+            %{access: :public, eligibility: eligibility} <- [proofs[anchor.match_ref]],
+            (eligibility == :eligible and not revoked) or row.read,
+            into: role_ids,
+            do: row.notice_id
 
-      CMS.ticket_inbox_proofs(recipient, candidates)
+      {:ok, ids, Map.merge(role_versions, versions)}
     else
       _ -> {:error, :unavailable}
     end

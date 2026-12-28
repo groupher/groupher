@@ -160,6 +160,9 @@ defmodule GroupherServer.Messaging do
   """
   defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
 
+  @doc "按原 Ticket 发生合并角色和订阅证据。"
+  defdelegate reconcile_ticket_in_transaction(fact, evidence), to: NotificationStore
+
   @doc """
   读取本人直接提及与评论回复的站内偏好。
 

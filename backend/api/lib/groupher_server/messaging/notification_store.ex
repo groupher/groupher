@@ -265,6 +265,11 @@ defmodule GroupherServer.Messaging.NotificationStore do
     reconcile_evidence(%{event | source: {:publication, id, %{}}}, evidence, [:mention, :subscription], :existing)
   end
 
+  @doc "同一 Ticket 发生只保留一条展示，各原理由独立撤销。"
+  def reconcile_ticket_in_transaction(%{source: {:ticket, _, _, _}} = event, evidence) do
+    reconcile_evidence(event, evidence, [:ticket, :subscription])
+  end
+
   defp reconcile_evidence(event, evidence, types, mode \\ :continuous) do
     with true <- valid_evidence?(evidence),
          true <- Enum.all?(evidence, fn {{type, _}, _} -> type in types end),
@@ -278,7 +283,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp target_valid?(%{occurrence_type: type}, %{target_ref: ref})
-       when type in ["publication", "edit", "resource_change"] and is_binary(ref) do
+       when type in ["publication", "edit", "resource_change", "ticket"] and is_binary(ref) do
     Ecto.UUID.cast(ref) == {:ok, ref}
   end
 
@@ -308,7 +313,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   defp valid_channel?(_), do: false
 
   defp valid_instance?(type, ref) do
-    type in [:mention, :comment, :reply, :subscription] and is_binary(ref) and
+    type in [:mention, :comment, :reply, :ticket, :subscription] and is_binary(ref) and
       byte_size(ref) <= 160 and Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_.\/:-]*\z/, ref) and
       String.downcase(ref) != "unknown" and
       (type != :mention or Ecto.UUID.cast(ref) == {:ok, ref})
