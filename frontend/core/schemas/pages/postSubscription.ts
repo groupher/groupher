@@ -46,3 +46,50 @@ export const updatePostSubscription = graphql(`
     }
   }
 `)
+
+export const ticketSubscriptionChoice = graphql(`
+  query TicketSubscriptionChoice($community: String!, $innerId: Int!) {
+    ticketSubscriptionChoice(community: $community, innerId: $innerId) {
+      scopeRef
+      current {
+        subscriptionId
+        revision
+        paused
+        emailEnabled
+      }
+    }
+  }
+`)
+
+export const updateTicketSubscription = graphql(`
+  mutation UpdateTicketSubscription(
+    $community: String!
+    $innerId: Int!
+    $scopeRef: ID!
+    $commandId: ID!
+    $action: CommunitySubscriptionAction!
+    $subscriptionId: ID!
+    $revision: Int!
+  ) {
+    updateTicketSubscription(
+      community: $community
+      innerId: $innerId
+      scopeRef: $scopeRef
+      commandId: $commandId
+      action: $action
+      subscriptionId: $subscriptionId
+      revision: $revision
+    ) {
+      receipt {
+        subscriptionId
+        revision
+      }
+      current {
+        subscriptionId
+        revision
+        paused
+        emailEnabled
+      }
+    }
+  }
+`)

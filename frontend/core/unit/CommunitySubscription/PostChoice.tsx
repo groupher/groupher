@@ -6,10 +6,16 @@ import type {
   CommunitySubscriptionAction,
   PostSubscriptionOption,
   UpdatePostSubscriptionMutationVariables,
+  UpdateTicketSubscriptionMutationVariables,
 } from '~/graphql/generated/graphql'
 import { communitySubscriptionKeys } from '~/query/communitySubscription'
 import { invalidatePrefix } from '~/query/invalidation'
-import { postSubscriptionChoice, updatePostSubscription } from '~/schemas/pages/postSubscription'
+import {
+  postSubscriptionChoice,
+  ticketSubscriptionChoice,
+  updatePostSubscription,
+  updateTicketSubscription,
+} from '~/schemas/pages/postSubscription'
 import Button from '~/ui/Buttons/Button'
 
 import useSalon from './salon/choice'
@@ -18,31 +24,43 @@ type TProps = {
   accountScope: string
   community: string
   innerId: number
-  option: PostSubscriptionOption
+  option: PostSubscriptionOption | 'TICKET_ACTIVITY'
 }
 
 export default function PostChoice({ accountScope, community, innerId, option }: TProps) {
   const s = useSalon()
   const client = useQueryClient()
-  const pending = useRef<UpdatePostSubscriptionMutationVariables | null>(null)
+  const pending = useRef<
+    UpdatePostSubscriptionMutationVariables | UpdateTicketSubscriptionMutationVariables | null
+  >(null)
   const thread: 'DOC' | 'POST' = option === 'DOC_RELEASE' ? 'DOC' : 'POST'
   const article = { community, innerId, thread }
-  const labels: Record<PostSubscriptionOption, string> = {
+  const labels: Record<TProps['option'], string> = {
     POST_COMMENT: '新评论',
     POST_SOLUTION: '解答变化',
     DOC_RELEASE: '文档发布',
+    TICKET_ACTIVITY: '工单进展',
   }
   const queryKey = [...communitySubscriptionKeys.prefix(accountScope), 'post', article, option]
   const choice = useQuery({
     queryKey,
-    queryFn: async ({ signal }) =>
-      (
+    queryFn: async ({ signal }) => {
+      if (option === 'TICKET_ACTIVITY') {
+        const result = await browserGraphQLRequest(
+          ticketSubscriptionChoice,
+          { community, innerId },
+          { accountScope, signal },
+        )
+        return result.ticketSubscriptionChoice
+      }
+      return (
         await browserGraphQLRequest(
           postSubscriptionChoice,
           { article, option },
           { accountScope, signal },
         )
-      ).postSubscriptionChoice,
+      ).postSubscriptionChoice
+    },
   })
   const current = choice.data?.current
   const save = useMutation({
@@ -60,12 +78,22 @@ export default function PostChoice({ accountScope, community, innerId, option }:
         prior.revision === revision
           ? prior.commandId
           : crypto.randomUUID()
-      const variables = { article, option, scopeRef, subscriptionId, revision, action, commandId }
-      pending.current = variables
-      const result = await browserGraphQLRequest(updatePostSubscription, variables, {
-        accountScope,
-      })
-      if (!result.updatePostSubscription) throw new Error('订阅变更未确认')
+      const command = { scopeRef, subscriptionId, revision, action, commandId }
+      if (option === 'TICKET_ACTIVITY') {
+        const variables = { community, innerId, ...command }
+        pending.current = variables
+        const result = await browserGraphQLRequest(updateTicketSubscription, variables, {
+          accountScope,
+        })
+        if (!result.updateTicketSubscription) throw new Error('订阅变更未确认')
+      } else {
+        const variables = { article, option, ...command }
+        pending.current = variables
+        const result = await browserGraphQLRequest(updatePostSubscription, variables, {
+          accountScope,
+        })
+        if (!result.updatePostSubscription) throw new Error('订阅变更未确认')
+      }
       pending.current = null
     },
     onSettled: () => invalidatePrefix(client, queryKey),

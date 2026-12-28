@@ -1,6 +1,8 @@
 defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   use ExUnit.Case, async: false
   import Ecto.Query
+  import GroupherServer.Test.AssertHelper, only: [gq_query: 3]
+  import GroupherServer.Test.ConnSimulator, only: [simu_conn: 2]
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
@@ -125,6 +127,23 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     assert {:ok, %{scope_ref: scope, current: nil}} =
              Subs.post_choice(article, ctx.late, :ticket_activity)
 
+    assert {:ok, ticket} = CMS.internal_ticket(ctx.site, ctx.ticket.id, ctx.actor)
+    path = %{community: ctx.site.slug, innerId: ticket.inner_id}
+
+    query = """
+    query TicketSubscriptionChoice($community: String!, $innerId: Int!) {
+      ticketSubscriptionChoice(community: $community, innerId: $innerId) {
+        scopeRef
+        current { subscriptionId revision }
+      }
+    }
+    """
+
+    assert %{"scopeRef" => ref, "current" => nil} =
+             gq_query(simu_conn(:user, ctx.late), query, path)
+
+    assert ref == to_string(scope)
+
     input = %{
       action: :select,
       option: :ticket_activity,
@@ -133,8 +152,23 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
       revision: 0
     }
 
-    assert {:ok, %{current: selected}} =
-             Subs.update_post(article, ctx.late, Ecto.UUID.generate(), input)
+    mutation = """
+    mutation UpdateTicketSubscription($community: String!, $innerId: Int!, $scopeRef: ID!, $commandId: ID!) {
+      updateTicketSubscription(
+        community: $community, innerId: $innerId, scopeRef: $scopeRef, commandId: $commandId,
+        action: SELECT, subscriptionId: "0", revision: 0
+      ) { current { subscriptionId revision } }
+    }
+    """
+
+    vars = Map.merge(path, %{scopeRef: ref, commandId: Ecto.UUID.generate()})
+
+    assert %{"current" => %{"subscriptionId" => id, "revision" => revision}} =
+             gq_query(simu_conn(:user, ctx.late), mutation, vars)
+
+    assert {:ok, %{current: selected}} = Subs.post_choice(article, ctx.late, :ticket_activity)
+    assert to_string(selected.subscription_id) == id
+    assert selected.revision == revision
 
     command = Ecto.UUID.generate()
     assert {:ok, _} = update(ctx, :public, nil, command)

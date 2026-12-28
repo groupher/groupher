@@ -779,6 +779,14 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Communities.paged_communities/3)
     end
 
+    field :ticket_subscription_choice, :post_subscription_choice do
+      arg(:community, non_null(:string))
+      arg(:inner_id, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.ticket_subscription_choice/3)
+    end
+
     field :post_subscription_choice, :post_subscription_choice do
       arg(:article, non_null(:article_path_input))
       arg(:option, non_null(:post_subscription_option))

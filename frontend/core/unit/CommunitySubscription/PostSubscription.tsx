@@ -8,7 +8,7 @@ export default function PostSubscription({
   thread = 'POST',
 }: {
   innerId: number
-  thread?: 'POST' | 'DOC'
+  thread?: 'POST' | 'DOC' | 'TICKET'
 }) {
   const { accountScope } = useAccount()
   const { slug, subscriptionChoicesEnabled } = useCommunity()
@@ -22,6 +22,13 @@ export default function PostSubscription({
     return null
 
   const props = { accountScope, community: slug, innerId }
+  if (thread === 'TICKET') {
+    return (
+      <section key={JSON.stringify([accountScope, slug, innerId])} aria-label='工单订阅'>
+        <PostChoice {...props} option='TICKET_ACTIVITY' />
+      </section>
+    )
+  }
   if (thread === 'DOC') {
     return (
       <section key={JSON.stringify([accountScope, slug, innerId])} aria-label='文档订阅'>
