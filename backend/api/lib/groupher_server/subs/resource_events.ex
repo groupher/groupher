@@ -444,6 +444,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   @doc "原命中、原来源和范围权限均在同一事务核验。"
+  def deliver(%Match{condition_option_type: :post_reference} = match) do
+    with {:ok, _, _, _} <- verified(match),
+         {:ok, source} <-
+           EventHub.source_event(registry!(), match.source_event_id, :subs_reference_scan, 1) do
+      CMS.reconcile_reference_subscription_in_transaction(source, match.recipient_id)
+    end
+  end
+
   def deliver(%Match{condition_option_type: :doc_release} = match) do
     with {:ok, _, _, _} <- verified(match),
          {:ok, source} <-
