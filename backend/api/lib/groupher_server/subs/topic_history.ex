@@ -12,6 +12,16 @@ defmodule GroupherServer.Subs.TopicHistory do
 
   @limit 128
 
+  @doc "同一首发只由冻结选版或原首发事件之一驱动。"
+  def selection_registered?(publication_ref) do
+    Repo.exists?(
+      from(e in Event,
+        where: e.type == "subs_post_topic_selection" and e.payload_version == 1,
+        where: fragment("? ->> 'publication_ref'", e.payload) == ^publication_ref
+      )
+    )
+  end
+
   @doc "按原 P1 锁序取得当前选版和完整选版事件。缺少任一版时返回待查。"
   def load(registry, publication_ref) do
     with %Event{id: id} <-
@@ -86,6 +96,7 @@ defmodule GroupherServer.Subs.TopicHistory do
          true <-
            payload.community_ref == fact.community_ref and payload.scope_ref == fact.scope_ref,
          true <- payload.boundary in fact.rule_boundary..domain.boundary,
+         true <- private_boundary_valid?(fact, payload, revision),
          true <- event.meta.operation_ref == selection.operation_ref,
          true <- event.meta.suboperation_ref == to_string(fact.scope_ref),
          true <- DateTime.compare(event.meta.occurred_at, selection.occurred_at) == :eq do
@@ -101,6 +112,8 @@ defmodule GroupherServer.Subs.TopicHistory do
           rule_boundary: payload.boundary
       }
 
+      source = Map.put(source, :private_boundary, payload[:private_boundary])
+
       {:ok,
        %{
          root: origin,
@@ -111,6 +124,19 @@ defmodule GroupherServer.Subs.TopicHistory do
        }}
     else
       _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  defp private_boundary_valid?(fact, payload, revision) do
+    case {Map.get(fact, :private_boundary), payload[:private_boundary]} do
+      {nil, nil} ->
+        true
+
+      {original, current} when is_integer(original) and is_integer(current) ->
+        current >= original and (revision > 1 or current == original)
+
+      _ ->
+        false
     end
   end
 
@@ -134,7 +160,7 @@ defmodule GroupherServer.Subs.TopicHistory do
           occurred_at: fact.occurred_at,
           outcome: outcome,
           coverage: coverage,
-          authorization: :eligible,
+          authorization: Subs.TopicMembership.status(row, fact),
           trigger?: true
         }
       end)
@@ -150,7 +176,7 @@ defmodule GroupherServer.Subs.TopicHistory do
       start: row.condition_start,
       inbox_start: row.channel_start,
       authorization: :eligible,
-      field_status: :available
+      field_status: Subs.TopicRules.field_status(row.topic_query)
     }
 
     Subs.TopicRules.decide(rule, current, facts)

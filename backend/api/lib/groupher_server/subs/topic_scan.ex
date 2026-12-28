@@ -110,7 +110,12 @@ defmodule GroupherServer.Subs.TopicScan do
 
   defp dispatch(registry, %{type: :subs_post_topic_selection} = root), do: scan(registry, root, 0)
 
-  defp dispatch(registry, %{type: :post_first_visible} = root), do: scan(registry, root, 0)
+  defp dispatch(registry, %{type: :post_first_visible} = root) do
+    case Subs.TopicHistory.selection_registered?(root.payload.occurrence_ref) do
+      true -> {:ok, :selection_owned}
+      false -> scan(registry, root, 0)
+    end
+  end
 
   defp dispatch(registry, %{type: :subs_post_topic_scan_page} = page) do
     with {:ok, root} <- scan_origin(registry, page) do
@@ -139,8 +144,7 @@ defmodule GroupherServer.Subs.TopicScan do
   end
 
   defp dispatch(registry, %{type: :subs_post_topic_recheck_item} = item) do
-    with {:ok, root} <-
-           original(registry, item, :subs_post_topic_choice_changed, item.payload.match_event_id),
+    with {:ok, root} <- recheck_origin(registry, item),
          {:ok, event} <-
            EventHub.source_event(
              registry,
@@ -149,7 +153,13 @@ defmodule GroupherServer.Subs.TopicScan do
              1
            ),
          true <- Subs.TopicMatches.recheck_target?(root.payload, event.payload.match_ref) do
-      Subs.TopicInbox.recheck_in_transaction(registry, event.id)
+      case root.type do
+        :subs_post_topic_selection ->
+          Subs.TopicInbox.reconcile_in_transaction(registry, event.id)
+
+        :subs_post_topic_choice_changed ->
+          Subs.TopicInbox.recheck_in_transaction(registry, event.id)
+      end
     else
       _ -> {:error, :topic_recheck_unverified}
     end
@@ -218,7 +228,8 @@ defmodule GroupherServer.Subs.TopicScan do
   defp scan(registry, root, cursor) do
     case Subs.TopicMatches.claim_page(registry, root.id, cursor) do
       {:ok, %{claims: claims, next: next}} ->
-        with {:ok, _} <- queue_pending(registry, root, claims) do
+        with {:ok, _} <- queue_pending(registry, root, claims),
+             {:ok, _} <- queue_existing(registry, root, claims) do
           continue(registry, root, :subs_post_topic_scan_page, next)
         end
 
@@ -228,6 +239,24 @@ defmodule GroupherServer.Subs.TopicScan do
       {:error, _} = error ->
         error
     end
+  end
+
+  defp queue_existing(registry, %{type: :subs_post_topic_selection} = root, claims) do
+    with {:ok, items} <- Subs.TopicMatches.existing_rechecks(root.payload, Map.keys(claims)) do
+      persist_items(registry, root, items)
+    end
+  end
+
+  defp queue_existing(_, _, _), do: {:ok, :unchanged}
+
+  defp recheck_origin(registry, item) do
+    type =
+      case Repo.get(EventHub.Model.Event, item.payload.origin_id) do
+        %{type: "subs_post_topic_selection"} -> :subs_post_topic_selection
+        _ -> :subs_post_topic_choice_changed
+      end
+
+    original(registry, item, type, item.payload.match_event_id)
   end
 
   defp queue_pending(registry, root, claims) do

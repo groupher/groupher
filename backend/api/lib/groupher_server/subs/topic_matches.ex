@@ -146,11 +146,51 @@ defmodule GroupherServer.Subs.TopicMatches do
   end
 
   @doc "核验逐项重查仍属于原本人条件与变更前边界。"
+  def recheck_target?(%{publication_ref: _} = scope, match_ref) do
+    scope
+    |> selection_matches()
+    |> where([m], m.match_ref == ^match_ref)
+    |> Repo.exists?()
+  end
+
   def recheck_target?(scope, match_ref) do
     scope
     |> scoped_matches()
     |> where([m], m.match_ref == ^match_ref)
     |> Repo.exists?()
+  end
+
+  @doc "同一范围的已有理由独立重查，当前失配也须被调度。"
+  def existing_rechecks(scope, condition_ids) do
+    rows =
+      Repo.all(
+        from(m in selection_matches(scope),
+          left_join: e in EventHub.Model.Event,
+          on:
+            e.type == "subs_post_topic_matched" and e.payload_version == 1 and
+              e.causation_id == m.source_event_id and
+              e.suboperation_ref == type(m.match_ref, :string),
+          where: m.condition_id in ^condition_ids,
+          select: %{match_ref: m.match_ref, event_id: e.id}
+        )
+      )
+
+    if Enum.all?(rows, &is_binary(&1.event_id)) do
+      {:ok, rows}
+    else
+      {:error, :topic_recheck_unverified}
+    end
+  end
+
+  defp selection_matches(scope) do
+    from(m in Match,
+      where: m.authorization_type == :public_post_topic and m.scope_ref == ^scope.scope_ref,
+      where: m.target_ref == ^scope.target_ref and m.community_ref == ^scope.community_ref,
+      where: m.rule_boundary <= ^scope.boundary,
+      where:
+        m.occurrence_ref == ^scope.publication_ref or
+          fragment("? ->> 'publication_ref'", m.topic_evidence) == ^scope.publication_ref
+    )
   end
 
   defp scoped_matches(scope) do
@@ -234,7 +274,8 @@ defmodule GroupherServer.Subs.TopicMatches do
          true <- original?(saved, fact) and origin.root.id == saved.source_event_id,
          {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id),
          row = Enum.find(rows, &(&1.condition_id == saved.condition_id)),
-         {:ok, status} <- recheck_history(saved, row, history) do
+         {:ok, status} <-
+           recheck_membership(saved, fact, fn -> recheck_history(saved, row, history) end) do
       {:ok,
        %{
          fact: fact,
@@ -259,7 +300,8 @@ defmodule GroupherServer.Subs.TopicMatches do
            ),
          {:ok, %{fact: fact} = evidence} <- PostPublicationScan.locked_evidence(root),
          true <- original?(saved, fact),
-         {:ok, status} <- recheck_source(saved, evidence) do
+         {:ok, status} <-
+           recheck_membership(saved, fact, fn -> recheck_source(saved, evidence) end) do
       {:ok,
        %{
          fact: fact,
@@ -274,10 +316,20 @@ defmodule GroupherServer.Subs.TopicMatches do
     end
   end
 
+  defp recheck_membership(saved, fact, check) do
+    case Subs.TopicMembership.status(saved, fact) do
+      :eligible -> check.()
+      :revoked -> {:ok, :terminated}
+    end
+  end
+
   defp recheck_history(_, nil, _), do: {:ok, :terminated}
 
   defp recheck_history(saved, row, history) do
     cond do
+      TopicRules.field_status(row.topic_query) == :retired ->
+        {:ok, :terminated}
+
       row.subscription_id != saved.subscription_id or row.active_period != saved.active_period or
         row.channel_generation != saved.channel_generation or
         row.channel_start != saved.channel_start or
@@ -369,6 +421,9 @@ defmodule GroupherServer.Subs.TopicMatches do
       row.subscription_id != saved.subscription_id or row.active_period != saved.active_period or
         row.channel_generation != saved.channel_generation or
           row.channel_start != saved.channel_start ->
+        {:ok, :terminated}
+
+      TopicRules.field_status(row.topic_query) == :retired ->
         {:ok, :terminated}
 
       row.paused ->
@@ -565,7 +620,7 @@ defmodule GroupherServer.Subs.TopicMatches do
   defp decide(fact, row, {:ok, {outcome, proof}}) do
     rule = %{
       authorization: :eligible,
-      field_status: :available,
+      field_status: TopicRules.field_status(row.topic_query),
       community: fact.community_ref,
       recipient: row.recipient_id,
       condition: row.condition_id,
@@ -576,7 +631,7 @@ defmodule GroupherServer.Subs.TopicMatches do
     }
 
     current = %{
-      authorization: :eligible,
+      authorization: Subs.TopicMembership.status(row, fact),
       community: proof.community_ref,
       recipient: proof.recipient_id,
       condition: row.condition_id,
@@ -682,13 +737,16 @@ defmodule GroupherServer.Subs.TopicMatches do
           %{attrs | topic_revision: version.revision, topic_evidence: evidence}
       end
 
+    attrs = Subs.TopicMembership.attach(attrs, row, fact)
+
     case Repo.insert_all(Match, [attrs], on_conflict: :nothing, returning: true) do
       {1, [saved]} ->
         with {:ok, _} <- Subs.EmailAuthorization.freeze(saved) do
           Subs.TopicEvents.publish(registry, saved)
         end
 
-      {0, []} -> existing(attrs)
+      {0, []} ->
+        existing(attrs)
     end
   end
 

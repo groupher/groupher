@@ -52,6 +52,41 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
   }
   """
 
+  test "原私有成员实例撤权后重入不能承接旧发生", f do
+    initial = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
+
+    assert {:ok, _} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), initial)
+
+    grant = %{action: :grant, member_id: 0, user_id: f.actor.id, boundary: 1}
+
+    assert {:ok, %{receipt: %{"member_id" => id}}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), grant)
+
+    fact = %{community_id: f.site.id, private_boundary: 2}
+    row = %{member_id: id, recipient_id: f.actor.id}
+    assert :eligible == Subs.TopicMembership.status(row, fact)
+    revoke = %{grant | action: :revoke, member_id: id, boundary: 2}
+    assert {:ok, _} = CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), revoke)
+    assert :revoked == Subs.TopicMembership.status(row, fact)
+
+    assert {:ok, %{receipt: %{"member_id" => renewed}}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    assert :revoked == Subs.TopicMembership.status(%{row | member_id: renewed}, fact)
+
+    assert :eligible ==
+             Subs.TopicMembership.status(%{row | member_id: renewed}, %{
+               fact
+               | private_boundary: 4
+             })
+
+    assert :revoked == Subs.TopicMembership.status(%{row | member_id: nil}, fact)
+  end
+
   test "GraphQL 本人话题写后读回、重放及跨账号隔离", f do
     conn = simu_conn(:user, f.actor)
     scope = %{community: f.site.slug}
