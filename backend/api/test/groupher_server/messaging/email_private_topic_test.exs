@@ -122,19 +122,7 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
   test "私有成员撤销再加入，旧实例拒绝首次投递", f do
     %{grant: grant, member: member} = private_edit(f, true)
 
-    assert {:ok, _} =
-             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
-               grant
-               | action: :revoke,
-                 member_id: member,
-                 boundary: 2
-             })
-
-    assert {:ok, _} =
-             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
-               grant
-               | boundary: 3
-             })
+    assert {:ok, :rejoined} = rejoin(f, grant, member)
 
     assert {:ok, :skipped} = EmailWorker.run_once(f.actor.id, :accept)
     assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
@@ -258,6 +246,10 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
 
   test "标签原发生的邮件单独受理，重放不产生第二次投递", f do
     {match, _, _, _, _} = tag_match(f)
+    confirm_tag(f, match)
+  end
+
+  defp confirm_tag(f, match) do
     replay = project_tag(f, match)
     assert {:ok, :notification} = replay.()
     assert {:ok, %{entries: []}} = Messaging.inbox_page(f.actor.id, :mention, 10, nil)
@@ -281,14 +273,42 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
   end
 
   defp project_tag(f, match) do
-    event = Repo.get_by!(Event, type: "subs_post_topic_matched", suboperation_ref: match.match_ref)
+    event =
+      Repo.get_by!(Event, type: "subs_post_topic_matched", suboperation_ref: match.match_ref)
 
     fn ->
-      Repo.transact_result(fn -> Subs.TopicInbox.reconcile_in_transaction(f.registry, event.id) end)
+      Repo.transact_result(fn ->
+        Subs.TopicInbox.reconcile_in_transaction(f.registry, event.id)
+      end)
     end
   end
 
-  defp tag_match(f) do
+  test "私有正文与标签首次交集仅确认一次邮件", f do
+    grant_private(f)
+    {match, _, _, _, _} = tag_match(f, :private)
+    assert match.private_boundary == 2
+    assert match.member_id
+    confirm_tag(f, match)
+  end
+
+  test "私有混合标签邮件待投递时撤权重入拒绝旧资格", f do
+    {grant, member} = grant_private(f)
+    {match, _, _, _, _} = tag_match(f, :private)
+    assert match.member_id == member
+    assert {:ok, :notification} = project_tag(f, match).()
+    assert {:ok, :rejoined} = rejoin(f, grant, member)
+
+    assert {:error, :email_not_authorized} =
+             Repo.transact_result(fn ->
+               Subs.email_delivery_in_transaction(match.match_ref, f.actor.id)
+             end)
+
+    assert {:ok, :skipped} = EmailWorker.run_once(f.actor.id, :accept)
+    assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
+    refute_received {:email_delivery, _, _}
+  end
+
+  defp tag_match(f, visibility \\ :public) do
     assert {:ok, tag} =
              CMS.Communities.create_tag(
                f.site,
@@ -309,6 +329,7 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
       ]
     }
 
+    query = if visibility == :private, do: Map.put(query, "text", "Docker"), else: query
     request = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
 
     assert {:ok, %{current: [topic]}} =
@@ -319,7 +340,26 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
     attrs =
       mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}, community_tags: []})
 
-    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner)
+    article =
+      case visibility do
+        :public ->
+          assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner)
+          article
+
+        :private ->
+          attrs =
+            attrs
+            |> Map.delete(:body)
+            |> Map.put(:body_bag, mock_body_bag(mock_rich_text("Docker ready")))
+
+          assert {:ok, %{article: article}} =
+                   CMS.Articles.create_and_publish_article(f.site, :post, attrs, f.owner,
+                     command_id: Ecto.UUID.generate()
+                   )
+
+          article
+      end
+
     first = Repo.get_by!(CMS.Model.PostPublication, target_ref: article.id)
     command = Ecto.UUID.generate()
     assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, command)
@@ -354,7 +394,7 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
     current
   end
 
-  defp private_edit(f, with_topic) do
+  defp grant_private(f) do
     initial = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
 
     assert {:ok, %{boundary: 1}} =
@@ -364,6 +404,30 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
 
     assert {:ok, %{receipt: %{"member_id" => member}, boundary: 2}} =
              CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), grant)
+
+    {grant, member}
+  end
+
+  defp rejoin(f, grant, member) do
+    assert {:ok, _} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
+               grant
+               | action: :revoke,
+                 member_id: member,
+                 boundary: 2
+             })
+
+    assert {:ok, _} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    {:ok, :rejoined}
+  end
+
+  defp private_edit(f, with_topic) do
+    {grant, member} = grant_private(f)
 
     topic = if with_topic, do: subscribe(f)
     topic = if with_topic == :topic_email, do: channel(f, topic, :enable_email), else: topic
