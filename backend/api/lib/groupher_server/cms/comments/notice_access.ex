@@ -136,8 +136,9 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
   defp valid_reason?(_, _, _), do: false
 
-  defp channel_matches?(:email, data),
-    do: is_integer(data[:generation]) and data.generation > 0 and is_boolean(data[:enabled])
+  defp channel_matches?(:email, data) do
+    is_integer(data[:generation]) and data.generation > 0 and is_boolean(data[:enabled])
+  end
 
   defp channel_matches?(generation, data), do: generation == data[:generation]
 
@@ -448,8 +449,9 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
   defp role_valid?(_, _, _, _), do: false
 
-  defp mention_allowed?(%{reasons: [{role, _, :email}]}, _, _) when role in ["reply", "comment"],
-    do: {:ok, true}
+  defp mention_allowed?(%{reasons: [{role, _, :email}]}, _, _) when role in ["reply", "comment"] do
+    {:ok, true}
+  end
 
   defp mention_allowed?(%{stream: "notification"}, _, _), do: {:ok, true}
 

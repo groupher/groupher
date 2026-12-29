@@ -164,6 +164,7 @@ defmodule GroupherServer.CMS.Articles.EditTopicAccess do
     end
   end
 
-  defp target_ref(%{target_ref: ref, source_scope: scope}, %{scope: {"binding", scope}}, _),
-    do: {:ok, ref}
+  defp target_ref(%{target_ref: ref, source_scope: scope}, %{scope: {"binding", scope}}, _) do
+    {:ok, ref}
+  end
 end

@@ -280,11 +280,13 @@ defmodule GroupherServer.Messaging.DirectPreferences do
   end
 
   defp freeze_email(_, _, %{private_boundary: boundary, private_member_id: nil})
-       when is_integer(boundary),
-       do: {:ok, :denied}
+       when is_integer(boundary) do
+    {:ok, :denied}
+  end
 
-  defp freeze_email(recipient, key, _),
-    do: GroupherServer.Messaging.EmailQueue.freeze_in_transaction(recipient, key)
+  defp freeze_email(recipient, key, _) do
+    GroupherServer.Messaging.EmailQueue.freeze_in_transaction(recipient, key)
+  end
 
   @doc "批量核验原 P1/R 与当前渠道。待查结果由调用方保留，禁止无界轮询。"
   def evidence_in_transaction(pairs) when is_list(pairs) and length(pairs) <= 500 do

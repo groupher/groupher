@@ -378,11 +378,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
-  defp locked_resource(%{type: :subs_ticket_scan} = source),
-    do: Subs.TicketActivity.locked(source)
+  defp locked_resource(%{type: :subs_ticket_scan} = source) do
+    Subs.TicketActivity.locked(source)
+  end
 
-  defp locked_resource(%{type: :subs_reference_scan} = source),
-    do: Subs.PostReference.locked(source)
+  defp locked_resource(%{type: :subs_reference_scan} = source) do
+    Subs.PostReference.locked(source)
+  end
 
   defp original(%{payload: %{cursor: "first"}} = source), do: {:ok, source}
 
@@ -639,15 +641,17 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   @doc "按来源绑定和原发表操作读取两端引用证明。"
-  def verify_reference_reads(recipient, anchors),
-    do: verify_reads(recipient, anchors, :post_reference)
+  def verify_reference_reads(recipient, anchors) do
+    verify_reads(recipient, anchors, :post_reference)
+  end
 
   @doc "读取原 Doc 发布的订阅依据。"
   def verify_doc_reads(recipient, anchors), do: verify_reads(recipient, anchors, :doc_release)
 
   @doc "按本人原绑定和活动读取 Ticket 依据。"
-  def verify_ticket_reads(recipient, anchors),
-    do: verify_reads(recipient, anchors, :ticket_activity)
+  def verify_ticket_reads(recipient, anchors) do
+    verify_reads(recipient, anchors, :ticket_activity)
+  end
 
   @doc "读侧分别返回原条件资格与当前资源可见性，不获取 CMS 写锁。"
   def verify_solution_reads(recipient, anchors) do
@@ -780,8 +784,9 @@ defmodule GroupherServer.Subs.ResourceEvents do
       Map.get(anchor, :occurrence_type) == proof.occurrence_type
   end
 
-  defp occurrence_matches?(match, anchor, _),
-    do: anchor.occurrence_ref == match.resource_occurrence
+  defp occurrence_matches?(match, anchor, _) do
+    anchor.occurrence_ref == match.resource_occurrence
+  end
 
   @doc "仅在本页事务中登记首次命中，重放复用同一条凭据。"
   def publish(%Match{authorization_type: :public_post_resource} = match) do

@@ -133,8 +133,9 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   defp channel_valid?(data), do: Map.take(data, @channel) == %{}
 
-  defp audience_valid?(%{private_boundary: boundary, private_member_id: member}),
-    do: positive?(boundary) and positive?(member)
+  defp audience_valid?(%{private_boundary: boundary, private_member_id: member}) do
+    positive?(boundary) and positive?(member)
+  end
 
   defp audience_valid?(data), do: Map.take(data, @audience) == %{}
 
@@ -176,9 +177,11 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   defp capture_visible(:public, rows, fact, editor) do
     with {:ok, targets} <- locations(fact.target_type, nil, [fact.scope_ref]) do
-      if targets[fact.scope_ref],
-        do: record(rows, fact, editor),
-        else: wait_for_public(rows, fact, editor)
+      if targets[fact.scope_ref] do
+        record(rows, fact, editor)
+      else
+        wait_for_public(rows, fact, editor)
+      end
     end
   end
 
@@ -618,11 +621,13 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   defp actor_matches?(%{reasons: [{"mention", _, :email}]}, _), do: true
   defp actor_matches?(row, data), do: row.actor_id == data.actor_id
 
-  defp channel_matches?(%{generation: generation, enabled: enabled}, :email),
-    do: is_integer(generation) and generation > 0 and is_boolean(enabled)
+  defp channel_matches?(%{generation: generation, enabled: enabled}, :email) do
+    is_integer(generation) and generation > 0 and is_boolean(enabled)
+  end
 
-  defp channel_matches?(data, generation),
-    do: data[:generation] == generation and data[:enabled] == true
+  defp channel_matches?(data, generation) do
+    data[:generation] == generation and data[:enabled] == true
+  end
 
   defp read_locations(origins, viewer) do
     origins
@@ -747,12 +752,14 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   end
 
   @doc "同次编辑的完整提及集合须分别通过原事件、实例和当前权限校验。"
-  def topic_evidence(operation, scope, recipient),
-    do: mention_evidence(:post, :edit, operation, scope, recipient)
+  def topic_evidence(operation, scope, recipient) do
+    mention_evidence(:post, :edit, operation, scope, recipient)
+  end
 
   @doc "按原 Doc 快照及选择类型核验全部直接提及。"
-  def doc_evidence(snapshot, scope, recipient, type),
-    do: mention_evidence(:doc, type, snapshot, scope, recipient)
+  def doc_evidence(snapshot, scope, recipient, type) do
+    mention_evidence(:doc, type, snapshot, scope, recipient)
+  end
 
   defp mention_evidence(thread, type, operation, scope, recipient) do
     event_type = recorded_type(type)
