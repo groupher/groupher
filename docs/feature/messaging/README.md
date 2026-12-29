@@ -32,6 +32,8 @@
 
 Post 编辑把直接提及和话题命中归并到同一收件人、绑定及编辑操作。原 Match 继续指向选版事件，读取分别复核原提及和订阅依据，任一有效理由均可保留同一展示。私有成员凭据在原发生时冻结，撤销再加入不恢复原资格。站内扫描按私有边界复验。参见[编辑联合回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/mixed_edit_inbox_test.exs)及[直接提及回归](../../../backend/api/test/groupher_server/cms/articles/default_article_mention_test.exs)。
 
+[Doc 发布站内交接](../../../backend/api/lib/groupher_server/cms/doc_tree/publish/subscription_inbox.ex)按封存选版、原绑定和收件人合并提及与发布订阅。私有社区发布冻结当时的成员边界，扫描只匹配符合该边界的成员实例。列表、详情和标读同时复核原实例与当前 Doc 读取权限。撤权后重新加入须重新选择，旧发生不可恢复。参见[公开与私有发布回归](../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)。
+
 本人通过 `directPreferences { enabled generation }` 读取设置，未显式保存时版本为 0。用 `updateDirectPreferences(enabled: false, generation: 0, commandId: "UUID") { enabled generation }` 提交，重试复用命令 ID，回执返回原操作结果。站内设置独立于邮件授权。参见[账号回归](../../../backend/api/test/groupher_server_web/query/accounts/mailbox_test.exs)及[评论回归](../../../backend/api/test/groupher_server/cms/comments/notice_delivery_test.exs)。
 
 ```text

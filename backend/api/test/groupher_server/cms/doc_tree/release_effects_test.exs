@@ -76,21 +76,161 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     :ok
   end
 
+  test "私有 Doc 原成员提及与订阅合并，撤权重入不恢复旧通知" do
+    registry = doc_registry()
+    f = prepare_release(:private_publication)
+    %{reader: reader, member: member, grant: grant} = f.private
+    publish_pending(f)
+    article = %{f.article | community: f.community}
+    alias GroupherServer.Subs
+    assert {:ok, %{scope_ref: scope}} = Subs.post_choice(article, reader, :doc_release)
+
+    params = %{
+      action: :select,
+      option: :doc_release,
+      scope_ref: scope,
+      subscription_id: 0,
+      revision: 0
+    }
+
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), params)
+    {:ok, outsider} = db_insert(:user)
+    assert {:error, _} = Subs.update_post(article, outsider, Ecto.UUID.generate(), params)
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "m1",
+            children: [
+              %{
+                type: "mention",
+                key: "user:#{reader.login}",
+                children: [%{text: reader.login}]
+              }
+            ]
+          }
+        ])
+      )
+
+    release = publish_title(f, "Private version", %{body_bag: body})
+    operation = Repo.get_by!(CommandReceipt, command_id: release.command_id).operation_ref
+
+    scan =
+      Repo.get_by!(EventHub.Model.Event, type: "subs_doc_release_scan", operation_ref: operation)
+
+    assert scan.payload["private_boundary"] == 2
+
+    assert {:ok, %{release_id: replayed}} =
+             ReleaseQueue.execute(f.community, release.revision, f.actor, release.command_id)
+
+    assert replayed == release.release_id
+
+    assert {:ok, source} =
+             EventHub.source_event(
+               Subs.ResourceEvents.registry!(),
+               scan.id,
+               :subs_doc_release_scan,
+               1
+             )
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.handle(source, nil) end)
+
+    match = Repo.get_by!(Subs.Model.Match, source_event_id: scan.id, recipient_id: reader.id)
+    assert match.member_id == member
+    invalid = %{source | payload: Map.delete(source.payload, :private_boundary)}
+
+    assert {:error, :doc_subscription_unverified} =
+             Repo.transact_result(fn -> CMS.verify_doc_subscription_in_transaction(invalid) end)
+
+    assert match.private_boundary == 2
+    assert {:ok, :mention} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+
+    event =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "article_edit_mention_recorded",
+        operation_ref: operation
+      )
+
+    assert {:ok, direct} =
+             EventHub.source_event(registry, event.id, :article_edit_mention_recorded, 1)
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn ->
+               CMS.Articles.EditMention.handle(direct, %{item_key: "main"})
+             end)
+
+    assert {:ok, %{entries: [%{id: display, read_ref: ref}]}} =
+             Messaging.inbox_page(reader.id, :mention, 10, nil)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
+    assert {:ok, _} = Messaging.inbox_detail(reader.id, to_string(display))
+    assert {:error, _} = Messaging.inbox_detail(outsider.id, to_string(display))
+
+    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+
+    assert {:ok, _} =
+             CMS.update_private_membership(f.community, f.actor, Ecto.UUID.generate(), revoke)
+
+    assert {:error, _} = Messaging.inbox_detail(reader.id, to_string(display))
+    assert {:error, _} = Messaging.confirm_inbox(reader.id, ref)
+
+    assert {:ok, %{receipt: %{"member_id" => renewed}}} =
+             CMS.update_private_membership(f.community, f.actor, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    refute renewed == member
+    assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :doc_release)
+    assert {:error, _} = Messaging.inbox_detail(reader.id, to_string(display))
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.inbox_detail(reader.id, to_string(display))
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), params)
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.handle(source, nil) end)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    next = publish_title(f, "New membership", %{body_bag: mock_body_bag(mock_rich_text("New"))})
+    change = Repo.get_by!(CommandReceipt, command_id: next.command_id).operation_ref
+
+    fresh =
+      Repo.get_by!(EventHub.Model.Event, type: "subs_doc_release_scan", operation_ref: change)
+
+    assert {:ok, event} =
+             EventHub.source_event(
+               Subs.ResourceEvents.registry!(),
+               fresh.id,
+               :subs_doc_release_scan,
+               1
+             )
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.handle(event, nil) end)
+
+    current = Repo.get_by!(Subs.Model.Match, source_event_id: fresh.id, recipient_id: reader.id)
+    assert current.member_id == renewed
+    assert current.private_boundary == 4
+
+    assert {:ok, :notification} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.deliver(current) end)
+
+    assert {:ok, %{entries: [%{id: new_id}]}} =
+             Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    refute new_id == display
+    assert {:ok, _} = Messaging.inbox_detail(reader.id, to_string(new_id))
+  end
+
   test "两个真实 Doc 发布保留独立订阅来源与原选版" do
-    key = :event_hub_live_scopes
-    old = Application.fetch_env(:groupher_server, key)
-    Application.put_env(:groupher_server, key, [:direct_mentions, :post_subscriptions])
-
-    on_exit(fn ->
-      case old do
-        {:ok, value} -> Application.put_env(:groupher_server, key, value)
-        :error -> Application.delete_env(:groupher_server, key)
-      end
-
-      EventHub.install_registry!()
-    end)
-
-    registry = EventHub.install_registry!()
+    registry = doc_registry()
     f = prepare_release(:publication)
     first = publish_pending(f)
     {:ok, reader} = db_insert(:user)
@@ -126,11 +266,20 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     }
 
     assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), params)
-    body = mock_body_bag(Jason.encode!([
-      %{type: "p", id: "m1", children: [
-        %{type: "mention", key: "user:#{reader.login}", children: [%{text: reader.login}]}
-      ]}
-    ]))
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "m1",
+            children: [
+              %{type: "mention", key: "user:#{reader.login}", children: [%{text: reader.login}]}
+            ]
+          }
+        ])
+      )
+
     second = publish_title(f, "New public version", %{body_bag: body})
     refute first.release_id == second.release_id
 
@@ -193,37 +342,55 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
         assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(match) end)
         assert {:ok, %{entries: [_]}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
         assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
+
         assert {:ok, %{release_id: replay}} =
                  ReleaseQueue.execute(f.community, release.revision, f.actor, release.command_id)
 
         assert replay == release.release_id
+
         assert {:ok, %{entries: [%{id: display, read_ref: reference}]}} =
                  Messaging.inbox_page(reader.id, :mention, 10, nil)
 
         assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(reader.id, reference)
-        removed = publish_title(f, "Without mention", %{body_bag: mock_body_bag(mock_rich_text("plain"))})
+
+        removed =
+          publish_title(f, "Without mention", %{body_bag: mock_body_bag(mock_rich_text("plain"))})
+
         removal = Repo.get_by!(CommandReceipt, command_id: removed.command_id).operation_ref
 
-        stored = Repo.get_by!(EventHub.Model.Event,
-          type: "article_edit_mention_retracted", operation_ref: removal)
+        stored =
+          Repo.get_by!(EventHub.Model.Event,
+            type: "article_edit_mention_retracted",
+            operation_ref: removal
+          )
 
         assert {:ok, retract} =
                  EventHub.source_event(registry, stored.id, :article_edit_mention_retracted, 1)
 
-        assert {:ok, :completed} = Repo.transact_result(fn ->
-          CMS.Articles.EditMention.handle(retract, %{item_key: "main"})
-        end)
+        assert {:ok, :completed} =
+                 Repo.transact_result(fn ->
+                   CMS.Articles.EditMention.handle(retract, %{item_key: "main"})
+                 end)
 
         assert {:ok, %{entries: []}} = Messaging.inbox_page(reader.id, :mention, 10, nil)
+
         assert {:ok, %{entries: [%{id: ^display, read: true}]}} =
                  Messaging.inbox_page(reader.id, :notification, 10, nil)
 
         assert {:ok, _} = Messaging.inbox_detail(reader.id, to_string(display))
         choice = Subs.post_choice(article, reader, :doc_release)
         assert {:ok, %{current: selected}} = choice
-        cancel = %{params | action: :cancel, subscription_id: selected.subscription_id, revision: selected.revision}
+
+        cancel = %{
+          params
+          | action: :cancel,
+            subscription_id: selected.subscription_id,
+            revision: selected.revision
+        }
+
         assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), cancel)
         assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(match) end)
+
         assert {:ok, %{entries: [%{id: ^display, read: true}]}} =
                  Messaging.inbox_page(reader.id, :notification, 10, nil)
       end
@@ -1133,7 +1300,24 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     assert_unchanged(committed)
   end
 
-  defp prepare_release(:publication) do
+  defp doc_registry() do
+    key = :event_hub_live_scopes
+    old = Application.fetch_env(:groupher_server, key)
+    Application.put_env(:groupher_server, key, [:direct_mentions, :post_subscriptions])
+
+    on_exit(fn ->
+      case old do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+
+      EventHub.install_registry!()
+    end)
+
+    EventHub.install_registry!()
+  end
+
+  defp prepare_release(kind) when kind in [:publication, :private_publication] do
     {:ok, actor} =
       db_insert(:user, %{
         login: "release-" <> Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)
@@ -1142,6 +1326,23 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     {:ok, community} = mock_community(actor)
     lord = Repo.get_by!(CommunityAdmin, user_id: actor.id, community_id: community.id)
     Repo.update!(Ecto.Changeset.change(lord, is_lord: true))
+
+    private =
+      if kind == :private_publication do
+        {:ok, reader} = db_insert(:user)
+        params = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+        assert {:ok, _} =
+                 CMS.update_private_membership(community, actor, Ecto.UUID.generate(), params)
+
+        grant = %{params | action: :grant, user_id: reader.id, boundary: 1}
+
+        assert {:ok, %{receipt: %{"member_id" => member}}} =
+                 CMS.update_private_membership(community, actor, Ecto.UUID.generate(), grant)
+
+        %{reader: reader, member: member, grant: grant}
+      end
+
     tab = create_node(community, actor, %{type: :tab, title: "Docs"})
 
     group =
@@ -1186,6 +1387,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
     %{
       action: :publication,
+      private: private,
       effect: "article.published",
       community: community,
       actor: actor,
@@ -1973,6 +2175,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
              ReleaseQueue.execute(f.community, queue.queue_revision, f.actor, command_id)
 
     public = Repo.get!(CMS.Model.ArticlePublic, f.article.id)
+
     %{
       snapshot_id: public.snapshot_id,
       release_id: released.release_id,
