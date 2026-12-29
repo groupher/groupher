@@ -25,6 +25,7 @@ defmodule GroupherServer.CMS.Communities.Tags.Mutation do
   alias Accounts.Model.User
 
   alias CMS.Communities.ErrorCat
+  alias CMS.Articles.Tags.MatchFacts
   alias CMS.Communities.Tags.{Effects, Persist}
   alias CMS.FrontDesk
 
@@ -84,7 +85,9 @@ defmodule GroupherServer.CMS.Communities.Tags.Mutation do
     with {:ok, tag} <- FrontDesk.community_tag(id),
          {:ok, attrs} <- normalize_update_attrs(tag, attrs) do
       require_transaction(fn ->
-        with {:ok, updated} <- Persist.update_tag(tag, attrs),
+        with {:ok, affected} <- MatchFacts.affected(tag),
+             {:ok, updated} <- Persist.update_tag(tag, attrs),
+             {:ok, _} <- MatchFacts.refresh(affected, opts),
              {:ok, _} <-
                invalidate_taxonomy_by_tag(
                  updated,
@@ -179,7 +182,9 @@ defmodule GroupherServer.CMS.Communities.Tags.Mutation do
     with {:ok, tag} <- FrontDesk.community_tag(id),
          {:ok, community} <- ORM.find(Community, tag.community_id) do
       require_transaction(fn ->
-        with {:ok, deleted_tag} <- Persist.delete_tag(tag),
+        with {:ok, affected} <- MatchFacts.affected(tag),
+             {:ok, deleted_tag} <- Persist.delete_tag(tag),
+             {:ok, _} <- MatchFacts.refresh(affected, opts),
              {:ok, _} <- CMS.Communities.update_count_field(community, :community_tags_count),
              {:ok, _} <- invalidate_taxonomy(community, tag.thread, opts) do
           deleted_tag

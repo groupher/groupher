@@ -8,6 +8,51 @@ defmodule GroupherServer.Subs do
 
   alias GroupherServer.Subs
 
+  @doc """
+  按原发布操作登记正式选版来源。
+
+  ## Examples
+
+      Subs.topic_selection_changed_in_transaction(fact, selection, selection.operation_ref, revision)
+  """
+  defdelegate topic_selection_changed_in_transaction(fact, selection, operation, revision),
+    to: Subs.TopicEvents,
+    as: :selection_changed_in_transaction
+
+  @doc """
+  按原绑定修订登记正式标签来源。
+
+  ## Examples
+
+      Subs.topic_tags_changed_in_transaction(fact, tag_revision)
+  """
+  defdelegate topic_tags_changed_in_transaction(fact, row),
+    to: Subs.TopicEvents,
+    as: :tags_changed_in_transaction
+
+  @doc "发送前复核原资源和本人邮件授权。"
+  defdelegate email_delivery_in_transaction(match_ref, recipient_id),
+    to: Subs.EmailAuthorization,
+    as: :delivery
+
+  @doc "复核本人原 Match 的连续邮件渠道，调用方另行核对资源与账号授权。"
+  defdelegate email_authorization_in_transaction(match_ref, recipient_id),
+    to: Subs.EmailAuthorization,
+    as: :verify
+
+  @doc "按编辑操作及连续绑定读取本人话题依据，调用方负责同次提及核验。"
+  defdelegate edit_subscription_evidence_in_transaction(operation_ref, scope_ref, recipient_id),
+    to: Subs.MatchEvents,
+    as: :edit_evidence
+
+  @doc "成员授权终止时原子结束本人关系，并返回社区当前人数。"
+  defdelegate revoke_private_member_in_transaction(ref, user_id, member_id, operation_ref),
+    to: Subs.Persist,
+    as: :revoke_member
+
+  @doc "复核原私有成员实例及发生边界。"
+  defdelegate verify_membership(match, fact), to: Subs.Membership, as: :verify
+
   @doc "读取公开 Post 订阅的受控装配状态。"
   defdelegate publication_enabled?(), to: Subs.Config
 
@@ -34,6 +79,69 @@ defmodule GroupherServer.Subs do
 
   @doc "只在联合测试中打开公开 Post 资源扫描。"
   defdelegate resource_enabled?(), to: Subs.Config
+
+  @doc "由 CMS 原引用事务登记原实例与冻结规则域。"
+  defdelegate register_reference_in_transaction(edge, instance, selection, actor_id, domain),
+    to: Subs.ResourceEvents,
+    as: :register_reference
+
+  @doc "按原引用实例登记撤销重查。"
+  defdelegate references_removed_in_transaction(ids, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :references_removed
+
+  @doc "按 P1 原发生复核引用、社区和首发话题订阅。"
+  defdelegate reconcile_reference_publication_in_transaction(fact, recipient),
+    to: Subs.MatchEvents,
+    as: :reference_publication
+
+  @doc "按同一来源操作及绑定核对本人全部引用理由。"
+  defdelegate reference_subscription_evidence_in_transaction(
+                operation_ref,
+                source_scope,
+                recipient_id
+              ),
+              to: Subs.ResourceEvents,
+              as: :reference_evidence
+
+  @doc "按本人原引用的来源绑定和发表操作复核两端可见性。"
+  defdelegate verify_reference_reads_in_transaction(recipient, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_reference_reads
+
+  @doc "按原 Doc 选版和绑定复核同一收件人的全部订阅理由。"
+  defdelegate doc_subscription_evidence_in_transaction(snapshot_id, scope_ref, recipient_id),
+    to: Subs.ResourceEvents,
+    as: :doc_evidence
+
+  @doc "按原 Ticket 活动和绑定复核同一收件人的全部订阅理由。"
+  defdelegate ticket_subscription_evidence_in_transaction(
+                occurrence_ref,
+                scope_ref,
+                recipient_id
+              ),
+              to: Subs.ResourceEvents,
+              as: :ticket_evidence
+
+  @doc "按本人原 Doc 发布读取订阅依据。"
+  defdelegate verify_doc_reads_in_transaction(recipient, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_doc_reads
+
+  @doc "从封存的 Docs Release 登记新发布的文章来源。"
+  defdelegate register_doc_resource_in_transaction(release, member, instance, domain, operation),
+    to: Subs.ResourceEvents,
+    as: :register_doc
+
+  @doc "按收件人和原 Ticket 发生复核订阅依据。"
+  defdelegate verify_ticket_reads_in_transaction(recipient, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_ticket_reads
+
+  @doc "在原 Ticket 活动事务中冻结订阅扫描来源。"
+  defdelegate register_ticket_resource_in_transaction(original, instance, operation),
+    to: Subs.ResourceEvents,
+    as: :register_ticket
 
   @doc "在 CMS 首次可见事务中冻结原规则域和扫描来源。"
   defdelegate register_post_resource_in_transaction(source, instance, domain),
@@ -79,6 +187,14 @@ defmodule GroupherServer.Subs do
   @doc "通过本人命令创建、暂停、恢复或取消社区选择。"
   defdelegate update_community(community, actor, command_id, request),
     to: Subs.Commands.UpdateCommunity,
+    as: :execute
+
+  @doc "按请求社区读取本人 Post 选项。"
+  defdelegate post_choice(article, actor, option), to: Subs.Query
+
+  @doc "按原绑定和修订更新本人 Post 选项。"
+  defdelegate update_post(article, actor, command_id, request),
+    to: Subs.Commands.UpdatePost,
     as: :execute
 
   @doc "本人隔离话题选择，按社区及条件修订写入。"

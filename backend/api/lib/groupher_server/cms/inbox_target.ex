@@ -24,14 +24,16 @@ defmodule GroupherServer.CMS.InboxTarget do
 
   def read(%User{} = viewer, %{source: "ticket"} = row) do
     require_transaction(fn ->
-      with {:ok, data} <- ticket_origin(viewer.id, row),
-           {:ok, community} <- community(viewer, data.scope_ref, data.ticket_ref, nil),
-           ticket = data.ticket_ref,
-           {:ok, targets} <- Tickets.public_activity_targets(community, [ticket]) do
+      with %BindingInstance{closed_at: nil, article_id: ticket} <-
+             Repo.get(BindingInstance, row.scope),
+           {:ok, community} <- community(viewer, row.scope, ticket, nil),
+           {:ok, targets} <- Tickets.Query.subscription_activity_target(community, ticket, viewer) do
         case targets do
           %{^ticket => %{title: title, url: url}} -> {:ok, %{title: title, url: url}}
           _ -> {:ok, %{}}
         end
+      else
+        _ -> {:error, :unavailable}
       end
     end)
   end
@@ -98,25 +100,6 @@ defmodule GroupherServer.CMS.InboxTarget do
     with [record] <- candidates,
          {:ok, %{payload: data, meta: meta}} <-
            EventHub.verify_source(CMS.Comments.NoticeFact.registry!(), record),
-         true <- data.actor_id == row.actor_id and data.recipient_id == recipient,
-         true <- DateTime.compare(meta.occurred_at, row.fact_time) == :eq do
-      {:ok, data}
-    else
-      _ -> {:error, :unavailable}
-    end
-  end
-
-  defp ticket_origin(recipient, row) do
-    with [action, occurrence] <- String.split(row.ref, ":"),
-         key = Jason.encode!([row.scope, action, occurrence, recipient]),
-         %EventHub.Model.Event{} = record <-
-           Repo.get_by(EventHub.Model.Event,
-             type: "ticket_noticed",
-             payload_version: 1,
-             business_key: key
-           ),
-         {:ok, %{payload: data, meta: meta}} <-
-           EventHub.verify_source(CMS.Tickets.NoticeFact.registry!(), record),
          true <- data.actor_id == row.actor_id and data.recipient_id == recipient,
          true <- DateTime.compare(meta.occurred_at, row.fact_time) == :eq do
       {:ok, data}

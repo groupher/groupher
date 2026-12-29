@@ -11,7 +11,9 @@ import { hub, seed } from './seed'
 
 type Sites = { community: string; workspace: string }
 type Role = 'owner' | 'editor' | 'limited' | 'member'
+type MemberIdentity = { alias: string; login: string; id?: string }
 type Users = {
+  memberIdentity: () => MemberIdentity
   community: string
   open: (role: Role, sharedAuth?: boolean) => Promise<Page>
   signIn: (page: Page, role: Role, sharedAuth?: boolean) => Promise<void>
@@ -39,6 +41,7 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
     const run = `e2e-${randomUUID().slice(0, 12)}`
     testInfo.annotations.push({ type: 'seed run', description: run })
     const contexts: BrowserContext[] = []
+    let member: MemberIdentity | undefined
     try {
       await seed(run, 'case', 'theme-edit-permission', '--community', run)
       const signIn = async (page: Page, role: Role, sharedAuth = false) => {
@@ -65,6 +68,10 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
       }
       await use({
         community: run,
+        memberIdentity: () => {
+          if (!member) throw new Error('Open the member account before reading its Seed identity')
+          return member
+        },
         signIn,
         grantGlobal: async (role, permission) => {
           await seed(
@@ -80,7 +87,12 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
           )
         },
         open: async (role, sharedAuth) => {
-          if (role === 'member') await seed(run, 'user', 'create', '--alias', role)
+          if (role === 'member') {
+            const created = await seed<MemberIdentity[]>(run, 'user', 'create', '--alias', role)
+            if (created.length !== 1 || created[0].alias !== role)
+              throw new Error('Expected exactly one member in this Seed run')
+            member = created[0]
+          }
           const context = await browser.newContext({ colorScheme: 'light' })
           contexts.push(context)
           const page = await context.newPage()

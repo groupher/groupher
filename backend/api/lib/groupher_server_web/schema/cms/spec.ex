@@ -28,6 +28,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
   alias GroupherServerWeb.Schema
   import_types(Schema.CMS.Metrics)
+  import_types(Schema.CMS.TopicTypes)
 
   enum :passport_action do
     passport_action_values()
@@ -3348,7 +3349,33 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     end
   end
 
+  enum :private_membership_action do
+    value(:private)
+    value(:grant)
+    value(:revoke)
+  end
+
+  object :private_membership_update do
+    field(:member_id, non_null(:id))
+    field(:boundary, non_null(:integer))
+    field(:current_boundary, non_null(:integer))
+  end
+
+  enum :post_subscription_option do
+    value(:post_comment)
+    value(:post_solution)
+    value(:post_reference)
+    value(:doc_release)
+  end
+
+  object :post_subscription_choice do
+    field(:scope_ref, non_null(:id))
+    field(:current, :community_subscription)
+  end
+
   enum :community_subscription_action do
+    value(:enable_email)
+    value(:disable_email)
     value(:select)
     value(:pause)
     value(:resume)
@@ -3356,12 +3383,14 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :community_subscription do
+    field(:email_enabled, non_null(:boolean))
     field(:subscription_id, non_null(:id))
     field(:revision, non_null(:integer))
     field(:paused, non_null(:boolean))
   end
 
   object :community_subscription_choice do
+    field(:topic_available, non_null(:boolean))
     field(:post_available, non_null(:boolean))
     field(:current, :community_subscription)
   end

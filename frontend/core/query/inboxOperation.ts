@@ -2,10 +2,14 @@
 export const inboxOperationKey = (scope: string, stream: 'MENTION' | 'NOTIFICATION') =>
   JSON.stringify(['inbox', scope, stream])
 
+/** 站内偏好变更只重试同一代次与目标值。 */
+export const directOperationKey = (scope: string) => JSON.stringify(['inbox', scope, 'direct'])
+
 /** 退出或切号时移除旧账号的续作记录。 */
 export const clearInboxOperations = (scope: string | null) => {
   if (!scope) return
   try {
+    sessionStorage.removeItem(directOperationKey(scope))
     sessionStorage.removeItem(inboxOperationKey(scope, 'MENTION'))
     sessionStorage.removeItem(inboxOperationKey(scope, 'NOTIFICATION'))
   } catch {

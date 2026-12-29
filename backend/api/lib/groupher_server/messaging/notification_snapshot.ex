@@ -322,6 +322,27 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
     end
   end
 
+  @doc "核对私有成员变更后的扫描边界，失效的扫描重新构建。"
+  def verify_private_versions(versions) when map_size(versions) == 0, do: {:ok, :current}
+
+  def verify_private_versions(versions) do
+    ids = Enum.map(versions, fn {"private:" <> id, _} -> String.to_integer(id) end)
+
+    current =
+      Repo.all(
+        from(d in "private_communities",
+          prefix: "cms",
+          where: d.community_id in ^ids,
+          order_by: d.community_id,
+          lock: "FOR SHARE SKIP LOCKED",
+          select: {d.community_id, d.boundary}
+        )
+      )
+      |> Map.new(fn {id, boundary} -> {"private:#{id}", boundary} end)
+
+    if current == versions, do: {:ok, :current}, else: {:error, :stale_scan}
+  end
+
   @doc "复验首发扫描捕获的文章生命周期修订，跳过正在变更的行。"
   def verify_article_lifecycles(versions) when map_size(versions) == 0, do: {:ok, :current}
 
@@ -340,6 +361,34 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
       |> Map.new(fn {id, version} -> {"article:#{id}", version} end)
 
     if current == versions, do: {:ok, :current}, else: {:error, :stale_scan}
+  end
+
+  @doc "读取原逻辑绑定的标签修订，缺失或中断的历史使用零值。"
+  def tag_versions(ids) do
+    rows =
+      Repo.all(from(i in BindingInstance, where: i.id in ^ids, select: {i.id, i.tag_revision}))
+
+    versions = Map.new(rows, fn {id, revision} -> {id, revision || 0} end)
+
+    if map_size(versions) == length(Enum.uniq(ids)) do
+      {:ok, versions}
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  @doc "标签变化后使旧扫描失效，重读时重新核验原条件。"
+  def verify_tag_versions(versions) when map_size(versions) == 0, do: {:ok, :current}
+
+  def verify_tag_versions(versions) do
+    expected =
+      Map.new(versions, fn {"tag:" <> id, revision} -> {String.to_integer(id), revision} end)
+
+    if tag_versions(Map.keys(expected)) == {:ok, expected} do
+      {:ok, :current}
+    else
+      {:error, :stale_scan}
+    end
   end
 
   @doc "批量复验管理员首发原绑定的开放和社区隐藏状态。"

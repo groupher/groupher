@@ -248,6 +248,34 @@ defmodule GroupherServer.EventHubTest do
     assert result.cycles == [published: :reacted, reacted: :published]
   end
 
+  test "生产默认关闭，显式范围和话题必须满足完整依赖" do
+    assert {:ok, {[], false, nil}} = Registry.release_options(%{})
+
+    env = %{
+      "EVENT_HUB_LIVE_SCOPES" => "post_subscriptions,direct_mentions,search",
+      "EVENT_HUB_LIVE_TOPICS" => "true",
+      "EVENT_HUB_POST_RECOVERY_SECONDS" => "600"
+    }
+
+    assert {:ok, {[:direct_mentions, :post_subscriptions, :search], true, 600}} =
+             Registry.release_options(env)
+
+    for invalid <- [
+          %{"EVENT_HUB_LIVE_SCOPES" => "follow,follow"},
+          %{"EVENT_HUB_LIVE_SCOPES" => "post_subscriptions"},
+          %{
+            "EVENT_HUB_LIVE_SCOPES" => "post_subscriptions,direct_mentions",
+            "EVENT_HUB_LIVE_TOPICS" => "true"
+          },
+          %{"EVENT_HUB_LIVE_SCOPES" => "unknown"},
+          %{"EVENT_HUB_LIVE_TOPICS" => "true"},
+          %{"EVENT_HUB_LIVE_TOPICS" => "1"},
+          %{"EVENT_HUB_POST_RECOVERY_SECONDS" => "20s"}
+        ] do
+      assert_raise ArgumentError, fn -> Registry.release_options(invalid) end
+    end
+  end
+
   test "启动和按事件读取仅访问静态装配，独立检查核对实际应用" do
     assert {:ok, :checked} = Registry.check_declarations!()
     registry = Registry.current!()

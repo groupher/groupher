@@ -17,6 +17,7 @@ defmodule GroupherServer.CMS.Model.BindingInstance do
     field(:community_id, :integer)
     field(:community_ref, :string)
     field(:physical_binding_id, :integer)
+    field(:tag_revision, :integer)
     field(:opened_at, :utc_datetime)
     field(:open_operation_ref, Ecto.UUID)
     field(:closed_at, :utc_datetime)

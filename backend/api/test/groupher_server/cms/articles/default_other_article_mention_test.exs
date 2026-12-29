@@ -8,6 +8,46 @@ defmodule GroupherServer.Test.CMS.Articles.DefaultOtherArticleMentionTest do
   alias CMS.Model.Mentions.Receipt
   alias CMS.Outbox.Event
 
+  test "受控发布只登记正式监听，重复交接不重复投递" do
+    key = :event_hub_live_scopes
+    previous = Application.fetch_env!(:groupher_server, key)
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, key, previous)
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, key, [:direct_mentions])
+    registry = EventHub.install_registry!()
+    {community, _, attrs, actor} = mock_article(:blog)
+    recipient = recipient!()
+    attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body(recipient))
+    command = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Articles.create_and_publish_article(community, :blog, attrs, actor,
+               command_id: command
+             )
+
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+
+    origin =
+      Repo.get_by!(EventHub.Model.Event,
+        operation_ref: operation,
+        type: "article_publication_mention_recorded"
+      )
+
+    refute Repo.get_by(Event, operation_ref: operation, event: "article.inbox_delivery")
+    assert {:ok, evidence} = EventHub.handoff(registry, origin.id, %{})
+    assert {:ok, ^evidence} = EventHub.handoff(registry, origin.id, %{})
+
+    assert {:ok, [%{status: :completed}]} =
+             EventHub.consume(registry, :article_edit_mention, 0, 1)
+
+    assert {:ok, []} = EventHub.consume(registry, :article_edit_mention, 0, 1)
+    assert {:ok, %{entries: [_]}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+  end
+
   for thread <- [:blog, :changelog] do
     test "默认 #{thread} 首次发布产生独立 publication 原证" do
       thread = unquote(thread)

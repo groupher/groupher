@@ -1,11 +1,11 @@
 defmodule GroupherServer.CMS.Articles.FirstMention do
   @moduledoc """
-  默认 Post 首次公开冻结 P1 和直接提及的原偏好。
+  Post 首次公开冻结 P1 和直接提及的原偏好。
 
-      首次公开 -> P1 与提及回执 -> 原 Outbox -> 本人站内列表
+      首次公开 -> P1 与提及回执 -> 当前唯一交付方 -> 本人站内列表
   """
 
-  use GroupherServer.EventHub
+  use GroupherServer.EventHub, key: :article_first_mention
   import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Messaging, Repo}
   alias CMS.Articles.{MentionOutbox, MutationLock, PostInboxAccess, PostPublications}
@@ -13,14 +13,6 @@ defmodule GroupherServer.CMS.Articles.FirstMention do
   alias EventHub.Meta
 
   @identity [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
-
-  event(:post_first_visible,
-    required: @identity,
-    identity: [:occurrence_ref],
-    compare: @identity -- [:occurrence_ref],
-    validator: :valid_origin?,
-    require_suboperation: true
-  )
 
   event(:article_first_mention_delivery,
     required: [:origin_ref, :recipient_id, :change_ref],
@@ -38,13 +30,15 @@ defmodule GroupherServer.CMS.Articles.FirstMention do
     require_suboperation: true
   )
 
+  listen([:article_first_mention_delivery])
+
+  @doc false
+  def source_contract, do: %{__event_hub__() | listener: nil}
+
   @doc false
   def valid_suspension?(%{origin_ref: ref, recipient_id: id}) do
     Ecto.UUID.cast(ref) == {:ok, ref} and is_integer(id) and id > 0
   end
-
-  @doc false
-  def valid_origin?(payload), do: CMS.Articles.PostPublicationEvents.valid?(payload)
 
   @doc false
   def valid_recipient?(%{origin_ref: ref, recipient_id: id, change_ref: change}) do
@@ -183,16 +177,33 @@ defmodule GroupherServer.CMS.Articles.FirstMention do
       occurred_at: origin.meta.occurred_at
     }
 
-    with {:ok, event} <-
-           persist(
-             :article_first_mention_delivery,
-             %{origin_ref: origin.id, recipient_id: recipient, change_ref: operation},
-             meta
-           ),
-         {:ok, _} <- MentionOutbox.enqueue(event, :article_first_mention_delivery) do
-      {:ok, event}
+    data = %{origin_ref: origin.id, recipient_id: recipient, change_ref: operation}
+
+    case EventHub.live_registry(:direct_mentions) do
+      {:ok, registry} ->
+        EventHub.persist(registry, :article_first_mention_delivery, 1, data, meta)
+
+      {:error, :event_hub_disabled} ->
+        with {:ok, event} <- persist(:article_first_mention_delivery, data, meta),
+             {:ok, _} <- MentionOutbox.enqueue(event, :article_first_mention_delivery) do
+          {:ok, event}
+        end
+
+      {:error, _} = error ->
+        error
     end
   end
+
+  @impl true
+  def handle(event, %{item_key: "main"}) do
+    case deliver(event) do
+      {:ok, _} -> {:ok, :completed}
+      {:error, :invalid_first_mention_source} -> {:error, {:failed, :invalid_source}}
+      {:error, _} -> {:error, {:retry, :temporarily_hidden}}
+    end
+  end
+
+  def handle(_, _), do: {:error, {:failed, :invalid_source}}
 
   defp persist(type, data, meta) do
     registry = EventHub.comment_outbox!()
@@ -211,8 +222,9 @@ defmodule GroupherServer.CMS.Articles.FirstMention do
     with true <-
            delivery_meta.causation_id == id and
              delivery_meta.suboperation_ref == Integer.to_string(recipient),
-         {:ok, origin} <-
-           EventHub.source_event(EventHub.comment_outbox!(), id, :post_first_visible, 1),
+         %EventHub.Model.Event{type: "post_first_visible"} = stored <-
+           Repo.get(EventHub.Model.Event, id),
+         {:ok, origin} <- EventHub.verify_source(EventHub.comment_outbox!(), stored),
          true <- delivery_meta.operation_ref == operation,
          %PostPublication{} = fact <- Repo.get(PostPublication, origin.payload.occurrence_ref),
          true <- origin.payload == Map.take(fact, @identity) and origin.meta == meta(fact),

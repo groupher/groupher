@@ -12,8 +12,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   alias GroupherServer.{CMS, Subs}
   alias CMS.Model.Community
 
-  @test_build Application.compile_env(:groupher_server, :env) == :test
-
   @doc "Fetches a community by slug for the optional viewer, honoring the requested view-count flag."
   def community(_root, %{slug: slug, inc_views: inc_views}, %{context: %{cur_user: user}}) do
     CMS.fetch_community(slug, user, inc_views: inc_views)
@@ -231,6 +229,32 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
     end
   end
 
+  @doc "仅由社区所有者按原成员实例和授权边界变更。"
+  def update_private_membership(_, args, %{context: %{cur_user: actor}}) do
+    with true <- Subs.publication_live?(),
+         {user_id, ""} when user_id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.user_id),
+         {member_id, ""} when member_id in 0..9_223_372_036_854_775_807 <-
+           Integer.parse(args.member_id),
+         params = %{
+           user_id: user_id,
+           member_id: member_id,
+           action: args.action,
+           boundary: args.boundary
+         },
+         {:ok, result} <-
+           CMS.update_private_membership(args.community, actor, args.command_id, params) do
+      {:ok,
+       %{
+         member_id: result.receipt["member_id"],
+         boundary: result.receipt["boundary"],
+         current_boundary: result.boundary
+       }}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_private_membership}
+    end
+  end
+
   @doc "仅返回本人当前社区选择，缺少有效规则域时不提供入口。"
   def community_subscription_choice(_root, %{community: community}, %{context: %{cur_user: actor}}) do
     case Subs.community_choice(community, actor) do
@@ -247,24 +271,78 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   end
 
   @doc "请求只接受动作、原关系及修订。重放保留回执并重新核验当前选择。"
-  if @test_build do
-    def update_community_subscription(_root, args, %{context: %{cur_user: actor}}) do
-      with {id, ""} when id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.subscription_id),
-           request = %{action: args.action, subscription_id: id, revision: args.revision},
-           {:ok, result} <- Subs.update_community(args.community, actor, args.command_id, request) do
-        receipt = %{
-          subscription_id: result.receipt["subscription_id"],
-          revision: result.receipt["revision"]
-        }
+  def update_community_subscription(_root, args, %{context: %{cur_user: actor}}) do
+    with {id, ""} when id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.subscription_id),
+         request = %{action: args.action, subscription_id: id, revision: args.revision},
+         {:ok, result} <- Subs.update_community(args.community, actor, args.command_id, request) do
+      receipt = %{
+        subscription_id: result.receipt["subscription_id"],
+        revision: result.receipt["revision"]
+      }
 
-        {:ok, %{receipt: receipt, current: present_choice(result.current)}}
-      else
-        {:error, _} = error -> error
-        _ -> {:error, :invalid_subscription_request}
-      end
+      {:ok, %{receipt: receipt, current: present_choice(result.current)}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_subscription_request}
     end
-  else
-    def update_community_subscription(_, _, _), do: {:error, :subs_disabled}
+  end
+
+  @doc "按本人可读的已发布用户 Ticket 路径读取进展订阅。"
+  def ticket_subscription_choice(root, args, info) do
+    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user),
+         {:ok, choice} <- post_subscription_choice(root, params, info) do
+      {:ok, choice}
+    else
+      {:error, reason} -> CMS.ticket_subscription_error(reason)
+    end
+  end
+
+  @doc "按原绑定更新本人 Ticket 进展订阅。"
+  def update_ticket_subscription(root, args, info) do
+    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user),
+         {:ok, updated} <- update_post_subscription(root, params, info) do
+      {:ok, updated}
+    else
+      {:error, reason} -> CMS.ticket_subscription_error(reason)
+    end
+  end
+
+  defp ticket_subscription_params(%{community: site, inner_id: inner_id} = args, actor) do
+    case CMS.ticket_subscription_article(site, inner_id, actor) do
+      {:ok, article} ->
+        {:ok, Map.merge(args, %{article: article, option: :ticket_activity})}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  @doc "从当前文章路径读取本人选项和原绑定。"
+  def post_subscription_choice(_, args, %{context: %{cur_user: actor}}) do
+    case Subs.post_choice(args.article, actor, args.option) do
+      {:ok, %{current: current} = choice} -> {:ok, %{choice | current: present_choice(current)}}
+      result -> result
+    end
+  end
+
+  @doc "校验客户端回传的绑定与路径一致后提交本人命令。"
+  def update_post_subscription(_, args, %{context: %{cur_user: actor}}) do
+    with {id, ""} when id in 0..9_223_372_036_854_775_807 <- Integer.parse(args.subscription_id),
+         {scope, ""} when scope in 1..9_223_372_036_854_775_807 <- Integer.parse(args.scope_ref),
+         {:ok, %{scope_ref: ^scope}} <- Subs.post_choice(args.article, actor, args.option),
+         request = Map.take(args, [:action, :revision, :option]),
+         request = Map.merge(request, %{scope_ref: scope, subscription_id: id}),
+         {:ok, result} <- Subs.update_post(args.article, actor, args.command_id, request) do
+      receipt = %{
+        subscription_id: result.receipt["subscription_id"],
+        revision: result.receipt["revision"]
+      }
+
+      {:ok, %{receipt: receipt, current: present_choice(result.current)}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_subscription_request}
+    end
   end
 
   defp present_choice(nil), do: nil
@@ -273,6 +351,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
     %{
       subscription_id: current.subscription_id,
       revision: current.revision,
+      email_enabled: current.email_enabled,
       paused: is_nil(current.condition_start)
     }
   end

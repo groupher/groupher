@@ -147,6 +147,7 @@ defmodule GroupherServer.Search.SwitchProofTest do
     unrelated_documents = documents(unrelated_ids)
     assert map_size(incremental) == 7
     assert incremental == authority_documents(fixtures)
+    assert_topic_version(post, incremental)
     assert map_size(unrelated_documents) == 1
     assert unrelated_documents == authority_documents([unrelated])
 
@@ -347,6 +348,15 @@ defmodule GroupherServer.Search.SwitchProofTest do
          registry
        ) do
     public = Repo.get!(ArticlePublic, article.id)
+
+    original =
+      Repo.get_by!(Document,
+        type: :article,
+        thread: :post,
+        resource_ref: article.id,
+        community_ref: site.ref
+      )
+
     copy = Repo.get_by!(ArticleWorkingCopy, article_id: article.id, scope_type: :default)
     replacement = mock_body_bag(mock_rich_text("handoffneedle 当前公开正文"))
 
@@ -386,6 +396,21 @@ defmodule GroupherServer.Search.SwitchProofTest do
     assert {:ok, %{data: %{"searchOwnedArticles" => %{"entries" => [%{"digest" => digest}]}}}} =
              graphql_search(site)
 
+    ctx = %Search.Ctx{
+      registry: %{},
+      entry: :match,
+      purpose: :subscription_match,
+      actor: actor.id,
+      communities: [site.ref],
+      anchor: DateTime.utc_now()
+    }
+
+    rule = Map.put(query(:post), "text", "alert(1)")
+    assert {:ok, {:matched, proof}} = Search.match(original, rule, ctx)
+    assert proof.snapshot_id == original.snapshot_id
+    assert proof.current_snapshot_id != original.snapshot_id
+    assert proof.index_watermark > original.article_revision
+    assert {:ok, {:not_matched, _}} = Search.match(original, Map.put(rule, "text", "当前公开正文"), ctx)
     assert digest =~ "当前公开正文"
     refute digest =~ "<script>"
   end
@@ -737,6 +762,38 @@ defmodule GroupherServer.Search.SwitchProofTest do
       key = {row.type, row.thread, row.resource_ref, row.scope_ref}
       {key, Map.take(row, @fields)}
     end)
+  end
+
+  defp assert_topic_version(post, documents) do
+    resource = Map.fetch!(documents, {:article, :post, post.article.id, post.binding.id})
+
+    ctx = %Search.Ctx{
+      registry: %{},
+      purpose: :subscription_match,
+      entry: :match,
+      actor: post.actor.id,
+      communities: [post.site.ref],
+      anchor: DateTime.utc_now()
+    }
+
+    input = Map.put(query(:post), "communities", [post.site.ref])
+    assert {:ok, rule} = Search.validate_topic(input, post.site.ref, post.actor.id)
+    assert {:ok, {:matched, proof}} = Search.match(resource, rule, ctx)
+    assert byte_size(proof.body_hash) == 64
+    assert proof.index_version == Search.OwnedArtiments.version()
+
+    assert {:ok, {:not_matched, _}} =
+             Search.match(resource, Map.put(input, "text", "absentword"), ctx)
+
+    assert {:ok, {:not_ready, _}} =
+             Search.match(
+               %{resource | article_revision: resource.article_revision + 1},
+               rule,
+               ctx
+             )
+
+    assert {:ok, {:not_ready, _}} =
+             Search.match(%{resource | snapshot_id: operation()}, rule, ctx)
   end
 
   defp assert_live_result(input, ctx, id, votes, comments) do

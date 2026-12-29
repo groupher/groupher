@@ -31,7 +31,10 @@ export default class ScenarioReporter implements Reporter {
       result.attachments
         .filter(
           ({ name, body }) =>
-            body && /^(post\.(upvote|undo-upvote)|ssr\.post\.detail|comment\.page)$/.test(name),
+            body &&
+            /^(post\.(upvote|undo-upvote)|ssr\.post\.detail|comment\.page|inbox\.delivery|inbox\.private-arrival|inbox\.private-merge)$/.test(
+              name,
+            ),
         )
         .map(({ name, body }) => [name, JSON.parse(body!.toString())]),
     )

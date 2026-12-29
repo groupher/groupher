@@ -23,7 +23,7 @@ defmodule GroupherServer.CMS.Tickets.Publication do
 
   @doc "Builds preview anchors for a page using its existing Community and set-based reads."
   def preview_anchors(%Community{} = community, ticket_ids) do
-    visible = CMS.Tickets.VisibleSources.links(community)
+    visible = CMS.Tickets.VisibleSources.publication_links(community)
 
     sources =
       Repo.all(

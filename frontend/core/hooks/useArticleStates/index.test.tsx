@@ -1,13 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { dehydrate, hydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 import { THREAD } from '~/const/thread'
-import { articleQueryKeys, viewerQueryKeys } from '~/query'
+import { articleQueryKeys, createQueryClient, viewerQueryKeys } from '~/query'
 import {
   readArticleUpvoteReceipt,
   writeArticleUpvoteReceipt,
 } from '~/query/mutation/articleReceipt'
+import { displayArticleUpvotes } from '~/query/mutation/upvoteDisplay'
 import { readArticleViewAck, writeArticleViewAck } from '~/query/viewAck'
 import type { TArticle, TArticleStats, TUser } from '~/spec'
 import AccountStoreProvider from '~/stores/account/provider'
@@ -216,4 +217,21 @@ describe('useArticleStates', () => {
       expect(readArticleUpvoteReceipt(accountScope, key)).toBeNull()
     })
   })
+})
+
+it('访客刷新从匿名列表 hydration 读取真实点赞数', async () => {
+  const server = createQueryClient()
+  const key = articleQueryKeys.statsBatch('home', THREAD.POST, ['42'])
+  await server.fetchQuery({
+    queryKey: key,
+    queryFn: () => [stats(3, { upvotesCount: 1, interactionRevision: 1 })],
+    meta: { hydration: 'public' },
+  })
+  const client = createQueryClient()
+  hydrate(client, dehydrate(server))
+  const { result } = renderHook(() => useArticleStates([article]), { wrapper: wrapperFor(client) })
+  const { stats: value, viewerState } = result.current[0]
+  expect(displayArticleUpvotes(value, viewerState, false)).toBe(1)
+  server.clear()
+  client.clear()
 })

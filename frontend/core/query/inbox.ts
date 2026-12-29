@@ -91,6 +91,62 @@ const markReadAll = graphql(`
   }
 `)
 
+const directPreferences = graphql(`
+  query DirectPreferences {
+    directPreferences {
+      enabled
+      generation
+    }
+  }
+`)
+
+const updateDirectPreferences = graphql(`
+  mutation UpdateDirectPreferences($enabled: Boolean!, $generation: Int!, $commandId: ID!) {
+    updateDirectPreferences(enabled: $enabled, generation: $generation, commandId: $commandId) {
+      enabled
+      generation
+    }
+  }
+`)
+
+const emailPreferences = graphql(`
+  query EmailPreferences {
+    emailPreferences {
+      verified
+      enabled
+      revision
+    }
+  }
+`)
+
+const requestEmailVerification = graphql(`
+  mutation RequestEmailVerification {
+    requestEmailVerification {
+      requested
+    }
+  }
+`)
+
+const confirmEmailVerification = graphql(`
+  mutation ConfirmEmailVerification($token: String!) {
+    confirmEmailVerification(token: $token) {
+      verified
+      enabled
+      revision
+    }
+  }
+`)
+
+const updateEmailPreferences = graphql(`
+  mutation UpdateEmailPreferences($enabled: Boolean!, $revision: Int!) {
+    updateEmailPreferences(enabled: $enabled, revision: $revision) {
+      verified
+      enabled
+      revision
+    }
+  }
+`)
+
 type Stream = 'MENTION' | 'NOTIFICATION'
 
 /** 构建当前登录会话的收件箱缓存前缀。 */
@@ -203,4 +259,66 @@ export const confirmInboxStream = async (
   }
 
   return result.markReadAll
+}
+
+/** 本人站内偏好与收件箱一同失效，重新打开时读取当前代次。 */
+export const directSettings = (accountScope: string) =>
+  queryOptions({
+    queryKey: [...inboxKey(accountScope), 'direct'],
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      const result = await browserGraphQLRequest(directPreferences, {}, { signal, accountScope })
+      if (!result.directPreferences) throw new Error('Preferences unavailable')
+      return result.directPreferences
+    },
+  })
+
+/** 重试保留原命令参数，回执仅确认写入，当前状态由重新读取决定。 */
+export const saveDirectSettings = async (
+  account: AccountRequest,
+  input: { enabled: boolean; generation: number; commandId: string },
+) => {
+  const result = await browserGraphQLRequest(updateDirectPreferences, input, account)
+  if (!result.updateDirectPreferences) throw new Error('Preferences unavailable')
+}
+
+/** 邮件验证与授权独立于站内偏好。 */
+export const emailSettings = (accountScope: string) =>
+  queryOptions({
+    queryKey: [...inboxKey(accountScope), 'email'],
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      const result = await browserGraphQLRequest(emailPreferences, {}, { signal, accountScope })
+      if (!result.emailPreferences) throw new Error('Email preferences unavailable')
+      return result.emailPreferences
+    },
+  })
+
+type AccountRequest = { accountScope: string; signal: AbortSignal }
+
+/** 仅在本人主动请求时发起验证。 */
+export const requestVerification = async (account: AccountRequest) => {
+  const result = await browserGraphQLRequest(requestEmailVerification, {}, account)
+  if (!result.requestEmailVerification?.requested) throw new Error('Verification unavailable')
+}
+
+/** 验证成功后仍需本人另行启用邮件通知。 */
+export const confirmVerification = async (account: AccountRequest, token: string) => {
+  const result = await browserGraphQLRequest(confirmEmailVerification, { token }, account)
+  if (!result.confirmEmailVerification?.verified) throw new Error('Verification unavailable')
+}
+
+/** 只提交已读取的邮件偏好版本。 */
+export const saveEmailSettings = async (
+  account: AccountRequest,
+  input: { enabled: boolean; revision: number },
+) => {
+  const result = await browserGraphQLRequest(updateEmailPreferences, input, account)
+  if (!result.updateEmailPreferences) throw new Error('Email preferences unavailable')
 }

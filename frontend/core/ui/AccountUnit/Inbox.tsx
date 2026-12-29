@@ -14,6 +14,8 @@ import type { TTransKey } from '~/spec'
 import useAccountRequest from '~/stores/account/useAccountRequest'
 import Modal from '~/ui/Modal'
 
+import DirectSettings from './DirectSettings'
+import EmailSettings from './EmailSettings'
 import InboxDetail from './InboxDetail'
 import useSalon from './salon/inbox'
 
@@ -32,6 +34,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   const accountRequest = useAccountRequest()
   const client = useQueryClient()
   const [stream, setStream] = useState<'MENTION' | 'NOTIFICATION'>('NOTIFICATION')
+  const [settings, setSettings] = useState(false)
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -39,7 +42,7 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
   const [partial, setPartial] = useState<number | null>(null)
   const summary = useQuery({ ...inboxSummary(scope), enabled: !!scope })
   const list = useInfiniteQuery(inboxPage(scope, stream, 20))
-  const visible = list.isSuccess && (!list.isFetching || list.isFetchingNextPage)
+  const visible = list.isSuccess && !list.isPaused && (!list.isFetching || list.isFetchingNextPage)
   const entries = new Map(
     (visible ? list.data.pages : []).flatMap((page) =>
       page.entries.map((entry) => [entry.id, entry] as const),
@@ -95,11 +98,26 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
         <h2 id={title} className={s.title}>
           {t('inbox.title')}
         </h2>
+        <button
+          type='button'
+          className={s.button}
+          disabled={busy}
+          aria-expanded={settings}
+          onClick={() => setSettings(!settings)}
+        >
+          {t('inbox.settings')}
+        </button>
+        {settings && (
+          <>
+            <DirectSettings scope={scope} />
+            <EmailSettings scope={scope} />
+          </>
+        )}
         <div className={s.actions}>
           {(['NOTIFICATION', 'MENTION'] as const).map((type) => {
             const notification = type === 'NOTIFICATION'
             const count =
-              summary.isSuccess && !summary.isFetching
+              summary.isSuccess && !summary.isPaused && !summary.isFetching
                 ? notification
                   ? summary.data.unreadNotificationsCount
                   : summary.data.unreadMentionsCount
@@ -121,12 +139,12 @@ export default function Inbox({ scope, onClose }: { scope: string; onClose: () =
         <button
           type='button'
           className={s.button}
-          disabled={busy || (!pending && (list.isError || list.isFetching))}
+          disabled={busy || list.isPaused || (!pending && (list.isError || list.isFetching))}
           onClick={() => read()}
         >
           {t(pending ? 'inbox.resume' : 'inbox.all')}
         </button>
-        {(failed || list.isError || summary.isError) && (
+        {(failed || list.isError || list.isPaused || summary.isError || summary.isPaused) && (
           <div role='alert' className={s.error}>
             {t('inbox.error')}
             <button type='button' className={s.button} onClick={retry}>

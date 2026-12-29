@@ -124,6 +124,8 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Fans.MailboxAccess,
     as: :visible
 
+  defdelegate direct_preferences(viewer), to: __MODULE__.Inbox
+  defdelegate update_direct_preferences(viewer, command_id, params), to: __MODULE__.Inbox
   defdelegate inbox_summary(viewer), to: __MODULE__.Inbox, as: :summary
   defdelegate inbox_detail(viewer, id), to: __MODULE__.Inbox, as: :detail
   defdelegate inbox_page(viewer, stream, position), to: __MODULE__.Inbox, as: :page

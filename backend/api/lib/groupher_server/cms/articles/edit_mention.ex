@@ -10,6 +10,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo}
   alias Accounts.Model.User
+  alias CMS.Articles.MentionAudience
   alias CMS.Model.{Article, BindingInstance}
   alias CMS.Model.Mentions.{Receipt, Relation}
 
@@ -18,6 +19,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   @identity [:instance_ref, :scope_ref]
   @original [:article_ref, :thread, :selection_ref, :recipient_id, :actor_id, :occurrence_ref]
   @channel [:generation, :enabled, :preference_ref]
+  @audience [:private_boundary, :private_member_id]
 
   event(:article_edit_mention_waiting,
     required: @identity ++ @original,
@@ -31,8 +33,8 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   event(:article_edit_mention_recorded,
     required: @identity ++ @original,
     identity: @identity,
-    optional: @channel,
-    compare: @original ++ @channel,
+    optional: @channel ++ @audience,
+    compare: @original ++ @channel ++ @audience,
     validator: :valid?,
     require_suboperation: true,
     retention: :retain
@@ -47,12 +49,17 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     retention: :retain
   )
 
-  listen([:article_edit_mention_recorded, :article_edit_mention_retracted])
+  listen([
+    :article_edit_mention_recorded,
+    :article_edit_mention_retracted,
+    :article_publication_mention_recorded,
+    :article_publication_mention_retracted
+  ])
 
   @doc "复用同一事件合同，仅由默认 Outbox 持有执行权。"
   def source_contract, do: %{__event_hub__() | listener: nil}
 
-  @doc "留在隔离装配，默认发布仍由现役入口持有。"
+  @doc "发布和编辑共用同一发生及原渠道校验。"
   def enabled?, do: EventHub.comment_outbox_ready?() or controlled?()
 
   defp controlled? do
@@ -70,9 +77,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   if @test_build do
     defp fixture_registry! do
       EventHub.assemble_fixture!(
-        [__MODULE__],
+        [__MODULE__, CMS.Articles.PublicationMentionSource],
         [article_edit_mention: :runner],
-        [article_edit_mention_waiting: "等待原编辑范围首次合法公开"],
+        [
+          article_edit_mention_waiting: "等待原编辑范围首次合法公开",
+          article_publication_mention_waiting: "等待原发布范围首次合法公开"
+        ],
         [],
         %{instance: "meh-05", build: "article-edit-v1"}
       )
@@ -81,10 +91,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     defp fixture_registry!, do: raise(ArgumentError, "direct mention registry is disabled")
   end
 
-  defp write_registry!(%{occurrence_type: :publication}), do: EventHub.comment_outbox!()
-  defp write_registry!(%{target_type: :doc}), do: EventHub.comment_outbox!()
-
-  defp write_registry!(_) do
+  defp write_registry! do
     if controlled?(), do: registry!(), else: EventHub.comment_outbox!()
   end
 
@@ -113,7 +120,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
         &uuid?/1
       ) and
       Enum.all?([data.scope_ref, data.recipient_id, data.actor_id], &positive?/1) and
-      data.actor_id != data.recipient_id and channel_valid?(data)
+      data.actor_id != data.recipient_id and channel_valid?(data) and audience_valid?(data)
   end
 
   def valid_retraction?(data) do
@@ -125,6 +132,13 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   end
 
   defp channel_valid?(data), do: Map.take(data, @channel) == %{}
+
+  defp audience_valid?(%{private_boundary: boundary, private_member_id: member}) do
+    positive?(boundary) and positive?(member)
+  end
+
+  defp audience_valid?(data), do: Map.take(data, @audience) == %{}
+
   defp positive?(id), do: is_integer(id) and id > 0
   defp uuid?(id), do: is_binary(id) and Ecto.UUID.cast(id) == {:ok, id}
 
@@ -156,12 +170,32 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     }
 
     with {:ok, _} <- retract(result.removed, selection.operation_ref),
-         {:ok, targets} <- locations(thread, nil, [scope.instance_id]) do
-      if targets[scope.instance_id] do
-        record(new, fact, editor)
+         {:ok, audience} <- MentionAudience.capture(scope.community_id, new) do
+      capture_visible(audience, new, fact, editor)
+    end
+  end
+
+  defp capture_visible(:public, rows, fact, editor) do
+    with {:ok, targets} <- locations(fact.target_type, nil, [fact.scope_ref]) do
+      if targets[fact.scope_ref] do
+        record(rows, fact, editor)
       else
-        wait_for_public(new, fact, editor)
+        wait_for_public(rows, fact, editor)
       end
+    end
+  end
+
+  defp capture_visible({rows, proofs}, _, fact, editor) do
+    with %User{} = actor <- Repo.get(User, editor),
+         {:ok, targets} <- locations(fact.target_type, actor, [fact.scope_ref]) do
+      if targets[fact.scope_ref] do
+        record(rows, Map.put(fact, :audience, proofs), editor)
+      else
+        {:ok, :unavailable}
+      end
+    else
+      nil -> {:error, :invalid_source}
+      {:error, _} = error -> error
     end
   end
 
@@ -184,7 +218,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   defp wait_for_public([], _, _), do: {:ok, :unchanged}
 
   defp wait_for_public(rows, fact, editor) do
-    registry = write_registry!(fact)
+    registry = write_registry!()
 
     each(rows, fn row ->
       write(
@@ -305,7 +339,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
     with {:ok, receipts} <- Persist.attach(rows, [], fact),
          {:ok, channels} <-
            Messaging.comment_channels_in_transaction(Enum.map(receipts, & &1.recipient_id)) do
-      registry = write_registry!(fact)
+      registry = write_registry!()
 
       each(receipts, fn receipt ->
         write(
@@ -339,7 +373,12 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       suboperation_ref: instance
     }
 
-    persist_notice(registry, type, Map.merge(data, channel), meta)
+    data = Map.merge(data, get_in(fact, [:audience, recipient]) || %{})
+    key = {:mention, instance, fact.scope_ref}
+
+    with {:ok, _} <- Messaging.freeze_email_source_in_transaction(recipient, key) do
+      persist_notice(registry, type, Map.merge(data, channel), meta)
+    end
   end
 
   defp persist_notice(registry, type, data, meta) do
@@ -402,7 +441,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
     each(origins, fn origin ->
       persist_notice(
-        event_registry!(origin),
+        write_registry!(),
         if(origin.type == "article_publication_mention_recorded",
           do: :article_publication_mention_retracted,
           else: :article_edit_mention_retracted
@@ -460,7 +499,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
            true <-
              event.payload.recipient_id == recipient and
                event.payload.occurrence_ref == occurrence,
-           true <- event.payload.actor_id == row.actor_id,
+           true <- actor_matches?(row, event.payload),
            true <- DateTime.compare(event.meta.occurred_at, row.occurred_at) == :eq,
            false <-
              MapSet.member?(
@@ -533,7 +572,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       } = row,
       {:ok, inputs}
       when type in ["edit", "publication"] and is_integer(scope) and scope > 0 and
-             is_integer(generation) and generation > 0 ->
+             (generation == :email or (is_integer(generation) and generation > 0)) ->
         if uuid?(id) and uuid?(occurrence) do
           {:cont, {:ok, [{row, Jason.encode!([id, scope]), generation} | inputs]}}
         else
@@ -565,18 +604,29 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       with %EventHub.Model.Event{} = record <- stored[key],
            {:ok, origin} <- verify_read_source(record, registry),
            true <- valid_origin?(origin),
-           %{recipient_id: ^recipient, generation: ^generation, enabled: true} = data <-
-             origin.payload,
+           %{recipient_id: ^recipient} = data <- origin.payload,
+           true <- channel_matches?(data, generation),
            true <- data.occurrence_ref == elem(row.occurrence, 1),
            true <- elem(row.occurrence, 0) == Atom.to_string(occurrence_type(origin.type)),
            true <-
-             data.actor_id == row.actor_id and
+             actor_matches?(row, data) and
                DateTime.compare(origin.meta.occurred_at, row.occurred_at) == :eq do
         {:cont, {:ok, [{row, origin} | origins]}}
       else
         _ -> {:halt, {:error, :unavailable}}
       end
     end)
+  end
+
+  defp actor_matches?(%{reasons: [{"mention", _, :email}]}, _), do: true
+  defp actor_matches?(row, data), do: row.actor_id == data.actor_id
+
+  defp channel_matches?(%{generation: generation, enabled: enabled}, :email) do
+    is_integer(generation) and generation > 0 and is_boolean(enabled)
+  end
+
+  defp channel_matches?(data, generation) do
+    data[:generation] == generation and data[:enabled] == true
   end
 
   defp read_locations(origins, viewer) do
@@ -604,7 +654,8 @@ defmodule GroupherServer.CMS.Articles.EditMention do
         versions = Map.put(versions, row.notice_id, Map.fetch!(dependencies, data.scope_ref))
 
         cond do
-          receipt.revoked_at || receipt.withdrawn_at || is_nil(place) ->
+          receipt.revoked_at || receipt.withdrawn_at || is_nil(place) ||
+              not MentionAudience.current?(data) ->
             {:cont, {:ok, {versions, locations}}}
 
           place.article_id == data.article_ref and edge_valid?(edge, data, place.snapshot_id) ->
@@ -638,7 +689,13 @@ defmodule GroupherServer.CMS.Articles.EditMention do
          {:ok, _} <- deliver(origin) do
       {:ok, :completed}
     else
-      {:error, reason} when reason in [:temporarily_hidden, :unknown_channel] ->
+      {:error, reason}
+      when reason in [
+             :temporarily_hidden,
+             :unknown_channel,
+             :topic_source_unverified,
+             :direct_evidence_pending
+           ] ->
         {:error, {:retry, reason}}
 
       _ ->
@@ -694,23 +751,116 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       is_nil(event.meta.causation_id)
   end
 
+  @doc "同次编辑的完整提及集合须分别通过原事件、实例和当前权限校验。"
+  def topic_evidence(operation, scope, recipient) do
+    mention_evidence(:post, :edit, operation, scope, recipient)
+  end
+
+  @doc "按原 Doc 快照及选择类型核验全部直接提及。"
+  def doc_evidence(snapshot, scope, recipient, type) do
+    mention_evidence(:doc, type, snapshot, scope, recipient)
+  end
+
+  defp mention_evidence(thread, type, operation, scope, recipient) do
+    event_type = recorded_type(type)
+
+    rows =
+      Repo.all(
+        from(r in Receipt,
+          where: r.occurrence_type == ^type and r.source_type == ^thread,
+          where: r.occurrence_ref == ^operation and r.scope_ref == ^scope,
+          where: r.recipient_id == ^recipient
+        )
+      )
+
+    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
+      key = Jason.encode!([row.instance_id, scope])
+
+      with %EventHub.Model.Event{id: id} <-
+             Repo.get_by(EventHub.Model.Event,
+               type: Atom.to_string(event_type),
+               business_key: key
+             ),
+           {:ok, origin} <- source_event(id, event_type),
+           true <- valid_origin?(origin) and origin.payload.recipient_id == recipient,
+           {:ok, state} <- evidence(origin),
+           {:ok, proof} <- reason(state, origin.payload) do
+        {:cont, {:ok, Map.put(acc, {:mention, row.instance_id}, proof)}}
+      else
+        _ -> {:halt, {:error, :direct_evidence_pending}}
+      end
+    end)
+  end
+
+  defp subscription_evidence(%{
+         type: :article_edit_mention_recorded,
+         payload: %{thread: "post"} = data
+       }) do
+    GroupherServer.Subs.edit_subscription_evidence_in_transaction(
+      data.occurrence_ref,
+      data.scope_ref,
+      data.recipient_id
+    )
+  end
+
+  defp subscription_evidence(_), do: {:ok, %{}}
+
+  defp deliver(
+         %{type: :article_edit_mention_recorded, payload: %{thread: "post"} = data} = origin
+       ) do
+    with {:ok, mentions} <- topic_evidence(data.occurrence_ref, data.scope_ref, data.recipient_id),
+         true <- Map.has_key?(mentions, {:mention, data.instance_ref}),
+         {:ok, subscriptions} <- subscription_evidence(origin) do
+      project(origin, Map.merge(mentions, subscriptions))
+    else
+      false -> {:error, :direct_evidence_pending}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp deliver(%{payload: %{thread: "doc"} = data} = origin) do
+    with {:ok, mentions} <-
+           doc_evidence(
+             data.occurrence_ref,
+             data.scope_ref,
+             data.recipient_id,
+             occurrence_type(origin.type)
+           ),
+         true <- Map.has_key?(mentions, {:mention, data.instance_ref}),
+         {:ok, subscriptions} <-
+           GroupherServer.Subs.doc_subscription_evidence_in_transaction(
+             data.occurrence_ref,
+             data.scope_ref,
+             data.recipient_id
+           ) do
+      project(origin, Map.merge(mentions, subscriptions))
+    else
+      false -> {:error, :direct_evidence_pending}
+      {:error, _} = error -> error
+    end
+  end
+
   defp deliver(origin) do
     data = origin.payload
 
     with {:ok, state} <- evidence(origin),
          {:ok, reason} <- reason(state, data) do
-      Messaging.reconcile_article_edit_mention_in_transaction(%{
-        recipient_id: data.recipient_id,
-        actor_id: data.actor_id,
-        scope: {:binding, data.scope_ref},
-        target_ref: data.article_ref,
-        occurred_at: origin.meta.occurred_at,
-        source:
-          {occurrence_type(origin.type), data.occurrence_ref,
-           %{{:mention, data.instance_ref} => reason}},
-        proof: :confirmed
-      })
+      project(origin, %{{:mention, data.instance_ref} => reason})
     end
+  end
+
+  defp project(origin, evidence) do
+    data = origin.payload
+
+    Messaging.reconcile_article_edit_mention_in_transaction(%{
+      recipient_id: data.recipient_id,
+      actor_id: data.actor_id,
+      scope: {:binding, data.scope_ref},
+      target_ref: data.article_ref,
+      occurred_at: origin.meta.occurred_at,
+      source: {occurrence_type(origin.type), data.occurrence_ref, evidence},
+      proof: :confirmed
+    })
   end
 
   defp evidence(origin) do
@@ -727,6 +877,7 @@ defmodule GroupherServer.CMS.Articles.EditMention do
          true <- receipt_valid?(receipt, origin) do
       cond do
         receipt.revoked_at || receipt.withdrawn_at || scope.closed_at -> {:ok, :withdrawn}
+        not MentionAudience.current?(data) -> {:ok, :withdrawn}
         is_nil(edge) -> {:error, :invalid_source}
         true -> current_evidence(origin, edge)
       end
@@ -751,15 +902,20 @@ defmodule GroupherServer.CMS.Articles.EditMention do
   end
 
   defp reason(:visible, data) do
-    case Messaging.comment_channel_in_transaction(data) do
-      {:ok, :terminated} ->
-        {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: nil}}
+    key = {:mention, data.instance_ref, data.scope_ref}
 
-      {:ok, {:enabled, channel}} ->
-        {:ok, %{role: :proven, authorized: true, revoked: false, inbox: channel, email: nil}}
+    with {:ok, state} <- Messaging.comment_channel_in_transaction(data),
+         {:ok, email} <- Messaging.email_source_channel_in_transaction(data.recipient_id, key) do
+      case state do
+        :terminated ->
+          {:ok, %{role: :proven, authorized: true, revoked: false, inbox: nil, email: email}}
 
-      _ ->
-        {:error, :unknown_channel}
+        {:enabled, channel} ->
+          {:ok, %{role: :proven, authorized: true, revoked: false, inbox: channel, email: email}}
+
+        _ ->
+          {:error, :unknown_channel}
+      end
     end
   end
 
@@ -793,9 +949,10 @@ defmodule GroupherServer.CMS.Articles.EditMention do
 
   defp edge_valid?(_, _, _), do: false
 
-  defp locations(_, _, []), do: {:ok, %{}}
+  @doc "仅在原逻辑范围内返回当前授权位置，供编辑话题和直接提及共用。"
+  def locations(_, _, []), do: {:ok, %{}}
 
-  defp locations(thread, viewer, scopes) do
+  def locations(thread, viewer, scopes) do
     with %Ecto.Query{} = query <- CMS.Gate.scope(Article, viewer, :read, scope_context(thread)) do
       rows =
         Repo.all(

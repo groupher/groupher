@@ -1,6 +1,6 @@
 defmodule GroupherServer.Search.Match do
   @moduledoc """
-  有界的指定公开资源匹配。调用方提供可信收件人及触发时间，结果按候选键关联。
+  有界的指定资源匹配。调用方提供可信收件人及触发时间，结果按候选键关联。
 
       规则及可信收件人 -> 直接字段准入 -> CMS 同键确认 -> 结果与实际输入凭据
   """
@@ -37,14 +37,13 @@ defmodule GroupherServer.Search.Match do
     end
   end
 
-  @doc "验证单社区和单来源的话题条件，只接受直接匹配字段与 AND。"
+  @doc "验证单社区和单来源的话题条件，接受全文及直接匹配字段的 AND。"
   def validate_topic(input, community, recipient)
       when is_binary(community) and byte_size(community) > 0 and is_integer(recipient) and
              recipient > 0 do
     with {:ok, query} <- Query.decode(input),
          %Query{
            communities: [^community],
-           text: "",
            sort: [],
            sources: [%{"resource" => "artiment", "filter" => filter}]
          } <- query,
@@ -97,8 +96,15 @@ defmodule GroupherServer.Search.Match do
       {groups, errors} =
         Enum.reduce(entries, {%{}, %{}}, fn {key, entry}, {groups, errors} ->
           case prepare(entry, ctx, fields, community) do
-            {:ok, {actor, anchor, tree}} ->
-              {Map.update(groups, {actor, anchor}, [{key, tree}], &[{key, tree} | &1]), errors}
+            {:ok, {actor, anchor, {tree, text}}} ->
+              member = Map.get(entry, :member_id)
+
+              {Map.update(
+                 groups,
+                 {actor, anchor, member},
+                 [{key, {tree, text}}],
+                 &[{key, {tree, text}} | &1]
+               ), errors}
 
             error ->
               {groups, Map.put(errors, key, error)}
@@ -106,9 +112,13 @@ defmodule GroupherServer.Search.Match do
         end)
 
       {:ok,
-       Enum.reduce(groups, errors, fn {{actor, anchor}, conditions}, results ->
+       Enum.reduce(groups, errors, fn {{actor, anchor, member}, conditions}, results ->
          group_ctx = %{started | actor: actor, anchor: anchor}
-         Map.merge(results, evaluate(resource, conditions, group_ctx))
+
+         Map.merge(
+           results,
+           evaluate(Map.put(resource, :member_id, member), conditions, group_ctx)
+         )
        end)}
     else
       {:error, _} = error -> error
@@ -139,9 +149,9 @@ defmodule GroupherServer.Search.Match do
 
     with true <- is_integer(actor) and actor in 1..@max_id,
          %DateTime{utc_offset: 0, std_offset: 0} <- anchor,
-         {:ok, filter} <- direct_filter(entry.query, community),
+         {:ok, {filter, text}} <- direct_filter(entry.query, community),
          {:ok, tree} <- Filter.bind(filter, fields, actor) do
-      {:ok, {actor, anchor, tree}}
+      {:ok, {actor, anchor, {tree, text}}}
     else
       {:error, _} = error -> error
       _ -> {:error, :invalid_match_context}
@@ -152,13 +162,13 @@ defmodule GroupherServer.Search.Match do
     with {:ok, query} <- Query.decode(input) do
       case query do
         %Query{
-          text: "",
+          text: text,
           sort: [],
           sources: [%{"resource" => "artiment", "filter" => filter}],
           communities: scope
         }
         when not is_nil(filter) and scope in [nil, [community]] ->
-          {:ok, filter}
+          {:ok, {filter, text}}
 
         _ ->
           {:error, :unsupported_match_condition}
@@ -167,9 +177,11 @@ defmodule GroupherServer.Search.Match do
   end
 
   defp evaluate(resource, conditions, ctx) do
+    direct = Enum.map(conditions, fn {key, {tree, _}} -> {key, tree} end)
+
     result =
       with {:ok, _} <- within_deadline(ctx),
-           {:ok, facts} <- CMS.match_post_conditions(resource, conditions, ctx),
+           {:ok, facts} <- CMS.match_post_conditions(resource, direct, ctx),
            {:ok, _} <- within_deadline(ctx) do
         {:ok, facts}
       end
@@ -178,15 +190,104 @@ defmodule GroupherServer.Search.Match do
       {:ok, {facts, matches}} ->
         evidence = evidence(resource, facts, ctx)
 
-        Map.new(conditions, fn {key, tree} ->
-          proof = Map.merge(evidence, %{candidate_key: key, condition_digest: digest(tree)})
-          {key, {:ok, {outcome(resource, facts, matches[key]), proof}}}
-        end)
+        results =
+          Map.new(conditions, fn {key, {tree, text}} ->
+            proof = Map.merge(evidence, %{candidate_key: key, condition_digest: digest(tree)})
+            {key, evaluate_text(resource, facts, matches[key], {tree, text}, proof, ctx)}
+          end)
+
+        if authorized?(resource, ctx) do
+          results
+        else
+          Map.new(conditions, fn {key, _} -> {key, {:ok, :inaccessible}} end)
+        end
 
       other ->
         Map.new(conditions, fn {key, _} -> {key, other} end)
     end
   end
+
+  defp authorized?(%{private_boundary: boundary, community_id: id, member_id: member}, ctx)
+       when is_integer(boundary) and boundary > 0 and is_integer(id) and id > 0 and
+              is_integer(member) and member > 0 do
+    CMS.verify_private_membership(id, ctx.actor, boundary, member) == {:ok, :eligible}
+  end
+
+  defp authorized?(resource, _ctx) do
+    is_nil(Map.get(resource, :private_boundary)) and is_nil(resource.member_id)
+  end
+
+  defp evaluate_text(resource, %{private_snapshot: source}, matched, {_, ""}, proof, _ctx) do
+    proof = private_proof(proof, resource, source)
+    result = if matched == true, do: :matched, else: :not_matched
+    {:ok, {result, proof}}
+  end
+
+  defp evaluate_text(resource, facts, matched, {_, ""}, proof, _ctx) do
+    {:ok, {outcome(resource, facts, matched), proof}}
+  end
+
+  defp evaluate_text(resource, facts, matched, {tree, text}, proof, ctx) do
+    proof = %{
+      proof
+      | matching_semantics_version: "post-fulltext:1",
+        condition_digest: digest({tree, text})
+    }
+
+    with true <-
+           resource.snapshot_id == facts.snapshot_id or dimensions_only?(tree) or
+             Map.has_key?(facts, :private_snapshot),
+         {:ok, {hit, index}} <- match_text(resource, facts, text),
+         {:ok, _} <- within_deadline(ctx) do
+      proof = Map.merge(proof, index)
+
+      proof =
+        Map.merge(proof, %{
+          snapshot_id: resource.snapshot_id,
+          current_snapshot_id: facts.snapshot_id
+        })
+
+      result = if matched == true and hit, do: :matched, else: :not_matched
+      {:ok, {result, proof}}
+    else
+      {:error, _} = error -> error
+      _ -> {:ok, {:not_ready, proof}}
+    end
+  end
+
+  defp match_text(resource, %{private_snapshot: source}, text) do
+    with {:ok, hit} <- Search.TopicIndex.private_match(resource, source, text) do
+      {:ok, {hit, private_proof(%{}, resource, source)}}
+    end
+  end
+
+  defp match_text(resource, facts, text) do
+    Search.TopicIndex.match(resource, facts.snapshot_id, text)
+  end
+
+  defp private_proof(proof, resource, source) do
+    proof
+    |> Map.merge(
+      Map.take(resource, [
+        :snapshot_id,
+        :article_revision,
+        :binding_revision,
+        :resource_revision,
+        :private_boundary,
+        :member_id
+      ])
+    )
+    |> Map.merge(%{
+      source: :private_snapshot,
+      index_watermark: resource.article_revision,
+      body_hash: Search.TopicIndex.body_hash(source.title, source.body)
+    })
+  end
+
+  defp dimensions_only?({:and, children}), do: Enum.all?(children, &dimensions_only?/1)
+  defp dimensions_only?({:eq, :type, :article}), do: true
+  defp dimensions_only?({:eq, :thread, :post}), do: true
+  defp dimensions_only?(_), do: false
 
   defp within_deadline(ctx) do
     if System.monotonic_time(:millisecond) < ctx.deadline do

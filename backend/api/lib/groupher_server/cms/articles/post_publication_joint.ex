@@ -9,10 +9,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
 
   alias GroupherServer.{CMS, EventHub, Repo, Subs}
   alias CMS.Articles.{MutationLock, PostDirectEvents, PostPublications}
-  alias CMS.Model.Community
+  alias CMS.Model.{ArticleEvent, BindingInstance, Community, PostPublication}
+  alias CMS.SearchArtiments.RevisionHistory
   alias EventHub.Meta
-
-  @payload [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
 
   @doc "在 Gate 取得文章锁前冻结全部已知社区的规则边界。"
   def prepare(:post, article_ids, community_id) do
@@ -79,7 +78,12 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
   if Application.compile_env(:groupher_server, :env) == :test do
     defp closed_registry! do
       EventHub.assemble_fixture!(
-        [CMS.Articles.PostPublicationEvents, PostDirectEvents, Subs.MatchEvents, Subs.MatchRechecks],
+        [
+          CMS.Articles.PostPublicationEvents,
+          PostDirectEvents,
+          Subs.MatchEvents,
+          Subs.MatchRechecks
+        ],
         [
           subs_post_publication: :runner,
           isolated_post_direct: :runner,
@@ -111,7 +115,8 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
          %{occurrence_ref: ref} <- event.payload,
          {:ok, info} <- PostPublications.verify([ref]),
          %{^ref => %{status: :public, fact: fact}} <- info,
-         true <- Map.take(event.payload, @payload) == Map.take(fact, @payload),
+         true <-
+           Map.delete(event.payload, :recovery_deadline) == PostPublications.source_fields(fact),
          true <- event.meta == meta(fact) do
       {:ok, %{fact: fact, source_event_id: event.id}}
     else
@@ -141,6 +146,125 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
         fact -> attach_source(fact)
       end
     end
+  end
+
+  @doc "审核解除首次建立 P1 后，按原发布操作取回选版，使用审核后的搜索修订。"
+  def selection_after_review(
+        %{publication: %{plan: plan, domains: domains}},
+        %{fact: %PostPublication{post_generation: generation} = fact}
+      )
+      when is_integer(generation) do
+    with_topic_source(plan, fn ->
+      case Repo.get_by(ArticleEvent,
+             article_id: fact.target_ref,
+             type: :publish,
+             operation_ref: fact.selection_operation_ref,
+             after_snapshot_id: fact.selection_ref,
+             source_community_id: fact.community_id
+           ) do
+        %ArticleEvent{} = selection -> register_selections([fact], selection, domains)
+        nil -> {:error, :topic_source_unverified}
+      end
+    end)
+  end
+
+  def selection_after_review(_, _), do: {:ok, :unchanged}
+
+  @doc "选版及搜索修订提交前，为原 P1 的每个有效范围登记同一版话题来源。"
+  def selection_changed(:disabled, _), do: {:ok, :disabled}
+  def selection_changed(_, :unchanged), do: {:ok, :unchanged}
+
+  def selection_changed(
+        %{plan: plan, domains: domains},
+        %ArticleEvent{type: :publish} = selection
+      ) do
+    with_topic_source(plan, fn -> capture_selections(selection, domains) end)
+  end
+
+  defp with_topic_source(plan, register) do
+    case EventHub.live_registry(:post_subscriptions) do
+      {:ok, %{post_topics: true, scopes: scopes} = registry} ->
+        if :search in scopes do
+          with {:ok, :pass} <- MutationLock.verify_community_plan(plan),
+               %{version: 1, module: Subs.TopicEvents, listeners: [:controlled_topic_scan]} <-
+                 registry.events[:subs_post_topic_selection] do
+            register.()
+          else
+            {:error, _} = error -> error
+            _ -> {:error, :topic_source_unverified}
+          end
+        else
+          {:ok, :disabled}
+        end
+
+      {:ok, _} ->
+        {:ok, :disabled}
+
+      {:error, :event_hub_disabled} ->
+        {:ok, :disabled}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp capture_selections(selection, domains) do
+    facts =
+      Repo.all(
+        from(f in PostPublication,
+          join: i in BindingInstance,
+          on:
+            i.id == f.scope_ref and i.article_id == f.target_ref and
+              i.community_ref == f.community_ref and
+              i.physical_binding_id == f.physical_binding_id,
+          where:
+            f.target_ref == ^selection.article_id and is_nil(i.closed_at) and
+              not is_nil(f.post_generation),
+          order_by: f.scope_ref
+        )
+      )
+
+    register_selections(facts, selection, domains)
+  end
+
+  defp register_selections([], _, _), do: {:ok, :no_publication}
+
+  defp register_selections(facts, selection, domains) do
+    keys = Enum.map(facts, &{:article, :post, &1.target_ref, &1.scope_ref})
+
+    with true <- Enum.all?(facts, &Map.has_key?(domains, &1.community_ref)),
+         {:ok, revisions} <- RevisionHistory.current_in_transaction(keys) do
+      Enum.zip(facts, revisions)
+      |> Enum.reduce_while({:ok, :registered}, fn {fact, revision}, result ->
+        with {:ok, boundary} <- selection_boundary(fact, selection),
+             revision = Map.put(revision, :private_boundary, boundary),
+             {:ok, event} <-
+               Subs.topic_selection_changed_in_transaction(
+                 fact,
+                 selection,
+                 selection.operation_ref,
+                 revision
+               ),
+             {:ok, _} <- CMS.Articles.Tags.MatchFacts.selection(fact, selection, event) do
+          {:cont, result}
+        else
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    else
+      false -> {:error, :topic_source_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp selection_boundary(%{selection_operation_ref: operation} = fact, %{
+         operation_ref: operation
+       }) do
+    {:ok, fact.private_boundary}
+  end
+
+  defp selection_boundary(fact, _) do
+    CMS.Communities.PrivateMembers.boundary_in_transaction(fact.community_id)
   end
 
   defp attach_source(fact) do
@@ -181,12 +305,15 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     deadline = DateTime.to_unix(fact.occurred_at) + seconds
 
     case DateTime.from_unix(deadline) do
-      {:ok, _} -> {:ok, Map.put(Map.take(fact, @payload), :recovery_deadline, deadline)}
-      {:error, _} -> {:error, :invalid_post_recovery_deadline}
+      {:ok, _} ->
+        {:ok, Map.put(PostPublications.source_fields(fact), :recovery_deadline, deadline)}
+
+      {:error, _} ->
+        {:error, :invalid_post_recovery_deadline}
     end
   end
 
-  defp publication_payload(fact, _), do: {:ok, Map.take(fact, @payload)}
+  defp publication_payload(fact, _), do: {:ok, PostPublications.source_fields(fact)}
 
   defp meta(fact) do
     %Meta{

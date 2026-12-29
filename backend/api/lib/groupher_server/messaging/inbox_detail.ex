@@ -241,8 +241,15 @@ defmodule GroupherServer.Messaging.InboxDetail do
     end
   end
 
-  defp target(viewer, _, %{source: "edit", notice_id: id} = fact) do
-    case NotificationAccess.edit_location(viewer.id, id) do
+  defp target(viewer, _, %{source: source, notice_id: id} = fact)
+       when source in ["edit", "tag"] do
+    result =
+      case source do
+        "edit" -> NotificationAccess.edit_location(viewer.id, id)
+        "tag" -> NotificationAccess.tag_location(viewer.id, id)
+      end
+
+    case result do
       {:ok, :comment} ->
         CMS.inbox_target(viewer, fact)
 

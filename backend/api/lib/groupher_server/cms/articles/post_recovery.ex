@@ -29,7 +29,8 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
              business_key: Jason.encode!([fact.occurrence_ref])
            ),
          {:ok, root} <- CMS.Articles.PostPublicationJoint.verify_source(stored),
-         true <- lifecycle.state == :published and lifecycle.version > fact.article_lifecycle_version,
+         true <-
+           lifecycle.state == :published and lifecycle.version > fact.article_lifecycle_version,
          {:ok, :within_deadline} <- deadline(root, lifecycle.changed_at) do
       payload = %{
         source_event_id: root.id,
@@ -43,14 +44,24 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
         {:ok, recovery}
       end
     else
-      {:error, :event_hub_disabled} -> {:ok, :disabled}
-      {:error, :invalid_source} -> {:ok, :missing_source}
-      {:error, reason} when reason in [:post_recovery_deadline_unverified, :post_recovery_expired] ->
+      {:error, :event_hub_disabled} ->
+        {:ok, :disabled}
+
+      {:error, :invalid_source} ->
+        {:ok, :missing_source}
+
+      {:error, reason}
+      when reason in [:post_recovery_deadline_unverified, :post_recovery_expired] ->
         {:ok, reason}
 
-      nil -> {:ok, :missing_source}
-      false -> {:ok, :unavailable}
-      {:error, _} = error -> error
+      nil ->
+        {:ok, :missing_source}
+
+      false ->
+        {:ok, :unavailable}
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -72,7 +83,13 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
   defp execute(registry, %{type: :subs_post_restored, payload: payload} = event) do
     with {:ok, root, fact, domain} <- recover_source(registry, event),
          {:ok, page} <-
-           Subs.claim_post_page_in_transaction(registry, fact, domain, root.id, after_id(payload.cursor)),
+           Subs.claim_post_page_in_transaction(
+             registry,
+             fact,
+             domain,
+             root.id,
+             after_id(payload.cursor)
+           ),
          {:ok, _} <- enqueue_matches(registry, event, page.matches),
          {:ok, _} <- continue(registry, event, page.next) do
       deadline(root, DateTime.utc_now(:second))
@@ -104,7 +121,12 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
   end
 
   @doc "在领取事务内核验真实恢复、原 P1 及原规则域。"
-  def recover_source(registry, %{type: :subs_post_restored, payload: payload} = event) do
+  def recover_source(registry, event), do: recover_source(registry, event, :publication)
+
+  @doc "话题恢复在原恢复版本与截止内，交给话题模块核验完整选版链。"
+  def recover_topic_source(registry, event), do: recover_source(registry, event, :topic)
+
+  defp recover_source(registry, %{type: :subs_post_restored, payload: payload} = event, mode) do
     with true <- Repo.in_transaction?(),
          true <- event.meta.operation_ref == payload.restore_ref,
          true <- event.meta.suboperation_ref == to_string(payload.cursor),
@@ -112,14 +134,16 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
            EventHub.source_event(registry, payload.source_event_id, :post_first_visible, 1),
          {:ok, :linked} <- verify_parent(registry, event, root),
          {:ok, %{fact: fact} = evidence} <- PostPublicationScan.locked_evidence(root),
-         {:ok, :current} <- current(evidence, event),
+         {:ok, :current} <- current(evidence, event, mode),
          {:ok, domain} <- fetch_domain(evidence),
          {:ok, :within_deadline} <- deadline(root, DateTime.utc_now(:second)) do
       {:ok, root, fact, domain}
     end
   end
 
-  defp verify_parent(_, %{payload: %{cursor: "first"}, meta: %{causation_id: parent}}, %{id: parent}) do
+  defp verify_parent(_, %{payload: %{cursor: "first"}, meta: %{causation_id: parent}}, %{
+         id: parent
+       }) do
     {:ok, :linked}
   end
 
@@ -143,7 +167,7 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
   defp after_id("first"), do: 0
   defp after_id(cursor), do: cursor
 
-  defp current(%{status: :terminated}, _), do: {:ok, :stale}
+  defp current(%{status: :terminated}, _, _), do: {:ok, :stale}
 
   defp current(
          %{
@@ -152,7 +176,8 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
            community_lifecycle_version: community_version,
            current_selection_ref: selection_ref
          },
-         event
+         event,
+         mode
        ) do
     version = event.payload.lifecycle_version
 
@@ -162,7 +187,8 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
 
       %{version: ^version, changed_at: changed_at}
       when status == :public and community_version == fact.community_lifecycle_version and
-             selection_ref == fact.selection_ref and changed_at == event.meta.occurred_at ->
+             changed_at == event.meta.occurred_at and
+             (selection_ref == fact.selection_ref or (mode == :topic and is_binary(selection_ref))) ->
         {:ok, :current}
 
       _ ->
@@ -178,8 +204,12 @@ defmodule GroupherServer.CMS.Articles.PostRecovery do
     cond do
       cutoff <= DateTime.to_unix(original) or DateTime.compare(time, original) == :lt ->
         {:error, :post_recovery_deadline_unverified}
-      DateTime.to_unix(time) >= cutoff -> {:error, :post_recovery_expired}
-      true -> {:ok, :within_deadline}
+
+      DateTime.to_unix(time) >= cutoff ->
+        {:error, :post_recovery_expired}
+
+      true ->
+        {:ok, :within_deadline}
     end
   end
 

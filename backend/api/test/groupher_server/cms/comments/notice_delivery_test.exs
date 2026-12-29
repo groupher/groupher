@@ -304,6 +304,68 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
+  test "仅邮件回复复核原角色和账号代次", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, user} = db_insert(:user, %{email: "reply@example.invalid"})
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
+                 enabled: false,
+                 generation: 0
+               })
+
+      assert {:ok, _} =
+               Messaging.DeliveryRoute.register(
+                 user.id,
+                 0,
+                 user.email,
+                 true,
+                 Ecto.UUID.generate()
+               )
+
+      {:ok, parent} = create(ctx, user, plain(), Ecto.UUID.generate())
+      {:ok, reply} = CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+      [event] = events(reply)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
+
+      {notice, reason} =
+        Repo.one(
+          from(n in "notice_facts",
+            join: r in "notice_reasons",
+            on: r.notice_id == n.id,
+            join: d in "notice_deliveries",
+            on: d.notice_id == n.id,
+            where: n.recipient_id == ^user.id and d.channel == "email" and d.state == "pending",
+            select: {n.id, r.instance_ref}
+          ),
+          prefix: "messaging"
+        )
+
+      verify = fn ->
+        Repo.transact_result(fn ->
+          Messaging.DirectEmailAccess.verify_in_transaction(user.id, notice, "reply", reason)
+        end)
+      end
+
+      assert {:ok, :eligible} = verify.()
+      assert {:ok, _} = Messaging.DeliveryRoute.set_enabled(user.id, false, 1)
+      assert {:error, :unavailable} = verify.()
+    end)
+  end
+
+  test "未设置的父评论作者默认接收直属回复", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, user} = db_insert(:user)
+      {:ok, parent} = create(ctx, user, plain(), Ecto.UUID.generate())
+      {:ok, reply} = CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+      [event] = events(reply)
+      assert event.payload["recipient_id"] == user.id
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(user.id)
+    end)
+  end
+
   test "回复只指向直属被回复者，另外的 @ 保留提及依据", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, parent} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
@@ -448,11 +510,14 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
                  create_command = Ecto.UUID.generate()
 
-                 assert {:error, %{reason: :command_result_unavailable}} =
-                          create(ctx, ctx.owner, body([ctx.reader]), create_command)
+                 # 作者可读取受审文章的回执，但审核解除前不能向其他人投递。
+                 content = body([ctx.reader])
+                 assert {:ok, comment} = create(ctx, ctx.owner, content, create_command)
+                 assert {:ok, replay} = create(ctx, ctx.owner, content, create_command)
+                 assert replay.id == comment.id
 
                  receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: create_command)
-                 comment = Repo.get_by!(CMS.Model.Comment, article_id: ctx.post.id)
+                 assert Repo.get_by!(CMS.Model.Comment, article_id: ctx.post.id).id == comment.id
 
                  assert receipt.operation_ref ==
                           Repo.get_by!(Model.Event,
@@ -564,14 +629,14 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
-  test "旧用户缺证进入有界等待，首次设置不追认原发生", ctx do
+  test "未设置用户默认接收提及，首次确认启用保留原依据", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, user} =
         db_insert(:user, login: "legacy_" <> String.slice(Ecto.UUID.generate(), 0, 12))
 
       {:ok, comment} = create(ctx, ctx.owner, body([user]), Ecto.UUID.generate())
       [original] = events(comment)
-      refute Map.has_key?(original.payload, "generation")
+      assert %{"generation" => 1, "enabled" => true} = original.payload
 
       assert {:ok, _} =
                Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
@@ -579,11 +644,8 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
                  generation: 0
                })
 
-      assert {:ok, [%{status: :pending}]} = consume(original)
-      work = Repo.get_by!(Model.WorkItem, event_id: original.id)
-      assert work.attempts == 1
-      assert work.last_error_code == "unknown_channel"
-      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
+      assert {:ok, [%{status: :completed}]} = consume(original)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(user.id)
     end)
   end
 

@@ -38,6 +38,25 @@ defmodule GroupherServer.Messaging do
     as: :reconcile_in_transaction
 
   @doc """
+  在原业务事务内终止已核验的整条文章选版发生，保留原操作对应的快照、绑定和收件人。
+
+  ## Examples
+
+      Messaging.withdraw_article_edit_mention_in_transaction(%{
+        recipient_id: recipient_id,
+        actor_id: actor_id,
+        scope: {:binding, scope_ref},
+        target_ref: article_id,
+        occurred_at: occurred_at,
+        source: {:edit, snapshot_id, %{}},
+        proof: :confirmed
+      })
+  """
+  def withdraw_article_edit_mention_in_transaction(fact) do
+    NotificationStore.withdraw(%{fact | proof: :withdrawn})
+  end
+
+  @doc """
   按 CMS 已核实的原评论、回复或编辑发生更新展示。
 
   ## Examples
@@ -140,6 +159,27 @@ defmodule GroupherServer.Messaging do
       Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
   """
   defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
+
+  @doc """
+  在原事务内按 Ticket 活动、绑定和收件人合并角色和订阅证据。
+
+  ## Examples
+
+      {:ok, matches} =
+        Subs.ticket_subscription_evidence_in_transaction(occurrence, scope_ref, recipient_id)
+
+      Messaging.reconcile_ticket_in_transaction(confirmed_ticket, matches)
+  """
+  defdelegate reconcile_ticket_in_transaction(fact, evidence), to: NotificationStore
+
+  @doc """
+  读取本人直接提及与评论回复的站内偏好。
+
+  ## Examples
+
+      {:ok, %{enabled: enabled, generation: generation}} = Messaging.direct_preferences(actor)
+  """
+  defdelegate direct_preferences(actor), to: Messaging.DirectPreferences, as: :current
 
   @doc """
   受信本人设置直接提及站内偏好。
@@ -453,4 +493,66 @@ defmodule GroupherServer.Messaging do
       Messaging.notify(:comment_created, %{comment_id: comment.id})
   """
   def notify(event, payload), do: Notify.dispatch(event, payload)
+
+  @doc """
+  读取本人邮箱验证与邮件选择。
+
+  ## Examples
+
+      Messaging.email_preferences(user.id)
+  """
+  def email_preferences(id), do: Messaging.DeliveryRoute.preferences(id)
+
+  @doc """
+  向当前账号邮箱签发一次性验证挑战。
+
+  ## Examples
+
+      Messaging.request_email_verification(user.id)
+  """
+  def request_email_verification(id), do: Messaging.DeliveryRoute.request_verification(id)
+
+  @doc """
+  确认本人当前邮箱的验证挑战。
+
+  ## Examples
+
+      Messaging.confirm_email_verification(user.id, token)
+  """
+  def confirm_email_verification(id, token) do
+    Messaging.DeliveryRoute.confirm_verification(id, token)
+  end
+
+  @doc """
+  按本人当前修订更新邮件偏好。
+
+  ## Examples
+
+      Messaging.update_email_preferences(user.id, true, revision)
+  """
+  def update_email_preferences(id, enabled, revision) do
+    Messaging.DeliveryRoute.set_enabled(id, enabled, revision)
+  end
+
+  @doc """
+  随原发生冻结邮件授权，首次拒绝也保留。
+
+  ## Examples
+
+      Messaging.freeze_email_source_in_transaction(user.id, {:mention, instance_id, scope_ref})
+  """
+  defdelegate freeze_email_source_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :freeze_in_transaction
+
+  @doc """
+  复核原发生与当前邮件代次。
+
+  ## Examples
+
+      Messaging.email_source_channel_in_transaction(user.id, {:mention, instance_id, scope_ref})
+  """
+  defdelegate email_source_channel_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :channel_in_transaction
 end

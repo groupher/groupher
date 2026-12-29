@@ -1,8 +1,8 @@
 defmodule GroupherServer.CMS.Articles.PostPublications do
   @moduledoc """
-  在 Post 原首发或解除审核的事务中固定发生身份；以匿名 Gate 批量复核原范围。
+  在首发或审核解除事务中固定发生身份。公共范围按匿名 Gate，私有范围按原社区所有者 Gate 复核选版。
 
-      首发选版 + 连续绑定 -> 匿名可见 -> P1 -> 原范围当前公开读取
+      首发选版 + 连续绑定 -> 当前范围与原成员边界 -> P1 -> 逐收件人复核
                              审核阻断 -> 延迟凭据 -> 审核解除时复核
 
   当前仅供隔离调用。历史回填不受支持；事件和提及由调用方在同事务挂接。
@@ -10,10 +10,12 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo}
   alias CMS.Articles.BindingInstances
   alias CMS.Communities.Enable
   alias CMS.Gate.Context.Scope.Article, as: ArticleContext
+
+  @source_fields [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
 
   alias CMS.Model.{
     Article,
@@ -37,17 +39,30 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     schema "pending_post_publications" do
       field(:scope_ref, :integer)
       field(:selection_operation_ref, Ecto.UUID)
+      field(:private_boundary, :integer)
     end
+  end
+
+  @doc "将原私有边界纳入来源身份，公开发生省略私有字段。"
+  def source_fields(%PostPublication{private_boundary: nil} = fact) do
+    Map.take(fact, @source_fields)
+  end
+
+  def source_fields(%PostPublication{} = fact) do
+    Map.take(fact, [:private_boundary | @source_fields])
   end
 
   @doc "记住被审核阻断的原始连续范围；仅由隔离首发事务调用。"
   def defer_review_in_transaction(binding, operation_ref) do
     if review_blocked?(binding) do
       with {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
+           {:ok, boundary} <-
+             CMS.Communities.PrivateMembers.boundary_in_transaction(instance.community_id),
            {:ok, _} <-
              Repo.insert(%Pending{
                article_id: binding.article_id,
                scope_ref: instance.id,
+               private_boundary: boundary,
                selection_operation_ref: operation_ref
              }) do
         {:ok, :unavailable}
@@ -92,11 +107,14 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
   end
 
   defp release_selection(instance, pending, operation_ref, domains) do
-    case Repo.one(first_selection(instance, pending.selection_operation_ref)) do
+    case Repo.one(
+           first_selection(instance, pending.selection_operation_ref, pending.private_boundary)
+         ) do
       %{published_at: published_at, enable: enable} = selection when not is_nil(published_at) ->
         case Enable.allow_thread(%{dashboard: %{enable: enable}}, :post) do
           {:ok, :post} ->
-            with {:ok, fact} <- insert(instance, operation_ref, selection, domains),
+            with {:ok, fact} <-
+                   insert(instance, operation_ref, selection, domains, pending.private_boundary),
                  {:ok, _} <- Repo.delete(pending) do
               {:ok, fact}
             end
@@ -140,7 +158,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     end
   end
 
-  @doc "原命令选版后按最终匿名可见性决定是否入账；阻断不撤销选版。"
+  @doc "原命令选版后按当前范围决定是否入账；阻断不撤销选版。"
   def record_visible_in_transaction(
         %ArticleBinding{thread: :post} = binding,
         operation_ref,
@@ -171,9 +189,9 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
 
   @doc """
   按发生 UUID 批量返回 CMS 原证据与当前状态。缺失 UUID 不在结果中。
-  `:public` 只证明匿名当前可读；Match 还须验证输入元组及原规则资格。
+  `:public` 表示当前正式选版有效。私有范围还须核对原成员实例和收件人当前 Gate。
   当前选版单独返回，编辑不会覆盖原 `selection_ref`。
-  结果是单条 SQL 的读时快照，不为之后的交付提供锁或权限租约。
+  读时快照不为之后的交付提供锁或权限租约。
   """
   def verify([]), do: {:ok, %{}}
 
@@ -185,24 +203,41 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     else
       ids = Enum.map(refs, &elem(&1, 1))
 
-      rows =
-        from(fact in PostPublication,
-          join: instance in BindingInstance,
-          on: instance.id == fact.scope_ref,
-          left_join: public in subquery(public_scopes()),
-          on:
-            public.physical_binding_id == fact.physical_binding_id and
-              public.target_ref == fact.target_ref and public.community_id == fact.community_id and
-              public.community_ref == fact.community_ref,
-          where: fact.occurrence_ref in ^ids,
-          select:
-            {fact, instance, public.current_selection_ref, public.enable,
-             public.article_lifecycle_version, public.community_lifecycle_version, public.article_state}
-        )
-        |> Repo.all()
+      rows = verify_scope(ids, nil)
 
-      {:ok, Map.new(rows, &verification/1)}
+      scopes =
+        for {fact, _, _, _, _, _, _} <- rows, not is_nil(fact.private_boundary) do
+          {fact.community_id, fact.occurrence_ref}
+        end
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+      private =
+        Enum.flat_map(scopes, fn {community_id, refs} ->
+          verify_scope(refs, private_owner(community_id))
+        end)
+
+      {:ok, Map.new(rows ++ private, &verification/1)}
     end
+  end
+
+  defp verify_scope([], _), do: []
+
+  defp verify_scope(ids, viewer) do
+    from(fact in PostPublication,
+      join: instance in BindingInstance,
+      on: instance.id == fact.scope_ref,
+      left_join: public in subquery(public_scopes(viewer)),
+      on:
+        public.physical_binding_id == fact.physical_binding_id and
+          public.target_ref == fact.target_ref and public.community_id == fact.community_id and
+          public.community_ref == fact.community_ref,
+      where: fact.occurrence_ref in ^ids,
+      select:
+        {fact, instance, public.current_selection_ref, public.enable,
+         public.article_lifecycle_version, public.community_lifecycle_version,
+         public.article_state}
+    )
+    |> Repo.all()
   end
 
   defp verification(
@@ -229,12 +264,17 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     {fact.occurrence_ref,
      %{
        fact: fact,
+       visibility: if(fact.private_boundary, do: :private, else: :public),
        status: status,
        current_selection_ref: if(status == :public, do: selection),
        community_lifecycle_version: community_version,
        original_visibility?:
          status == :public and community_version == fact.community_lifecycle_version and
-           continuous_article_visibility?(article_state, article_version, fact.article_lifecycle_version)
+           continuous_article_visibility?(
+             article_state,
+             article_version,
+             fact.article_lifecycle_version
+           )
      }}
   end
 
@@ -256,7 +296,14 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
   end
 
   defp record_first(instance, operation_ref, domains) do
-    case Repo.one(first_selection(instance, operation_ref)) do
+    with {:ok, boundary} <-
+           CMS.Communities.PrivateMembers.boundary_in_transaction(instance.community_id) do
+      record_selection(instance, operation_ref, domains, boundary)
+    end
+  end
+
+  defp record_selection(instance, operation_ref, domains, boundary) do
+    case Repo.one(first_selection(instance, operation_ref, boundary)) do
       nil ->
         {:error, :unverified_publication_selection}
 
@@ -265,13 +312,18 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
 
       %{enable: enable} = selection ->
         case Enable.allow_thread(%{dashboard: %{enable: enable}}, :post) do
-          {:ok, :post} -> insert(instance, operation_ref, selection, domains)
-          {:error, reason} -> {:ok, {:unavailable, reason}}
+          {:ok, :post} ->
+            insert(instance, operation_ref, selection, domains, boundary)
+
+          {:error, reason} ->
+            {:ok, {:unavailable, reason}}
         end
     end
   end
 
-  defp first_selection(instance, operation_ref) do
+  defp first_selection(instance, operation_ref, private_boundary) do
+    viewer = if private_boundary, do: private_owner(instance.community_id)
+
     other_publish =
       from(other in ArticleEvent,
         where:
@@ -281,7 +333,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
 
     from(event in ArticleEvent,
       as: :selection,
-      left_join: public in subquery(public_scopes()),
+      left_join: public in subquery(public_scopes(viewer)),
       on:
         public.target_ref == event.article_id and
           public.current_selection_ref == event.after_snapshot_id and
@@ -305,9 +357,29 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     )
   end
 
-  defp public_scopes do
+  defp private_owner(community_id) do
+    Repo.one(
+      from(c in CMS.Model.Community,
+        join: user in Accounts.Model.User,
+        on: user.id == c.user_id,
+        where: c.id == ^community_id,
+        select: user
+      )
+    )
+  end
+
+  defp public_scopes(viewer) do
+    blocked =
+      from(block in CMS.Model.ArticleReviewBlock,
+        where:
+          block.article_id == parent_as(:publication_article).id and is_nil(block.resolved_at) and
+            (is_nil(block.community_id) or block.community_id == parent_as(:gate_community).id)
+      )
+
     Article
-    |> CMS.Gate.scope(nil, :read, ArticleContext.public(:post))
+    |> from(as: :publication_article)
+    |> CMS.Gate.scope(viewer, :read, ArticleContext.public(:post))
+    |> where(not exists(subquery(blocked)))
     |> join(:inner, [article], author in Author, on: author.id == article.author_id, as: :author)
     |> join(:left, [gate_community: community], dashboard in assoc(community, :dashboard),
       as: :dashboard
@@ -339,7 +411,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
     )
   end
 
-  defp insert(instance, operation_ref, selection, domains) do
+  defp insert(instance, operation_ref, selection, domains, private_boundary) do
     attrs =
       selection
       |> Map.drop([:enable, :article_state])
@@ -350,6 +422,7 @@ defmodule GroupherServer.CMS.Articles.PostPublications do
         physical_binding_id: instance.physical_binding_id,
         community_id: instance.community_id,
         community_ref: instance.community_ref,
+        private_boundary: private_boundary,
         operation_ref: operation_ref,
         suboperation_ref: Integer.to_string(instance.id),
         occurred_at: DateTime.utc_now(:second)

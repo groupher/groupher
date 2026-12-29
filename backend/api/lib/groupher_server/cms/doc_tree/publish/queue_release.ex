@@ -123,6 +123,13 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              actor,
              now
            ),
+         {:ok, _} <-
+           CMS.DocTree.Publish.SubscriptionSource.capture(
+             community,
+             recorded.release,
+             published,
+             operation_ref
+           ),
          {:ok, :pass} <-
            enqueue_release_events(community, published, deleted, recorded.release, operation_ref),
          {:ok, :pass} <- enqueue_tree_change(community, changes, operation_ref),

@@ -22,18 +22,61 @@ defmodule GroupherServer.Subs.ResourceEvents do
   ]
 
   event(:subs_post_resource_scan,
+    optional: [:private_boundary],
     required: @scope ++ [:cursor],
     identity: [:origin_ref, :cursor],
-    compare: @scope -- [:origin_ref],
+    compare: (@scope -- [:origin_ref]) ++ [:private_boundary],
     validator: :valid_scan?,
     require_suboperation: true
   )
 
   event(:subs_post_solution_scan,
+    optional: [:private_boundary],
     required: @scope ++ [:cursor, :actor_id, :comment_id, :comment_ref, :action],
     identity: [:origin_ref, :cursor],
-    compare: (@scope -- [:origin_ref]) ++ [:actor_id, :comment_id, :comment_ref, :action],
+    compare:
+      (@scope -- [:origin_ref]) ++
+        [:actor_id, :comment_id, :comment_ref, :action, :private_boundary],
     validator: :valid_solution?,
+    require_suboperation: true
+  )
+
+  event(:subs_reference_scan,
+    optional: [:private_boundary],
+    required:
+      @scope ++ [:cursor, :source_ref, :source_scope, :snapshot_ref, :actor_id, :occurrence_type],
+    identity: [:origin_ref, :cursor],
+    compare:
+      (@scope -- [:origin_ref]) ++
+        [
+          :source_ref,
+          :source_scope,
+          :snapshot_ref,
+          :actor_id,
+          :occurrence_type,
+          :private_boundary
+        ],
+    validator: :valid_reference?,
+    require_suboperation: true
+  )
+
+  event(:subs_doc_release_scan,
+    optional: [:private_boundary],
+    required: @scope ++ [:cursor, :release_id, :actor_id, :snapshot_ref],
+    identity: [:release_id, :scope_ref, :cursor],
+    compare: (@scope -- [:scope_ref]) ++ [:actor_id, :snapshot_ref, :private_boundary],
+    validator: :valid_doc?,
+    require_suboperation: true
+  )
+
+  event(:subs_ticket_scan,
+    required: @scope ++ [:cursor, :actor_id, :action, :activity_ref, :sequence],
+    optional: [:private_boundary],
+    identity: [:origin_ref, :cursor],
+    compare:
+      (@scope -- [:origin_ref]) ++
+        [:actor_id, :action, :activity_ref, :sequence, :private_boundary],
+    validator: :valid_ticket?,
     require_suboperation: true
   )
 
@@ -45,7 +88,14 @@ defmodule GroupherServer.Subs.ResourceEvents do
     require_suboperation: true
   )
 
-  listen([:subs_post_resource_scan, :subs_post_solution_scan, :subs_post_resource_matched])
+  listen([
+    :subs_post_resource_scan,
+    :subs_post_solution_scan,
+    :subs_ticket_scan,
+    :subs_doc_release_scan,
+    :subs_reference_scan,
+    :subs_post_resource_matched
+  ])
 
   @doc "读取受控资源监听装配，原发生仍由 CMS 维护。"
   def registry! do
@@ -69,10 +119,121 @@ defmodule GroupherServer.Subs.ResourceEvents do
     defp closed_registry!, do: raise(ArgumentError, "Post subscription delivery is disabled")
   end
 
+  @doc "新引用实例只冻结一次，连续编辑不生成新发生。"
+  def register_reference(edge, instance, selection, actor_id, domain) do
+    payload =
+      scope(edge.id, instance, domain)
+      |> Map.merge(%{
+        source_ref: edge.source_article_id,
+        source_scope: selection.binding_ref,
+        occurrence_type: selection.occurrence_type,
+        snapshot_ref: edge.snapshot_id,
+        actor_id: actor_id
+      })
+
+    meta = %EventHub.Meta{
+      operation_ref: selection.operation_ref,
+      occurred_at: edge.first_seen_at,
+      suboperation_ref: edge.id
+    }
+
+    payload =
+      case Map.get(domain, :private_boundary) do
+        nil -> payload
+        boundary -> Map.put(payload, :private_boundary, boundary)
+      end
+
+    EventHub.persist(registry!(), :subs_reference_scan, 1, payload, meta)
+  end
+
+  @doc false
+  def valid_reference?(payload) do
+    valid_scan?(payload) and uuid?(payload.source_ref) and uuid?(payload.snapshot_ref) and
+      is_integer(payload.actor_id) and payload.actor_id > 0 and
+      is_integer(payload.source_scope) and payload.source_scope > 0 and
+      payload.occurrence_type in ["publication", "edit"]
+  end
+
+  @doc "每个已封存的 Doc 发布成员只登记一次原发生。"
+  def register_doc(release, member, instance, domain, operation) do
+    payload =
+      scope(member.snapshot_id, instance, domain)
+      |> Map.merge(%{
+        release_id: release.id,
+        actor_id: release.published_by_id,
+        snapshot_ref: member.snapshot_id
+      })
+
+    meta = %EventHub.Meta{
+      operation_ref: operation,
+      occurred_at: release.published_at,
+      suboperation_ref: "#{instance.id}:first"
+    }
+
+    with {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(instance.community_id),
+         true <- boundary == Map.get(domain, :private_boundary) do
+      payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+      EventHub.persist(registry!(), :subs_doc_release_scan, 1, payload, meta)
+    else
+      false -> {:error, :private_membership_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc false
+  def valid_doc?(payload) do
+    valid_scan?(payload) and payload.snapshot_ref == payload.origin_ref and
+      is_integer(payload.release_id) and payload.release_id > 0 and
+      is_integer(payload.actor_id) and payload.actor_id > 0 and valid_private_boundary?(payload)
+  end
+
+  @doc "同一 Ticket 活动在真实业务事务中冻结一次规则边界。"
+  def register_ticket(original, instance, operation) do
+    if Subs.Config.resource_enabled?() do
+      with {:ok, boundary} <-
+             CMS.private_membership_boundary_in_transaction(instance.community_id),
+           {:ok, domains} <- Subs.Query.available_boundaries([instance.community_ref]) do
+        case domains[instance.community_ref] do
+          %{post_enabled_from_boundary: start} = domain when is_integer(start) ->
+            payload =
+              scope(original.occurrence_ref, instance, domain)
+              |> Map.merge(Map.take(original, [:actor_id, :action, :activity_ref, :sequence]))
+
+            payload =
+              if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+
+            scan(
+              :subs_ticket_scan,
+              payload,
+              %{operation_ref: operation, occurred_at: original.occurred_at},
+              nil
+            )
+
+          _ ->
+            {:ok, :disabled}
+        end
+      end
+    else
+      {:ok, :disabled}
+    end
+  end
+
+  @doc false
+  def valid_ticket?(payload) do
+    valid_scan?(payload) and valid_private_boundary?(payload) and uuid?(payload.activity_ref) and
+      is_integer(payload.actor_id) and payload.actor_id > 0 and
+      is_integer(payload.sequence) and payload.sequence > 0 and
+      payload.action in ["published", "work_status_changed", "ticket_update"]
+  end
+
   @doc "首次可见事务内只登记一个范围扫描，原评论身份与域边界不可替换。"
   def register(%EventHub.Event{type: :post_comment_opened} = source, instance, domain) do
     payload = scope(source.id, instance, domain)
-    scan(:subs_post_resource_scan, payload, source.meta, source.id)
+
+    with {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(instance.community_id) do
+      payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+      scan(:subs_post_resource_scan, payload, source.meta, source.id)
+    end
   end
 
   @doc "原解答 Activity 是业务发生，扫描保留原操作和原作者。"
@@ -85,7 +246,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
         action: Atom.to_string(log.action)
       })
 
-    scan(:subs_post_solution_scan, payload, log, nil)
+    with {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(instance.community_id) do
+      payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+      scan(:subs_post_solution_scan, payload, log, nil)
+    end
   end
 
   defp scope(origin_ref, instance, domain) do
@@ -107,7 +271,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
       is_integer(payload.comment_id) and payload.comment_id > 0 and
       is_binary(payload.comment_ref) and payload.comment_ref != "" and
       payload.action in ["solution_accepted", "solution_replaced", "solution_revoked"] and
-      valid_scan?(payload)
+      valid_scan?(payload) and
+      valid_private_boundary?(payload)
+  end
+
+  defp valid_private_boundary?(payload) do
+    not Map.has_key?(payload, :private_boundary) or
+      (is_integer(payload.private_boundary) and payload.private_boundary > 0)
   end
 
   @doc false
@@ -118,7 +288,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
       is_integer(payload.generation) and payload.generation > 0 and
       is_integer(payload.enabled_from) and payload.enabled_from >= 0 and
       is_integer(payload.boundary) and payload.boundary >= payload.enabled_from and
-      match?({:ok, _}, cursor(payload.cursor))
+      match?({:ok, _}, cursor(payload.cursor)) and valid_private_boundary?(payload)
   end
 
   @doc false
@@ -159,6 +329,47 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
+  defp apply_event(%{type: :subs_doc_release_scan} = event) do
+    with {:ok, source} <- original(event),
+         {:ok, :current, fact, domain} <- Subs.DocRelease.locked(source),
+         {:ok, after_id} <- cursor(event.payload.cursor),
+         {:ok, next} <- Subs.Persist.ResourceMatches.claim_page(fact, domain, source.id, after_id) do
+      if next do
+        payload = %{event.payload | cursor: Integer.to_string(next)}
+
+        meta = %{
+          event.meta
+          | suboperation_ref: "#{payload.scope_ref}:#{next}",
+            causation_id: event.id
+        }
+
+        EventHub.persist(registry!(), event.type, 1, payload, meta)
+      else
+        {:ok, :finished}
+      end
+    else
+      {:ok, :terminated, _, _} -> {:ok, :terminated}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp apply_event(%{type: type} = event)
+       when type in [:subs_ticket_scan, :subs_reference_scan] do
+    with {:ok, source} <- original(event),
+         {:ok, :current, fact, domain} <- locked_resource(source),
+         {:ok, after_id} <- cursor(event.payload.cursor),
+         {:ok, next} <- Subs.Persist.ResourceMatches.claim_page(fact, domain, source.id, after_id) do
+      if next do
+        scan(event.type, %{event.payload | cursor: Integer.to_string(next)}, event.meta, event.id)
+      else
+        {:ok, :finished}
+      end
+    else
+      {:ok, :terminated, _, _} -> {:ok, :terminated}
+      {:error, _} = error -> error
+    end
+  end
+
   defp apply_event(%{type: type} = event)
        when type in [:subs_post_resource_scan, :subs_post_solution_scan] do
     with {:ok, source} <- original(event),
@@ -189,7 +400,32 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end
   end
 
+  defp locked_resource(%{type: :subs_ticket_scan} = source) do
+    Subs.TicketActivity.locked(source)
+  end
+
+  defp locked_resource(%{type: :subs_reference_scan} = source) do
+    Subs.PostReference.locked(source)
+  end
+
   defp original(%{payload: %{cursor: "first"}} = source), do: {:ok, source}
+
+  defp original(%{type: :subs_doc_release_scan, payload: payload, meta: meta}) do
+    key = Jason.encode!([payload.release_id, payload.scope_ref, "first"])
+
+    with %EventHub.Model.Event{id: id} <-
+           Repo.get_by(EventHub.Model.Event, type: "subs_doc_release_scan", business_key: key),
+         {:ok, source} <- EventHub.source_event(registry!(), id, :subs_doc_release_scan, 1),
+         true <- Map.delete(source.payload, :cursor) == Map.delete(payload, :cursor),
+         true <-
+           meta.operation_ref == source.meta.operation_ref and
+             meta.occurred_at == source.meta.occurred_at,
+         true <- meta.suboperation_ref == "#{payload.scope_ref}:#{payload.cursor}" do
+      {:ok, source}
+    else
+      _ -> {:error, :resource_unverified}
+    end
+  end
 
   defp original(%{type: type, payload: payload, meta: meta}) do
     with {:ok, source} <- root(type, payload.origin_ref),
@@ -250,13 +486,37 @@ defmodule GroupherServer.Subs.ResourceEvents do
       authorized: eligible,
       revoked: not eligible,
       inbox: if(eligible, do: {match.channel_generation, match.channel_generation}),
-      email: nil
+      email: Subs.EmailAuthorization.channel(match, eligible)
     }
 
     %{{:subscription, match.match_ref} => reason}
   end
 
   @doc "原命中、原来源和范围权限均在同一事务核验。"
+  def deliver(%Match{condition_option_type: :post_reference} = match) do
+    with {:ok, _, _, _} <- verified(match),
+         {:ok, source} <-
+           EventHub.source_event(registry!(), match.source_event_id, :subs_reference_scan, 1) do
+      CMS.reconcile_reference_subscription_in_transaction(source, match.recipient_id)
+    end
+  end
+
+  def deliver(%Match{condition_option_type: :doc_release} = match) do
+    with {:ok, _, _, _} <- verified(match),
+         {:ok, source} <-
+           EventHub.source_event(registry!(), match.source_event_id, :subs_doc_release_scan, 1) do
+      CMS.reconcile_doc_subscription_in_transaction(source, match.recipient_id)
+    end
+  end
+
+  def deliver(%Match{condition_option_type: :ticket_activity} = match) do
+    with {:ok, _, _, _} <- verified(match),
+         {:ok, source} <-
+           EventHub.source_event(registry!(), match.source_event_id, :subs_ticket_scan, 1) do
+      CMS.reconcile_ticket_subscription_in_transaction(source, match.recipient_id)
+    end
+  end
+
   def deliver(%Match{authorization_type: :public_post_resource} = match) do
     with {:ok, state, fact, eligibility} <- verified(match) do
       CMS.reconcile_post_resource_subscription(fact, match, state, eligibility)
@@ -264,6 +524,27 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   def deliver(%Match{}), do: {:error, :match_conflict}
+
+  @doc "邮件发送前复核原资源发生、绑定及当前资格。"
+  def delivery_eligibility(match) do
+    case verified(match) do
+      {:ok, :public, _, eligibility} -> {:ok, eligibility}
+      {:error, _} = error -> error
+      _ -> {:error, :resource_unverified}
+    end
+  end
+
+  defp verified(%Match{condition_option_type: :post_reference} = match) do
+    Subs.PostReference.verify(match)
+  end
+
+  defp verified(%Match{condition_option_type: :doc_release} = match) do
+    Subs.DocRelease.verify(match)
+  end
+
+  defp verified(%Match{condition_option_type: :ticket_activity} = match) do
+    Subs.TicketActivity.verify(match)
+  end
 
   defp verified(match) do
     type =
@@ -318,6 +599,82 @@ defmodule GroupherServer.Subs.ResourceEvents do
     end)
   end
 
+  @doc "按原选版冻结的 Match 逐项复核，不能用当前选项补造理由。"
+  def doc_evidence(snapshot_id, scope_ref, recipient_id) do
+    resource_evidence(:doc_release, :occurrence_ref, snapshot_id, scope_ref, recipient_id)
+  end
+
+  @doc "按原活动及绑定取回同一收件人的 Ticket 订阅理由。"
+  def ticket_evidence(occurrence_ref, scope_ref, recipient_id) do
+    resource_evidence(
+      :ticket_activity,
+      :resource_occurrence,
+      occurrence_ref,
+      scope_ref,
+      recipient_id
+    )
+  end
+
+  @doc "同一来源操作下按原引用实例合并全部独立订阅理由。"
+  def reference_evidence(operation_ref, source_scope, recipient_id) do
+    if Repo.in_transaction?() do
+      matches =
+        Repo.all(
+          from(m in Match,
+            join: e in EventHub.Model.Event,
+            on: e.id == m.source_event_id,
+            where:
+              m.condition_option_type == :post_reference and m.operation_ref == ^operation_ref,
+            where: m.recipient_id == ^recipient_id and e.type == "subs_reference_scan",
+            where: fragment("? ->> 'source_scope' = ?", e.payload, ^to_string(source_scope)),
+            order_by: m.scope_ref
+          )
+        )
+
+      collect_evidence(matches)
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  defp resource_evidence(option, identity, ref, scope_ref, recipient_id) do
+    if Repo.in_transaction?() do
+      matches =
+        Repo.all(
+          from(m in Match,
+            where: m.condition_option_type == ^option and field(m, ^identity) == ^ref,
+            where: m.scope_ref == ^scope_ref and m.recipient_id == ^recipient_id
+          )
+        )
+
+      collect_evidence(matches)
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  defp collect_evidence(matches) do
+    Enum.reduce_while(matches, {:ok, %{}}, fn match, {:ok, result} ->
+      case evidence_for(match) do
+        {:ok, proof} -> {:cont, {:ok, Map.merge(result, proof)}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  @doc "按来源绑定和原发表操作读取两端引用证明。"
+  def verify_reference_reads(recipient, anchors) do
+    verify_reads(recipient, anchors, :post_reference)
+  end
+
+  @doc "读取原 Doc 发布的订阅依据。"
+  def verify_doc_reads(recipient, anchors), do: verify_reads(recipient, anchors, :doc_release)
+
+  @doc "按本人原绑定和活动读取 Ticket 依据。"
+  def verify_ticket_reads(recipient, anchors) do
+    verify_reads(recipient, anchors, :ticket_activity)
+  end
+
   @doc "读侧分别返回原条件资格与当前资源可见性，不获取 CMS 写锁。"
   def verify_solution_reads(recipient, anchors) do
     verify_reads(recipient, anchors, :post_solution)
@@ -346,6 +703,9 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   defp verify_reads(_, _, _), do: {:error, :resource_unverified}
 
+  defp resource_proofs(:post_reference, matches), do: Subs.PostReference.read_proofs(matches)
+  defp resource_proofs(:doc_release, matches), do: Subs.DocRelease.read_proofs(matches)
+  defp resource_proofs(:ticket_activity, matches), do: Subs.TicketActivity.read_proofs(matches)
   defp resource_proofs(:post_solution, matches), do: CMS.read_post_solution_proofs(matches)
   defp resource_proofs(:post_comment, matches), do: CMS.read_post_comment_proofs(matches)
 
@@ -366,6 +726,16 @@ defmodule GroupherServer.Subs.ResourceEvents do
   end
 
   defp valid_read_anchor?(_, _), do: false
+
+  defp valid_occurrence?(ref, :post_reference), do: uuid?(ref)
+  defp valid_occurrence?(ref, :doc_release), do: uuid?(ref)
+
+  defp valid_occurrence?(ref, :ticket_activity) when is_binary(ref) do
+    case String.split(ref, ":", parts: 2) do
+      [kind, id] when kind in ["published", "work_status_changed", "ticket_update"] -> uuid?(id)
+      _ -> false
+    end
+  end
 
   defp valid_occurrence?("solution:" <> ref, :post_solution), do: uuid?(ref)
 
@@ -410,8 +780,8 @@ defmodule GroupherServer.Subs.ResourceEvents do
       anchor = Map.fetch!(input, match.match_ref)
       proof = Map.fetch!(proofs, match.match_ref)
 
-      if anchor.scope_ref == match.scope_ref and
-           anchor.occurrence_ref == match.resource_occurrence and
+      if anchor.scope_ref == Map.get(proof, :source_scope, match.scope_ref) and
+           occurrence_matches?(match, anchor, proof) and
            anchor.actor_id == proof.actor_id and
            DateTime.compare(anchor.occurred_at, match.occurred_at) == :eq and
            anchor.generation == match.channel_generation do
@@ -422,6 +792,22 @@ defmodule GroupherServer.Subs.ResourceEvents do
         {:halt, {:error, :resource_unverified}}
       end
     end)
+  end
+
+  defp occurrence_matches?(%Match{condition_option_type: :post_reference} = match, anchor, proof) do
+    ref =
+      if proof.occurrence_type == :publication, do: match.selection_ref, else: match.operation_ref
+
+    anchor.occurrence_ref == ref and Map.get(anchor, :occurrence_type) == proof.occurrence_type
+  end
+
+  defp occurrence_matches?(%Match{condition_option_type: :doc_release} = match, anchor, proof) do
+    anchor.occurrence_ref == match.selection_ref and
+      Map.get(anchor, :occurrence_type) == proof.occurrence_type
+  end
+
+  defp occurrence_matches?(match, anchor, _) do
+    anchor.occurrence_ref == match.resource_occurrence
   end
 
   @doc "仅在本页事务中登记首次命中，重放复用同一条凭据。"

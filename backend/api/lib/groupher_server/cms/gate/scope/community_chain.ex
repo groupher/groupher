@@ -116,7 +116,29 @@ defmodule GroupherServer.CMS.Gate.Scope.CommunityChain do
   end
 
   @doc false
-  def community_actor(query, :public, _actor), do: query
+  def community_actor(query, :public, actor) do
+    user_id =
+      if is_map(actor) and is_integer(Map.get(actor, :id)), do: Map.get(actor, :id), else: 0
+
+    from([gate_community: community] in query,
+      where:
+        not exists(
+          from(d in "private_communities",
+            prefix: "cms",
+            where: d.community_id == parent_as(:gate_community).id,
+            select: 1
+          )
+        ) or community.user_id == ^user_id or
+          exists(
+            from(m in "private_community_members",
+              prefix: "cms",
+              where: m.community_id == parent_as(:gate_community).id and m.user_id == ^user_id,
+              where: is_nil(m.closed_boundary),
+              select: 1
+            )
+          )
+    )
+  end
 
   @doc false
   def community_actor(query, :owner, %{id: actor_id}) when is_integer(actor_id) do

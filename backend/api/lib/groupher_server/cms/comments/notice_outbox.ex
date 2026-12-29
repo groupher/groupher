@@ -54,7 +54,8 @@ defmodule GroupherServer.CMS.Comments.NoticeOutbox do
   @doc "核验由原事务登记的事件及传输归属。"
   def deliver(%Event{resource_id: id, operation_ref: operation, data: %{"origin_ref" => id}}) do
     Repo.transact_result(fn ->
-      with %Model.Event{operation_ref: ^operation, expected_routes: %{"unused_reason" => @route}} =
+      with {:error, :event_hub_disabled} <- EventHub.live_registry(:direct_mentions),
+           %Model.Event{operation_ref: ^operation, expected_routes: %{"unused_reason" => @route}} =
              row <-
              Repo.get(Model.Event, id),
            type when not is_nil(type) <- Enum.find(@types, &(to_string(&1) == row.type)),

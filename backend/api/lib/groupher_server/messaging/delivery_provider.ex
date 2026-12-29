@@ -203,6 +203,16 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
     end)
   end
 
+  @doc "调度必须使用可跨进程恢复的文件账本。"
+  def persistent(ledger) do
+    with_ledger(ledger, fn ->
+      Agent.get(ledger, fn
+        %{storage: path, failed: false} when is_binary(path) -> {:ok, :persistent}
+        _ -> {:error, :ledger_unavailable}
+      end)
+    end)
+  end
+
   @doc "回档前启用隔离，仅允许独立证据覆盖的健康业务身份。空集合禁止所有提交。"
   def isolate(ledger, healthy_keys) when is_list(healthy_keys) do
     with_ledger(ledger, fn ->
@@ -217,6 +227,41 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   end
 
   def submit(_, _, _, _), do: {:error, :unsupported_result}
+
+  @doc "使用原地址证明复核后的隔离提交，响应丢失时只允许按原键对账。"
+  def submit_verified(
+        ledger,
+        recipient,
+        {:email, account, _, _} = identity,
+        current,
+        reply,
+        %{ledger: ledger, account: account} = config
+      )
+      when reply in [:accept, :disconnect, :unknown, :permanent_rejection, :credentials_expired] do
+    with_ledger(ledger, fn ->
+      with {:ok, ^config} <- Messaging.DeliveryRoute.isolated_provider(),
+           {:ok, proof} <- DeliveryStore.proof(identity),
+           {:ok, :ready} <- check_available(ledger, proof) do
+        case DeliveryStore.invoke_verified(recipient, identity, current, fn message ->
+               with {:ok, address} <-
+                      Messaging.DeliveryRoute.destination_in_transaction(recipient),
+                    {:ok, response} <- record(ledger, proof, reply) do
+                 if reply in [:accept, :disconnect] do
+                   send(config.sink, {:email_delivery, address, message})
+                 end
+
+                 {:ok, response}
+               end
+             end) do
+          {:ok, result} -> result
+          error -> error
+        end
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :provider_unavailable}
+      end
+    end)
+  end
 
   defp submit_locked(ledger, identity, current, reply) do
     with {:ok, proof} <- DeliveryStore.proof(identity),

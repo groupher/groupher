@@ -23,19 +23,26 @@ defmodule GroupherServer.CMS.Comments.SolutionInboxAccess do
           on: c.id == i.community_id and c.ref == i.community_ref,
           join: l in CommunityLifecycle,
           on: l.community_id == c.id,
+          left_join: d in "private_communities",
+          prefix: "cms",
+          on: d.community_id == c.id,
           where: i.id in ^ids,
-          select: {i.id, i.community_id, l.version}
+          select: {i.id, i.community_id, l.version, d.boundary}
         )
       )
-      |> Map.new(fn {id, community, version} -> {id, {community, version}} end)
+      |> Map.new(fn {id, community, version, boundary} ->
+        {id, {community, version, boundary}}
+      end)
 
     with true <- map_size(scopes) == length(ids),
-         versions = Map.new(Map.values(scopes)),
+         versions = Map.new(scopes, fn {_, {community, version, _}} -> {community, version} end),
          {:ok, :current} <- CommunityVersions.verify_community_versions(versions) do
       {:ok,
        Map.new(candidates, fn {row, anchor, _} ->
-         {community, version} = Map.fetch!(scopes, anchor.scope_ref)
-         {row.notice_id, %{Integer.to_string(community) => version}}
+         {community, version, boundary} = Map.fetch!(scopes, anchor.scope_ref)
+         values = %{Integer.to_string(community) => version}
+         values = if boundary, do: Map.put(values, "private:#{community}", boundary), else: values
+         {row.notice_id, values}
        end)}
     else
       _ -> {:error, :unavailable}

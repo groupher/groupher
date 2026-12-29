@@ -50,6 +50,28 @@ defmodule GroupherServer.Search.IndexOwnership do
     end
   end
 
+  @doc "旧查询只允许在原代且新来源关闭时执行，返回前再次核对写权。"
+  def legacy_read(read) when is_function(read, 0) do
+    with {:ok, writer} <- legacy_reader(),
+         {:ok, _} = result <- read.(),
+         {:ok, ^writer} <- legacy_reader() do
+      result
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :legacy_frozen}
+    end
+  end
+
+  defp legacy_reader do
+    with {:ok, false} <- source_active(),
+         %WriterState{mode: :legacy} = state <- Repo.get_by(WriterState, logical_index: @logical),
+         {:ok, _} <- configured(state) do
+      {:ok, {state.index_name, state.generation}}
+    else
+      _ -> {:error, :legacy_frozen}
+    end
+  end
+
   @doc "源事务先锁写权再登记旧意图，停流期继续业务事实但不新增旧工作。"
   def legacy_intent(register) when is_function(register, 0) do
     transaction = fn ->

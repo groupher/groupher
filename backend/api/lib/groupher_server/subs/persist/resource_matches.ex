@@ -34,6 +34,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
          true <- match.condition_option_type == fact.option_type,
          true <- Map.take(match, @origin) == Map.take(fact, @origin),
          true <- match.resource_scope_ref == fact.scope_ref,
+         true <- match.private_boundary == Map.get(fact, :private_boundary),
          {:ok, current} <-
            Subs.Query.current(
              fact.community_ref,
@@ -41,7 +42,8 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
              fact.scope_ref,
              fact.option_type
            ) do
-      if current_domain?(fact, domain) and is_map(current) and
+      if Subs.Membership.verify(match, fact) == {:ok, :eligible} and
+           current_domain?(fact, domain) and is_map(current) and
            Map.take(match, @proof) == Map.take(current, @proof) do
         {:ok, :eligible}
       else
@@ -81,8 +83,13 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
 
   defp insert(attrs) do
     case Repo.insert_all(Match, [attrs], on_conflict: :nothing, returning: true) do
-      {1, [record]} -> Subs.ResourceEvents.publish(record)
-      {0, []} -> existing(attrs)
+      {1, [record]} ->
+        with {:ok, _} <- GroupherServer.Subs.EmailAuthorization.freeze(record) do
+          Subs.ResourceEvents.publish(record)
+        end
+
+      {0, []} ->
+        existing(attrs)
     end
   end
 

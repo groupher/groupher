@@ -4,13 +4,15 @@ import { loadResourceWithStatus } from '@community/query/restrictedResource'
 import { communityPublicPath } from '@community/server/public-path'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import useTrans from '~/hooks/useTrans'
 import { Link } from '~/platform'
 import { ticketSourceHref } from '~/query/ticketSourcePath'
 import type { TTicket } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
+import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import Summary from '~/unit/KanbanThread/Feedback/Summary'
 import MentionsGraph from '~/unit/MentionsGraph'
 
@@ -60,14 +62,22 @@ export const Route = createFileRoute('/$community/ticket/$id')({
   component: TicketDetail,
 })
 
+const subscribeHydration = () => () => {}
+
 function TicketDetail() {
   const { ticket: initialTicket, restricted } = Route.useLoaderData()
   const { community, id } = Route.useParams()
+  const { accountScope } = useAccount()
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  )
   const current = useQuery({
-    ...communityQueries.ticket(community, Number(id)),
+    ...communityQueries.ticket(community, Number(id), accountScope ?? undefined),
     enabled: !!initialTicket,
   })
-  const ticket = current.data === undefined ? initialTicket : current.data
+  const ticket = hydrated ? current.data : initialTicket
   const stats = ticket?.feedbackSummary
   const { slug } = useCommunity()
   const { t } = useTrans()
@@ -79,6 +89,7 @@ function TicketDetail() {
 
   if (current.isError) throw current.error
   if (restricted) return <RestrictedResource node={restricted} />
+  if (hydrated && (current.isPending || current.isPaused || current.isFetching)) return null
   if (!ticket || !stats) throw notFound()
   const statusLabel = STATUS_LABEL[ticket.status as keyof typeof STATUS_LABEL]
 
@@ -91,6 +102,7 @@ function TicketDetail() {
         </span>
       </div>
       <h1 className='text-3xl font-semibold'>{ticket.title}</h1>
+      <PostSubscription thread='TICKET' innerId={Number(id)} />
       {ticket.digest && <p className='text-digest mt-4 text-lg'>{ticket.digest}</p>}
       <div className='mt-4'>
         <Summary summary={stats} retry={() => void current.refetch()} />

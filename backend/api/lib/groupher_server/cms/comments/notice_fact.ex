@@ -12,7 +12,15 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
   @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @identity [:comment_id, :recipient_id, :scope_ref, :occurrence_ref]
-  @optional [:relation_ref, :generation, :enabled, :preference_ref, :source_thread]
+  @optional [
+    :relation_ref,
+    :generation,
+    :enabled,
+    :preference_ref,
+    :source_thread,
+    :private_boundary,
+    :private_member_id
+  ]
   @mention_only_threads [:doc, :blog, :changelog]
   @mention_only_sources Enum.map(@mention_only_threads, &Atom.to_string/1)
   @proof [
@@ -98,6 +106,7 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     case EventHub.live_registry(:direct_mentions) do
       {:ok, registry} -> registry
       {:error, :event_hub_disabled} -> closed_registry!()
+      {:error, reason} -> raise ArgumentError, "comment notice registry unavailable: #{reason}"
     end
   end
 
@@ -175,7 +184,15 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
          Ecto.UUID.cast(data.relation_ref) == {:ok, data.relation_ref}) and
       (data.role_recipient == data.recipient_id or not is_nil(data[:relation_ref])) and
       valid_thread?(data) and (source_thread(data) == :post or not is_nil(data[:relation_ref])) and
-      valid_occurrence?(data) and valid_channel?(data)
+      valid_occurrence?(data) and valid_channel?(data) and valid_audience?(data)
+  end
+
+  defp valid_audience?(%{private_boundary: boundary, private_member_id: id}) do
+    is_integer(boundary) and boundary > 0 and is_integer(id) and id > 0
+  end
+
+  defp valid_audience?(data) do
+    not Map.has_key?(data, :private_boundary) and not Map.has_key?(data, :private_member_id)
   end
 
   @doc "只解释已核验事实的来源类型，早期事实缺省为 Post。"
@@ -763,10 +780,15 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
         end
 
       with {:ok, started} <- anchor(data, operation_ref, comment.inserted_at, type) do
-        if started && visible?(comment, instance) do
-          open(data, key, operation_ref, comment.inserted_at, type)
-        else
-          {:ok, :held}
+        cond do
+          started && visible?(comment, instance) ->
+            open(data, key, operation_ref, comment.inserted_at, type)
+
+          started && comment.thread == :post && data.role == "comment" ->
+            open_private(comment, instance, data, key, operation_ref, type)
+
+          true ->
+            {:ok, :held}
         end
       end
     else
@@ -812,13 +834,56 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
   end
 
-  defp visible?(comment, instance) do
+  defp open_private(comment, instance, data, key, operation, type) do
+    time = if type == :comment, do: comment.inserted_at, else: DateTime.utc_now(:second)
+
+    with true <- GroupherServer.Subs.resource_enabled?(),
+         nil <- source(comment.id, "post_comment_opened"),
+         %CMS.Model.PostPublication{private_boundary: boundary} when is_integer(boundary) <-
+           Repo.get_by(CMS.Model.PostPublication, scope_ref: instance.id),
+         %CMS.Model.Community{user_id: owner} <-
+           Repo.get(CMS.Model.Community, instance.community_id),
+         %GroupherServer.Accounts.Model.User{} = viewer <-
+           Repo.get(GroupherServer.Accounts.Model.User, owner),
+         true <- visible?(comment, instance, viewer),
+         false <-
+           Repo.exists?(
+             from(b in CMS.Model.ArticleReviewBlock,
+               where: b.article_id == ^instance.article_id and is_nil(b.resolved_at),
+               where: is_nil(b.community_id) or b.community_id == ^instance.community_id
+             )
+           ),
+         false <-
+           Repo.exists?(
+             from(b in CMS.Model.CommentReviewBlock,
+               where: b.comment_id == ^comment.id and is_nil(b.resolved_at)
+             )
+           ),
+         {:ok, opened} <-
+           marker(
+             :post_comment_opened,
+             Map.take(data, @anchor ++ [:selection_ref, :body_hash]),
+             operation,
+             time
+           ),
+         {:ok, _} <- register_subscription(opened, data),
+         {:ok, current} <-
+           CMS.Communities.PrivateMembers.boundary_in_transaction(instance.community_id) do
+      data = Map.merge(data, %{private_boundary: current, community_id: instance.community_id})
+      attach(data, key, operation, :comment, Integer.to_string(data.comment_id), time)
+    else
+      {:error, _} = error -> error
+      _ -> {:ok, :held}
+    end
+  end
+
+  defp visible?(comment, instance, viewer \\ nil) do
     context =
       CMS.Gate.Context.Scope.Comment.for_thread(comment.thread,
         community_id: instance.community_id
       )
 
-    query = CMS.Gate.scope(Comment, nil, :read, context)
+    query = CMS.Gate.scope(Comment, viewer, :read, context)
     ids = Enum.uniq([comment.id, comment.reply_to_comment_id] -- [nil])
 
     visible =
@@ -942,9 +1007,16 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
       |> Enum.reject(&(&1 == data.actor_id))
       |> Enum.sort()
 
-    with {:ok, channels} <- Messaging.comment_channels_in_transaction(recipients) do
+    with {:ok, audience} <- audience(data, recipients),
+         recipients = Enum.filter(recipients, &Map.has_key?(audience, &1)),
+         {:ok, channels} <- Messaging.comment_channels_in_transaction(recipients) do
       Enum.reduce_while(recipients, {:ok, []}, fn recipient, {:ok, events} ->
-        payload = data |> Map.put(:recipient_id, recipient) |> Map.merge(channels[recipient])
+        payload =
+          data
+          |> Map.drop([:community_id, :private_boundary])
+          |> Map.put(:recipient_id, recipient)
+          |> Map.merge(channels[recipient])
+          |> Map.merge(audience[recipient])
 
         payload =
           if Map.has_key?(by_user, recipient) do
@@ -959,11 +1031,24 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           suboperation_ref: "#{data.scope_ref}:#{recipient}"
         }
 
-        case persist_delivery(registry!(), :post_comment_noticed, 1, payload, meta) do
-          {:ok, event} -> {:cont, {:ok, [event | events]}}
+        key = {:comment, payload.occurrence_ref, payload.scope_ref}
+
+        with {:ok, _} <- Messaging.freeze_email_source_in_transaction(recipient, key),
+             {:ok, event} <-
+               persist_delivery(registry!(), :post_comment_noticed, 1, payload, meta) do
+          {:cont, {:ok, [event | events]}}
+        else
           {:error, _} = error -> {:halt, error}
         end
       end)
     end
   end
+
+  defp audience(%{private_boundary: boundary, community_id: id}, recipients) do
+    with {:ok, proofs} <- CMS.Articles.MentionAudience.publication(id, boundary, recipients) do
+      {:ok, Map.filter(proofs, fn {_, proof} -> is_integer(proof.private_member_id) end)}
+    end
+  end
+
+  defp audience(_, recipients), do: {:ok, Map.new(recipients, &{&1, %{}})}
 end

@@ -23,7 +23,26 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
              recipient,
              Enum.map(origins, &elem(&1, 1).payload)
            ),
-         {:ok, scopes, versions} <- scopes(origins),
+         {:ok, ids, versions} <- current_access(viewer, origins) do
+      {:ok, ids, versions}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  @doc "仅邮件授权不要求站内成员，但必须具备原角色及有效来源。"
+  def email_visible(recipient, %{reasons: [{_, _, :email}]} = row) do
+    with true <- Repo.in_transaction?() and NoticeFact.enabled?(%Comment{thread: :post}),
+         %User{} = viewer <- Repo.get(User, recipient),
+         {:ok, origins} <- origins(recipient, [row]) do
+      current_access(viewer, origins)
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp current_access(viewer, origins) do
+    with {:ok, scopes, versions} <- scopes(origins),
          {:ok, current} <- current_comments(origins, scopes, viewer),
          {:ok, mentions} <- mentions(origins),
          {:ok, ids} <- authorized(origins, current, mentions) do
@@ -81,7 +100,7 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
     row.occurrence == {type, data.occurrence_ref} and
       row.scope == {"binding", data.scope_ref} and data.recipient_id == recipient and
-      row.actor_id == data.actor_id and
+      actor_matches?(row, data) and
       event.meta.suboperation_ref == "#{data.scope_ref}:#{recipient}" and
       DateTime.compare(row.occurred_at, event.meta.occurred_at) == :eq and
       row.reasons != [] and Enum.all?(row.reasons, &valid_reason?(&1, data, type)) and
@@ -89,10 +108,15 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       (source_thread(data) == :post or inline_mention?(row))
   end
 
+  defp actor_matches?(%{reasons: [{_, _, :email}]}, _), do: true
+  defp actor_matches?(row, data), do: row.actor_id == data.actor_id
+
   defp source_thread(%{source_thread: "doc"}), do: :doc
   defp source_thread(%{source_thread: "blog"}), do: :blog
   defp source_thread(%{source_thread: "changelog"}), do: :changelog
   defp source_thread(_), do: :post
+
+  defp inline_mention?(%{reasons: [{"mention", _, :email}]}), do: true
 
   defp inline_mention?(%{shape: "single", stream: "mention", reasons: [{"mention", _, _}]}) do
     true
@@ -101,16 +125,24 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
   defp inline_mention?(_), do: false
 
   defp valid_reason?({"mention", ref, generation}, data, _) do
-    ref == data[:relation_ref] and generation == data[:generation]
+    ref == data[:relation_ref] and channel_matches?(generation, data)
   end
 
   defp valid_reason?({role, ref, generation}, data, "comment")
        when role in ["comment", "reply"] do
     data.role_recipient == data.recipient_id and role == data.role and
-      ref == "comment:#{data.comment_id}" and generation == data[:generation]
+      ref == "comment:#{data.comment_id}" and channel_matches?(generation, data)
   end
 
   defp valid_reason?(_, _, _), do: false
+
+  defp channel_matches?(:email, data) do
+    is_integer(data[:generation]) and data.generation > 0 and is_boolean(data[:enabled])
+  end
+
+  defp channel_matches?(generation, data), do: generation == data[:generation]
+
+  defp valid_presentation?(%{reasons: [{_, _, :email}]}, _), do: true
 
   defp valid_presentation?(%{shape: "single", stream: "mention", group: {nil, nil, nil}} = row, _) do
     Enum.any?(row.reasons, &(elem(&1, 0) == "mention"))
@@ -146,16 +178,21 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
           on: l.community_id == c.id,
           left_join: trash in ArticleBindingTrash,
           on: trash.binding_id == i.physical_binding_id,
+          left_join: domain in "private_communities",
+          prefix: "cms",
+          on: domain.community_id == c.id,
           where: i.id in ^ids,
-          select: {i, c, l.version, is_nil(trash.id) and is_nil(i.closed_at)}
+          select: {i, c, l.version, is_nil(trash.id) and is_nil(i.closed_at), domain.boundary}
         )
       )
 
     communities = Repo.preload(Enum.map(rows, &elem(&1, 1)), :dashboard) |> Map.new(&{&1.id, &1})
-    scopes = Map.new(rows, fn {i, _, _, _} -> {i.id, i} end)
-    versions = Map.new(rows, fn {_, c, version, _} -> {c.id, version} end)
+    scopes = Map.new(rows, fn {i, _, _, _, _} -> {i.id, i} end)
+    versions = Map.new(rows, fn {_, c, version, _, _} -> {c.id, version} end)
 
-    visibility = Map.new(rows, fn {i, _, _, open} -> {i.id, if(open, do: 1, else: 2)} end)
+    visibility = Map.new(rows, fn {i, _, _, open, _} -> {i.id, if(open, do: 1, else: 2)} end)
+
+    boundaries = Map.new(rows, fn {i, _, _, _, boundary} -> {i.id, boundary} end)
 
     with true <- map_size(scopes) == length(ids),
          {:ok, :current} <- CMS.Articles.CoAuthors.Query.verify_community_versions(versions),
@@ -164,7 +201,8 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
              data = event.payload
              instance = Map.fetch!(scopes, data.scope_ref)
 
-             instance.article_id == data.article_ref and
+             is_nil(boundaries[instance.id]) == is_nil(data[:private_boundary]) and
+               instance.article_id == data.article_ref and
                instance.community_ref == data.community_ref and
                instance.physical_binding_id == data.physical_binding_id
            end) do
@@ -172,6 +210,13 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
         Map.new(origins, fn {row, event} ->
           scope = scopes[event.payload.scope_ref]
           proof = %{to_string(scope.community_id) => versions[scope.community_id]}
+
+          proof =
+            if boundary = boundaries[scope.id] do
+              Map.put(proof, "private:#{scope.community_id}", boundary)
+            else
+              proof
+            end
 
           # 隐藏期间被 Gate 排除的成员也要保留原绑定状态，恢复时才能重建扫描。
           proof =
@@ -262,8 +307,29 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
       types = %{comment: :integer, binding: :integer}
 
+      owner =
+        if Enum.any?(group, fn {_, event} -> event.payload[:private_boundary] end) do
+          Repo.get(User, communities[id].user_id)
+        end
+
       with %Ecto.Query{} = query <- CMS.Gate.scope(Comment, viewer, :read, context),
-           %Ecto.Query{} = public <- CMS.Gate.scope(Comment, nil, :read, context) do
+           %Ecto.Query{} = public <- CMS.Gate.scope(Comment, owner, :read, context) do
+        public =
+          if owner do
+            from(c in public,
+              where:
+                not exists(
+                  from(b in CMS.Model.CommentReviewBlock,
+                    where:
+                      b.comment_id == parent_as(:gate_comment_lifecycle).comment_id and
+                        is_nil(b.resolved_at)
+                  )
+                )
+            )
+          else
+            public
+          end
+
         query =
           if thread in [:doc, :blog, :changelog] do
             where(query, [gate_comment_lifecycle: life], life.state == :visible)
@@ -326,7 +392,8 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       with {:ok, marker} <- current.markers[data.comment_id],
            true <- marker_valid?(event, marker),
            {:ok, allowed} <- mention_allowed?(row, event, mentions) do
-        if allowed and not current.detached and MapSet.member?(current.actors, data.actor_id) and
+        if allowed and membership?(scope, data) and not current.detached and
+             MapSet.member?(current.actors, data.actor_id) and
              is_nil(scope.closed_at) and
              Enum.all?(
                target_ids(data),
@@ -342,6 +409,13 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       end
     end)
   end
+
+  defp membership?(scope, %{private_boundary: boundary, private_member_id: id} = data) do
+    CMS.Communities.PrivateMembers.verify(scope.community_id, data.recipient_id, boundary, id) ==
+      {:ok, :eligible}
+  end
+
+  defp membership?(_, _), do: true
 
   defp marker_valid?(event, marker) do
     data = event.payload
@@ -379,6 +453,11 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
   end
 
   defp role_valid?(_, _, _, _), do: false
+
+  defp mention_allowed?(%{reasons: [{role, _, :email}]}, _, _)
+       when role in ["reply", "comment"] do
+    {:ok, true}
+  end
 
   defp mention_allowed?(%{stream: "notification"}, _, _), do: {:ok, true}
 

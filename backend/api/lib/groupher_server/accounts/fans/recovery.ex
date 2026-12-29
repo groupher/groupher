@@ -56,19 +56,27 @@ defmodule GroupherServer.Accounts.Fans.Recovery do
       Recovery.authorize(:retry, %{work_type: :work_item}, item, identity)
   """
   def authorize(:retry, %{work_type: type}, row, _identity) when type in [:event, :work_item] do
-    case row do
-      nil ->
-        {:ok, :authorized}
-
-      _ ->
-        case source(row) do
-          {:ok, _} -> {:ok, :authorized}
-          _ -> {:error, :unauthorized}
-        end
+    with {:ok, registry} <- EventHub.live_registry(:follow),
+         {:ok, :authorized} <- check_source(row, registry) do
+      {:ok, :authorized}
+    else
+      _ -> {:error, :unauthorized}
     end
   end
 
   def authorize(_, _, _, _), do: {:error, :unauthorized}
+
+  defp check_source(nil, _), do: {:ok, :authorized}
+
+  defp check_source(row, registry) do
+    with {:ok, event} <- source(row),
+         %Model.Event{} = record <- Repo.get(Model.Event, event.id),
+         {:ok, ^event} <- EventHub.verify_source(registry, record) do
+      {:ok, :authorized}
+    else
+      _ -> {:error, :unauthorized}
+    end
+  end
 
   @doc """
   重试前重新核对原来源和当前关系资格。

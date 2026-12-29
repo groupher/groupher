@@ -59,6 +59,7 @@ defmodule GroupherServer.CMS.Communities do
   # Read
   @doc "Builds the canonical public Community collection scope."
   defdelegate public_query(), to: Query
+  defdelegate public_query(viewer), to: Query
 
   @doc "Fetches a Community through the Gate-scoped read boundary."
   @spec fetch(String.t()) :: T.domain_res(Community.t())

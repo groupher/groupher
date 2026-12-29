@@ -101,7 +101,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
       source: source
     }
 
-    with {:ok, state} <- state(data, meta, instance) do
+    with {:ok, state} <- delivery_state(data, meta, instance) do
       case state do
         :closed ->
           Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :withdrawn})
@@ -215,6 +215,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
          data =
            Map.merge(data, %{
              recipient_id: recipient,
+             private_boundary: fact.private_boundary,
              occurrence_ref: fact.resource_occurrence,
              community_ref: fact.community_ref
            }),
@@ -227,12 +228,26 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
   defp original_direct(fact, direct, recipient) do
     with true <- direct.payload.recipient_id == recipient,
-         {:ok, :visible} <- state(direct.payload, direct.meta, fact.instance) do
+         {:ok, :visible} <- delivery_state(direct.payload, direct.meta, fact.instance) do
       evidence(direct.payload, direct.meta, :comment)
     else
       _ -> {:error, :resource_unverified}
     end
   end
+
+  defp delivery_state(%{private_member_id: id, private_boundary: boundary} = data, meta, instance) do
+    case CMS.Communities.PrivateMembers.verify(
+           instance.community_id,
+           data.recipient_id,
+           boundary,
+           id
+         ) do
+      {:ok, :eligible} -> state(data, meta, instance)
+      {:error, _} -> {:ok, :closed}
+    end
+  end
+
+  defp delivery_state(data, meta, instance), do: state(data, meta, instance)
 
   defp state(data, meta, instance) do
     comment = Repo.get(Comment, data.comment_id)
@@ -284,13 +299,34 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
           CommentContext.for_thread(comment.thread, community_id: instance.community_id)
         )
 
+      viewer =
+        if is_integer(data[:private_boundary]) do
+          Repo.get!(Accounts.Model.User, community.user_id)
+        end
+
       public =
         CMS.Gate.scope(
           Comment,
-          nil,
+          viewer,
           :read,
           CommentContext.for_thread(comment.thread, community_id: instance.community_id)
         )
+
+      public =
+        if viewer do
+          from(c in public,
+            where:
+              not exists(
+                from(b in CMS.Model.CommentReviewBlock,
+                  where:
+                    b.comment_id == parent_as(:gate_comment_lifecycle).comment_id and
+                      is_nil(b.resolved_at)
+                )
+              )
+          )
+        else
+          public
+        end
 
       visible =
         Repo.all(
@@ -368,8 +404,14 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
     with {:ok, mentions} <- mention(data, meta),
          {:ok, channel} <- Messaging.comment_channel_in_transaction(data) do
       Enum.reduce_while(direct ++ mentions, {:ok, %{}}, fn key, {:ok, acc} ->
-        case channel(data, key, channel) do
-          {:ok, proof} -> {:cont, {:ok, Map.put(acc, key, proof)}}
+        source = {:comment, data.occurrence_ref, data.scope_ref}
+
+        with {:ok, proof} <- channel(data, key, channel),
+             {:ok, email} <-
+               Messaging.email_source_channel_in_transaction(data.recipient_id, source) do
+          proof = if proof.revoked, do: proof, else: %{proof | email: email}
+          {:cont, {:ok, Map.put(acc, key, proof)}}
+        else
           {:error, _} = error -> {:halt, error}
         end
       end)

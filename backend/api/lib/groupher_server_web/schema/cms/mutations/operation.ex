@@ -20,6 +20,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
   alias Passport.GateAction, as: Action
 
   object :cms_operation_mutations do
+    import_fields(:topic_mutations)
     @desc "Create a stable Article and its default mutable WorkingCopy"
     field :create_article, :article_working_copy do
       arg(:command_id, non_null(:id))
@@ -202,6 +203,32 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Communities.unset_category/3)
+    end
+
+    field :update_ticket_subscription, :community_subscription_update do
+      arg(:community, non_null(:string))
+      arg(:inner_id, non_null(:integer))
+      arg(:scope_ref, non_null(:id))
+      arg(:command_id, non_null(:id))
+      arg(:action, non_null(:community_subscription_action))
+      arg(:subscription_id, non_null(:id))
+      arg(:revision, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.update_ticket_subscription/3)
+    end
+
+    field :update_post_subscription, :community_subscription_update do
+      arg(:article, non_null(:article_path_input))
+      arg(:option, non_null(:post_subscription_option))
+      arg(:scope_ref, non_null(:id))
+      arg(:command_id, non_null(:id))
+      arg(:action, non_null(:community_subscription_action))
+      arg(:subscription_id, non_null(:id))
+      arg(:revision, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :article)
+      resolve(&R.CMS.Communities.update_post_subscription/3)
     end
 
     @desc "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"

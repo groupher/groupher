@@ -63,19 +63,18 @@ afterEach(() => {
 it.each([
   { dev: false, mode: 'production' },
   { dev: true, mode: 'development' },
-])('keeps the inbox closed in $mode', ({ dev, mode }) => {
+])('opens the inbox in $mode', async ({ dev, mode }) => {
   vi.stubEnv('DEV', dev)
   vi.stubEnv('MODE', mode)
   account.scope = 'user:a'
   view()
 
-  expect(screen.queryByRole('button', { name: 'inbox.title' })).toBeNull()
-  expect(account.summary).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('button', { name: /inbox.title.*3/ }))
+  expect(screen.getByText('user:a')).toBeInTheDocument()
+  expect(account.summary).toHaveBeenCalledWith('user:a')
 })
 
 it('requests only the current authenticated scope and closes the old inbox', async () => {
-  vi.stubEnv('DEV', true)
-  vi.stubEnv('MODE', 'test')
   const rerender = view()
   expect(account.summary).not.toHaveBeenCalled()
 

@@ -10,7 +10,7 @@ import PubSub from './pubsub'
  * Publish an in-app event message.
  *
  * This is the small event boundary between distant UI surfaces such as drawers,
- * article lists, passport editor, and search panel. Prefer a focused React prop
+ * article lists, and passport editor. Prefer a focused React prop
  * or store action for local state; use `send` when the sender and receiver do
  * not share a direct component owner.
  */
@@ -88,12 +88,3 @@ export const callSyncSelector = (data: TArticlePubSelector): void => {
 
 /** Runs the auth warn operation at the frontend shared boundary. */
 export const authWarn = (option: TLoginRequest = {}): void => requestLogin(option)
-
-/**
- * open search panel
- */
-export const openSearch = (): void => {
-  const type = TYPE.DRAWER.SEARCH_PANEL
-
-  send(EVENT.DRAWER.OPEN, { type })
-}

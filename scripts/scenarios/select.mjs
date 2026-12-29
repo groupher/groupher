@@ -35,6 +35,9 @@ const globalPaths = [
 const domains = {
   'accounts.json': [
     'frontend/core/ui/AccountUnit',
+    'frontend/e2e/fixtures/private-member',
+    'backend/api/lib/groupher_server/cms/tickets',
+    'backend/api/lib/groupher_server_web/resolvers/cms/tickets',
     'frontend/core/query/inbox',
     'frontend/core/query/inboxOperation',
     'frontend/core/stores/account',
@@ -42,6 +45,17 @@ const domains = {
     'backend/api/lib/groupher_server/messaging',
     'backend/api/lib/groupher_server_web/resolvers/accounts',
     'backend/api/lib/groupher_server_web/schema/account',
+  ],
+  'search.json': [
+    'frontend/core/ui/SearchBox',
+    'frontend/core/query/search',
+    'frontend/core/schemas/pages/search',
+    'frontend/core/unit/PostThread/ArticlesFilter',
+    'backend/api/lib/groupher_server/search',
+    'backend/api/lib/groupher_server/cms/search_artiments',
+    'backend/api/lib/groupher_server_web/resolvers/cms/search',
+    'backend/api/lib/groupher_server_web/schema/cms/cms_queries',
+    'backend/api/lib/groupher_server_web/schema/cms/cms_metrics',
   ],
   'landing.json': ['frontend/landing'],
   'assets.json': [

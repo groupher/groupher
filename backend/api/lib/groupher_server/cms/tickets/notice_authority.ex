@@ -9,9 +9,10 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias Accounts.Model.User
   alias Activity.Model.TicketLog
+  alias CMS.Communities.PrivateMembers
   alias CMS.Gate.Context.Scope
   alias CMS.Model.{Article, ArticleBinding, ArticleReviewBlock, Author, BindingInstance}
-  alias CMS.Model.{Comment, CommandReceipt, TicketState, TicketUpdate}
+  alias CMS.Model.{Comment, CommandReceipt, TicketState, TicketUpdate, Community}
   alias CMS.Tickets.{Model.Source, PublicPosts}
 
   @doc "只允许受信用户命令产生的公开 Ticket 事实。"
@@ -59,6 +60,83 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   end
 
   defp matches_update?(_, _), do: false
+
+  @doc "校验原 Ticket 活动及连续绑定，角色名单不作为订阅授权。"
+  def verify_subscription(%{type: :subs_ticket_scan, payload: data, meta: meta}) do
+    original = Map.merge(data, %{ticket_ref: data.target_ref, occurrence_ref: data.origin_ref})
+
+    with true <- Repo.in_transaction?(),
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+         true <-
+           instance.article_id == data.target_ref and instance.community_ref == data.community_ref,
+         {:ok, :pass} <-
+           CMS.Articles.MutationLock.admit([data.target_ref], [instance.community_id], :exclusive),
+         {:ok, state} <- verify(original, meta),
+         %Community{} = community <- Repo.get(Community, instance.community_id),
+         {:ok, boundary} <- PrivateMembers.boundary(community.id),
+         true <- valid_boundary?(boundary, data[:private_boundary]),
+         viewer = if(boundary > 0, do: Repo.get!(User, community.user_id)),
+         {:ok, current} <-
+           subscription_binding(data.target_ref, community, viewer, data[:private_boundary]) do
+      if state == :current and current == instance do
+        {:ok, :current}
+      else
+        {:ok, :terminated}
+      end
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_ticket_notice}
+    end
+  end
+
+  defp valid_boundary?(0, nil), do: true
+
+  defp valid_boundary?(current, original) do
+    is_integer(original) and original > 0 and original <= current
+  end
+
+  @doc "读取原 Ticket 活动、当前 Gate 和连续绑定，不获取写锁。"
+  def subscription_proof(%{type: :subs_ticket_scan, payload: data, meta: meta}, match) do
+    original = Map.merge(data, %{ticket_ref: data.target_ref, occurrence_ref: data.origin_ref})
+
+    with true <- match.target_ref == data.target_ref and match.scope_ref == data.scope_ref,
+         true <-
+           match.operation_ref == meta.operation_ref and match.occurred_at == meta.occurred_at,
+         true <-
+           match.selection_ref == data.activity_ref and match.occurrence_ref == data.origin_ref,
+         true <-
+           match.community_ref == data.community_ref and match.rule_boundary == data.boundary,
+         true <- match.private_boundary == data[:private_boundary],
+         true <-
+           match.post_generation == data.generation and
+             match.post_enabled_from_boundary == data.enabled_from,
+         {:ok, state} <- verify(original, meta),
+         %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
+         %Community{} = site <- Repo.get(Community, instance.community_id),
+         %User{} = viewer <- Repo.get(User, match.recipient_id),
+         {:ok, boundary} <- PrivateMembers.boundary(site.id),
+         true <- valid_boundary?(boundary, data[:private_boundary]),
+         {:ok, current} <-
+           subscription_binding(data.target_ref, site, viewer, data[:private_boundary]) do
+      eligible =
+        case data[:private_boundary] do
+          nil ->
+            is_nil(match.member_id)
+
+          original ->
+            is_integer(match.member_id) and
+              PrivateMembers.verify(site.id, viewer.id, original, match.member_id) ==
+                {:ok, :eligible}
+        end
+
+      access =
+        if state == :current and current == instance and eligible, do: :public, else: :terminated
+
+      {:ok, %{access: access, actor_id: data.actor_id, versions: %{}}}
+    else
+      _ -> {:error, :invalid_ticket_notice}
+    end
+  end
 
   @doc "核对受信命令主体、原活动、原公开更新和终止记录。"
   def verify(data, meta) do
@@ -141,9 +219,13 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
     end
   end
 
-  defp ticket_scopes(ids, community, viewer) do
-    with {:ok, tickets} <-
-           CMS.Gate.scope(TicketState, viewer, :read, Scope.Ticket.public(community)) do
+  defp ticket_scopes(ids, community, viewer, mode \\ :public) do
+    context =
+      if mode == :subscription,
+        do: Scope.Ticket.member(community),
+        else: Scope.Ticket.public(community)
+
+    with {:ok, tickets} <- CMS.Gate.scope(TicketState, viewer, :read, context) do
       query =
         from([ticket_state: state, ticket_binding: binding] in tickets,
           join: instance in BindingInstance,
@@ -164,6 +246,31 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
         )
 
       {:ok, Map.new(Repo.all(query), &{&1.article_id, &1})}
+    end
+  end
+
+  @doc "按社区内编号定位订阅目标，由本人选择入口继续复核可见性。"
+  def subscription_article(site, inner_id, actor) do
+    with {:ok, tickets} <-
+           CMS.Gate.scope(TicketState, actor, :read, Scope.Ticket.member(site)),
+         %Article{} = article <-
+           tickets
+           |> where([ticket_binding: b], b.inner_id == ^inner_id)
+           |> select([ticket_article: a], a)
+           |> Repo.one() do
+      {:ok, %{article | community: site}}
+    else
+      _ -> {:error, :resource_unverified}
+    end
+  end
+
+  @doc "私有订阅只使用成员可读的已发布用户 Ticket，角色名单仍走公开范围。"
+  def subscription_binding(id, site, viewer, nil), do: ticket_scope(id, site, viewer)
+
+  def subscription_binding(id, site, %User{} = viewer, boundary)
+      when is_integer(boundary) and boundary > 0 do
+    with {:ok, instances} <- ticket_scopes([id], site, viewer, :subscription) do
+      {:ok, Map.get(instances, id, :unavailable)}
     end
   end
 
@@ -245,7 +352,6 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   end
 
   alias CMS.Articles.MutationLock
-  alias CMS.Model.Community
   alias CMS.Tickets.NoticeFact
 
   @doc "一批原事件只加载一次活动、回执和公开更新，每社区复用同一 Gate 与角色集合。"

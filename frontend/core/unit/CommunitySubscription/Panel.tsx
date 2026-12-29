@@ -8,6 +8,7 @@ import Modal from '~/ui/Modal'
 import Choice from './Choice'
 import useSalon from './salon/panel'
 import SubscriptionPage from './SubscriptionPage'
+import TopicManager from './TopicManager'
 
 type TPanel = 'choice' | 'mine' | 'members'
 
@@ -45,7 +46,12 @@ export default function Panel({
               {panel === 'mine' ? '我的订阅' : community === slug ? title : community}
             </h2>
             {panel === 'choice' ? (
-              <Choice key={community} accountScope={scope} community={community} />
+              <>
+                <Choice key={community} accountScope={scope} community={community} />
+                {choice.data.topicAvailable && (
+                  <TopicManager key={community} accountScope={scope} community={community} />
+                )}
+              </>
             ) : (
               <SubscriptionPage
                 key={panel}

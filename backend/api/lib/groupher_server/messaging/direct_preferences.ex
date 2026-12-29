@@ -49,6 +49,8 @@ defmodule GroupherServer.Messaging.DirectPreferences do
       field(:recipient_id, :integer)
       field(:occurrence_ref, Ecto.UUID)
       field(:occurred_at, :utc_datetime)
+      field(:private_boundary, :integer)
+      field(:private_member_id, :integer)
       field(:generation, :integer)
       field(:enabled, :boolean)
       field(:operation_ref, Ecto.UUID)
@@ -57,6 +59,23 @@ defmodule GroupherServer.Messaging.DirectPreferences do
 
   @doc "直接渠道原凭据与可靠传输开关独立。"
   def enabled?, do: EventHub.comment_outbox_ready?()
+
+  @doc "本人设置版本。零表示尚未显式设置，原发生凭据使用首个正代次。"
+  def current(%User{id: id}) do
+    case Repo.get(Preference, id) do
+      nil -> {:ok, %{enabled: true, generation: 0}}
+      row -> {:ok, Map.take(row, [:enabled, :generation])}
+    end
+  end
+
+  # 隐式启用和首次确认启用共享原区间。按收件人固定标识，避免跨账号复用。
+  defp default_channel(id) do
+    <<ref::binary-size(16), _::binary>> = :crypto.hash(:sha256, "direct-default:#{id}")
+    %{recipient_id: id, enabled: true, generation: 1, operation_ref: Ecto.UUID.load!(ref)}
+  end
+
+  defp effective(id, nil), do: default_channel(id)
+  defp effective(_, row), do: row
 
   @doc "本人 Gate，锁定现行账户后再读取设置。"
   def authorize_in_transaction(%User{id: id}, {:direct_preferences, id}) do
@@ -98,7 +117,7 @@ defmodule GroupherServer.Messaging.DirectPreferences do
          },
          operation
        ) do
-    CMS.direct_comment_preference_closed_in_transaction(id, operation, generation - 1)
+    CMS.direct_comment_preference_closed_in_transaction(id, operation, max(1, generation - 1))
   end
 
   defp recheck_closed(_, _), do: {:ok, :unchanged}
@@ -108,7 +127,7 @@ defmodule GroupherServer.Messaging.DirectPreferences do
       recipient_id: id,
       generation: 1,
       enabled: enabled,
-      operation_ref: operation,
+      operation_ref: if(enabled, do: default_channel(id).operation_ref, else: operation),
       changed_at: DateTime.utc_now(:second)
     })
   end
@@ -147,18 +166,13 @@ defmodule GroupherServer.Messaging.DirectPreferences do
          {:ok, settings} <- lock_recipients(ids) do
       channels =
         Map.new(ids, fn id ->
-          row = settings[id]
+          row = effective(id, settings[id])
 
-          proof =
-            if row do
-              %{
-                generation: row.generation,
-                enabled: row.enabled,
-                preference_ref: row.operation_ref
-              }
-            else
-              %{}
-            end
+          proof = %{
+            generation: row.generation,
+            enabled: row.enabled,
+            preference_ref: row.operation_ref
+          }
 
           {id, proof}
         end)
@@ -177,7 +191,7 @@ defmodule GroupherServer.Messaging.DirectPreferences do
     with true <- enabled?(),
          {:ok, settings} <- lock_recipients([id]),
          {:ok, original} <- original_channel(data),
-         {:ok, current} <- preference_for(id, settings[id]) do
+         {:ok, current} <- preference_for(id, effective(id, settings[id])) do
       evaluate_channel(original, current)
     else
       false -> {:error, :direct_preferences_disabled}
@@ -189,7 +203,7 @@ defmodule GroupherServer.Messaging.DirectPreferences do
   def comment_history_in_transaction(recipient, sources) when length(sources) <= 500 do
     with true <- enabled?(),
          {:ok, settings} <- lock_recipients([recipient]),
-         {:ok, current} <- preference_for(recipient, settings[recipient]) do
+         {:ok, current} <- preference_for(recipient, effective(recipient, settings[recipient])) do
       Enum.reduce_while(sources, {:ok, :verified}, fn data, result ->
         with true <- data.recipient_id == recipient,
              {:ok, %{enabled: true} = original} <- original_channel(data),
@@ -226,11 +240,15 @@ defmodule GroupherServer.Messaging.DirectPreferences do
     end
   end
 
-  @doc "新 P1 的原事务只冻结实际新 R，缺行保留未知。"
+  @doc "新 P1 的原事务只冻结实际新 R，缺行冻结默认授权。"
   def capture_in_transaction(fact, receipts) do
     if enabled?() and receipts != [] do
-      with {:ok, preferences} <- lock_recipients(Enum.map(receipts, & &1.recipient_id)),
-           {:ok, rows} <- frozen_rows(fact, receipts, preferences) do
+      ids = Enum.map(receipts, & &1.recipient_id)
+
+      with {:ok, audience} <-
+             CMS.capture_mention_audience(fact.community_id, fact.private_boundary, ids),
+           {:ok, preferences} <- lock_recipients(ids),
+           {:ok, rows} <- frozen_rows(fact, receipts, preferences, audience) do
         {count, _} = Repo.insert_all(Proof, rows)
         {:ok, count}
       end
@@ -239,21 +257,35 @@ defmodule GroupherServer.Messaging.DirectPreferences do
     end
   end
 
-  defp frozen_rows(fact, receipts, preferences) do
+  defp frozen_rows(fact, receipts, preferences, audience) do
     Enum.reduce_while(receipts, {:ok, []}, fn receipt, {:ok, rows} ->
-      case freeze(fact, receipt, preferences[receipt.recipient_id]) do
-        {:ok, proof} ->
-          row =
-            proof.identity
-            |> Map.put(:occurred_at, receipt.occurred_at)
-            |> Map.merge(proof.original || %{})
+      key = {:mention, receipt.instance_id, receipt.scope_ref}
+      current = effective(receipt.recipient_id, preferences[receipt.recipient_id])
 
-          {:cont, {:ok, [row | rows]}}
+      with {:ok, proof} <- freeze(fact, receipt, current),
+           grant = Map.fetch!(audience, receipt.recipient_id),
+           {:ok, _} <- freeze_email(receipt.recipient_id, key, grant) do
+        row =
+          proof.identity
+          |> Map.put(:occurred_at, receipt.occurred_at)
+          |> Map.merge(proof.original || %{})
+          |> Map.merge(grant)
 
+        {:cont, {:ok, [row | rows]}}
+      else
         {:error, _} = error ->
           {:halt, error}
       end
     end)
+  end
+
+  defp freeze_email(_, _, %{private_boundary: boundary, private_member_id: nil})
+       when is_integer(boundary) do
+    {:ok, :denied}
+  end
+
+  defp freeze_email(recipient, key, _) do
+    GroupherServer.Messaging.EmailQueue.freeze_in_transaction(recipient, key)
   end
 
   @doc "批量核验原 P1/R 与当前渠道。待查结果由调用方保留，禁止无界轮询。"
@@ -276,25 +308,65 @@ defmodule GroupherServer.Messaging.DirectPreferences do
         )
         |> Map.new(&{{&1.instance_id, &1.scope_ref}, &1})
 
-      Enum.reduce_while(pairs, {:ok, %{}}, fn {fact, supplied}, {:ok, results} ->
-        key = {supplied.instance_id, supplied.scope_ref}
+      sources =
+        Enum.map(pairs, fn {_, receipt} ->
+          {receipt.recipient_id, {:mention, receipt.instance_id, receipt.scope_ref}}
+        end)
 
-        with %Receipt{} = actual <- receipts[key],
-             true <- identity(actual) == identity(supplied) and same_source?(fact, actual),
-             {:ok, result} <-
-               evaluate(actual, restore(proofs[key]), preferences[actual.recipient_id]) do
-          id = {actual.occurrence_ref, actual.scope_ref, actual.instance_id, actual.recipient_id}
-          {:cont, {:ok, Map.put(results, id, result)}}
-        else
-          {:error, _} = error -> {:halt, error}
-          _ -> {:halt, {:error, :inconsistent_direct_source}}
-        end
-      end)
+      with {:ok, emails} <- GroupherServer.Messaging.EmailQueue.channels_in_transaction(sources) do
+        resolve_pairs(pairs, receipts, proofs, preferences, emails)
+      end
     else
       false -> {:error, :direct_preferences_disabled}
       {:error, _} = error -> error
     end
   end
+
+  defp resolve_pairs(pairs, receipts, proofs, preferences, emails) do
+    Enum.reduce_while(pairs, {:ok, %{}}, fn {fact, supplied}, {:ok, results} ->
+      key = {supplied.instance_id, supplied.scope_ref}
+
+      with %Receipt{} = actual <- receipts[key],
+           true <- identity(actual) == identity(supplied) and same_source?(fact, actual),
+           {:ok, result} <-
+             evaluate_source(fact, actual, proofs[key], preferences[actual.recipient_id], emails) do
+        id = {actual.occurrence_ref, actual.scope_ref, actual.instance_id, actual.recipient_id}
+        {:cont, {:ok, Map.put(results, id, result)}}
+      else
+        {:error, _} = error -> {:halt, error}
+        _ -> {:halt, {:error, :inconsistent_direct_source}}
+      end
+    end)
+  end
+
+  defp evaluate_source(fact, receipt, proof, current, emails) do
+    with {:ok, state} <-
+           evaluate(receipt, restore(proof), effective(receipt.recipient_id, current)) do
+      cond do
+        is_nil(proof) ->
+          {:ok, state}
+
+        CMS.verify_mention_audience(fact, proof) != {:ok, :eligible} ->
+          {:ok, :terminated}
+
+        true ->
+          with_email(receipt, state, emails)
+      end
+    end
+  end
+
+  defp with_email(%Receipt{revoked_at: nil, withdrawn_at: nil} = receipt, state, emails)
+       when state != :pending do
+    key = {:mention, receipt.instance_id, receipt.scope_ref}
+
+    case Map.fetch(emails, {receipt.recipient_id, key}) do
+      {:ok, nil} -> {:ok, state}
+      {:ok, email} -> {:ok, {:with_email, state, email}}
+      :error -> {:error, :inconsistent_direct_preference}
+    end
+  end
+
+  defp with_email(_, state, _), do: {:ok, state}
 
   defp restore(nil), do: nil
 

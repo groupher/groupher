@@ -47,6 +47,53 @@ defmodule GroupherServer.Test.Subs.TopicRulesTest do
     }
   end
 
+  test "同快照撤标再加不继承首发，标签触发未交接时待查" do
+    row = %{
+      recipient_id: 10,
+      condition_start: 1,
+      channel_start: 1,
+      topic_query: query(%{"field" => "tag", "op" => "eq", "value" => "news"})
+    }
+
+    tags = [%{"id" => 1, "slug" => "news"}]
+
+    proof = fn values ->
+      digest = :crypto.hash(:sha256, :erlang.term_to_binary(values, [:deterministic]))
+      %{tag_digest: Base.encode16(digest, case: :lower)}
+    end
+
+    first = %{
+      row: %{actor_id: 20, private_boundary: nil, rule_boundary: 1, tags: tags},
+      version: %{revision: 1}
+    }
+
+    removed = %{
+      row: %{actor_id: 20, private_boundary: nil, rule_boundary: 2, tags: []},
+      version: nil
+    }
+
+    restored = %{
+      row: %{actor_id: 20, private_boundary: nil, rule_boundary: 3, tags: tags},
+      version: nil
+    }
+
+    hit = {:matched, proof.([[1, "news"]])}
+
+    assert {:ok, ^first} = Subs.TopicTagHistory.decide(row, [first], hit)
+
+    assert {:ok, :skip} =
+             Subs.TopicTagHistory.decide(row, [first, removed], {:not_matched, proof.([])})
+
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [first, removed, restored], hit)
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [first, removed], hit)
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [first], {:matched, proof.([])})
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [], hit)
+
+    edited = %{first | version: %{revision: 2}}
+    assert {:ok, ^first} = Subs.TopicTagHistory.decide(row, [first, edited], hit)
+    assert {:ok, ^edited} = Subs.TopicTagHistory.decide(row, [first, removed, edited], hit)
+  end
+
   test "绑定唯一社区、直接字段及预算，只接受 AND 与单叶条件" do
     tag = %{"field" => "tag", "op" => "eq", "value" => "news"}
     title = %{"field" => "title", "op" => "prefix", "value" => "Release"}
@@ -170,6 +217,51 @@ defmodule GroupherServer.Test.Subs.TopicRulesTest do
     assert recovered.identity == first.identity
     assert {:ok, :pending} = TopicRules.decide(@rule, p4, [p1, p3, p4])
     assert {:ok, :pending} = TopicRules.decide(@rule, p4, [p1, p2, p3])
+  end
+
+  test "编辑首次命中沿连续后缀归属，索引迟到和版本缺失保持待查" do
+    row = %{
+      recipient_id: 10,
+      topic_query: query(%{"field" => "title", "op" => "contains", "value" => "Docker"}),
+      condition_id: 11,
+      active_period: 1,
+      condition_start: 1,
+      channel_start: 1
+    }
+
+    versions =
+      for n <- 1..3 do
+        current = fact(n)
+
+        source = %{
+          community_ref: current.community,
+          scope_ref: current.scope,
+          target_ref: current.target,
+          author_id: current.author,
+          rule_boundary: current.boundary,
+          occurrence_ref: current.occurrence,
+          occurred_at: current.occurred_at
+        }
+
+        %{revision: n, fact: source}
+      end
+
+    [a, b, c] = versions
+    first = {a, :not_matched, :verified}
+    second = {b, :matched, :verified}
+    third = {c, :matched, :verified}
+    assert {:ok, %{anchor: anchor}} = Subs.TopicHistory.decide(row, [first, second, third])
+    assert anchor == b.fact.occurred_at
+    assert {:ok, :pending} = Subs.TopicHistory.decide(row, [first, third])
+
+    assert {:ok, :pending} =
+             Subs.TopicHistory.decide(row, [first, {b, :not_ready, :unverified}, third])
+
+    assert {:ok, :skip} =
+             Subs.TopicHistory.decide(row, [first, second, {c, :not_matched, :verified}])
+
+    assert {:ok, :skip} =
+             Subs.TopicHistory.decide(%{row | channel_start: 3}, [first, second, third])
   end
 
   test "撤权、换绑和下线终止，未知或迟到输入保留待核实" do

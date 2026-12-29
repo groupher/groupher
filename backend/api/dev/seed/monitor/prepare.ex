@@ -208,6 +208,11 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
     scope = {:community, community.id}
     coverage = fn _, _ -> {:ok, :pass} end
 
+    # 受控采集没有托管生产者水位。避免与正式 15 分钟闭窗共用修订基线，
+    # 仅在重合时取下一个 5 分钟边界，重入仍由已保存的 first_until 唯一确定。
+    mcp_until =
+      if rem(DateTime.to_unix(first), 900) == 0, do: DateTime.add(first, 300), else: first
+
     with {:ok, _} <-
            Monitor.finding_scan(scope, :ticket_projection_failure, %{
              from: DateTime.add(first, -900),
@@ -215,18 +220,19 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
              ingested_before: first,
              coverage: coverage
            }),
-         {:ok, _} <-
+         {:ok, scan} <-
            Monitor.finding_scan(scope, :mcp_parameter_error, %{
-             from: DateTime.add(first, -3600),
-             until: first,
-             ingested_before: first,
+             from: DateTime.add(mcp_until, -3600),
+             until: mcp_until,
+             ingested_before: mcp_until,
              coverage: coverage
            }),
+         {:ok, :pass} <- verify_community_mcp(scope, scan, saved["call_ids"]),
          {:ok, _} <-
            Monitor.finding_scan(:global, :mcp_parameter_error, %{
-             from: DateTime.add(first, -3600),
-             until: first,
-             ingested_before: first,
+             from: DateTime.add(mcp_until, -3600),
+             until: mcp_until,
+             ingested_before: mcp_until,
              coverage: coverage
            }) do
       {:ok,
@@ -235,6 +241,28 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
          "api_confirmation_earliest_until",
          DateTime.to_iso8601(DateTime.add(first, 300))
        )}
+    end
+  end
+
+  # 重入时相同窗口可能返回 stale，只有本轮调用仍在开放发现中才允许继续。
+  defp verify_community_mcp(scope, %{result: result, findings: count}, calls)
+       when result in [:applied, :stale] do
+    with {:ok, identity} <- Monitor.Findings.Window.identity(scope) do
+      query =
+        from(f in Monitor.Findings.Model.Finding,
+          where:
+            f.environment == ^identity.environment and f.scope_key == ^identity.scope_key and
+              f.source == "mcp" and f.detector == "mcp_parameter_error" and
+              f.component == "community_analysis_pages" and f.reason == "days:invalid_input" and
+              f.active and f.status == "open" and f.created_at <= ^DateTime.utc_now(:second) and
+              fragment("? @> ?", f.evidence_refs, type(^calls, {:array, Ecto.UUID}))
+        )
+
+      if Repo.exists?(query) do
+        {:ok, :pass}
+      else
+        {:error, {:monitor_community_mcp_missing, result, count}}
+      end
     end
   end
 end

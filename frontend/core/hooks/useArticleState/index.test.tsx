@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 import { THREAD } from '~/const/thread'
@@ -76,4 +76,22 @@ describe('useArticleState', () => {
       queryClient.getQueryState(articleQueryKeys.statsBatch('home', THREAD.POST, ['42'])),
     ).toBeUndefined()
   })
+})
+
+it('撤权复核失败后不再展示缓存中的计数', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const key = articleQueryKeys.stats('home', THREAD.POST, '42')
+  client.setQueryData(key, stats)
+  const { result } = renderHook(() => useArticleState(article), { wrapper: wrapperFor(client) })
+  expect(result.current?.stats?.views).toBe(3)
+  await client
+    .fetchQuery({
+      queryKey: key,
+      queryFn: async () => {
+        throw new Error('revoked')
+      },
+      staleTime: 0,
+    })
+    .catch(() => undefined)
+  await waitFor(() => expect(result.current?.stats).toBeNull())
 })

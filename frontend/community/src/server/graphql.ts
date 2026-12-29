@@ -35,6 +35,13 @@ export const setPrivateCacheHeader = (): void => {
   setResponseHeader('cache-control', 'private, no-store')
 }
 
+/** 读取成员凭据时先禁止共享缓存，匿名请求沿用各加载器的缓存策略。 */
+export const getPrivateRequestToken = (): string | null => {
+  const token = getAuthToken()
+  if (token) setPrivateCacheHeader()
+  return token
+}
+
 type ScenarioSql = {
   requestId: string
   status: string

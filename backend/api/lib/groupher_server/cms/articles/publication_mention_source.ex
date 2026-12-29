@@ -2,14 +2,14 @@ defmodule GroupherServer.CMS.Articles.PublicationMentionSource do
   @moduledoc """
   Blog、Changelog 和 Doc 的独立发布提及来源。
 
-      本文章首次公开 -> 原发生与渠道 -> CMS Outbox
+      本文章首次公开 -> 原发生与渠道 -> 当前唯一交付方
   """
 
   use GroupherServer.EventHub
 
   @identity [:instance_ref, :scope_ref]
   @original [:article_ref, :thread, :selection_ref, :recipient_id, :actor_id, :occurrence_ref]
-  @channel [:generation, :enabled, :preference_ref]
+  @channel [:generation, :enabled, :preference_ref, :private_boundary, :private_member_id]
 
   event(:article_publication_mention_waiting,
     required: @identity ++ @original,

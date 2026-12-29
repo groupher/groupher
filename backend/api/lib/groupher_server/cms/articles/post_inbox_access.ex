@@ -82,6 +82,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
 
   defp valid_row?(_), do: false
 
+  defp valid_reason?({"mention", ref, :email}), do: Ecto.UUID.cast(ref) == {:ok, ref}
+
   defp valid_reason?({type, ref, generation})
        when type in ["mention", "subscription", "subscription_history"] and is_integer(generation) and
               generation > 0 do
@@ -126,10 +128,11 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
     {"publication", occurrence} = row.occurrence
 
     with {%PostPublication{scope_ref: ^scope} = fact, origin} <- facts[occurrence],
-         true <- row.actor_id == fact.author_id and recipient != fact.author_id,
+         true <- actor_matches?(row, fact) and recipient != fact.author_id,
          true <- DateTime.compare(row.occurred_at, fact.occurred_at) == :eq,
          {:ok, source} <- verify_source(registry, origin) do
-      Map.delete(source.payload, :recovery_deadline) == Map.take(fact, @source_fields) and
+      Map.delete(source.payload, :recovery_deadline) ==
+        CMS.Articles.PostPublications.source_fields(fact) and
         source.meta.operation_ref == fact.operation_ref and
         source.meta.occurred_at == fact.occurred_at and
         source.meta.suboperation_ref == fact.suboperation_ref
@@ -137,6 +140,9 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
       _ -> false
     end
   end
+
+  defp actor_matches?(%{reasons: [{"mention", _, :email}]}, _), do: true
+  defp actor_matches?(row, fact), do: row.actor_id == fact.author_id
 
   @doc "按连续绑定保存生命周期与公开性版本，隐藏期间也可用于站内扫描复验。"
   def binding_dependencies(scope_refs) do
@@ -149,23 +155,31 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
           on: a.article_id == i.article_id,
           join: c in CommunityLifecycle,
           on: c.community_id == i.community_id,
+          left_join: private in "private_communities",
+          prefix: "cms",
+          on: private.community_id == i.community_id,
           left_join: trash in ArticleBindingTrash,
           on: trash.binding_id == i.physical_binding_id,
           where: i.id in ^ids,
           select:
             {i.id, i.article_id, a.version, i.community_id, c.version,
-             is_nil(i.closed_at) and is_nil(trash.id)}
+             is_nil(i.closed_at) and is_nil(trash.id), private.boundary}
         )
       )
 
     dependencies =
-      Map.new(rows, fn {scope, article, article_version, community, community_version, open} ->
-        {scope,
-         %{
-           "article:#{article}" => article_version,
-           "binding:#{scope}" => if(open, do: 1, else: 2),
-           Integer.to_string(community) => community_version
-         }}
+      Map.new(rows, fn {scope, article, article_version, community, community_version, open,
+                        boundary} ->
+        versions = %{
+          "article:#{article}" => article_version,
+          "binding:#{scope}" => if(open, do: 1, else: 2),
+          Integer.to_string(community) => community_version
+        }
+
+        versions =
+          if boundary, do: Map.put(versions, "private:#{community}", boundary), else: versions
+
+        {scope, versions}
       end)
 
     if map_size(dependencies) == length(ids) do
@@ -349,11 +363,13 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
          true <- r.source_ref == fact.target_ref and r.selection_ref == fact.selection_ref,
          true <- r.occurrence_ref == fact.occurrence_ref and r.occurred_at == fact.occurred_at,
          true <-
-           proof.recipient_id == r.recipient_id and proof.enabled and
-             proof.generation == generation,
+           proof.recipient_id == r.recipient_id and channel_matches?(proof, generation),
          true <-
            proof.occurrence_ref == fact.occurrence_ref and proof.occurred_at == fact.occurred_at do
       cond do
+        CMS.Articles.MentionAudience.verify(fact, proof) != {:ok, :eligible} ->
+          :ended
+
         r.revoked_at || r.withdrawn_at ->
           :ended
 
@@ -399,7 +415,8 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
       {%Match{authorization_type: :public_post, condition_option_type: :post_publication} = match,
        current} ->
         if verified_match?(match, generation, fact, source) do
-          subscription_role(type, true, current)
+          authorized = Subs.verify_membership(match, fact) == {:ok, :eligible}
+          subscription_role(type, authorized, current)
         else
           :unknown
         end
@@ -408,6 +425,12 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
         :unknown
     end
   end
+
+  defp channel_matches?(proof, :email) do
+    is_integer(proof.generation) and proof.generation > 0 and is_boolean(proof.enabled)
+  end
+
+  defp channel_matches?(proof, generation), do: proof.enabled and proof.generation == generation
 
   defp subscription_role("subscription", true, true), do: :active
   defp subscription_role(_, true, _), do: :history

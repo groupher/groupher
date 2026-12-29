@@ -15,7 +15,9 @@ defmodule GroupherServer.CMS.SearchArtiments do
 
   @doc "Searches with a validated SearchArtiments query using the configured platform adapter."
   @spec search(map(), term()) :: T.domain_res(Helper.ORM.Pagi.Page.t())
-  def search(%Query{} = query), do: platform().search(query)
+  def search(%Query{} = query) do
+    GroupherServer.Search.legacy_read(fn -> platform().search(query) end)
+  end
 
   @doc "Builds a validated search query from raw attributes and canonical pagination input, then executes it."
   def search(attrs, pagi) when is_map(attrs) do

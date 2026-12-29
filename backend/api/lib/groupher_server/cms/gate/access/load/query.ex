@@ -367,7 +367,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
        %CommentContext{
          comment: canonical,
          comment_lifecycle: comment_lifecycle,
-         public_readable?: public_comment_reachable?(canonical, community),
+         public_readable?: public_comment_reachable?(canonical, parent_context, actor),
          comment_author_user_id: canonical.author_id,
          article: parent_resource(parent_context),
          article_lifecycle: parent_lifecycle(parent_context),
@@ -386,14 +386,34 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     end
   end
 
-  defp public_comment_reachable?(comment, community) do
+  defp public_comment_reachable?(comment, parent, actor) do
+    community = parent.community
+
     context =
       CMS.Gate.Context.Scope.Comment.for_thread(comment.thread, community_id: community.id)
 
-    Comment
-    |> CMS.Gate.scope(nil, :read, context)
-    |> where([c], c.id == ^comment.id)
-    |> Repo.exists?()
+    # 私有 Post 需要当前成员资格。作者及审核员的读取例外不能绕过写入阻断。
+    viewer = if comment.thread == :post, do: actor
+
+    query = CMS.Gate.scope(Comment, viewer, :read, context)
+    query = where(query, [c], c.id == ^comment.id)
+
+    if viewer do
+      not parent.review_restricted? and
+        Repo.exists?(
+          from(c in query,
+            where:
+              not exists(
+                from(b in CMS.Model.CommentReviewBlock,
+                  where: b.comment_id == ^comment.id and is_nil(b.resolved_at),
+                  select: 1
+                )
+              )
+          )
+        )
+    else
+      Repo.exists?(query)
+    end
   end
 
   defp comment_resource(id, :locked), do: Queries.resource(Comment, id)

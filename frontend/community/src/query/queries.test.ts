@@ -35,6 +35,10 @@ describe('Community query freshness', () => {
     const query = communityQueries.stats(queryClient, 'home', THREAD.POST, ['1'])
 
     expect(query.staleTime).toBe(600_000)
+    expect(query.meta?.hydration).toBe('private')
+    expect(communityQueries.stat(queryClient, 'home', THREAD.POST, '1').meta?.hydration).toBe(
+      'private',
+    )
     expect(query.structuralSharing).toBeTypeOf('function')
   })
 
@@ -108,4 +112,12 @@ describe('Community query freshness', () => {
       articleQueries.changelogs(filter, config).queryKey,
     )
   })
+})
+
+it('工单详情按账号隔离，退出共享 hydration', () => {
+  const member = communityQueries.ticket('home', 23, 'user:member')
+  expect(member.queryKey).not.toEqual(communityQueries.ticket('home', 23, 'user:owner').queryKey)
+  expect(member.queryKey).not.toEqual(communityQueries.ticket('home', 23).queryKey)
+  expect(member.meta?.hydration).toBe('private')
+  expect(member.gcTime).toBe(0)
 })
