@@ -7,10 +7,8 @@
 import BUTTON_PREFIX from '~/const/button_prefix'
 import { COMMUNITY_LAYOUT } from '~/const/layout'
 import { CONDITION_MODE, PUBLISH_MODE } from '~/const/mode'
-import TYPE from '~/const/type'
 import useArticlesFilter from '~/hooks/useArticlesFilter'
 import useLayout from '~/hooks/useLayout'
-import usePagedPosts from '~/hooks/usePagedPosts'
 import { callGEditor, callSyncSelector } from '~/signal'
 import type { TArticleCat, TArticleOrder, TSpace } from '~/spec'
 import PublishButton from '~/ui/Buttons/PublishButton'
@@ -24,8 +22,6 @@ type TProps = TSpace
 export default function ArticlesFilter({ ...spacing }: TProps) {
   const s = useSalon({ ...spacing })
 
-  const { resState } = usePagedPosts()
-  const isLoading = resState === TYPE.RES_STATE.LOADING
   const { communityLayout } = useLayout()
 
   const { cat: activeCat, order: activeOrder, updateActiveFilter } = useArticlesFilter()
@@ -54,7 +50,7 @@ export default function ArticlesFilter({ ...spacing }: TProps) {
       />
       <div className='mr-2.5' />
       <div className='grow' />
-      <SearchBoxView communityLayout={communityLayout} loading={isLoading} />
+      <SearchBoxView communityLayout={communityLayout} />
       {communityLayout === COMMUNITY_LAYOUT.SIDEBAR && (
         <PublishButton
           text='参与讨论'
