@@ -2,14 +2,14 @@
 
 > 状态：current
 
-嵌入入口在成员访问路径中的作用见[公开社区体验](../product/community.md)。
-
-Groupher Widget 在客户网站显示社区已启用的 Post、Kanban、Changelog 和 Doc。Loader 先读取公开外观配置再显示悬浮球。访客点击悬浮球时，classic loader 加载带 hash 的 Lit runtime，在 Shadow DOM 中打开面板并读取首屏。默认面板宽 384px；桌面可放大为 475px。头部使用 Groupher 的静态壁纸。面板开合与放大使用浏览器原生动画，并响应减少动态效果偏好。
+Groupher Widget 在客户网站显示社区已启用的 Post、Kanban、Changelog 和 Doc。Loader 先读取公开外观配置再显示悬浮球。匿名浏览时，用户点击悬浮球后，classic loader 加载带 hash 的 Lit runtime，在 Shadow DOM 中打开面板并读取首屏。默认面板宽 384px，支持放大的桌面视图可扩展至 475px。发帖编辑器顶部提供与 Community 一致的四个分类和整帖可见范围，窄屏可通过返回按钮离开编辑器。头部使用 Groupher 的静态壁纸。面板开合与放大使用浏览器原生动画，并响应减少动态效果偏好。
 
 ## 从 Workspace 接入
 
 社区 Lord 打开 Workspace 的 `/$community/widgets/`，保存允许嵌入的精确 HTTPS origin，启用安装并复制代码。每页粘贴一次脚本即可显示悬浮球。重新打开 Workspace 仍能复制相同公开安装 ID。轮换后更新网站上的代码。[安装管理](../../frontend/core/unit/DsbThread/Widgets/index.tsx) · [Loader](../../frontend/widget/src/loader/install.ts)
 Workspace 的环境采集开关默认关闭。开启后，发言可附浏览器和操作系统类别、视口宽高。宿主可在已有安装脚本上填写 `data-app-version="2.4.1"`，用于记录发布版本。应用版本最多 64 个字符，允许英文字母、数字、点、下划线、加号和连字符。仅有该发言读取权的社区管理员可查看环境详情。
+
+Dash 的环境采集开关默认关闭。开启后，发言可附浏览器和操作系统类别、视口宽高。宿主可在已有安装脚本上填写 `data-app-version="2.4.1"`，用于记录发布版本。应用版本最多 64 个字符，允许英文字母、数字、点、下划线、加号和连字符。仅有该发言读取权的社区管理员可查看环境详情。
 
 Landing 使用相同协议。将 Workspace 签发的公开 ID 填入构建环境变量 `VITE_GROUPHER_WIDGET_ID`（本地 Dev Hub 对应 landing 服务配置），发布时重新构建并部署 Landing。本地开发更新服务配置后通过 Dev Hub 重启 Landing。轮换会立即使旧 ID 失效，使用该安装的 Landing 必须同步更新构建环境变量。配置后右下角出现「社区动态」悬浮按钮，页面未配置 ID 时省略入口和脚本。Landing 的开发启动和生产构建会先准备 Widget 静态资源。[Landing 安装代码](../../frontend/landing/src/routes/__root.tsx) · [静态构建](../../frontend/landing/scripts/sync-widget-assets.mjs)
 

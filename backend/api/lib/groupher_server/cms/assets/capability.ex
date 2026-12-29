@@ -27,6 +27,30 @@ defmodule GroupherServer.CMS.Assets.Capability do
     encoded <> "." <> Base.url_encode64(signature, padding: false)
   end
 
+  @doc "Issues a short-lived Assets Hub image read URL for an already authorized server consumer."
+  def image_read_url(asset, version, ttl_seconds) when ttl_seconds in 1..120 do
+    read_url(asset, version, ttl_seconds, "review.read", "/review/")
+  end
+
+  def attachment_read_url(asset) do
+    read_url(asset, asset.content_hash || asset.url_hash, 30, "attachment.read", "/attachments/")
+  end
+
+  defp read_url(asset, version, ttl_seconds, purpose, path) do
+    token =
+      sign(%{
+        "assetId" => asset.id,
+        "expiresAt" =>
+          DateTime.utc_now(:second) |> DateTime.add(ttl_seconds, :second) |> DateTime.to_iso8601(),
+        "immutableVersion" => version,
+        "mimeType" => asset.mime_type,
+        "objectKey" => asset.storage_key,
+        "purpose" => purpose
+      })
+
+    String.trim_trailing(public_endpoint(), "/") <> path <> token
+  end
+
   @doc "Returns the configured public asset endpoint used to construct canonical URLs."
   @spec public_endpoint() :: String.t()
   def public_endpoint do

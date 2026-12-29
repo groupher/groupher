@@ -134,6 +134,12 @@ const assetServer = createServer(async (request, response) => {
     response.end(svg('#b45309', 'CORS denied'))
     return
   }
+  if (url.pathname === '/font/allowed.ttf' || url.pathname === '/font/denied.ttf') {
+    const headers =
+      url.pathname === '/font/allowed.ttf' ? { 'Access-Control-Allow-Origin': HOST_ORIGIN } : {}
+    await sendFile(response, join(demoDir, 'matrix.ttf'), 'font/ttf', headers)
+    return
+  }
   if (url.pathname === '/frame.html') {
     response.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
@@ -204,6 +210,11 @@ const hostServer = createServer(async (request, response) => {
     return
   }
 
+  if (url.pathname === `/api/widgets/${WIDGET_ID}/session/account` && request.method === 'POST') {
+    response.writeHead(204, { 'Cache-Control': 'no-store' })
+    response.end()
+    return
+  }
   if (request.method !== 'GET') {
     json(response, 405, { error: 'Method not allowed' })
     return

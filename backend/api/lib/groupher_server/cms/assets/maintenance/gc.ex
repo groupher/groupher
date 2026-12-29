@@ -16,6 +16,7 @@ defmodule GroupherServer.CMS.Assets.GC do
 
   alias CMS.Model.{
     ArticleAssetRef,
+    CommentAssetRef,
     Community,
     CommunityApplicationLogoUpload,
     CommunityAsset,
@@ -29,7 +30,13 @@ defmodule GroupherServer.CMS.Assets.GC do
   def candidates(%Community{id: community_id}, opts \\ []) do
     with {:ok, _} <- Completeness.guard(community_id) do
       cutoff = cutoff(opts)
-      {:ok, community_id |> candidate_query(cutoff) |> Repo.all() |> describe_candidates()}
+
+      assets =
+        Repo.all(
+          from(asset in eligible_assets(cutoff), where: asset.community_id == ^community_id)
+        )
+
+      {:ok, describe_candidates(assets)}
     end
   end
 
@@ -38,13 +45,24 @@ defmodule GroupherServer.CMS.Assets.GC do
     DateTime.add(DateTime.utc_now(:second), -seconds, :second)
   end
 
-  defp candidate_query(community_id, cutoff) do
+  @doc "Builds the common asset, content-reference, retention and legal-hold fence for cleanup."
+  def eligible_assets(cutoff) do
     from(asset in CommunityAsset,
       as: :asset,
       where:
-        asset.community_id == ^community_id and asset.status == :active and
+        asset.status == :active and
           is_nil(asset.deleted_at) and is_nil(asset.archived_at) and asset.inserted_at <= ^cutoff,
       where: not exists(authoritative_refs_query()),
+      where:
+        not exists(from(ref in CommentAssetRef, where: ref.asset_id == parent_as(:asset).id)),
+      where:
+        not exists(
+          from(a in CMS.Model.PageAnnotation,
+            where:
+              a.image_asset_id == parent_as(:asset).id or
+                a.thumbnail_asset_id == parent_as(:asset).id
+          )
+        ),
       where: not exists(pending_upload_query()),
       where: asset.community_id not in subquery(CMS.Import.active_community_ids()),
       where: not exists(pending_replacement_query()),

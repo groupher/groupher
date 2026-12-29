@@ -24,6 +24,8 @@ defmodule GroupherServer.Accounts.Profiles.Query do
       Accounts.Profiles.Query.profile(user)
   """
   @spec profile(User.t()) :: {:ok, User.t()} | {:error, term()}
+  def profile(%User{type: :anonymous}), do: {:error, :not_found}
+
   def profile(%User{} = user) do
     with {:ok, user} <- assign_meta(user) do
       assign_contributes(user)

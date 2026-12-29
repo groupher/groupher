@@ -4,6 +4,8 @@ schema {
 }
 
 type RootQueryType {
+  widgetEditorItems(target: WidgetEditorTarget!): [WidgetEditorItem!]!
+
   widgetInstallation(community: String!): WidgetInstallation
 
   widgetBootstrap: WidgetPublicBootstrap
@@ -776,8 +778,16 @@ type RootQueryType {
 }
 
 type RootMutationType {
+  createWidgetEditUpload(
+    target: WidgetEditorTarget!, itemType: WidgetItemType!, id: ID!, commandId: ID!, file: CommunityAssetUploadFileInput!
+  ): WidgetItemUpload
+
+  moderateWidgetItem(
+    article: ArticlePathInput!, submissionId: ID!, itemType: WidgetItemType!, itemKey: ID!, removed: Boolean!, commandId: ID!
+  ): ID!
+
   saveWidgetInstallation(
-    community: String!, allowedOrigins: [String!]!, enabled: Boolean!, theme: String, wallpaper: String
+    community: String!, allowedOrigins: [String!]!, enabled: Boolean!, captureEnvironment: Boolean, urlQueryAllowlist: [String!], siteName: String, theme: String, wallpaper: String
   ): WidgetInstallation!
 
   rotateWidgetInstallation(community: String!, publicId: String!): WidgetInstallation!
@@ -1139,6 +1149,10 @@ type RootMutationType {
 
   "Save one Article WorkingCopy patch at its current revision"
   saveWorkingCopy(
+    itemEdits: [WidgetItemEditInput!]
+
+    annotationNotes: [AnnotationNoteEditInput!]
+
     commandId: ID!
 
     articleId: ID!
@@ -1646,10 +1660,15 @@ type RootMutationType {
   createComment(article: ArticlePathInput!, bodyBag: ArtimentBodyBagInput!, commandId: ID!): ArticleCommentResult
 
   "update a comment"
-  updateComment(comment: CommentPathInput!, bodyBag: ArtimentBodyBagInput!, expectedVersion: Int!, commandId: ID!): ArticleCommentResult
+  updateComment(
+    itemEdits: [WidgetItemEditInput!], annotationNotes: [AnnotationNoteEditInput!], comment: CommentPathInput!, bodyBag: ArtimentBodyBagInput!, expectedVersion: Int!, commandId: ID!
+  ): ArticleCommentResult
 
   "delete a comment"
   deleteComment(comment: CommentPathInput!, commandId: ID!): ArticleCommentResult
+
+  "restore a comment"
+  restoreComment(comment: CommentPathInput!, commandId: ID!): ArticleCommentResult
 
   "reply to a comment"
   replyComment(comment: CommentPathInput!, bodyBag: ArtimentBodyBagInput!, commandId: ID!): ArticleCommentResult
@@ -2307,6 +2326,11 @@ type RootMutationType {
 
   "Resolves an alert item using its expected version."
   resolveAlertItem(id: ID!, resolution: String!, expectedVersion: Int!, commandId: ID!): AlertWallCommandResult!
+}
+
+input AnnotationNoteEditInput {
+  id: ID!
+  note: String!
 }
 
 enum ImportJobStatus {
@@ -7764,7 +7788,17 @@ type DocCoverPinnedDoc {
   doc: Doc!
 }
 
+type WorkingCopyAnnotationNote {
+  id: ID!
+  note: String!
+}
+
 type ArticleWorkingCopy {
+  "Snapshot currently published for this article."
+  publishedSnapshot: ArticleSnapshot
+
+  annotationNotes(community: String!): [WorkingCopyAnnotationNote!]!
+
   "ID of this editable copy."
   id: ID!
 
@@ -8456,7 +8490,48 @@ type ArtimentBody {
   thumbnail: Json!
 }
 
+type SubmissionAttachment {
+  filename: String!
+  commentInnerId: ID
+  downloadUrl: String!
+}
+
+type WidgetEnvironment {
+  browser: String
+  os: String
+  width: Int
+  height: Int
+  appVersion: String
+}
+
+type PageAnnotation {
+  publicAuthor: PublicAuthor
+  imageUrl: String
+  thumbnailUrl: String
+  hostUrl: String
+  id: ID!
+  note: String!
+  anchor: Json!
+  visibility: String!
+  commentInnerId: ID
+}
+
 type Post implements Article {
+  widgetSiteName: String
+
+  widgetEnvironment(community: String!): WidgetEnvironment
+
+  widgetAnnotationSummary(community: String!): String
+
+  submissionAttachments(community: String!): [SubmissionAttachment!]!
+
+  widgetModerationItems(community: String!): [WidgetModerationItem!]!
+
+  recoverableWidgetReplies(community: String!): [ID!]!
+
+  "Published annotations on this post and its readable replies in the requested community."
+  pageAnnotations(community: String!): [PageAnnotation!]!
+
   "Stable article ID, distinct from its community-local ID."
   id: ID!
 
@@ -8502,6 +8577,8 @@ type Post implements Article {
   "Tags attached to the article snapshot."
   articleTags: [CommunityTag]
 
+  publicAuthor: PublicAuthor
+
   "User who authored the article."
   author: User
 
@@ -8528,6 +8605,12 @@ type Post implements Article {
 
   "Snapshots of users who participated in the article's comments."
   commentsParticipants: [ParticipantSnapshotUser!]!
+
+  "Creation source of this post; null for ordinary posts."
+  source: String
+
+  "Installation hostname at posting time."
+  widgetSite: String
 
   "Post category, including question posts."
   cat: ArticleCatEnum
@@ -8596,6 +8679,8 @@ type Changelog implements Article {
 
   "Tags attached to the article snapshot."
   articleTags: [CommunityTag]
+
+  publicAuthor: PublicAuthor
 
   "User who authored the article."
   author: User
@@ -8679,6 +8764,8 @@ type Doc implements Article {
 
   "Tags attached to the article snapshot."
   articleTags: [CommunityTag]
+
+  publicAuthor: PublicAuthor
 
   "User who authored the article."
   author: User
@@ -8765,6 +8852,8 @@ type Blog implements Article {
 
   "Tags attached to the article snapshot."
   articleTags: [CommunityTag]
+
+  publicAuthor: PublicAuthor
 
   "User who authored the article."
   author: User
@@ -10075,6 +10164,15 @@ type CommentMeta {
 }
 
 type CommentReply {
+  widgetEnvironment(community: String!): WidgetEnvironment
+
+  widgetSite: String
+
+  widgetSiteName: String
+
+  "Creation source of this comment, independent of its post."
+  source: String
+
   "Comment ID within its article."
   innerId: ID
 
@@ -10083,6 +10181,8 @@ type CommentReply {
 
   "Revision of the comment body."
   bodyVersion: Int!
+
+  publicAuthor: PublicAuthor
 
   "User who wrote the comment."
   author: User
@@ -10180,6 +10280,15 @@ type CommentEditorContent {
 }
 
 type Comment {
+  widgetEnvironment(community: String!): WidgetEnvironment
+
+  widgetSite: String
+
+  widgetSiteName: String
+
+  "Creation source of this comment, independent of its post."
+  source: String
+
   "Comment ID within its article."
   innerId: ID
 
@@ -10188,6 +10297,8 @@ type Comment {
 
   "Revision of the comment body."
   bodyVersion: Int!
+
+  publicAuthor: PublicAuthor
 
   "User who wrote the comment."
   author: User
@@ -10360,9 +10471,6 @@ type PostLite {
   "Bounded upvote member preview for this list entry."
   meta: ArticleLiteMeta!
 
-  "User who authored the article."
-  author: CommonUser!
-
   "Community for this listing."
   community: Community!
 
@@ -10377,6 +10485,16 @@ type PostLite {
 
   "Category assigned to the article, when applicable."
   cat: ArticleCatEnum
+
+  author: CommonUser
+
+  publicAuthor: PublicAuthor
+
+  "Creation source of the post."
+  source: String
+
+  "Installation hostname at posting time."
+  widgetSite: String
 
   "Whether the article is pinned in this community."
   isPinned: Boolean!
@@ -10412,9 +10530,6 @@ type BlogLite {
   "Bounded upvote member preview for this list entry."
   meta: ArticleLiteMeta!
 
-  "User who authored the article."
-  author: CommonUser!
-
   "Community for this listing."
   community: Community!
 
@@ -10429,6 +10544,8 @@ type BlogLite {
 
   "Category assigned to the article, when applicable."
   cat: ArticleCatEnum
+
+  author: CommonUser!
 
   "Workflow status of the article."
   status: ArticleStatusEnum
@@ -10467,9 +10584,6 @@ type ChangelogLite {
   "Bounded upvote member preview for this list entry."
   meta: ArticleLiteMeta!
 
-  "User who authored the article."
-  author: CommonUser!
-
   "Community for this listing."
   community: Community!
 
@@ -10484,6 +10598,8 @@ type ChangelogLite {
 
   "Category assigned to the article, when applicable."
   cat: ArticleCatEnum
+
+  author: CommonUser!
 
   "Workflow status of the article."
   status: ArticleStatusEnum
@@ -10522,9 +10638,6 @@ type DocLite {
   "Bounded upvote member preview for this list entry."
   meta: ArticleLiteMeta!
 
-  "User who authored the article."
-  author: CommonUser!
-
   "Community for this listing."
   community: Community!
 
@@ -10539,6 +10652,8 @@ type DocLite {
 
   "Category assigned to the article, when applicable."
   cat: ArticleCatEnum
+
+  author: CommonUser!
 
   "Workflow status of the article."
   status: ArticleStatusEnum
@@ -12258,10 +12373,62 @@ type WidgetAppearance {
 }
 
 type WidgetInstallation {
+  captureEnvironment: Boolean!
+  urlQueryAllowlist: [String!]!
+  siteName: String
   appearance: WidgetAppearance!
   publicId: String!
   allowedOrigins: [String!]!
   enabled: Boolean!
+}
+
+enum WidgetItemType {
+  ANNOTATION
+  ATTACHMENT
+}
+
+type WidgetModerationItem {
+  submissionId: ID!
+  itemType: WidgetItemType!
+  itemKey: ID!
+  label: String!
+  removed: Boolean!
+}
+
+input WidgetEditorTarget {
+  article: ArticlePathInput!
+  workingCopyId: ID
+  commentInnerId: ID
+}
+
+input AnnotationRegionInput {
+  x: Float!
+  y: Float!
+  width: Float!
+  height: Float!
+}
+
+type WidgetItemUpload {
+  uploadRef: String!
+  assetPublicRef: String!
+  capability: String!
+  endpoint: String!
+}
+
+input WidgetItemEditInput {
+  id: ID!
+  itemType: WidgetItemType!
+  remove: Boolean
+  region: AnnotationRegionInput
+  uploadRef: String
+  thumbnailUploadRef: String
+}
+
+type WidgetEditorItem {
+  id: ID!
+  itemType: WidgetItemType!
+  label: String!
+  region: Json
 }
 
 type EmailPreferences {
@@ -12272,6 +12439,15 @@ type EmailPreferences {
 
 type EmailVerificationRequest {
   requested: Boolean!
+}
+
+type PublicAuthor {
+  number: Int
+  type: String!
+  nickname: String
+  avatar: String
+  login: String
+  opaqueAuthorKey: String
 }
 
 type SessionState {

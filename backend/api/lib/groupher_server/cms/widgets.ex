@@ -6,6 +6,25 @@ defmodule GroupherServer.CMS.Widgets do
   """
   alias __MODULE__.{Policy, Query, Workflow}
 
+  @doc "Publishes a trusted publisher BodyBag as the verified author of a Widget Post."
+  defdelegate publish_widget_post(
+                public_id,
+                origin,
+                token,
+                path,
+                category,
+                body_bag,
+                command_id,
+                annotations \\ [],
+                attachments \\ [],
+                environment \\ nil,
+                visibility \\ "public"
+              ),
+              to: __MODULE__.Submissions
+
+  @doc "Creates a reply in the current installation's Post or Comment context."
+  defdelegate publish_widget_reply(public_id, origin, token, params), to: __MODULE__.Submissions
+
   @doc "Validates the exact public installation ID format."
   defdelegate valid_public_id?(value), to: Policy
   @doc "Finds an enabled installation authorized for this exact origin."

@@ -25,6 +25,7 @@ import useLogic from '../useLogic'
 import ArticleInfo from './ArticleInfo'
 import FixedHeader from './FixedHeader'
 import Header from './Header'
+import PageAnnotations from './PageAnnotations'
 import useSalon, { cn } from './salon'
 
 type TProps = {
@@ -129,6 +130,10 @@ export default function PostViewer({ isFullView = true }: TProps) {
         <div className={s.bodyWrapper}>
           <ArticleBody document={article.body ?? {}} />
         </div>
+      )}
+
+      {!loading && community && postInnerId > 0 && (
+        <PageAnnotations community={community} innerId={String(postInnerId)} />
       )}
 
       {isFullView && broadcastConfig.broadcastArticleEnable && (

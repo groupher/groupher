@@ -180,6 +180,25 @@ export const verifyReviewReadCapability = (
   token: string,
   environment: TCapabilityEnvironment = process.env,
 ): TReviewReadCapability => {
+  return verifyReadCapability(token, environment, 'review.read') as TReviewReadCapability
+}
+
+type TReadCapability = Omit<TReviewReadCapability, 'purpose' | 'mimeType'> & {
+  purpose: 'review.read' | 'attachment.read'
+  mimeType: string
+}
+
+/** 验证附件交付凭据并限定可读取的资产。 */
+export const verifyAttachmentReadCapability = (
+  token: string,
+  environment: TCapabilityEnvironment,
+) => verifyReadCapability(token, environment, 'attachment.read')
+
+const verifyReadCapability = (
+  token: string,
+  environment: TCapabilityEnvironment,
+  purpose: TReadCapability['purpose'],
+) => {
   const [payload, signature] = token.split('.')
   if (!payload || !signature) throw new Error('Invalid review-read capability')
 
@@ -195,7 +214,7 @@ export const verifyReviewReadCapability = (
 
   const decoded = JSON.parse(
     Buffer.from(payload, 'base64url').toString('utf8'),
-  ) as Partial<TReviewReadCapability>
+  ) as Partial<TReadCapability>
   const allowedTypes = new Set<TReviewReadCapability['mimeType']>([
     'image/avif',
     'image/gif',
@@ -206,20 +225,23 @@ export const verifyReviewReadCapability = (
   const keySegments = decoded.objectKey?.split('/') || []
 
   if (
-    decoded.purpose !== 'review.read' ||
+    decoded.purpose !== purpose ||
     !Number.isSafeInteger(decoded.assetId) ||
     !decoded.immutableVersion ||
     !decoded.expiresAt ||
+    !Number.isFinite(Date.parse(decoded.expiresAt)) ||
     Date.parse(decoded.expiresAt) <= Date.now() ||
     Date.parse(decoded.expiresAt) > Date.now() + 121_000 ||
-    !allowedTypes.has(decoded.mimeType as TReviewReadCapability['mimeType']) ||
+    !decoded.mimeType ||
+    (purpose === 'review.read' &&
+      !allowedTypes.has(decoded.mimeType as TReviewReadCapability['mimeType'])) ||
     !decoded.objectKey?.startsWith('communities/') ||
     keySegments.some((segment) => !segment || segment === '.' || segment === '..')
   ) {
     throw new Error('Invalid or expired review-read capability')
   }
 
-  return decoded as TReviewReadCapability
+  return decoded as TReadCapability
 }
 
 const assertBatchCapability = (value: unknown): TGeneratedImageBatchCapability => {

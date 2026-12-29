@@ -52,6 +52,30 @@ defmodule GroupherServerWeb.Router do
     plug(GroupherServerWeb.Context)
   end
 
+  pipeline :submission_asset do
+    plug(GroupherServerWeb.Context)
+  end
+
+  scope "/api/submission-attachments" do
+    pipe_through(:submission_asset)
+
+    get(
+      "/:community/:root/:owner/:annotation",
+      GroupherServerWeb.Controller.SubmissionAsset,
+      :show
+    )
+  end
+
+  scope "/api/annotation-images" do
+    pipe_through(:submission_asset)
+
+    get(
+      "/:community/:root/:annotation/:variant",
+      GroupherServerWeb.Controller.SubmissionAsset,
+      :show
+    )
+  end
+
   pipeline :graph_no_store do
     plug(:no_store)
   end

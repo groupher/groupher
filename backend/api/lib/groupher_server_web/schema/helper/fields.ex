@@ -380,17 +380,12 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
         end
       )
 
-      @desc "User who authored the article."
-      field(:author, :user,
-        resolve: fn source, args, resolution ->
-          GroupherServerWeb.Schema.Helper.Fields.article_relation(
-            source,
-            args,
-            resolution,
-            :author
-          )
-        end
+      field(:public_author, :public_author,
+        resolve: &GroupherServerWeb.Resolvers.Widgets.article_public_author/3
       )
+
+      @desc "User who authored the article."
+      field(:author, :user, resolve: &GroupherServerWeb.Resolvers.Widgets.article_account/3)
 
       @desc "Community for this article binding."
       field(:community, :community,
@@ -589,6 +584,21 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
   defmacro comment_general_fields do
     quote do
       meta(:restricted, true)
+
+      field :widget_environment, :widget_environment do
+        arg(:community, non_null(:string))
+        resolve(&GroupherServerWeb.Resolvers.Widgets.comment_environment/3)
+      end
+
+      field(:widget_site, :string, resolve: &GroupherServerWeb.Resolvers.Widgets.comment_site/3)
+
+      field(:widget_site_name, :string,
+        resolve: &GroupherServerWeb.Resolvers.Widgets.comment_site_name/3
+      )
+
+      @desc "Creation source of this comment, independent of its post."
+      field(:source, :string, resolve: &GroupherServerWeb.Resolvers.Widgets.comment_source/3)
+
       @desc "Comment ID within its article."
       field(:inner_id, :id,
         meta: [visibility: :public],
@@ -606,8 +616,12 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
         resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body_version/3
       )
 
+      field(:public_author, :public_author,
+        resolve: &GroupherServerWeb.Resolvers.Widgets.comment_public_author/3
+      )
+
       @desc "User who wrote the comment."
-      field(:author, :user, resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_author/3)
+      field(:author, :user, resolve: &GroupherServerWeb.Resolvers.Widgets.comment_account/3)
       @desc "Whether the comment is pinned."
       field(:is_pinned, :boolean)
       @desc "Article-local ID of the root comment in this reply thread."

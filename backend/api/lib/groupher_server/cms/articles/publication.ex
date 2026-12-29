@@ -497,6 +497,10 @@ defmodule GroupherServer.CMS.Articles.Publication do
     CMS.Articles.Effects.updated(binding, community, snapshot, operation_ref)
   end
 
+  defp maybe_enqueue_first_publish_notification(%{visibility: :admins_only}, _, _, _, _, _, _) do
+    {:ok, :unchanged}
+  end
+
   defp maybe_enqueue_first_publish_notification(
          article,
          community,

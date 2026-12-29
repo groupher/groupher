@@ -190,12 +190,53 @@ defmodule GroupherServer.CMS.Comments.Persist do
           version: body.version + 1
         }
 
-        with {:ok, _body} <- body |> CommentBody.changeset(attrs) |> Repo.update() do
+        changeset =
+          if Repo.exists?(
+               from(s in CMS.Model.WidgetSubmission, where: s.comment_id == ^comment.id)
+             ) do
+            CommentBody.tombstone_changeset(body, attrs)
+          else
+            CommentBody.changeset(body, attrs)
+          end
+
+        with {:ok, _body} <- Repo.update(changeset) do
           {:ok, Repo.preload(comment, :body, force: true)}
         end
 
       nil ->
         {:error, CMS.ErrorCat.comment_body_not_found()}
+    end
+  end
+
+  @doc "恢复命令持有评论及生命周期锁后，在同一事务中还原删除前的正文。"
+  def restore_deleted(%Comment{} = comment, operation_ref) do
+    with true <- Repo.in_transaction?(),
+         {:ok, %{state: :deleted} = lifecycle} <- CMS.Comments.Lifecycle.lock(comment.id),
+         {:ok, restored} <- restore_body(comment),
+         {:ok, _} <- CMS.Comments.Lifecycle.restore(lifecycle, operation_ref) do
+      {:ok, restored}
+    else
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, :comment_not_deleted}
+    end
+  end
+
+  defp restore_body(comment) do
+    query =
+      from(b in CommentBody,
+        where: b.comment_id == ^comment.id,
+        select_merge: %{body_before_deletion: b.body_before_deletion},
+        lock: "FOR UPDATE"
+      )
+
+    case Repo.one(query) do
+      %CommentBody{body_before_deletion: saved} = body when is_map(saved) ->
+        with {:ok, _} <- body |> CommentBody.restore_changeset() |> Repo.update() do
+          {:ok, Repo.preload(comment, :body, force: true)}
+        end
+
+      _ ->
+        {:error, :comment_body_unavailable}
     end
   end
 

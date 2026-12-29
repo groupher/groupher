@@ -23,6 +23,7 @@ import {
   verifyCapability,
   verifyPublishClaim,
   verifyReviewReadCapability,
+  verifyAttachmentReadCapability,
   type TUploadCapability,
 } from './capability'
 import { validateProductionAssetsEnvironment } from './environment-policy'
@@ -65,6 +66,8 @@ const defaultCorsOrigins = [
   'http://localhost:3003',
   'http://groupher.localhost:3003',
   'https://groupher.localhost',
+  'http://community.groupher.localhost',
+  'https://community.groupher.localhost',
   'http://ws.groupher.localhost:3103',
   'http://apply.groupher.localhost',
   'https://apply.groupher.localhost',
@@ -368,7 +371,10 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
       const capability = verifyCapability(await parseCapabilityInput(context), environment)
       const uploadUrl = localStore
         ? (await localStore.createUpload(capability),
-          localStore.uploadUrl(capability.uploadRef, managedUploadOrigin || context.req.url))
+          localStore.uploadUrl(
+            capability.uploadRef,
+            managedUploadOrigin || capability.canonicalUrl,
+          ))
         : await createPresignedPutUrl({
             checksumSha256: capability.checksumSha256,
             contentType: capability.declaredMimeType,
@@ -419,9 +425,11 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
     }
   })
 
-  app.on(['GET', 'HEAD'], '/review/:token', async (context) => {
+  app.on(['GET', 'HEAD'], ['/review/:token', '/attachments/:token'], async (context) => {
     try {
-      const capability = verifyReviewReadCapability(context.req.param('token'), environment)
+      const attachment = context.req.path.startsWith('/attachments/')
+      const verify = attachment ? verifyAttachmentReadCapability : verifyReviewReadCapability
+      const capability = verify(context.req.param('token')!, environment)
       const head = localStore
         ? await localStore.headObject(capability.objectKey)
         : await headR2Object(capability.objectKey)
@@ -457,7 +465,8 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
         headers: {
           'cache-control': 'no-store',
           'content-length': String(contentLength),
-          'content-type': contentType,
+          'content-type': attachment ? 'application/octet-stream' : contentType,
+          ...(attachment && { 'content-disposition': 'attachment' }),
           'x-content-type-options': 'nosniff',
         },
       })

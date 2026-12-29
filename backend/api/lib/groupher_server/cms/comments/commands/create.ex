@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   @pipeline operation: :comment_create,
             confirmation: Confirmation,
             target: :command_target,
-            params: :body
+            params: :command_params
   receipt_pipeline run_create(
                      thread,
                      article,
@@ -56,7 +56,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
                      community,
                      info,
                      command_target,
-                     record_contribution?
+                     record_contribution?,
+                     submission,
+                     command_params
                    ) do
     gate(fn _target -> authorize_create(thread, article, user, community, info) end)
 
@@ -70,6 +72,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
                command_id,
                operation_ref,
                record_contribution?
+             ),
+           {:ok, _} <-
+             CMS.Widgets.Submissions.record_comment(
+               submission,
+               community,
+               result.comment,
+               command_id,
+               user
              ),
            {:ok, _contribution} <-
              record_inline_contribution(result, user, record_contribution? and thread != :post) do
@@ -87,14 +97,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   @pipeline operation: :comment_reply,
             confirmation: Confirmation,
             target: :target_comment,
-            params: :body
+            params: :command_params
   receipt_pipeline run_reply(
                      target_comment,
                      body,
                      user,
                      command_id,
                      community,
-                     record_contribution?
+                     record_contribution?,
+                     submission,
+                     command_params
                    ) do
     gate(fn _target ->
       with {:ok, {canonical, article}} <-
@@ -111,6 +123,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     change(fn %{comment: canonical, article: article}, operation_ref ->
       with {:ok, result} <-
              reply_new_from_canonical(canonical, article, body, user, command_id, operation_ref),
+           {:ok, _} <-
+             CMS.Widgets.Submissions.record_comment(
+               submission,
+               community,
+               result.comment,
+               command_id,
+               user
+             ),
            {:ok, _contribution} <- record_inline_contribution(result, user, record_contribution?) do
         {:ok, result}
       end
@@ -215,6 +235,27 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     do_create(:post, post, body, user, nil, command_id, community, true)
   end
 
+  @doc "Posts a Widget comment with its source in the receipt transaction."
+  def widget_comment(
+        %Article{thread: :post, community: %Community{} = community} = article,
+        body,
+        %User{} = user,
+        command_id,
+        submission
+      )
+      when is_map(submission) do
+    do_create(:post, article, body, user, nil, command_id, community, true, submission)
+  end
+
+  defp submission_intent(body, nil), do: body
+
+  defp submission_intent(body, submission) do
+    %{
+      body: CMS.Widgets.Submissions.body_intent(body),
+      widget_submission: Map.delete(submission, :environment)
+    }
+  end
+
   defp projection_article_id(%{id: article_id}) when is_binary(article_id) do
     {:ok, article_id}
   end
@@ -233,7 +274,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          info,
          command_id,
          community,
-         record_contribution? \\ false
+         record_contribution? \\ false,
+         submission \\ nil
        ) do
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
@@ -247,7 +289,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         community,
         info,
         {:comment, article.id},
-        record_contribution?
+        record_contribution?,
+        submission,
+        submission_intent(body, submission)
       )
       |> normalize_comments_locked()
     end
@@ -528,12 +572,22 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         %User{} = user,
         command_id,
         %Community{} = community,
-        record_contribution? \\ false
+        record_contribution? \\ false,
+        submission \\ nil
       ) do
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
     else
-      run_reply(target_comment, body, user, command_id, community, record_contribution?)
+      run_reply(
+        target_comment,
+        body,
+        user,
+        command_id,
+        community,
+        record_contribution?,
+        submission,
+        submission_intent(body, submission)
+      )
       |> normalize_comments_locked()
     end
   end

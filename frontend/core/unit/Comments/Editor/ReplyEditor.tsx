@@ -26,7 +26,9 @@ const ReplyEditor: FC<TProps> = ({ body, submitState, replyToComment }) => {
       <div className={s.header}>
         <div className={s.replyToHint}>
           {t('comment.reply.to')}{' '}
-          <div className={s.replyToAuthor}>{replyToComment?.author?.nickname}</div>
+          <div className={s.replyToAuthor}>
+            {replyToComment?.author?.nickname ?? replyToComment?.publicAuthor?.nickname}
+          </div>
         </div>
         <div
           className={s.replyToContent}

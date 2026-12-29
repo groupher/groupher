@@ -46,6 +46,50 @@ describe('platform root routes', () => {
     })
   })
 
+  it.each(['original', 'thumbnail'])(
+    'routes protected %s reads with browser credentials',
+    (variant) => {
+      const path = '/api/annotation-images/7/99261ab9-c250-4dfc-a664-f1df1b0267ca/3/' + variant
+      expect(resolveRoot(path)).toMatchObject({
+        targetType: 'phoenix',
+        requestHeaderPolicy: 'graphql-browser-clean',
+        pathname: path,
+      })
+    },
+  )
+
+  it.each(['post', 'comment'])('routes protected %s attachments to Phoenix', (owner) => {
+    const path = `/api/submission-attachments/7/99261ab9-c250-4dfc-a664-f1df1b0267ca/${owner}/3`
+    expect(resolveRoot(path)).toMatchObject({
+      targetType: 'phoenix',
+      requestHeaderPolicy: 'graphql-browser-clean',
+      pathname: path,
+    })
+    expect(resolveRoot(path + '/extra').targetType).toBe('not-found')
+  })
+
+  it.each(['session', 'locator'])(
+    'accepts Widget %s account requests only by POST on the platform origin',
+    (resource) => {
+      const pathname = `/api/widgets/w_9zaWb1VCUXWQjrDxTpPx5g/${resource}/account`
+      expect(
+        resolvePublicRoute({ hostname: 'groupher.com', pathname, method: 'POST' }),
+      ).toMatchObject({
+        targetType: 'phoenix',
+        requestHeaderPolicy: 'graphql-browser-clean',
+      })
+      expect(resolveRoot(pathname).targetType).toBe('not-found')
+      expect(
+        resolvePublicRoute({
+          hostname: 'talk.example.com',
+          customDomainCommunities: { 'talk.example.com': 'home' },
+          pathname,
+          method: 'POST',
+        }).targetType,
+      ).not.toBe('phoenix')
+    },
+  )
+
   it('keeps health isolated to the router', () => {
     expect(resolveRoot('/health').targetType).toBe('health')
     expect(resolveRoot('/health/dash').targetType).toBe('not-found')

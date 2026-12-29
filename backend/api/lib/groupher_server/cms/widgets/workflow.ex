@@ -5,7 +5,7 @@ defmodule GroupherServer.CMS.Widgets.Workflow do
       Lord session -> membership and installation lock -> configuration and audit commit
   """
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo}
   alias CMS.Model.{CommunityAdmin, CommunityWidget, CommunityWidgetEvent}
   alias CMS.Gate.PassportAccess.ErrorCat
   alias CMS.Widgets.{Appearance, Policy}
@@ -15,12 +15,35 @@ defmodule GroupherServer.CMS.Widgets.Workflow do
   def save(community, user, args) do
     manage(community, user, fn existing ->
       with {:ok, origins} <- Policy.origins(args.allowed_origins),
+           {:ok, keys} <-
+             Policy.query_keys(
+               Map.get(
+                 args,
+                 :url_query_allowlist,
+                 (existing && existing.url_query_allowlist) || []
+               )
+             ),
+           {:ok, site_name} <-
+             site_name(Map.get(args, :site_name, existing && existing.site_name)),
            {:ok, appearance} <-
              Appearance.validate(
                args[:theme] || (existing && existing.theme) || "system",
                args[:wallpaper] || (existing && existing.wallpaper) || "amber-mauve"
              ) do
-        changes = Map.merge(appearance, %{enabled: args.enabled, allowed_origins: origins})
+        changes =
+          Map.merge(appearance, %{
+            enabled: args.enabled,
+            allowed_origins: origins,
+            capture_environment:
+              Map.get(
+                args,
+                :capture_environment,
+                (existing && existing.capture_environment) || false
+              ) == true,
+            url_query_allowlist: keys,
+            site_name: site_name
+          })
+
         persist(existing, changes, community.id, user.id)
       else
         {:error, reason} ->
@@ -28,6 +51,25 @@ defmodule GroupherServer.CMS.Widgets.Workflow do
       end
     end)
   end
+
+  defp site_name(nil), do: {:ok, nil}
+
+  defp site_name(value) when is_binary(value) do
+    name = String.trim(value)
+
+    cond do
+      name == "" ->
+        {:ok, nil}
+
+      length(String.to_charlist(name)) > 80 or String.contains?(name, ["\n", "\r"]) ->
+        {:error, "Invalid site name"}
+
+      true ->
+        {:ok, name}
+    end
+  end
+
+  defp site_name(_), do: {:error, "Invalid site name"}
 
   def rotate(community, user, expected_id) do
     manage(community, user, fn
@@ -88,6 +130,12 @@ defmodule GroupherServer.CMS.Widgets.Workflow do
       widget
     else
       updated = changeset |> Ecto.Changeset.put_change(:updated_by_id, actor_id) |> Repo.update!()
+
+      if Map.has_key?(changeset.changes, :public_id) or not updated.enabled or
+           widget.allowed_origins -- updated.allowed_origins != [] do
+        {:ok, _} = Accounts.revoke_widget_sessions(updated.id)
+      end
+
       audit(updated, actor_id, changeset.changes)
     end
   end

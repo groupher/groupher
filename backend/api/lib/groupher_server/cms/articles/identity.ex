@@ -12,11 +12,22 @@ defmodule GroupherServer.CMS.Articles.Identity do
   alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, Author, Community, PostState}
 
   @doc "Creates identity rows inside the caller's transaction."
-  def create_loaded(%Community{} = community, thread, attrs, %Author{} = author, operation_ref)
+  def create_loaded(
+        %Community{} = community,
+        thread,
+        attrs,
+        %Author{} = author,
+        operation_ref,
+        visibility \\ :public
+      )
       when thread in [:post, :blog, :changelog, :ticket] do
     with true <- Repo.in_transaction?(),
          {:ok, article} <-
-           %Article{id: value(attrs, :article_id)}
+           %Article{
+             id: value(attrs, :article_id),
+             visibility: visibility,
+             visibility_community_id: if(visibility == :admins_only, do: community.id)
+           }
            |> Article.changeset(%{thread: thread, author_id: author.id})
            |> Repo.insert(),
          {:ok, binding} <-

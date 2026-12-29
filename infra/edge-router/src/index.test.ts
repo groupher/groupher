@@ -102,6 +102,31 @@ describe('edge-router', () => {
     expect(await forwarded.text()).toBe(body)
   })
 
+  it.each(['session/issue', 'session/rotate', 'session/revoke', 'uploads', 'locator'])(
+    'forwards Widget %s to the installation endpoint with its required credentials',
+    async (action) => {
+      const path = '/api/widgets/w_AAECAwQFBgcICQoLDA0ODw/' + action
+      const upstream = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
+      try {
+        const headers = new Headers({
+          origin: 'https://customer.example',
+          'content-type': 'application/json',
+        })
+        if (action === 'uploads') headers.set('authorization', 'Bearer posting-token')
+        await dispatch(
+          new Request('https://groupher.com' + path, { method: 'POST', headers, body: '{}' }),
+        )
+        const forwarded = upstream.mock.calls[0][0] as Request
+        expect(forwarded.url).toBe('https://groupher-api.fly.dev' + path)
+        expect(forwarded.headers.get('authorization')).toBe(headers.get('authorization'))
+        expect(forwarded.headers.get('origin')).toBe(headers.get('origin'))
+        expect(await forwarded.text()).toBe('{}')
+      } finally {
+        upstream.mockRestore()
+      }
+    },
+  )
+
   it('rejects mixed widget credentials with the installation origin decision', async () => {
     const origin = 'https://customer.example'
     const url = 'https://groupher.com/api/widget/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw'

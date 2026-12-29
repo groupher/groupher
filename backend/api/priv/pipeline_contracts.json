@@ -545,7 +545,7 @@
     },
     {
       "access": "user",
-      "arity": 9,
+      "arity": 11,
       "confirmation": "GroupherServer.CMS.Comments.Commands.CommentConfirmation",
       "module": "GroupherServer.CMS.Comments.Commands.Create",
       "name": "run_create",
@@ -557,7 +557,7 @@
     },
     {
       "access": "user",
-      "arity": 6,
+      "arity": 8,
       "confirmation": "GroupherServer.CMS.Comments.Commands.CommentConfirmation",
       "module": "GroupherServer.CMS.Comments.Commands.Create",
       "name": "run_reply",
@@ -574,6 +574,18 @@
       "module": "GroupherServer.CMS.Comments.Commands.Delete",
       "name": "execute_pipeline",
       "operation": "comment_delete",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "comment"
+    },
+    {
+      "access": "user",
+      "arity": 4,
+      "confirmation": "GroupherServer.CMS.Comments.Commands.CommentConfirmation",
+      "module": "GroupherServer.CMS.Comments.Commands.Delete",
+      "name": "restore",
+      "operation": "comment_restore",
       "pipeline": "receipt_pipeline",
       "stages": ["gate", "change", "confirm", "present"],
       "steps": [],
@@ -651,7 +663,7 @@
     },
     {
       "access": "user",
-      "arity": 6,
+      "arity": 8,
       "confirmation": "GroupherServer.CMS.Comments.Commands.CommentConfirmation",
       "module": "GroupherServer.CMS.Comments.Commands.Update",
       "name": "execute_pipeline",

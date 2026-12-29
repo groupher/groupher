@@ -54,7 +54,12 @@ describe('script-only installation', () => {
     const toggle = vi.fn()
     const dispose = vi.fn()
     const updateContext = vi.fn()
-    window.__groupherWidgetCreateRuntime = vi.fn(() => ({ toggle, dispose, updateContext }))
+    window.__groupherWidgetCreateRuntime = vi.fn(() => ({
+      toggle,
+      dispose,
+      updateContext,
+      locate: vi.fn(),
+    }))
     window.GroupherWidget?.('update', { pageKey: 'cart', title: '购物车' })
     button.querySelector('svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     button.click()
@@ -116,7 +121,11 @@ describe('script-only installation', () => {
       const getHost = () => document.querySelector('groupher-widget-host')
       await vi.waitFor(() => expect(getHost()).not.toBeNull())
       const root = getHost()!.shadowRoot!
-      window.__groupherWidgetCreateRuntime = vi.fn(() => ({ toggle: vi.fn(), dispose: vi.fn() }))
+      window.__groupherWidgetCreateRuntime = vi.fn(() => ({
+        toggle: vi.fn(),
+        dispose: vi.fn(),
+        locate: vi.fn(),
+      }))
       root.querySelector('button')!.click()
       document.head.querySelector('script')!.dispatchEvent(new Event('load'))
       await vi.waitFor(() =>

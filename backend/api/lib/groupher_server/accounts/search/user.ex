@@ -28,7 +28,7 @@ defmodule GroupherServer.Accounts.Search.User do
   """
   @spec search(String.t()) :: {:ok, [User.t()]} | {:error, any()}
   def search(name) do
-    case Text.contains_any(User, [:nickname, :login], name) do
+    case Text.contains_any(Accounts.Profiles.List.registered(), [:nickname, :login], name) do
       {:ok, query} ->
         users =
           query |> order_by([user], desc: user.id) |> limit(@search_items_count) |> Repo.all()

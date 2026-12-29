@@ -25,12 +25,12 @@ it('rejects production requests configured with the local asset provider', () =>
   )
 })
 
-const preflight = (path: string, method: string) =>
+const preflight = (path: string, method: string, origin = allowedOrigin) =>
   createApp({ environment: localEnvironment }).request(path, {
     headers: {
       'access-control-request-headers': 'content-type',
       'access-control-request-method': method,
-      origin: allowedOrigin,
+      origin,
     },
     method: 'OPTIONS',
   })
@@ -83,6 +83,19 @@ afterEach(() => {
 })
 
 describe('local Assets Hub HTTP boundary', () => {
+  it('accepts Community preflight for author replacements', async () => {
+    const origin = 'https://community.groupher.localhost'
+    for (const [path, method] of [
+      ['/uploads', 'POST'],
+      ['/local/uploads/edit-file', 'PUT'],
+      ['/uploads/edit-file/finalize', 'POST'],
+    ]) {
+      const response = await preflight(path, method, origin)
+      expect(response.status).toBe(204)
+      expect(response.headers.get('access-control-allow-origin')).toBe(origin)
+    }
+  })
+
   it.each([
     ['/generated-batches', 'POST'],
     ['/local/uploads/upload-1', 'PUT'],

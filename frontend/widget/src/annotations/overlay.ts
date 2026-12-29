@@ -1,6 +1,7 @@
-import { colorFor } from './dom'
+import { annotationAuthorColor } from '@groupher/contracts/annotation-author'
+
 import { annotationLabels } from './types'
-import type { AnnotationKind, AnnotationView, PageContext, ViewportRect } from './types'
+import type { AnnotationType, AnnotationView, PageContext, ViewportRect } from './types'
 
 export type OverlayState = {
   mode: 'marking' | 'viewing'
@@ -9,6 +10,7 @@ export type OverlayState = {
   filter: string | null
   authors: { id: string; name: string; initials: string }[]
   count: number
+  draftCount: number
   storageStatus: 'saved' | 'temporary'
   context: PageContext | null
   pendingId: string | null
@@ -243,12 +245,41 @@ export class AnnotationOverlay {
   }
 
   setState(state: OverlayState): void {
+    const focused = this.shadow.activeElement
+    const focusKey = focused instanceof HTMLElement ? focused.dataset.focusKey : undefined
     this.state = state
     this.renderToolbar()
     if (!this.resize) this.renderBoxes()
     this.positionComment()
     this.renderList()
     this.renderHistory()
+    if (focusKey && !focused?.isConnected) this.focusControl(focusKey)
+  }
+
+  get focusedControl(): string | undefined {
+    return (this.shadow.activeElement as HTMLElement | null)?.dataset.focusKey
+  }
+
+  focusControl(key: string): void {
+    this.root
+      .querySelector<HTMLElement>(`[data-focus-key="${window.CSS.escape(key)}"]`)
+      ?.focus({ preventScroll: true })
+  }
+
+  openList(): void {
+    this.listOpen = true
+    this.renderToolbar()
+    this.renderList()
+    this.focusControl('list')
+  }
+
+  closeList(): boolean {
+    if (!this.listOpen) return false
+    this.listOpen = false
+    this.renderToolbar()
+    this.renderList()
+    this.focusControl('list')
+    return true
   }
 
   private toolbar(): HTMLElement {
@@ -274,7 +305,7 @@ export class AnnotationOverlay {
       .map(
         (author) =>
           `<button class="avatar" data-author="${escapeHtml(author.id)}" aria-pressed="${state.filter === author.id}" ` +
-          `title="只看 ${escapeHtml(author.name)}" style="background:${colorFor(author.id)}">${escapeHtml(author.initials)}</button>`,
+          `title="只看 ${escapeHtml(author.name)}" style="background:${annotationAuthorColor(author.id)}">${escapeHtml(author.initials)}</button>`,
       )
       .join('')
 
@@ -294,7 +325,7 @@ export class AnnotationOverlay {
         `data-action="list" aria-expanded="${this.listOpen}"`,
         '标注评论',
         'M20 12a8 8 0 01-8 8H4l1-5a8 8 0 1115-3z',
-        state.views.length ? `<small class="count">${state.views.length}</small>` : '',
+        state.count ? `<small class="count">${state.count}</small>` : '',
       ),
       button(
         'data-action="visibility"',
@@ -303,10 +334,15 @@ export class AnnotationOverlay {
           ? 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M15 12a3 3 0 11-6 0 3 3 0 016 0'
           : 'M3 3l18 18M2 12s4-7 10-7m10 7s-4 7-10 7',
       ),
+      state.draftCount ? `<small>草稿 +${state.draftCount}</small>` : '',
       authors ? `<div class="avatars">${authors}</div>` : '',
       button('data-action="settings"', '标注设置', 'M4 8h6m4 0h6M4 16h10m4 0h2M10 5v6m6 2v6'),
       state.storageStatus === 'temporary' ? '<small>仅本页暂存</small>' : '',
     ].join('')
+    for (const control of this.toolbar().querySelectorAll('button')) {
+      control.dataset.focusKey =
+        control.dataset.action ?? control.dataset.tool ?? 'author-' + control.dataset.author
+    }
   }
 
   dismiss(): void {
@@ -329,7 +365,7 @@ export class AnnotationOverlay {
         (!state.visibility || (state.filter && view.annotation.author.id !== state.filter))
       )
         continue
-      const color = colorFor(view.annotation.author.id)
+      const color = annotationAuthorColor(view.annotation.author.id)
       for (const rect of view.rects) {
         const box = document.createElement('div')
         box.className = view.selected ? 'box active' : 'box'
@@ -338,10 +374,11 @@ export class AnnotationOverlay {
         if (rect === view.rects[0]) {
           const badge = document.createElement('button')
           badge.className = 'badge'
+          badge.dataset.focusKey = 'badge-' + view.annotation.id
           badge.textContent = String(state.views.indexOf(view) + 1)
           badge.setAttribute(
             'aria-label',
-            view.annotation.note || annotationLabels[view.annotation.kind],
+            view.annotation.note || annotationLabels[view.annotation.type],
           )
           badge.addEventListener('click', () => this.callbacks.onSelect(view.annotation.id))
           box.appendChild(badge)
@@ -445,20 +482,22 @@ export class AnnotationOverlay {
   private renderList(): void {
     if (!this.state) return
     const state = this.state
-    const rows = state.views
-      .filter((view) => !state.filter || view.annotation.author.id === state.filter)
+    const visible = state.views.filter(
+      (view) => !state.filter || view.annotation.author.id === state.filter,
+    )
+    const rows = visible
       .map((view) => {
         const annotation = view.annotation
-        const status = view.live ? annotationLabels[annotation.kind] : '历史预览'
-        return `<button class="row" data-annotation="${escapeHtml(annotation.id)}" aria-current="${state.selectedId === annotation.id}">
-          <span class="dot" style="background:${colorFor(annotation.author.id)}"></span>
-          <span class="body"><span class="note">${escapeHtml(annotation.note || annotationLabels[annotation.kind])}</span>
+        const status = view.live ? annotationLabels[annotation.type] : '历史预览'
+        return `<button class="row" data-focus-key="row-${escapeHtml(annotation.id)}" data-annotation="${escapeHtml(annotation.id)}" aria-current="${state.selectedId === annotation.id}">
+          <span class="dot" style="background:${annotationAuthorColor(annotation.author.id)}"></span>
+          <span class="body"><span class="note">${escapeHtml(annotation.note || annotationLabels[annotation.type])}</span>
           <span class="meta"><span>${escapeHtml(annotation.author.name)}</span><span>${status}</span></span></span>
         </button>`
       })
       .join('')
     this.list().hidden = !this.listOpen
-    this.list().innerHTML = `<div class="list-head"><span>标注</span><small>${state.views.length} 条${state.filter ? '（已筛选）' : ''}</small></div>
+    this.list().innerHTML = `<div class="list-head"><span>标注</span><small>${visible.length} 条${state.filter ? '（已筛选）' : ''}</small></div>
       <div class="rows">${rows || '<div class="empty">当前页面还没有标注。点击标注工具开始。</div>'}</div>`
   }
 
@@ -466,14 +505,17 @@ export class AnnotationOverlay {
     this.root.querySelector('.history-preview')?.remove()
     if (!this.state) return
     const view = this.state.views.find(
-      (item) => item.annotation.id === this.state?.historyId && item.selected && !item.live,
+      (item) =>
+        item.annotation.id === this.state?.historyId &&
+        item.selected &&
+        (!item.live || !!item.annotation.speechUrl),
     )
     if (!view) return
     const annotation = view.annotation
     const shot = annotation.screenshot
     const percent = (value: number) => `${Math.max(0, Math.min(100, value * 100))}%`
     const inner = shot.inner
-      ? `<span class="history-inner ${annotation.kind === 'point' ? 'history-point' : ''}" style="left:${percent(shot.inner.x)};top:${percent(shot.inner.y)};` +
+      ? `<span class="history-inner ${annotation.type === 'point' ? 'history-point' : ''}" style="left:${percent(shot.inner.x)};top:${percent(shot.inner.y)};` +
         `width:${percent(shot.inner.width)};height:${percent(shot.inner.height)}"></span>`
       : ''
     const media = shot.dataUrl
@@ -482,15 +524,21 @@ export class AnnotationOverlay {
       : `<div class="empty">${shot.status === 'pending' ? '截图生成中…' : '历史截图不可用'}</div>`
     const panel = document.createElement('div')
     panel.className = 'history-preview'
-    panel.innerHTML = `<div class="history-head"><span>历史预览</span><button data-history-close>关闭</button></div>
-      ${media}
+    panel.innerHTML = `<div class="history-head"><span>${view.live ? '页面标注' : '历史预览'}</span><button data-history-close data-focus-key="history-close">关闭</button></div>
+      ${view.live && !shot.dataUrl ? '' : media}
       <div class="history-meta">
-        <span>${escapeHtml(annotation.target.name || annotationLabels[annotation.kind])}</span>
-        <span>${escapeHtml(annotation.note || annotationLabels[annotation.kind])}</span>
+        <span>${escapeHtml(annotation.author.name)}</span>
+        ${annotation.speechUrl ? `<a href="${escapeHtml(annotation.speechUrl)}" target="_blank" rel="noopener noreferrer">查看所属${annotation.speechUrl.includes('#comment-') ? '回复' : '帖子'}</a>` : ''}
+        <span>${escapeHtml(annotation.target.name || annotationLabels[annotation.type])}</span>
+        <span>${escapeHtml(annotation.note || annotationLabels[annotation.type])}</span>
         <span class="${shot.status === 'partial' ? 'warn' : ''}">${
           shot.status === 'partial'
             ? '部分内容未能捕获，截图仅作参考。'
-            : '目标已移动或不在当前页面，显示上次截图。'
+            : view.live
+              ? ''
+              : shot.dataUrl
+                ? '目标已移动或不在当前页面，显示上次截图。'
+                : '目标已移动或不在当前页面。'
         }</span>
       </div>`
     panel.querySelector('[data-history-close]')?.addEventListener('click', () => {
@@ -559,10 +607,18 @@ export class AnnotationOverlay {
       this.callbacks.onClear()
     })
     panel.querySelectorAll('[data-settings-close]').forEach((button) => {
-      button.addEventListener('click', () => this.hideComposer())
+      button.addEventListener('click', () => this.closeSettings())
     })
     this.root.appendChild(panel)
     this.composer = panel
+    panel.querySelector<HTMLButtonElement>('[data-settings-close]')?.focus({ preventScroll: true })
+  }
+
+  closeSettings(): boolean {
+    if (!this.composer?.classList.contains('settings')) return false
+    this.hideComposer()
+    this.focusControl('settings')
+    return true
   }
 
   private onToolbarPointerDown = (event: PointerEvent): void => {
@@ -616,12 +672,15 @@ export class AnnotationOverlay {
     const target = (event.target as Element).closest('button')
     if (!target) return
     const action = target.getAttribute('data-action')
-    const tool = target.getAttribute('data-tool') as AnnotationKind | null
+    const tool = target.getAttribute('data-tool') as AnnotationType | null
     const author = target.getAttribute('data-author')
     if (action === 'list') {
       this.listOpen = !this.listOpen
       this.renderToolbar()
       this.renderList()
+      const firstRow = this.listOpen && this.list().querySelector<HTMLButtonElement>('button.row')
+      if (firstRow) firstRow.focus({ preventScroll: true })
+      else this.focusControl('list')
     } else if (tool) this.callbacks.onTool()
     else if (action === 'back') this.callbacks.onBack()
     else if (action === 'close') this.callbacks.onClose()

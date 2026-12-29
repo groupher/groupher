@@ -1,10 +1,12 @@
+import type { TWidgetItemEdit } from '@groupher/contracts/content-publish'
 import { CONTENT_PUBLISH_ACTION } from '@groupher/contracts/content-publish'
 import type { QueryKey } from '@tanstack/react-query'
 
 import { browserGraphQLRequest } from '~/graphql/client'
 import { stripCommentViewerState } from '~/lib/commentViewerState'
 import { plateSourceFromJson, publishContentCommand } from '~/lib/contentPublisher'
-import { invalidateMatching } from '~/query/invalidation'
+import { invalidateMatching, invalidatePrefix } from '~/query/invalidation'
+import { viewerQueryKeys } from '~/query/key'
 import type { TComment } from '~/spec'
 import commentsSchema from '~/unit/Comments/schema'
 
@@ -263,18 +265,32 @@ type TUpdatedCommentResult = {
 }
 
 /** Updates a comment body through the same Action lifecycle as create/delete. */
+type TCommentUpdate =
+  | string
+  | {
+      body: string
+      annotationNotes: Array<{ id: string; note: string }>
+      itemEdits?: TWidgetItemEdit[]
+    }
 export const updateCommentOperation = {
   name: 'comment.update',
   entityKey: (target: TCommentTarget) => `${target.articleKey}:${target.commentInnerId}`,
   queueKey: (target: TCommentTarget) => commentOperationQueueKey(target),
   queriesToCancel: lifecycleCancelTargets,
   authorityTargets: lifecycleAuthorityTargets,
-  prepare: (context: TOperationContext, target: TCommentTarget, body: string): TOptimisticPlan => {
+  prepare: (
+    context: TOperationContext,
+    target: TCommentTarget,
+    input: TCommentUpdate,
+  ): TOptimisticPlan => {
     const changes = patchCommentChanges(
       context.queryClient,
       target,
       'body',
-      (comment) => ({ ...comment, body: { ...(comment.body || {}), json: body } }),
+      (comment) => ({
+        ...comment,
+        body: { ...(comment.body || {}), json: typeof input === 'string' ? input : input.body },
+      }),
       context,
     )
     return { changes }
@@ -282,12 +298,18 @@ export const updateCommentOperation = {
   execute: async (
     _context: TOperationContext,
     target: TCommentTarget,
-    body: string,
+    input: TCommentUpdate,
   ): Promise<TUpdatedCommentResult> => {
     const result = await publishContentCommand<TUpdatedCommentResult>({
       action: CONTENT_PUBLISH_ACTION.UPDATE_COMMENT,
       target: { comment: target.commentPath },
-      payload: { content: plateSourceFromJson(body) },
+      payload: {
+        content: plateSourceFromJson(typeof input === 'string' ? input : input.body),
+        ...(typeof input !== 'string' && {
+          annotationNotes: input.annotationNotes,
+          itemEdits: input.itemEdits,
+        }),
+      },
       expectedVersion: target.comment.bodyVersion ?? 0,
       commandId: _context.commandId,
     })
@@ -296,7 +318,7 @@ export const updateCommentOperation = {
   reconcile: (
     context: TOperationContext,
     target: TCommentTarget,
-    _body: string,
+    _input: TCommentUpdate,
     result: TUpdatedCommentResult,
   ): void => {
     const articleStats = normalizeArticleStats(result.articleStats)
@@ -310,6 +332,16 @@ export const updateCommentOperation = {
       replies: comment.replies,
       rootInnerId: comment.rootInnerId,
     }))
+    if (typeof _input !== 'string') {
+      void invalidatePrefix(
+        context.queryClient,
+        viewerQueryKeys.pageAnnotations(
+          context.accountScope ?? 'anonymous',
+          target.scope.community,
+          String(target.scope.articleInnerId),
+        ),
+      )
+    }
     if (!context.accountScope) return
     writeCommentFeedReceipt({
       type: 'update',
@@ -356,6 +388,14 @@ export const deleteCommentOperation = {
     articleStatsCache.apply(context.queryClient, articleStats)
     void invalidateMatching(context.queryClient, (query) =>
       isCommentQueryForArticle(query, target.scope),
+    )
+    void invalidatePrefix(
+      context.queryClient,
+      viewerQueryKeys.pageAnnotations(
+        context.accountScope ?? 'anonymous',
+        target.scope.community,
+        String(target.scope.articleInnerId),
+      ),
     )
     patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, () => null)
     if (!context.accountScope) return

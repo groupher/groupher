@@ -51,6 +51,7 @@ defmodule GroupherServer.Accounts.Model.User do
 
   @type t :: %User{}
   schema "users" do
+    field(:type, Ecto.Enum, values: [:registered, :anonymous], default: :registered)
     field(:login, :string)
     field(:nickname, :string)
     field(:avatar, :string)

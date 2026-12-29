@@ -14,7 +14,7 @@ export function publicLink(value: string | null): string | undefined {
   }
 }
 
-function row(item: WidgetItem, view: WidgetContent['view']) {
+function row(item: WidgetItem, view: WidgetContent['view'], reply?: (item: WidgetItem) => void) {
   const url = publicLink(item.url)
   const published = item.publishedAt ? new Date(item.publishedAt) : null
   const depth = view === 'doc' ? Math.max(0, Math.min(3, item.depth ?? 0)) : 0
@@ -37,11 +37,12 @@ function row(item: WidgetItem, view: WidgetContent['view']) {
           >`
         : html`<div class="entry">${details}</div>`
     }
+    ${view === 'post' && reply && item.innerId ? html`<button @click=${() => reply(item)}>回复</button>` : nothing}
   </li>`
 }
 
 /** Render a bounded public list, grouping board tickets and preserving document indentation. */
-export function renderContent(content: WidgetContent) {
+export function renderContent(content: WidgetContent, reply?: (item: WidgetItem) => void) {
   const copy = widgetCopy()
   const groups = new Map<string, WidgetItem[]>()
   for (const item of content.items) {
@@ -57,7 +58,7 @@ export function renderContent(content: WidgetContent) {
       ([group, items]) => html`
         ${group ? html`<h3 class="group">${group === 'todo' || group === 'wip' || group === 'done' ? copy[group] : group}</h3>` : nothing}
         <ul class=${content.view === 'post' ? 'entries letters' : 'entries'}>
-          ${items.map((item) => row(item, content.view))}
+          ${items.map((item) => row(item, content.view, reply))}
         </ul>
       `,
     )}

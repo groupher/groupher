@@ -30,7 +30,12 @@ const CommentEditor: FC<TProps> = ({ editState }) => {
     <Fragment>
       <Modal show={showUpdateEditor} width='680px' onClose={closeUpdateEditor} showCloseBtn>
         {showUpdateEditor && (
-          <UpdateEditor innerId={updateInnerId} body={updateBody} submitState={submitState} />
+          <UpdateEditor
+            key={updateInnerId}
+            innerId={updateInnerId}
+            body={updateBody}
+            submitState={submitState}
+          />
         )}
       </Modal>
 

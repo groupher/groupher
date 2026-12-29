@@ -61,6 +61,7 @@ export const sharedDocuments = [
   'frontend/core/unit/DsbThread/schema/tags.ts',
   'frontend/core/lib/graphql/content-publisher.ts',
   'frontend/core/unit/PostThread/schema.ts',
+  'frontend/core/unit/WidgetItemEditor/schema.ts',
   'frontend/core/unit/DsbThread/CMS/Docs/Import/schema.ts',
   'frontend/core/unit/DsbThread/CMS/Docs/Import/fragments.ts',
   'frontend/core/query/viewer.ts',

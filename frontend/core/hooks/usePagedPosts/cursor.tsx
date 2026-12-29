@@ -13,8 +13,8 @@ type TProps = PropsWithChildren<{ config: TEffectivePagiConfig }>
 
 /** Provides the cursor page surface; this component never registers an offset query. */
 export default function CursorPagedPostsProvider({ children, config }: TProps) {
-  const { pagedParams } = usePagedPostsInput(config)
-  const query = useInfiniteQuery(Q.article.postsInfinite(pagedParams, config))
+  const { pagedParams, accountScope } = usePagedPostsInput(config)
+  const query = useInfiniteQuery(Q.article.postsInfinite(pagedParams, config, accountScope))
   const articleChunks = useCursorArticleChunks(query.data?.pages, articlePageEntries, 'posts')
   const value = usePagedPostsResult({
     articleChunks,

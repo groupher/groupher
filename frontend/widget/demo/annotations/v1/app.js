@@ -20,7 +20,7 @@ const sample = (id, author, target, selector) => ({
   schemaVersion: 1,
   draftId: 'fixture-sample',
   author,
-  kind: 'element',
+  type: 'element',
   note: target,
   createdAt: '2026-01-01T00:00:00.000Z',
   identity: {

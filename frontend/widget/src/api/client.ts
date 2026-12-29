@@ -16,6 +16,7 @@ async function request<T>(
   const response = await fetch(endpoint, {
     method: 'POST',
     credentials: 'omit',
+    referrerPolicy: 'origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ operation, variables: {} }),
     signal,

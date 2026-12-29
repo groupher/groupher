@@ -464,3 +464,69 @@ describe('handleContentPublishRequest', () => {
     })
   })
 })
+
+it.each([
+  { resource: 'posts', target: { category: 'bug' } },
+  { resource: 'comments', target: { postInnerId: 1 } },
+  { resource: 'comments', target: { postInnerId: 1, commentInnerId: 2 } },
+])(
+  'renders Widget text and binds both credentials for $resource with $target',
+  async ({ resource, target }) => {
+    const { handleWidgetPostRequest } =
+      await import('@groupher/frontend-core/server/content-publisher')
+    const origin = 'https://customer.example'
+    const id = 'w_' + 'a'.repeat(22)
+    const commandId = '00000000-0000-4000-8000-000000000002'
+    const annotations = [
+      { id: 'a1', note: 'Price mismatch', visibility: 'admins_only', anchor: { type: 'point' } },
+    ]
+    const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'OPTIONS') {
+        expect(String(url)).toBe('https://api.example/api/widget/graphql?widgetId=' + id)
+        return new Response(null, {
+          status: 204,
+          headers: { 'access-control-allow-origin': origin },
+        })
+      }
+      expect(String(url)).toBe('https://api.example/api/widgets/' + id + '/publisher/' + resource)
+      expect(init?.headers).toMatchObject({
+        authorization: 'Bearer service-token',
+        origin,
+        'x-groupher-widget-submission': 'anonymous-token',
+      })
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        commandId,
+        ...target,
+        annotations,
+        path: '/cart',
+        bodyBag: { plainText: 'First line\nSecond line' },
+      })
+      return Response.json({ commandId, articleId: 'post' })
+    })
+    const response = await handleWidgetPostRequest(
+      new Request('https://community.example/api/content/publish?widgetId=' + id, {
+        method: 'POST',
+        headers: {
+          origin,
+          authorization: 'Bearer anonymous-token',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          commandId,
+          body: 'First line\nSecond line',
+          path: '/cart',
+          ...target,
+          annotations,
+        }),
+      }),
+      {
+        fetcher,
+        serviceAuthClient,
+        environment: { GRAPHQL_ENDPOINT: 'https://api.example/graphql' },
+      },
+    )
+    expect(response.headers.get('access-control-allow-origin')).toBe(origin)
+    expect(await response.json()).toEqual({ commandId, articleId: 'post' })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  },
+)

@@ -186,22 +186,7 @@ defmodule GroupherServer.CMS.Review.Media do
       when is_binary(storage_key) and mime_type in @mime_types and size_bytes > 0 and
              size_bytes <= @max_image_bytes ->
         if immutable_version(asset) == version do
-          expires_at = DateTime.add(DateTime.utc_now(:second), @read_ttl_seconds, :second)
-          expires_at_iso = DateTime.to_iso8601(expires_at)
-
-          token =
-            CMS.Assets.Capability.sign(%{
-              "assetId" => asset.id,
-              "expiresAt" => expires_at_iso,
-              "immutableVersion" => version,
-              "mimeType" => mime_type,
-              "objectKey" => storage_key,
-              "purpose" => "review.read"
-            })
-
-          url =
-            String.trim_trailing(CMS.Assets.Capability.public_endpoint(), "/") <>
-              "/review/" <> token
+          url = CMS.Assets.Capability.image_read_url(asset, version, @read_ttl_seconds)
 
           {:ok, %{asset_id: asset.id, immutable_version: version, signed_read_url: url}}
         else

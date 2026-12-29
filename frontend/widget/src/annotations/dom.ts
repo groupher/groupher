@@ -1,7 +1,7 @@
 import { normalizationContainer } from './region-container'
-import type { AnnotationText, RegionGeometry, ViewportRect } from './types'
+import type { AnchorBoundary, AnnotationText, RegionGeometry, ViewportRect } from './types'
 
-/** 判断元素是否属于 Widget 的标注覆盖层。 */
+/** 判断命中元素是否属于 Widget 的标注工具层。 */
 export function isOverlayElement(element: Element | null): boolean {
   return Boolean(
     element?.closest(
@@ -10,7 +10,7 @@ export function isOverlayElement(element: Element | null): boolean {
   )
 }
 
-/** 从视口坐标定位宿主页元素。 */
+/** 按视口坐标查找宿主命中元素。 */
 export function elementAtPoint(x: number, y: number): Element | null {
   let element = document.elementFromPoint(x, y)
   while (element?.shadowRoot) {
@@ -21,7 +21,65 @@ export function elementAtPoint(x: number, y: number): Element | null {
   return element
 }
 
-/** 从事件中取得用于标注的 DOM 元素。 */
+/** 将命中位置转换为可访问 iframe 内的目标元素。 */
+export function innerFrameTarget(element: Element, clientX: number, clientY: number): Element {
+  while (element.localName === 'iframe') {
+    const frame = element as HTMLIFrameElement
+    const doc = frame.contentDocument
+    if (!doc || !frame.offsetWidth || !frame.offsetHeight) break
+    const bounds = frame.getBoundingClientRect()
+    clientX = ((clientX - bounds.left) * frame.offsetWidth) / bounds.width - frame.clientLeft
+    clientY = ((clientY - bounds.top) * frame.offsetHeight) / bounds.height - frame.clientTop
+    const child = doc.elementFromPoint(clientX, clientY)
+    if (!child) break
+    element = child
+  }
+  return element
+}
+
+/** 将 frame 内元素的边界转换为顶层视口的 CSS 像素坐标。 */
+export function viewportBounds(element: Element): DOMRect {
+  let { left, top, width, height } = element.getBoundingClientRect()
+  let frame = element.ownerDocument.defaultView?.frameElement as HTMLIFrameElement | null
+  while (frame && element.ownerDocument !== document) {
+    const bounds = frame.getBoundingClientRect()
+    const scaleX = bounds.width / frame.offsetWidth
+    const scaleY = bounds.height / frame.offsetHeight
+    left = bounds.left + (left + frame.clientLeft) * scaleX
+    top = bounds.top + (top + frame.clientTop) * scaleY
+    width *= scaleX
+    height *= scaleY
+    element = frame
+    frame = element.ownerDocument.defaultView?.frameElement as HTMLIFrameElement | null
+  }
+  return new DOMRect(left, top, width, height)
+}
+
+/** 记录恢复目标时要经过的 Shadow DOM 与 iframe 边界。 */
+export function anchorBoundaries(element: Element): AnchorBoundary[] {
+  const boundaries: AnchorBoundary[] = []
+  for (;;) {
+    const root = element.getRootNode()
+    const host = (root as ShadowRoot).host
+    if (host) {
+      boundaries.unshift({ boundary: 'shadow', selector: stableSelector(host) })
+      element = host
+    } else {
+      if (element.ownerDocument === document) break
+      const frame = element.ownerDocument.defaultView?.frameElement
+      if (!frame) break
+      boundaries.unshift({
+        boundary: 'frame',
+        selector: stableSelector(frame),
+        pathname: element.ownerDocument.location.pathname,
+      })
+      element = frame
+    }
+  }
+  return boundaries
+}
+
+/** 从事件传播路径取出实际命中的元素。 */
 export function eventElement(event: Event): Element | null {
   const path = event.composedPath()
   for (const node of path) {
@@ -30,7 +88,7 @@ export function eventElement(event: Event): Element | null {
   return event.target instanceof Element ? event.target : null
 }
 
-/** 为元素生成选择器的单段。 */
+/** 生成用于拼接元素路径的 CSS 选择器片段。 */
 export function selectorSegment(element: Element): string {
   if (element.id) return `#${CSS.escape(element.id)}`
   const testId = element.getAttribute('data-testid')
@@ -40,23 +98,29 @@ export function selectorSegment(element: Element): string {
   return element.tagName.toLowerCase()
 }
 
-/** 生成可在宿主页重新定位元素的选择器。 */
-export function stableSelector(element: Element, root: Element = document.body): string {
+/** 为选取目标构造可在宿主 DOM 中重放的选择器。 */
+export function stableSelector(
+  element: Element,
+  root: Element = element.ownerDocument.body,
+): string {
   const direct = selectorSegment(element)
-  if (direct !== element.tagName.toLowerCase() && document.querySelectorAll(direct).length === 1) {
+  if (
+    direct !== element.tagName.toLowerCase() &&
+    (element.getRootNode() as Document | ShadowRoot).querySelectorAll(direct).length === 1
+  ) {
     return direct
   }
 
   const segments: string[] = []
   let current: Element | null = element
-  while (current && current !== root && current !== document.documentElement) {
+  while (current && current !== root && current !== element.ownerDocument.documentElement) {
     segments.unshift(selectorSegment(current))
     current = current.parentElement
   }
   return segments.length ? segments.join(' > ') : direct
 }
 
-/** 生成相对于业务对象根元素的选择器。 */
+/** 记录从业务容器到目标元素的局部路径。 */
 export function relativeSelector(element: Element, container: Element): string {
   const segments: string[] = []
   let current: Element | null = element
@@ -78,7 +142,7 @@ export function relativeSelector(element: Element, container: Element): string {
   return segments.join(' > ')
 }
 
-/** 在给定根节点下安全解析选择器。 */
+/** 在已确认的根容器内解析相对选择器。 */
 export function findRelative(root: ParentNode, selector: string): Element | null {
   if (!selector) return null
   try {
@@ -98,7 +162,7 @@ function findUnique(root: ParentNode, selector: string): Element | null {
   }
 }
 
-/** 定位标注所属的唯一业务对象根元素。 */
+/** 根据标注的业务身份查找所属的宿主容器。 */
 export function objectRoot(annotation: {
   identity: { businessObjectKey?: string; scope?: string }
 }): Element | null {
@@ -107,17 +171,43 @@ export function objectRoot(annotation: {
   return findUnique(document, `[data-groupher-object-key="${CSS.escape(key)}"]`)
 }
 
-/** 定位标注目标并校验其属性及状态。 */
-export function findAnnotationElement(annotation: {
-  identity: { businessObjectKey?: string; stateKey?: string; scope?: string; hostStateKey?: string }
-  target: { selector: string; relativeSelector?: string; attributes?: Record<string, string> }
-}): Element | null {
+/** 根据边界链、业务容器和选择器重新定位标注。 */
+export function findAnnotationElement(
+  annotation: {
+    identity: {
+      businessObjectKey?: string
+      stateKey?: string
+      scope?: string
+      hostStateKey?: string
+    }
+    target: {
+      selector: string
+      boundaries?: AnchorBoundary[]
+      relativeSelector?: string
+      attributes?: Record<string, string>
+    }
+  },
+  onBoundary?: (root: Document | ShadowRoot) => void,
+): Element | null {
   const root = objectRoot(annotation)
   if (!root) return null
   const target = annotation.target
+  let scope: ParentNode = root
+  for (const step of target.boundaries ?? []) {
+    const host =
+      scope === root && root.matches(step.selector) ? root : findUnique(scope, step.selector)
+    if (!host) return null
+    if (step.boundary === 'shadow' && host.shadowRoot) scope = host.shadowRoot
+    else if (step.boundary === 'frame' && host.localName === 'iframe') {
+      const doc = (host as HTMLIFrameElement).contentDocument
+      if (!doc || doc.location.pathname !== step.pathname) return null
+      scope = doc
+    } else return null
+    onBoundary?.(scope as Document | ShadowRoot)
+  }
   const element =
-    (root.matches(target.selector) ? root : findUnique(root, target.selector)) ??
-    findUnique(root, target.relativeSelector ?? '')
+    (scope === root && root.matches(target.selector) ? root : findUnique(scope, target.selector)) ??
+    findUnique(scope, target.relativeSelector ?? '')
   if (!element) return null
   const state = element
     .closest('[data-groupher-state-key]')
@@ -136,7 +226,7 @@ export function findAnnotationElement(annotation: {
   return element
 }
 
-/** 从可访问名称或文本生成简短描述。 */
+/** 为历史列表生成所选页面元素的可读名称。 */
 export function describeElement(element: Element): string {
   const text = (element.getAttribute('aria-label') || element.textContent || '')
     .replace(/\s+/g, ' ')
@@ -145,7 +235,7 @@ export function describeElement(element: Element): string {
   return element.tagName.toLowerCase()
 }
 
-/** 提取重新定位时用于校验的元素属性。 */
+/** 提取标注描述允许记录的目标元素属性。 */
 export function elementAttributes(element: Element): Record<string, string> {
   const result: Record<string, string> = {}
   for (const name of [
@@ -163,7 +253,7 @@ export function elementAttributes(element: Element): Record<string, string> {
   return result
 }
 
-/** 记录从根元素到节点的子节点索引路径。 */
+/** 以子节点索引记录文本节点相对容器的位置。 */
 export function nodePath(node: Node, root: Element): number[] {
   const path: number[] = []
   let current: Node | null = node
@@ -176,7 +266,7 @@ export function nodePath(node: Node, root: Element): number[] {
   return path
 }
 
-/** 从根元素按索引路径还原节点。 */
+/** 从容器沿已记录的子节点索引找回文本节点。 */
 export function nodeAtPath(root: Element, path: number[]): Node | null {
   let current: Node | null = root
   for (const index of path) {
@@ -186,7 +276,7 @@ export function nodeAtPath(root: Element, path: number[]): Node | null {
   return current
 }
 
-/** 计算文本边界在根节点文本中的偏移。 */
+/** 将 Range 的节点内偏移换算为相对根元素的文本偏移。 */
 export function textOffset(root: Element, node: Node, offset: number): number {
   const range = document.createRange()
   range.setStart(root, 0)
@@ -194,7 +284,7 @@ export function textOffset(root: Element, node: Node, offset: number): number {
   return range.toString().length
 }
 
-/** 将当前文本选区保存为可重定位的数据。 */
+/** 捕获当前非空文字选区和恢复它所需的文本边界。 */
 export function textSelection(): AnnotationText | null {
   const selection = window.getSelection()
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null
@@ -235,7 +325,7 @@ export function textSelection(): AnnotationText | null {
   }
 }
 
-/** 从保存的文本锚点重新构造选区。 */
+/** 将保存的文字边界恢复为当前 DOM 中的 Range。 */
 export function textSelectionRange(
   text: AnnotationText,
   root: ParentNode = document.body,
@@ -259,7 +349,7 @@ export function textSelectionRange(
   }
 }
 
-/** 读取恢复后文本选区的视口矩形。 */
+/** 返回文字选区在视口内的逐行矩形。 */
 export function textRects(
   text: AnnotationText,
   root: ParentNode = document.body,
@@ -271,7 +361,7 @@ export function textRects(
     .map((rect) => ({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }))
 }
 
-/** 为区域几何选取附近的布局锚点。 */
+/** 查找与框选区域相邻、可用于回放时验证布局的元素。 */
 export function findRegionAnchors(
   selection: ViewportRect,
   container: Element,
@@ -355,12 +445,12 @@ export function findRegionAnchors(
   }
 }
 
-/** 定位用于保存区域相对位置的容器。 */
+/** 选择记录框选几何时使用的宿主容器。 */
 export function regionContainer(element: Element): Element {
   return normalizationContainer(element)
 }
 
-/** 判断元素当前是否具有可显示的几何范围。 */
+/** 判断宿主元素是否具有可见的布局范围。 */
 export function isVisible(element: Element): boolean {
   const rect = element.getBoundingClientRect()
   return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== 'hidden'

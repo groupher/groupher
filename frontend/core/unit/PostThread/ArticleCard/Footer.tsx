@@ -27,7 +27,7 @@ const Footer: FC<TProps> = ({ article, stats, viewerState, ticketProgress }) => 
   return (
     <div className={s.wrapper}>
       <div className={s.publish}>
-        {author?.nickname} <DotDivider className='mx-1.5' />
+        {article.publicAuthor?.nickname ?? author?.nickname} <DotDivider className='mx-1.5' />
         {insertedAt && <TimeAgo datetime={insertedAt} />}
       </div>
       <div className={s.bottom}>

@@ -193,12 +193,7 @@ try {
       modules.every((r) => r.status === 200 && [allowed, '*'].includes(allowedHeader(r))),
     'Hashed runtime and imported modules must be served with CORS',
   )
-  await dialog.getByRole('button', { name: 'Expand' }).click()
-  await dialog.evaluate(async (el) => {
-    void el.offsetWidth
-    await Promise.all(el.getAnimations().map((animation) => animation.finished))
-  })
-  assert.equal((await dialog.boundingBox()).width, 475)
+  assert.equal(await dialog.getByRole('button', { name: 'Expand' }).count(), 0)
   const operations = [
     ['Kanban', 'WidgetKanban', 'widgetKanban'],
     ['Changelog', 'WidgetChangelog', 'widgetChangelog'],
@@ -217,6 +212,12 @@ try {
       await dialog.getByText(data.items[0].title, { exact: true }).first().waitFor()
     else await dialog.getByText('Nothing published here yet.').waitFor()
   }
+  await dialog.getByRole('button', { name: 'Expand' }).click()
+  await dialog.evaluate(async (el) => {
+    void el.offsetWidth
+    await Promise.all(el.getAnimations().map((animation) => animation.finished))
+  })
+  assert.equal((await dialog.boundingBox()).width, 475)
   assert.equal(contents.length, 4)
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })

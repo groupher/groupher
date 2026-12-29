@@ -217,6 +217,7 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
     comment_reply: :digest,
     comment_update: :digest,
     comment_delete: :empty,
+    comment_restore: :empty,
     comment_accept_solution: :empty,
     comment_revoke_solution: :empty,
     comment_pin: :empty,

@@ -98,6 +98,14 @@ export const TagFields = graphql(`
 
 export const PostFields = graphql(`
   fragment PostFields on Post {
+    source
+    widgetSite
+    publicAuthor {
+      type
+      nickname
+      avatar
+      opaqueAuthorKey
+    }
     innerId
     version
     isPinned
@@ -288,6 +296,14 @@ export const PagedCommunitiesPageInfo = graphql(`
 
 export const PostLiteFields = graphql(`
   fragment PostLiteFields on PostLite {
+    source
+    widgetSite
+    publicAuthor {
+      type
+      nickname
+      avatar
+      opaqueAuthorKey
+    }
     id
     thread
     meta {

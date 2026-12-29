@@ -46,6 +46,36 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Comment do
   @doc "Checks Comment mutation admission without loading or locking resources."
   @spec check_access(User.t() | nil, atom(), CommentContext.t()) ::
           {:ok, :pass} | {:error, ErrorCat.error()}
+  def check_access(%User{type: :registered} = user, :restore, %CommentContext{} = context) do
+    import Ecto.Query
+
+    with {:ok, community} <- community(context),
+         {:ok, true} <- Communities.Lifecycle.can_write(community),
+         {:ok, :pass} <- article_mutable(context),
+         {:ok, article} <- article(context),
+         true <- context.comment_lifecycle.state in [:deleted, :visible],
+         true <- article.thread == :post,
+         {:ok, true} <-
+           CMS.Gate.PassportAccess.check(user, Action.review_decide(), %{community: community}),
+         true <-
+           GroupherServer.Repo.exists?(
+             from(a in CMS.Model.CommunityAdmin,
+               join: w in CMS.Model.CommunityWidget,
+               on: w.community_id == a.community_id,
+               join: source in CMS.Model.WidgetSubmission,
+               on: source.widget_id == w.id,
+               where: source.comment_id == ^context.comment.id,
+               where: a.user_id == ^user.id and a.community_id == ^community.id
+             )
+           ),
+         {:ok, :pass} <- public_readable(context) do
+      {:ok, :pass}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, ErrorCat.permission_denied()}
+    end
+  end
+
   def check_access(%User{} = user, action, %CommentContext{} = context)
       when action in @actions do
     with {:ok, community} <- community(context),

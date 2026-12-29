@@ -16,7 +16,7 @@ const commentPage = graphql(`
       entries {
         ...CommentPublicFields
         replyToComment {
-          ...CommentPublicFields
+          ...CommentReferenceFields
         }
         replies {
           ...CommentPublicReplyFields
@@ -25,7 +25,7 @@ const commentPage = graphql(`
       pinnedEntries {
         ...CommentPublicFields
         replyToComment {
-          ...CommentPublicFields
+          ...CommentReferenceFields
         }
         replies {
           ...CommentPublicReplyFields
@@ -61,12 +61,16 @@ const updateComment = graphql(`
   mutation UpdateComment(
     $comment: CommentPathInput!
     $bodyBag: ArtimentBodyBagInput!
+    $itemEdits: [WidgetItemEditInput!]
+    $annotationNotes: [AnnotationNoteEditInput!]
     $expectedVersion: Int!
     $commandId: ID!
   ) {
     updateComment(
       comment: $comment
       bodyBag: $bodyBag
+      itemEdits: $itemEdits
+      annotationNotes: $annotationNotes
       expectedVersion: $expectedVersion
       commandId: $commandId
     ) {

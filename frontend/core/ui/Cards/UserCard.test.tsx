@@ -30,8 +30,8 @@ it('hides the report action on the current user card', () => {
   expect(screen.queryByTestId('report-action')).not.toBeInTheDocument()
 })
 
-it('shows the report action on another user card', () => {
+it('shows the report action on another user card', async () => {
   render(<UserCard user={{ login: 'other', nickname: 'Other' }} />)
 
-  expect(screen.getByTestId('report-action')).toBeInTheDocument()
+  expect(await screen.findByTestId('report-action')).toBeInTheDocument()
 })

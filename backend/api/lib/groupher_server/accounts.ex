@@ -11,6 +11,42 @@ defmodule GroupherServer.Accounts do
 
   alias __MODULE__.Query
 
+  @doc "Scopes account discovery to registered users."
+  defdelegate registered(), to: __MODULE__.Profiles.List
+
+  @doc "Issues an installation-scoped anonymous posting credential."
+  defdelegate issue_anonymous_session(widget, params),
+    to: __MODULE__.AnonymousSessions,
+    as: :issue
+
+  @doc "Rotates an anonymous refresh secret."
+  defdelegate rotate_anonymous_session(widget, params),
+    to: __MODULE__.AnonymousSessions,
+    as: :rotate
+
+  @doc "Revokes one anonymous session."
+  defdelegate revoke_anonymous_session(widget, params),
+    to: __MODULE__.AnonymousSessions,
+    as: :revoke
+
+  @doc "Revokes anonymous credentials when an installation changes its trust boundary."
+  defdelegate revoke_widget_sessions(widget_id),
+    to: __MODULE__.AnonymousSessions,
+    as: :revoke_installation
+
+  @doc "Verifies the author and installation binding of a posting token."
+  defdelegate verify_anonymous_submission(widget, token),
+    to: __MODULE__.AnonymousSessions,
+    as: :verify
+
+  @doc "在发布事务内验证匿名会话，并按需锁定直至写入完成。"
+  defdelegate verify_anonymous_submission(widget, token, lock?),
+    to: __MODULE__.AnonymousSessions,
+    as: :verify
+
+  @doc "按当前根帖投影公开作者署名。"
+  defdelegate public_author(user, installation, root), to: __MODULE__.PublicAuthor, as: :project
+
   @doc "声明公开身份检索能力。"
   defdelegate search_resources(), to: __MODULE__.Search.Directory
 

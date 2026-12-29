@@ -93,6 +93,8 @@ export type TSaveWorkingCopyCommand = TCommandBase<
     digest?: string
     slug?: string
     tagIds?: string[]
+    annotationNotes?: TAnnotationNoteEdit[]
+    itemEdits?: TWidgetItemEdit[]
   } & TArticleContentFields
 > & { revision: number }
 export type TSaveDocQueueCopyCommand = TCommandBase<
@@ -116,7 +118,11 @@ export type TUpdateCommentCommand = TCommandBase<
       innerId: string
     }
   },
-  { content: TContentSource }
+  {
+    content: TContentSource
+    annotationNotes?: TAnnotationNoteEdit[]
+    itemEdits?: TWidgetItemEdit[]
+  }
 > & { expectedVersion: number }
 export type TContentPublishCommand =
   | TCreateArticleCommand
@@ -180,6 +186,87 @@ const readRevision = (record: Record<string, unknown>): number | TContentPublish
     ? Number(record.revision)
     : issue('revision', 'invalid_revision', 'revision must be a positive integer.')
 }
+export type TAnnotationRegion = { x: number; y: number; width: number; height: number }
+export type TWidgetItemEdit = {
+  id: string
+  itemType: 'ATTACHMENT' | 'ANNOTATION'
+  remove?: boolean
+  region?: TAnnotationRegion
+  uploadRef?: string
+  thumbnailUploadRef?: string
+}
+
+const readItemEdits = (edits: unknown): TWidgetItemEdit[] | TContentPublishParseFailure => {
+  if (edits === undefined) return []
+  if (!Array.isArray(edits) || edits.length > 100 || !edits.every(validItemEdit))
+    return issue('payload.itemEdits', 'invalid_type', 'Provide a valid change for each item.')
+  return edits
+}
+
+const validItemEdit = (v: unknown): v is TWidgetItemEdit => {
+  if (
+    !isRecord(v) ||
+    typeof v.id !== 'string' ||
+    !v.id ||
+    !['ATTACHMENT', 'ANNOTATION'].includes(String(v.itemType))
+  )
+    return false
+  if (
+    Object.keys(v).some(
+      (key) =>
+        !['id', 'itemType', 'remove', 'region', 'uploadRef', 'thumbnailUploadRef'].includes(key),
+    )
+  )
+    return false
+  if ('remove' in v) return v.remove === true && Object.keys(v).length === 3
+  const hasFile = typeof v.uploadRef === 'string' && !!v.uploadRef
+  if ('uploadRef' in v && !hasFile) return false
+  if (v.itemType === 'ATTACHMENT') return hasFile && Object.keys(v).length === 3
+  if (
+    hasFile !== 'thumbnailUploadRef' in v ||
+    (hasFile && (typeof v.thumbnailUploadRef !== 'string' || !v.thumbnailUploadRef))
+  )
+    return false
+  if (!('region' in v)) return hasFile
+  const rect = v.region
+  if (!isRecord(rect)) return false
+  const { x, y, width, height } = rect
+  return (
+    typeof x === 'number' &&
+    typeof y === 'number' &&
+    typeof width === 'number' &&
+    typeof height === 'number' &&
+    x >= 0 &&
+    y >= 0 &&
+    width > 0 &&
+    height > 0 &&
+    x + width <= 1.000001 &&
+    y + height <= 1.000001
+  )
+}
+
+export type TAnnotationNoteEdit = { id: string; note: string }
+const readAnnotationNotes = (notes: unknown) => {
+  if (notes === undefined) return []
+  if (
+    !Array.isArray(notes) ||
+    notes.length > 100 ||
+    !notes.every(
+      (item): item is TAnnotationNoteEdit =>
+        isRecord(item) &&
+        typeof item.id === 'string' &&
+        typeof item.note === 'string' &&
+        item.note.trim().length > 0,
+    )
+  )
+    return issue(
+      'payload.annotationNotes',
+      'invalid_type',
+      'Provide a note and item ID for each edit.',
+    )
+  return notes
+}
+
 const readExpectedVersion = (
   record: Record<string, unknown>,
 ): number | TContentPublishParseFailure =>
@@ -292,6 +379,10 @@ export const parseContentPublishCommand = (input: unknown): TContentPublishParse
       if (failed(community)) return community
       const articleId = readString(target, 'articleId', 'target.articleId')
       if (failed(articleId)) return articleId
+      const edits = readItemEdits(payload.itemEdits)
+      if (failed(edits)) return edits
+      const notes = readAnnotationNotes(payload.annotationNotes)
+      if (failed(notes)) return notes
       const workingCopyId = readString(target, 'workingCopyId', 'target.workingCopyId')
       if (failed(workingCopyId)) return workingCopyId
       const title = readPatchString(payload, 'title')
@@ -316,6 +407,8 @@ export const parseContentPublishCommand = (input: unknown): TContentPublishParse
           target: { community, articleId, workingCopyId },
           payload: {
             content,
+            ...(notes.length > 0 && { annotationNotes: notes }),
+            ...(edits.length > 0 && { itemEdits: edits }),
             ...(title === undefined ? {} : { title }),
             ...(digest === undefined ? {} : { digest }),
             ...(slug === undefined ? {} : { slug }),
@@ -445,6 +538,10 @@ export const parseContentPublishCommand = (input: unknown): TContentPublishParse
       if (failed(innerId)) return innerId
       const expectedVersion = readExpectedVersion(input)
       if (failed(expectedVersion)) return expectedVersion
+      const edits = readItemEdits(payload.itemEdits)
+      if (failed(edits)) return edits
+      const notes = readAnnotationNotes(payload.annotationNotes)
+      if (failed(notes)) return notes
       return {
         ok: true,
         value: {
@@ -455,7 +552,11 @@ export const parseContentPublishCommand = (input: unknown): TContentPublishParse
               innerId,
             },
           },
-          payload: { content },
+          payload: {
+            content,
+            ...(notes.length > 0 && { annotationNotes: notes }),
+            ...(edits.length > 0 && { itemEdits: edits }),
+          },
           commandId,
           expectedVersion,
         },

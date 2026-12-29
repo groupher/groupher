@@ -22,6 +22,15 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
 
   import_types(Schema.Account.Metrics)
 
+  object :public_author do
+    field(:number, :integer)
+    field(:type, non_null(:string))
+    field(:nickname, :string)
+    field(:avatar, :string)
+    field(:login, :string)
+    field(:opaque_author_key, :string)
+  end
+
   object :session_state do
     meta(:restricted, true)
     @desc "Account authenticated for this request, if any."

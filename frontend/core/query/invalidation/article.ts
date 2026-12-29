@@ -13,7 +13,7 @@ import type { TThread } from '~/spec'
 
 import type { TArticlePath } from '../articlePath'
 import { articleStatsCache } from '../articleStats'
-import { articleQueryKeys } from '../key'
+import { articleQueryKeys, viewerQueryKeys } from '../key'
 import type {
   TArticleListScope,
   TQueryInvalidationPlan,
@@ -57,7 +57,14 @@ const articleListMatches = (scope: TArticleListScope) => (queryKey: readonly unk
 const targetMatch = (
   target: TQueryInvalidationTarget,
   matches: (queryKey: readonly unknown[]) => boolean,
-): TQueryMatch => ({ domain: target.domain, target: target.target, matches })
+): TQueryMatch => ({
+  domain: target.domain,
+  target: target.target,
+  matches: (key) =>
+    matches(
+      key[0] === viewerQueryKeys.all[0] && key[2] === articleQueryKeys.all[0] ? key.slice(2) : key,
+    ),
+})
 
 /** Invalidates the exact public ArticleStats query and matching batch entries. */
 export const stats = (path: TArticlePath): TQueryInvalidationTarget => ({

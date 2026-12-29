@@ -25,6 +25,8 @@ defmodule GroupherServer.CMS.Assets.Upload do
   alias Helper.{T, Utils}
 
   @allowed_mime_types ~w(image/jpeg image/png image/webp image/gif)
+  @widget_mime_types @allowed_mime_types ++
+                       ~w(text/plain application/pdf application/octet-stream)
   @max_size_bytes 10 * 1024 * 1024
   @storage_limit_bytes 100 * 1024 * 1024
   @capability_ttl_seconds 15 * 60
@@ -43,7 +45,11 @@ defmodule GroupherServer.CMS.Assets.Upload do
   """
   @spec create_intent(Community.t(), map(), User.t()) :: T.domain_res(map())
   def create_intent(%Community{} = community, file, %User{} = user) when is_map(file) do
-    with {:ok, attrs} <- validate_file(file),
+    create_intent(community, file, user, @allowed_mime_types)
+  end
+
+  defp create_intent(community, file, user, allowed_mime_types) do
+    with {:ok, attrs} <- validate_file(file, allowed_mime_types),
          {:ok, _} <- ensure_capacity(community.id, attrs.size_bytes) do
       issued_at = DateTime.utc_now(:second)
       upload_ref = "upload_" <> Utils.uid(18)
@@ -77,7 +83,7 @@ defmodule GroupherServer.CMS.Assets.Upload do
         "declaredAssetType" => attrs.asset_type,
         "declaredThread" => attrs.thread,
         "checksumSha256" => attrs.checksum_sha256,
-        "allowedMimeTypes" => @allowed_mime_types,
+        "allowedMimeTypes" => allowed_mime_types,
         "maxSizeBytes" => @max_size_bytes,
         "expiresAt" => DateTime.to_iso8601(expires_at)
       }
@@ -100,7 +106,7 @@ defmodule GroupherServer.CMS.Assets.Upload do
            capability: Capability.sign(payload),
            expires_at: expires_at,
            max_size_bytes: @max_size_bytes,
-           allowed_mime_types: @allowed_mime_types
+           allowed_mime_types: allowed_mime_types
          }}
       end
     end
@@ -109,7 +115,7 @@ defmodule GroupherServer.CMS.Assets.Upload do
   @doc "Creates a generated-image upload capability bound to one Wallpaper Batch target."
   @spec create_generated_intent(Community.t(), map(), User.t()) :: T.domain_res(map())
   def create_generated_intent(%Community{} = community, file, %User{} = user) when is_map(file) do
-    with {:ok, attrs} <- validate_file(file),
+    with {:ok, attrs} <- validate_file(file, @allowed_mime_types),
          {:ok, generated} <- validate_generated_file(file),
          {:ok, _} <- ensure_capacity(community.id, attrs.size_bytes) do
       issued_at = DateTime.utc_now(:second)
@@ -238,6 +244,55 @@ defmodule GroupherServer.CMS.Assets.Upload do
     end
   end
 
+  @doc "Issues an upload bound to the verified Widget author, installation and submission command."
+  def create_widget_intent(public_id, origin, token, command_id, file) do
+    with {:ok, command_id} <- Ecto.UUID.cast(command_id) do
+      GroupherServer.CMS.Widgets.PostingCredentials.with_submission(
+        public_id,
+        origin,
+        token,
+        fn evidence ->
+          installation = evidence.installation
+
+          create_bound_intent(
+            installation.id,
+            installation.community,
+            evidence.author,
+            command_id,
+            file
+          )
+        end
+      )
+    else
+      :error -> {:error, :invalid_command_id}
+    end
+  end
+
+  @doc "Issues an upload for the authorized installation, author and command inside the admission transaction."
+  def create_bound_intent(widget_id, community, user, command_id, file) do
+    with true <- Repo.in_transaction?(),
+         {:ok, intent} <- create_intent(community, file, user, @widget_mime_types),
+         %AssetUpload{} = upload <- Repo.get_by!(AssetUpload, upload_ref: intent.upload_ref),
+         {:ok, _} <-
+           Repo.update(
+             Ecto.Changeset.change(upload,
+               widget_id: widget_id,
+               submission_command_id: command_id
+             )
+           ) do
+      {:ok, intent}
+    else
+      false -> {:error, :transaction_required}
+      error -> error
+    end
+  end
+
+  defp protect_widget_asset(%AssetUpload{submission_command_id: nil}, asset), do: {:ok, asset}
+
+  defp protect_widget_asset(_, asset) do
+    Repo.update(Ecto.Changeset.change(asset, requires_reader_access: true))
+  end
+
   defp complete_asset(%AssetUpload{} = upload, attrs) do
     with {:ok, _} <- ensure_capacity(upload.community_id, attrs.size_bytes),
          {:ok, asset} <-
@@ -246,6 +301,7 @@ defmodule GroupherServer.CMS.Assets.Upload do
              Map.put(attrs, :uploader_id, upload.uploader_id),
              nil
            ),
+         {:ok, asset} <- protect_widget_asset(upload, asset),
          {:ok, _upload} <-
            upload
            |> AssetUpload.changeset(%{
@@ -431,11 +487,11 @@ defmodule GroupherServer.CMS.Assets.Upload do
     }
   end
 
-  defp validate_file(file) do
+  defp validate_file(file, allowed_mime_types) do
     attrs = normalize_file(file)
 
     with {:ok, :pass} <- validate_filename(attrs.filename),
-         {:ok, :pass} <- validate_mime_type(attrs.mime_type),
+         {:ok, :pass} <- validate_mime_type(attrs.mime_type, allowed_mime_types),
          {:ok, :pass} <- validate_size(attrs.size_bytes),
          {:ok, :pass} <- validate_checksum(attrs.checksum_sha256),
          {:ok, :pass} <- validate_thread(attrs.thread) do
@@ -459,10 +515,12 @@ defmodule GroupherServer.CMS.Assets.Upload do
   defp validate_filename(nil), do: {:error, ErrorCat.custom("filename is required")}
   defp validate_filename(_filename), do: {:ok, :pass}
 
-  defp validate_mime_type(mime_type) when mime_type in @allowed_mime_types, do: {:ok, :pass}
-
-  defp validate_mime_type(_mime_type) do
-    {:error, ErrorCat.custom("unsupported asset MIME type")}
+  defp validate_mime_type(mime_type, allowed_mime_types) do
+    if mime_type in allowed_mime_types do
+      {:ok, :pass}
+    else
+      {:error, ErrorCat.custom("unsupported asset MIME type")}
+    end
   end
 
   defp validate_size(size_bytes) when not is_integer(size_bytes) or size_bytes <= 0 do

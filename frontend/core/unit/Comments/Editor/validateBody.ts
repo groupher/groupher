@@ -29,23 +29,34 @@ const parsePureTextForList = ({ items }): string => {
   return preText
 }
 
-const parseEditorBlocks = (body: string): unknown[] => {
-  try {
-    const parsed: unknown = JSON.parse(body)
-    if (!parsed || typeof parsed !== 'object' || !('blocks' in parsed)) return []
-
-    const { blocks } = parsed as { blocks?: unknown }
-    return Array.isArray(blocks) ? blocks : []
-  } catch {
-    return []
-  }
-}
-
 /**
  * extract sanitized texts from editor papare for count
  */
 const extractWords = (body: string): string => {
-  const blocks = parseEditorBlocks(body)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+    if (Array.isArray(parsed)) {
+      const text = (node: unknown): string => {
+        if (!node || typeof node !== 'object') return ''
+        if ('text' in node && typeof node.text === 'string') return node.text
+        return 'children' in node && Array.isArray(node.children)
+          ? node.children.map(text).join('')
+          : ''
+      }
+      return parsed.map(text).join(' ').trim()
+    }
+  } catch {
+    return ''
+  }
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    !('blocks' in parsed) ||
+    !Array.isArray(parsed.blocks)
+  )
+    return ''
+  const blocks = parsed.blocks
   let pureText = ''
 
   for (let i = 0; i < blocks.length; i += 1) {

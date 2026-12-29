@@ -42,11 +42,10 @@ const Menu: FC<TProps> = ({ onSubMenuToggle, onClose }) => {
       return [action.replaceAll('.', '_').toUpperCase(), action]
     }),
   )
-  const canEditBody = (permissionsQuery.data?.articlePermissions?.permissions ?? []).some(
-    (permission) =>
-      (canonicalPermissionNames.get(String(permission)) ?? String(permission)) ===
-      GATE_ACTION.ARTICLE_UPDATE,
+  const permissions = (permissionsQuery.data?.articlePermissions?.permissions ?? []).map(
+    (permission) => canonicalPermissionNames.get(String(permission)) ?? String(permission),
   )
+  const canEditBody = permissions.includes(GATE_ACTION.ARTICLE_UPDATE)
 
   const ref = useRef(null)
   useOutsideClick(ref, () => {
@@ -135,7 +134,11 @@ const Menu: FC<TProps> = ({ onSubMenuToggle, onClose }) => {
           </div>
         </>
       ) : (
-        <SubMenu closeSubMenu={closeSubMenu} subMenuType={subMenuType} />
+        <SubMenu
+          closeSubMenu={closeSubMenu}
+          subMenuType={subMenuType}
+          canPublish={permissions.includes(GATE_ACTION.ARTICLE_PUBLISH)}
+        />
       )}
     </div>
   )

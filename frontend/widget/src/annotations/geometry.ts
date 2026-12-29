@@ -152,10 +152,10 @@ export function isSmallRect(rect: ViewportRect, min = 3): boolean {
 
 /** 返回适合框定所选标注的视口矩形。 */
 export function annotationRect(annotation: Annotation): ViewportRect {
-  if (annotation.kind === 'region' && annotation.region) {
+  if (annotation.type === 'region' && annotation.region) {
     return annotation.region.outerViewport
   }
-  if (annotation.kind === 'text' && annotation.text?.rects.length) {
+  if (annotation.type === 'text' && annotation.text?.rects.length) {
     const rects = annotation.text.rects
     const left = Math.min(...rects.map((rect) => rect.left))
     const top = Math.min(...rects.map((rect) => rect.top))

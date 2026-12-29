@@ -207,6 +207,7 @@ export type TBrowserGraphQLRequestOptions = {
   fetcher?: typeof fetch
   signal?: AbortSignal
   accountScope?: string
+  publicOnly?: boolean
 }
 
 export const MENTIONS_GRAPH_CONTENT_CHANGE = 'groupher:mentions-graph-content-change'
@@ -262,7 +263,8 @@ export const browserGraphQLRequest = async <
   variables: TVariables = {} as TVariables,
   options: TBrowserGraphQLRequestOptions = {},
 ): Promise<TResult> => {
-  const fetcher = createAuthFetch(options.fetcher || fetch)
+  const transport = options.fetcher || fetch
+  const fetcher = options.publicOnly ? transport : createAuthFetch(transport)
   const fetchOptions = GRAPHQL_FETCH_OPTIONS()
   const headers = new Headers(fetchOptions.headers)
   if (options.accountScope) headers.set(GROUPHER_EXPECTED_ACCOUNT_HEADER, options.accountScope)
@@ -272,7 +274,7 @@ export const browserGraphQLRequest = async <
       variables,
     }),
     cache: 'no-store',
-    credentials: fetchOptions.credentials,
+    credentials: options.publicOnly ? 'omit' : fetchOptions.credentials,
     headers,
     method: 'POST',
     signal: options.signal,

@@ -2,12 +2,14 @@ import { LitElement, html, nothing, unsafeCSS } from 'lit'
 
 import { DraftStore } from '../annotations/storage'
 import { annotationLabels } from '../annotations/types'
-import type { Annotation, DraftAttachment } from '../annotations/types'
+import type { Annotation, DraftAttachment, DraftTarget } from '../annotations/types'
 import { bootstrap, readView } from '../api/client'
 import { VIEWS, type WidgetBootstrap, type WidgetContent, type WidgetView } from '../api/contract'
 import { publicLink, renderContent } from '../components/ContentList'
 import { widgetCopy } from '../components/copy'
 import { icon } from '../components/icons'
+import { renderPostComposerOptions } from '../components/PostComposerOptions'
+import { renderScreenshot } from '../components/Screenshot'
 import type { WidgetPageContext } from '../loader/install'
 
 import widgetStyles from '../salon/panel.css?inline'
@@ -21,10 +23,10 @@ function isAnnotation(value: unknown): value is Annotation {
   const item = value as Partial<Annotation>
   return (
     typeof item.id === 'string' &&
-    (item.kind === 'point' ||
-      item.kind === 'element' ||
-      item.kind === 'region' ||
-      item.kind === 'text') &&
+    (item.type === 'point' ||
+      item.type === 'element' ||
+      item.type === 'region' ||
+      item.type === 'text') &&
     !!item.identity &&
     typeof item.identity.pageKey === 'string' &&
     typeof item.identity.origin === 'string'
@@ -58,15 +60,21 @@ export class GroupherWidgetElement extends LitElement {
   private overflow?: string
 
   private pageContext: WidgetPageContext | null = null
+  private restoringDraft?: Promise<void>
+  private draftReady = false
   private store?: DraftStore
   private unsubscribe?: () => void
   private annotations?: Controller
   private annotationLoading = false
   private samples: Annotation[] = []
   private screenshotId?: string
+  private screenshotEditor?: import('../components/ScreenshotEditor').ScreenshotEditor
   private body = ''
   private attachments: DraftAttachment[] = []
+  private previewRenderer?: typeof import('../components/PostPreview').renderPostPreview
   private previewing = false
+  private publishing = false
+  private publishStatus = ''
   private validationError = ''
 
   private get dialog() {
@@ -81,11 +89,12 @@ export class GroupherWidgetElement extends LitElement {
     this.viewport.addEventListener('change', this.resize)
     window.addEventListener('pagehide', this.flushDraft)
     const widgetId = this.endpoint?.searchParams.get('widgetId') ?? 'w_unknown'
+    this.draftReady = false
     this.store = new DraftStore(widgetId)
     this.unsubscribe = this.store.subscribe(this.syncDraft)
     const samples = window.__GROUPHER_ANNOTATION_SAMPLES__
     if (Array.isArray(samples)) this.samples = samples.filter(isAnnotation)
-    void this.restoreDraft()
+    this.restoringDraft = this.restoreDraft()
   }
 
   disconnectedCallback() {
@@ -112,7 +121,7 @@ export class GroupherWidgetElement extends LitElement {
   }
 
   private flushDraft = (): void => {
-    void this.store?.flush()
+    this.store?.flushOnPageHide()
   }
 
   private syncDraft = (): void => {
@@ -124,9 +133,14 @@ export class GroupherWidgetElement extends LitElement {
   }
 
   private async restoreDraft(): Promise<void> {
-    if (!this.store) return
-    await this.store.open({ kind: 'post', key: 'post:new', label: '新帖' })
-    if (!this.isConnected) return
+    const store = this.store
+    if (!store) return
+    const { postingPartition } = await import('../api/posting-session')
+    const partition = await postingPartition(this.endpoint).catch(() => undefined)
+    if (!this.isConnected || store !== this.store) return
+    await store.restore({ type: 'post', key: 'post:new', label: '新帖' }, partition)
+    if (!this.isConnected || store !== this.store) return
+    this.draftReady = true
     this.syncDraft()
   }
 
@@ -284,7 +298,53 @@ export class GroupherWidgetElement extends LitElement {
     if (!this.installation || this.loading.has(key))
       return html`<p role="status" class="notice">${copy.loading}</p>`
     const content = this.current && this.cache.get(this.current)
-    return content ? renderContent(content) : html`<p class="notice">${copy.noViews}</p>`
+    return content
+      ? renderContent(content, (item) => {
+          if (item.innerId)
+            void this.openComposer({
+              type: 'comment',
+              key: `comment:${item.innerId}`,
+              label: item.title,
+            })
+        })
+      : html`<p class="notice">${copy.noViews}</p>`
+  }
+
+  private async openComposer(target: DraftTarget) {
+    if (!this.store || this.publishing) return
+    await this.store.flush()
+    if (this.store.target.key !== target.key && this.samples.some((item) => item.speechUrl))
+      this.samples = []
+    await this.store.open(target)
+    this.previewing = false
+    this.screenshotId = ''
+    this.publishStatus = ''
+    this.validationError = ''
+    this.requestUpdate()
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLTextAreaElement>('[data-body]')?.focus()
+  }
+
+  private clearPostingIdentity = async (): Promise<void> => {
+    if (!this.store?.postingPartition || this.publishing) return
+    const partition = this.store.postingPartition
+    this.publishing = true
+    this.requestUpdate()
+    try {
+      await this.store.flush()
+      const { revokePostingAccess } = await import('../api/posting-session')
+      await revokePostingAccess(this.endpoint, partition)
+      await this.store.restore({ type: 'post', key: 'post:new', label: '新帖' })
+      this.screenshotId = undefined
+      this.previewing = false
+      this.validationError = ''
+      this.publishStatus = '匿名投稿身份已清除。'
+    } catch {
+      this.publishStatus = '清除未确认，请重试。'
+    } finally {
+      this.publishing = false
+      this.requestUpdate()
+    }
   }
 
   private async ensureController(): Promise<Controller | null> {
@@ -299,15 +359,56 @@ export class GroupherWidgetElement extends LitElement {
       store: this.store!,
       getContext: () => this.pageContext,
       getPublished: () => this.samples,
-      collapse: () => this.closePanel(),
-      reopen: () => {
-        if (this.trigger) void this.togglePanel(this.trigger)
+      loadScreenshot: async (ref) => {
+        const { resolveScreenshot } = await import('../api/resolve-annotation')
+        return resolveScreenshot(this.endpoint, ref, this.requests.signal)
+      },
+      collapse: () => {
+        if (this.opened) this.finishClose()
+      },
+      reopen: async () => {
+        if (!this.trigger) return
+        await this.togglePanel(this.trigger)
+        this.renderRoot
+          .querySelector<HTMLButtonElement>('[data-annotate]')
+          ?.focus({ preventScroll: true })
       },
       onChange: this.syncDraft,
       onDelete: this.removeAnnotation,
     })
     this.annotations.setPageContext(this.pageContext)
     return this.annotations
+  }
+
+  async locate(trigger: HTMLElement, ref: string | number): Promise<void> {
+    if (!this.opened) this.trigger = trigger
+    try {
+      const { resolveAnnotation } = await import('../api/resolve-annotation')
+      const [discussion] = await Promise.all([
+        resolveAnnotation(this.endpoint, ref, this.requests.signal),
+        this.restoringDraft,
+      ])
+      if (!this.isConnected) return
+      const controller = await this.ensureController()
+      if (!controller) throw new Error()
+      if (Number(this.store?.target.key.split(':')[1]) !== discussion.root) {
+        await this.openComposer({
+          type: 'comment',
+          key: `comment:${discussion.root}`,
+          label: '回复帖子',
+        })
+      }
+      this.samples = discussion.annotations
+      if (discussion.selected) controller.locate(discussion.selected)
+      else controller.showList()
+    } catch {
+      if (!this.isConnected) return
+      this.samples = []
+      this.annotations?.close()
+      this.validationError = '无法在当前页面定位标注，请返回社区查看。'
+      if (!this.opened) await this.togglePanel(trigger)
+      this.requestUpdate()
+    }
   }
 
   private startAnnotating = async (): Promise<void> => {
@@ -326,9 +427,21 @@ export class GroupherWidgetElement extends LitElement {
     }
   }
 
-  private showScreenshot(id?: string): void {
+  private async showScreenshot(id?: string): Promise<void> {
+    if (id && this.store?.draft.pendingPost) return
     const previous = this.screenshotId
     this.screenshotId = id
+    this.screenshotEditor = undefined
+    if (id && this.store) {
+      try {
+        const { ScreenshotEditor } = await import('../components/ScreenshotEditor')
+        if (this.screenshotId !== id || !this.isConnected) return
+        this.screenshotEditor = new ScreenshotEditor(this.store, () => this.requestUpdate())
+      } catch {
+        this.screenshotId = undefined
+        this.validationError = '截图编辑器未能加载，请重试。'
+      }
+    }
     this.requestUpdate()
     void this.updateComplete.then(() => {
       const selector = id
@@ -346,20 +459,34 @@ export class GroupherWidgetElement extends LitElement {
     this.syncDraft()
   }
 
-  private get postTitle(): string {
-    const text = this.body.trim().replace(/\s+/gu, ' ')
-    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text))
-      .slice(0, 15)
-      .map((part) => part.segment)
-      .join('')
+  private postTitle(body: string): string {
+    if (this.store?.target.type === 'comment') return ''
+    const text = body.trim().replace(/\s+/gu, ' ')
+    let title = ''
+    let count = 0
+    for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(
+      text,
+    )) {
+      title += segment
+      if (++count === 15) break
+    }
+    return title
   }
 
   private onBodyInput = (event: Event): void => {
-    const value = (event.target as HTMLTextAreaElement).value
+    const input = event.target as HTMLTextAreaElement
+    const value = input.value
+    const title = this.postTitle(value)
+    if (this.store && !this.store.fitsDraft({ body: value, title })) {
+      input.value = this.body
+      this.validationError = '草稿容量上限为 30 MiB，请移除附件后继续编辑。'
+      this.requestUpdate()
+      return
+    }
     this.body = value
     if (this.store) {
       this.store.draft.body = value
-      this.store.draft.title = this.postTitle
+      this.store.draft.title = title
       this.store.touch()
     }
     if (this.validationError) this.validationError = ''
@@ -371,7 +498,12 @@ export class GroupherWidgetElement extends LitElement {
 
   private onFiles = (event: Event): void => {
     const input = event.target as HTMLInputElement
-    if (input.files?.length) this.store?.addAttachments(input.files)
+    try {
+      if (input.files?.length) this.store?.addAttachments(input.files)
+      this.validationError = ''
+    } catch (error) {
+      this.validationError = error instanceof Error ? error.message : '无法添加附件。'
+    }
     input.value = ''
     this.syncDraft()
   }
@@ -385,7 +517,7 @@ export class GroupherWidgetElement extends LitElement {
     const draft = this.store?.draft
     if (!draft) return '草稿尚未就绪。'
     if (!draft.body.trim()) {
-      return draft.target.kind === 'post' ? '请填写帖子正文。' : '请填写回复正文。'
+      return draft.target.type === 'post' ? '请填写帖子正文。' : '请填写回复正文。'
     }
     return null
   }
@@ -402,31 +534,47 @@ export class GroupherWidgetElement extends LitElement {
       return
     }
     this.validationError = ''
-    this.previewing = true
+    this.publishStatus = ''
+    this.setPreview(true)
+  }
+
+  private async setPreview(open: boolean): Promise<void> {
+    this.previewing = open
+    if (open && !this.previewRenderer) {
+      try {
+        this.previewRenderer = (await import('../components/PostPreview')).renderPostPreview
+      } catch {
+        this.previewing = false
+        this.validationError = '预览加载失败，请重试。'
+      }
+    }
     this.requestUpdate()
+    await this.updateComplete
+    this.renderRoot
+      .querySelector<HTMLButtonElement>(open ? '.preview-back' : '.preview.send')
+      ?.focus({ preventScroll: true })
+  }
+
+  private publish = async (): Promise<void> => {
+    const store = this.store
+    if (this.publishing || !store) return
+    this.publishing = true
+    this.publishStatus = ''
+    this.requestUpdate()
+    try {
+      const { sendPost } = await import('../api/send-post')
+      await sendPost(this.endpoint, store)
+      this.previewing = false
+      this.publishStatus = store.target.type === 'comment' ? '回复已提交。' : '帖子已提交。'
+    } catch (error) {
+      this.publishStatus = error instanceof Error ? error.message : '发送失败，请重试。'
+    } finally {
+      this.publishing = false
+      this.requestUpdate()
+    }
   }
 
   private imageUrls = new Map<string, string>()
-
-  private renderScreenshot(item: Annotation, index: number) {
-    return item.screenshot.dataUrl
-      ? html`<div class="draft-shot">
-          <img src=${item.screenshot.dataUrl} alt="标注截图" />
-          ${
-            item.screenshot.inner
-              ? html`<span
-                  class=${item.kind === 'point' ? 'shot-point' : 'shot-region'}
-                  style=${`left:${100 * item.screenshot.inner.x}%;top:${100 * item.screenshot.inner.y}%;width:${100 * item.screenshot.inner.width}%;height:${100 * item.screenshot.inner.height}%`}
-                  aria-hidden="true"
-                  >${item.kind === 'point' ? index + 1 : nothing}</span
-                >`
-              : nothing
-          }
-        </div>`
-      : html`<span class="draft-muted"
-          >${item.screenshot.status === 'pending' ? '截图中' : '无截图'}</span
-        >`
-  }
 
   private renderDraftCards(editable: boolean) {
     const draft = this.store?.draft
@@ -444,10 +592,11 @@ export class GroupherWidgetElement extends LitElement {
             class="draft-item h-16 w-20 flex-none rounded-md p-0.5"
             data-annotation-id=${item.id}
           >
-            <div class="draft-thumb rounded-sm">${this.renderScreenshot(item, index)}</div>
+            <div class="draft-thumb rounded-sm">${renderScreenshot(item, index)}</div>
             <button
               class="draft-open"
-              aria-label=${'查看截图：' + (item.note || annotationLabels[item.kind])}
+              ?disabled=${this.publishing || !!draft.pendingPost}
+              aria-label=${'查看截图：' + (item.note || annotationLabels[item.type])}
               @click=${() => this.showScreenshot(item.id)}
             ></button>
             ${
@@ -485,108 +634,109 @@ export class GroupherWidgetElement extends LitElement {
     </div>`
   }
 
-  private renderPreview() {
-    const draft = this.store?.draft
-    return html`<div class="preview-card" data-preview>
-      <div class="preview-head">
-        <span>预览反馈</span>
-      </div>
-      ${this.postTitle ? html`<h3 class="preview-title">${this.postTitle}</h3>` : nothing}
-      <p class="preview-body">${this.body.trim() || '（无正文）'}</p>
-      ${this.renderDraftCards(false)}
-      <div class="preview-actions">
-        <button
-          class="preview-back"
-          @click=${() => {
-            this.previewing = false
-            this.requestUpdate()
-          }}
-        >
-          返回编辑
-        </button>
-      </div>
-      <p class="preview-note">第一阶段只保存在当前浏览器，不会上传。</p>
-    </div>`
-  }
-
   private renderComposer() {
+    const locked = this.publishing || !!this.store?.draft.pendingPost
+    if (!this.draftReady) return html`<p role="status">正在恢复草稿…</p>`
     const items = this.store?.draft.annotations ?? []
     const index = items.findIndex((item) => item.id === this.screenshotId)
-    if (index >= 0) {
-      const item = items[index]
-      return html`<div class="preview-card screenshot-preview">
-        <div class="preview-head">
-          <strong>标注截图</strong
-          ><button
-            class="shot-close"
-            aria-label="关闭截图"
-            title="关闭截图"
-            data-close-shot
-            @click=${() => this.showScreenshot()}
-          >
-            ${icon('close')}
-          </button>
-        </div>
-        ${this.renderScreenshot(item, index)}
-        <p class="preview-body">${item.note}</p>
-      </div>`
+    if (index >= 0 && this.screenshotEditor) {
+      return this.screenshotEditor.render(items[index], index, () => this.showScreenshot())
     }
-    if (this.previewing) return this.renderPreview()
+    if (this.previewing && this.previewRenderer && this.store) {
+      return this.previewRenderer(
+        this.store,
+        this.renderDraftCards(false),
+        this.publishing,
+        this.publishStatus,
+        () => this.setPreview(false),
+        this.publish,
+      )
+    }
 
-    return html`<div class="composer">
-      <div class="composer-input">
-        <textarea
-          data-body
-          aria-label="反馈内容"
-          placeholder="你希望这里增加什么功能？"
-          aria-invalid=${String(Boolean(this.validationError))}
-          .value=${this.body}
-          @input=${this.onBodyInput}
-        ></textarea>
-        ${
-          this.validationError
-            ? html`<p class="composer-error" role="alert">${this.validationError}</p>`
-            : nothing
-        }
-        ${
-          this.store?.storageStatus === 'temporary'
-            ? html`<p class="storage-note" role="status">
-                仅本页暂存：当前浏览器无法写入本地存储，刷新会丢失草稿。
-              </p>`
-            : nothing
-        }
-        <div class="composer-toolbar">
-          <button title="添加附件" aria-label="添加附件" @click=${this.pickFiles}>
-            ${icon('attach')}
-          </button>
-          <button
-            title="标注页面"
-            aria-label="标注页面"
-            ?disabled=${this.annotationLoading}
-            @click=${() => void this.startAnnotating()}
-          >
-            ${icon('annotate')}
-          </button>
-          <button
-            class="preview send"
-            aria-label="预览反馈"
-            title="预览反馈"
-            @click=${this.preview}
-          >
-            ${icon('send')}
-          </button>
+    const target = this.store?.target
+    return html` ${
+        target?.type === 'comment'
+          ? html`<div>
+              回复：${target.label}
+              <button
+                @click=${(event: Event) => this.locate(event.currentTarget as HTMLElement, Number(target.key.split(':')[1]))}
+              >
+                查看页面标注
+              </button>
+              <button
+                @click=${() => this.openComposer({ type: 'post', key: 'post:new', label: '新帖' })}
+              >
+                返回发帖
+              </button>
+            </div>`
+          : nothing
+      }
+      <div class="composer">
+        ${this.store?.target.type === 'post' ? renderPostComposerOptions(this.store) : nothing}
+        <div class="composer-input">
+          ${this.publishStatus ? html`<p role="status">${this.publishStatus}</p>` : nothing}
+          ${this.store?.postingPartition && !this.store.postingPartition.startsWith('user:') ? html`<button ?disabled=${this.publishing} @click=${this.clearPostingIdentity}>清除匿名投稿身份</button>` : nothing}
+          ${locked ? html`<p role="status">待确认，重试将发送原内容。</p>` : nothing}
+          <textarea
+            data-body
+            ?readonly=${locked}
+            aria-label="反馈内容"
+            placeholder=${this.store?.target.type === 'comment' ? '填写回复正文' : '你希望这里增加什么功能？'}
+            aria-invalid=${String(Boolean(this.validationError))}
+            .value=${this.body}
+            @input=${this.onBodyInput}
+          ></textarea>
+          ${
+            this.validationError
+              ? html`<p class="composer-error" role="alert">${this.validationError}</p>`
+              : nothing
+          }
+          ${
+            this.store?.storageStatus === 'temporary'
+              ? html`<p class="storage-note" role="status">
+                  仅本页暂存：当前浏览器无法写入本地存储，刷新会丢失草稿。
+                </p>`
+              : nothing
+          }
+          <div class="composer-toolbar">
+            <button
+              ?disabled=${locked}
+              title="添加附件"
+              aria-label="添加附件"
+              @click=${this.pickFiles}
+            >
+              ${icon('attach')}
+            </button>
+            <button
+              data-annotate
+              title="标注页面"
+              aria-label="标注页面"
+              ?disabled=${locked || this.annotationLoading}
+              @click=${() => void this.startAnnotating()}
+            >
+              ${icon('annotate')}
+            </button>
+            <button
+              class="preview send"
+              aria-label="预览反馈"
+              title="预览反馈"
+              @click=${this.preview}
+            >
+              ${icon('send')}
+            </button>
+          </div>
+          <input
+            data-files
+            ?disabled=${locked}
+            class="visually-hidden"
+            type="file"
+            multiple
+            aria-label="选择附件"
+            @change=${this.onFiles}
+          />
         </div>
-        <input
-          data-files
-          class="visually-hidden"
-          type="file"
-          multiple
-          aria-label="选择附件"
-          @change=${this.onFiles}
-        />
-      </div>
-      ${this.renderDraftCards(true)}
-    </div>`
+        ${this.renderDraftCards(!locked)}
+      </div>`
   }
 
   protected render() {
@@ -599,6 +749,11 @@ export class GroupherWidgetElement extends LitElement {
       this.wallpaper === 'none'
         ? 'none'
         : `url("${new URL('/landing/wallpaper/' + asset, this.endpoint)}")`
+    const composingPost =
+      this.current === 'post' &&
+      this.store?.target.type === 'post' &&
+      !this.previewing &&
+      !this.screenshotId
     const views = VIEWS.filter((view) => this.installation?.views.includes(view))
     return html`
       <dialog
@@ -622,6 +777,18 @@ export class GroupherWidgetElement extends LitElement {
       >
         <header>
           <div class="header-tools">
+            ${
+              composingPost && this.viewport.matches
+                ? html`<button
+                    class="tool"
+                    data-close
+                    aria-label=${copy.close}
+                    @click=${this.closePanel}
+                  >
+                    ${icon('back')}
+                  </button>`
+                : nothing
+            }
             <span class="brand" aria-hidden="true">
               ${
                 logo && logo !== this.failedLogo
@@ -637,25 +804,35 @@ export class GroupherWidgetElement extends LitElement {
                   : title.slice(0, 1)
               }
             </span>
-            <span class="header-spacer"></span>
-            <button
-              class="tool resize"
-              aria-label=${this.expanded ? copy.reduce : copy.expand}
-              aria-pressed=${String(this.expanded)}
-              @click=${() => {
-                const scrollTop = this.scroller?.scrollTop
-                this.expanded = !this.expanded
-                this.requestUpdate()
-                void this.updateComplete.then(() => {
-                  if (this.scroller && scrollTop !== undefined) this.scroller.scrollTop = scrollTop
-                })
-              }}
-            >
-              ${icon(this.expanded ? 'reduce' : 'expand')}
-            </button>
-            <button class="tool" data-close aria-label=${copy.close} @click=${this.closePanel}>
-              ${icon('close')}
-            </button>
+            ${
+              composingPost
+                ? nothing
+                : html`<span class="header-spacer"></span>
+                    <button
+                      class="tool resize"
+                      aria-label=${this.expanded ? copy.reduce : copy.expand}
+                      aria-pressed=${String(this.expanded)}
+                      @click=${() => {
+                        const scrollTop = this.scroller?.scrollTop
+                        this.expanded = !this.expanded
+                        this.requestUpdate()
+                        void this.updateComplete.then(() => {
+                          if (this.scroller && scrollTop !== undefined)
+                            this.scroller.scrollTop = scrollTop
+                        })
+                      }}
+                    >
+                      ${icon(this.expanded ? 'reduce' : 'expand')}
+                    </button>
+                    <button
+                      class="tool"
+                      data-close
+                      aria-label=${copy.close}
+                      @click=${this.closePanel}
+                    >
+                      ${icon('close')}
+                    </button>`
+            }
           </div>
           <h2 id="community-name" dir="auto">${title}</h2>
         </header>

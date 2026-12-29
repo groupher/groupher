@@ -42,7 +42,9 @@ export default function useActions(): TActions {
   }
 
   const commentOnChange = (v: string): void => {
-    commentsStore.commit({ commentBody: v })
+    if (commentsStore.showUpdateEditor) commentsStore.commit({ updateBody: v })
+    else if (commentsStore.showReplyEditor) commentsStore.commit({ replyBody: v })
+    else commentsStore.commit({ commentBody: v })
   }
 
   const openEditor = (): void => {

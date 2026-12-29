@@ -6,6 +6,9 @@ export const widgetInstallation = graphql(`
       publicId
       enabled
       allowedOrigins
+      siteName
+      captureEnvironment
+      urlQueryAllowlist
       appearance {
         theme
         wallpaper
@@ -23,6 +26,9 @@ export const saveWidgetInstallation = graphql(`
     $community: String!
     $enabled: Boolean!
     $allowedOrigins: [String!]!
+    $captureEnvironment: Boolean
+    $urlQueryAllowlist: [String!]
+    $siteName: String
     $theme: String!
     $wallpaper: String!
   ) {
@@ -30,12 +36,18 @@ export const saveWidgetInstallation = graphql(`
       community: $community
       enabled: $enabled
       allowedOrigins: $allowedOrigins
+      captureEnvironment: $captureEnvironment
+      urlQueryAllowlist: $urlQueryAllowlist
+      siteName: $siteName
       theme: $theme
       wallpaper: $wallpaper
     ) {
       publicId
       enabled
       allowedOrigins
+      siteName
+      captureEnvironment
+      urlQueryAllowlist
       appearance {
         theme
         wallpaper
@@ -54,6 +66,9 @@ export const rotateWidgetInstallation = graphql(`
       publicId
       enabled
       allowedOrigins
+      siteName
+      captureEnvironment
+      urlQueryAllowlist
       appearance {
         theme
         wallpaper

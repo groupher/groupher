@@ -1,5 +1,6 @@
 import { WIDGET_GRAPHQL_ROUTE } from '@groupher/contracts/widget'
 
+import { widgetSubmissionRoute } from '#widget'
 import { isWidgetAssetPath } from '#widget'
 
 export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from '#widget'
@@ -191,6 +192,15 @@ const route = (
   ...(communitySlug ? { communitySlug } : {}),
 })
 
+/** 判断路径是否属于按发言权限交付的附件。 */
+export const isSubmissionAsset = (pathname: string) =>
+  /^\/api\/annotation-images\/[1-9]\d*\/[0-9a-f-]{36}\/[1-9]\d*\/(original|thumbnail)$/.test(
+    pathname,
+  ) ||
+  /^\/api\/submission-attachments\/[1-9]\d*\/[0-9a-f-]{36}\/(post|comment)\/[1-9]\d*$/.test(
+    pathname,
+  )
+
 const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => {
   if (pathname === '/health' && method === 'GET') return route('health', pathname)
   if (pathname === '/health') {
@@ -210,7 +220,13 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
     )
   }
   if (isAuthRoute(pathname)) return route('auth', pathname)
-  if (pathname === BROWSER_GRAPHQL_ROUTE) {
+  if (widgetSubmissionRoute(pathname)) return route('phoenix', pathname, 'widget-public')
+  if (/^\/api\/widgets\/w_[A-Za-z0-9_-]{22}\/(?:session|locator)\/account$/.test(pathname)) {
+    return method === 'POST'
+      ? route('phoenix', pathname, 'graphql-browser-clean')
+      : route('not-found', pathname)
+  }
+  if (pathname === BROWSER_GRAPHQL_ROUTE || isSubmissionAsset(pathname)) {
     return route('phoenix', pathname, 'graphql-browser-clean')
   }
   if (pathname === WIDGET_GRAPHQL_ROUTE) {
@@ -236,7 +252,9 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
 }
 
 const resolveCustomDomainRoute = (pathname: string, communitySlug: string): PublicRoute => {
-  if (pathname === BROWSER_GRAPHQL_ROUTE) {
+  if (widgetSubmissionRoute(pathname))
+    return route('phoenix', pathname, 'widget-public', communitySlug)
+  if (pathname === BROWSER_GRAPHQL_ROUTE || isSubmissionAsset(pathname)) {
     return route('phoenix', pathname, 'graphql-browser-clean', communitySlug)
   }
   if (pathname === API_ROUTE.CONTENT_PUBLISH) {

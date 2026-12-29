@@ -112,6 +112,8 @@ defmodule GroupherServer.CMS.Widgets.Content do
     end)
   end
 
+  def post_url(slug, inner_id), do: absolute("/#{slug}/post/#{inner_id}")
+
   defp absolute(nil), do: nil
 
   defp absolute(path) do

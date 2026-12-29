@@ -58,3 +58,18 @@ console.log(`Widget transfer (gzip -9): loader ${loaderBytes} B, first click ${r
 if (loaderBytes > 3 * 1024 || runtimeBytes > 22 * 1024) {
   throw new Error('Widget transfer exceeds the 3 KiB loader or 22 KiB first-click budget.')
 }
+
+const loaded = new Set([...beforeClick, ...afterClick])
+for (const [label, key, limit] of [
+  ['first annotation', 'src/annotations/controller.ts', 18 * 1024],
+  ['first screenshot', 'src/annotations/rasterize.ts', 2 * 1024],
+]) {
+  const resources = new Set()
+  collectFiles(manifest[key], resources)
+  for (const name of loaded) resources.delete(name)
+  if (!resources.size) throw new Error(`${label} must load on demand`)
+  const bytes = await compressedBytes(resources)
+  console.log(`Widget ${label}: ${bytes} gzip B, ${resources.size} additional requests`)
+  if (bytes > limit) throw new Error(`${label} exceeds its ${limit} B gzip budget`)
+  for (const name of resources) loaded.add(name)
+}

@@ -125,6 +125,10 @@ export default {
   'dsb.api_tokens.copied': 'Copied',
   'dsb.api_tokens.loading': 'Loading…',
   'dsb.api_tokens.empty': 'No API tokens yet.',
+  'dsb.widget.install.capture_environment':
+    'Collect browser, operating system, viewport and optional app version',
+  'dsb.widget.install.query_keys': 'URL parameters to save (one name per line)',
+  'dsb.widget.install.site_name': 'Site name',
   'dsb.widget.install.origins': 'Approved websites',
   'dsb.widget.install.origins_hint': 'Enter one HTTPS origin per line (up to 10).',
   'dsb.widget.install.enabled': 'Enable Widget',

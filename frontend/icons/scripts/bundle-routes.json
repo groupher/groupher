@@ -256,7 +256,7 @@
         {
           "id": "close-widget-posts",
           "action": "click",
-          "selector": "button[aria-label=\"Close Groupher Widget\"], groupher-widget dialog[open] button[data-close]",
+          "selector": "button[aria-label=\"Close Groupher Widget\"], groupher-widget-host button[aria-expanded=\"true\"]",
           "assertion": {
             "type": "detached",
             "selector": "aside[aria-label=\"Groupher Widget\"][aria-hidden=\"false\"], groupher-widget dialog[open]"

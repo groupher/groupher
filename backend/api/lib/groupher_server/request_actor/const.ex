@@ -15,7 +15,7 @@ defmodule GroupherServer.RequestActor.Const do
 
   @classified_by [
     :account_session,
-    :signed_anonymous_session,
+    :anonymous_session,
     :agent_credential,
     :delegation_credential,
     :verified_crawler,

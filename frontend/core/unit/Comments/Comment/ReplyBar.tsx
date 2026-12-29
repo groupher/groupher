@@ -18,8 +18,8 @@ const CommentReplyBar: FC<TProps> = ({ data }) => {
   return (
     <div className={s.wrapper}>
       <Icon.ArrowBendUpLeft className={s.replyIcon} />
-      <Img src={author.avatar ?? ''} className={s.avatar} noLazy />
-      {cutRest(author.nickname ?? '', 20)}:
+      <Img src={author.avatar ?? data.publicAuthor?.avatar ?? ''} className={s.avatar} noLazy />
+      {cutRest(author.nickname ?? data.publicAuthor?.nickname ?? '', 20)}:
       <div
         className={s.replyToBody}
         // oxlint-disable-next-line react/no-danger -- Reply snippets are rendered from sanitized backend HTML.

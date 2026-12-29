@@ -19,7 +19,7 @@ const ReplyToBar: FC<TProps> = ({ comment }) => {
   return (
     <div className={s.replyBar}>
       {t('comment.reply.to')}&nbsp;
-      {cutRest(comment.author?.nickname ?? '', 10)}:
+      {cutRest(comment.author?.nickname ?? comment.publicAuthor?.nickname ?? '', 10)}:
       <div className={s.replyToBody}>{comment.body?.html}</div>
       <div className={s.replyToFloor}>#{comment.floor}</div>
     </div>

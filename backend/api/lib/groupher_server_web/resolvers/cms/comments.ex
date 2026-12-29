@@ -169,13 +169,25 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
       expected_version,
       user,
       Map.get(args, :command_id),
-      get_in(args, [:comment_path, :article, :community])
+      get_in(args, [:comment_path, :article, :community]),
+      Map.get(args, :annotation_notes, []),
+      Map.get(args, :item_edits, [])
     )
   end
 
   @doc "Deletes the resolved comment for the viewer in the community from the comment path."
   def delete_comment(_root, ~m(comment)a = args, %{context: %{cur_user: user}}) do
     CMS.delete_comment(
+      comment,
+      user,
+      Map.get(args, :command_id),
+      get_in(args, [:comment_path, :article, :community])
+    )
+  end
+
+  @doc "Restores the resolved comment for the viewer in the community from the comment path."
+  def restore_comment(_root, ~m(comment)a = args, %{context: %{cur_user: user}}) do
+    CMS.restore_comment(
       comment,
       user,
       Map.get(args, :command_id),

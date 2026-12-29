@@ -2,9 +2,13 @@ import type { Draft, DraftAttachment, DraftTarget } from './types'
 
 const DB_NAME = 'groupher-widget-drafts'
 const STORE = 'drafts'
-const DB_VERSION = 1
+const DB_VERSION = 2
+const FILE_LIMIT = 10 * 1024 * 1024
+const DRAFT_LIMIT = 30 * 1024 * 1024
+const RETENTION = 7 * 24 * 60 * 60 * 1000
 const TAB_KEY = 'groupher:widget:tab'
 
+let openedDatabase: IDBDatabase | null = null
 let database: Promise<IDBDatabase | null> | null = null
 
 function openDatabase(): Promise<IDBDatabase | null> {
@@ -22,11 +26,30 @@ function openDatabase(): Promise<IDBDatabase | null> {
       return
     }
     request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STORE)) {
-        request.result.createObjectStore(STORE)
-      }
+      const drafts = request.result.objectStoreNames.contains(STORE)
+        ? request.transaction!.objectStore(STORE)
+        : request.result.createObjectStore(STORE)
+      drafts.createIndex('updatedAt', 'updatedAt')
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction(STORE, 'readwrite')
+      const expired = tx
+        .objectStore(STORE)
+        .index('updatedAt')
+        .openCursor(IDBKeyRange.upperBound(Date.now() - RETENTION))
+      expired.onsuccess = () => {
+        const cursor = expired.result
+        if (!cursor) return
+        cursor.delete()
+        cursor.continue()
+      }
+      tx.oncomplete = () => {
+        openedDatabase = db
+        resolve(db)
+      }
+      tx.onabort = () => resolve(null)
+    }
     request.onerror = () => resolve(null)
     request.onblocked = () => resolve(null)
   })
@@ -72,6 +95,8 @@ function emptyDraft(target: DraftTarget, key: string): Draft {
     version: 1,
     key,
     target,
+    category: 'idea',
+    visibility: 'public',
     title: '',
     body: '',
     annotations: [],
@@ -83,26 +108,67 @@ function emptyDraft(target: DraftTarget, key: string): Draft {
 export class DraftStore {
   readonly widgetId: string
   readonly origin: string
-  readonly userId: string
+  private userId: string
   private tab = newTabId()
   private readonly activeTab: Promise<string>
 
+  private temporary = new Map<string, Draft>()
   private current: Draft
   private status: 'saved' | 'temporary' = 'saved'
   private timer: number | undefined
   private writeChain: Promise<void> = Promise.resolve()
-  private undo: Draft | null = null
+  private undo: Draft['annotations'] | null = null
   private listeners = new Set<() => void>()
 
-  constructor(widgetId: string, userId = 'mock-user') {
+  constructor(widgetId: string, userId = 'unsigned') {
     this.widgetId = widgetId
     this.origin = window.location.origin
     this.userId = userId
     this.activeTab = activeTab ??= tabId()
     this.current = emptyDraft(
-      { kind: 'post', key: 'post:new', label: '新帖' },
+      { type: 'post', key: 'post:new', label: '新帖' },
       this.keyFor('post:new'),
     )
+  }
+
+  async restore(target: DraftTarget, partition?: string): Promise<Draft> {
+    this.userId = partition ? this.partitionScope(partition) : 'unsigned'
+    return this.open(target, true)
+  }
+
+  private partitionScope(partition: string): string {
+    return partition.startsWith('user:') ? partition : `anonymous:${this.widgetId}:${partition}`
+  }
+
+  async bindSubmission(partition: string): Promise<void> {
+    const scope = this.partitionScope(partition)
+    if (this.userId === scope) return
+    if (this.userId !== 'unsigned') throw new Error('投稿身份已更换，原草稿未发送。')
+    await this.flush()
+    const db = await openDatabase()
+    if (!db || this.status !== 'saved') throw new Error('无法保存投稿草稿。')
+    const draft = this.current
+    const oldKey = draft.key
+    const newKey = this.keyFor(draft.target.key, scope)
+    const annotations = draft.annotations.map((item) => ({ ...item, draftId: newKey }))
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite')
+      const store = tx.objectStore(STORE)
+      store.add({ ...draft, key: newKey, annotations }, newKey)
+      store.delete(oldKey)
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(new Error('无法移交当前草稿，原记录已保留。'))
+    })
+    this.userId = scope
+    draft.annotations = annotations
+    draft.key = newKey
+    this.rememberTarget(draft.target)
+  }
+
+  get postingPartition(): string | undefined {
+    if (this.userId.startsWith('user:')) return this.userId
+    const prefix = this.partitionScope('')
+    return this.userId.startsWith(prefix) ? this.userId.slice(prefix.length) : undefined
   }
 
   get draft(): Draft {
@@ -126,12 +192,12 @@ export class DraftStore {
     for (const listener of this.listeners) listener()
   }
 
-  private keyFor(targetKey: string): string {
-    return `groupher:widget:draft:${this.widgetId}|${this.origin}|${this.userId}|${this.tab}|${targetKey}`
+  private keyFor(targetKey: string, scope = this.userId): string {
+    return `groupher:widget:draft:${this.widgetId}|${this.origin}|${scope}|${this.tab}|${targetKey}`
   }
 
   private pointerKey(): string {
-    return `groupher:widget:pointer:${this.widgetId}|${this.origin}|${this.tab}`
+    return `groupher:widget:pointer:${this.widgetId}|${this.origin}|${this.userId}|${this.tab}`
   }
 
   lastTargetKey(): string | null {
@@ -148,7 +214,7 @@ export class DraftStore {
     if (restoreLast) {
       const last = this.lastTargetKey()
       if (last?.startsWith('comment:')) {
-        resolved = { kind: 'comment', key: last as `comment:${string}`, label: '回复' }
+        resolved = { type: 'comment', key: last as `comment:${string}`, label: '回复' }
       }
     }
     const key = this.keyFor(resolved.key)
@@ -160,6 +226,7 @@ export class DraftStore {
       }
     }
     this.current = stored ?? emptyDraft(resolved, key)
+    if (this.current.category === 'feature') this.current.category = 'idea'
     this.undo = null
     this.rememberTarget(resolved)
     this.emit()
@@ -188,6 +255,20 @@ export class DraftStore {
     }, 120)
   }
 
+  /** Start the last transaction before pagehide returns and the document is frozen. */
+  flushOnPageHide(): void {
+    if (!openedDatabase || this.timer === undefined) return
+    window.clearTimeout(this.timer)
+    this.timer = undefined
+    try {
+      const tx = openedDatabase.transaction(STORE, 'readwrite')
+      tx.objectStore(STORE).put(this.current, this.keyFor(this.current.target.key))
+      tx.commit()
+    } catch {
+      this.status = 'temporary'
+    }
+  }
+
   async flush(): Promise<void> {
     if (this.timer !== undefined) {
       window.clearTimeout(this.timer)
@@ -202,6 +283,7 @@ export class DraftStore {
     this.writeChain = this.writeChain.then(async () => {
       const db = await openDatabase()
       if (!db) {
+        this.temporary.set(key, snapshot)
         this.status = 'temporary'
         this.emit()
         return
@@ -217,6 +299,8 @@ export class DraftStore {
           resolve(false)
         }
       })
+      if (saved) this.temporary.delete(key)
+      else this.temporary.set(key, snapshot)
       this.status = saved ? 'saved' : 'temporary'
       this.emit()
     })
@@ -224,6 +308,12 @@ export class DraftStore {
   }
 
   private async read(key: string): Promise<Draft | null> {
+    const local = this.temporary.get(key)
+    if (local && local.updatedAt > Date.now() - RETENTION) {
+      this.status = 'temporary'
+      return local
+    }
+    this.temporary.delete(key)
     const db = await openDatabase()
     if (!db) {
       this.status = 'temporary'
@@ -231,14 +321,29 @@ export class DraftStore {
     }
     return new Promise((resolve) => {
       try {
-        const tx = db.transaction(STORE, 'readonly')
-        const request = tx.objectStore(STORE).get(key)
-        request.onsuccess = () => resolve((request.result as Draft | undefined) ?? null)
-        request.onerror = () => resolve(null)
+        const tx = db.transaction(STORE, 'readwrite')
+        const store = tx.objectStore(STORE)
+        const request = store.get(key)
+        let draft: Draft | null = null
+        request.onsuccess = () => {
+          const record = request.result as Draft | undefined
+          if (!record) return
+          if (record.updatedAt <= Date.now() - RETENTION) store.delete(key)
+          else draft = record
+        }
+        tx.oncomplete = () => resolve(draft)
+        tx.onabort = () => resolve(null)
       } catch {
         resolve(null)
       }
     })
+  }
+
+  fitsDraft(changes: Partial<Draft>): boolean {
+    const draft = { ...this.current, ...changes, pendingPost: undefined }
+    // The retry record is a transport snapshot of the same user content.
+    const metadata = new Blob([JSON.stringify(draft)]).size
+    return metadata + draft.attachments.reduce((sum, file) => sum + file.size, 0) <= DRAFT_LIMIT
   }
 
   removeAttachment(id: string): void {
@@ -248,6 +353,9 @@ export class DraftStore {
 
   addAttachments(files: FileList | File[]): DraftAttachment[] {
     const list = Array.from(files)
+    if (list.some((file) => file.size > FILE_LIMIT)) {
+      throw new Error('单个附件上限为 10 MiB，请缩小文件后重试。')
+    }
     const added = list.map((file) => ({
       id: `att_${Date.now()}_${Math.random().toString(16).slice(2)}`,
       name: file.name,
@@ -255,38 +363,41 @@ export class DraftStore {
       size: file.size,
       blob: file,
     }))
-    this.current.attachments = [...this.current.attachments, ...added]
+    const attachments = [...this.current.attachments, ...added]
+    if (!this.fitsDraft({ attachments }))
+      throw new Error('草稿容量上限为 30 MiB，请移除附件或缩小文件。')
+    this.current.attachments = attachments
     this.touch()
     return added
   }
 
+  async confirmPost(commandId: string, unchanged: boolean): Promise<void> {
+    const draft = this.current
+    const pending = draft.pendingPost
+    if (pending?.commandId !== commandId || !pending) return
+    if (unchanged) {
+      this.current = emptyDraft(draft.target, draft.key)
+      this.undo = null
+    } else {
+      delete draft.pendingPost
+    }
+    this.touch()
+    await this.flush()
+  }
+
   async clear(): Promise<void> {
-    this.undo = this.current
-    this.current = emptyDraft(this.current.target, this.keyFor(this.current.target.key))
-    this.emit()
-    await this.remove(this.keyFor(this.current.target.key))
+    if (!this.current.annotations.length) return
+    this.undo = this.current.annotations
+    this.current.annotations = []
+    this.touch()
+    await this.flush()
   }
 
   async undoClear(): Promise<void> {
     if (!this.undo) return
-    this.current = this.undo
+    this.current.annotations = [...this.undo, ...this.current.annotations]
     this.undo = null
-    this.emit()
-    await this.persist()
-  }
-
-  private async remove(key: string): Promise<void> {
-    const db = await openDatabase()
-    if (!db) return
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE, 'readwrite')
-        tx.objectStore(STORE).delete(key)
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => resolve()
-      } catch {
-        resolve()
-      }
-    })
+    this.touch()
+    await this.flush()
   }
 }

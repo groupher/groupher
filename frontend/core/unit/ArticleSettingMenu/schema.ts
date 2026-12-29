@@ -40,7 +40,36 @@ const articleWorkingCopies = graphql(`
       revision
       title
       bodyJson
+      publishedSnapshot {
+        id
+        sourceWorkingCopyId
+        sourceRevision
+      }
+      annotationNotes(community: $community) {
+        id
+        note
+      }
       tagIds
+    }
+  }
+`)
+
+const publishArticle = graphql(`
+  mutation PublishPostFromArticleSettings(
+    $articleId: ID!
+    $community: String!
+    $source: ArticleWorkingCopySourceInput!
+    $expectedPublicSnapshotId: ID!
+    $commandId: ID!
+  ) {
+    publishArticle(
+      articleId: $articleId
+      community: $community
+      source: $source
+      expectedPublicSnapshotId: $expectedPublicSnapshotId
+      commandId: $commandId
+    ) {
+      snapshotId
     }
   }
 `)
@@ -119,6 +148,7 @@ const communityTagGroups = graphql(`
 `)
 
 export default {
+  publishArticle,
   saveWorkingCopy,
   articleWorkingCopies,
   articlePermissions,
