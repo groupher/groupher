@@ -28,7 +28,7 @@ Accounts 的 `retire_interaction_identity/1` 是互动身份永久脱离入口�
 
 逐事件 Todo 与合并 Progress 的领取和到期恢复使用单条集合更新，先以有界、跳锁的物化集合锁定实际记录，再更新租约及领取代次。合并进度确认按当前代次、租约及覆盖边界执行条件更新，迟到或越界保持原错误语义。通知消费者每次最多领取 200 条 Todo，最多 16 个逻辑效果组合并账户锁与邮箱处理事务，失败拆组隔离。点赞和评论互动不建立订阅。Stats 与 Preview 每组提交后归还连接，Analysis 与 Effects 读取源事件用共享行锁，仍阻止身份擦除和留存删除。
 
-[InteractionDispatcher](../../../backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex) 每 200 ms 用一条 SQL 在同一快照中读取可唤醒角色。查询排除最近 60 秒内仍有未完成任务的角色，按角色检查到期源事件、Todo、Progress、过期租约及独立修复。Stats 复用公平领取条件，Analysis 复用检查点修复条件。Oban 唯一登记和消费者领取仍负责并发保护。查询结束后提交的工作由下一轮发现。Ticket 恢复和 Search 对账分别保留 5 秒和 30 秒周期。
+[InteractionDispatcher](../../../backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex) 用一条 SQL 在同一快照中读取可唤醒角色。基础轮询间隔为 200 ms，连续空批按 200、400、800、1,600、3,200、4,000 ms 逐步退避，之后每 4 秒检查一次。发现可唤醒角色或最近 60 秒内仍有未完成的互动任务时恢复 200 ms。已调度角色暂时屏蔽重复登记，保留基础轮询以便任务结束后及时发现剩余积压。查询按角色检查到期源事件、Todo、Progress、过期租约及独立修复。Stats 复用公平领取条件，Analysis 复用检查点修复条件。Oban 唯一登记和消费者领取仍负责并发保护。查询结束后提交的工作由下一轮发现。4 秒是空闲轮询间隔上限，消费完成还需计入排队和执行时间。Ticket 恢复和 Search 对账分别保留 5 秒和 30 秒周期。
 
 [就绪条件测试](../../../backend/api/test/groupher_server/cms/interactions/dispatcher_readiness_test.exs) · [自动消费测试](../../../backend/api/test/groupher_server/cms/interactions/async_runtime_test.exs)
 

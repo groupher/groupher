@@ -12,6 +12,20 @@ defmodule GroupherServer.Test.CMS.Interactions.DispatcherReadinessTest do
     :ok
   end
 
+  test "发现互动来源后恢复 200 ms 基础间隔，独立恢复任务保留空闲状态" do
+    {_, article, _, actor} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:noreply, 200} = InteractionDispatcher.handle_info(:dispatch, 4_000)
+
+    roles = Repo.all(InteractionDispatcher.poll_query(DateTime.utc_now(:second)))
+    assert {"dispatch", "scheduled"} in roles
+    refute {"dispatch", "ready"} in roles
+
+    assert {:noreply, 200} = InteractionDispatcher.handle_info(:dispatch, 4_000)
+    assert {:noreply, 4_000} = InteractionDispatcher.handle_info(:ticket_recover, 4_000)
+    assert {:noreply, 4_000} = InteractionDispatcher.handle_info(:search_reconcile, 4_000)
+  end
+
   test "一次读取区分到期来源、逐事件待办、合并进度和独立修复" do
     {_, article, _, actor} = mock_article(:post)
     now = DateTime.utc_now(:second)
@@ -194,12 +208,14 @@ defmodule GroupherServer.Test.CMS.Interactions.DispatcherReadinessTest do
       end
 
       assert isolated_roles(now) == []
+      assert Enum.sort(isolated_poll(now)) == Enum.sort(Enum.map(roles, &[&1, "scheduled"]))
 
       Repo.query!(
         "UPDATE pg_temp.oban_jobs SET state = 'completed' WHERE args->>'role' = 'cache'"
       )
 
       assert isolated_roles(now) == ["cache"]
+      assert ["cache", "ready"] in isolated_poll(now)
     end
   end
 
@@ -222,19 +238,25 @@ defmodule GroupherServer.Test.CMS.Interactions.DispatcherReadinessTest do
   end
 
   defp isolated_roles(now) do
-    {sql, params} = Repo.to_sql(:all, InteractionDispatcher.ready_roles_query(now))
+    for [role, "ready"] <- isolated_poll(now), do: role
+  end
+
+  defp isolated_poll(now) do
+    {sql, params} = Repo.to_sql(:all, InteractionDispatcher.poll_query(now))
 
     sql =
       sql
       |> String.replace("\"cms\".", "pg_temp.")
       |> String.replace("\"oban_jobs\"", "pg_temp.oban_jobs")
 
-    Repo.query!(sql, params).rows |> List.flatten()
+    Repo.query!(sql, params).rows
   end
 
   defp record_query(_, _, _, owner) do
     if self() == owner, do: send(owner, :query)
   end
 
-  defp ready(now), do: Repo.all(InteractionDispatcher.ready_roles_query(now))
+  defp ready(now) do
+    for {role, "ready"} <- Repo.all(InteractionDispatcher.poll_query(now)), do: role
+  end
 end

@@ -12,7 +12,14 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   alias GroupherServer.{Analysis.InteractionCheckpoints, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Interactions.Projection.AsyncStats
-  alias CMS.Outbox.{InteractionProgress, InteractionProtocol, InteractionQueue, InteractionRoutes}
+
+  alias CMS.Outbox.{
+    InteractionProgress,
+    InteractionProtocol,
+    InteractionQueue,
+    InteractionRoutes,
+    PollInterval
+  }
 
   @batch_size 500
   @poll_ms 200
@@ -29,21 +36,27 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     send(self(), :ticket_recover)
     Process.send_after(self(), :search_reconcile, 30_000)
     Process.send_after(self(), :retention, 60_000)
-    {:ok, nil}
+    {:ok, @poll_ms}
   end
 
   @impl true
-  def handle_info(:dispatch, state) do
-    Process.send_after(self(), :dispatch, @poll_ms)
-    now = DateTime.utc_now(:second)
+  def handle_info(:dispatch, empty_delay) do
+    roles = Repo.all(poll_query(DateTime.utc_now(:second)))
 
-    ready = Repo.all(ready_roles_query(now))
+    {delay, next_empty_delay} =
+      if roles == [] do
+        {empty_delay, PollInterval.next_empty(empty_delay)}
+      else
+        {@poll_ms, @poll_ms}
+      end
 
-    for role <- @roles, Atom.to_string(role) in ready do
+    Process.send_after(self(), :dispatch, delay)
+
+    for role <- @roles, {Atom.to_string(role), "ready"} in roles do
       schedule_role(role)
     end
 
-    {:noreply, state}
+    {:noreply, next_empty_delay}
   end
 
   @impl true
@@ -71,10 +84,18 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     {:noreply, state}
   end
 
-  @doc "在同一快照内检查已调度角色和各类持久工作，返回可唤醒的角色。"
-  def ready_roles_query(now) do
+  @doc "在同一快照中读取可唤醒和已调度角色。活跃任务结束后可能仍有积压，期间保持基础轮询。"
+  def poll_query(now) do
+    scheduled = from(r in "scheduled_roles", select: r.consumer)
+    ready = ready_roles_query(now, scheduled)
+    active = from(r in "scheduled_roles", select: {r.consumer, "scheduled"})
+
+    from(r in subquery(ready), select: {r.consumer, "ready"}, union_all: ^active)
+    |> with_cte("scheduled_roles", as: ^scheduled_roles_query(now))
+  end
+
+  defp ready_roles_query(now, scheduled) do
     roles = Enum.map(@roles, &%{consumer: Atom.to_string(&1)})
-    scheduled = scheduled_roles_query(now)
     # 独立的常量消费者探针让 PostgreSQL 可以按 consumer 选择索引，
     # 避免单角色积压时为其他角色反复扫描同一批 Todo。
     ticket = InteractionQueue.ready_todo_query("ticket", now)
@@ -141,7 +162,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
             j.queue
           ) and
           fragment("? IN ('available','scheduled','executing','retryable')", j.state),
-      select: fragment("COALESCE(?->>'role', 'dispatch')", j.args)
+      select: %{consumer: fragment("COALESCE(?->>'role', 'dispatch')", j.args)}
     )
   end
 
@@ -179,7 +200,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   defp wake_publications do
     scheduled = Repo.all(scheduled_roles_query(DateTime.utc_now(:second)))
 
-    for role <- [:stats, :preview], Atom.to_string(role) not in scheduled do
+    for role <- [:stats, :preview], %{consumer: Atom.to_string(role)} not in scheduled do
       schedule_consumer(role)
     end
   end
