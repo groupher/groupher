@@ -20,7 +20,6 @@ import {
   toPagiGraphQLInput,
 } from '~/lib/pagination/params'
 import { articleQueryKeys, graphqlKeys, ticketQueryKeys, ticketQueries } from '~/query'
-import { articlePathKey } from '~/query/articlePath'
 import {
   ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
   articleStatsBatchStructuralSharing,
@@ -30,7 +29,7 @@ import { commentQueries } from '~/query/comment'
 import { commentPagiRequest } from '~/query/commentPage'
 import { docPublicTree } from '~/schemas/pages/doc'
 import type { TEffectivePagiConfig, TPagedArticlesParams, TPagiRequest } from '~/spec'
-import type { TDocPublicTreeQuery, TThread, TArticleThread } from '~/spec'
+import type { TArticleStats, TDocPublicTreeQuery, TThread, TArticleThread } from '~/spec'
 
 import {
   loadBlog,
@@ -282,17 +281,18 @@ export const communityQueries = {
         const stats = await loadArticleStats({
           data: { community, thread, innerIds: [String(innerId)] },
         })
-        const value = stats[0]
-        if (!value)
-          throw new Error(
-            `ArticleStats unavailable for ${articlePathKey({ community, thread, innerId })}`,
-          )
-        return value
+        return stats[0] ?? null
       },
       staleTime: ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
       gcTime: 10 * 60_000,
       meta: { hydration: 'public' },
-      structuralSharing: articleStatsStructuralSharing(queryClient, queryKey),
+      structuralSharing: (previous, incoming) =>
+        incoming
+          ? articleStatsStructuralSharing(queryClient, queryKey)(
+              previous as TArticleStats | undefined,
+              incoming as TArticleStats,
+            )
+          : null,
     })
   },
 }
