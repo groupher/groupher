@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   import GroupherServer.Test.AssertHelper,
     only: [gq_query: 3, gq_mutation: 3, query_error?: 3, mutation_error?: 3, mutation_error?: 4]
 
-  import GroupherServer.Test.ConnSimulator, only: [simu_conn: 2]
+  import GroupherServer.Test.ConnSimulator, only: [simu_conn: 1, simu_conn: 2]
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
@@ -135,6 +135,86 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     }
 
     ctx
+  end
+
+  @ticket_detail """
+  query Ticket($community: String!, $innerId: Int!) {
+    ticket(community: $community, innerId: $innerId) {
+      id innerId title type status
+      feedbackSummary { sourceCount upvotesCount commentsCount views participation { state } }
+      sources { type innerId title }
+      updates { visibility body }
+      activity { entries { id } }
+      draftContent { title }
+      publishedContent { title }
+      publicationPreview lifecycleVersion workflowVersion workingCopyRevision
+      workers { id }
+    }
+  }
+  """
+
+  @tag :subscription_source
+  @tag :private_ticket
+  test "私有 Ticket 编号详情只向当前成员返回已发布内容及可读来源", ctx do
+    assert {:ok, _} = publish(ctx, Ecto.UUID.generate())
+    assert {:ok, _} = update(ctx, :internal, nil, Ecto.UUID.generate())
+    assert {:ok, _} = update(ctx, :public, nil, Ecto.UUID.generate())
+    assert {:ok, ticket} = CMS.internal_ticket(ctx.site, ctx.ticket.id, ctx.actor)
+    path = %{community: ctx.site.slug, innerId: ticket.inner_id}
+    assert query_error?(simu_conn(:guest), @ticket_detail, path)
+    assert query_error?(simu_conn(:user, ctx.late), @ticket_detail, path)
+    assert {:error, _} = CMS.internal_ticket(ctx.site, ctx.ticket.id, ctx.reader)
+    assert {:error, _} = CMS.public_ticket(ctx.site, ticket.inner_id)
+
+    assert %{
+             "id" => id,
+             "innerId" => number,
+             "type" => "USER",
+             "title" => title,
+             "feedbackSummary" => %{"sourceCount" => 1, "participation" => %{"state" => _}},
+             "sources" => [%{"type" => "POST", "title" => post_title}],
+             "updates" => [%{"visibility" => "PUBLIC"}],
+             "activity" => nil,
+             "draftContent" => nil,
+             "publicationPreview" => nil,
+             "lifecycleVersion" => nil,
+             "workflowVersion" => nil,
+             "workingCopyRevision" => nil,
+             "publishedContent" => %{"title" => title},
+             "workers" => []
+           } = gq_query(simu_conn(:user, ctx.reader), @ticket_detail, path)
+
+    assert id == to_string(ticket.inner_id)
+    assert number == ticket.inner_id
+    assert title == ticket.title
+    assert post_title == Repo.get!(CMS.Model.ArticlePublic, ctx.post.id).title
+
+    binding =
+      Repo.get_by!(CMS.Model.ArticleBinding, article_id: ctx.post.id, community_id: ctx.site.id)
+
+    progress = """
+    query PostTicketProgress($community: String!, $postInnerIds: [Int!]!) {
+      postTicketProgress(community: $community, postInnerIds: $postInnerIds) {
+        postInnerId tickets { innerId title }
+      }
+    }
+    """
+
+    vars = %{community: ctx.site.slug, postInnerIds: [binding.inner_id]}
+
+    assert [%{"tickets" => [%{"innerId" => ^number, "title" => ^title}]}] =
+             gq_query(simu_conn(:user, ctx.reader), progress, vars)
+
+    assert {:ok, %{member_id: member}} =
+             CMS.private_membership_context_by_ref(ctx.site.ref, ctx.reader.id)
+
+    revoke = %{action: :revoke, user_id: ctx.reader.id, member_id: member, boundary: 3}
+
+    assert {:ok, %{boundary: 4}} =
+             CMS.update_private_membership(ctx.site, ctx.owner, Ecto.UUID.generate(), revoke)
+
+    assert query_error?(simu_conn(:user, ctx.reader), @ticket_detail, path)
+    assert query_error?(simu_conn(:user, ctx.reader), progress, vars)
   end
 
   @ticket_choice """

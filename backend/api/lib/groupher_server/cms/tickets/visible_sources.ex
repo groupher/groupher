@@ -22,6 +22,16 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
 
   alias CMS.Tickets.Model.{InteractionSource, Source}
 
+  @doc "成员详情只关联同社区可见的原 Post，匿名读取使用公开来源。"
+  def detail_links(community, nil), do: links(community)
+
+  def detail_links(community, %GroupherServer.Accounts.Model.User{} = viewer) do
+    case CMS.Communities.PrivateMembers.boundary(community.id) do
+      {:ok, 0} -> links(community)
+      {:ok, _} -> direct_links(:post, community, viewer)
+    end
+  end
+
   @doc "私有社区发布仅核对本社区已公开给成员的原 Post，预览和提交使用同一范围。"
   def publication_links(community) do
     case CMS.Communities.PrivateMembers.boundary(community.id) do

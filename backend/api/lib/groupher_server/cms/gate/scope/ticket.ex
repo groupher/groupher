@@ -31,7 +31,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
       :public ->
         {:ok, public_scope(query, context, nil)}
 
-      :subscription
+      :member
       when action == :read and is_struct(actor, GroupherServer.Accounts.Model.User) ->
         {:ok, public_scope(query, context, actor)}
 

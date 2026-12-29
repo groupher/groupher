@@ -56,7 +56,9 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Returns the public User Ticket selected by its Community number."
-  def public_ticket(%Community{} = community, inner_id), do: Query.public(community, inner_id)
+  def public_ticket(%Community{} = community, inner_id, viewer \\ nil) do
+    Query.public(community, inner_id, viewer)
+  end
 
   @doc "Returns one internal Ticket after read_internal Gate admission."
   def internal_ticket(%Community{} = community, ticket_id, %User{} = actor) do
@@ -89,8 +91,8 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Computes batched current public User Ticket progress for Post IDs."
-  def post_progress(%Community{} = community, post_ids) do
-    Query.post_progress(community, post_ids)
+  def post_progress(%Community{} = community, post_ids, viewer \\ nil) do
+    Query.post_progress(community, post_ids, viewer)
   end
 
   @doc "Returns current public target projections for a batch of Activity Ticket IDs."

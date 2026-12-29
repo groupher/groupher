@@ -109,15 +109,26 @@ defmodule GroupherServer.CMS.Tickets.Query do
     end
   end
 
-  @doc "Returns a public User Ticket by its Community-shared Article number."
-  def public(community, inner_id) when is_integer(inner_id) do
+  @doc "按社区编号读取已发布的用户 Ticket，成员只读取公开投影。"
+  def public(community, inner_id, viewer \\ nil) when is_integer(inner_id) do
+    context =
+      if viewer, do: TicketContext.member(community), else: TicketContext.public(community)
+
     with {:ok, %Ecto.Query{} = query} <-
-           CMS.Gate.scope(TicketState, nil, :read, TicketContext.public(community)),
+           CMS.Gate.scope(TicketState, viewer, :read, context),
          %TicketState{} = state <-
            query
            |> where([ticket_state: _state], as(:ticket_binding).inner_id == ^inner_id)
-           |> Repo.one() do
-      {:ok, hd(public_entries([state], community))}
+           |> Repo.one(),
+         {:ok, boundary} <- CMS.Communities.PrivateMembers.boundary(community.id) do
+      detail = hd(entries([state], community, true, viewer))
+
+      if boundary > 0 do
+        summary = CMS.Tickets.FeedbackReads.member_summary(community, state.article_id, viewer)
+        {:ok, Map.put(detail, :feedback_summary, summary)}
+      else
+        {:ok, detail}
+      end
     else
       _ -> {:error, ErrorCat.not_found()}
     end
@@ -394,7 +405,9 @@ defmodule GroupherServer.CMS.Tickets.Query do
   end
 
   @doc "Returns current public Ticket progress for each supplied Post Community number."
-  def post_progress(community, post_inner_ids)
+  def post_progress(community, post_inner_ids, viewer \\ nil)
+
+  def post_progress(community, post_inner_ids, viewer)
       when is_list(post_inner_ids) and length(post_inner_ids) <= 100 do
     post_inner_ids = Enum.uniq(post_inner_ids)
 
@@ -403,9 +416,8 @@ defmodule GroupherServer.CMS.Tickets.Query do
         {:ok, %{}}
 
       ids ->
-        with {:ok, %Ecto.Query{} = scope} <-
-               CMS.Gate.scope(TicketState, nil, :list, TicketContext.public(community)),
-             {:ok, public_post_ids} <- CMS.Tickets.PublicPosts.ids_query(community.id),
+        with {:ok, %Ecto.Query{} = scope} <- progress_scope(community, viewer),
+             {:ok, public_post_ids} <- CMS.Tickets.PublicPosts.ids_query(community.id, viewer),
              rows <-
                scope
                |> join(:inner, [ticket_state: state], link in Source,
@@ -470,7 +482,16 @@ defmodule GroupherServer.CMS.Tickets.Query do
     end
   end
 
-  def post_progress(_community, _post_inner_ids), do: {:error, ErrorCat.invalid_ticket_content()}
+  def post_progress(_community, _post_inner_ids, _viewer),
+    do: {:error, ErrorCat.invalid_ticket_content()}
+
+  defp progress_scope(community, nil) do
+    CMS.Gate.scope(TicketState, nil, :list, TicketContext.public(community))
+  end
+
+  defp progress_scope(community, viewer) do
+    CMS.Gate.scope(TicketState, viewer, :read, TicketContext.member(community))
+  end
 
   @doc "Returns current public Ticket targets for Article Activity within one Community."
   def public_activity_targets(community, ticket_ids)
@@ -484,7 +505,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
 
   @doc "站内详情仅按本人现在可读的已发布用户 Ticket 解析目标。"
   def subscription_activity_target(community, ticket_id, viewer) do
-    activity_targets(community, [ticket_id], viewer, TicketContext.subscription(community))
+    activity_targets(community, [ticket_id], viewer, TicketContext.member(community))
   end
 
   defp activity_targets(community, ticket_ids, viewer, context) do
@@ -587,9 +608,10 @@ defmodule GroupherServer.CMS.Tickets.Query do
   defp public_entries(states, community), do: entries(states, community, true)
   defp internal_entries(states, community), do: entries(states, community, false)
 
-  defp entries([], _community, _public?), do: []
+  defp entries(states, community, public?, viewer \\ nil)
+  defp entries([], _community, _public?, _viewer), do: []
 
-  defp entries(states, community, public?) do
+  defp entries(states, community, public?, viewer) do
     ids = Enum.map(states, & &1.article_id)
     binding_ids = Enum.map(states, & &1.article_binding_id)
 
@@ -644,7 +666,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
       Repo.all(from(snapshot in ArticleSnapshot, where: snapshot.id in ^snapshot_ids))
       |> Map.new(&{&1.id, &1})
 
-    post_refs = source_refs_by_ticket(ids, community, public?)
+    post_refs = source_refs_by_ticket(ids, community, public?, viewer)
 
     relations = related_records(ids, public?)
 
@@ -1030,8 +1052,8 @@ defmodule GroupherServer.CMS.Tickets.Query do
       )
   end
 
-  defp source_refs_by_ticket(ticket_ids, community, true) do
-    from(s in subquery(CMS.Tickets.VisibleSources.links(community)),
+  defp source_refs_by_ticket(ticket_ids, community, true, viewer) do
+    from(s in subquery(CMS.Tickets.VisibleSources.detail_links(community, viewer)),
       where: s.ticket_id in ^ticket_ids,
       order_by: s.source_id,
       select: %{
@@ -1051,7 +1073,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
     |> Enum.group_by(& &1.ticket_id, &Map.put(&1, :review_block_types, []))
   end
 
-  defp source_refs_by_ticket(ticket_ids, community, false) do
+  defp source_refs_by_ticket(ticket_ids, community, false, _viewer) do
     visible =
       from(s in subquery(CMS.Tickets.VisibleSources.links(community)),
         where: s.ticket_id in ^ticket_ids,
