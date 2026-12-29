@@ -7,7 +7,8 @@ defmodule GroupherServer.CMS.Communities.PrivateMembership do
 
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
 
-  alias GroupherServer.CMS.Communities.PrivateMembers
+  alias GroupherServer.CMS
+  alias CMS.Communities.PrivateMembers
 
   defmodule Confirmation do
     @moduledoc """

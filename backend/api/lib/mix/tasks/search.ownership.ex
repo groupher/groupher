@@ -12,7 +12,8 @@ defmodule Mix.Tasks.Search.Ownership do
   """
 
   use Mix.Task
-  alias GroupherServer.{EventHub, Repo, Search.IndexOwnership}
+  alias GroupherServer.{EventHub, Repo, Search}
+  alias Search.IndexOwnership
 
   @shortdoc "检查或切换搜索写权"
 

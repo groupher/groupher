@@ -6,8 +6,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
   """
 
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo, Subs}
-  alias GroupherServer.Accounts.Model.User
+  alias GroupherServer.{Accounts, CMS, Repo, Subs}
+  alias Accounts.Model.User
   alias CMS.Communities.PrivateMembers
   alias CMS.Model.{Article, BindingInstance, CommandReceipt, DocsRelease, DocsReleaseArticle}
 

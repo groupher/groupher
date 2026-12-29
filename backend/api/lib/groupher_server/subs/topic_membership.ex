@@ -5,8 +5,8 @@ defmodule GroupherServer.Subs.TopicMembership do
       原选版边界 -> 话题候选 -> Match 成员实例 -> 当前授权复核
   """
 
-  alias GroupherServer.CMS
-  alias GroupherServer.Subs.Model.Match
+  alias GroupherServer.{CMS, Subs}
+  alias Subs.Model.Match
 
   @doc "原边界之后加入或重建实例都不能承接旧发生。"
   def status(%Match{} = row, fact) do

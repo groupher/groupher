@@ -36,7 +36,8 @@ defmodule GroupherServer.Test.Query.Accounts.Mailbox do
   end
 
   defp sample(operation, run) do
-    alias GroupherServer.Performance.SqlCapture
+    alias GroupherServer.Performance
+    alias Performance.SqlCapture
     {result, sample} = SqlCapture.capture("direct-preferences", operation, run)
 
     IO.inspect({operation, SqlCapture.counts(sample.queries), sample.elapsedUs},

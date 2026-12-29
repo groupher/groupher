@@ -9,7 +9,7 @@ defmodule GroupherServer.Subs.EmailAuthorization do
 
   alias GroupherServer.{CMS, EventHub, Repo, Subs}
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
-  alias GroupherServer.Subs.Model.{Condition, ConditionChannel, Match, RuleDomain, Subscription}
+  alias Subs.Model.{Condition, ConditionChannel, Match, RuleDomain, Subscription}
 
   @doc "发送前先锁定原来源，再核验本人条件和连续邮件渠道。"
   def delivery(match_ref, recipient_id) do

@@ -6,9 +6,9 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Repo, Search}
+  alias GroupherServer.{Accounts, CMS, EventHub, Repo, Search}
   alias Accounts.Model.User
-  alias GroupherServer.EventHub.Model.Event
+  alias EventHub.Model.Event
   alias CMS.Articles.Pagination
   alias CMS.Communities.Enable
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
