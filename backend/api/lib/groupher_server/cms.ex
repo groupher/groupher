@@ -745,6 +745,19 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Tickets.NoticeAuthority,
     as: :subscription_article
 
+  @doc "将本人 Ticket 订阅失败映射为稳定的领域错误。"
+  def ticket_subscription_error(:resource_unverified),
+    do: {:error, __MODULE__.Tickets.ErrorCat.not_found()}
+
+  def ticket_subscription_error(:invalid_subscription_request) do
+    {:error, __MODULE__.Tickets.ErrorCat.invalid_ticket_content()}
+  end
+
+  def ticket_subscription_error(:stale_subscription),
+    do: {:error, __MODULE__.Tickets.ErrorCat.version_conflict()}
+
+  def ticket_subscription_error(reason), do: {:error, reason}
+
   @doc "回执读回时复核原 Post 公开范围及本人权限。"
   defdelegate read_post_subscription_scope(article, actor, scope),
     to: __MODULE__.Communities.Subscriptions.Policy,

@@ -1,12 +1,15 @@
 defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   use ExUnit.Case, async: false
   import Ecto.Query
-  import GroupherServer.Test.AssertHelper, only: [gq_query: 3]
+
+  import GroupherServer.Test.AssertHelper,
+    only: [gq_query: 3, gq_mutation: 3, query_error?: 3, mutation_error?: 3, mutation_error?: 4]
+
   import GroupherServer.Test.ConnSimulator, only: [simu_conn: 2]
   import GroupherServer.Support.Factory
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Activity, CMS, EventHub, Jobs, Messaging, Performance, Repo}
+  alias GroupherServer.{Activity, CMS, EventHub, Jobs, Messaging, Performance, Repo, Subs}
   alias Activity.Model.TicketLog
   alias CMS.Model.{BindingInstance, CommandReceipt, CommunityAdmin, TicketUpdate}
   alias CMS.Tickets.NoticeFact
@@ -53,7 +56,10 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     suffix = String.slice(Ecto.UUID.generate(), 0, 12)
     {:ok, actor} = db_insert(:user, login: "admin_" <> suffix)
     {:ok, owner} = db_insert(:user, login: "owner_" <> suffix)
-    {:ok, reader} = db_insert(:user, login: "reader_" <> suffix)
+
+    {:ok, reader} =
+      db_insert(:user, login: "reader_" <> suffix, email: "ticket-#{suffix}@example.invalid")
+
     {:ok, late} = db_insert(:user, login: "late_" <> suffix)
     slug = "ticket-" <> suffix
     {:ok, site} = mock_community(owner, %{slug: slug, aka: slug, title: slug})
@@ -131,10 +137,30 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     ctx
   end
 
+  @ticket_choice """
+  query TicketSubscriptionChoice($community: String!, $innerId: Int!) {
+    ticketSubscriptionChoice(community: $community, innerId: $innerId) {
+      scopeRef
+      current { subscriptionId revision emailEnabled paused }
+    }
+  }
+  """
+
+  @ticket_update """
+  mutation UpdateTicketSubscription(
+    $community: String!, $innerId: Int!, $scopeRef: ID!, $commandId: ID!,
+    $action: CommunitySubscriptionAction!, $subscriptionId: ID!, $revision: Int!
+  ) {
+    updateTicketSubscription(
+      community: $community, innerId: $innerId, scopeRef: $scopeRef, commandId: $commandId,
+      action: $action, subscriptionId: $subscriptionId, revision: $revision
+    ) { current { subscriptionId revision emailEnabled paused } }
+  }
+  """
+
   @tag :subscription_source
   @tag :private_ticket
   test "私有 Ticket 只投递连续成员的原公开进展，撤权重授不恢复", ctx do
-    alias GroupherServer.Subs
     assert {:ok, _} = publish(ctx, Ecto.UUID.generate())
     article = %CMS.Model.Article{id: ctx.ticket.id, thread: :ticket, community: ctx.site}
     assert {:error, _} = Subs.post_choice(article, ctx.late, :ticket_activity)
@@ -146,13 +172,11 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     assert {:error, _} = CMS.public_ticket(ctx.site, ticket.inner_id)
     path = %{community: ctx.site.slug, innerId: ticket.inner_id}
 
-    query = """
-    query TicketSubscriptionChoice($community: String!, $innerId: Int!) {
-      ticketSubscriptionChoice(community: $community, innerId: $innerId) { scopeRef }
-    }
-    """
+    assert query_error?(simu_conn(:user, ctx.late), @ticket_choice, path)
 
-    assert %{"scopeRef" => ref} = gq_query(simu_conn(:user, ctx.reader), query, path)
+    assert %{"scopeRef" => ref, "current" => nil} =
+             gq_query(simu_conn(:user, ctx.reader), @ticket_choice, path)
+
     assert ref == to_string(scope)
 
     input = %{
@@ -165,20 +189,155 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
 
     assert {:error, _} = Subs.update_post(article, ctx.late, Ecto.UUID.generate(), input)
 
-    mutation = """
-    mutation UpdateTicketSubscription($community: String!, $innerId: Int!, $scopeRef: ID!, $commandId: ID!) {
-      updateTicketSubscription(
-        community: $community, innerId: $innerId, scopeRef: $scopeRef, commandId: $commandId,
-        action: SELECT, subscriptionId: "0", revision: 0
-      ) { current { subscriptionId revision } }
+    vars =
+      Map.merge(path, %{
+        scopeRef: ref,
+        commandId: Ecto.UUID.generate(),
+        action: "SELECT",
+        subscriptionId: "0",
+        revision: 0
+      })
+
+    assert mutation_error?(simu_conn(:user, ctx.late), @ticket_update, vars)
+
+    assert mutation_error?(
+             simu_conn(:user, ctx.reader),
+             @ticket_update,
+             %{vars | scopeRef: to_string(scope + 1)},
+             6310
+           )
+
+    assert %{"current" => %{"revision" => 1, "emailEnabled" => false, "paused" => false} = choice} =
+             gq_mutation(simu_conn(:user, ctx.reader), @ticket_update, vars)
+
+    assert %{"scopeRef" => ^ref, "current" => ^choice} =
+             gq_query(simu_conn(:user, ctx.reader), @ticket_choice, path)
+
+    assert %{"scopeRef" => ^ref, "current" => nil} =
+             gq_query(simu_conn(:user, ctx.owner), @ticket_choice, path)
+
+    internal = Ecto.UUID.generate()
+    assert {:ok, _} = update(ctx, :internal, nil, internal)
+    internal_operation = Repo.get_by!(CommandReceipt, command_id: internal).operation_ref
+    assert events(internal) == []
+    refute Repo.get_by(Model.Event, type: "subs_ticket_scan", operation_ref: internal_operation)
+
+    match = private_ticket_match(ctx)
+
+    assert {:error, :email_not_authorized} =
+             email_eligibility(match, ctx.reader)
+
+    assert {:ok, nil} =
+             Repo.transact_result(fn -> {:ok, Subs.EmailAuthorization.channel(match, true)} end)
+
+    verify_email_preferences(ctx.reader)
+
+    email_vars = %{
+      vars
+      | commandId: Ecto.UUID.generate(),
+        action: "ENABLE_EMAIL",
+        subscriptionId: choice["subscriptionId"],
+        revision: 1
     }
-    """
 
-    vars = Map.merge(path, %{scopeRef: ref, commandId: Ecto.UUID.generate()})
+    assert %{"current" => %{"emailEnabled" => true, "revision" => 2} = enabled} =
+             gq_mutation(simu_conn(:user, ctx.reader), @ticket_update, email_vars)
 
-    assert %{"current" => %{"revision" => 1}} =
-             gq_query(simu_conn(:user, ctx.reader), mutation, vars)
+    assert %{"current" => ^enabled} = gq_query(simu_conn(:user, ctx.reader), @ticket_choice, path)
 
+    assert {:error, :email_not_authorized} =
+             email_eligibility(match, ctx.reader)
+
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+
+    assert {:ok, %{entries: [%{id: display, read_ref: read_ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{url: url, title: title}} =
+             Messaging.inbox_detail(ctx.reader.id, to_string(display))
+
+    assert url =~ "/#{ctx.site.slug}/ticket/#{ticket.inner_id}"
+    assert title == ticket.title
+    assert {:error, _} = Messaging.inbox_detail(ctx.late.id, to_string(display))
+    assert {:error, _} = Messaging.confirm_inbox(ctx.late.id, read_ref)
+
+    email_match = private_ticket_match(ctx)
+
+    assert {:ok, _} =
+             email_eligibility(email_match, ctx.reader)
+
+    assert {:ok, {generation, generation}} =
+             Repo.transact_result(fn ->
+               {:ok, Subs.EmailAuthorization.channel(email_match, true)}
+             end)
+
+    assert generation > 0
+
+    assert {:error, :email_not_authorized} =
+             email_eligibility(email_match, ctx.late)
+
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(email_match) end)
+
+    assert {:ok, [_]} =
+             Messaging.DeliveryStore.scan_due(ctx.reader.id, System.system_time(:second), 10)
+
+    refute_received {:email_delivery, _, _}
+    revoke = %{action: :revoke, user_id: ctx.reader.id, member_id: match.member_id, boundary: 3}
+
+    assert {:ok, %{boundary: 4}} =
+             CMS.update_private_membership(ctx.site, ctx.owner, Ecto.UUID.generate(), revoke)
+
+    assert {:error, _} = Subs.post_choice(article, ctx.reader, :ticket_activity)
+
+    assert {:error, :email_not_authorized} =
+             email_eligibility(email_match, ctx.reader)
+
+    assert query_error?(simu_conn(:user, ctx.reader), @ticket_choice, path)
+    assert mutation_error?(simu_conn(:user, ctx.reader), @ticket_update, vars)
+
+    assert {:ok, %{boundary: 5}} =
+             CMS.update_private_membership(ctx.site, ctx.owner, Ecto.UUID.generate(), %{
+               revoke
+               | action: :grant,
+                 boundary: 4,
+                 member_id: 0
+             })
+
+    assert {:ok, %{current: nil}} = Subs.post_choice(article, ctx.reader, :ticket_activity)
+
+    assert %{"scopeRef" => ^ref, "current" => nil} =
+             gq_query(simu_conn(:user, ctx.reader), @ticket_choice, path)
+
+    assert %{"current" => nil} = gq_mutation(simu_conn(:user, ctx.reader), @ticket_update, vars)
+
+    assert {:error, :email_not_authorized} =
+             email_eligibility(email_match, ctx.reader)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.delivery_eligibility(match) end)
+
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(email_match) end)
+
+    assert {:ok, []} =
+             Messaging.DeliveryStore.scan_due(ctx.reader.id, System.system_time(:second), 10)
+
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.confirm_inbox(ctx.reader.id, read_ref)
+
+    assert %{"current" => %{"subscriptionId" => renewed, "emailEnabled" => false}} =
+             gq_mutation(simu_conn(:user, ctx.reader), @ticket_update, %{
+               vars
+               | commandId: Ecto.UUID.generate()
+             })
+
+    refute renewed == choice["subscriptionId"]
+
+    assert {:error, :email_not_authorized} =
+             email_eligibility(email_match, ctx.reader)
+  end
+
+  defp private_ticket_match(ctx) do
     command = Ecto.UUID.generate()
     assert {:ok, _} = update(ctx, :public, nil, command)
     operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
@@ -208,41 +367,41 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
       Repo.get_by!(Subs.Model.Match, recipient_id: ctx.reader.id, source_event_id: record.id)
 
     assert match.private_boundary == 3 and is_integer(match.member_id)
-    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
 
-    assert {:ok, %{entries: [%{id: display, read_ref: ref}]}} =
-             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+    match
+  end
 
-    assert {:ok, %{url: url, title: title}} =
-             Messaging.inbox_detail(ctx.reader.id, to_string(display))
+  defp email_eligibility(match, recipient) do
+    Repo.transact_result(fn ->
+      Subs.email_delivery_in_transaction(match.match_ref, recipient.id)
+    end)
+  end
 
-    assert url =~ "/#{ctx.site.slug}/ticket/#{ticket.inner_id}"
-    assert title == ticket.title
-    assert {:error, _} = Messaging.inbox_detail(ctx.late.id, to_string(display))
-    assert {:error, _} = Messaging.confirm_inbox(ctx.late.id, ref)
-    revoke = %{action: :revoke, user_id: ctx.reader.id, member_id: match.member_id, boundary: 3}
+  defp verify_email_preferences(reader) do
+    previous = Application.fetch_env(:groupher_server, :email_delivery)
 
-    assert {:ok, %{boundary: 4}} =
-             CMS.update_private_membership(ctx.site, ctx.owner, Ecto.UUID.generate(), revoke)
+    on_exit(fn ->
+      case previous do
+        {:ok, config} -> Application.put_env(:groupher_server, :email_delivery, config)
+        :error -> Application.delete_env(:groupher_server, :email_delivery)
+      end
+    end)
 
-    assert {:error, _} = Subs.post_choice(article, ctx.reader, :ticket_activity)
+    Application.put_env(:groupher_server, :email_delivery, %{
+      provider: "isolated",
+      enabled: true,
+      credential: "local",
+      account: Ecto.UUID.generate(),
+      sink: self()
+    })
 
-    assert {:ok, %{boundary: 5}} =
-             CMS.update_private_membership(ctx.site, ctx.owner, Ecto.UUID.generate(), %{
-               revoke
-               | action: :grant,
-                 boundary: 4,
-                 member_id: 0
-             })
+    assert {:ok, %{requested: true}} = Messaging.request_email_verification(reader.id)
+    assert_receive {:email_verification, _, token}
 
-    assert {:ok, %{current: nil}} = Subs.post_choice(article, ctx.reader, :ticket_activity)
+    assert {:ok, %{verified: true, enabled: false, revision: revision}} =
+             Messaging.confirm_email_verification(reader.id, token)
 
-    assert {:ok, :terminated} =
-             Repo.transact_result(fn -> Subs.ResourceEvents.delivery_eligibility(match) end)
-
-    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
-    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
-    assert {:error, _} = Messaging.confirm_inbox(ctx.reader.id, ref)
+    assert {:ok, %{enabled: true}} = Messaging.update_email_preferences(reader.id, true, revision)
   end
 
   @tag :subscription_source
@@ -272,7 +431,6 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
   test "普通用户选择 Ticket 后只认领新公开进展，取消后原依据失效", ctx do
     assert {:ok, _} = publish(ctx, Ecto.UUID.generate())
     article = %CMS.Model.Article{id: ctx.ticket.id, thread: :ticket, community: ctx.site}
-    alias GroupherServer.Subs
 
     assert {:ok, %{scope_ref: scope, current: nil}} =
              Subs.post_choice(article, ctx.late, :ticket_activity)
@@ -280,17 +438,8 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     assert {:ok, ticket} = CMS.internal_ticket(ctx.site, ctx.ticket.id, ctx.actor)
     path = %{community: ctx.site.slug, innerId: ticket.inner_id}
 
-    query = """
-    query TicketSubscriptionChoice($community: String!, $innerId: Int!) {
-      ticketSubscriptionChoice(community: $community, innerId: $innerId) {
-        scopeRef
-        current { subscriptionId revision }
-      }
-    }
-    """
-
     assert %{"scopeRef" => ref, "current" => nil} =
-             gq_query(simu_conn(:user, ctx.late), query, path)
+             gq_query(simu_conn(:user, ctx.late), @ticket_choice, path)
 
     assert ref == to_string(scope)
 
@@ -302,19 +451,17 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
       revision: 0
     }
 
-    mutation = """
-    mutation UpdateTicketSubscription($community: String!, $innerId: Int!, $scopeRef: ID!, $commandId: ID!) {
-      updateTicketSubscription(
-        community: $community, innerId: $innerId, scopeRef: $scopeRef, commandId: $commandId,
-        action: SELECT, subscriptionId: "0", revision: 0
-      ) { current { subscriptionId revision } }
-    }
-    """
-
-    vars = Map.merge(path, %{scopeRef: ref, commandId: Ecto.UUID.generate()})
+    vars =
+      Map.merge(path, %{
+        scopeRef: ref,
+        commandId: Ecto.UUID.generate(),
+        action: "SELECT",
+        subscriptionId: "0",
+        revision: 0
+      })
 
     assert %{"current" => %{"subscriptionId" => id, "revision" => revision}} =
-             gq_query(simu_conn(:user, ctx.late), mutation, vars)
+             gq_mutation(simu_conn(:user, ctx.late), @ticket_update, vars)
 
     assert {:ok, %{current: selected}} = Subs.post_choice(article, ctx.late, :ticket_activity)
     assert to_string(selected.subscription_id) == id
