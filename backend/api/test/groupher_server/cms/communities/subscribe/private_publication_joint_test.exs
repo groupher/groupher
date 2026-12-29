@@ -170,6 +170,70 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     assert {:ok, %{entries: [%{read: true}]}} =
              GroupherServer.Messaging.inbox_page(reader.id, :mention, 10, nil)
 
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: reader}})
+
+    assert {:ok, %{article: authored}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, reader,
+               command_id: Ecto.UUID.generate()
+             )
+
+    authored = %{authored | community: site}
+    assert {:ok, %{scope_ref: scope}} = Subs.post_choice(authored, reader, :post_comment)
+    role_request = %{comment_request | scope_ref: scope}
+
+    assert {:ok, %{current: role_choice}} =
+             Subs.update_post(authored, reader, Ecto.UUID.generate(), role_request)
+
+    role_command = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article_inner_id(authored, site),
+               mock_comment("direct role"),
+               owner,
+               role_command
+             )
+
+    role_operation =
+      Repo.get_by!(CMS.Model.CommandReceipt, command_id: role_command).operation_ref
+
+    event = Repo.get_by!(Event, type: "subs_post_resource_scan", operation_ref: role_operation)
+    assert {:ok, scan} = EventHub.source_event(registry, event.id, :subs_post_resource_scan, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(scan, nil) end)
+
+    role_match =
+      Repo.get_by!(Subs.Model.Match, source_event_id: event.id, recipient_id: reader.id)
+
+    assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(role_match) end)
+    role = Repo.get_by!(Event, type: "post_comment_noticed", operation_ref: role_operation)
+    assert role.payload["private_member_id"] == member_id
+    assert {:ok, direct_role} = EventHub.source_event(registry, role.id, :post_comment_noticed, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> CMS.Comments.NoticeDelivery.handle(direct_role, callback) end)
+
+    assert {:ok, %{entries: [%{id: role_id}]}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    revoke_role = %{
+      role_request
+      | action: :cancel,
+        subscription_id: role_choice.subscription_id,
+        revision: role_choice.revision
+    }
+
+    assert {:ok, %{current: nil}} =
+             Subs.update_post(authored, reader, Ecto.UUID.generate(), revoke_role)
+
+    assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(role_match) end)
+
+    assert {:ok, %{entries: [%{id: ^role_id}]}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
+
     command = Ecto.UUID.generate()
     body = mock_comment("private")
 
