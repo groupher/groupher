@@ -11,8 +11,8 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
   """
   import Helper.Utils, only: [plural: 1, past_verb: 1]
 
-  alias GroupherServer.CMS
-  alias GroupherServer.Passport.GateAction, as: Action
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
   alias GroupherServerWeb.GraphQL.PagiCost
   alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers, as: R

@@ -4904,6 +4904,9 @@ enum PassportAction {
   "Identifies the Gate action `article.restore`."
   ARTICLE_RESTORE
 
+  "Identifies the Gate action `article.stats.read`."
+  ARTICLE_STATS_READ
+
   "Identifies the Gate action `article.trash`."
   ARTICLE_TRASH
 
@@ -4927,6 +4930,9 @@ enum PassportAction {
 
   "Identifies the Gate action `blog.pin`."
   BLOG_PIN
+
+  "Identifies the Gate action `blog.read`."
+  BLOG_READ
 
   "Identifies the Gate action `blog.sink`."
   BLOG_SINK
@@ -4961,6 +4967,9 @@ enum PassportAction {
   "Identifies the Gate action `changelog.pin`."
   CHANGELOG_PIN
 
+  "Identifies the Gate action `changelog.read`."
+  CHANGELOG_READ
+
   "Identifies the Gate action `changelog.sink`."
   CHANGELOG_SINK
 
@@ -4978,6 +4987,9 @@ enum PassportAction {
 
   "Identifies the Gate action `comment.pin`."
   COMMENT_PIN
+
+  "Identifies the Gate action `comment.read`."
+  COMMENT_READ
 
   "Identifies the Gate action `comment.undo_pin`."
   COMMENT_UNDO_PIN
@@ -5012,6 +5024,9 @@ enum PassportAction {
   "Identifies the Gate action `community.create`."
   COMMUNITY_CREATE
 
+  "Identifies the Gate action `community.read`."
+  COMMUNITY_READ
+
   "Identifies the Gate action `community.request_destroy`."
   COMMUNITY_REQUEST_DESTROY
 
@@ -5029,6 +5044,9 @@ enum PassportAction {
 
   "Identifies the Gate action `community_tag.set`."
   COMMUNITY_TAG_SET
+
+  "Identifies the Gate action `community_tag.stats.read`."
+  COMMUNITY_TAG_STATS_READ
 
   "Identifies the Gate action `community_tag.unset`."
   COMMUNITY_TAG_UNSET
@@ -5072,6 +5090,9 @@ enum PassportAction {
   "Identifies the Gate action `doc.queue.write`."
   DOC_QUEUE_WRITE
 
+  "Identifies the Gate action `doc.read`."
+  DOC_READ
+
   "Identifies the Gate action `doc.restore`."
   DOC_RESTORE
 
@@ -5102,9 +5123,6 @@ enum PassportAction {
   "Identifies the Gate action `mcp.community.read`."
   MCP_COMMUNITY_READ
 
-  "Identifies the Gate action `mcp.content.read`."
-  MCP_CONTENT_READ
-
   "Identifies the Gate action `mcp.insights.manage`."
   MCP_INSIGHTS_MANAGE
 
@@ -5116,6 +5134,9 @@ enum PassportAction {
 
   "Identifies the Gate action `post.pin`."
   POST_PIN
+
+  "Identifies the Gate action `post.read`."
+  POST_READ
 
   "Identifies the Gate action `post.set_category`."
   POST_SET_CATEGORY
@@ -5165,6 +5186,9 @@ enum PassportAction {
   "Identifies the Gate action `ticket.create`."
   TICKET_CREATE
 
+  "Identifies the Gate action `ticket.feedback.read`."
+  TICKET_FEEDBACK_READ
+
   "Identifies the Gate action `ticket.link_source`."
   TICKET_LINK_SOURCE
 
@@ -5173,6 +5197,9 @@ enum PassportAction {
 
   "Identifies the Gate action `ticket.manage_visibility`."
   TICKET_MANAGE_VISIBILITY
+
+  "Identifies the Gate action `ticket.read`."
+  TICKET_READ
 
   "Identifies the Gate action `ticket.read_internal`."
   TICKET_READ_INTERNAL

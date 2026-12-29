@@ -6,9 +6,9 @@ defmodule Mix.Tasks.PublicContract.Cutover do
   """
   use Mix.Task
   import Ecto.Query
-  alias GroupherServer.{Accounts, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.Credential
-  alias GroupherServer.CMS.Model.CommunityAdmin
+  alias CMS.Model.CommunityAdmin
 
   @shortdoc "生成或执行 Public Contract V2.1 切换清单"
   @old "mcp.content.read"
@@ -127,8 +127,9 @@ defmodule Mix.Tasks.PublicContract.Cutover do
     Repo.transaction(fn ->
       plan = inventory(batch)
 
-      if Jason.decode!(reviewed) != Jason.decode!(Jason.encode!(plan)),
-        do: Repo.rollback(:changed_inventory)
+      if Jason.decode!(reviewed) != Jason.decode!(Jason.encode!(plan)) do
+        Repo.rollback(:changed_inventory)
+      end
 
       for entry <- plan.credentials do
         credential = Repo.get!(Credential, entry.id, log: false)

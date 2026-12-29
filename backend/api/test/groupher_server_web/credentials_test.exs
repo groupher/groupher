@@ -133,7 +133,8 @@ defmodule GroupherServerWeb.CredentialsTest do
   end
 
   test "每个正式社区根按同一 Passport 声明裁决，Lord 缺 Grant 也拒绝", ~m(community owner)a do
-    alias GroupherServer.{Auth, Accounts.Model.CredentialGrant, Accounts.Model.Credential}
+    alias GroupherServer.Auth
+    alias Accounts.Model.{Credential, CredentialGrant}
     alias GroupherServerWeb.{Schema, Middleware.Passport}
 
     operations = Schema.PublicContract.operations(Schema)

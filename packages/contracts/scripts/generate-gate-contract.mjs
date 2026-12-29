@@ -36,13 +36,14 @@ const functionFor = (action) => action.replaceAll('.', '_')
 const toTs = (value) => JSON.stringify(value)
 const toElixirStringList = (values) =>
   `[${values.map((value) => JSON.stringify(value)).join(', ')}]`
-const toElixirThreadMap = (entries) =>
-  `%{${Object.entries(entries)
-    .map(
-      ([thread, dependencies]) =>
-        `${JSON.stringify(thread)} => ${toElixirStringList(dependencies)}`,
-    )
-    .join(', ')}}`
+const toElixirThreadMap = (entries) => {
+  const pairs = Object.entries(entries).map(
+    ([thread, dependencies]) => `${JSON.stringify(thread)} => ${toElixirStringList(dependencies)}`,
+  )
+  const inline = `%{${pairs.join(', ')}}`
+  if (`      requires_thread: ${inline}`.length <= 98) return inline
+  return `%{\n        ${pairs.join(',\n        ')}\n      }`
+}
 
 const tsActions = permissions.map(({ action }) => `  ${keyFor(action)}: '${action}',`).join('\n')
 const tsThreads = threads.map((thread) => `  ${threadKeyFor(thread)}: '${thread}',`).join('\n')

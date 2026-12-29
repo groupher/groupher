@@ -287,7 +287,12 @@ defmodule GroupherServer.Passport.GateAction do
       grantable: true,
       owner_only: false,
       requires: [],
-      requires_thread: %{"post" => ["post.read"], "blog" => ["blog.read"], "changelog" => ["changelog.read"], "doc" => ["doc.read"]}
+      requires_thread: %{
+        "post" => ["post.read"],
+        "blog" => ["blog.read"],
+        "changelog" => ["changelog.read"],
+        "doc" => ["doc.read"]
+      }
     },
     "article.trash" => %{
       scope: :article,

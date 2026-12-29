@@ -253,7 +253,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
           where:
             f.environment == ^identity.environment and f.scope_key == ^identity.scope_key and
               f.source == "mcp" and f.detector == "mcp_parameter_error" and
-              f.component == "community_analysis_pages" and f.reason == "days:invalid_input" and
+              f.component == "analysis_trend_pages" and f.reason == "days:invalid_input" and
               f.active and f.status == "open" and f.created_at <= ^DateTime.utc_now(:second) and
               fragment("? @> ?", f.evidence_refs, type(^calls, {:array, Ecto.UUID}))
         )

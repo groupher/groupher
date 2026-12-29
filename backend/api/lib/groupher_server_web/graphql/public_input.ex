@@ -6,7 +6,8 @@ defmodule GroupherServerWeb.GraphQL.PublicInput do
   SDK 提示从已编译的入参类型和同一组业务常量生成。
   """
   alias Absinthe.Type
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
   alias GroupherServerWeb.GraphQL.PublicPagination
 
   @threads [:post, :blog, :changelog, :doc]
@@ -17,8 +18,6 @@ defmodule GroupherServerWeb.GraphQL.PublicInput do
   @monitor_days 30
   @timeline_days 90
   @collection_limit 50
-
-  alias GroupherServer.Passport.GateAction, as: Action
 
   @doc "按编译后参数类型选择具体业务校验，未声明限制的参数沿用 GraphQL 类型。"
   def valid?(field, args, entry) do
@@ -107,8 +106,9 @@ defmodule GroupherServerWeb.GraphQL.PublicInput do
   end
 
   defp check(:thread, type, field, _)
-       when type in [:post_thread, :blog_thread, :doc_thread, :changelog_thread],
-       do: one_of([field.args.thread.default_value])
+       when type in [:post_thread, :blog_thread, :doc_thread, :changelog_thread] do
+    one_of([field.args.thread.default_value])
+  end
 
   defp check(:slug, :string, _, %{action: action}) do
     if action == Action.community_tag_stats_read(), do: text(@tag_limit, false)
@@ -138,8 +138,9 @@ defmodule GroupherServerWeb.GraphQL.PublicInput do
      end)}
   end
 
-  defp check(:filter, type, _, _) when type in [:ticket_filter, :comment_page_filter],
-    do: forbidden()
+  defp check(:filter, type, _, _) when type in [:ticket_filter, :comment_page_filter] do
+    forbidden()
+  end
 
   defp check(:pagi, :pagi_input, field, _) do
     article? = article_page?(field)
@@ -174,23 +175,27 @@ defmodule GroupherServerWeb.GraphQL.PublicInput do
   defp check(:expected_lifecycle_version, :integer, %{args: %{visibility: _}}, _), do: forbidden()
 
   defp check(key, :integer, _, %{effect: :write})
-       when key in [:expected_workflow_version, :expected_lifecycle_version, :rank],
-       do: {%{min: 0}, optional(&(is_integer(&1) and &1 >= 0))}
+       when key in [:expected_workflow_version, :expected_lifecycle_version, :rank] do
+    {%{min: 0}, optional(&(is_integer(&1) and &1 >= 0))}
+  end
 
   defp check(:priority, :integer, _, %{effect: :write}), do: integer(0, 3)
 
-  defp check(:body, :string, %{args: %{visibility: _}}, %{effect: :write}),
-    do: text(CMS.ticket_update_body_limit(), true)
+  defp check(:body, :string, %{args: %{visibility: _}}, %{effect: :write}) do
+    text(CMS.ticket_update_body_limit(), true)
+  end
 
   defp check(:community, :string, %{args: %{post_id: _}}, %{effect: :write}), do: nil
   defp check(:community, :string, %{args: %{visibility: _}}, %{effect: :write}), do: nil
   defp check(:community, :string, _, %{effect: :write}), do: text(128, true)
 
-  defp check(:assignee_logins, :string, _, %{effect: :write}),
-    do: collection(text_hint(100, true), &text?(&1, 100, true))
+  defp check(:assignee_logins, :string, _, %{effect: :write}) do
+    collection(text_hint(100, true), &text?(&1, 100, true))
+  end
 
-  defp check(:tag_ids, :integer, _, %{effect: :write}),
-    do: collection(%{min: 1}, &(is_integer(&1) and &1 > 0))
+  defp check(:tag_ids, :integer, _, %{effect: :write}) do
+    collection(%{min: 1}, &(is_integer(&1) and &1 > 0))
+  end
 
   defp check(:facets, _, _, %{effect: :write}) do
     collection(%{key: text_hint(100, true), value: text_hint(200, true)}, fn
@@ -200,8 +205,9 @@ defmodule GroupherServerWeb.GraphQL.PublicInput do
   end
 
   defp check(key, :datetime, _, %{effect: :write})
-       when key in [:planned_start_at, :planned_end_at],
-       do: {%{nullable: true}, fn _, _ -> true end}
+       when key in [:planned_start_at, :planned_end_at] do
+    {%{nullable: true}, fn _, _ -> true end}
+  end
 
   defp check(key, :string, %{args: %{title: _, digest: _}}, %{effect: :write})
        when key in [:title, :digest] do
@@ -241,20 +247,22 @@ defmodule GroupherServerWeb.GraphQL.PublicInput do
 
   defp valid_window?(%{from: from, until: until}), do: window?(from, until, @monitor_days)
 
-  defp valid_window?(%{window_start: from, window_end: until}),
-    do: window?(from, until, @timeline_days)
+  defp valid_window?(%{window_start: from, window_end: until}) do
+    window?(from, until, @timeline_days)
+  end
 
   defp valid_window?(_), do: true
 
-  defp window?(from, until, days),
-    do: DateTime.diff(until, from, :microsecond) in 1..(days * 86_400_000_000)
+  defp window?(from, until, days) do
+    DateTime.diff(until, from, :microsecond) in 1..(days * 86_400_000_000)
+  end
 
   defp local_id?(id), do: is_binary(id) and Regex.match?(~r/^[1-9][0-9]{0,9}$/, id)
 
-  defp text?(value, max, nonblank),
-    do:
-      is_binary(value) and byte_size(value) in 1..max and
-        (not nonblank or String.trim(value) != "")
+  defp text?(value, max, nonblank) do
+    is_binary(value) and byte_size(value) in 1..max and
+      (not nonblank or String.trim(value) != "")
+  end
 
   defp article_threads(field) do
     type = Type.unwrap(field.type)

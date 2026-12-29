@@ -139,7 +139,8 @@ defmodule GroupherServerWeb.Schema.PublicContractTest do
   end
 
   test "建单限制按 UTF-8 字节与直接业务校验一致" do
-    alias GroupherServer.CMS.Tickets
+    alias GroupherServer.CMS
+    alias CMS.Tickets
 
     field =
       Absinthe.Schema.lookup_type(GroupherServerWeb.Schema, :mutation).fields.create_ticket_from_post

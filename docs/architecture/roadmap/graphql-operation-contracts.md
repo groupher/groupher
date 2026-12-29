@@ -212,7 +212,7 @@ Widget install  -> operation ID -> registered query --+      |
 
 补全起点为 `911e70c76` 及工作区未提交扩展。已登记 53 项显式业务工具，默认 37 读，本地手动凭据双开关启用 16 写。托管 OAuth 只读。发现实验与可选 Feedback 单列。原 P0.3 的禁止写入条件仅适用于当时试点，当前必须验证默认关闭、手动显式启用与托管拒绝。未实现接口、扩大写入范围、全站 GraphQL 迁移和生产上线均留待后续。
 
-P0.5 盘点时，`导出器`已统一固定文档与权限列表。[各领域工具定义](../../../backend/mcp/src/capabilities/)仍手写 TS 参数和返回字段，[执行器](../../../backend/mcp/src/tools.ts)只检查部分响应。即使`跨端测试`通过，也只能证明样本匹配固定操作。完整授权须走真实请求。
+P0.5 盘点时，`导出器`已统一固定文档与权限列表。各领域工具定义仍手写 TS 参数和返回字段，[执行器](../../../backend/mcp/src/tools.ts)只检查部分响应。即使`跨端测试`通过，也只能证明样本匹配固定操作。完整授权须走真实请求。
 
 ### 维护边界
 
@@ -236,7 +236,9 @@ P0.5 盘点时，`导出器`已统一固定文档与权限列表。[各领域工
 
 ### P0.6 领域拆分验收
 
-从 `911e70c76` 加原有未提交的 53 项工具和 P0.5 快照继续。[Phoenix 领域模块](../../../backend/api/lib/groupher_server_web/mcp_graphql/operations/)拥有固定文档和现有变量规则，`源站注册表`按操作名装配。[MCP 领域模块](../../../backend/mcp/src/capabilities/)由 `registry.ts` 依既有顺序组合。`mcp_content.ex` 通过 CMS 门面复用现有领域函数。
+从 `911e70c76` 加原有未提交的 53 项工具和 P0.5 快照继续。当时的 Phoenix 领域模块拥有固定文档和现有变量规则，`源站注册表`按操作名装配。MCP 领域模块由 `registry.ts` 依既有顺序组合。`mcp_content.ex` 通过 CMS 门面复用现有领域函数。
+
+上述固定操作目录已在 V2 移除。现行实现见 [Phoenix 合同导出](../../../backend/api/lib/groupher_server_web/graphql/public_schema.ex)和 [MCP 工具派生](../../../backend/mcp/src/public-contract.ts)。
 
 ```sh
 bun backend/mcp/test/report-contract-baseline.ts > /tmp/groupher-p06.json

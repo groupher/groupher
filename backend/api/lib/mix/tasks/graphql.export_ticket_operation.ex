@@ -9,7 +9,10 @@ defmodule Mix.Tasks.Graphql.ExportTicketOperation do
 
   @api_root Path.expand("../../..", __DIR__)
   @source Path.join(@api_root, "priv/create_ticket_from_post.graphql")
-  @target Path.expand("../../frontend/core/schemas/pages/ticket-operation.generated.ts", @api_root)
+  @target Path.expand(
+            "../../frontend/core/schemas/pages/ticket-operation.generated.ts",
+            @api_root
+          )
 
   @impl Mix.Task
   def run(args) when args in [[], ["--check"]] do

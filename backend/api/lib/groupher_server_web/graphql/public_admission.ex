@@ -51,8 +51,9 @@ defmodule GroupherServerWeb.GraphQL.PublicAdmission do
         entry = entries[field.schema_node.identifier]
 
         if entry && PublicContract.admitted?(entry, credential.mode, credential.type) &&
-             valid_field?(bp, field, entry, fragments),
-           do: entry
+             valid_field?(bp, field, entry, fragments) do
+          entry
+        end
       end)
 
     {active, _} =
