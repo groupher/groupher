@@ -18,7 +18,6 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
   alias GroupherServer.CMS
 
   alias CommandPipeline.{
-    CompiledModules,
     GraphAnalyzer,
     ProjectPaths,
     RejectionPurity
@@ -26,7 +25,6 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
 
   @switches [check: :boolean, output: :string]
   @manifest "priv/pipeline_graph.json"
-  @cms_adapter CMS.CommandPipelineAdapter
 
   @facades MapSet.new([
              GroupherServer.Accounts.CollectFolders,
@@ -288,19 +286,8 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
   end
 
   defp pipeline_contracts do
-    CompiledModules.production()
-    |> Enum.filter(fn module ->
-      Code.ensure_loaded?(module) and function_exported?(module, :__pipeline_contracts__, 0)
-    end)
-    |> Map.new(fn module ->
-      contracts =
-        module.__pipeline_contracts__()
-        |> Enum.map(&Map.put(&1, :module, module))
-        # 跨 Context 命令仍由同一适配器执行，调用图必须继续分析其全部阶段。
-        |> Enum.filter(&(&1[:adapter] == @cms_adapter))
-
-      {module, contracts}
-    end)
+    Mix.Tasks.Cms.Pipeline.Check.contracts()
+    |> Enum.group_by(& &1.module)
   end
 
   defp parse_file(file) do
