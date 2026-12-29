@@ -208,6 +208,11 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
     scope = {:community, community.id}
     coverage = fn _, _ -> {:ok, :pass} end
 
+    # 受控采集没有托管生产者水位。避免与正式 15 分钟闭窗共用修订基线，
+    # 仅在重合时取下一个 5 分钟边界，重入仍由已保存的 first_until 唯一确定。
+    mcp_until =
+      if rem(DateTime.to_unix(first), 900) == 0, do: DateTime.add(first, 300), else: first
+
     with {:ok, _} <-
            Monitor.finding_scan(scope, :ticket_projection_failure, %{
              from: DateTime.add(first, -900),
@@ -217,17 +222,17 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
            }),
          {:ok, scan} <-
            Monitor.finding_scan(scope, :mcp_parameter_error, %{
-             from: DateTime.add(first, -3600),
-             until: first,
-             ingested_before: first,
+             from: DateTime.add(mcp_until, -3600),
+             until: mcp_until,
+             ingested_before: mcp_until,
              coverage: coverage
            }),
          {:ok, :pass} <- verify_community_mcp(scope, scan, saved["call_ids"]),
          {:ok, _} <-
            Monitor.finding_scan(:global, :mcp_parameter_error, %{
-             from: DateTime.add(first, -3600),
-             until: first,
-             ingested_before: first,
+             from: DateTime.add(mcp_until, -3600),
+             until: mcp_until,
+             ingested_before: mcp_until,
              coverage: coverage
            }) do
       {:ok,
