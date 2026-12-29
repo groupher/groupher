@@ -118,6 +118,20 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     assert [%Oban.Job{}] = jobs(valid)
   end
 
+  test "空轮询后提交的持久待办由下一轮交接，重启不会重复登记" do
+    pid = start_supervised!(Dispatcher)
+    :sys.get_state(pid)
+
+    assert {:ok, event} = Repo.transact_result(fn -> Outbox.send(attrs()) end)
+    assert_receive_job(event, System.monotonic_time(:millisecond) + 5_000)
+    stop_supervised!(Dispatcher)
+
+    pid = start_supervised!(Dispatcher)
+    :sys.get_state(pid)
+    refute Repo.get!(Event, event.id).wakeup_pending
+    assert length(jobs(event)) == 1
+  end
+
   test "a rolled-back handoff keeps the intent pending; concurrent dispatchers enqueue it once" do
     attrs = attrs()
 
@@ -178,6 +192,14 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
       assert length(jobs(event)) == 1
       refute Repo.get!(Event, event.id).wakeup_pending
     end)
+  end
+
+  defp assert_receive_job(event, deadline) do
+    if jobs(event) == [] do
+      assert System.monotonic_time(:millisecond) < deadline
+      Process.sleep(20)
+      assert_receive_job(event, deadline)
+    end
   end
 
   defp prioritize(events) do

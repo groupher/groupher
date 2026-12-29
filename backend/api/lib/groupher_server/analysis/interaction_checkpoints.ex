@@ -86,7 +86,8 @@ defmodule GroupherServer.Analysis.InteractionCheckpoints do
     end
   end
 
-  defp pending_query do
+  @doc "复用累计检查点修复条件，供派发器探测。"
+  def pending_query do
     boundary = Calendar.floor(DateTime.utc_now(:second), :week)
 
     retry_before = DateTime.add(DateTime.utc_now(:second), -5, :second)

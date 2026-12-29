@@ -78,21 +78,22 @@ defmodule GroupherServer.CMS.Interactions.Projection.AsyncStats do
   end
 
   defp repairs do
-    now = DateTime.utc_now(:second)
+    Repo.all(repairs_query(DateTime.utc_now(:second)))
+  end
 
-    Repo.all(
-      from(f in StatsPublicationFence,
-        left_join: p in ConsumerProgress,
-        on:
-          p.consumer == ^@consumer and p.target_type == f.target_type and
-            p.target_ref == f.target_ref and p.type == f.type and p.emotion == f.emotion and
-            p.scope_ref == "stable",
-        where: f.repair_required and not f.deleted,
-        where: is_nil(p.id) or (p.status == :pending and p.available_at <= ^now),
-        order_by: f.id,
-        limit: 25,
-        select: map(f, [:target_ref, :target_type, :type, :emotion])
-      )
+  @doc "复用统计消费者的修复资格条件，供派发器检查是否需要唤醒。"
+  def repairs_query(now) do
+    from(f in StatsPublicationFence,
+      left_join: p in ConsumerProgress,
+      on:
+        p.consumer == ^@consumer and p.target_type == f.target_type and
+          p.target_ref == f.target_ref and p.type == f.type and p.emotion == f.emotion and
+          p.scope_ref == "stable",
+      where: f.repair_required and not f.deleted,
+      where: is_nil(p.id) or (p.status == :pending and p.available_at <= ^now),
+      order_by: f.id,
+      limit: 25,
+      select: map(f, [:target_ref, :target_type, :type, :emotion])
     )
   end
 

@@ -9,14 +9,15 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   require Logger
   import Ecto.Query
 
-  alias GroupherServer.{Analysis, CMS, Jobs, Repo}
+  alias GroupherServer.{Analysis.InteractionCheckpoints, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
-  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats}
+  alias CMS.Interactions.Projection.AsyncStats
   alias CMS.Outbox.{InteractionProgress, InteractionProtocol, InteractionQueue, InteractionRoutes}
 
   @batch_size 500
   @poll_ms 200
   @preview_consumer "preview"
+  @roles ~w(dispatch stats preview analysis ticket achievement notification search cache ticket_repair)a
 
   @doc false
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
@@ -36,16 +37,12 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     Process.send_after(self(), :dispatch, @poll_ms)
     now = DateTime.utc_now(:second)
 
-    # Read bounded readiness probes with one checkout, then release the
-    # connection before inserting Oban jobs. These are advisory hints; the
-    # unique insert and the consumer's exact claims remain authoritative.
-    ready =
-      Repo.checkout(fn ->
-        scheduled = scheduled_roles(now)
-        ready_roles(scheduled, now)
-      end)
+    ready = Repo.all(ready_roles_query(now))
 
-    Enum.each(ready, &schedule_role/1)
+    for role <- @roles, Atom.to_string(role) in ready do
+      schedule_role(role)
+    end
+
     {:noreply, state}
   end
 
@@ -74,50 +71,49 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     {:noreply, state}
   end
 
-  defp ready_roles(scheduled, now) do
-    candidates =
-      [
-        :dispatch,
-        :stats,
-        :preview,
-        :analysis,
-        :ticket,
-        :achievement,
-        :notification,
-        :search,
-        :cache,
-        :ticket_repair
-      ]
-      |> Enum.reject(&MapSet.member?(scheduled, Atom.to_string(&1)))
+  @doc "在同一快照内检查已调度角色和各类持久工作，返回可唤醒的角色。"
+  def ready_roles_query(now) do
+    roles = Enum.map(@roles, &%{consumer: Atom.to_string(&1)})
+    scheduled = scheduled_roles_query(now)
+    # 独立的常量消费者探针让 PostgreSQL 可以按 consumer 选择索引，
+    # 避免单角色积压时为其他角色反复扫描同一批 Todo。
+    ticket = InteractionQueue.ready_todo_query("ticket", now)
+    achievement = InteractionQueue.ready_todo_query("achievement", now)
+    notification = InteractionQueue.ready_todo_query("notification", now)
+    analysis_todos = InteractionQueue.ready_todo_query("analysis", now)
+    publications = publication_query(now)
+    analysis = InteractionCheckpoints.pending_query()
+    stats = InteractionQueue.targets_query("stats", 1, now)
+    repairs = AsyncStats.repairs_query(now)
 
-    todo_roles =
-      Enum.filter(candidates, &(&1 in [:analysis, :ticket, :achievement, :notification]))
+    events =
+      from(e in InteractionEvent, where: e.wakeup_pending and e.available_at <= ^now)
 
-    publication_roles = Enum.filter(candidates, &(&1 in [:search, :cache, :ticket_repair]))
-    {:ok, todos} = InteractionQueue.ready_consumers(Enum.map(todo_roles, &Atom.to_string/1), now)
-    publications = publication_ready(Enum.map(publication_roles, &Atom.to_string/1), now)
-
-    Enum.filter(candidates, fn
-      :analysis ->
-        MapSet.member?(todos, "analysis") or Analysis.interaction_repair_pending?()
-
-      role when role in [:ticket, :achievement, :notification] ->
-        MapSet.member?(todos, Atom.to_string(role))
-
-      role when role in [:search, :cache, :ticket_repair] ->
-        MapSet.member?(publications, Atom.to_string(role))
-
-      role ->
-        pending?(role, now)
-    end)
+    from(r in values(roles, %{consumer: :string}),
+      as: :role,
+      where: r.consumer not in subquery(scheduled),
+      where:
+        (r.consumer == "dispatch" and exists(subquery(events))) or
+          (r.consumer == "stats" and (exists(subquery(stats)) or exists(subquery(repairs)))) or
+          (r.consumer == "analysis" and
+             (exists(subquery(analysis_todos)) or exists(subquery(analysis)))) or
+          (r.consumer == "ticket" and exists(subquery(ticket))) or
+          (r.consumer == "achievement" and exists(subquery(achievement))) or
+          (r.consumer == "notification" and exists(subquery(notification))) or
+          (r.consumer in ["preview", "search", "cache", "ticket_repair"] and
+             exists(subquery(publications))),
+      select: r.consumer
+    )
   end
 
-  defp pending?(:dispatch, now) do
-    Repo.exists?(from(e in InteractionEvent, where: e.wakeup_pending and e.available_at <= ^now))
+  defp publication_query(now) do
+    from(p in ConsumerProgress,
+      where:
+        p.consumer == parent_as(:role).consumer and
+          ((p.status == :pending and p.requested > p.applied and p.available_at <= ^now) or
+             (p.status == :claimed and p.lease_until <= ^now))
+    )
   end
-
-  defp pending?(:stats, _now), do: AsyncStats.pending?()
-  defp pending?(:preview, _now), do: MemberPreviews.pending?()
 
   defp schedule_role(:dispatch) do
     case Jobs.interaction_dispatch() do
@@ -131,49 +127,22 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   # Oban's unique insert remains the atomic guard. Skip repeated work while a
   # job is inside the same uniqueness window; older retryable jobs retain the
   # existing ability to acquire a new wakeup.
-  defp scheduled_roles(now) do
+  defp scheduled_roles_query(now) do
     cutoff = DateTime.add(now, -60, :second)
 
     workers =
       Enum.map([Jobs.InteractionDispatch, Jobs.InteractionConsume], &Oban.Worker.to_string/1)
 
-    Repo.all(
-      from(j in Oban.Job,
-        where:
-          j.worker in ^workers and j.inserted_at > ^cutoff and
-            fragment(
-              "? IN ('interaction_dispatch','interaction_stats','interaction_preview','interaction_effects')",
-              j.queue
-            ) and
-            fragment("? IN ('available','scheduled','executing','retryable')", j.state),
-        select: fragment("COALESCE(?->>'role', 'dispatch')", j.args)
-      )
+    from(j in Oban.Job,
+      where:
+        j.worker in ^workers and j.inserted_at > ^cutoff and
+          fragment(
+            "? IN ('interaction_dispatch','interaction_stats','interaction_preview','interaction_effects')",
+            j.queue
+          ) and
+          fragment("? IN ('available','scheduled','executing','retryable')", j.state),
+      select: fragment("COALESCE(?->>'role', 'dispatch')", j.args)
     )
-    |> MapSet.new()
-  end
-
-  defp publication_ready([], _now), do: MapSet.new()
-
-  defp publication_ready(consumers, now) do
-    roles = Enum.map(consumers, &%{consumer: &1})
-
-    pending =
-      from(p in ConsumerProgress,
-        where:
-          p.consumer == parent_as(:role).consumer and
-            ((p.status == :pending and p.requested > p.applied and p.available_at <= ^now) or
-               (p.status == :claimed and p.lease_until <= ^now)),
-        select: 1
-      )
-
-    Repo.all(
-      from(r in values(roles, %{consumer: :string}),
-        as: :role,
-        where: exists(subquery(pending)),
-        select: r.consumer
-      )
-    )
-    |> MapSet.new()
   end
 
   defp schedule_consumer(role) do
@@ -208,9 +177,9 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   # Source acknowledgement committed. The periodic scanner also independently
   # discovers these generations if this wakeup fails or the worker exits.
   defp wake_publications do
-    scheduled = scheduled_roles(DateTime.utc_now(:second))
+    scheduled = Repo.all(scheduled_roles_query(DateTime.utc_now(:second)))
 
-    for role <- [:stats, :preview], not MapSet.member?(scheduled, Atom.to_string(role)) do
+    for role <- [:stats, :preview], Atom.to_string(role) not in scheduled do
       schedule_consumer(role)
     end
   end

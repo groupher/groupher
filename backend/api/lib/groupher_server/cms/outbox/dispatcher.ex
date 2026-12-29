@@ -32,7 +32,7 @@ defmodule GroupherServer.CMS.Outbox.Dispatcher do
   @impl true
   def handle_info(:dispatch, state) do
     delay =
-      case dispatch() do
+      case poll() do
         {:ok, @batch_size} ->
           0
 
@@ -48,14 +48,31 @@ defmodule GroupherServer.CMS.Outbox.Dispatcher do
     {:noreply, state}
   end
 
+  # A positive hint still requires the locked query. A commit after a negative
+  # hint remains durable and will be visible to the next poll.
+  defp poll do
+    if Repo.exists?(due_events()) do
+      dispatch()
+    else
+      {:ok, 0}
+    end
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error, RuntimeError] -> {:error, error}
+  end
+
+  defp due_events do
+    from(event in Event,
+      where: event.wakeup_pending and event.available_at <= ^DateTime.utc_now(:second)
+    )
+  end
+
   @doc "Queues one bounded batch. A rollback leaves every selected event available to another dispatcher."
   @spec dispatch() :: {:ok, non_neg_integer()} | {:error, term()}
   def dispatch do
     Repo.transact_result(fn ->
       events =
         Repo.all(
-          from(event in Event,
-            where: event.wakeup_pending and event.available_at <= ^DateTime.utc_now(:second),
+          from(event in due_events(),
             order_by: [asc: event.available_at, asc: event.id],
             select: {event.id, event.worker},
             limit: @batch_size,
