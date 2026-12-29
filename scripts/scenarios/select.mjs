@@ -35,6 +35,9 @@ const globalPaths = [
 const domains = {
   'accounts.json': [
     'frontend/core/ui/AccountUnit',
+    'frontend/e2e/fixtures/private-member',
+    'backend/api/lib/groupher_server/cms/tickets',
+    'backend/api/lib/groupher_server_web/resolvers/cms/tickets',
     'frontend/core/query/inbox',
     'frontend/core/query/inboxOperation',
     'frontend/core/stores/account',
