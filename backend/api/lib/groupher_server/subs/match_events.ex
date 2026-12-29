@@ -389,10 +389,12 @@ defmodule GroupherServer.Subs.MatchEvents do
 
   defp same_tag_origin?(row, match) do
     fields = ~w(source_event_id occurrence_ref operation_ref occurred_at target_ref selection_ref
-                community_ref scope_ref recipient_id topic_revision topic_snapshot_id)a
+                community_ref scope_ref recipient_id topic_revision topic_snapshot_id
+                member_id private_boundary)a
     Map.take(row, fields) == Map.take(match, fields) and
-      row.source_event_id == row.occurrence_ref and is_nil(row.member_id) and
-      is_nil(row.private_boundary) and row.topic_evidence["coverage"] == "tag_history" and
+      row.source_event_id == row.occurrence_ref and
+      is_nil(row.member_id) == is_nil(row.private_boundary) and
+      row.topic_evidence["coverage"] == "tag_history" and
       row.topic_evidence["actor_id"] == match.topic_evidence["actor_id"]
   end
 
