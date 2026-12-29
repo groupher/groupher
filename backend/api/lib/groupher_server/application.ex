@@ -34,13 +34,17 @@ defmodule GroupherServer.Application do
         {Phoenix.PubSub, name: GroupherServer.PubSub},
         GroupherServer.Repo,
         GroupherServer.CMS.Comments.SchemaGeneration.Startup,
+        {GroupherServer.EventHub.Cutover, registry},
         GroupherServer.PublicCache.Telemetry,
         GroupherServer.Monitor.Collection,
         GroupherServer.ServiceAuth.Cache
       ] ++
         maybe_dns_cluster_worker() ++
         maybe_endpoint_worker() ++
-        maybe_finch_worker() ++ maybe_oban_worker(registry) ++ maybe_cache_workers()
+        maybe_finch_worker() ++
+        maybe_oban_worker(registry) ++
+        maybe_cache_workers() ++
+        maybe_email_scheduler()
 
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
@@ -83,6 +87,13 @@ defmodule GroupherServer.Application do
 
   defp maybe_finch_worker do
     if seed_env?(), do: [], else: [{Finch, name: GroupherServer.Finch}]
+  end
+
+  defp maybe_email_scheduler do
+    case Application.get_env(:groupher_server, :email_delivery) do
+      %{scheduler: %{enabled: true}} -> [GroupherServer.Messaging.EmailScheduler]
+      _ -> []
+    end
   end
 
   defp maybe_oban_worker(registry) do

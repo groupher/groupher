@@ -9,10 +9,10 @@ defmodule GroupherServer.Jobs.EventHubConsume do
     queue: :cms_outbox,
     max_attempts: 8,
     unique: [
-      period: 60,
+      period: :infinity,
       fields: [:worker, :queue, :args],
       keys: [:listener, :partition],
-      states: :incomplete
+      states: [:available, :scheduled, :retryable]
     ]
 
   alias GroupherServer.EventHub
@@ -39,12 +39,12 @@ defmodule GroupherServer.Jobs.EventHubConsume do
       when is_binary(key) and is_integer(partition) and partition in 0..2_147_483_647 do
     deadline = System.monotonic_time(:millisecond) + @max_work_ms
     {batches, limit} = if queue == "event_hub_isolated", do: {1, 10}, else: {@max_batches, @limit}
-    drain(registry, key, partition, batches, limit, deadline, 0)
+    drain(registry, key, partition, queue, batches, limit, deadline, 0)
   end
 
   def consume(_, _), do: {:error, :invalid_job}
 
-  defp drain(registry, listener, partition, remaining, limit, deadline, processed) do
+  defp drain(registry, listener, partition, queue, remaining, limit, deadline, processed) do
     case EventHub.consume(registry, listener, partition, limit) do
       {:ok, []} ->
         {:ok, processed}
@@ -53,9 +53,14 @@ defmodule GroupherServer.Jobs.EventHubConsume do
         count = processed + length(results)
 
         if remaining > 1 and System.monotonic_time(:millisecond) < deadline do
-          drain(registry, listener, partition, remaining - 1, limit, deadline, count)
+          drain(registry, listener, partition, queue, remaining - 1, limit, deadline, count)
         else
-          {:ok, count}
+          # 批次或时间预算已耗尽，留一个同角色后继检查余量。
+          case Oban.insert(new(%{listener: listener, partition: partition}, queue: queue)) do
+            {:ok, %{id: nil}} -> {:error, :wakeup_in_progress}
+            {:ok, _} -> {:ok, count}
+            {:error, _} = error -> error
+          end
         end
 
       error ->

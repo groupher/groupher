@@ -17,6 +17,8 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
 
   require GroupherServer.CMS.Gate.ErrorCat
 
+  import Ecto.Query
+
   alias GroupherServer.{CMS, Repo}
 
   alias CMS.{Articles, FrontDesk}
@@ -40,6 +42,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   """
   def community(actor, action, %Community{} = community) do
     with {:ok, context} <- Load.community(actor, community),
+         {:ok, _} <- membership(actor, action, context.community),
          %Decision{allowed: true} <-
            Decision.from_result(
              Policy.community(actor, action, context.community, context),
@@ -53,6 +56,20 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   end
 
   def community(_actor, _action, _resource), do: unsupported_resource()
+
+  defp membership(actor, action, community) when action in [:read, :list] do
+    query =
+      from(c in Community, as: :gate_community, where: c.id == ^community.id)
+      |> CMS.Gate.Scope.CommunityChain.community_actor(:public, actor)
+
+    if Repo.exists?(query) do
+      {:ok, :pass}
+    else
+      {:error, ErrorCat.permission_denied()}
+    end
+  end
+
+  defp membership(_, _, _), do: {:ok, :pass}
 
   @doc "Checks Community preview admission inside a read-only repeatable-read transaction."
   def community_snapshot(actor, action, %Community{} = community)
@@ -116,6 +133,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   def with_authorized_community(actor, action, %Community{} = community, callback)
       when is_function(callback, 1) do
     with {:ok, context} <- Load.community(actor, community),
+         {:ok, _} <- membership(actor, action, context.community),
          %Decision{allowed: true} = decision <-
            Decision.from_result(
              Policy.community(actor, action, context.community, context),
@@ -145,6 +163,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
          {:ok, result} <-
            with_parent_lock(community, article, fn ->
              with {:ok, context} <- Load.comment(actor, community, thread, article, comment),
+                  {:ok, _} <- membership(actor, action, context.community),
                   %Decision{allowed: true} <-
                     Decision.from_result(
                       Policy.comment(actor, action, context),
@@ -181,14 +200,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
       #=> {:ok, canonical_post} | {:error, %Gate.Decision{}}
   """
   def article(actor, :manage_coauthors, %Article{} = resource) do
-    with {:ok, context} <- Load.article_author_management(actor, resource),
-         %Decision{allowed: true} = decision <-
-           Decision.from_result(Policy.article(actor, :manage_coauthors, context), context) do
-      {:ok, decision.context.article}
-    else
-      %Decision{} = decision -> {:error, decision}
-      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
-    end
+    article_author_management(actor, resource, :locked)
   end
 
   def article(actor, action, %model{} = resource) when model in @article_models do
@@ -197,6 +209,18 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   end
 
   def article(_actor, _action, _resource), do: unsupported_resource()
+
+  @doc "以相同的共同作者管理策略检查写入锁或只读快照中的事实。"
+  def article_author_management(actor, %Article{} = resource, mode) do
+    with {:ok, context} <- Load.article_author_management(actor, resource, mode),
+         %Decision{allowed: true} = decision <-
+           Decision.from_result(Policy.article(actor, :manage_coauthors, context), context) do
+      {:ok, decision.context.article}
+    else
+      %Decision{} = decision -> {:error, decision}
+      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
+    end
+  end
 
   @doc "Checks access to an Article under an explicit Community binding context."
   def article(actor, action, %Article{} = resource, %Community{} = community) do
@@ -207,6 +231,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
     with {:ok, thread} <- article_thread(resource) do
       Articles.MutationLock.with_article(community, resource, fn ->
         with {:ok, context} <- Load.article(actor, community, thread, resource),
+             {:ok, _} <- membership(actor, action, context.community),
              {:ok, context} <- Articles.EditingPolicy.load(context, action),
              %Decision{allowed: true} <-
                Decision.from_result(
@@ -249,6 +274,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
       when is_function(callback, 1) do
     with {:ok, thread} <- article_thread(article),
          {:ok, context} <- Load.article(actor, community, thread, article),
+         {:ok, _} <- membership(actor, action, context.community),
          {:ok, context} <- Articles.EditingPolicy.load(context, action),
          %Decision{allowed: true} = decision <-
            Decision.from_result(
@@ -275,6 +301,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
         mode
       ) do
     with {:ok, context} <- Load.comment(actor, community, thread, article, comment, mode),
+         {:ok, _} <- membership(actor, action, context.community),
          %Decision{allowed: true} <-
            Decision.from_result(Policy.comment(actor, action, context), context) do
       if is_function(callback, 2) do
@@ -308,6 +335,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
       when is_function(callback, 1) do
     with {:ok, thread} <- article_thread(article),
          {:ok, context} <- Load.article_in_community(actor, community, thread, article, mode),
+         {:ok, _} <- membership(actor, action, context.community),
          {:ok, context} <- Articles.EditingPolicy.load(context, action),
          %Decision{allowed: true} = decision <-
            Decision.from_result(

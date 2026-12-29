@@ -12,6 +12,94 @@ defmodule GroupherServer.Test.Messaging.NotificationSnapshotTest do
   @prefix "messaging"
   @time ~U[2026-12-26 12:00:00.000000Z]
 
+  test "只有社区通知行而无冻结名单时整批拒绝" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, author} = db_insert(:user)
+
+    assert {:ok, [:created]} =
+             NotificationStore.create_batch([
+               %{
+                 recipient_id: owner.id,
+                 actor_id: author.id,
+                 scope: {:community, 1},
+                 source: {:publication, Ecto.UUID.generate()},
+                 occurred_at: @time,
+                 proof: :confirmed
+               }
+             ])
+
+    assert {:error, %{reason: :inbox_unavailable}} = Messaging.inbox_summary(owner.id)
+
+    assert {:error, %{reason: :inbox_unavailable}} =
+             Messaging.inbox_page(owner.id, :notification, 10, nil)
+  end
+
+  test "原作者去敏同事务撤回首发，原引用失效且重放保留终局" do
+    {_, article, _, owner} = mock_article(:post)
+
+    event =
+      Repo.get_by!(Event, resource_id: article.id, event: "article.first_published_notification")
+
+    source = %{proof: :confirmed, occurrence_ref: Ecto.UUID.generate(), occurred_at: @time}
+    assert {:ok, :captured} = NotificationSnapshot.persist_publication(event, source)
+    authorize = Messaging.NotificationAccess.scoped_authorizer(owner.id)
+    assert {:ok, 1, _} = Messaging.NotificationAccess.authorize(owner.id, [])
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             NotificationScan.page(owner.id, "notification", 1, 10, 10, nil, authorize)
+
+    assert {:error, :probe} =
+             Repo.transact_result(fn ->
+               assert {:ok, 1} = NotificationSnapshot.redact_author(owner.id)
+               assert {:ok, 2, _} = Messaging.NotificationAccess.authorize(owner.id, [])
+               {:error, :probe}
+             end)
+
+    assert {:ok, 1, _} = Messaging.NotificationAccess.authorize(owner.id, [])
+    assert {:ok, _} = NotificationSnapshot.publication(owner.id, event.id)
+    assert {:ok, 1} = NotificationSnapshot.redact_author(owner.id)
+    assert {:ok, 0} = NotificationSnapshot.redact_author(owner.id)
+    assert {:ok, 2, _} = Messaging.NotificationAccess.authorize(owner.id, [])
+    assert {:error, :unavailable} = NotificationRead.confirm(owner.id, ref, authorize)
+    assert {:ok, %{notification: 0}} = NotificationRead.summary(owner.id)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(owner.id)
+    assert {:error, :redacted} = NotificationSnapshot.persist_publication(event, source)
+    assert {:ok, []} = NotificationStore.page(owner.id, 10)
+  end
+
+  test "同一物理绑定开启新实例后，旧首发不能重新可见" do
+    {community, article, _, owner} = mock_article(:post)
+
+    intent =
+      Repo.get_by!(Event, resource_id: article.id, event: "article.first_published_notification")
+
+    source = %{proof: :confirmed, occurrence_ref: Ecto.UUID.generate(), occurred_at: @time}
+    assert {:ok, :captured} = NotificationSnapshot.persist_publication(intent, source)
+    assert {:ok, [%{notice_id: id}]} = NotificationStore.page(owner.id, 10)
+
+    assert {:ok, {:ok, visible}} =
+             Repo.transaction(fn -> NotificationSnapshot.authorized(owner.id, [id]) end)
+
+    assert MapSet.member?(visible, id)
+    binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)
+
+    Repo.transaction(fn ->
+      instances = CMS.Articles.BindingInstances
+      assert {:ok, [original]} = instances.resolve_active_scopes_in_transaction([binding])
+
+      assert {:ok, {:closed, _}} =
+               instances.close_in_transaction([original], Ecto.UUID.generate(), :move)
+
+      assert {:ok, _} = instances.open_in_transaction(binding, Ecto.UUID.generate())
+    end)
+
+    assert {:ok, {:ok, empty}} =
+             Repo.transaction(fn -> NotificationSnapshot.authorized(owner.id, [id]) end)
+
+    assert MapSet.size(empty) == 0
+    assert {:error, :unavailable} = NotificationSnapshot.publication(owner.id, intent.id)
+  end
+
   test "同一首发发生的业务时间跨批、同批及跨入口不可改写" do
     {_, article, _, owner} = mock_article(:post)
 
@@ -87,7 +175,7 @@ defmodule GroupherServer.Test.Messaging.NotificationSnapshotTest do
     original = intent.data["author"]
     Repo.update!(Ecto.Changeset.change(owner, nickname: "Changed owner"))
     admin = Repo.get_by!(CommunityAdmin, community_id: community.id, user_id: owner.id)
-    Repo.update!(Ecto.Changeset.change(admin, user_id: other.id))
+    admin = Repo.update!(Ecto.Changeset.change(admin, user_id: other.id))
     source = %{proof: :confirmed, occurrence_ref: Ecto.UUID.generate(), occurred_at: @time}
     assert {:ok, facts} = NotificationSnapshot.capture(intent, source.occurrence_ref, @time)
     assert Enum.map(facts, & &1.recipient_id) == intent.data["notify_user_ids"]
@@ -117,6 +205,8 @@ defmodule GroupherServer.Test.Messaging.NotificationSnapshotTest do
              })
 
     Repo.delete!(intent)
+    assert {:error, :unavailable} = NotificationSnapshot.publication(owner.id, intent.id)
+    Repo.update!(Ecto.Changeset.change(admin, user_id: owner.id))
 
     assert {:ok, %{"author" => ^original}} = NotificationSnapshot.publication(owner.id, intent.id)
     assert {:error, :unavailable} = NotificationSnapshot.publication(other.id, intent.id)

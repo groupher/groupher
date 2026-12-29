@@ -9,7 +9,7 @@ const manifest = JSON.parse(
 
 // 只报告明确入口。动态调用和领域调用链需人工复核。
 const writes =
-  /\b(Outbox\.send|Events\.record_change|CMS\.Events\.emit|CMS\.communities_subscribe_default_ifnot|Jobs\.(?:account_event|subscribe_community|search_index|interaction_dispatch|interaction_consume|outbox_new)|Indexer\.(?:enqueue_upsert|enqueue_delete|enqueue_metrics|register_permanent_deletion)|SearchArtiments\.(?:upsert|delete(?:_confirmed)?|update_metrics(?:_confirmed)?)|Communities\.subscribe_(?:many_)?ifnot|Publications\.enqueue_due_reconciliations)\s*\(/g
+  /\b(EventHub\.persist|Outbox\.send|Events\.record_change|CMS\.Events\.emit|CMS\.communities_subscribe_default_ifnot|Jobs\.(?:account_event|subscribe_community|search_index|interaction_dispatch|interaction_consume|outbox_new)|Indexer\.(?:enqueue_upsert|enqueue_delete|enqueue_metrics|register_permanent_deletion)|SearchArtiments\.(?:upsert|delete(?:_confirmed)?|update_metrics(?:_confirmed)?)|Communities\.subscribe_(?:many_)?ifnot|Publications\.enqueue_due_reconciliations)\s*\(/g
 
 function code(source) {
   return source
@@ -95,5 +95,10 @@ if (import.meta.main) {
   for (const file of readdirSync(base, { recursive: true })) {
     if (file.endsWith('.ex')) sources[file.slice(0, -3)] = readFileSync(join(base, file), 'utf8')
   }
-  console.log(JSON.stringify(report(manifest, sources), null, 2))
+  const result = report(manifest, sources)
+  console.log(JSON.stringify(result, null, 2))
+  if (process.argv.includes('--strict')) {
+    const violations = [result.missing, result.unknown, result.duplicate, result.unowned]
+    if (violations.some((entries) => entries.length > 0)) process.exitCode = 1
+  }
 }

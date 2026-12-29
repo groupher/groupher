@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
   alias GroupherServer.{CMS, Messaging, Performance}
   alias CMS.Communities.Categories.Persist, as: CategoriesPersist
   alias CMS.Interactions.Model.{ConsumerTodo, InteractionEvent}
-  alias Messaging.Model.{Notice, NoticeActor}
+  alias Messaging.Model.Notice
   alias CMS.Model.{CommandReceipt, CommunitySubscriber}
   alias Performance.SqlCapture
 
@@ -70,18 +70,38 @@ defmodule GroupherServer.Test.Mutation.CMS.CommunitySubscriptionTest do
     event = Repo.get_by!(InteractionEvent, operation_ref: receipt.operation_ref)
     deliver_notification!(event.id)
 
-    target = [article_id: post.id, user_id: owner.id, type: :upvote]
-    notice = Repo.get_by!(Notice, target)
-    assert notice.from_users_count == 1
-    actor_key = [notice_id: notice.id, user_id: actor.id]
-    assert Repo.get_by!(NoticeActor, actor_key)
+    assert [{member_id, message_id, actor_id}] = delivered_members(event, owner)
+    assert actor_id == actor.id
 
+    assert {:ok, %{entries: [%{id: ^message_id, activity_type: "upvote", actor_count: 1}]}} =
+             Messaging.inbox_page(owner.id, :notification, 10, nil)
+
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(owner.id)
+    refute Repo.get_by(Notice, article_id: post.id, user_id: owner.id, type: :upvote)
+
+    assert {:ok, _} = CMS.Interactions.upvote(post, actor, command_id)
     assert {:ok, _} = CMS.Interactions.Consumers.run(:notification)
-    assert Repo.get_by!(Notice, target) == notice
-    assert Repo.get_by!(NoticeActor, actor_key)
+    assert delivered_members(event, owner) == [{member_id, message_id, actor.id}]
+
+    assert {:ok, %{entries: [%{id: ^message_id, actor_count: 1}]}} =
+             Messaging.inbox_page(owner.id, :notification, 10, nil)
 
     assert Repo.get!(CommunitySubscriber, membership.id) == membership
     assert_projection(conn, community, actor, filter, true)
+  end
+
+  defp delivered_members(event, recipient) do
+    Repo.all(
+      from(n in "notice_facts",
+        join: m in "message_members",
+        on: m.notice_id == n.id and m.recipient_id == n.recipient_id,
+        where: n.recipient_id == ^recipient.id and n.occurrence_type == "interaction",
+        where: n.occurrence_ref == ^event.fact_ref and is_nil(n.withdrawn_at),
+        where: m.active and m.visible,
+        select: {m.id, m.message_id, m.actor_id}
+      ),
+      prefix: "messaging"
+    )
   end
 
   # 只推进到本次点赞的通知完成，避免依赖首批容量或等待整条队列清空。

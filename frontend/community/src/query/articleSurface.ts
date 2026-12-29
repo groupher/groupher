@@ -78,6 +78,7 @@ const prefetchSurface = async (
   surface: TSurface,
   search: string,
   mobile = false,
+  anonymous = false,
 ) => {
   let config = toEffectivePagiConfig(client.getQueryData<TDsb>(dsbKeys.slug(community)), mobile)
   const position = new URLSearchParams(search)
@@ -138,6 +139,7 @@ const prefetchSurface = async (
           community,
           surface === 'posts' ? 'POST' : 'CHANGELOG',
           entries.flatMap((article) => (article.innerId == null ? [] : [article.innerId])),
+          anonymous,
         ),
       ),
     ),
@@ -173,9 +175,17 @@ export const loadArticleSurface = async (
   surface: TSurface,
   search: string,
   mobile = false,
+  anonymous = false,
 ) => {
   try {
-    const recoveredSearch = await prefetchSurface(client, community, surface, search, mobile)
+    const recoveredSearch = await prefetchSurface(
+      client,
+      community,
+      surface,
+      search,
+      mobile,
+      anonymous,
+    )
     return { recovery: null, resetPage: false, recoveredSearch }
   } catch (error) {
     const position = new URLSearchParams(search)
@@ -192,7 +202,7 @@ export const loadArticleSurface = async (
       position.delete('after')
       const recoveredSearch = position.toString()
       try {
-        await prefetchSurface(client, community, surface, recoveredSearch, mobile)
+        await prefetchSurface(client, community, surface, recoveredSearch, mobile, anonymous)
         return { recovery: null, resetPage: false, recoveredSearch }
       } catch {
         resetArticleSurface(client, community, surface)
@@ -205,7 +215,7 @@ export const loadArticleSurface = async (
         resetArticleSurface(client, community, surface)
         const start = new URLSearchParams(search)
         start.delete(URL_PARAM.PAGE)
-        await prefetchSurface(client, community, surface, start.toString(), mobile)
+        await prefetchSurface(client, community, surface, start.toString(), mobile, anonymous)
         return { recovery: null, resetPage: true }
       } catch {
         recordPaginationEvent({ surface, event: 'ssr_failure', attempt: 2 })

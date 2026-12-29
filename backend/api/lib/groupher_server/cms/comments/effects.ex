@@ -188,6 +188,9 @@ defmodule GroupherServer.CMS.Comments.Effects do
           "count_changed"
         ])
 
+      "comment.inbox_delivery" ->
+        CMS.Comments.NoticeOutbox.payload_projection(data)
+
       "comment.post_created" ->
         CMS.Comments.PostCreated.payload_projection(data)
 
@@ -208,5 +211,24 @@ defmodule GroupherServer.CMS.Comments.Effects do
       _ ->
         {:error, {:outbox_event_owner_missing, event}}
     end
+  end
+
+  @doc """
+  在原评论事实事务中登记通知领取。
+
+  ## Examples
+
+      Effects.enqueue_notice_delivery(event)
+  """
+  def enqueue_notice_delivery(event) do
+    CMS.Outbox.send(%{
+      event: "comment.inbox_delivery",
+      worker: GroupherServer.Jobs.CMSMentionNotifier,
+      resource_type: "comment_notice",
+      resource_id: event.id,
+      operation_ref: event.meta.operation_ref,
+      dedupe_key: DedupeKey.encode([event.id]),
+      data: %{"origin_ref" => event.id}
+    })
   end
 end

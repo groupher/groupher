@@ -24,6 +24,7 @@ defmodule GroupherServerWeb.Schema do
   import_types(Account.Spec)
   import_types(Account.Queries)
   import_types(Account.Mutations)
+  import_types(Account.Email)
 
   # cms
   import_types(CMS.Widgets)
@@ -72,6 +73,7 @@ defmodule GroupherServerWeb.Schema do
     import_fields(:widget_public_queries)
     import_fields(:credential_queries)
     import_fields(:account_queries)
+    import_fields(:account_email_queries)
     import_fields(:cms_queries)
     import_fields(:cms_review_queries)
     import_fields(:cms_press_queries)
@@ -90,6 +92,7 @@ defmodule GroupherServerWeb.Schema do
     import_fields(:credential_mutations)
     import_fields(:monitor_mcp_mutations)
     import_fields(:account_mutations)
+    import_fields(:account_email_mutations)
     # cms
     import_fields(:cms_mutation_community)
     import_fields(:cms_community_admin_mutations)

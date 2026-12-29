@@ -133,7 +133,7 @@ test('narrow viewport without a device hint keeps posts and pagination usable', 
 
 test('post pagination preserves the URL hash on next and previous page', async ({ page }) => {
   await page.goto('http://community.groupher.localhost:3107/pagi-hash/post?order=UPVOTES#section')
-  await page.waitForLoadState('networkidle')
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', { timeout: 20_000 })
   await page.getByRole('button', { name: '下一页' }).click()
   await expect(page).toHaveURL(/\/pagi-hash\/post\?order=UPVOTES&page=2#section$/, {
     timeout: 20_000,

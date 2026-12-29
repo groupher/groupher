@@ -98,6 +98,11 @@ defmodule GroupherServerWeb.Router do
     post("/mcp-feedbacks", GroupherServerWeb.Controller.McpMonitor, :feedback)
   end
 
+  scope "/internal/event-hub", log: false do
+    pipe_through(:graph_no_store)
+    post("/retry", GroupherServerWeb.Controller.EventHubRecovery, :retry)
+  end
+
   pipeline :graphql do
     plug(:accepts, ["json"])
   end

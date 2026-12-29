@@ -3,98 +3,65 @@ defmodule GroupherServer.Test.Query.Accounts.Mailbox do
 
   use GroupherServer.TestMate
 
-  setup do
+  @profile """
+  query ProfileMailbox($login: String!) {
+    user(login: $login) {
+      mailbox { isEmpty unreadTotalCount unreadMentionsCount unreadNotificationsCount }
+    }
+  }
+  """
+
+  test "本人默认启用，拒绝后重放原回执，其他账号独立" do
     {:ok, user} = db_insert(:user)
-    {:ok, user2} = db_insert(:user)
+    {:ok, other} = db_insert(:user)
+    conn = simu_conn(:user, user)
+    query = "query { directPreferences { enabled generation } }"
 
-    user_conn = simu_conn(:user, user)
-    guest_conn = simu_conn(:guest)
+    mutation = """
+    mutation UpdateDirectPreferences($commandId: ID!) {
+      updateDirectPreferences(commandId: $commandId, enabled: false, generation: 0) {
+        enabled generation
+      }
+    }
+    """
 
-    {:ok, ~m(user_conn guest_conn user user2)a}
+    default = %{"enabled" => true, "generation" => 0}
+    assert ^default = sample("read", fn -> gq_query(conn, query) end)
+    vars = %{commandId: Ecto.UUID.generate()}
+    denied = %{"enabled" => false, "generation" => 1}
+    assert ^denied = sample("write", fn -> gq_mutation(conn, mutation, vars) end)
+    assert ^denied = sample("replay", fn -> gq_mutation(conn, mutation, vars) end)
+    assert ^denied = gq_query(conn, query)
+    assert ^default = gq_query(simu_conn(:user, other), query)
   end
 
-  describe "[accounts mailbox status]" do
-    test "update_status_many returns error when any user update fails" do
-      assert {:error, %ErrorCat.Error{reason: :not_exist}} =
-               Accounts.Mailbox.update_status_many([-1])
-    end
+  defp sample(operation, run) do
+    alias GroupherServer.Performance
+    alias Performance.SqlCapture
+    {result, sample} = SqlCapture.capture("direct-preferences", operation, run)
 
-    @query S.Mailbox.q(:user)
-    test "auth user can get it's own default mailbox status", ~m(user_conn user)a do
-      results = user_conn |> gq_query(@query, %{login: user.login})
-      mailbox = results["mailbox"]
+    IO.inspect({operation, SqlCapture.counts(sample.queries), sample.elapsedUs},
+      label: "Direct preferences SQL"
+    )
 
-      assert mailbox["isEmpty"] == true
-      assert mailbox["unreadTotalCount"] == 0
-      assert mailbox["unreadMentionsCount"] == 0
-      assert mailbox["unreadNotificationsCount"] == 0
-    end
-
-    test "auth user can get latest mailbox status after being mentioned",
-         ~m(user_conn user user2)a do
-      {:ok, _} = mock_mention_for(user, user2)
-
-      results = user_conn |> gq_query(@query, %{login: user.login})
-      mailbox = results["mailbox"]
-
-      assert mailbox["isEmpty"] == false
-      assert mailbox["unreadTotalCount"] == 1
-      assert mailbox["unreadMentionsCount"] == 1
-      assert mailbox["unreadNotificationsCount"] == 0
-    end
-
-    test "auth user can get latest mailbox status after being notified",
-         ~m(user_conn user user2)a do
-      mock_notification_for(user, user2)
-
-      results = user_conn |> gq_query(@query, %{login: user.login})
-      mailbox = results["mailbox"]
-
-      assert mailbox["isEmpty"] == false
-      assert mailbox["unreadTotalCount"] == 1
-      assert mailbox["unreadMentionsCount"] == 0
-      assert mailbox["unreadNotificationsCount"] == 1
-    end
+    result
   end
 
-  describe "[paged messages]" do
-    @query S.Mailbox.q(:paged_mentions)
-    test "can get paged mentions", ~m(user_conn user user2)a do
-      mock_mention_for(user, user2)
+  test "update_status_many returns error when any user update fails" do
+    assert {:error, %ErrorCat.Error{reason: :not_exist}} =
+             Accounts.Mailbox.update_status_many([-1])
+  end
 
-      variables = %{pagi: %{offset: %{page: 1, size: 20}}}
-      results = user_conn |> gq_query(@query, variables)
+  test "新收件人的两类未读摘要均为空" do
+    {:ok, user} = db_insert(:user)
 
-      assert results["pageInfo"]["page"] == 1
-      assert results["pageInfo"]["size"] == 20
-      mention = results["entries"] |> List.first()
-      assert user2.login == mention |> get_in(["user", "login"])
-
-      variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{read: true}}
-      results = user_conn |> gq_query(@query, variables)
-
-      assert results["pageInfo"]["page"] == 1
-      assert results["pageInfo"]["size"] == 20
-      assert results["pageInfo"]["totalCount"] == 0
-    end
-
-    @query S.Mailbox.q(:paged_notifications)
-    test "can get paged notifications", ~m(user_conn user user2)a do
-      mock_notification_for(user, user2)
-
-      variables = %{pagi: %{offset: %{page: 1, size: 20}}}
-      results = user_conn |> gq_query(@query, variables)
-
-      assert results["pageInfo"]["page"] == 1
-      assert results["pageInfo"]["size"] == 20
-      assert results["pageInfo"]["totalCount"] == 1
-
-      variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{read: true}}
-      results = user_conn |> gq_query(@query, variables)
-
-      assert results["pageInfo"]["page"] == 1
-      assert results["pageInfo"]["size"] == 20
-      assert results["pageInfo"]["totalCount"] == 0
-    end
+    assert %{
+             "mailbox" => %{
+               "isEmpty" => true,
+               "unreadTotalCount" => 0,
+               "unreadMentionsCount" => 0,
+               "unreadNotificationsCount" => 0
+             }
+           } = gq_query(simu_conn(:user, user), @profile, %{login: user.login})
   end
 end

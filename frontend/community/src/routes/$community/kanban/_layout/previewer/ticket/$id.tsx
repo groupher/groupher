@@ -4,6 +4,7 @@ import { requireCanonicalPreviewMask } from '@community/utils/preview-route'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
+import useAccount from '~/stores/account/hooks'
 import Drawer from '~/ui/@Drawer'
 import Panel from '~/unit/KanbanThread/Feedback/Panel'
 
@@ -26,11 +27,13 @@ export const Route = createFileRoute('/$community/kanban/_layout/previewer/ticke
 
 function TicketPreview() {
   const { community, id } = Route.useParams()
+  const { accountScope } = useAccount()
   const result = useQuery({
-    ...communityQueries.ticket(community, Number(id)),
+    ...communityQueries.ticket(community, Number(id), accountScope ?? undefined),
   })
   if (result.isError) throw result.error
   const ticket = result.data
+  if (result.isPending || result.isPaused || result.isFetching) return null
   if (!ticket) throw notFound()
   return (
     <Drawer resetKey={id}>

@@ -20,18 +20,32 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
     :ok
   end
 
-  setup do
+  setup tags do
+    if tags[:other_interactions] do
+      {_, other, _, actor} = mock_article(:post)
+      assert {:ok, _} = CMS.Interactions.upvote(other, actor, Ecto.UUID.generate())
+      assert {:ok, _} = CMS.Interactions.undo_upvote(other, actor, Ecto.UUID.generate())
+    end
+
     {_, article, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
-    assert {:ok, 2} = InteractionDispatcher.dispatch()
-    %{article: article, actor: actor}
+
+    events = Repo.all(from(e in InteractionEvent, where: e.article_ref == ^article.id and e.type == :upvote))
+    assert Enum.sort(Enum.map(events, & &1.action)) == [:add, :remove]
+    event_ids = Enum.map(events, & &1.id)
+    dispatch_fixture(event_ids)
+
+    todos = Repo.all(from(t in ConsumerTodo, where: t.event_id in ^event_ids and t.consumer == "analysis"))
+    assert Enum.sort(Enum.map(todos, & &1.event_id)) == Enum.sort(event_ids)
+    assert Enum.all?(todos, &(&1.target_ref == article.id and &1.status == :pending))
+    %{article: article, event_ids: event_ids}
   end
 
-  test "正式 Analysis 领取只交付一次，重复派发和消费不增加原动作", %{article: article} do
+  @tag :other_interactions
+  test "正式 Analysis 领取只交付一次，重复派发和消费不增加原动作", %{article: article, event_ids: event_ids} do
     alias Analysis.Model.{InteractionAction, InteractionHour}
-    assert {:ok, count} = CMS.Interactions.Consumers.run(:analysis)
-    assert count >= 2
+    consume_analysis_fixture(event_ids)
     assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
     assert {:ok, _} = InteractionDispatcher.dispatch()
 
@@ -39,7 +53,7 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
              Repo.aggregate(
                from(t in ConsumerTodo,
                  where:
-                   t.target_ref == ^article.id and
+                   t.event_id in ^event_ids and
                      t.consumer == "analysis" and t.status == :done
                ),
                :count
@@ -54,8 +68,8 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
     assert %{adds: 1, removes: 1, net: 0} = Repo.get_by!(InteractionHour, article_id: article.id)
   end
 
-  test "领取身份、结果与代次严格一一对应，拒绝混入迟到、缺失或重复结果" do
-    assert {:ok, [first, second] = claims} = InteractionWork.claim(:todo, "analysis", 2)
+  test "领取身份、结果与代次严格一一对应，拒绝混入迟到、缺失或重复结果", %{event_ids: event_ids} do
+    assert [first, second] = claims = fixture_claims("analysis", event_ids)
     assert {:error, :transaction_required} = InteractionWork.confirm(claims, [])
     ok = %{claim: first.claim, result: {:ok, :completed}}
     other = %{claim: second.claim, result: {:ok, :completed}}
@@ -80,15 +94,16 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
              Repo.transact_result(fn -> InteractionWork.confirm(claims, [other, ok]) end)
   end
 
-  test "失效后同代次不能再确认，重新领取不丢失原来源" do
-    assert {:ok, [first]} = InteractionWork.claim(:todo, "ticket", 1)
+  test "失效后同代次不能再确认，重新领取不丢失原来源", %{event_ids: event_ids} do
+    assert [first | _] = fixture_claims("ticket", event_ids)
 
     Repo.update_all(from(t in ConsumerTodo, where: t.id == ^first.row.id),
       set: [lease_until: DateTime.add(DateTime.utc_now(:second), -1, :second)]
     )
 
-    assert {:ok, 1} = InteractionWork.recover(:todo, "ticket", 1)
-    assert {:ok, [next]} = InteractionWork.claim(:todo, "ticket", 1)
+    assert {:ok, _} = InteractionWork.recover(:todo, "ticket", 500)
+    assert %{status: :pending, lease_until: nil} = Repo.get!(ConsumerTodo, first.row.id)
+    assert [next] = fixture_claims("ticket", [first.row.event_id])
 
     assert next.claim.identity == first.claim.identity and
              next.claim.generation > first.claim.generation
@@ -124,12 +139,13 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
     assert age == original.oldest_pending_at
   end
 
-  test "批量 SQL 窗口保持集合领取和集合确认" do
-    {{:ok, claims}, issued} =
+  test "批量 SQL 窗口保持集合领取和集合确认", %{event_ids: event_ids} do
+    {{:ok, issued_claims}, issued} =
       SqlCapture.capture(Ecto.UUID.generate(), "interaction_claim", fn ->
-        InteractionWork.claim(:todo, "analysis", 2)
+        InteractionWork.claim(:todo, "analysis", 500)
       end)
 
+    claims = match_fixture_claims(issued_claims, event_ids)
     assert length(claims) == 2
     reports = Enum.map(claims, &%{claim: &1.claim, result: {:ok, :completed}})
 
@@ -147,8 +163,8 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
     assert {:error, :invalid_interaction_role} = InteractionWork.claim(:progress, "cache", 26)
   end
 
-  test "过期失败需要授权，清理默认关闭且不得清理未交付来源" do
-    assert {:ok, [claim]} = InteractionWork.claim(:todo, "analysis", 1)
+  test "过期失败需要授权，清理默认关闭且不得清理未交付来源", %{event_ids: event_ids} do
+    assert [claim | _] = fixture_claims("analysis", event_ids)
     Repo.update_all(from(t in ConsumerTodo, where: t.id == ^claim.row.id), set: [attempts: 7])
     assert {:ok, :failed} = InteractionQueue.fail(claim.row, :injected)
     failed = Repo.get!(ConsumerTodo, claim.row.id)
@@ -173,4 +189,40 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
     assert {:ok, _} = InteractionWork.prune(DateTime.utc_now(:second), 1)
     assert Repo.get!(InteractionEvent, failed.event_id)
   end
+
+  defp dispatch_fixture(event_ids) do
+    pending =
+      from(e in InteractionEvent, where: e.id in ^event_ids and e.wakeup_pending)
+
+    for _ <- 1..3, Repo.exists?(pending) do
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+    end
+
+    refute Repo.exists?(pending)
+  end
+
+  defp consume_analysis_fixture(event_ids) do
+    unfinished =
+      from(t in ConsumerTodo,
+        where: t.event_id in ^event_ids and t.consumer == "analysis" and t.status != :done
+      )
+
+    for _ <- 1..3, Repo.exists?(unfinished) do
+      assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
+    end
+
+    refute Repo.exists?(unfinished)
+  end
+
+  defp fixture_claims(consumer, event_ids) do
+    assert {:ok, claimed} = InteractionWork.claim(:todo, consumer, 500)
+    match_fixture_claims(claimed, event_ids)
+  end
+
+  defp match_fixture_claims(claimed, event_ids) do
+    rows = Enum.filter(claimed, &(&1.row.event_id in event_ids))
+    assert Enum.sort(Enum.map(rows, & &1.row.event_id)) == Enum.sort(event_ids)
+    rows
+  end
+
 end

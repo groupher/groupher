@@ -9,4 +9,5 @@ defmodule GroupherServer.Messaging.ErrorCat do
 
   error(:invalid_notification_args, code: 6201)
   error(:invalid_notice_args, code: 6202)
+  error(:inbox_unavailable, code: 6203)
 end

@@ -27,8 +27,14 @@ defmodule GroupherServer.CMS.Mentions do
   end
 
   @doc "在选版命令内核验原绑定、一次提取并登记文章关系。"
-  defdelegate capture_article_in_transaction(public, snapshot, binding, operation_ref),
-    to: Workflow
+  defdelegate capture_article_in_transaction(
+                public,
+                snapshot,
+                binding,
+                operation_ref,
+                mode \\ :direct
+              ),
+              to: Workflow
 
   @doc "在创建、回复或编辑事务内登记已选评论的关系。"
   defdelegate capture_comment_in_transaction(comment, binding, operation_ref, mode \\ :direct),

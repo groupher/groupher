@@ -1,8 +1,8 @@
 defmodule GroupherServer.Jobs.CMSMentionNotifier do
   @moduledoc """
-  Delivers User notifications for one immutable Mention set.
+  隔离切换前已登记的旧提及唤醒，保留原载荷供对账。
 
-      Outbox producer -> event ID -> source/set validation -> notification
+      Oban -> Outbox Workflow -> 停止旧交付
   """
 
   use Oban.Worker,
@@ -12,7 +12,7 @@ defmodule GroupherServer.Jobs.CMSMentionNotifier do
 
   @impl Oban.Worker
   @doc """
-  Delivers one notification event through the CMS Outbox workflow.
+  将旧唤醒交给 CMS Outbox 的隔离工作流。
 
   ## Examples
 

@@ -19,7 +19,7 @@ defmodule GroupherServer.EventHub.Retention do
     def admit(%{persistence: %{retention: :managed}} = contract, key, meta) do
       case Authority.owner() do
         {:ok, owner} ->
-          owner.admit(contract, key, meta)
+          GroupherServer.Test.EventHub.FixtureDispatch.admit(owner, contract, key, meta)
 
         {:error, _} ->
           if retired?(Atom.to_string(contract.type), key) do

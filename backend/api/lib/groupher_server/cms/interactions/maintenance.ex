@@ -93,6 +93,8 @@ defmodule GroupherServer.CMS.Interactions.Maintenance do
 
       user ->
         with {:ok, _} <- mark_detached(user),
+             {:ok, _} <-
+               CMS.Interactions.InboxOrigin.erase_identity(user_id, DateTime.utc_now(:second)),
              {:ok, _} <- preserve_participation(user_id),
              {:ok, _} <- Accounts.detach_interaction_collections(user_id) do
           erase_identity(user_id)

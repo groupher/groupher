@@ -74,7 +74,8 @@ defmodule GroupherServer.CMS.Gate.Scope.Community do
       end)
   end
 
-  defp apply_read_policy(query, _actor, :public) do
+  defp apply_read_policy(query, actor, :public) do
+    query = CMS.Gate.Scope.CommunityChain.community_actor(query, :public, actor)
     public_states = Communities.Lifecycle.readable_states(:public)
 
     from([gate_community: community, gate_lifecycle: lifecycle] in query,

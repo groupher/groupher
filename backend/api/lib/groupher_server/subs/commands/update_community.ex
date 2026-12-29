@@ -40,7 +40,8 @@ defmodule GroupherServer.Subs.Commands.UpdateCommunity do
         command_id,
         %{action: action, subscription_id: id, revision: revision} = params
       )
-      when map_size(params) == 3 and action in [:select, :pause, :resume, :cancel] and
+      when map_size(params) == 3 and
+             action in [:select, :pause, :resume, :cancel, :enable_email, :disable_email] and
              is_integer(id) and id >= 0 and is_integer(revision) and revision >= 0 and
              is_integer(user_id) and user_id > 0 do
     if Subs.Config.enabled?() do

@@ -1,11 +1,14 @@
+Code.require_file("post-upvote-notices.exs", __DIR__)
+
 defmodule PostUpvoteAudit do
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Messaging, Repo, Subs}
+  alias GroupherServer.{Accounts, CMS, Repo, Subs}
   alias GroupherServer.Seed.Target
+  alias GroupherServer.Search.{IndexOwnership, Model.WriterState}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Model.{Community, CommunitySubscriber}
-  alias Messaging.Notices.Dedup
+  alias PostUpvoteAudit.Notices
 
   def run([article, slug, phase]) when phase in ["vote", "undo"] do
     mark(:validate_target)
@@ -73,10 +76,10 @@ defmodule PostUpvoteAudit do
     todos = Repo.all(from(t in ConsumerTodo, where: t.event_id in ^ids))
 
     for event <- events do
-      expected = ~w(analysis stats ticket)
+      expected = ~w(analysis notification stats ticket)
 
       expected =
-        if event.action == :add, do: ~w(achievement notification) ++ expected, else: expected
+        if event.action == :add, do: ["achievement" | expected], else: expected
 
       actual = for todo <- todos, todo.event_id == event.id, do: todo.consumer
       if Enum.sort(actual) != Enum.sort(expected), do: fail(:unexpected_consumer)
@@ -93,14 +96,13 @@ defmodule PostUpvoteAudit do
       {"cache", "preview"},
       {"cache", "stable"},
       {"preview", "stable"},
-      {"search", "stable"},
       {"stats", "stable"}
     ]
 
-    if Enum.sort(Enum.map(progress, &{&1.consumer, &1.scope_ref})) != expected,
+    if Enum.sort(Enum.map(progress, &{&1.consumer, &1.scope_ref})) != search_projection(expected),
       do: fail(:unexpected_projection)
 
-    # Search/Cache 意图必须登记。外部索引和 CDN 不参与此 job 的订阅排空。
+    # 只等待本地投影。旧搜索写端和 CDN 不参与订阅排空。
     local_projections = Enum.filter(progress, &(&1.consumer in ~w(preview stats)))
 
     if Enum.any?(todos, &(&1.status == :failed)) or
@@ -110,50 +112,42 @@ defmodule PostUpvoteAudit do
     if Enum.all?(todos, &(&1.status in [:done, :terminated])) and
          Enum.all?(local_projections, &(&1.applied == &1.requested and is_nil(&1.lease_until))) do
       added = Enum.find(events, &(&1.action == :add))
-      assert_notices(article, community_id, author, added.id)
-      :drained
+      removed = Enum.find(events, &(&1.action == :remove))
+
+      case Notices.verify(article, community_id, author, added, removed) do
+        :ok -> :drained
+        :pending -> :pending
+        {:error, reason} -> fail(reason)
+      end
     else
       :pending
     end
   end
 
-  defp assert_notices(article, community_id, author, event_id) do
-    publish =
-      Repo.one!(
-        from(e in CMS.Outbox.Event,
-          where:
-            e.event == "article.first_published_notification" and e.resource_type == "article" and
-              e.resource_id == ^article
-        )
-      )
+  # AsyncStats 在接管后禁止向旧索引登记工作，审计按实际写权拒绝漏写和双写。
+  defp search_projection(expected) do
+    case Repo.get_by!(WriterState, logical_index: "artiments") do
+      %WriterState{mode: :legacy, generation: 1} ->
+        if System.get_env("SCENARIO_INBOX") == "1", do: fail(:search_not_owned)
+        Enum.sort([{"search", "stable"} | expected])
 
-    true = publish.data["community_id"] == community_id
+      %WriterState{mode: :owned, generation: 2} = writer ->
+        {:ok, target} =
+          IndexOwnership.target(%{
+            provider: "algolia",
+            account: "isolated",
+            environment: "isolated",
+            index: "artiments"
+          })
 
-    # Seed 首次发布会给管理员发送独立提醒，按正式 Outbox 冻结的去向归因。
-    publish_notices =
-      for recipient <- publish.data["notify_user_ids"] do
-        {:article_published, recipient, "article-first-publication:#{publish.id}:#{recipient}"}
-      end
+        if System.get_env("SCENARIO_INBOX") != "1" or writer.index_name != target.index_name or
+             writer.task_namespace != target.task_namespace,
+           do: fail(:search_writer_mismatch)
 
-    notices =
-      Repo.all(
-        from(n in Messaging.Model.Notice,
-          left_join: d in Dedup,
-          on: d.notice_id == n.id,
-          where: n.article_id == ^article,
-          select: {n.type, n.user_id, d.delivery_key}
-        )
-      )
-
-    case notices -- publish_notices do
-      [{:upvote, ^author, key}] ->
-        if key != "interaction:#{event_id}:notification", do: fail(:unexpected_delivery_key)
-
-      [] ->
-        fail(:author_notification_missing)
+        expected
 
       _ ->
-        fail(:unexpected_recipients)
+        fail(:search_writer_mismatch)
     end
   end
 

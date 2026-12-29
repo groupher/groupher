@@ -18,8 +18,6 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
   and return only `:ok` or `{:error, reason}`.
   """
 
-  require GroupherServer.CMS.Gate.ErrorCat
-
   import Ecto.Query
 
   alias GroupherServer.{Accounts, CommandPipeline, CMS, Repo}
@@ -58,11 +56,7 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
   end
 
   def access_check(actor, :manage_coauthors, %Article{} = resource) do
-    case Repo.transaction(fn -> Check.article(actor, :manage_coauthors, resource) end) do
-      {:ok, result} -> result
-      {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
-      {:error, _reason} -> {:error, Decision.deny(ErrorCat.resource_not_found())}
-    end
+    Check.article_author_management(actor, resource, :snapshot)
   end
 
   def access_check(actor, action, %Article{} = resource) do

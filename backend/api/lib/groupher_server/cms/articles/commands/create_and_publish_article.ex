@@ -146,18 +146,19 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
              operation_ref,
              history_context.causation_command_id
            ),
-         {:ok, _published_event} <-
+         {:ok, selection} <-
            History.record_publish_in_transaction(
              article,
              nil,
              published.snapshot.id,
              actor,
              operation_ref,
-             %{event_attrs | operation_index: 1}
+             %{event_attrs | operation_index: 1, occurred_at: published.public.updated_at}
            ),
          {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref),
          {:ok, _source} <- PostPublicationJoint.finish(preparation, published, operation_ref),
-         {:ok, _} <- CMS.SearchArtiments.SourceJoint.article(article, operation_ref, :create) do
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.article(article, operation_ref, :create),
+         {:ok, _} <- PostPublicationJoint.selection_changed(preparation, selection) do
       {:ok, Map.put(published, :working_copy, work)}
     end
   end

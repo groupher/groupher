@@ -60,11 +60,17 @@ type RootQueryType {
   "Suggest a limited set of communities for discovery, including Home when visible."
   defaultCommunitySuggestions: [Community!]!
 
-  "List the viewer's mailbox mentions by read state; defaults to unread."
-  pagedMentions(pagi: PagiInput, filter: MailboxMentionsFilter): PagedMailboxMentions
+  "Read the viewer’s in-app settings for direct mentions and comment replies."
+  directPreferences: DirectPreferences
 
-  "List the viewer's mailbox notifications by read state; defaults to unread."
-  pagedNotifications(pagi: PagiInput, filter: MailboxNotificationsFilter): PagedMailboxNotifications
+  "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
+  mailboxDetail(id: ID!): MailboxDetail
+
+  "Read the signed-in viewer’s mentions. Continue a pending scan with the returned cursor."
+  pagedMentions(pagi: PagiInput): MailboxPage
+
+  "Read the signed-in viewer’s notifications. Continue a pending scan with the returned cursor."
+  pagedNotifications(pagi: PagiInput): MailboxPage
 
   "List accounts that follow the specified user."
   pagedFollowers(login: String!, filter: UserListFilter, pagi: PagiInput): UserPage
@@ -149,6 +155,11 @@ type RootQueryType {
     "Article thread selected by this query."
     thread: DocThread = DOC
   ): DocPage
+
+  emailPreferences: EmailPreferences
+
+  "本人在当前社区的未结束话题条件。"
+  ownPostTopics(community: String!): [PostTopic!]!
 
   "社区诊断日志"
   pagedCommunityLogs(community: String!, filter: CommunityLogFilter, cursor: String): CommunityLogs
@@ -392,6 +403,10 @@ type RootQueryType {
   "communities with pagination info"
   pagedCommunities(filter: CommunitiesFilter, pagi: PagiInput): CommunityPage
 
+  ticketSubscriptionChoice(community: String!, innerId: Int!): PostSubscriptionChoice
+
+  postSubscriptionChoice(article: ArticlePathInput!, option: PostSubscriptionOption!): PostSubscriptionChoice
+
   "本人在当前社区可选择的公开 Post 站内提醒。"
   communitySubscriptionChoice(community: String!): CommunitySubscriptionChoice
 
@@ -534,6 +549,12 @@ type RootQueryType {
 
   "Search Article and Comment content through the unified Artiment index"
   searchArtiments(query: SearchArtimentsQueryInput!, pagi: PagiInput): SearchArtimentPage!
+
+  "Search public articles in the owned index for one community."
+  searchOwnedArticles(text: String!, communityRef: String!, thread: ArticleThread!, pagi: PagiInput): OwnedArticleSearchPage
+
+  "Search visible comments in the owned index for one community."
+  searchOwnedComments(text: String!, communityRef: String!, thread: ArticleThread!, pagi: PagiInput): OwnedCommentSearchPage
 
   "List users who have upvoted the article."
   upvotedUsers(
@@ -846,11 +867,25 @@ type RootMutationType {
   "Remove the specified article from a collection folder and return the collection result."
   removeFromCollect(article: ArticlePathInput!, folderId: ID!, commandId: ID!): ArticleCollectResult
 
-  "Mark the selected mentions or notifications in the viewer's mailbox as read."
-  markRead(ids: [ID], type: MailboxType = MENTION): Done
+  "Update the viewer’s in-app settings using the last observed generation."
+  updateDirectPreferences(enabled: Boolean!, generation: Int!, commandId: ID!): DirectPreferences
 
-  "Mark all messages of the selected type in the viewer's mailbox as read."
-  markReadAll(type: MailboxType = MENTION): Done
+  "Confirm only the display and reading boundary in the viewer’s signed reference."
+  markRead(reference: String!): MailboxReadResult
+
+  "Confirm one mailbox stream, resuming with the same operation until complete."
+  markReadAll(type: MailboxType!, operationRef: String!): MailboxReadResult
+
+  requestEmailVerification: EmailVerificationRequest
+
+  confirmEmailVerification(token: String!): EmailPreferences
+
+  updateEmailPreferences(enabled: Boolean!, revision: Int!): EmailPreferences
+
+  "社区所有者按当前边界建立私有社区、授予或撤销成员实例。"
+  updatePrivateMembership(
+    community: String!, commandId: ID!, action: PrivateMembershipAction!, userId: ID!, memberId: ID!, boundary: Int!
+  ): PrivateMembershipUpdate
 
   "Create an Application-scoped Community Logo upload intent"
   createCommunityApplicationLogoUploadIntent(input: ApplicationLogoUploadInput!): ApplicationLogoUploadIntent!
@@ -986,6 +1021,11 @@ type RootMutationType {
 
   "Leave the current user's Article co-author membership"
   leaveArticleCoAuthors(articleId: ID!, revision: Int!, commandId: ID!): ArticleCoAuthor!
+
+  "本人创建、暂停、恢复、取消单个话题条件，或单独开关邮件提醒。"
+  updatePostTopic(
+    community: String!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, conditionId: ID!, revision: Int!, field: PostTopicField, keyword: String
+  ): PostTopicUpdate
 
   "Create a stable Article and its default mutable WorkingCopy"
   createArticle(
@@ -1187,6 +1227,14 @@ type RootMutationType {
 
   "unset category to a community"
   unsetCategory(commandId: ID!, community: String!, categoryId: ID!): Community
+
+  updateTicketSubscription(
+    community: String!, innerId: Int!, scopeRef: ID!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!
+  ): CommunitySubscriptionUpdate
+
+  updatePostSubscription(
+    article: ArticlePathInput!, option: PostSubscriptionOption!, scopeRef: ID!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!
+  ): CommunitySubscriptionUpdate
 
   "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"
   updateCommunitySubscription(
@@ -9591,7 +9639,33 @@ type Dsb {
   enabledThirdPartyAnalytics: [DsbThirdPartyAnalytics]
 }
 
+enum PrivateMembershipAction {
+  PRIVATE
+  GRANT
+  REVOKE
+}
+
+type PrivateMembershipUpdate {
+  memberId: ID!
+  boundary: Int!
+  currentBoundary: Int!
+}
+
+enum PostSubscriptionOption {
+  POST_COMMENT
+  POST_SOLUTION
+  POST_REFERENCE
+  DOC_RELEASE
+}
+
+type PostSubscriptionChoice {
+  scopeRef: ID!
+  current: CommunitySubscription
+}
+
 enum CommunitySubscriptionAction {
+  ENABLE_EMAIL
+  DISABLE_EMAIL
   SELECT
   PAUSE
   RESUME
@@ -9599,12 +9673,14 @@ enum CommunitySubscriptionAction {
 }
 
 type CommunitySubscription {
+  emailEnabled: Boolean!
   subscriptionId: ID!
   revision: Int!
   paused: Boolean!
 }
 
 type CommunitySubscriptionChoice {
+  topicAvailable: Boolean!
   postAvailable: Boolean!
   current: CommunitySubscription
 }
@@ -10814,6 +10890,32 @@ enum DocsDiffBaseline {
   APPROVAL
 }
 
+enum PostTopicField {
+  TITLE
+  FULL_TEXT
+}
+
+type PostTopicReceipt {
+  subscriptionId: ID!
+  conditionId: ID!
+  revision: Int!
+}
+
+type PostTopic {
+  subscriptionId: ID!
+  conditionId: ID!
+  revision: Int!
+  paused: Boolean!
+  emailEnabled: Boolean!
+  keyword: String
+  field: PostTopicField
+}
+
+type PostTopicUpdate {
+  current: [PostTopic!]!
+  receipt: PostTopicReceipt!
+}
+
 "Fields shared by posts, blog articles, changelogs and Docs."
 interface Article {
   "Stable article ID, independent of its community route."
@@ -10982,6 +11084,63 @@ enum SearchArtimentType {
 enum SearchArtimentSort {
   "Rank matches by relevance to the search text."
   RELEVANCE
+}
+
+"当前公开绑定的文章详情定位。"
+type OwnedArticleSearchPath {
+  community: String!
+  thread: ArticleThread!
+  innerId: ID!
+}
+
+"一段纯文本及其匹配状态。"
+type OwnedArticleSearchSegment {
+  text: String!
+  matched: Boolean!
+}
+
+"当前公开选版中的纯文本高亮。"
+type OwnedArticleSearchHighlight {
+  field: SearchHighlightField!
+  segments: [OwnedArticleSearchSegment!]!
+}
+
+type OwnedArticleSearchHit {
+  id: ID!
+  path: OwnedArticleSearchPath!
+  title: String!
+  digest: String!
+  highlights: [OwnedArticleSearchHighlight!]!
+  upvotesCount: Int!
+  commentsCount: Int!
+}
+
+type OwnedArticleSearchPage {
+  entries: [OwnedArticleSearchHit!]!
+  startCursor: String
+  endCursor: String
+  hasPreviousPage: Boolean!
+  hasNextPage: Boolean!
+}
+
+"当前社区中的评论及文章定位。"
+type OwnedCommentSearchPath {
+  article: OwnedArticleSearchPath!
+  innerId: ID!
+}
+
+type OwnedCommentSearchHit {
+  id: ID!
+  authorId: ID!
+  path: OwnedCommentSearchPath!
+}
+
+type OwnedCommentSearchPage {
+  entries: [OwnedCommentSearchHit!]!
+  startCursor: String
+  endCursor: String
+  hasPreviousPage: Boolean!
+  hasNextPage: Boolean!
 }
 
 input SearchArtimentsScopeInput {
@@ -12078,6 +12237,16 @@ type WidgetInstallation {
   enabled: Boolean!
 }
 
+type EmailPreferences {
+  verified: Boolean!
+  enabled: Boolean!
+  revision: Int!
+}
+
+type EmailVerificationRequest {
+  requested: Boolean!
+}
+
 type SessionState {
   "Account authenticated for this request, if any."
   user: User
@@ -12212,6 +12381,13 @@ type User {
   updatedAt: DateTime
 }
 
+type DirectPreferences {
+  enabled: Boolean!
+
+  "Zero until the viewer first saves this setting."
+  generation: Int!
+}
+
 type MailboxStatus {
   "Whether the viewer has no unread mentions or notifications."
   isEmpty: Boolean
@@ -12226,71 +12402,73 @@ type MailboxStatus {
   unreadNotificationsCount: Int
 }
 
-type MailboxMention {
-  "Identifier of the mention in the mailbox."
-  id: ID
+type MailboxEntry {
+  "Identity of the visible display."
+  id: ID!
 
-  "Content thread associated with the mention."
-  thread: Thread
+  "Latest authorized activity time."
+  activityAt: DateTime!
 
-  "Identifier of the article associated with the mention."
-  articleId: ID
+  "Activity type for grouped entries."
+  activityType: String
 
-  "Title recorded with the mention."
-  title: String
+  "Distinct actors counted in the visible display."
+  actorCount: Int!
 
-  "Identifier of the comment, for mentions made in a comment."
-  commentId: ID
+  "Whether the visible display has been read."
+  read: Boolean!
 
-  "Whether the recipient has read the mention."
-  read: Boolean
-
-  "Identifiers of content blocks containing the mention."
-  blockLinker: [String]
-
-  "User who made the mention."
-  user: CommonUser
-
-  "Creation timestamp for this record."
-  insertedAt: DateTime
-
-  "Most recent update timestamp for this record."
-  updatedAt: DateTime
+  "Opaque confirmation reference when current eligibility covers this display."
+  readRef: String
 }
 
-type MailboxNotification {
-  "Identifier of the notification in the mailbox."
-  id: ID
+type MailboxDetail {
+  id: ID!
 
-  "Action that triggered the notification."
-  action: String
+  activityAt: DateTime!
 
-  "Content thread associated with the notification, if any."
-  thread: Thread
+  activityType: String
 
-  "Identifier of the related article, if any."
-  articleId: ID
+  actorCount: Int!
 
-  "Title recorded for the notification."
+  read: Boolean!
+
+  "Public profile of the latest authorized actor."
+  actor: MailboxActor
+
+  "Current status of a request visible to this viewer."
+  requestStatus: String
+
+  "Authorized publication title when available."
   title: String
 
-  "Identifier of the related comment, if any."
-  commentId: ID
+  "Canonical authorized destination when available."
+  url: String
+}
 
-  "Whether the recipient has read the notification."
-  read: Boolean
+type MailboxActor {
+  login: String!
+  nickname: String!
+  avatar: String
+}
 
-  "Users recorded as actors for this notification."
-  fromUsers: [CommonUser]
+type MailboxReadResult {
+  "Number of confirmed displays so far for this operation."
+  affectedCount: Int!
 
-  "Number of actors recorded for this notification."
-  fromUsersCount: Int
+  "The outcome of the original read operation."
+  state: MailboxReadState!
+}
 
-  "Creation timestamp for this record."
-  insertedAt: DateTime
+enum MailboxReadState {
+  "The same operation needs another bounded call."
+  PENDING
 
-  "Most recent update timestamp for this record."
-  updatedAt: DateTime
+  "Terminal partial result. Replaying this operation returns the same committed count."
+  PARTIAL
+
+  "The original operation finished."
+  COMPLETE
 }
 
 type SocialMap {
@@ -12557,20 +12735,15 @@ type UserPage {
   pageInfo: PageInfo!
 }
 
-type PagedMailboxMentions {
-  "Mentions matching the requested read state on this page."
-  entries: [MailboxMention]
+type MailboxPage {
+  "Authorized displays in descending activity order."
+  entries: [MailboxEntry!]!
 
-  "Pagination metadata for this result page."
-  pageInfo: PageInfo!
-}
+  "Whether work remains before the first page becomes available."
+  pending: Boolean!
 
-type PagedMailboxNotifications {
-  "Notifications matching the requested read state on this page."
-  entries: [MailboxNotification]
-
-  "Pagination metadata for this result page."
-  pageInfo: PageInfo!
+  "Opaque continuation for the scan or the next visible page."
+  continuation: String
 }
 
 enum MailboxType {
@@ -12579,16 +12752,6 @@ enum MailboxType {
 
   "Activity notifications addressed to the viewer."
   NOTIFICATION
-}
-
-input MailboxMentionsFilter {
-  "Selects read mentions when true and unread mentions when false."
-  read: Boolean = false
-}
-
-input MailboxNotificationsFilter {
-  "Selects read notifications when true and unread notifications when false."
-  read: Boolean = false
 }
 
 input UserListFilter {

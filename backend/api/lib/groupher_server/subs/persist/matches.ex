@@ -50,7 +50,8 @@ defmodule GroupherServer.Subs.Persist.Matches do
   def verify_delivery(%Match{} = match, fact, domain) do
     with {:ok, :verified} <- verify_origin(match, fact),
          {:ok, current} <- Subs.Query.current(match.community_ref, match.recipient_id) do
-      if current_domain?(fact, domain) and is_map(current) and
+      if Subs.Membership.verify(match, fact) == {:ok, :eligible} and
+           current_domain?(fact, domain) and is_map(current) and
            Map.take(match, @delivery_fields) == Map.take(current, @delivery_fields) and
            Repo.exists?(from(user in User, where: user.id == ^match.recipient_id)) do
         {:ok, :eligible}
@@ -87,12 +88,12 @@ defmodule GroupherServer.Subs.Persist.Matches do
     if current_domain?(fact, domain) do
       with {:ok, candidates} <- Subs.Query.post_candidates(fact, after_id, @page_size + 1),
            {page, remaining} = Enum.split(candidates, @page_size),
-           {:ok, count} <- claim_candidates(registry, fact, source_id, page) do
+           {:ok, matches} <- claim_candidates(registry, fact, source_id, page) do
         next = if remaining != [], do: List.last(page).condition_id
-        {:ok, %{count: count, next: next}}
+        {:ok, %{count: length(matches), next: next, matches: matches}}
       end
     else
-      {:ok, %{count: 0, next: nil}}
+      {:ok, %{count: 0, next: nil, matches: []}}
     end
   end
 
@@ -114,11 +115,11 @@ defmodule GroupherServer.Subs.Persist.Matches do
         post_enabled_from_boundary: fact.post_enabled_from_boundary
       })
 
-    Enum.reduce_while(candidates, {:ok, 0}, fn candidate, {:ok, count} ->
+    Enum.reduce_while(candidates, {:ok, []}, fn candidate, {:ok, matches} ->
       attrs = original |> Map.merge(candidate) |> Map.put(:match_ref, Ecto.UUID.generate())
 
       case insert(registry, attrs) do
-        {:ok, _} -> {:cont, {:ok, count + 1}}
+        {:ok, match} -> {:cont, {:ok, [match | matches]}}
         {:error, _} = error -> {:halt, error}
       end
     end)
@@ -177,8 +178,13 @@ defmodule GroupherServer.Subs.Persist.Matches do
            on_conflict: :nothing,
            returning: true
          ) do
-      {1, [record]} -> publish(registry, record)
-      {0, []} -> existing(attrs)
+      {1, [record]} ->
+        with {:ok, _} <- GroupherServer.Subs.EmailAuthorization.freeze(record) do
+          publish(registry, record)
+        end
+
+      {0, []} ->
+        existing(attrs)
     end
   end
 

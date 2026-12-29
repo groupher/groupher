@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
   """
 
   import Ecto.Query
-  alias GroupherServer.{CMS, EventHub, Repo}
+  alias GroupherServer.{CMS, EventHub, Repo, Subs}
   alias CMS.Articles.PostPublications
   alias CMS.Comments.NoticeFact
 
@@ -91,6 +91,14 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
            %{status: state} when state in [:public, :terminated, :unavailable] <-
              states[publication.occurrence_ref],
            {:ok, access} <- access(state, lifecycle, held) do
+        access =
+          if Subs.verify_membership(match, %{
+               community_id: scope.community_id,
+               private_boundary: source.payload["private_boundary"]
+             }) == {:ok, :eligible},
+             do: access,
+             else: :terminated
+
         proof = %{access: access, actor_id: event.payload.actor_id, match: match}
         {:cont, {:ok, Map.put(acc, match.match_ref, proof)}}
       else
@@ -109,6 +117,8 @@ defmodule GroupherServer.CMS.Comments.ResourceCommentProof do
       scope.article_id == data.article_ref and comment.thread == :post and
       match.scope_ref == scope.id and match.resource_scope_ref == scope.id and
       match.community_ref == scope.community_ref and match.target_ref == scope.article_id and
+      match.private_boundary == scan["private_boundary"] and
+      is_nil(publication.private_boundary) == is_nil(match.private_boundary) and
       match.selection_ref == publication.selection_ref and
       match.occurrence_ref == event.id and scan["origin_ref"] == event.id and
       match.resource_occurrence == Integer.to_string(comment.id) and

@@ -606,6 +606,65 @@ defmodule GroupherServer.EventHubProtectionTest do
     end)
   end
 
+  test "正式关注恢复入口只允许原代次和当前范围，重放只留一份凭据", context do
+    start_oban()
+    key = :event_hub_live_scopes
+    previous = Application.fetch_env!(:groupher_server, key)
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, key, previous)
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, key, [:follow])
+    registry = EventHub.install_registry!()
+    Application.put_env(:groupher_server, :event_hub_authority, Accounts.Fans.Recovery)
+
+    Application.put_env(:groupher_server, :event_hub_recovery_grants, %{
+      accounts_follow_retry: [context.actor.user_id]
+    })
+
+    {:ok, actor} = GroupherServer.Support.Factory.db_insert(:user)
+    {:ok, recipient} = GroupherServer.Support.Factory.db_insert(:user)
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+
+    source =
+      Repo.one!(
+        from(e in Model.Event,
+          where:
+            e.type == "user_followed" and
+              fragment("?->>'actor' = ?", e.payload, ^Integer.to_string(actor.id))
+        )
+      )
+
+    assert {:ok, _} = EventHub.handoff(registry, source.id, %{})
+    item = Repo.get_by!(Model.WorkItem, event_id: source.id)
+    assert {:ok, claim} = WorkItems.claim(item.id)
+    assert {:ok, failed} = WorkItems.fail(item.id, claim.claim_generation, :exhausted, :terminal)
+    body = request(failed, :work_item) |> Jason.encode!() |> Jason.decode!()
+    conn = %{browser(context.actor) | body_params: body}
+
+    assert %{status: 403} =
+             GroupherServerWeb.Controller.EventHubRecovery.retry(
+               %{conn | body_params: Map.put(body, "actor_ref", "user/1")},
+               %{}
+             )
+
+    assert %{status: 403} =
+             GroupherServerWeb.Controller.EventHubRecovery.retry(
+               %{conn | query_string: "user=1"},
+               %{}
+             )
+
+    assert %{status: 200} = GroupherServerWeb.Controller.EventHubRecovery.retry(conn, %{})
+    assert %{status: 200} = GroupherServerWeb.Controller.EventHubRecovery.retry(conn, %{})
+    assert Repo.aggregate(from(r in Model.Recovery, where: r.work_id == ^item.id), :count) == 1
+    assert Repo.get!(Model.WorkItem, item.id).status == :pending
+    Application.put_env(:groupher_server, key, [])
+    EventHub.install_registry!()
+    assert %{status: 403} = GroupherServerWeb.Controller.EventHubRecovery.retry(conn, %{})
+  end
+
   test "受控入口只接受近期浏览器身份和独立恢复授权", context do
     start_oban()
     actor = context.actor
@@ -735,7 +794,11 @@ defmodule GroupherServer.EventHubProtectionTest do
     assert Repo.aggregate(from(r in Model.Recovery, where: r.work_id == ^failed.id), :count) == 1
 
     assert Repo.aggregate(
-             from(j in Oban.Job, where: j.worker == "GroupherServer.Jobs.EventHubWake"),
+             from(j in Oban.Job,
+               where:
+                 j.worker == "GroupherServer.Jobs.EventHubWake" and
+                   j.args["operation_ref"] == ^req.operation_ref
+             ),
              :count
            ) == 1
 

@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Create do
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Communities.Admins.{Effects, Requests}
-  alias Requests.{Expiration, Locks, Rules}
+  alias Requests.{Expiration, InboxAccess, Locks, Rules}
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
 
   defmodule Confirmation do
@@ -107,7 +107,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Create do
       )
 
     prior_creator = if pending, do: [pending.created_by_id], else: []
-    ids = Enum.uniq([actor.id, subject_id | lord_ids] ++ prior_creator)
+    ids = [actor.id, subject_id | lord_ids] ++ prior_creator ++ InboxAccess.lock_ids(pending)
     request_ids = if pending, do: [pending.id], else: []
 
     with {:ok, locked} <- Locks.lock(community.id, ids, request_ids),
@@ -185,16 +185,17 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Create do
         {:error, :community_lord_unavailable}
 
       true ->
+        recipients = if type == :invite, do: [subject], else: lords
+
         attrs = %{
           community_id: locked.community.id,
           subject_user_id: subject,
           created_by_id: actor.id,
           type: type,
           proposed_permissions: proposal,
+          original_recipient_ids: recipients,
           expires_at: DateTime.add(DateTime.utc_now(:second), 604_800)
         }
-
-        recipients = if type == :invite, do: [subject], else: lords
 
         with {:ok, request} <-
                %CommunityAdminRequest{} |> CommunityAdminRequest.changeset(attrs) |> Repo.insert(),

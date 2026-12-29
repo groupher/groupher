@@ -21,6 +21,7 @@ defmodule GroupherServer.Jobs.Workflow do
   import Ecto.Query, only: [from: 2, lock: 2]
 
   alias GroupherServer.{Jobs, Repo}
+  alias Helper.ORM.AdvisoryLock
   alias Jobs.Config
 
   @pending_search_states [:scheduled, :available]
@@ -36,8 +37,19 @@ defmodule GroupherServer.Jobs.Workflow do
   """
   def event_hub_wake(operation_ref) do
     case Oban.whereis(Oban) do
-      nil -> {:error, :wakeup_unavailable}
-      _ -> Oban.insert(Jobs.EventHubWake.new(%{operation_ref: operation_ref}))
+      nil ->
+        {:error, :wakeup_unavailable}
+
+      _ ->
+        Repo.transact_result(fn ->
+          # Basic 的 try-lock 冲突可能没有持久任务。串行登记后仍须校验真实 ID。
+          with {:ok, :acquired} <- AdvisoryLock.acquire!("event-hub:wake") do
+            case Oban.insert(Jobs.EventHubWake.new(%{operation_ref: operation_ref})) do
+              {:ok, %Oban.Job{id: nil}} -> {:error, :wakeup_in_progress}
+              result -> result
+            end
+          end
+        end)
     end
   end
 

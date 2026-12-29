@@ -11,7 +11,7 @@ defmodule GroupherServer.Search do
     Execution,
     IndexOwnership,
     Match,
-    OwnedArticles,
+    OwnedArtiments,
     Pagination,
     Query,
     Registry
@@ -37,6 +37,9 @@ defmodule GroupherServer.Search do
 
   @doc "按资源和持久化字段名核对直接匹配资格，只有显式永久下线可终止旧条件。"
   defdelegate match_field_status(resource, field), to: Match, as: :field_status
+
+  @doc "在旧代查询前后核对写权。"
+  defdelegate legacy_read(read), to: IndexOwnership
 
   @doc "持有索引写权共享锁时登记旧工作，冻结期跳过登记。"
   defdelegate legacy_intent(register), to: IndexOwnership
@@ -72,10 +75,13 @@ defmodule GroupherServer.Search do
   defdelegate capabilities(ctx), to: Execution
 
   @doc "以服务端授权上下文查询已接管文章索引。"
-  defdelegate run_owned_articles(input, ctx, pagi), to: OwnedArticles, as: :run
+  defdelegate run_owned_articles(input, ctx, pagi), to: OwnedArtiments, as: :run
+
+  @doc "以服务端授权上下文查询已接管索引中的单类全文结果。"
+  defdelegate run_owned_artiments(input, ctx, pagi), to: OwnedArtiments, as: :run
 
   @doc "以服务端授权上下文查询已接管文章索引的建议。"
-  defdelegate suggest_owned_articles(input, ctx), to: OwnedArticles, as: :suggest_public
+  defdelegate suggest_owned_articles(input, ctx), to: OwnedArtiments, as: :suggest_public
 
   @doc "执行单来源检索。"
   defdelegate run(query, ctx, pagi), to: Execution

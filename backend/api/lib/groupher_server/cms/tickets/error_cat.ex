@@ -10,6 +10,7 @@ defmodule GroupherServer.CMS.Tickets.ErrorCat do
   use GroupherServer.ErrorCat, namespace: {:cms, :ticket}
 
   error(:dependency_cycle, code: 6314)
+  error(:ticket_notice_original_audience_missing, code: 6315, retryable: false)
   error(:not_found, code: 6301)
   error(:version_conflict, code: 6302)
   error(:invalid_transition, code: 6303)

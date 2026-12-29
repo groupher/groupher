@@ -10,6 +10,8 @@ defmodule GroupherServer.Test.Messaging.NotificationRaceTest do
 
   @prefix "messaging"
 
+  defp article_uuid(index), do: Ecto.UUID.load!(<<index::128>>)
+
   setup do
     ids =
       Sandbox.unboxed_run(Repo, fn ->
@@ -298,7 +300,11 @@ defmodule GroupherServer.Test.Messaging.NotificationRaceTest do
       for batch <- Enum.chunk_every(1..501, 100) do
         facts =
           for id <- batch do
-            %{event | scope: {:binding, 101}, source: {:upvote, to_string(id), :article, id}}
+            %{
+              event
+              | scope: {:binding, 101},
+                source: {:upvote, to_string(id), :article, article_uuid(id)}
+            }
           end
 
         assert {:ok, _} = NotificationStore.create_batch(facts)

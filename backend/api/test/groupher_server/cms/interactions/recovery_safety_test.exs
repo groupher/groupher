@@ -5,7 +5,15 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
   alias GroupherServer.{Accounts, Analysis, CMS, Messaging, Passport, Repo}
   alias Accounts.Model.Achievement
   alias CMS.Interactions.{Consumers.Effects, MemberPreviews}
-  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerRetry, ConsumerTodo, InteractionEvent}
+
+  alias CMS.Interactions.Model.{
+    ConsumerProgress,
+    ConsumerRetry,
+    ConsumerTodo,
+    InteractionEvent,
+    NoticeOrigin
+  }
+
   alias CMS.Outbox.{InteractionDispatcher, InteractionProgress, InteractionQueue}
   alias Passport.Model.GlobalPassport
   alias Messaging.Model.Notice
@@ -69,14 +77,22 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
                  :count
                )
 
-      type = if @operation == :collect, do: :collect, else: :upvote
+      assert %{type: @operation, actor_id: actor_id, recipient_id: recipient_id} =
+               Repo.get!(NoticeOrigin, event.fact_ref)
 
-      assert %{from_users_count: 1} =
-               Repo.get_by!(Notice,
-                 article_id: ctx.article.id,
-                 user_id: ctx.author.id,
-                 type: type
-               )
+      assert actor_id == ctx.actor.id and recipient_id == ctx.author.id
+      assert [%{withdrawn_at: nil}] = notice_facts(ctx.author.id, [event.fact_ref])
+
+      assert {:ok, %{entries: [%{actor_count: 1}]}} =
+               Messaging.inbox_page(ctx.author.id, :notification, 10, nil)
+
+      assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.author.id)
+
+      refute Repo.get_by(Notice,
+               article_id: ctx.article.id,
+               user_id: ctx.author.id,
+               type: @operation
+             )
     end
   end
 
@@ -150,6 +166,8 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
 
     assert {:ok, _} = Effects.run(:notification)
     assert %{status: :terminated} = Repo.get!(ConsumerTodo, todo.id)
+    assert [] = notice_facts(ctx.author.id, [event.fact_ref])
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.author.id, :notification, 10, nil)
     refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
   end
 
@@ -174,7 +192,11 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     assert {:ok, _} = Effects.run(:notification)
     assert {:ok, _} = Effects.run(:achievement)
     assert %{articles_collects_count: 1} = Repo.get_by!(Achievement, user_id: ctx.author.id)
-    assert Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
+    origins = Repo.all(from(o in NoticeOrigin, where: o.article_ref == ^ctx.article.id))
+    assert Enum.sort(Enum.map(origins, & &1.type)) == [:collect, :upvote]
+    refs = Enum.map(origins, & &1.fact_ref)
+    assert [%{withdrawn_at: nil}, %{withdrawn_at: nil}] = notice_facts(ctx.author.id, refs)
+    assert {:ok, %{unread_total_count: 2}} = Messaging.inbox_summary(ctx.author.id)
 
     assert %{latest_users: [%{user_id: actor_id}]} =
              CMS.Interactions.Projection.AsyncRead.member_preview(
@@ -194,10 +216,22 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
 
     assert is_nil(Repo.get!(Accounts.Model.User, actor.id).interaction_detached_at)
     assert Repo.get(Accounts.Model.CollectFolder, folder.id)
+    assert [%{withdrawn_at: nil}, %{withdrawn_at: nil}] = notice_facts(ctx.author.id, refs)
 
     assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
     assert {:ok, :pass} = Accounts.retire_interaction_identity(actor.id)
     assert Repo.get!(Accounts.Model.User, actor.id).interaction_detached_at
+
+    for ref <- refs do
+      assert %{actor_id: nil, recipient_id: nil, erased_at: erased} = Repo.get!(NoticeOrigin, ref)
+      assert erased
+    end
+
+    assert [%{withdrawn_at: first}, %{withdrawn_at: second}] = notice_facts(ctx.author.id, refs)
+    assert first
+    assert second
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.author.id, :notification, 10, nil)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.author.id)
     refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
     assert %{articles_collects_count: 0} = Repo.get_by!(Achievement, user_id: ctx.author.id)
     refute Repo.get(Accounts.Model.CollectFolder, folder.id)
@@ -243,18 +277,29 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     {:ok, other} = db_insert(:user)
     assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.upvote(ctx.article, other, Ecto.UUID.generate())
+
+    detached =
+      Repo.get_by!(InteractionEvent, article_ref: ctx.article.id, identity_ref: ctx.actor.id)
+
+    remaining =
+      Repo.get_by!(InteractionEvent, article_ref: ctx.article.id, identity_ref: other.id)
+
     assert {:ok, _} = InteractionDispatcher.dispatch()
     assert {:ok, :pass} = Accounts.retire_interaction_identity(ctx.actor.id)
     assert {:ok, _} = Effects.run(:notification)
 
-    assert %{from_users_count: 1, from_users: [%{user_id: id}]} =
-             Repo.get_by!(Notice,
-               article_id: ctx.article.id,
-               user_id: ctx.author.id,
-               type: :upvote
-             )
+    assert [%{occurrence_ref: ref, withdrawn_at: nil}] =
+             notice_facts(ctx.author.id, [detached.fact_ref, remaining.fact_ref])
 
-    assert id == other.id
+    assert ref == remaining.fact_ref
+    assert %{actor_id: actor_id, recipient_id: recipient_id} = Repo.get!(NoticeOrigin, ref)
+    assert actor_id == other.id and recipient_id == ctx.author.id
+
+    assert {:ok, %{entries: [%{actor_count: 1}]}} =
+             Messaging.inbox_page(ctx.author.id, :notification, 10, nil)
+
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.author.id)
+    refute Repo.get_by(Notice, article_id: ctx.article.id, user_id: ctx.author.id, type: :upvote)
   end
 
   test "脱离的作者不会经后来互动重新登记通知和成就身份", ctx do
@@ -321,13 +366,17 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
 
   test "保留期清理仅释放已完成来源，失败重投与关联数据保持完整", ctx do
     assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert count >= 1
+
+    add = Repo.get_by!(InteractionEvent, article_ref: ctx.article.id, action: :add)
+    failed = fail_todo("notification", add.id)
+
     assert {:ok, _} = CMS.Interactions.undo_upvote(ctx.article, ctx.actor, Ecto.UUID.generate())
     assert {:ok, count} = InteractionDispatcher.dispatch()
-    assert count >= 2
-    events = Repo.all(from(e in InteractionEvent, where: e.article_ref == ^ctx.article.id))
-    add = Enum.find(events, &(&1.action == :add))
-    remove = Enum.find(events, &(&1.action == :remove))
-    failed = fail_todo("notification", add.id)
+    assert count >= 1
+
+    remove = Repo.get_by!(InteractionEvent, fact_ref: add.fact_ref, action: :remove)
     assert :ok = GroupherServer.Test.InteractionCacheFixture.configure!()
     assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.publish([ctx.article.id])
 
@@ -336,7 +385,15 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
     for _ <- 1..4 do
       assert {:ok, _} = MemberPreviews.run()
 
-      for role <- [:analysis, :ticket_repair, :ticket, :achievement, :search, :cache],
+      for role <- [
+            :analysis,
+            :ticket_repair,
+            :ticket,
+            :achievement,
+            :search,
+            :cache,
+            :notification
+          ],
           do: assert({:ok, _} = CMS.Interactions.Consumers.run(role))
     end
 
@@ -353,6 +410,10 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
                where: t.event_id == ^remove.id and t.status not in [:done, :terminated]
              )
            )
+
+    assert %{status: :failed} = Repo.get!(ConsumerTodo, failed.id)
+    assert [%{withdrawn_at: withdrawn} = tombstone] = notice_facts(ctx.author.id, [add.fact_ref])
+    assert withdrawn
 
     old = ~U[1970-01-01 00:00:01Z]
     now = ~U[1970-01-01 00:03:00Z]
@@ -396,8 +457,23 @@ defmodule GroupherServer.Test.CMS.Interactions.RecoverySafetyTest do
              )
 
     assert {:ok, %{events: 0}} = CMS.prune_interaction_sources(now, 100)
-    assert Repo.get!(ConsumerTodo, failed.id)
+    assert %{status: :pending} = Repo.get!(ConsumerTodo, failed.id)
     assert Repo.get!(InteractionEvent, add.id)
+    assert [^tombstone] = notice_facts(ctx.author.id, [add.fact_ref])
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.author.id, :notification, 10, nil)
+  end
+
+  defp notice_facts(recipient, refs) do
+    Repo.all(
+      from(n in "notice_facts",
+        where:
+          n.recipient_id == ^recipient and n.occurrence_type == "interaction" and
+            n.occurrence_ref in ^refs,
+        order_by: n.id,
+        select: map(n, [:id, :occurrence_ref, :withdrawn_at])
+      ),
+      prefix: "messaging"
+    )
   end
 
   defp fail_todo(role, event_id) do

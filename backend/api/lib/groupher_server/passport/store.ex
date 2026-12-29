@@ -7,7 +7,7 @@ defmodule GroupherServer.Passport.Store do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, Passport, Repo}
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
   alias Accounts.Model.User
   alias Passport.Catalog
   alias Passport.Model.GlobalPassport
@@ -69,7 +69,9 @@ defmodule GroupherServer.Passport.Store do
              if value == false, do: old, else: value
            end),
          {:ok, normalized} <- Catalog.validate_permissions(:global, combined) do
-      persist_global(user_id, current, normalized)
+      CMS.change_co_author_review_permission(user_id, :global, existing, normalized, fn ->
+        persist_global(user_id, current, normalized)
+      end)
     end
   end
 
@@ -82,7 +84,9 @@ defmodule GroupherServer.Passport.Store do
          {:ok, :pass} <- validate_removals(removals, :global),
          remaining <- cascade_removals(existing, removals),
          {:ok, normalized} <- Catalog.validate_permissions(:global, remaining) do
-      persist_global(user_id, current, normalized)
+      CMS.change_co_author_review_permission(user_id, :global, existing, normalized, fn ->
+        persist_global(user_id, current, normalized)
+      end)
     end
   end
 

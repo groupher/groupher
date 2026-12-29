@@ -18,6 +18,7 @@ export const Route = createFileRoute('/$community/post/_layout')({
       'posts',
       location.searchStr,
       context.requestContext.mobilePagination,
+      context.requestContext.hasSession === false,
     )
     if (result.resetPage && new URLSearchParams(location.searchStr).has(URL_PARAM.PAGE)) {
       const search = new URLSearchParams(location.searchStr)

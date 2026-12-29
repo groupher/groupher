@@ -4,14 +4,15 @@ defmodule GroupherServer.Accounts.Fans.Effects do
 
       committed follow relationship
           -> achievement update
-          -> account event delivery
+          -> durable follow event
+          -> commit -> best-effort EventHub wake
           -> user cache revalidation
   """
 
-  alias GroupherServer.{Accounts, FrontDesk, Jobs}
-  alias Accounts.{Events, Model}
+  alias GroupherServer.{Accounts, EventHub, FrontDesk, Jobs, Messaging, Repo}
+  alias Accounts.Model
   alias Accounts.Achievements.Commands.Achieve
-  alias Accounts.Fans.Fact
+  alias Accounts.Fans.{Delivery, Fact}
   alias Helper.ORM.AdvisoryLock
   alias Model.User
 
@@ -37,37 +38,73 @@ defmodule GroupherServer.Accounts.Fans.Effects do
       Accounts.Fans.Effects.enqueue_event(fact)
   """
   @spec enqueue_event(Fact.t()) :: {:ok, term()} | {:error, term()}
-  def enqueue_event(%Fact{type: :user_followed, payload: payload}) do
-    Jobs.account_event(:follow, payload.recipient, payload.actor)
+  def enqueue_event(%Fact{} = fact) do
+    case EventHub.live_registry(:follow) do
+      {:ok, registry} ->
+        with {:ok, :verified} <- Fact.verify_origin(fact),
+             {:ok, _} <- Messaging.follow_access_changed_in_transaction(fact.type, fact.payload) do
+          EventHub.persist(registry, fact.type, 1, fact.payload, fact.meta)
+        end
+
+      {:error, :event_hub_disabled} ->
+        deliver_local(fact)
+
+      {:error, _} = error ->
+        error
+    end
   end
 
-  def enqueue_event(%Fact{type: :user_unfollowed, payload: payload}) do
-    Jobs.account_event(:undo_follow, payload.recipient, payload.actor)
+  defp deliver_local(%Fact{type: :user_unfollowed, payload: data} = fact) do
+    case Fact.source("user_followed", Jason.encode!([data.relation_ref])) do
+      nil -> {:ok, :no_original_notice}
+      _ -> persist_local(fact)
+    end
   end
 
-  @doc """
-  Reloads both Users and delivers one typed account event.
+  defp deliver_local(fact), do: persist_local(fact)
 
-  ## Examples
+  defp persist_local(fact) do
+    {registry, _} = EventHub.follow_basis!()
 
-      Effects.deliver_event(:follow, user_id, follower_id)
-  """
-  def deliver_event(type, user_id, from_user_id) when type in [:follow, :undo_follow] do
-    with {:ok, user} <- FrontDesk.fresh_user(user_id),
-         {:ok, from_user} <- FrontDesk.fresh_user(from_user_id) do
-      Events.emit(type, %{user: user, from_user: from_user})
+    with {:ok, :verified} <- Fact.verify_origin(fact),
+         {:ok, _} <- Messaging.follow_access_changed_in_transaction(fact.type, fact.payload),
+         {:ok, event} <- EventHub.persist(registry, fact.type, 1, fact.payload, fact.meta),
+         {:ok, _} <-
+           Delivery.handle(event, %{item_key: Delivery.target_key(fact.payload.recipient)}),
+         {:ok, _} <- EventHub.handoff(registry, event.id, %{}) do
+      {:ok, event}
     end
   end
 
   @doc """
-  Revalidates both users after a follow transaction commits.
+  旧任务只带双方身份，保留明确失败供核对原关系。
 
   ## Examples
 
-      Accounts.Fans.Effects.revalidate_users([follower, target_user])
+      Effects.deliver_event(:follow, recipient_id, actor_id)
   """
-  @spec revalidate_users([User.t()]) :: {:ok, :pass}
-  def revalidate_users(users) when is_list(users) do
+  def deliver_event(type, _recipient, _actor) when type in [:follow, :undo_follow] do
+    case EventHub.live_registry(:follow) do
+      {:ok, _} -> {:error, :follow_legacy_disabled}
+      {:error, :event_hub_disabled} -> {:error, :follow_origin_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc """
+  提交后提示公共补扫并刷新双方资料。外层事务仍未提交时只由定时补扫发现事实。
+
+  ## Examples
+
+      Accounts.Fans.Effects.after_commit([follower, target_user], operation_ref)
+  """
+  @spec after_commit([User.t()], Ecto.UUID.t()) :: {:ok, :pass}
+  def after_commit(users, operation_ref) when is_list(users) do
+    if match?({:ok, _}, EventHub.live_registry(:follow)) and
+         not Jobs.config_skip_enqueue?() and not Repo.in_transaction?() do
+      Jobs.enqueue_best_effort(:event_hub_wake, nil, fn -> Jobs.event_hub_wake(operation_ref) end)
+    end
+
     users
     |> Enum.map(& &1.login)
     |> Enum.reject(&is_nil/1)

@@ -50,7 +50,8 @@ defmodule GroupherServer.Subs.Commands.UpdateTopic do
              is_integer(id) and id >= 0 and is_integer(rev) and rev >= 0 and
              is_integer(condition) and condition >= 0 and
              ((action == :select and condition == 0 and is_map(query)) or
-                (action in [:pause, :resume, :cancel] and condition > 0 and is_nil(query))) do
+                (action in [:pause, :resume, :cancel, :enable_email, :disable_email] and
+                   condition > 0 and is_nil(query))) do
     if Subs.Config.topics_enabled?() do
       update(site, params, actor, command_id)
     else

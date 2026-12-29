@@ -83,8 +83,8 @@ export const ticketQueryKeys = {
     pagi: TPagiGraphQLInput,
     accountScope: string | null,
   ) => [...ticketQueryKeys.all, 'internal-page', community, filter, pagi, accountScope] as const,
-  detail: (community: string, innerId: string | number) =>
-    [...ticketQueryKeys.all, 'detail', community, String(innerId)] as const,
+  detail: (community: string, innerId: string | number, accountScope = 'anonymous') =>
+    [...ticketQueryKeys.all, 'detail', community, String(innerId), accountScope] as const,
   internalDetail: (community: string, id: string, accountScope: string | null) =>
     [...ticketQueryKeys.all, 'internal-detail', community, id, accountScope] as const,
   postLinksInternal: (community: string, postId: string, accountScope: string | null) =>
@@ -200,9 +200,21 @@ const page = (
     ...(internal ? {} : { meta: { hydration: 'public' as const } }),
   })
 
-const detail = (community: string, innerId: string | number) =>
+/** 读者详情只保留公开进展，内部活动不进入缓存。 */
+export const projectTicket = (
+  ticket: import('~/graphql/generated/graphql').TicketQuery['ticket'],
+) =>
+  ticket
+    ? {
+        ...ticket,
+        activity: null,
+        updates: ticket.updates.filter((update) => update.visibility === 'PUBLIC'),
+      }
+    : null
+
+const detail = (community: string, innerId: string | number, accountScope?: string) =>
   queryOptions({
-    queryKey: ticketQueryKeys.detail(community, innerId),
+    queryKey: ticketQueryKeys.detail(community, innerId, accountScope),
     queryFn: async ({ signal }) => {
       const data = await browserGraphQLRequest(
         ticketDocument,
@@ -210,9 +222,9 @@ const detail = (community: string, innerId: string | number) =>
           community,
           innerId: Number(innerId),
         },
-        { signal },
+        { signal, accountScope },
       )
-      return data.ticket
+      return projectTicket(data.ticket)
     },
     staleTime: 0,
     refetchInterval: ({ state }) =>
@@ -221,7 +233,7 @@ const detail = (community: string, innerId: string | number) =>
         state.dataUpdateCount,
       ),
     enabled: !!community && Number.isInteger(Number(innerId)) && Number(innerId) > 0,
-    meta: { hydration: 'public' as const },
+    meta: { hydration: 'private' as const },
   })
 
 const internalDetail = (community: string, id: string, accountScope: string | null) =>

@@ -6,19 +6,25 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, CMS, Repo, Search}
+  alias GroupherServer.{Accounts, CMS, EventHub, Repo, Search}
   alias Accounts.Model.User
+  alias EventHub.Model.Event
   alias CMS.Articles.Pagination
   alias CMS.Communities.Enable
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
   alias CMS.Interactions.Model.{ReactionStats, StatsPublicationFence}
+  alias CMS.SearchArtiments.Excerpts
 
   alias CMS.Model.{
     Article,
     ArticleBinding,
+    ArticleBody,
     ArticleEvent,
+    ArticleSnapshot,
+    SearchRevisionStep,
     ArticleLifecycle,
     ArticlePublic,
+    ArticlePublicBody,
     ArticleStats,
     ArticleBindingTag,
     BindingInstance,
@@ -124,7 +130,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
     |> Enum.filter(&(&1.selectors.type == :article and &1.community in ctx.communities))
     |> Enum.group_by(& &1.selectors.thread, & &1.community)
     |> Enum.reduce_while({:ok, []}, fn {thread, refs}, {:ok, acc} ->
-      case confirm_articles(thread, refs, query.filter, ctx, candidates) do
+      case confirm_articles(thread, refs, query, ctx, candidates) do
         {:ok, hits} -> {:cont, {:ok, hits ++ acc}}
         error -> {:halt, error}
       end
@@ -137,7 +143,8 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
 
   @doc "在一个 SQL 快照内确认 Post 的原绑定、权限和实际匹配输入。"
   def match_post_conditions(
-        %{article_id: id, scope_ref: scope, community_ref: community, snapshot_id: wanted},
+        %{article_id: id, scope_ref: scope, community_ref: community, snapshot_id: wanted} =
+          resource,
         conditions,
         %Search.Ctx{
           entry: :match,
@@ -155,8 +162,6 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
         select: fragment("jsonb_agg(jsonb_build_array(?, ?))", tag.id, tag.slug)
       )
 
-    public = Pagination.public_binding_ids(:post, nil)
-
     previous =
       from(e in ArticleEvent,
         where: e.article_id == ^id and e.after_snapshot_id == ^wanted and e.type == :publish,
@@ -169,7 +174,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
              [article: a, article_binding: b, instance: i, lifecycle: l, dashboard: d] in instance_source(
                base
              ),
-             where: a.id == ^id and i.id == ^scope and b.id in subquery(public),
+             where: a.id == ^id and i.id == ^scope,
              select_merge: %{
                enable: d.enable,
                state: l.state,
@@ -178,17 +183,21 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
                previously_public: exists(subquery(previous))
              }
            ),
+         {:ok, {query, fields}} <- topic_source(query, spec.fields, resource, actor),
          {:ok, query} <-
            Search.project_conditions(
              query,
              conditions,
-             Map.take(spec.fields, Map.keys(direct_match_fields())),
+             Map.take(fields, Map.keys(direct_match_fields())),
              ctx
            ) do
       case Repo.one(query) do
         nil -> {:ok, :inaccessible}
         row -> match_visible_post(row, conditions)
       end
+    else
+      {:error, :private_membership_unverified} -> {:ok, :inaccessible}
+      error -> error
     end
   rescue
     _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :source_unavailable}
@@ -196,16 +205,97 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
 
   def match_post_conditions(_, _, _), do: {:error, :capability_unavailable}
 
+  defp topic_source(
+         query,
+         fields,
+         %{
+           private_boundary: boundary,
+           community_id: site,
+           member_id: member,
+           article_revision: revision,
+           binding_revision: binding,
+           resource_revision: revision
+         } = resource,
+         actor
+       )
+       when is_integer(boundary) and boundary > 0 and is_integer(site) and site > 0 and
+              is_integer(member) and member > 0 and is_integer(revision) and revision > 0 and
+              is_integer(binding) and binding > 0 do
+    with {:ok, :eligible} <- CMS.Communities.PrivateMembers.verify(site, actor, boundary, member) do
+      selection_proof = %{
+        "target_ref" => resource.article_id,
+        "selection_ref" => resource.snapshot_id,
+        "scope_ref" => resource.scope_ref,
+        "community_ref" => resource.community_ref,
+        "private_boundary" => boundary,
+        "article_revision" => revision,
+        "binding_revision" => binding,
+        "resource_revision" => revision
+      }
+
+      query =
+        from([article: a, instance: i, community: c] in query,
+          join: step in SearchRevisionStep,
+          on:
+            step.target_type == :article and step.target_ref == ^resource.article_id and
+              step.article_id == a.id and step.thread == :post and step.state == :live and
+              step.revision == ^revision and step.snapshot_id == ^resource.snapshot_id,
+          join: selection in ArticleEvent,
+          on:
+            selection.article_id == a.id and selection.operation_ref == step.operation_ref and
+              selection.type == :publish and selection.after_snapshot_id == step.snapshot_id,
+          join: event in Event,
+          on:
+            event.type == "subs_post_topic_selection" and event.payload_version == 1 and
+              event.operation_ref == selection.operation_ref and
+              event.suboperation_ref == ^Integer.to_string(resource.scope_ref) and
+              fragment("? @> ?", event.payload, type(^selection_proof, :map)),
+          join: bound in SearchRevisionStep,
+          on:
+            bound.target_type == :binding and bound.scope_ref == i.id and bound.article_id == a.id and
+              bound.thread == :post and bound.state == :live and bound.revision == ^binding,
+          join: snapshot in ArticleSnapshot,
+          as: :topic_snapshot,
+          on: snapshot.article_id == a.id and snapshot.id == step.snapshot_id,
+          join: body in ArticleBody,
+          on: body.article_id == a.id and body.id == snapshot.body_id,
+          where: c.id == ^site,
+          select_merge: %{private_snapshot: %{title: snapshot.title, body: body.plain_text}}
+        )
+
+      fields = Map.put(fields, :title, source_field(:title, {:field, :topic_snapshot, :title}))
+      {:ok, {query, fields}}
+    end
+  end
+
+  defp topic_source(query, fields, resource, _actor) do
+    if is_nil(Map.get(resource, :private_boundary)) and is_nil(Map.get(resource, :member_id)) do
+      public = Pagination.public_binding_ids(:post, nil)
+      {:ok, {where(query, [article_binding: b], b.id in subquery(public)), fields}}
+    else
+      {:error, :private_membership_unverified}
+    end
+  end
+
   defp match_visible_post(row, conditions) do
     if match?({:ok, _}, Enable.thread?(%{dashboard: %{enable: row.enable}}, :post)) do
-      facts = Map.take(row, [:snapshot_id, :state, :lifecycle_version, :tags, :previously_public])
+      facts =
+        Map.take(row, [
+          :snapshot_id,
+          :state,
+          :lifecycle_version,
+          :tags,
+          :previously_public,
+          :private_snapshot
+        ])
+
       {:ok, {facts, Map.take(row, Enum.map(conditions, &elem(&1, 0)))}}
     else
       {:ok, :inaccessible}
     end
   end
 
-  defp confirm_articles(thread, refs, filter, ctx, candidates) do
+  defp confirm_articles(thread, refs, %{filter: filter, text: text}, ctx, candidates) do
     revisions =
       for %{key: {:article, ^thread, id, scope}, revision: snapshot} <- candidates,
           into: %{},
@@ -226,22 +316,40 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
            {:ok, query} <- Search.filter_authorized(query, filter, spec.fields, ctx) do
         rows =
           Repo.all(
-            from([instance: i, dashboard: d] in query,
-              select_merge: %{scope_ref: i.id, enable: d.enable}
+            from([article: a, head: p, instance: i, dashboard: d, community: c] in query,
+              left_join: body in ArticlePublicBody,
+              on: body.article_id == a.id and body.snapshot_id == p.snapshot_id,
+              select_merge: %{
+                scope_ref: i.id,
+                enable: d.enable,
+                community_slug: c.slug,
+                current_text: fragment("left(?, ?)", body.plain_text, ^Excerpts.source_size())
+              }
             )
           )
 
         hits =
           for row <- rows,
               match?({:ok, _}, Enable.thread?(%{dashboard: %{enable: row.enable}}, thread)) do
+            path = %{community: row.community_slug, thread: thread, inner_id: row.inner_id}
+
             row
-            |> Map.delete(:enable)
+            |> Map.drop([:enable, :community_slug])
+            |> Map.put(:path, path)
             |> Map.put(:key, {:article, thread, row.id, row.scope_ref})
           end
 
-        if Enum.any?(hits, &is_nil(&1.upvotes_count)) do
+        if Enum.any?(hits, &(is_nil(&1.upvotes_count) or is_nil(&1.current_text))) do
           {:error, :source_unavailable}
         else
+          pattern = Excerpts.pattern(text)
+
+          hits =
+            Enum.map(hits, fn hit ->
+              {current_text, hit} = Map.pop(hit, :current_text)
+              Map.merge(hit, Excerpts.build(pattern, hit.title, current_text))
+            end)
+
           {:ok, hits}
         end
       end
@@ -351,9 +459,10 @@ defmodule GroupherServer.CMS.SearchArtiments.Structured do
   defp type_match(type, :eq, value), do: {:ok, dynamic(^(type == value))}
   defp type_match(type, :in, values), do: {:ok, dynamic(^(type in values))}
 
-  defp state_match(lifecycle, :eq, state), do: state_match(lifecycle, :in, [state])
+  @doc "按共享检索状态标签比较，不将跨资源标签转成存储枚举。"
+  def state_match(lifecycle, :eq, state), do: state_match(lifecycle, :in, [state])
 
-  defp state_match(lifecycle, :in, states) do
+  def state_match(lifecycle, :in, states) do
     labels = Enum.map(states, &Atom.to_string/1)
     {:ok, dynamic([{^lifecycle, row}], type(row.state, :string) in ^labels)}
   end

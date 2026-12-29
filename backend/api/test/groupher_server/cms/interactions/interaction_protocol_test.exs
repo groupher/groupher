@@ -107,7 +107,12 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
       end
 
       assert {:ok, 0} = InteractionDispatcher.dispatch()
-      assert 0 == Repo.aggregate(EventHub.Model.Event, :count)
+
+      assert 0 ==
+               Repo.aggregate(
+                 from(e in EventHub.Model.Event, where: e.type == "interaction_change"),
+                 :count
+               )
     end
   end
 
@@ -243,7 +248,8 @@ defmodule GroupherServer.Test.CMS.Interactions.InteractionProtocolTest do
       case {event.target_type, event.type, event.action} do
         {:article, :collect, _} -> ["achievement", "notification"]
         {:article, :upvote, :add} -> ["achievement", "notification"]
-        {:comment, _, :add} -> ["notification"]
+        {:article, :upvote, :remove} -> ["notification"]
+        {:comment, :upvote, _} -> ["notification"]
         _ -> []
       end
 

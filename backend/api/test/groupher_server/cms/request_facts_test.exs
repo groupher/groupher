@@ -2,12 +2,13 @@ defmodule GroupherServer.Test.CMS.RequestFactsTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
 
-  alias GroupherServer.{CMS, EventHub, Performance, Repo}
+  alias GroupherServer.{CMS, EventHub, Messaging, Performance, Repo}
   alias CMS.Articles.CoAuthors.Commands.{CancelRequest, CreateRequest, DecideRequest}
   alias CMS.Communities.Admins.Requests.Commands, as: Admin
   alias CMS.Model.{Article, CommunityAdmin}
   alias CMS.RequestFacts
-  alias EventHub.Model.Event
+  alias EventHub.{Runner, WorkItems}
+  alias EventHub.Model.{Event, WorkItem}
   alias Performance.SqlCapture
 
   @moduletag skip: System.get_env("TEST_REF_ISOLATED") != "1"
@@ -32,6 +33,127 @@ defmodule GroupherServer.Test.CMS.RequestFactsTest do
     article = Repo.get!(Article, public.id) |> Repo.preload(:author)
     {:ok, subject} = db_insert(:user)
     %{article: article, owner: owner, subject: subject}
+  end
+
+  test "真实邀请交接、原名单、原时间及标读后终止", ctx do
+    {:ok, request} =
+      CreateRequest.execute(
+        ctx.article,
+        ctx.subject,
+        :invite,
+        %{"article.read_draft" => true},
+        ctx.owner,
+        Ecto.UUID.generate()
+      )
+
+    [created] = events(request.id)
+    {result, trace} = SqlCapture.capture("request", "delivery", fn -> consume(created) end)
+    assert {:ok, [%{status: :completed}]} = result
+
+    IO.inspect({SqlCapture.counts(trace.queries)["sql-count"], trace.elapsedUs},
+      label: "request inbox SQL"
+    )
+
+    assert {:ok, %{entries: [%{id: id, read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.subject.id, :notification, 10, nil)
+
+    assert {:ok, %{request_status: "pending"}} =
+             Messaging.inbox_detail(ctx.subject.id, Integer.to_string(id))
+
+    assert {:error, _} = Messaging.inbox_detail(ctx.owner.id, Integer.to_string(id))
+    assert {:error, _} = Messaging.confirm_inbox(ctx.owner.id, ref)
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.subject.id)
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.subject.id, ref)
+    assert {:ok, %{affected_count: 0}} = Messaging.confirm_inbox(ctx.subject.id, ref)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.subject.id)
+
+    assert {:ok, {_, nil}} =
+             DecideRequest.execute(
+               ctx.article,
+               request.id,
+               1,
+               :reject,
+               nil,
+               ctx.subject,
+               Ecto.UUID.generate()
+             )
+
+    [%{id: original_id}, decision] = events(request.id)
+    assert original_id == created.id
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.subject.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.inbox_detail(ctx.subject.id, Integer.to_string(id))
+    assert {:ok, [%{status: :completed}]} = consume(decision)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.subject.id)
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.owner.id)
+  end
+
+  test "管理员原邀请只交付原收件人，结果先到终结旧提醒", ctx do
+    site = admin_site(ctx.owner)
+
+    {:ok, request} =
+      Admin.Create.execute(
+        site,
+        ctx.subject,
+        :invite,
+        %{"doc.queue.write" => true},
+        ctx.owner,
+        Ecto.UUID.generate()
+      )
+
+    [created] = events(request.id)
+
+    assert {:ok, _} =
+             Admin.Decide.execute(
+               site,
+               request.id,
+               1,
+               :reject,
+               nil,
+               ctx.subject,
+               Ecto.UUID.generate()
+             )
+
+    [^created, result] = events(request.id)
+    assert {:ok, [%{status: :completed}]} = consume(result)
+    assert {:ok, [%{status: :completed}]} = consume(created)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.subject.id, :notification, 10, nil)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.owner.id)
+    assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.subject.id)
+  end
+
+  test "管理员收件人核验缺少原发生时拒绝读及标读", ctx do
+    site = admin_site(ctx.owner)
+
+    {:ok, request} =
+      Admin.Create.execute(
+        site,
+        ctx.subject,
+        :invite,
+        %{"doc.queue.write" => true},
+        ctx.owner,
+        Ecto.UUID.generate()
+      )
+
+    [created] = events(request.id)
+    assert {:ok, [%{status: :completed}]} = consume(created)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.subject.id, :notification, 10, nil)
+
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.subject.id)
+    tampered = Map.put(created.payload, "recipient_id", ctx.owner.id)
+    Repo.update_all(from(e in Event, where: e.id == ^created.id), set: [payload: tampered])
+    assert {:error, _} = Messaging.inbox_page(ctx.subject.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.inbox_summary(ctx.subject.id)
+    assert {:error, _} = Messaging.confirm_inbox(ctx.subject.id, ref)
+  end
+
+  defp consume(event) do
+    registry = RequestFacts.registry!()
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    work = Repo.get_by!(WorkItem, event_id: event.id, listener_key: "cms_request_notice")
+    {:ok, claim} = WorkItems.claim(work.id)
+    Runner.run(registry, :cms_request_notice, [claim])
   end
 
   test "共同作者原命令只登记一次，替代后旧邀请不再有效", ctx do

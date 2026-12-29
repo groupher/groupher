@@ -72,6 +72,30 @@ defmodule GroupherServer.Test.Subs.CommunityCommandsTest do
     %{community: community, owner: owner, reader: reader}
   end
 
+  test "本人分页先按当前私有成员授权过滤再统计", f do
+    params = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+    assert {:ok, _} =
+             CMS.update_private_membership(f.community, f.owner, Ecto.UUID.generate(), params)
+
+    grant = %{params | action: :grant, user_id: f.reader.id, boundary: 1}
+
+    assert {:ok, %{receipt: %{"member_id" => id}}} =
+             CMS.update_private_membership(f.community, f.owner, Ecto.UUID.generate(), grant)
+
+    assert {:ok, _} = Subs.update_community(f.community, f.reader, Ecto.UUID.generate(), @option)
+    conn = simu_conn(:user, f.reader)
+    query = fn -> gq_query(conn, @mine, %{pagi: %{offset: %{page: 1, size: 1}}}) end
+    slug = f.community.slug
+    assert %{"pageInfo" => %{"totalCount" => 1}, "entries" => [%{"slug" => ^slug}]} = query.()
+    revoke = %{grant | action: :revoke, boundary: 2, member_id: id}
+
+    assert {:ok, _} =
+             CMS.update_private_membership(f.community, f.owner, Ecto.UUID.generate(), revoke)
+
+    assert %{"pageInfo" => %{"totalCount" => 0}, "entries" => []} = query.()
+  end
+
   test "GraphQL 本人选择、原回执、跨账号读回与两侧分页", f do
     conn = simu_conn(:user, f.reader)
     owner = simu_conn(:user, f.owner)

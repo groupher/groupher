@@ -18,12 +18,13 @@ defmodule GroupherServer.CMS.Model.CommunityAdminRequest do
   @type t :: %__MODULE__{}
   @fields ~w(community_id subject_user_id created_by_id type status decision proposed_permissions
              approved_permissions revision decided_by_id decided_at cancelled_by_id cancelled_at
-             expires_at reason)a
+             expires_at reason original_recipient_ids)a
 
   schema "community_admin_requests" do
     field(:community_id, :integer)
     field(:subject_user_id, :integer)
     field(:created_by_id, :integer)
+    field(:original_recipient_ids, {:array, :integer})
     field(:type, Ecto.Enum, values: [:invite, :apply])
 
     field(:status, Ecto.Enum,
@@ -59,6 +60,13 @@ defmodule GroupherServer.CMS.Model.CommunityAdminRequest do
       :expires_at
     ])
     |> validate_number(:revision, greater_than: 0)
+    |> validate_change(:original_recipient_ids, fn :original_recipient_ids, ids ->
+      if ids != [] and Enum.all?(ids, &(is_integer(&1) and &1 > 0)) do
+        []
+      else
+        [original_recipient_ids: "must contain account IDs"]
+      end
+    end)
     |> validate_permission_map(:proposed_permissions)
     |> validate_permission_map(:approved_permissions)
     |> unique_constraint([:community_id, :subject_user_id],

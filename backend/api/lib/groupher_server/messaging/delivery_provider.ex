@@ -70,19 +70,25 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   defp finish_close(ledger, path) do
     result =
-      Agent.get(ledger, fn state ->
-        with false <- state.failed,
-             true <- :dets.sync(table(path)) == :ok,
-             true <- :dets.close(table(path)) == :ok do
-          {:ok, :closed}
-        else
-          _ -> {:error, :ledger_unavailable}
-        end
+      Agent.get(ledger, fn
+        %{failed: true} -> {:error, :ledger_unavailable}
+        _ -> sync_and_close(path)
       end)
 
     Agent.stop(ledger)
     if result == {:ok, :closed}, do: File.rmdir!(path <> ".lock")
     result
+  end
+
+  defp sync_and_close(path) do
+    with true <- :dets.sync(table(path)) == :ok,
+         true <- :dets.close(table(path)) == :ok do
+      {:ok, :closed}
+    else
+      _ -> {:error, :ledger_unavailable}
+    end
+  rescue
+    ArgumentError -> {:error, :ledger_unavailable}
   end
 
   defp notify_drained(%{active: 0, closing: {caller, ref}}), do: send(caller, {ref, :drained})
@@ -139,12 +145,14 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
           {:ok, state}
 
         {:error, reason} ->
-          :ok = :dets.close(table)
+          :dets.close(table)
           {:error, reason}
       end
     else
       _ -> {:error, :ledger_unavailable}
     end
+  rescue
+    ArgumentError -> {:error, :ledger_unavailable}
   end
 
   defp table(path), do: {__MODULE__, path}
@@ -176,16 +184,32 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
     else
       _ -> {:error, :ledger_unavailable}
     end
+  rescue
+    ArgumentError -> {:error, :ledger_unavailable}
   end
 
   defp update(ledger, fun) do
-    Agent.get_and_update(ledger, fn state ->
-      {result, updated} = fun.(state)
+    Agent.get_and_update(ledger, fn
+      %{failed: true} = state ->
+        {{:error, :ledger_unavailable}, state}
 
-      case persist(updated) do
-        {:ok, saved} -> {result, saved}
-        {:error, reason} -> {{:error, reason}, %{state | failed: true}}
-      end
+      state ->
+        {result, updated} = fun.(state)
+
+        case persist(updated) do
+          {:ok, saved} -> {result, saved}
+          {:error, reason} -> {{:error, reason}, %{state | failed: true}}
+        end
+    end)
+  end
+
+  @doc "调度必须使用可跨进程恢复的文件账本。"
+  def persistent(ledger) do
+    with_ledger(ledger, fn ->
+      Agent.get(ledger, fn
+        %{storage: path, failed: false} when is_binary(path) -> {:ok, :persistent}
+        _ -> {:error, :ledger_unavailable}
+      end)
     end)
   end
 
@@ -204,6 +228,41 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
 
   def submit(_, _, _, _), do: {:error, :unsupported_result}
 
+  @doc "使用原地址证明复核后的隔离提交，响应丢失时只允许按原键对账。"
+  def submit_verified(
+        ledger,
+        recipient,
+        {:email, account, _, _} = identity,
+        current,
+        reply,
+        %{ledger: ledger, account: account} = config
+      )
+      when reply in [:accept, :disconnect, :unknown, :permanent_rejection, :credentials_expired] do
+    with_ledger(ledger, fn ->
+      with {:ok, ^config} <- Messaging.DeliveryRoute.isolated_provider(),
+           {:ok, proof} <- DeliveryStore.proof(identity),
+           {:ok, :ready} <- check_available(ledger, proof) do
+        case DeliveryStore.invoke_verified(recipient, identity, current, fn message ->
+               with {:ok, address} <-
+                      Messaging.DeliveryRoute.destination_in_transaction(recipient),
+                    {:ok, response} <- record(ledger, proof, reply) do
+                 if reply in [:accept, :disconnect] do
+                   send(config.sink, {:email_delivery, address, message})
+                 end
+
+                 {:ok, response}
+               end
+             end) do
+          {:ok, result} -> result
+          error -> error
+        end
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :provider_unavailable}
+      end
+    end)
+  end
+
   defp submit_locked(ledger, identity, current, reply) do
     with {:ok, proof} <- DeliveryStore.proof(identity),
          {:ok, :ready} <- check_available(ledger, proof) do
@@ -215,12 +274,16 @@ defmodule GroupherServer.Messaging.DeliveryProvider do
   end
 
   defp check_available(ledger, proof) do
-    Agent.get(ledger, fn state ->
-      if blocked?(state, proof) do
-        {:error, :reconcile_only}
-      else
-        {:ok, :ready}
-      end
+    Agent.get(ledger, fn
+      %{failed: true} ->
+        {:error, :ledger_unavailable}
+
+      state ->
+        if blocked?(state, proof) do
+          {:error, :reconcile_only}
+        else
+          {:ok, :ready}
+        end
     end)
   end
 

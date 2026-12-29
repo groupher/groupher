@@ -5,30 +5,37 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
       Review -> NoticeReview -> post_comment_notice_rechecked -> NoticeDelivery
   """
 
-  use GroupherServer.EventHub, key: :post_comment_review, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :post_comment_review
   import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Repo}
   alias CMS.Comments.NoticeFact
+  alias CMS.Model.BindingInstance
   alias EventHub.{Meta, Model}
 
   @page_size 50
-  @identity [:article_ref, :target_ref, :change_ref, :cursor]
-
-  event(:post_comment_review_page,
-    required: @identity,
-    identity: @identity,
-    compare: [],
-    validator: :valid?,
-    require_suboperation: true,
-    retention: :retain
-  )
 
   listen([:post_comment_review_page])
 
   @doc "在审核事务中登记唯一首页。文章级复核以文章 UUID 为目标。"
   def request(article, target, operation) do
     data = %{article_ref: article, target_ref: target, change_ref: operation, cursor: "first"}
-    key = Jason.encode!([article, target, operation, data.cursor])
+    request(data)
+  end
+
+  @doc "登记指定原社区的文章评论复核首页。"
+  def request_community(article, community_id, operation) do
+    request(%{
+      article_ref: article,
+      target_ref: article,
+      change_ref: operation,
+      cursor: "first",
+      community_id: community_id
+    })
+  end
+
+  defp request(data) do
+    operation = data.change_ref
+    key = Jason.encode!([data.article_ref, data.target_ref, operation, data.cursor])
     time = first_time(:post_comment_review_page, key, operation)
     meta = %Meta{operation_ref: operation, occurred_at: time}
     persist(NoticeFact.registry!(), data, meta)
@@ -46,7 +53,9 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
       Ecto.UUID.cast(data.change_ref) == {:ok, data.change_ref} and
       (data.target_ref == data.article_ref or
          (is_integer(data.target_ref) and data.target_ref > 0)) and
-      is_binary(data.cursor) and byte_size(data.cursor) in 1..512
+      is_binary(data.cursor) and byte_size(data.cursor) in 1..512 and
+      (is_nil(data[:community_id]) or
+         (is_integer(data.community_id) and data.community_id > 0))
   end
 
   @impl true
@@ -120,8 +129,22 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
         query
       end
 
-    {:ok, Repo.all(query)}
+    {:ok, Repo.all(restrict_community_scope(query, data))}
   end
+
+  defp restrict_community_scope(query, %{community_id: id, article_ref: article}) do
+    scopes =
+      from(b in BindingInstance,
+        where: b.article_id == ^article and b.community_id == ^id,
+        select: fragment("?::text", b.id)
+      )
+
+    from(e in query,
+      where: fragment("?->>'scope_ref'", e.payload) in subquery(scopes)
+    )
+  end
+
+  defp restrict_community_scope(query, _), do: query
 
   defp continue(registry, event, sources) when length(sources) == @page_size do
     data = %{event.payload | cursor: List.last(sources).business_key}
@@ -139,7 +162,7 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
 
   defp persist(registry, data, meta) do
     meta = %{meta | suboperation_ref: to_string(data.target_ref)}
-    EventHub.persist(registry, :post_comment_review_page, 1, data, meta)
+    NoticeFact.persist_delivery(registry, :post_comment_review_page, 1, data, meta)
   end
 
   @doc "按原事件和审核操作去重，保留原子操作和绑定证据。"
@@ -172,7 +195,7 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
         causation_id: source.id
       }
 
-      case EventHub.persist(registry, :post_comment_notice_rechecked, 1, payload, meta) do
+      case NoticeFact.persist_delivery(registry, :post_comment_notice_rechecked, 1, payload, meta) do
         {:ok, _} -> {:cont, {:ok, :checked}}
         {:error, _} = error -> {:halt, error}
       end

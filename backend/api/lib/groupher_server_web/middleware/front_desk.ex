@@ -80,7 +80,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   def call(resolution, _), do: resolution
 
   defp fetch_community(%{arguments: arguments} = resolution, slug, community_key \\ :community) do
-    case FrontDesk.resolve_community(slug) do
+    case FrontDesk.resolve_community(slug, Map.get(resolution.context, :cur_user), []) do
       {:ok, community} ->
         Logger.metadata(community_id: community.id)
         %{resolution | arguments: Map.put(arguments, community_key, community)}
@@ -185,7 +185,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   end
 
   defp fetch_comment(%{arguments: %{comment: comment_path} = arguments} = resolution) do
-    case fetch_comment_by_path(comment_path) do
+    case FrontDesk.comment(comment_path, Map.get(resolution.context, :cur_user)) do
       {:ok, comment} ->
         bind_log_community(comment)
 
@@ -213,10 +213,6 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
   end
 
   defp bind_log_community(_), do: {:ok, :pass}
-
-  defp fetch_comment_by_path(%{article: _article_path} = comment_path) do
-    FrontDesk.comment(comment_path)
-  end
 
   defp maybe_put_article_passport_is_owner(arguments, article, %{
          context: %{cur_user: %{id: user_id}}

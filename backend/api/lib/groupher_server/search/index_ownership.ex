@@ -50,6 +50,28 @@ defmodule GroupherServer.Search.IndexOwnership do
     end
   end
 
+  @doc "旧查询只允许在原代且新来源关闭时执行，返回前再次核对写权。"
+  def legacy_read(read) when is_function(read, 0) do
+    with {:ok, writer} <- legacy_reader(),
+         {:ok, _} = result <- read.(),
+         {:ok, ^writer} <- legacy_reader() do
+      result
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :legacy_frozen}
+    end
+  end
+
+  defp legacy_reader do
+    with {:ok, false} <- source_active(),
+         %WriterState{mode: :legacy} = state <- Repo.get_by(WriterState, logical_index: @logical),
+         {:ok, _} <- configured(state) do
+      {:ok, {state.index_name, state.generation}}
+    else
+      _ -> {:error, :legacy_frozen}
+    end
+  end
+
   @doc "源事务先锁写权再登记旧意图，停流期继续业务事实但不新增旧工作。"
   def legacy_intent(register) when is_function(register, 0) do
     transaction = fn ->
@@ -451,14 +473,51 @@ defmodule GroupherServer.Search.IndexOwnership do
 
   defp attempts_drained(state), do: attempts_drained(state, [:prepared, :submitted, :unknown])
 
-  defp attempts_drained(state, pending) do
-    attempts =
-      from(a in ExternalAttempt, where: a.index_name == ^state.index_name and a.state in ^pending)
+  @doc "只读清点接管阻断项，返回存在标记，保留原请求和任务凭据。"
+  def drain_status do
+    with %WriterState{} = state <- Repo.get_by(WriterState, logical_index: @logical),
+         {:ok, _} <- configured(state) do
+      attempts =
+        for status <- [:prepared, :submitted, :unknown] do
+          {status, Repo.exists?(attempts_query(state, [status]))}
+        end
 
-    if Repo.exists?(attempts), do: {:error, :legacy_pending}, else: {:ok, :clear}
+      pending =
+        Map.new(legacy_queries() ++ projection_queries(), fn {key, query} ->
+          {key, Repo.exists?(query)}
+        end)
+
+      {:ok,
+       %{
+         mode: state.mode,
+         generation: state.generation,
+         attempts: Map.new(attempts),
+         pending: pending
+       }}
+    else
+      nil -> {:error, :missing_search_writer}
+      error -> error
+    end
   end
 
-  defp projection_pending? do
+  defp attempts_drained(state, pending) do
+    if Repo.exists?(attempts_query(state, pending)) do
+      {:error, :legacy_pending}
+    else
+      {:ok, :clear}
+    end
+  end
+
+  defp attempts_query(state, pending) do
+    from(a in ExternalAttempt, where: a.index_name == ^state.index_name and a.state in ^pending)
+  end
+
+  defp projection_pending?, do: pending?(projection_queries())
+  defp legacy_pending?, do: pending?(legacy_queries())
+
+  defp pending?(queries), do: Enum.any?(queries, fn {_, query} -> Repo.exists?(query) end)
+
+  defp projection_queries do
     pending =
       from(e in GroupherServer.EventHub.Model.Event,
         where:
@@ -471,10 +530,10 @@ defmodule GroupherServer.Search.IndexOwnership do
         where: w.listener_key == "artiment_search" and w.status != :completed
       )
 
-    Repo.exists?(pending) or Repo.exists?(work)
+    [source_events: pending, source_work: work]
   end
 
-  defp legacy_pending? do
+  defp legacy_queries do
     progress =
       from(p in ConsumerProgress,
         where:
@@ -504,7 +563,7 @@ defmodule GroupherServer.Search.IndexOwnership do
             j.state not in ["completed", "cancelled"]
       )
 
-    Enum.any?([progress, deletion, keys, outbox, jobs], &Repo.exists?/1)
+    [progress: progress, deletion: deletion, document_keys: keys, outbox: outbox, jobs: jobs]
   end
 
   defp verify(config, generation, lock_mode) do

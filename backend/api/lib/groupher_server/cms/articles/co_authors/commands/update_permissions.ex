@@ -40,6 +40,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.UpdatePermissions do
            true <- member.revision == revision,
            {:ok, desired} <- GroupherServer.Passport.validate_permissions(:article, permissions),
            {:ok, updated} <- replace_grants(member, subject, desired),
+           {:ok, _} <- Effects.member_permissions_changed(member, updated, subject.id),
            {:ok, :pass} <- record_changes(member, updated, actor, subject, operation) do
         {:ok, updated}
       else

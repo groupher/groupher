@@ -5,6 +5,9 @@ defmodule GroupherServer.EventHub do
       use EventHub -> DSL -> Registry
   """
 
+  alias GroupherServer.EventHub
+  alias EventHub.{Model, Registry}
+
   defmacro __using__(options) do
     quote do
       use GroupherServer.EventHub.DSL, unquote(options)
@@ -27,6 +30,34 @@ defmodule GroupherServer.EventHub do
   defdelegate assemble_isolated!(modules, execution, unused, identity),
     to: GroupherServer.EventHub.Registry
 
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc """
+    仅为测试夹具装配已经正式声明的来源，不替换应用启动快照。
+
+    ## Examples
+
+        EventHub.assemble_fixture!(modules, execution, unused, [], identity)
+    """
+    defdelegate assemble_fixture!(modules, execution, unused, derived, identity),
+      to: Registry,
+      as: :assemble!
+  end
+
+  @doc "事务内确认无监听原事实已直接交给原传输。"
+  defdelegate settle_source_only(registry, event_id), to: EventHub.Handoff
+
+  @doc "读取评论 Outbox 原事实的启动期装配。"
+  defdelegate comment_outbox!(), to: Registry
+
+  @doc "读取 Ticket 原 Outbox 取证装配。"
+  defdelegate ticket_outbox!(), to: Registry
+
+  @doc "读取关注原事实的两种已核验装配。"
+  defdelegate follow_basis!(), to: Registry
+
+  @doc "核对评论 Outbox 的原事实快照已经启动。"
+  defdelegate comment_outbox_ready?(), to: Registry
+
   @doc "按实例、构建和路由读取声明。"
   defdelegate describe(registry, filters), to: GroupherServer.EventHub.Registry
 
@@ -48,10 +79,14 @@ defmodule GroupherServer.EventHub do
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
 
-  @doc "按当前静态合同和已保存路由校验原事件，不重新发布或交接。"
-  def verify_source(%GroupherServer.EventHub.Model.Event{} = record) do
-    verify_source(registry!(), record)
-  end
+  @doc """
+  按当前静态合同与路由核验已持久化的原事件，并恢复业务事件。
+
+  ## Examples
+
+      EventHub.verify_source(persisted_event)
+  """
+  def verify_source(%Model.Event{} = record), do: verify_source(registry!(), record)
 
   @doc """
   按受信领域传入的隔离装配核对已批量读取的原事件。
@@ -60,16 +95,10 @@ defmodule GroupherServer.EventHub do
 
       EventHub.verify_source(registry, persisted_event)
   """
-  def verify_source(registry, %GroupherServer.EventHub.Model.Event{} = record) do
-    with {:ok, contract} <-
-           GroupherServer.EventHub.Registry.event(registry, record.type, record.payload_version),
-         {:ok, routes} <- GroupherServer.EventHub.Registry.routes(registry, contract),
-         true <- routes == record.expected_routes do
-      GroupherServer.EventHub.Persist.runtime_event(contract, record)
-    else
-      _ -> {:error, :invalid_source}
-    end
-  end
+  defdelegate verify_source(registry, record), to: Registry
+
+  @doc "读取停流后保留的 Post 首发证据。"
+  defdelegate verify_post_subscription_source(record), to: Registry
 
   @doc "供受信消费端读取并校验指定类型与版本的原事件。"
   defdelegate source_event(registry, id, type, version), to: GroupherServer.EventHub.Persist
@@ -88,4 +117,7 @@ defmodule GroupherServer.EventHub do
 
   @doc "补扫到期来源并返回普通监听角色的唤醒集合。"
   defdelegate sweep(registry), to: GroupherServer.EventHub.Schedule
+
+  @doc "返回本批到期角色及需要继续补扫的标记。"
+  defdelegate sweep_batch(registry), to: GroupherServer.EventHub.Schedule
 end

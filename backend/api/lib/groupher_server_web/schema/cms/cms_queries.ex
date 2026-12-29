@@ -21,6 +21,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   alias Passport.GateAction, as: Action
 
   object :cms_queries do
+    import_fields(:topic_queries)
     @desc "社区诊断日志"
     field :paged_community_logs, :community_logs do
       arg(:community, non_null(:string))
@@ -808,6 +809,22 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Communities.paged_communities/3)
     end
 
+    field :ticket_subscription_choice, :post_subscription_choice do
+      arg(:community, non_null(:string))
+      arg(:inner_id, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.ticket_subscription_choice/3)
+    end
+
+    field :post_subscription_choice, :post_subscription_choice do
+      arg(:article, non_null(:article_path_input))
+      arg(:option, non_null(:post_subscription_option))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :article)
+      resolve(&R.CMS.Communities.post_subscription_choice/3)
+    end
+
     @desc "本人在当前社区可选择的公开 Post 站内提醒。"
     field :community_subscription_choice, :community_subscription_choice do
       arg(:community, non_null(:string))
@@ -1302,6 +1319,24 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       pagi()
 
       resolve(&R.CMS.Search.search_artiments/3)
+    end
+
+    @desc "Search public articles in the owned index for one community."
+    field :search_owned_articles, :owned_article_search_page do
+      arg(:text, non_null(:string))
+      arg(:community_ref, non_null(:string))
+      arg(:thread, non_null(:article_thread))
+      pagi(20)
+      resolve(&R.CMS.Search.search_owned_articles/3)
+    end
+
+    @desc "Search visible comments in the owned index for one community."
+    field :search_owned_comments, :owned_comment_search_page do
+      arg(:text, non_null(:string))
+      arg(:community_ref, non_null(:string))
+      arg(:thread, non_null(:article_thread))
+      pagi(20)
+      resolve(&R.CMS.Search.search_owned_comments/3)
     end
 
     article_reacted_users_query(:upvote, &R.CMS.Interactions.upvoted_users/3)

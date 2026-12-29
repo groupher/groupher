@@ -18,6 +18,7 @@ import { useMemo } from 'react'
 import { Q } from '~/query'
 import { articlePathKey, articlePathOf, type TArticlePath } from '~/query/articlePath'
 import type { TArticle, TArticleState, TArticleStats } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 
 import {
   composeArticleState,
@@ -88,6 +89,7 @@ export function useArticleStatesByChunks<T extends TArticle>(
     [normalizedChunks],
   )
   const queryClient = useQueryClient()
+  const { accountScope } = useAccount()
   const pathChunks = useMemo(
     () => normalizedChunks.map((chunk) => chunk.map(articlePathOf).filter(validRef)),
     [normalizedChunks],
@@ -96,12 +98,13 @@ export function useArticleStatesByChunks<T extends TArticle>(
 
   const statsQueries = useQueries({
     queries: batches.map(({ community, thread, innerIds }) =>
-      Q.article.statsBatch(queryClient, community, thread, innerIds),
+      Q.article.statsBatch(queryClient, community, thread, innerIds, accountScope || undefined),
     ),
   })
   const statsByRef = useMemo(() => {
     const index = new Map<string, TArticleStats>()
     for (const query of statsQueries) {
+      if (!query.isSuccess || query.isPaused || query.isFetching) continue
       for (const stats of query.data || []) index.set(articlePathKey(stats), stats)
     }
     return index

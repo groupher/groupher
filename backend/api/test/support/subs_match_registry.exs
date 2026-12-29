@@ -4,9 +4,10 @@ defmodule GroupherServer.Test.Subs.MatchRegistry do
   alias GroupherServer.{EventHub, Subs}
 
   def registry! do
-    EventHub.assemble_isolated!(
+    EventHub.assemble_fixture!(
       [Subs.MatchEvents],
       [isolated_subs_inbox: :runner],
+      [],
       [],
       %{instance: "test", build: "subs-match"}
     )
