@@ -479,7 +479,10 @@ test('allows generated Passport actions but rejects aliased Store calls from run
       registry: { version: 2, contexts: { passport: { mode: 'strict' } } },
     })
 
-    assert.equal(findings.some(({ message }) => message.includes('Passport.GateAction')), false)
+    assert.equal(
+      findings.some(({ message }) => message.includes('Passport.GateAction')),
+      false,
+    )
 
     assert.equal(
       findings.some(
@@ -538,5 +541,31 @@ test('rejects alternate syntax for internal behavior and Facade module escapes',
     assert.equal(categories.filter((category) => category === 'context_boundary').length >= 3, true)
     assert.equal(categories.includes('facade_internal_module_escape'), true)
     assert.equal(categories.includes('root_context_import'), true)
+  })
+})
+
+test('根分组中的嵌套 alias 不能绕过跨 Context 检查', () => {
+  withFixture((root) => {
+    touch(root, 'accounts/read.ex')
+    writeFileSync(
+      path.join(root, 'accounts/read.ex'),
+      `defmodule GroupherServer.Accounts.Read do
+  alias GroupherServer.{
+    Accounts, CMS.Articles.Query, Repo
+  }
+  def run, do: Query.get(:current)
+end
+`,
+    )
+    const findings = backendContextV2SemanticFindings({
+      root,
+      registry: { version: 2, contexts: { accounts: { mode: 'strict' }, cms: { mode: 'strict' } } },
+    })
+    assert.ok(
+      findings.some(
+        (item) =>
+          item.category === 'context_boundary' && item.message.includes('CMS.Articles.Query.get'),
+      ),
+    )
   })
 })

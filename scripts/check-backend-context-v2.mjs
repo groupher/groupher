@@ -435,6 +435,19 @@ export const backendContextV2SemanticFindings = ({
         targetModule: internal ? `${match[1]}.${internal}` : match[1],
       })
     }
+    // 根分组里的嵌套 alias 同样需要检查跨 Context 调用。
+    for (const match of maskedSource.matchAll(/\balias\s+GroupherServer\.\{([^}]+)\}/g)) {
+      for (const entry of match[1].split(',')) {
+        if (!/^[A-Z]\w*(?:\.[A-Z]\w*)+$/.test(entry.trim())) continue
+        const [context, ...parts] = entry.trim().split('.')
+        if (!parts.length || !moduleToName.has(context)) continue
+        aliases.set(parts.at(-1), {
+          internal: parts.join('.'),
+          targetName: moduleToName.get(context),
+          targetModule: entry.trim(),
+        })
+      }
+    }
     const groupedAlias = new RegExp(
       `\\balias\\s+(?:GroupherServer\\.)?(${moduleAlternation})\\.\\{([^}]+)\\}`,
       'gs',

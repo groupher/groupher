@@ -12,7 +12,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const root = path.resolve(import.meta.dirname, '..')
+const staged = process.argv[2] === '--staged'
+const root = staged ? process.cwd() : path.resolve(import.meta.dirname, '..')
 const sourceRoot = path.join(root, 'backend/api/lib/groupher_server')
 const testRoot = path.join(root, 'backend/api/test')
 const archivedInteractionA0 = path.join(testRoot, 'performance/interaction_a0')
@@ -22,8 +23,7 @@ const allElixirRoots = [
   path.join(root, 'backend/api/scripts'),
 ]
 const groupherRootModules = new Set(
-  fs
-    .readdirSync(sourceRoot, { withFileTypes: true })
+  (staged && !fs.existsSync(sourceRoot) ? [] : fs.readdirSync(sourceRoot, { withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name.endsWith('.ex'))
     .flatMap((entry) => {
       const source = fs.readFileSync(path.join(sourceRoot, entry.name), 'utf8')
@@ -52,7 +52,11 @@ const walk = (directory) =>
 const fail = (file, line, message) =>
   failures.push(`${path.relative(root, file)}:${line}: ${message}`)
 
-for (const file of allElixirRoots.flatMap(walk)) {
+const files = staged
+  ? process.argv.slice(3).map((file) => path.join(root, 'backend/api', file))
+  : allElixirRoots.flatMap(walk)
+
+for (const file of files) {
   const lines = fs.readFileSync(file, 'utf8').split('\n')
   const productionFile = file.startsWith(`${sourceRoot}${path.sep}`)
   const firstDefinition = lines.findIndex(

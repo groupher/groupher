@@ -65,7 +65,7 @@ defmodule RawSQLCheck do
     end
   end
 
-  def run(base) do
+  def changed_files(base) do
     paths = ["--", "lib", "test"]
 
     changed =
@@ -80,12 +80,18 @@ defmodule RawSQLCheck do
       ])
 
     new = git!(["ls-files", "--others", "--exclude-standard", "-z" | paths])
-    prefix = git!(["rev-parse", "--show-prefix"]) |> String.trim()
 
     for path <- String.split(changed <> new, <<0>>, trim: true) |> Enum.uniq(),
         Path.extname(path) in [".ex", ".exs"],
-        File.regular?(path),
-        reduce: [] do
+        File.regular?(path) do
+      path
+    end
+  end
+
+  def run(base, files, root) do
+    prefix = git!(["rev-parse", "--show-prefix"]) |> String.trim()
+
+    for path <- files, reduce: [] do
       errors ->
         old =
           case System.cmd("git", ["show", "#{base}:#{prefix}#{path}"], stderr_to_stdout: true) do
@@ -95,8 +101,10 @@ defmodule RawSQLCheck do
 
         counts = Enum.frequencies_by(old, &elem(&1, 0))
 
+        current = calls(File.read!(Path.join(root, path)))
+
         {_, errors} =
-          Enum.reduce(calls(File.read!(path)), {counts, errors}, fn {call, line}, {left, acc} ->
+          Enum.reduce(current, {counts, errors}, fn {call, line}, {left, acc} ->
             case Map.get(left, call, 0) do
               0 -> {left, ["#{path}:#{line}: use an Ecto query instead of raw SQL" | acc]}
               n -> {Map.put(left, call, n - 1), acc}
@@ -108,7 +116,15 @@ defmodule RawSQLCheck do
   end
 end
 
-base = System.get_env("RAW_SQL_BASE") || "HEAD"
-errors = RawSQLCheck.run(base)
+errors =
+  case System.argv() do
+    ["--staged", snapshot | files] ->
+      RawSQLCheck.run("HEAD", files, snapshot)
+
+    [] ->
+      base = System.get_env("RAW_SQL_BASE") || "HEAD"
+      RawSQLCheck.run(base, RawSQLCheck.changed_files(base), ".")
+  end
+
 Enum.each(errors, &IO.puts(:stderr, &1))
 if errors != [], do: System.halt(1)
