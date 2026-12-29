@@ -95,6 +95,33 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
 
     reference = Repo.get_by!(Subs.Model.Match, source_event_id: event.id, recipient_id: reader.id)
     assert reference.member_id == member_id
+
+    anchor = %{
+      match_ref: reference.match_ref,
+      scope_ref: scan.payload.source_scope,
+      occurrence_ref: scan.payload.snapshot_ref,
+      occurrence_type: :publication,
+      actor_id: writer.id,
+      occurred_at: scan.meta.occurred_at,
+      generation: reference.channel_generation
+    }
+
+    read = fn recipient, credential ->
+      Repo.transaction(fn ->
+        Subs.verify_reference_reads_in_transaction(recipient, [credential])
+      end)
+    end
+
+    assert {:ok, {:ok, proofs}} = read.(reader.id, anchor)
+    assert %{eligibility: :eligible} = proofs[reference.match_ref]
+    assert {:ok, {:error, :resource_unverified}} = read.(writer.id, anchor)
+
+    assert {:ok, {:error, :resource_unverified}} =
+             read.(reader.id, %{anchor | scope_ref: fact.scope_ref})
+
+    assert {:ok, {:error, :resource_unverified}} =
+             read.(reader.id, %{anchor | actor_id: owner.id})
+
     assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(reference) end)
 
     assert {:ok, %{entries: [%{id: _}]}} =
@@ -352,12 +379,7 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn -> Subs.MatchRechecks.handle(scope_event, nil) end)
 
-    item =
-      Repo.get_by!(Event,
-        type: "subs_match_recheck",
-        causation_id: recheck.id,
-        suboperation_ref: match.match_ref
-      )
+    item = recheck_item!(registry, recheck.id, match.match_ref)
 
     assert {:ok, check} = EventHub.source_event(registry, item.id, :subs_match_recheck, 1)
 
@@ -371,6 +393,8 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
              })
 
     assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :post_reference)
+    assert {:ok, {:ok, proofs}} = read.(reader.id, anchor)
+    assert %{access: :terminated, eligibility: :terminated} = proofs[reference.match_ref]
 
     assert {:ok, {:ok, :terminated}} =
              Repo.transaction(fn -> Subs.ResourceEvents.delivery_eligibility(reference) end)
@@ -409,5 +433,27 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
 
     assert ^match =
              Repo.get_by!(Subs.Model.Match, source_event_id: root.id, recipient_id: reader.id)
+  end
+
+  defp recheck_item!(registry, parent, ref) do
+    case Repo.get_by(Event,
+           type: "subs_match_recheck",
+           causation_id: parent,
+           suboperation_ref: ref
+         ) do
+      nil ->
+        page = Repo.get_by!(Event, type: "subs_match_recheck_page", causation_id: parent)
+
+        assert {:ok, event} =
+                 EventHub.source_event(registry, page.id, :subs_match_recheck_page, 1)
+
+        assert {:ok, {:ok, :completed}} =
+                 Repo.transaction(fn -> Subs.MatchRechecks.handle(event, nil) end)
+
+        recheck_item!(registry, page.id, ref)
+
+      item ->
+        item
+    end
   end
 end
