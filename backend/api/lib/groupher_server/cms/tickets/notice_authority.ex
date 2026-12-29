@@ -221,7 +221,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   defp ticket_scopes(ids, community, viewer, mode \\ :public) do
     context =
       if mode == :subscription,
-        do: Scope.Ticket.subscription(community),
+        do: Scope.Ticket.member(community),
         else: Scope.Ticket.public(community)
 
     with {:ok, tickets} <- CMS.Gate.scope(TicketState, viewer, :read, context) do
@@ -251,7 +251,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   @doc "按社区内编号定位订阅目标，由本人选择入口继续复核可见性。"
   def subscription_article(site, inner_id, actor) do
     with {:ok, tickets} <-
-           CMS.Gate.scope(TicketState, actor, :read, Scope.Ticket.subscription(site)),
+           CMS.Gate.scope(TicketState, actor, :read, Scope.Ticket.member(site)),
          %Article{} = article <-
            tickets
            |> where([ticket_binding: b], b.inner_id == ^inner_id)

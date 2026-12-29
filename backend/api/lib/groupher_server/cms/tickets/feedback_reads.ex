@@ -87,39 +87,48 @@ defmodule GroupherServer.CMS.Tickets.FeedbackReads do
 
   def ticket_summaries(community, ids) do
     with {:ok, paths} <- paths(community) do
-      metrics =
-        Repo.all(
-          from(p in subquery(paths),
-            where: p.ticket_id in ^ids,
-            group_by: p.ticket_id,
-            select: %{
-              ticket_id: p.ticket_id,
-              source_count: count(),
-              upvotes_count: type(sum(p.upvotes_count), :integer),
-              comments_count: type(sum(p.comments_count), :integer),
-              views: type(sum(p.views), :integer)
-            }
-          )
-        )
-        |> Map.new(&{&1.ticket_id, &1})
-
-      zero = %{source_count: 0, upvotes_count: 0, comments_count: 0, views: 0}
-
-      scopes =
-        Map.new(ids, &{FeedbackProjection.ticket(&1), Map.get(metrics, &1, zero).source_count})
-
-      states = participation(community, scopes)
-
-      {:ok,
-       Map.new(ids, fn id ->
-         {id,
-          Map.put(
-            Map.get(metrics, id, zero),
-            :participation,
-            Map.fetch!(states, FeedbackProjection.ticket(id))
-          )}
-       end)}
+      {:ok, summaries(community, ids, paths)}
     end
+  end
+
+  @doc "已通过成员 Gate 的详情只统计本人可见的原来源。"
+  def member_summary(community, id, %GroupherServer.Accounts.Model.User{} = viewer) do
+    links = CMS.Tickets.VisibleSources.detail_links(community, viewer)
+    Map.fetch!(summaries(community, [id], links), id)
+  end
+
+  defp summaries(community, ids, paths) do
+    metrics =
+      Repo.all(
+        from(p in subquery(paths),
+          where: p.ticket_id in ^ids,
+          group_by: p.ticket_id,
+          select: %{
+            ticket_id: p.ticket_id,
+            source_count: count(),
+            upvotes_count: type(sum(p.upvotes_count), :integer),
+            comments_count: type(sum(p.comments_count), :integer),
+            views: type(sum(p.views), :integer)
+          }
+        )
+      )
+      |> Map.new(&{&1.ticket_id, &1})
+
+    zero = %{source_count: 0, upvotes_count: 0, comments_count: 0, views: 0}
+
+    scopes =
+      Map.new(ids, &{FeedbackProjection.ticket(&1), Map.get(metrics, &1, zero).source_count})
+
+    states = participation(community, scopes)
+
+    Map.new(ids, fn id ->
+      {id,
+       Map.put(
+         Map.get(metrics, id, zero),
+         :participation,
+         Map.fetch!(states, FeedbackProjection.ticket(id))
+       )}
+    end)
   end
 
   def participation(community, scopes) do

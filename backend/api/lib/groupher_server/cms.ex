@@ -1541,7 +1541,7 @@ defmodule GroupherServer.CMS do
     as: :page_internal
 
   @doc "Loads a public User Ticket by its Community-shared number."
-  defdelegate public_ticket(community, inner_id),
+  defdelegate public_ticket(community, inner_id, viewer \\ nil),
     to: GroupherServer.CMS.Tickets,
     as: :public_ticket
 
@@ -1586,7 +1586,7 @@ defmodule GroupherServer.CMS do
     as: :search_internal
 
   @doc "Computes current public User Ticket progress for a batch of Post ids."
-  defdelegate post_ticket_progress(community, post_ids),
+  defdelegate post_ticket_progress(community, post_ids, viewer \\ nil),
     to: GroupherServer.CMS.Tickets,
     as: :post_progress
 
