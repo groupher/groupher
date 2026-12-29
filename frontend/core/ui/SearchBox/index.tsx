@@ -49,7 +49,7 @@ const SearchBox: FC<TProps> = ({ testid = 'search-box', ...spacing }) => {
       {open && (
         <Modal show showCloseBtn onClose={close}>
           <SearchResults
-            key={JSON.stringify([communityRef, accountScope])}
+            key={communityRef}
             community={communityRef}
             accountScope={accountScope}
             onClose={close}

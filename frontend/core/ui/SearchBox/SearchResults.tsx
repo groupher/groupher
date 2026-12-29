@@ -18,6 +18,15 @@ export default function SearchResults({ community, accountScope, onClose }: TPro
   const s = useSalon()
   const [input, setInput] = useState('')
   const [text, setText] = useState('')
+  const [previousScope, setPreviousScope] = useState(accountScope)
+
+  // Session resolution may finish while the user is typing. Only reset the draft
+  // when leaving a known account. The query key always includes the current scope.
+  if (previousScope !== accountScope) {
+    setPreviousScope(accountScope)
+    setText('')
+    if (previousScope) setInput('')
+  }
   const [thread, setThread] = useState<TArticleThread>('POST')
   const query = useInfiniteQuery(articleSearch(community, thread, text, accountScope))
   const entries = query.isError ? [] : (query.data?.pages.flatMap((page) => page.entries) ?? [])
