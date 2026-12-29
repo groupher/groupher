@@ -115,6 +115,7 @@ Monitor 的 `monitor.source-retry` 场景明确执行仅 API Summary 的浏览�
 
 - `community.account.inbox-isolation` 从 home 的 Post 页核对普通账号默认提及和直属回复，操作双流标读、通知设置、退出及切号，检查旧详情和标读引用拒绝。
 - `community.account.inbox-private-edit` 通过本人 GraphQL 建立私有社区和成员实例，订阅 Docker 全文话题，编辑帖子并提及成员，核对单条未读、重放、暂停、撤权和重新加入。
+- `community.account.inbox-private-post` 验证私有帖子新评论订阅、站内标读、撤权与重授后旧消息和订阅失效。
 
 禁止压测期间，避免通过 PR、向 dev 或 main 推送及手动触发 [Scenario performance](../.github/workflows/scenario-performance.yml) 启动性能任务。[Scenario nightly](../.github/workflows/scenario-nightly.yml) 的定时和手动入口都会触发 Load 和性能作业。单独运行 Full-stack scenarios 时，只有 `load_only=true` 才进入 Load 分支。
 

@@ -451,59 +451,62 @@ test(
   },
 )
 
+async function privateMember({ users, sites }: Parameters<Parameters<typeof test>[2]>[0]) {
+  const home = new URL('/home/post', sites.community).href
+  const owner = await users.open('owner')
+  const recipient = await users.open('member')
+  await visitSignedIn(owner, home)
+  await visitSignedIn(recipient, home)
+  const reader = (await session(recipient)).user
+  expect(reader).toBeTruthy()
+  const memberIdentity = users.memberIdentity()
+  expect(memberIdentity.login).toBe(reader!.login)
+  expect(memberIdentity.id, 'Private membership requires a run-owned member ID').toBeDefined()
+  expect(String(memberIdentity.id)).toMatch(/^[1-9]\d*$/)
+  const community = users.community
+  const mutation = `mutation InboxMembership($community: String!, $command: ID!,
+      $action: PrivateMembershipAction!, $user: ID!, $member: ID!, $boundary: Int!) {
+      updatePrivateMembership(community: $community, commandId: $command, action: $action,
+        userId: $user, memberId: $member, boundary: $boundary) { memberId boundary currentBoundary }
+    }`
+  const change = async (action: 'PRIVATE' | 'GRANT' | 'REVOKE', boundary: number, member = '0') => {
+    const variables = {
+      community,
+      action,
+      boundary,
+      member,
+      command: randomUUID(),
+      user: action === 'PRIVATE' ? '0' : String(memberIdentity.id),
+    }
+    const result = await data<{
+      updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
+    }>(owner, mutation, variables)
+    expect(result.updatePrivateMembership).toMatchObject({
+      boundary: boundary + 1,
+      currentBoundary: boundary + 1,
+    })
+    return result.updatePrivateMembership
+  }
+  const readCommunity =
+    'query InboxPrivate($slug: String!) { community(slug: $slug, incViews: false) { slug } }'
+  await change('PRIVATE', 0)
+  await assertDenied(recipient, readCommunity, { slug: community })
+  const member = await change('GRANT', 1)
+  expect(member.memberId).not.toBe('0')
+  expect(await data(recipient, readCommunity, { slug: community })).toEqual({
+    community: { slug: community },
+  })
+
+  return { owner, recipient, community, member, change, readCommunity, reader }
+}
+
 test(
   'a private member receives one Docker edit mention and loses access on revocation',
   { annotation: { type: 'e2e-key', description: 'community.account.inbox-private-edit' } },
   async ({ users, sites }) => {
     test.setTimeout(240_000)
-    const home = new URL('/home/post', sites.community).href
-    const owner = await users.open('owner')
-    const recipient = await users.open('member')
-    await visitSignedIn(owner, home)
-    await visitSignedIn(recipient, home)
-    const reader = (await session(recipient)).user
-    expect(reader).toBeTruthy()
-    const memberIdentity = users.memberIdentity()
-    expect(memberIdentity.login).toBe(reader!.login)
-    expect(memberIdentity.id, 'Private membership requires a run-owned member ID').toBeDefined()
-    expect(String(memberIdentity.id)).toMatch(/^[1-9]\d*$/)
-    const community = users.community
-    const mutation = `mutation InboxMembership($community: String!, $command: ID!,
-      $action: PrivateMembershipAction!, $user: ID!, $member: ID!, $boundary: Int!) {
-      updatePrivateMembership(community: $community, commandId: $command, action: $action,
-        userId: $user, memberId: $member, boundary: $boundary) { memberId boundary currentBoundary }
-    }`
-    const change = async (
-      action: 'PRIVATE' | 'GRANT' | 'REVOKE',
-      boundary: number,
-      member = '0',
-    ) => {
-      const variables = {
-        community,
-        action,
-        boundary,
-        member,
-        command: randomUUID(),
-        user: action === 'PRIVATE' ? '0' : String(memberIdentity.id),
-      }
-      const result = await data<{
-        updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
-      }>(owner, mutation, variables)
-      expect(result.updatePrivateMembership).toMatchObject({
-        boundary: boundary + 1,
-        currentBoundary: boundary + 1,
-      })
-      return result.updatePrivateMembership
-    }
-    const readCommunity =
-      'query InboxPrivate($slug: String!) { community(slug: $slug, incViews: false) { slug } }'
-    await change('PRIVATE', 0)
-    await assertDenied(recipient, readCommunity, { slug: community })
-    const member = await change('GRANT', 1)
-    expect(member.memberId).not.toBe('0')
-    expect(await data(recipient, readCommunity, { slug: community })).toEqual({
-      community: { slug: community },
-    })
+    const { owner, recipient, community, member, change, readCommunity, reader } =
+      await privateMember({ users, sites })
 
     const { snapshot } = await publishPost(owner, community)
     const topic = await updateDockerTopic(recipient, community)
@@ -558,6 +561,91 @@ test(
     })
     await assertDenied(recipient, detail, { id: mention.id })
     await assertDenied(recipient, mark, { reference: mention.readRef })
+    expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
+    expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
+    await expectUnread(recipient, 0, 0)
+  },
+)
+
+test(
+  'a private Post subscriber reads a new comment and loses the old subscription on rejoining',
+  { annotation: { type: 'e2e-key', description: 'community.account.inbox-private-post' } },
+  async ({ users, sites }) => {
+    test.setTimeout(240_000)
+    const { owner, recipient, community, member, change, readCommunity } = await privateMember({
+      users,
+      sites,
+    })
+    await preparePostList(owner, sites.community, community)
+    const { title, markdown } = await publishPost(owner, community)
+    await recipient.goto(new URL(`/${community}/post`, sites.community).href)
+    const href = await recipient
+      .getByRole('link', { name: title, exact: true })
+      .getAttribute('href')
+    expect(href).toMatch(/\/post\/\d+$/)
+    const url = new URL(href!, sites.community).href
+    const article = { community, thread: 'POST' as const, innerId: href!.split('/').pop()! }
+    const choice = () =>
+      data(
+        recipient,
+        `query InboxPostChoice($article: ArticlePathInput!) {
+        postSubscriptionChoice(article: $article, option: POST_COMMENT) {
+          current { subscriptionId paused }
+        }
+      }`,
+        { article: { ...article, innerId: Number(article.innerId) } },
+      )
+    const controls = recipient
+      .getByRole('region', { name: '帖子订阅' })
+      .getByText('新评论 · 站内通知', { exact: true })
+      .locator('..')
+    const subscribe = controls.getByRole('button', { name: '订阅', exact: true })
+    const empty = { postSubscriptionChoice: { current: null } }
+    await recipient.goto(url)
+    await expect(recipient.getByTestId('article-body')).toHaveText(markdown)
+    expect(await choice()).toEqual(empty)
+    await subscribe.click()
+    await expect(controls.getByRole('button', { name: '取消订阅' })).toBeVisible()
+    expect(await choice()).toMatchObject({
+      postSubscriptionChoice: { current: { subscriptionId: expect.any(String), paused: false } },
+    })
+    expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
+    expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
+
+    const comment = await publish(owner, {
+      action: 'comment.create',
+      commandId: randomUUID(),
+      target: { article },
+      payload: { content: { format: 'markdown', markdown: 'A new top-level comment' } },
+    })
+    expect(String(comment.comment.innerId)).toMatch(/^[1-9]\d*$/)
+    const [row] = await settledEntries(recipient, 'notifications', 1, 135_000)
+    expect(row.read).toBe(false)
+    expect(row.readRef).toBeTruthy()
+    expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
+    await expectUnread(recipient, 0, 1)
+    await openAccountMenu(recipient)
+    await recipient.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
+    const inbox = recipient.getByRole('region', { name: /^(Inbox|收件箱)$/ })
+    await inbox.getByRole('button', { name: scopes.notifications.tab }).click()
+    await inbox.getByRole('button', { name: /^(Mark as read|标为已读)(?:\s|$)/ }).click()
+    await expect(inbox.getByText(/^(Read|已读)$/)).toBeVisible()
+    expect(await settledEntries(recipient, 'notifications', 1)).toMatchObject([
+      { id: row.id, read: true },
+    ])
+    await expectUnread(recipient, 0, 0)
+
+    await change('REVOKE', 2, member.memberId)
+    await assertDenied(recipient, readCommunity, { slug: community })
+    await assertDenied(recipient, detail, { id: row.id })
+    const renewed = await change('GRANT', 3)
+    expect(renewed.memberId).not.toBe(member.memberId)
+    await recipient.goto(url)
+    await expect(recipient.getByTestId('article-body')).toHaveText(markdown)
+    await expect(subscribe).toBeVisible()
+    expect(await choice()).toEqual(empty)
+    await assertDenied(recipient, detail, { id: row.id })
+    await assertDenied(recipient, mark, { reference: row.readRef })
     expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
     expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
     await expectUnread(recipient, 0, 0)

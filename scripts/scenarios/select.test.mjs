@@ -40,7 +40,11 @@ test('收件箱领域变更选择双账号隔离与私有编辑执行键，无�
   const [entry] = JSON.parse(
     readFileSync(new URL('../../scenarios/registry/accounts.json', import.meta.url)),
   )
-  const keys = ['community.account.inbox-isolation', 'community.account.inbox-private-edit']
+  const keys = [
+    'community.account.inbox-isolation',
+    'community.account.inbox-private-edit',
+    'community.account.inbox-private-post',
+  ]
   const source = 'community/inbox.live.spec.ts'
   const select = (...files) =>
     makePlan({
