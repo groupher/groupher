@@ -172,6 +172,33 @@ defmodule GroupherServer.Subs.MatchEvents do
   end
 
   @doc "复核同一收件人与原发生的已写入订阅依据，再统一投影。"
+  def project_recipient(
+        _fact,
+        _domain,
+        %Match{
+          authorization_type: :public_post_topic,
+          topic_evidence: %{"coverage" => "tag_history", "actor_id" => actor}
+        } = match
+      ) do
+    with true <- Repo.in_transaction?() and is_integer(actor) and actor > 0,
+         {:ok, evidence} <- tag_evidence(match),
+         false <- match.recipient_id == actor do
+      Messaging.reconcile_article_edit_mention_in_transaction(%{
+        recipient_id: match.recipient_id,
+        actor_id: actor,
+        scope: {:binding, match.scope_ref},
+        target_ref: match.target_ref,
+        occurred_at: match.occurred_at,
+        source: {:tag, match.operation_ref, evidence},
+        proof: :confirmed
+      })
+    else
+      true -> {:ok, :self_authored}
+      false -> {:error, :topic_source_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
   def project_recipient(fact, _, %Match{topic_revision: revision} = match)
       when is_integer(revision) and revision > 1 do
     recipient = match.recipient_id
@@ -337,6 +364,36 @@ defmodule GroupherServer.Subs.MatchEvents do
       {:error, :direct_preferences_disabled} -> {:error, :direct_evidence_pending}
       result -> result
     end
+  end
+
+  defp tag_evidence(match) do
+    rows =
+      Repo.all(
+        from(m in Match,
+          where: m.authorization_type == :public_post_topic,
+          where: m.operation_ref == ^match.operation_ref and m.scope_ref == ^match.scope_ref,
+          where: m.recipient_id == ^match.recipient_id,
+          order_by: m.condition_id
+        )
+      )
+
+    with true <- Enum.any?(rows, &(&1.match_ref == match.match_ref)),
+         true <- Enum.all?(rows, &same_tag_origin?(&1, match)),
+         {:ok, verified} <- verify_matches(rows, nil, nil, nil) do
+      {:ok, subscription_evidence(verified)}
+    else
+      false -> {:error, :topic_source_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp same_tag_origin?(row, match) do
+    fields = ~w(source_event_id occurrence_ref operation_ref occurred_at target_ref selection_ref
+                community_ref scope_ref recipient_id topic_revision topic_snapshot_id)a
+    Map.take(row, fields) == Map.take(match, fields) and
+      row.source_event_id == row.occurrence_ref and is_nil(row.member_id) and
+      is_nil(row.private_boundary) and row.topic_evidence["coverage"] == "tag_history" and
+      row.topic_evidence["actor_id"] == match.topic_evidence["actor_id"]
   end
 
   defp verify_matches(matches, fact, domain, verified_match) do

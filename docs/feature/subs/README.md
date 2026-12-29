@@ -14,7 +14,7 @@
 
 ## 私有成员实例
 
-社区所有者在受控写权启用时，通过 updatePrivateMembership 对空社区启用私有范围。首次边界为 1。授予或撤销都要提交当前边界，撤销须指定原成员实例。重放返回原回执和当前边界。再次加入会建立新实例，旧发生不能复用新授权。成员关系由 [CMS 成员权威](../../../backend/api/lib/groupher_server/cms/communities/private_members.ex) 管理。社区、文章、评论的公开读取路径核对当前成员和社区所有者。私有 Post 首发按发生时的成员边界冻结候选，并在消费、读回和撤销时核对原实例。见[真实发布与退出重入回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/private_publication_joint_test.exs)。私有 Post 顶层评论和解答按各自发生事务冻结成员边界。私有 Doc 使用封存发布的成员边界。撤权关闭本人选择，重新加入后须重新选择。私有 Ticket、引用及评论直接角色合并仍待联验。
+社区所有者在受控写权启用时，通过 updatePrivateMembership 对空社区启用私有范围。首次边界为 1。授予或撤销都要提交当前边界，撤销须指定原成员实例。重放返回原回执和当前边界。再次加入会建立新实例，旧发生不能复用新授权。成员关系由 [CMS 成员权威](../../../backend/api/lib/groupher_server/cms/communities/private_members.ex) 管理。社区、文章、评论的公开读取路径核对当前成员和社区所有者。私有 Post 首发按发生时的成员边界冻结候选，并在消费、读回和撤销时核对原实例。见[真实发布与退出重入回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/private_publication_joint_test.exs)。私有 Post 顶层评论和解答按各自发生事务冻结成员边界。私有 Doc 使用封存发布的成员边界。撤权关闭本人选择，重新加入后须重新选择。私有 Post 同社区引用须核验两端绑定，顶层评论提及和直接角色按原成员实例合并。私有 Ticket 仍待来源及读证。
 
 ## 当前可用路径
 

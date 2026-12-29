@@ -40,7 +40,7 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
          {:ok, source} <- Query.lock_selection(key),
          {:ok, _} <- verify_selection(selection, source),
          {:ok, current} <- Query.current(key),
-         {:ok, targets} <- Query.targets(selection),
+         {:ok, targets} <- Query.targets(selection, source, mode),
          {:ok, result} <- Persist.sync(selection, current, targets),
          {:ok, _} <-
            CMS.Mentions.SubscriptionSource.capture(

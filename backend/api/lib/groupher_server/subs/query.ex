@@ -36,7 +36,7 @@ defmodule GroupherServer.Subs.Query do
          {:ok, %{scope_ref: _} = fact} <- CMS.post_subscription_scope(article, actor),
          true <-
            is_nil(Map.get(fact, :private_boundary)) or
-             option in [:post_comment, :post_solution, :doc_release],
+             option in [:post_comment, :post_solution, :doc_release, :post_reference],
          {:ok, selected} <- current(fact.community_ref, actor.id, fact.scope_ref, option) do
       {:ok, %{scope_ref: fact.scope_ref, current: selected}}
     else

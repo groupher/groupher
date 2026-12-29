@@ -42,12 +42,20 @@ defmodule GroupherServer.Subs.ResourceEvents do
   )
 
   event(:subs_reference_scan,
+    optional: [:private_boundary],
     required:
       @scope ++ [:cursor, :source_ref, :source_scope, :snapshot_ref, :actor_id, :occurrence_type],
     identity: [:origin_ref, :cursor],
     compare:
       (@scope -- [:origin_ref]) ++
-        [:source_ref, :source_scope, :snapshot_ref, :actor_id, :occurrence_type],
+        [
+          :source_ref,
+          :source_scope,
+          :snapshot_ref,
+          :actor_id,
+          :occurrence_type,
+          :private_boundary
+        ],
     validator: :valid_reference?,
     require_suboperation: true
   )
@@ -125,6 +133,12 @@ defmodule GroupherServer.Subs.ResourceEvents do
       occurred_at: edge.first_seen_at,
       suboperation_ref: edge.id
     }
+
+    payload =
+      case Map.get(domain, :private_boundary) do
+        nil -> payload
+        boundary -> Map.put(payload, :private_boundary, boundary)
+      end
 
     EventHub.persist(registry!(), :subs_reference_scan, 1, payload, meta)
   end
