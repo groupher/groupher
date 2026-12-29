@@ -4,10 +4,12 @@ export const communitySubscriptionChoice = graphql(`
   query CommunitySubscriptionChoice($community: String!) {
     communitySubscriptionChoice(community: $community) {
       postAvailable
+      topicAvailable
       current {
         subscriptionId
         revision
         paused
+        emailEnabled
       }
     }
   }
@@ -36,6 +38,7 @@ export const updateCommunitySubscription = graphql(`
         subscriptionId
         revision
         paused
+        emailEnabled
       }
     }
   }

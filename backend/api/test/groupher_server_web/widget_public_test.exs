@@ -971,6 +971,7 @@ defmodule GroupherServerWeb.WidgetPublicTest do
         ctx.lord,
         Ecto.UUID.generate(),
         ctx.community,
+        false,
         %{source | path: "/checkout"}
       )
 
@@ -1013,7 +1014,10 @@ defmodule GroupherServerWeb.WidgetPublicTest do
     payload = Jason.encode!(%{ref: ref})
     assert post(request_headers(), endpoint, payload).status == 404
     listing = Jason.encode!(%{postInnerId: visible["post_inner_id"]})
-    assert %{"items" => [public_item]} = post(request_headers(), endpoint, listing) |> json_response(200)
+
+    assert %{"items" => [public_item]} =
+             post(request_headers(), endpoint, listing) |> json_response(200)
+
     assert public_item["comment_inner_id"] == first.inner_id
 
     {:ok, session} = GroupherServer.Accounts.Profiles.BrowserSessions.create(ctx.lord)

@@ -36,7 +36,9 @@ defmodule GroupherServer.CMS.Articles.Commands.CommunityTrashSupport do
            ),
          {:ok, _} <-
            Effects.visibility_changed(binding, community, operation_ref),
-         {:ok, _} <- CMS.Communities.update_count_field(community, article.thread) do
+         {:ok, _} <- CMS.Communities.update_count_field(community, article.thread),
+         {:ok, _} <-
+           Effects.recheck_comment_notices(article, {:community, community.id}, operation_ref) do
       {:ok, :pass}
     end
   end

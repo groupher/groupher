@@ -187,7 +187,7 @@ defmodule GroupherServer.CMS.FrontDesk do
   def article_lite(ref, actor, opts), do: Article.read_lite(ref, actor, opts)
 
   @doc "Reads a confirmed top-level Comment with its author and current public Post parent."
-  defdelegate post_comment_result(article_id, community, comment_id, actor \\ nil), to: Article
+  defdelegate post_comment_result(article_id, community, comment_id, actor), to: Article
 
   @doc "Reads an explicitly selected Article Snapshot after edit admission."
   def article_snapshot(article_id, snapshot_id, community, actor, opts \\ []) do

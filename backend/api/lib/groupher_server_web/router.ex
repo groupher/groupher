@@ -102,6 +102,7 @@ defmodule GroupherServerWeb.Router do
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       analyze_complexity: true,
+      token_limit: Limits.token_limit(:ordinary),
       max_complexity: Limits.max_complexity(:mcp)
     )
   end
@@ -119,6 +120,11 @@ defmodule GroupherServerWeb.Router do
 
     post("/mcp-calls", GroupherServerWeb.Controller.McpMonitor, :record)
     post("/mcp-feedbacks", GroupherServerWeb.Controller.McpMonitor, :feedback)
+  end
+
+  scope "/internal/event-hub", log: false do
+    pipe_through(:graph_no_store)
+    post("/retry", GroupherServerWeb.Controller.EventHubRecovery, :retry)
   end
 
   pipeline :graphql do

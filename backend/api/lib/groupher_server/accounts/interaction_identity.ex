@@ -24,17 +24,17 @@ defmodule GroupherServer.Accounts.InteractionIdentity do
       Repo.transact_result(fn ->
         with {:ok, :pass} <- Analysis.detach_interaction_identity(user_id),
              %User{} = actor <- Repo.get(User, user_id),
-             {:ok, recipients} <- Messaging.detach_interaction_actor(actor),
-             {:ok, users} <- Mailbox.update_status_many_in_transaction(recipients) do
-          {:ok, [actor | users]}
+             {:ok, _recipients} <- Messaging.detach_interaction_actor(actor) do
+          {:ok, actor}
         else
           nil -> {:error, :interaction_actor_not_found}
           {:error, _} = error -> error
         end
       end)
 
-    with {:ok, users} <- result do
-      Mailbox.invalidate_users(users)
+    case result do
+      {:ok, actor} -> Mailbox.invalidate_users([actor])
+      {:error, _} = error -> error
     end
   end
 end

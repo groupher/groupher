@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.Monitor.ApiDetectorContractTest do
     actual =
       for root <- [:query, :mutation],
           {name, field} <- Absinthe.Schema.lookup_type(Schema, root).fields,
-          not is_nil(Schema.ApiFields.field_action(root, field, Schema)),
+          not is_nil(Schema.PublicContract.api_field_action(root, field, Schema)),
           do: "#{root}.#{name}"
 
     assert Enum.sort(actual) == Enum.sort(ApiRules.operations() -- ["mixed"])

@@ -56,7 +56,9 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Returns the public User Ticket selected by its Community number."
-  def public_ticket(%Community{} = community, inner_id), do: Query.public(community, inner_id)
+  def public_ticket(%Community{} = community, inner_id, viewer \\ nil) do
+    Query.public(community, inner_id, viewer)
+  end
 
   @doc "Returns one internal Ticket after read_internal Gate admission."
   def internal_ticket(%Community{} = community, ticket_id, %User{} = actor) do
@@ -89,8 +91,8 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Computes batched current public User Ticket progress for Post IDs."
-  def post_progress(%Community{} = community, post_ids) do
-    Query.post_progress(community, post_ids)
+  def post_progress(%Community{} = community, post_ids, viewer \\ nil) do
+    Query.post_progress(community, post_ids, viewer)
   end
 
   @doc "Returns current public target projections for a batch of Activity Ticket IDs."
@@ -118,9 +120,30 @@ defmodule GroupherServer.CMS.Tickets do
     Query.linked_to_post_internal(community, post_id, actor)
   end
 
+  @doc "建单时的可选标题和摘要按 UTF-8 字节计量。省略字段时沿用来源内容。"
+  def creation_limits, do: [title: [max: 200], digest: [max: 2000]]
+
+  @doc "在建单事务前验证显式提交的标题和摘要，保留缺省值。"
+  def validate_creation(attrs) when is_map(attrs) do
+    changeset =
+      Enum.reduce(
+        creation_limits(),
+        Ecto.Changeset.cast({%{}, %{title: :string, digest: :string}}, attrs, [:title, :digest],
+          empty_values: []
+        ),
+        fn {key, [max: max]}, changeset ->
+          Ecto.Changeset.validate_length(changeset, key, max: max, count: :bytes)
+        end
+      )
+
+    if changeset.valid?, do: {:ok, attrs}, else: {:error, changeset}
+  end
+
   @doc "Creates a public User Ticket from a public Post."
   def create_from_post(%Community{} = community, post_id, attrs, %User{} = actor, command_id) do
-    Commands.CreateFromPost.execute(community, post_id, attrs, actor, command_id)
+    with {:ok, attrs} <- validate_creation(attrs) do
+      Commands.CreateFromPost.execute(community, post_id, attrs, actor, command_id)
+    end
   end
 
   @doc "Creates a private Worker under a User Ticket."
@@ -132,14 +155,16 @@ defmodule GroupherServer.CMS.Tickets do
         %User{} = actor,
         command_id
       ) do
-    Commands.CreateWorker.execute(
-      community,
-      parent_id,
-      attrs,
-      expected_version,
-      actor,
-      command_id
-    )
+    with {:ok, attrs} <- validate_creation(attrs) do
+      Commands.CreateWorker.execute(
+        community,
+        parent_id,
+        attrs,
+        expected_version,
+        actor,
+        command_id
+      )
+    end
   end
 
   @doc "Creates an internal Case Ticket."

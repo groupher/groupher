@@ -75,7 +75,7 @@ const finding = {
   ratioPpm: 150_000,
   firstSeenAt: windowFrom,
   lastSeenAt: windowUntil,
-  component: 'community_analysis_pages',
+  component: 'analysis_trend_pages',
   detector: 'mcp_parameter_error',
   reason: 'dimension:invalid_enum',
   computedAt: ingestedBefore,
@@ -123,13 +123,13 @@ it.each([
     gate.mockReturnValue({ can: () => true, loading: false, error: null })
     request.mockClear()
     request.mockResolvedValue({ pagedMcpCalls: { entries: [], latestReceivedAt } })
-    const { unmount } = renderInsights({ view: 'traces', tool: 'community_analysis_pages' })
+    const { unmount } = renderInsights({ view: 'traces', tool: 'analysis_trend_pages' })
 
     expect(await screen.findByText(`mcp_insights.${label}`)).toBeTruthy()
     expect(request).toHaveBeenCalledWith(
       mcpTraces,
       expect.objectContaining({
-        filter: expect.objectContaining({ tool: 'community_analysis_pages' }),
+        filter: expect.objectContaining({ tool: 'analysis_trend_pages' }),
       }),
       { accountScope: 'viewer' },
     )
@@ -180,11 +180,11 @@ it('opens actual evidence using the finding window, cutoff and evidence filters'
   })
   const { unmount } = renderInsights({ findingId, evidenceLogin: 'viewer' })
 
-  const evidence = await screen.findByRole('link', { name: /community_analysis_pages/ })
+  const evidence = await screen.findByRole('link', { name: /analysis_trend_pages/ })
   expect(JSON.parse(evidence.dataset.search ?? '{}')).toMatchObject({
     view: 'traces',
     callId,
-    tool: 'community_analysis_pages',
+    tool: 'analysis_trend_pages',
     login: 'viewer',
     windowStart: windowFrom,
     windowEnd: windowUntil,
@@ -226,7 +226,7 @@ it('refreshes a stale snapshot and uses the new evidence bounds for list and sin
       },
     })
   const { unmount } = renderInsights({ findingId })
-  const trace = await screen.findByRole('link', { name: /community_analysis_pages/ })
+  const trace = await screen.findByRole('link', { name: /analysis_trend_pages/ })
   expect(await screen.findByText('monitor.evidenceSnapshotChanged')).toBeTruthy()
   const list = screen.getByRole('link', { name: 'mcp_insights.open_traces' })
   for (const link of [trace, list]) {
@@ -343,7 +343,7 @@ it('shows the tool manifest and links feedback to its one public call', async ()
   gate.mockReturnValue({ can: () => true, loading: false, error: null })
   request.mockClear()
   const tools = renderInsights({ view: 'tools' })
-  expect(screen.getAllByText('community_analysis_pages').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('analysis_trend_pages').length).toBeGreaterThan(0)
   expect(request).not.toHaveBeenCalled()
   tools.unmount()
 
@@ -370,7 +370,7 @@ it('shows the tool manifest and links feedback to its one public call', async ()
     login: 'viewer',
     result: 'failed',
   })
-  const evidence = await screen.findByRole('link', { name: /community_analysis_pages/ })
+  const evidence = await screen.findByRole('link', { name: /analysis_trend_pages/ })
   expect(screen.getByText(/20%.*1 \/ 5/)).toBeTruthy()
   expect(JSON.parse(evidence.dataset.search ?? '{}')).toMatchObject({
     view: 'traces',
@@ -441,7 +441,7 @@ it('opens recurrence evidence in its exact release and allows explicit reopen af
   })
 
   const { unmount } = renderInsights({ findingId, reviewEvidence: true })
-  const trace = await screen.findByRole('link', { name: /community_analysis_pages/ })
+  const trace = await screen.findByRole('link', { name: /analysis_trend_pages/ })
   expect(JSON.parse(trace.dataset.search ?? '{}')).toMatchObject({
     callId,
     mcpRelease: 'v3',
@@ -485,7 +485,7 @@ it('opens supplemental history without applying the original snapshot window to 
   )
 
   const { unmount } = renderInsights({ findingId, historyEvidence: true })
-  const trace = await screen.findByRole('link', { name: /community_analysis_pages/ })
+  const trace = await screen.findByRole('link', { name: /analysis_trend_pages/ })
   const target = JSON.parse(trace.dataset.search ?? '{}')
   expect(target).toMatchObject({ callId })
   expect(target).toMatchObject({ windowEnd: ingestedBefore, visibleUntil: ingestedBefore })

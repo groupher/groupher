@@ -4,7 +4,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   CMS FrontDesk facade.
 
   通过父资源公开路径和评论编号读取，核验两端可见性。
-  `:body` 只返回编号与正文文档，不加载作者或组装互动状态。
+  `:body` 与 `:published_body` 分别读取编辑器正文和 公开 Markdown 投影，均按公开路径鉴权。
   Stable Comment database IDs are accepted only in internal mode. `:article_context`
   is a trusted internal view used by command code that needs the Comment and
   its resolved Article context; it does not bypass write authorization.
@@ -180,7 +180,7 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
   end
 
   defp read_public(view, community, thread, article_inner_id, inner_id, actor, opts)
-       when view in [:default, :body] do
+       when view in [:default, :body, :published_body] do
     with {:ok, article} <-
            CMS.FrontDesk.Article.comment_parent(
              community,
@@ -202,6 +202,10 @@ defmodule GroupherServer.CMS.FrontDesk.Comment do
     with {:ok, comment} <- load_body_comment(query, [:json, :version]) do
       {:ok, Map.put(comment, :request_community_slug, community_slug)}
     end
+  end
+
+  defp public_view(:published_body, query, _article, _community_slug) do
+    load_body_comment(query, [:markdown, :digest, :version])
   end
 
   defp public_view(:default, query, article, community_slug) do

@@ -10,7 +10,7 @@ defmodule GroupherServerWeb.GraphQL.ApiObservation do
   alias Absinthe.Resolution.Projector
   alias GroupherServer.{Auth, CMS, FrontDesk}
   alias CMS.Model.Community
-  alias GroupherServerWeb.Schema.ApiFields
+  alias GroupherServerWeb.Schema.PublicContract
 
   @impl true
   def before_resolution(
@@ -38,8 +38,18 @@ defmodule GroupherServerWeb.GraphQL.ApiObservation do
 
     {targets, _} =
       Enum.map_reduce(fields, %{}, fn field, communities ->
-        action = ApiFields.field_action(operation.type, field.schema_node, execution.schema)
-        reference = field.argument_data[:community] || field.argument_data[:community_ref]
+        action =
+          PublicContract.api_field_action(operation.type, field.schema_node, execution.schema)
+
+        operation_entry = execution.context[:public_operations][field.alias || field.name]
+
+        reference =
+          if operation_entry && operation_entry.locator != [],
+            do: get_in(field.argument_data, operation_entry.locator)
+
+        reference =
+          reference || field.argument_data[:community] || field.argument_data[:community_ref]
+
         {community, communities} = target(action, reference, communities)
         key = field.alias || field.name
         operation_type = if action, do: "#{operation.type}.#{field.schema_node.identifier}"
@@ -93,7 +103,14 @@ defmodule GroupherServerWeb.GraphQL.ApiObservation do
   @doc "复用本字段已确定的目标资源，仅供内部准入校验使用。"
   def community(%{context: %{api_request: true}} = resolution) do
     [key] = Absinthe.Resolution.path(resolution)
-    reference = resolution.arguments[:community] || resolution.arguments[:community_ref]
+    entry = GroupherServerWeb.GraphQL.PublicAdmission.operation(resolution)
+
+    reference =
+      if entry && entry.locator != [],
+        do: get_in(resolution.arguments, Enum.map(entry.locator, &Access.key/1))
+
+    reference =
+      reference || resolution.arguments[:community] || resolution.arguments[:community_ref]
 
     case {get_in(resolution.acc, [__MODULE__, :targets, key]), reference} do
       {%{community: %Community{id: expected} = community}, %Community{id: actual}}

@@ -70,7 +70,7 @@ defmodule GroupherServer.Test.Monitor.McpReviewRegressionTest do
     {:ok, user} = db_insert(:user)
     {:ok, community} = mock_community(user)
     now = DateTime.utc_now(:second)
-    for _ <- 1..6, do: insert_call(community.id, now, "community_analysis_pages")
+    for _ <- 1..6, do: insert_call(community.id, now, "analysis_trend_pages")
     opts = %{from: DateTime.add(now, -300), until: now, coverage: fn _, _ -> {:ok, :pass} end}
     assert {:ok, _} = Monitor.finding_scan({:community, community.id}, :mcp_parameter_error, opts)
 
@@ -85,7 +85,7 @@ defmodule GroupherServer.Test.Monitor.McpReviewRegressionTest do
 
     assert before.evidence_complete
 
-    late = insert_call(community.id, now, "community_analysis_pages")
+    late = insert_call(community.id, now, "analysis_trend_pages")
 
     assert {:ok, after_page} =
              Monitor.Findings.McpParameterError.evidence({:community, community.id}, finding, %{})
@@ -155,7 +155,7 @@ defmodule GroupherServer.Test.Monitor.McpReviewRegressionTest do
     range = {:community, a.id}
     {:ok, basic} = CMS.community_passport_scope(reader, a)
     now = DateTime.utc_now(:second)
-    call = insert_call(a.id, now, "community_analysis_pages")
+    call = insert_call(a.id, now, "analysis_trend_pages")
     call |> Ecto.Changeset.change(login: "someone") |> Repo.update!()
     assert {:ok, %{entries: [_]}} = Monitor.mcp_view(:page, actor, range, basic, %{}, %{})
 

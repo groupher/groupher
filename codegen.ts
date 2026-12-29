@@ -8,13 +8,17 @@ export const sharedDocuments = [
   'frontend/core/schemas/pages/article.fragments.ts',
   'frontend/core/schemas/pages/articleStats.ts',
   'frontend/core/schemas/pages/post.ts',
+  'frontend/core/schemas/pages/search.ts',
   'frontend/core/schemas/pages/blog.ts',
   'frontend/core/schemas/pages/ticket.ts',
+  'frontend/core/schemas/pages/ticket-operation.generated.ts',
   'frontend/core/schemas/pages/ticketFeedback.ts',
   'frontend/core/schemas/pages/changelog.ts',
   'frontend/core/schemas/pages/doc.ts',
   'frontend/core/schemas/pages/doc.fragments.ts',
   'frontend/core/schemas/pages/community.ts',
+  'frontend/core/schemas/pages/postSubscription.ts',
+  'frontend/core/schemas/pages/postTopics.ts',
   'frontend/core/schemas/pages/action.ts',
   'frontend/core/schemas/pages/misc.ts',
   'frontend/core/schemas/pages/credentials.ts',
@@ -57,9 +61,11 @@ export const sharedDocuments = [
   'frontend/core/unit/DsbThread/schema/tags.ts',
   'frontend/core/lib/graphql/content-publisher.ts',
   'frontend/core/unit/PostThread/schema.ts',
+  'frontend/core/unit/WidgetItemEditor/schema.ts',
   'frontend/core/unit/DsbThread/CMS/Docs/Import/schema.ts',
   'frontend/core/unit/DsbThread/CMS/Docs/Import/fragments.ts',
   'frontend/core/query/viewer.ts',
+  'frontend/core/query/inbox.ts',
   'frontend/core/query/memberPreview.ts',
   'frontend/core/query/viewTracker.ts',
   'frontend/core/query/mentionsGraph.ts',
@@ -77,7 +83,7 @@ export const monitorDocuments = [
 
 const clientPreset = {
   preset: 'client',
-  config: { scalars: { DateTime: 'string' }, useTypeImports: true },
+  config: { scalars: { DateTime: 'string', UUID: 'string' }, useTypeImports: true },
   presetConfig: { fragmentMasking: false },
 }
 

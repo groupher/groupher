@@ -25,6 +25,14 @@ import { articleStats, articleStatsBatch } from './articleStats'
 import { toArticlePageFilter } from './filter'
 import { articleQueryKeys, viewerQueryKeys } from './key'
 
+// Only account-scoped keys may contain content visible to the current administrator.
+const postRead = (key: readonly unknown[], scope?: string | null) =>
+  scope
+    ? { queryKey: [...viewerQueryKeys.all, scope, ...key], meta: { hydration: 'private' as const } }
+    : { queryKey: key, meta: { hydration: 'public' as const } }
+
+const reader = (scope?: string | null) => (scope ? { accountScope: scope } : { publicOnly: true })
+
 /** Reads the shared Article page contract. */
 const posts = (
   filter: TPagedArticlesParams,

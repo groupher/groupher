@@ -132,16 +132,22 @@ defmodule GroupherServer.CMS.Widgets.Annotations do
         )
 
       sources = installation_sources(owner, id, community)
-      permitted = from(a in PageAnnotation, as: :annotation,
-        join: s in subquery(sources), as: :submission, on: true,
-        where: field(a, ^owner) == ^id and (a.visibility == :inherit or exists(admins)), select: a.id)
+
+      permitted =
+        from(a in PageAnnotation,
+          as: :annotation,
+          join: s in subquery(sources),
+          as: :submission,
+          on: true,
+          where: field(a, ^owner) == ^id and (a.visibility == :inherit or exists(admins)),
+          select: a.id
+        )
         |> GroupherServer.CMS.Widgets.Moderation.with_decision(:annotation, :visible)
 
       Enum.reduce_while(edits, {:ok, 0}, fn {key, note}, {:ok, count} ->
         query =
           from(a in PageAnnotation,
-            where:
-              a.item_key == ^key and a.id in subquery(permitted)
+            where: a.item_key == ^key and a.id in subquery(permitted)
           )
 
         case Repo.update_all(query, set: [note: note, updated_at: DateTime.utc_now(:second)]) do

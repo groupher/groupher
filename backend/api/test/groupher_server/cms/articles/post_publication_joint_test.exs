@@ -6,7 +6,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
   use GroupherServer.TestMate, async: false
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{EventHub, Jobs, Messaging, Performance, ReviewBot, Subs}
+  alias GroupherServer.{Accounts, EventHub, Jobs, Messaging, Performance, ReviewBot, Subs}
+  alias Accounts.Model.User
+  alias Messaging.{DeliveryRoute, DeliveryStore}
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias CMS.Model.{ArticleEvent, BindingInstance, CommandReceipt, PostPublication}
   alias CMS.Model.Mentions.{Receipt, Relation}
@@ -27,7 +29,11 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
           event_hub_test_assemblies: [
             EventHub.registry!().event_names,
             PostPublicationJoint.registry!().event_names,
-            PostRecovery.registry!().event_names
+            PostRecovery.registry!().event_names,
+            CMS.Comments.NoticeFact.registry!().event_names,
+            CMS.Tickets.NoticeFact.registry!().event_names,
+            CMS.RequestFacts.registry!().event_names,
+            Subs.ResourceEvents.registry!().event_names
           ]
         ] do
       old = Application.fetch_env(:groupher_server, key)
@@ -92,16 +98,18 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       event = Repo.get_by!(Event, type: "post_direct_requested", causation_id: root.id)
       assert event.dispatch_status == :pending
       assert {:ok, _} = Jobs.EventHubWake.wake(registry)
-      assert {:ok, 0} = Jobs.EventHubWake.wake(registry)
 
-      job =
-        Repo.one!(
-          from(j in Oban.Job,
-            where:
-              j.worker == "GroupherServer.Jobs.EventHubConsume" and
-                j.queue == "event_hub_isolated" and j.args["listener"] == "isolated_post_direct"
-          )
+      jobs =
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.EventHubConsume" and
+              j.queue == "event_hub_isolated" and j.args["listener"] == "isolated_post_direct" and
+              j.args["partition"] == 0
         )
+
+      job = Repo.one!(jobs)
+      assert {:ok, _} = Jobs.EventHubWake.wake(registry)
+      assert Repo.one!(jobs).id == job.id
 
       assert %{"partition" => 0, "isolated" => true} = job.args
 
@@ -163,6 +171,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
     test "原渠道缺证有界退避，撤销后新任务可以独立收敛", f do
       {registry, fact, subscription} = inbox_work(f)
+      simulate_missing_channel(f.reader)
 
       original =
         Repo.get_by!(Event,
@@ -265,6 +274,95 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, %{^key => :terminated}} = direct([{fact, receipt}])
     end
 
+    test "首发站内读批量核对原 R 与 Match，隐藏和恢复沿用原范围", f do
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
+      registry = PostPublicationJoint.registry!()
+      {fact, root} = scan_source(f)
+      assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
+      assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
+      assert [%Match{} = match] = matches(fact)
+
+      assert %Receipt{} =
+               receipt =
+               Repo.get_by(Receipt,
+                 occurrence_ref: fact.occurrence_ref,
+                 recipient_id: f.reader.id
+               )
+
+      row = %{
+        notice_id: 1,
+        actor_id: f.author.id,
+        occurrence: {"publication", fact.occurrence_ref},
+        scope: {"binding", fact.scope_ref},
+        occurred_at: fact.occurred_at,
+        reasons: [
+          {"mention", receipt.instance_id, 1},
+          {"subscription", match.match_ref, match.channel_generation}
+        ]
+      }
+
+      read = fn rows ->
+        Repo.transact_result(fn -> CMS.Articles.PostInboxAccess.proofs(f.reader.id, rows) end)
+      end
+
+      {result, sample} = SqlCapture.capture("joint", "p1-read", fn -> read.([row]) end)
+      assert {:ok, {ids, _, %{1 => location}}} = result
+      assert ids == MapSet.new([1])
+      assert location.community == f.community.slug
+      assert location.thread == :post
+
+      {batch, batched} =
+        SqlCapture.capture("joint", "p1-read-batch", fn ->
+          read.(Enum.map(1..51, &%{row | notice_id: &1}))
+        end)
+
+      assert {:ok, {ids, _, _}} = batch
+      assert MapSet.size(ids) == 51
+
+      assert SqlCapture.counts(sample.queries)["select-count"] ==
+               SqlCapture.counts(batched.queries)["select-count"]
+
+      IO.inspect({SqlCapture.counts(sample.queries), sample.elapsedUs, batched.elapsedUs},
+        label: "P1 inbox 1/51"
+      )
+
+      assert {:error, :unavailable} =
+               read.([%{row | reasons: [{"mention", Ecto.UUID.generate(), 1}]}])
+
+      delivery =
+        Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+
+      assert {:ok, _} = EventHub.handoff(registry, delivery.id, %{})
+      assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+      assert {:ok, %{entries: [%{id: id, read_ref: token}]}} =
+               Messaging.inbox_page(f.reader.id, :mention, 10, nil)
+
+      assert {:ok, %{title: title, url: url}} =
+               Messaging.inbox_detail(f.reader.id, Integer.to_string(id))
+
+      assert title == location.title
+      assert url == "/#{location.community}/post/#{location.inner_id}"
+      assert {:error, _} = Messaging.inbox_detail(f.author.id, Integer.to_string(id))
+      assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(f.reader.id)
+      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(f.reader.id, token)
+      assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(f.reader.id)
+
+      article = Repo.get!(CMS.Model.Article, fact.target_ref)
+      assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.community)
+      assert {:ok, {ids, _, %{}}} = read.([row])
+      assert MapSet.size(ids) == 0
+      _ = restore_with_scan(f, item, root)
+      assert {:ok, {ids, _, %{1 => ^location}}} = read.([row])
+      assert ids == MapSet.new([1])
+
+      _ = remove_direct(f, fact)
+      assert {:ok, {ids, _, _}} = read.([%{row | reasons: [hd(row.reasons)]}])
+      assert MapSet.size(ids) == 0
+      assert {:ok, {ids, _, _}} = read.([row])
+      assert ids == MapSet.new([1])
+    end
+
     test "隐藏期间直接提及偏好关开，恢复不复活原渠道代次", f do
       assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
       command = Ecto.UUID.generate()
@@ -363,8 +461,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
           try do
             assert {:ok, results} = direct([{fact, receipt}])
-            expected = if unquote(first) == :settings, do: {:enabled, {1, 1}}, else: :pending
-            assert Map.values(results) == [expected]
+            assert Map.values(results) == [{:enabled, {1, 1}}]
           after
             Repo.delete_all(
               from(p in GroupherServer.Messaging.DirectPreferences.Proof,
@@ -410,6 +507,9 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
         assert {:ok, :mention} = deliver_direct(root.id, f.reader)
         assert {:ok, %{mention: 1, notification: 0}} = NotificationRead.summary(f.reader.id)
+
+        assert {:ok, %{entries: [%{id: _, read_ref: _}]}} =
+                 Messaging.inbox_page(f.reader.id, :mention, 10, nil)
 
         assert {:ok, [%{id: message, unread: true}]} =
                  Messaging.NotificationStore.page(f.reader.id, 10, "mention")
@@ -475,6 +575,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, [%{id: message}]} =
                Messaging.NotificationStore.page(f.reader.id, 10, "mention")
 
+      assert_inbox_only(f.reader.id)
+
       id = Ecto.UUID.generate()
       assert {:ok, %{current: paused}} = change_choice(f.community, f.reader, f.rule, :pause, id)
       assert {:ok, _} = change_choice(f.community, f.reader, paused, :resume)
@@ -487,6 +589,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       )
 
       assert {:ok, :mention} = deliver_direct(event.causation_id, f.reader)
+      notice_id = assert_inbox_only(f.reader.id)
+      assert_mail_freeze_denied(f.reader.id, notice_id)
 
       assert {:ok, [%{id: ^message, unread: true}]} =
                Messaging.NotificationStore.page(f.reader.id, 10, "mention")
@@ -498,8 +602,19 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(f.reader.id)
     end
 
+    test "默认授权直接提及，首次显式关闭终止原依据", f do
+      {_, _, event} = inbox_work(f)
+      assert {:ok, :mention} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, %{mention: 1}} = NotificationRead.summary(f.reader.id)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), false, 0)
+      assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 1)
+      assert {:ok, :notification} = deliver_direct(event.causation_id, f.reader)
+      assert {:ok, %{mention: 0, notification: 1}} = NotificationRead.summary(f.reader.id)
+    end
+
     test "原提及缺设置时真实 Match 延后，后来开启也不追认", f do
       {registry, _, event} = inbox_work(f)
+      simulate_missing_channel(f.reader)
       assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
       assert {:error, :direct_evidence_pending} = deliver_direct(event.causation_id, f.reader)
 
@@ -515,6 +630,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       command = Ecto.UUID.generate()
       assert {:ok, post} = publish(f, command)
       {fact, _, _, receipt} = evidence(f, post.id, command)
+      simulate_missing_channel(f.reader)
       key = {fact.occurrence_ref, fact.scope_ref, receipt.instance_id, f.reader.id}
       assert {:ok, %{^key => :pending}} = direct([{fact, receipt}])
       assert {:ok, _} = set_direct(f.reader, Ecto.UUID.generate(), true, 0)
@@ -531,6 +647,55 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
       assert [%Receipt{revoked_at: %DateTime{}}] =
                rows[{fact.occurrence_ref, fact.scope_ref, f.reader.id}]
     end
+  end
+
+  defp assert_inbox_only(recipient) do
+    notice_id =
+      Repo.one!(
+        from(n in "notice_facts",
+          prefix: "messaging",
+          where: n.recipient_id == ^recipient,
+          select: n.id
+        )
+      )
+
+    reasons =
+      Repo.all(
+        from(r in "notice_reasons",
+          prefix: "messaging",
+          where: r.notice_id == ^notice_id,
+          select: {r.type, r.inbox_generation, r.email_generation}
+        )
+      )
+
+    assert Enum.any?(reasons, fn {type, inbox, _} -> type == "mention" and is_integer(inbox) end)
+    assert Enum.any?(reasons, fn {type, _, _} -> type == "subscription" end)
+    assert Enum.all?(reasons, fn {_, _, email} -> is_nil(email) end)
+    notice_id
+  end
+
+  defp assert_mail_freeze_denied(recipient, notice_id) do
+    email = Repo.get!(User, recipient).email
+
+    assert {:ok, _} =
+             DeliveryRoute.register(recipient, 0, email, true, Ecto.UUID.generate())
+
+    route = {recipient, 1, :private}
+    assert {:ok, id} = DeliveryStore.plan(notice_id, "shared", 1, route, %{daily: 10})
+    assert {:ok, claim} = DeliveryStore.claim([id], "worker", 10, true)
+    identity = {:email, "isolated", String.replace(Ecto.UUID.generate(), "-", ""), 1}
+
+    proof = %{
+      now: 10,
+      channel_enabled: true,
+      routes: %{id => route},
+      proofs: %{id => %{revision: 1, continuity: 1, reasons: %{mention: :eligible}}}
+    }
+
+    assert {:error, :reconcile_only} =
+             DeliveryStore.freeze_verified(recipient, claim, identity, "request", fn -> proof end)
+
+    assert {:error, :attempt_mismatch} = DeliveryStore.proof(identity)
   end
 
   defp remove_direct(f, fact) do
@@ -616,6 +781,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
 
     assert {:ok, post} = result
     {fact, event, mention_edge, receipt} = evidence(f, post.id, command)
+    refute Repo.get_by(CMS.Outbox.Event, event: "mention.notify", resource_id: "post:#{post.id}")
     assert fact.rule_boundary == f.rule.boundary
     assert mention_edge.occurrences_count == 2
     assert receipt.occurrence_ref == fact.occurrence_ref
@@ -651,6 +817,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     assert source_event_id == event.id
     default = EventHub.registry!()
     assert {:ok, :checked} = EventHub.check_declarations!()
+    assert Map.has_key?(default.listeners, :follow_notice)
     refute Map.has_key?(default.events, :post_first_visible)
     refute Map.has_key?(default.events, :post_direct_requested)
     refute Map.has_key?(default.listeners, :isolated_post_direct)
@@ -855,9 +1022,24 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {stale, replay_sql} = SqlCapture.capture("review_replay", "post_publication_joint", release)
     assert {:ok, :stale} = stale
 
-    for table <- ["post_publications", "event_hub_events", "mention_receipts"] do
+    review_events =
+      Repo.all(
+        from(e in Event, where: e.operation_ref == ^request_id, select: {e.type, e.business_key})
+      )
+
+    assert Enum.sort(review_events) == [
+             {"post_comment_review_page",
+              Jason.encode!([article.id, article.id, request_id, "first"])},
+             {"post_first_visible", Jason.encode!([fact.occurrence_ref])}
+           ]
+
+    for {table, count} <- [
+          {"post_publications", 1},
+          {"event_hub_events", 2},
+          {"mention_receipts", 1}
+        ] do
       insert? = &(&1.source == table and &1.verb == "INSERT")
-      assert Enum.count(sql.queries, insert?) == 1
+      assert Enum.count(sql.queries, insert?) == count
       refute Enum.any?(held_sql.queries, insert?)
       refute Enum.any?(replay_sql.queries, insert?)
     end
@@ -1181,8 +1363,8 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
            ) == 11
 
     registry = EventHub.registry!()
-    assert registry.events == %{}
-    assert registry.listeners == %{}
+    refute Map.has_key?(registry.events, :subs_match_created)
+    refute Map.has_key?(registry.listeners, :isolated_subs_match)
   end
 
   test "后续页不会在原连续绑定被撤销后使用新社区的公开权限", f do
@@ -1217,6 +1399,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     {other, _} = choose_reader(f)
     registry = PostPublicationJoint.registry!()
     {fact, root} = scan_source(f)
+    simulate_missing_channel(f.reader)
     assert {:ok, _} = EventHub.handoff(registry, root.id, %{})
     assert {:ok, [%WorkItem{status: :completed}]} = scan_next(registry)
     by_recipient = Map.new(matches(fact), &{&1.recipient_id, &1})
@@ -1880,8 +2063,60 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
              with_inbox_access(registry, event, reader, page)
   end
 
+  test "统一收件箱按 Gate 保留退订已读 P1 历史", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, _event} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+
+    page = fn -> Messaging.inbox_page(reader.id, :notification, 10, nil) end
+
+    assert {:ok, %{entries: [%{id: message_id, read_ref: ref}]}} = page.()
+    assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(reader.id, ref)
+
+    {:ok, rule} = Subs.current_community(f.community, reader)
+    id = Ecto.UUID.generate()
+    assert {:ok, _} = change_choice(f.community, reader, rule, :cancel, id)
+
+    assert {:ok, %{entries: [%{id: ^message_id, read: true}]}} = page.()
+
+    assert_recheck(
+      registry,
+      fact,
+      reader,
+      Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+    )
+
+    assert {:ok, %{entries: [%{id: ^message_id, read: true}]}} = page.()
+    assert {:error, _} = Messaging.confirm_inbox(f.author.id, ref)
+    assert {:ok, _} = move(f, community_without_domain(f.author), fact)
+    assert_no_original_publication(page.())
+  end
+
+  test "统一收件箱在退订后不保留未读 P1", f do
+    reader = subscription_only_reader(f)
+    {registry, fact, _event} = inbox_work(f)
+    assert {:ok, [%WorkItem{status: :completed}]} = inbox_next(registry)
+    page = fn -> Messaging.inbox_page(reader.id, :notification, 10, nil) end
+    assert {:ok, %{entries: [%{read: false}]}} = page.()
+
+    {:ok, rule} = Subs.current_community(f.community, reader)
+    id = Ecto.UUID.generate()
+    assert {:ok, _} = change_choice(f.community, reader, rule, :cancel, id)
+    assert_no_original_publication(page.())
+
+    assert_recheck(
+      registry,
+      fact,
+      reader,
+      Repo.get_by!(CommandReceipt, command_id: id).operation_ref
+    )
+
+    assert {:ok, %{entries: []}} = page.()
+  end
+
   test "有真实直接提及但其独立渠道依据未接入时保留待核验", f do
     {registry, _, _} = inbox_work(f)
+    simulate_missing_channel(f.reader)
 
     {result, sample} =
       SqlCapture.capture("pending", "subs_match_inbox", fn -> inbox_next(registry) end)
@@ -2196,8 +2431,7 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
             "subs_post_scan_page",
             "post_direct_requested"
           ],
-        or_where:
-          e.type == "subs_match_recheck_scope" and e.operation_ref in subquery(close)
+        or_where: e.type == "subs_match_recheck_scope" and e.operation_ref in subquery(close)
       )
 
     Repo.delete_all(
@@ -2230,6 +2464,12 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
                select: e.id
              )
            ) == [root.id]
+  end
+
+  defp assert_no_original_publication({:ok, %{entries: []}}), do: :ok
+
+  defp assert_no_original_publication(result) do
+    assert {:error, %{reason: :inbox_unavailable}} = result
   end
 
   defp move(f, destination, fact) do
@@ -2409,6 +2649,15 @@ defmodule GroupherServer.Test.CMS.Articles.PostPublicationJointTest do
     IO.inspect({path, SqlCapture.counts(sample.queries), sample.elapsedUs, slowest},
       label: "Subs inbox SQL"
     )
+  end
+
+  defp simulate_missing_channel(reader) do
+    alias Messaging.DirectPreferences.Proof
+
+    assert {1, _} =
+             Repo.update_all(from(p in Proof, where: p.recipient_id == ^reader.id),
+               set: [generation: nil, enabled: nil, operation_ref: nil]
+             )
   end
 
   defp inbox_work(f) do

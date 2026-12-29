@@ -21,7 +21,13 @@
 - `/:community/doc` and canonical doc routes
 - root health、not-found 和保留路径处理
 
-本地开发：
+## 读取身份与缓存
+
+[服务端加载器](src/server/community.ts)通过 [getPrivateRequestToken](src/server/graphql.ts) 获取当前成员凭据。读取到凭据时，响应设置为 `private, no-store`。后续加载器追加缓存标签时必须保留该限制。匿名社区页面按 Cookie 区分缓存，Blog、Changelog 和公开文档导航树使用匿名投影。登录成员能读取获授权的私有文档正文，不代表导航树可以携带凭据。
+
+修改加载器时同步核对[允许读取成员身份的入口](../../scripts/check-community-contract.mjs)，从仓库根目录运行 `pnpm --filter @groupher/frontend-community run check:contract` 和 `pnpm test frontend/community/src/server`，检查匿名、成员、撤权及跨会话读取。
+
+## 本地开发
 
 ```bash
 pnpm run dev:community

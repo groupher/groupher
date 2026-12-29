@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.Interactions.Events do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.Interactions.{ErrorCat, Model.InteractionEvent}
+  alias CMS.Interactions.{ErrorCat, InboxOrigin, Model.InteractionEvent}
   alias CMS.Model.{Article, ArticleBinding, Comment, Community}
 
   @doc "Ticket 读取检查源交接和失败，使用实际来源身份。"
@@ -208,8 +208,11 @@ defmodule GroupherServer.CMS.Interactions.Events do
       )
 
     case Repo.insert_all(InteractionEvent, query) do
-      {1, _} -> {:ok, event_id}
-      {0, _} -> {:error, :interaction_event_binding_missing}
+      {1, _} ->
+        InboxOrigin.capture(event_id)
+
+      {0, _} ->
+        {:error, :interaction_event_binding_missing}
     end
   end
 end

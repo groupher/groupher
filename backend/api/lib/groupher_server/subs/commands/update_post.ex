@@ -35,7 +35,7 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
 
   @doc "只接受公开 Post 的新评论或解答变化选项，用户身份来自当前 actor。"
   def execute(
-        %Article{thread: :post, id: target} = post,
+        %Article{thread: thread, id: target} = post,
         %User{id: user_id} = actor,
         command_id,
         %{
@@ -47,12 +47,15 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
         } =
           params
       )
-      when map_size(params) == 5 and action in [:select, :pause, :resume, :cancel] and
-             option in [:post_comment, :post_solution] and is_integer(scope) and scope > 0 and
+      when map_size(params) == 5 and
+             action in [:select, :pause, :resume, :cancel, :enable_email, :disable_email] and
+             ((thread == :post and option in [:post_comment, :post_solution, :post_reference]) or
+                (thread == :ticket and option == :ticket_activity) or
+                (thread == :doc and option == :doc_release)) and is_integer(scope) and
+             scope > 0 and
              is_integer(id) and id >= 0 and is_integer(revision) and revision >= 0 and
              is_integer(user_id) and user_id > 0 and is_binary(target) do
-    if Subs.Config.enabled?() and
-         Application.get_env(:groupher_server, :post_publication_joint, false) do
+    if Subs.Config.enabled?() and Subs.Config.publication_enabled?() do
       update(post, params, actor, command_id)
     else
       {:error, :subs_disabled}

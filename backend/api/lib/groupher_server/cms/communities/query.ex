@@ -34,8 +34,11 @@ defmodule GroupherServer.CMS.Communities.Query do
       #=> #Ecto.Query<from c in Community, ...>
   """
   @spec public_query() :: Ecto.Query.t() | {:error, term()}
-  def public_query do
-    CMS.Gate.scope(Community, nil, :list, CommunityContext.public())
+  def public_query, do: public_query(nil)
+
+  @doc "按当前查看者的成员资格和社区生命周期生成列表范围。"
+  def public_query(viewer) do
+    CMS.Gate.scope(Community, viewer, :list, CommunityContext.public())
   end
 
   @doc "Checks for Admin or subscriber relationships outside the supplied user set."

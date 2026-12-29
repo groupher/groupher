@@ -23,7 +23,7 @@ defmodule GroupherServer.Test.Monitor.McpRetentionRound3Test do
           Repo.insert!(%Call{
             call_id: Ecto.UUID.generate(),
             environment: Window.environment(),
-            tool: "community_analysis_pages",
+            tool: "analysis_trend_pages",
             result: "rejected",
             failure_stage: "parameter",
             failure_field: "arguments",
@@ -43,7 +43,7 @@ defmodule GroupherServer.Test.Monitor.McpRetentionRound3Test do
         environment: Window.environment(),
         scope_key: "global",
         source: "mcp",
-        component: "community_analysis_pages",
+        component: "analysis_trend_pages",
         detector: "mcp_parameter_error",
         detector_version: 2,
         reason: "arguments:invalid_input",

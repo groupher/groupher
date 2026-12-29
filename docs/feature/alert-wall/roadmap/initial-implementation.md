@@ -172,7 +172,7 @@ Case：open -> resolved 或 superseded；终态不重开，新举报/新检测�
 
 ## 5. 权限与读取合同
 
-新增 action 的契约来源为 `packages/contracts` 的 gate.contract.json，沿用生成 GateAction/前端常量和 Passport 校验。
+新增 action 的契约来源为 `packages/contracts` 的 permissions/actions.contract.json，沿用生成 GateAction/前端常量和 Passport 校验。
 社区 action 使用 context grant；平台 action 使用 global grant。全局 god 仍按已有 Registry 行为处理，
 但自批禁止作为业务条件，即使 god 也不能批准自己的 UGC。
 

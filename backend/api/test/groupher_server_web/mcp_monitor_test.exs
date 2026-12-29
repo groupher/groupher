@@ -71,7 +71,7 @@ defmodule GroupherServerWeb.McpMonitorTest do
     assert Repo.get!(Call, attrs["call_id"]).duration_ms == attrs["duration_ms"]
 
     invalid =
-      load_call("community_analysis_pages")
+      load_call("analysis_trend_pages")
       |> Map.put("summary", %{"days" => 7, "received" => "some free-form personal information"})
 
     assert post_call(signed, invalid).status == 422
@@ -257,7 +257,7 @@ defmodule GroupherServerWeb.McpMonitorTest do
 
     assert %{"total" => 13, "succeeded" => 13, "p95DurationMs" => 1.0} = overview
 
-    assert [%{"tool" => "community_analysis_pages", "category" => "missing_capability"}] =
+    assert [%{"tool" => "analysis_trend_pages", "category" => "missing_capability"}] =
              page["entries"]
 
     assert %{"eligibleCalls" => 12, "feedbackCalls" => 10} = page
@@ -420,7 +420,7 @@ defmodule GroupherServerWeb.McpMonitorTest do
     end
   end
 
-  defp call_attrs, do: load_call("community_analysis_pages")
+  defp call_attrs, do: load_call("analysis_trend_pages")
 
   defp load_call(tool) do
     %{

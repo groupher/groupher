@@ -19,6 +19,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
   alias Accounts.Model.CollectFolderEntry
   alias CMS.Articles.{BindingInstances, MutationLock, Numbering}
+  alias CMS.Articles.CoAuthors.Effects, as: CoAuthorEffects
 
   alias CMS.Model.{
     Article,
@@ -64,6 +65,8 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          {:ok, :pass} <- ensure_no_ticket_link(thread, article.id, source_community_id),
          {:ok, :different_community} <- ensure_different_community(source, destination),
          {:ok, destination_binding} <- prepare_destination(article, destination),
+         {:ok, _} <-
+           CoAuthorEffects.article_visibility_changed(article, [source.id, destination.id]),
          {:ok, binding} <- move_binding(binding, destination_binding, destination, operation_ref),
          {:ok, _binding} <- Numbering.assign_binding_inner_id(binding) do
       {:ok, article}
@@ -174,6 +177,7 @@ defmodule GroupherServer.CMS.Articles.BindingPersist do
          {:ok, :pass} <- ensure_can_remove_published_article(locked_article.id, binding),
          {:ok, :pass} <- ensure_binding_not_collected(binding),
          {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
+         {:ok, _} <- CoAuthorEffects.article_visibility_changed(locked_article, [community.id]),
          {:ok, {:closed, [_]}} <-
            BindingInstances.close_in_transaction([instance], operation_ref, :unbind),
          {:ok, _} <- CMS.Mentions.retire_binding_in_transaction(instance.id),

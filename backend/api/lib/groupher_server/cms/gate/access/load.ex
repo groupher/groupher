@@ -22,7 +22,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load do
     to: GroupherServer.CMS.Gate.Access.Load.Query
 
   @doc "Builds Article authorization facts without requiring an ArticleBinding."
-  defdelegate article_author_management(actor, article),
+  defdelegate article_author_management(actor, article, mode),
     to: GroupherServer.CMS.Gate.Access.Load.Query
 
   @doc "Delegates actor-scoped comment/5 to the owning implementation."

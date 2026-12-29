@@ -24,7 +24,8 @@ defmodule GroupherServerWeb.Middleware.PutCurrentUser do
   @behaviour Absinthe.Middleware
 
   @doc "Copies the current user from the context into the field arguments when present."
-  def call(%{context: %{cur_user: cur_user}} = resolution, _) do
+  def call(%{context: %{cur_user: _}} = resolution, _) do
+    cur_user = GroupherServerWeb.GraphQL.PublicAdmission.viewer(resolution)
     arguments = resolution.arguments |> Map.merge(%{cur_user: cur_user})
 
     %{resolution | arguments: arguments}

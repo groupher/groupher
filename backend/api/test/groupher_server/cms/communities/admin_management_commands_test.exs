@@ -3,6 +3,7 @@ defmodule GroupherServer.Test.CMS.Communities.AdminManagementCommandsTest do
 
   alias GroupherServer.CMS
   alias CMS.Communities.Admins.Commands.{Remove, UpdatePermissions}
+  alias CMS.Communities.Admins.Requests.Commands.Create
   alias CMS.Model.{CommunityAdmin, CommunityAdminRequest}
 
   test "permission replacement checks revision and writes new Passport facts" do
@@ -71,19 +72,17 @@ defmodule GroupherServer.Test.CMS.Communities.AdminManagementCommandsTest do
         })
       )
 
-    request =
-      Repo.insert!(
-        CommunityAdminRequest.changeset(%CommunityAdminRequest{}, %{
-          community_id: community.id,
-          subject_user_id: admin_user.id,
-          created_by_id: admin_user.id,
-          type: :apply,
-          status: :pending,
-          proposed_permissions: %{},
-          revision: 1,
-          expires_at: DateTime.add(DateTime.utc_now(:second), 86_400)
-        })
-      )
+    assert {:ok, request} =
+             Create.execute(
+               community,
+               admin_user,
+               :apply,
+               %{},
+               admin_user,
+               Ecto.UUID.generate()
+             )
+
+    assert request.original_recipient_ids == [lord.id]
 
     assert {:ok, true} =
              Remove.execute(community, admin.id, admin.revision, lord, Ecto.UUID.generate())

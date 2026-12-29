@@ -53,13 +53,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
   end
 
   @doc "Resolves an Article Page without interpreting resource query policy."
-  def article_page(_root, %{thread: thread} = args, %{context: context}) do
-    CMS.page_articles(
-      thread,
-      Map.get(args, :filter) || %{},
-      Map.get(args, :pagi),
-      Map.get(context, :cur_user)
-    )
+  def article_page(_root, %{thread: thread} = args, info) do
+    filter = args[:filter] || %{}
+    viewer = GroupherServerWeb.GraphQL.PublicAdmission.viewer(info)
+
+    with {:ok, pagi, opts} <-
+           GroupherServerWeb.GraphQL.PublicPagination.article_page(info, args[:pagi], filter) do
+      CMS.page_articles(thread, filter, pagi, viewer, opts)
+    end
   end
 
   @doc "Lists working copies in the community after checking edit access to the canonical article."
@@ -458,12 +459,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
     end
   end
 
-  defp do_read_article(
-         %{community: community, thread: thread, inner_id: inner_id},
-         %{context: context}
-       ) do
-    article_path = %{community: community, thread: thread, inner_id: inner_id}
-    FrontDesk.article(article_path, Map.get(context, :cur_user))
+  def markdown(body, _, info), do: GroupherServerWeb.GraphQL.PublicResult.markdown(body, info)
+  def truncated(body, _, info), do: GroupherServerWeb.GraphQL.PublicResult.truncated(body, info)
+
+  defp do_read_article(path, info) do
+    alias GroupherServerWeb.GraphQL.PublicAdmission
+    opts = if PublicAdmission.public_read?(info), do: [mode: :public], else: []
+    FrontDesk.article(path, PublicAdmission.viewer(info), opts)
   end
 
   defp article_path_community(%{community: %Community{} = community}) do

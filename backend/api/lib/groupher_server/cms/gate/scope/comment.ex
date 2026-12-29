@@ -41,6 +41,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
     with {:ok, _} <- validate_thread(context),
          %Ecto.Query{} = query <- CommunityChain.comment_parent(query) do
       query
+      |> CommunityChain.community_actor(:public, actor)
       |> maybe_filter_thread(context)
       |> filter_community(context)
       |> lifecycle_scope(context)

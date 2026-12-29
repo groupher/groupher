@@ -38,6 +38,8 @@ defmodule GroupherServer.CMS.Articles.Commands.CommunityRestore do
 
     change(fn canonical, operation_ref ->
       with {:ok, result} <- BindingTrashPersist.restore(canonical, community, trash_id, revision),
+           {:ok, _} <-
+             CMS.Articles.CoAuthors.Effects.article_visibility_changed(canonical, [community.id]),
            {:ok, :pass} <-
              CommunityTrashSupport.effects(
                result,

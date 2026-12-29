@@ -18,6 +18,19 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Community do
   alias Passport.GateAction, as: Action
 
   object :cms_mutation_community do
+    @desc "社区所有者按当前边界建立私有社区、授予或撤销成员实例。"
+    field :update_private_membership, :private_membership_update do
+      arg(:community, non_null(:string))
+      arg(:command_id, non_null(:id))
+      arg(:action, non_null(:private_membership_action))
+      arg(:user_id, non_null(:id))
+      arg(:member_id, non_null(:id))
+      arg(:boundary, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.update_private_membership/3)
+    end
+
     @desc "Create an Application-scoped Community Logo upload intent"
     field :create_community_application_logo_upload_intent,
           non_null(:application_logo_upload_intent) do

@@ -127,6 +127,16 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, [%{status: :completed}]} = consume(event)
       assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.owner.id)
 
+      assert {:ok, %{entries: [%{id: display_id, read_ref: ref, activity_type: "comment"}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+      assert {:ok, %{url: url}} = Messaging.inbox_detail(ctx.owner.id, to_string(display_id))
+      assert url == "/#{ctx.site.slug}/post/#{ctx.post.inner_id}#comment-#{comment.inner_id}"
+      assert {:error, _} = Messaging.inbox_detail(ctx.reader.id, to_string(display_id))
+      assert {:error, _} = Messaging.confirm_inbox(ctx.reader.id, ref)
+      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.owner.id, ref)
+      assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.owner.id)
+
       refute Repo.get_by(CMS.Model.CommunitySubscriber,
                user_id: ctx.reader.id,
                community_id: ctx.site.id
@@ -181,6 +191,9 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, %{entries: [%{id: original, read_ref: ref}]}} =
                NotificationRead.page(ctx.owner.id, "mention", 10, nil, 1, authorize)
 
+      assert {:ok, %{entries: [%{id: ^original}]}} =
+               GroupherServer.Messaging.inbox_page(ctx.owner.id, :mention, 10, nil)
+
       assert {:ok, 1} = NotificationRead.confirm(ctx.owner.id, ref, authorize)
 
       assert {:ok, _} =
@@ -195,6 +208,24 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
       assert {:ok, [%{status: :completed}]} = consume(change)
 
+      occurrence = Integer.to_string(reply.id)
+      recipient = ctx.owner.id
+
+      assert [{generation, nil}] =
+               Repo.all(
+                 from(n in "notice_facts",
+                   prefix: "messaging",
+                   join: r in "notice_reasons",
+                   prefix: "messaging",
+                   on: r.notice_id == n.id,
+                   where: n.recipient_id == ^recipient and n.occurrence_ref == ^occurrence,
+                   where: r.type == "reply" and is_nil(r.revoked_at),
+                   select: {r.inbox_generation, r.email_generation}
+                 )
+               )
+
+      assert is_integer(generation)
+
       assert {:ok, %{entries: [%{id: ^original}]}} =
                NotificationRead.page(ctx.owner.id, "notification", 10, nil, 1, authorize)
 
@@ -203,6 +234,135 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
       assert {:ok, _} = EventHub.handoff(CMS.Comments.NoticeFact.registry!(), change.id, %{})
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
+    end)
+  end
+
+  test "多条原发生共用批量读核验，来源失配拒绝整批", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      events =
+        for _ <- 1..3 do
+          {:ok, comment} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
+          [event] = events(comment)
+          assert {:ok, [%{status: :completed}]} = consume(event)
+          event
+        end
+
+      {page, sample} =
+        SqlCapture.capture("comments", "inbox-page", fn ->
+          Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+        end)
+
+      assert {:ok, %{entries: [%{actor_count: 1, read_ref: ref}]}} = page
+
+      if System.get_env("MEH04_SOURCE_SQL") == "1" do
+        IO.inspect({SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+          label: "comment viewer SQL"
+        )
+      end
+
+      event = List.last(events)
+      query = from(e in Model.Event, where: e.id == ^event.id)
+
+      assert {1, _} =
+               Repo.update_all(query,
+                 set: [payload: Map.put(event.payload, "actor_id", ctx.other.id)]
+               )
+
+      assert {:error, _} = Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+      assert {:error, _} = Messaging.inbox_summary(ctx.owner.id)
+      assert {:error, _} = Messaging.confirm_inbox(ctx.owner.id, ref)
+    end)
+  end
+
+  test "撤下提及后旧引用即时失效，恢复原回复但不回补未读", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.owner, plain(), Ecto.UUID.generate())
+
+      {:ok, reply} =
+        CMS.Comments.reply_comment(parent, body([ctx.owner]), ctx.reader, Ecto.UUID.generate())
+
+      [event] = events(reply)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+
+      assert {:ok, %{entries: [%{id: original, read_ref: ref}]}} =
+               Messaging.inbox_page(ctx.owner.id, :mention, 10, nil)
+
+      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.owner.id, ref)
+
+      assert {:ok, _} =
+               CMS.Comments.update_comment(reply, plain(), 1, ctx.reader, Ecto.UUID.generate())
+
+      assert {:error, _} = Messaging.confirm_inbox(ctx.owner.id, ref)
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.owner.id, :mention, 10, nil)
+      change = Repo.get_by!(Model.Event, causation_id: event.id)
+      assert {:ok, [%{status: :completed}]} = consume(change)
+
+      assert {:ok, %{entries: [%{id: ^original, read: true}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+      assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(ctx.owner.id)
+    end)
+  end
+
+  test "仅邮件回复复核原角色和账号代次", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, user} = db_insert(:user, %{email: "reply@example.invalid"})
+
+      assert {:ok, _} =
+               Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
+                 enabled: false,
+                 generation: 0
+               })
+
+      assert {:ok, _} =
+               Messaging.DeliveryRoute.register(
+                 user.id,
+                 0,
+                 user.email,
+                 true,
+                 Ecto.UUID.generate()
+               )
+
+      {:ok, parent} = create(ctx, user, plain(), Ecto.UUID.generate())
+      {:ok, reply} = CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+      [event] = events(reply)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
+
+      {notice, reason} =
+        Repo.one(
+          from(n in "notice_facts",
+            join: r in "notice_reasons",
+            on: r.notice_id == n.id,
+            join: d in "notice_deliveries",
+            on: d.notice_id == n.id,
+            where: n.recipient_id == ^user.id and d.channel == "email" and d.state == "pending",
+            select: {n.id, r.instance_ref}
+          ),
+          prefix: "messaging"
+        )
+
+      verify = fn ->
+        Repo.transact_result(fn ->
+          Messaging.DirectEmailAccess.verify_in_transaction(user.id, notice, "reply", reason)
+        end)
+      end
+
+      assert {:ok, :eligible} = verify.()
+      assert {:ok, _} = Messaging.DeliveryRoute.set_enabled(user.id, false, 1)
+      assert {:error, :unavailable} = verify.()
+    end)
+  end
+
+  test "未设置的父评论作者默认接收直属回复", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, user} = db_insert(:user)
+      {:ok, parent} = create(ctx, user, plain(), Ecto.UUID.generate())
+      {:ok, reply} = CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+      [event] = events(reply)
+      assert event.payload["recipient_id"] == user.id
+      assert {:ok, [%{status: :completed}]} = consume(event)
+      assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(user.id)
     end)
   end
 
@@ -221,6 +381,76 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, [%{status: :completed}]} = consume(mentioned)
       assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(ctx.reader.id)
       assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.other.id)
+
+      assert {:ok, %{entries: [%{id: direct_id, activity_type: "reply"}]}} =
+               Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+      assert {:ok, %{entries: [%{id: mention_id, read_ref: ref}]}} =
+               Messaging.inbox_page(ctx.other.id, :mention, 10, nil)
+
+      url = "/#{ctx.site.slug}/post/#{ctx.post.inner_id}#comment-#{reply.inner_id}"
+      assert {:ok, %{url: ^url}} = Messaging.inbox_detail(ctx.reader.id, to_string(direct_id))
+      assert {:ok, %{url: ^url}} = Messaging.inbox_detail(ctx.other.id, to_string(mention_id))
+      assert {:error, _} = Messaging.inbox_detail(ctx.other.id, to_string(direct_id))
+
+      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(ctx.other.id, ref)
+    end)
+  end
+
+  test "Post 隐藏使已就绪的评论和回复扫描失效，恢复沿用展示", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, parent} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
+
+      {:ok, reply} =
+        CMS.Comments.reply_comment(parent, plain(), ctx.owner, Ecto.UUID.generate())
+
+      for comment <- [parent, reply] do
+        [event] = events(comment)
+        assert {:ok, [%{status: :completed}]} = consume(event)
+      end
+
+      assert {:ok, %{entries: [%{id: comment_id, activity_type: "comment"}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+      assert {:ok, %{entries: [%{id: reply_id, activity_type: "reply"}]}} =
+               Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+      item = hide_post!(ctx)
+
+      {hidden, sample} =
+        SqlCapture.capture("post-comment-inbox", "binding-hidden", fn ->
+          Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+        end)
+
+      IO.inspect({SqlCapture.counts(sample.queries)["sql-count"], sample.elapsedUs},
+        label: "Post hidden inbox SQL {count, elapsed_us}"
+      )
+
+      assert {:ok, %{entries: []}} = hidden
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+      restore_post!(ctx, item)
+
+      assert {:ok, %{entries: [%{id: ^comment_id, read: false}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+
+      assert {:ok, %{entries: [%{id: ^reply_id, read: false}]}} =
+               Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+    end)
+  end
+
+  test "Post 恢复使隐藏时首次建立的扫描重新纳入原评论", ctx do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, comment} = create(ctx, ctx.reader, plain(), Ecto.UUID.generate())
+      [event] = events(comment)
+      assert {:ok, [%{status: :completed}]} = consume(event)
+
+      item = hide_post!(ctx)
+      assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
+      restore_post!(ctx, item)
+
+      assert {:ok, %{entries: [%{activity_type: "comment", read: false}]}} =
+               Messaging.inbox_page(ctx.owner.id, :notification, 10, nil)
     end)
   end
 
@@ -243,6 +473,12 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, _} = Ecto.UUID.cast(edit.payload["occurrence_ref"])
       assert {:ok, [%{status: :completed}]} = consume(edit)
       assert {:ok, %{notification: 1, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+      assert {:ok, %{unread_total_count: 2}} = Messaging.inbox_summary(ctx.owner.id)
+
+      assert {:ok, %{entries: [%{read_ref: ref}]}} =
+               Messaging.inbox_page(ctx.owner.id, :mention, 10, nil)
+
+      assert is_binary(ref)
 
       assert {:ok, _} =
                CMS.Comments.update_comment(
@@ -274,11 +510,14 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
 
                  create_command = Ecto.UUID.generate()
 
-                 assert {:error, %{reason: :command_result_unavailable}} =
-                          create(ctx, ctx.owner, body([ctx.reader]), create_command)
+                 # 作者可读取受审文章的回执，但审核解除前不能向其他人投递。
+                 content = body([ctx.reader])
+                 assert {:ok, comment} = create(ctx, ctx.owner, content, create_command)
+                 assert {:ok, replay} = create(ctx, ctx.owner, content, create_command)
+                 assert replay.id == comment.id
 
                  receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: create_command)
-                 comment = Repo.get_by!(CMS.Model.Comment, article_id: ctx.post.id)
+                 assert Repo.get_by!(CMS.Model.Comment, article_id: ctx.post.id).id == comment.id
 
                  assert receipt.operation_ref ==
                           Repo.get_by!(Model.Event,
@@ -390,14 +629,14 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
     end)
   end
 
-  test "旧用户缺证进入有界等待，首次设置不追认原发生", ctx do
+  test "未设置用户默认接收提及，首次确认启用保留原依据", ctx do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, user} =
         db_insert(:user, login: "legacy_" <> String.slice(Ecto.UUID.generate(), 0, 12))
 
       {:ok, comment} = create(ctx, ctx.owner, body([user]), Ecto.UUID.generate())
       [original] = events(comment)
-      refute Map.has_key?(original.payload, "generation")
+      assert %{"generation" => 1, "enabled" => true} = original.payload
 
       assert {:ok, _} =
                Messaging.update_direct_preferences(user, Ecto.UUID.generate(), %{
@@ -405,11 +644,8 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
                  generation: 0
                })
 
-      assert {:ok, [%{status: :pending}]} = consume(original)
-      work = Repo.get_by!(Model.WorkItem, event_id: original.id)
-      assert work.attempts == 1
-      assert work.last_error_code == "unknown_channel"
-      assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(user.id)
+      assert {:ok, [%{status: :completed}]} = consume(original)
+      assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(user.id)
     end)
   end
 
@@ -510,11 +746,17 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       [original] = events(comment)
       assert {:ok, [%{status: :completed}]} = consume(original)
       assert {:ok, %{notification: 0, mention: 1}} = NotificationRead.summary(ctx.owner.id)
+
+      assert {:ok, %{entries: [%{read_ref: ref}]}} =
+               Messaging.inbox_page(ctx.owner.id, :mention, 10, nil)
+
       command = Ecto.UUID.generate()
       params = %{enabled: false, generation: 1}
       assert {:ok, result} = Messaging.update_direct_preferences(ctx.owner, command, params)
       assert {:ok, ^result} = Messaging.update_direct_preferences(ctx.owner, command, params)
       check = Repo.get_by!(Model.Event, causation_id: original.id)
+      assert {:error, _} = Messaging.confirm_inbox(ctx.owner.id, ref)
+      assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(ctx.owner.id)
 
       assert {:ok, _} =
                Messaging.update_direct_preferences(ctx.owner, Ecto.UUID.generate(), %{
@@ -1220,6 +1462,32 @@ defmodule GroupherServer.Test.CMS.Comments.NoticeDeliveryTest do
       assert {:ok, [%{status: :completed}]} = consume(delayed)
       assert {:ok, %{notification: 0, mention: 0}} = NotificationRead.summary(ctx.owner.id)
     end)
+  end
+
+  defp hide_post!(ctx) do
+    assert {:ok, item} =
+             CMS.hide_community_trash(
+               ctx.site.slug,
+               :post,
+               ctx.post.id,
+               ctx.owner,
+               Ecto.UUID.generate()
+             )
+
+    item
+  end
+
+  defp restore_post!(ctx, item) do
+    assert {:ok, _} =
+             CMS.restore_community_trash(
+               ctx.site.slug,
+               :post,
+               ctx.post.id,
+               item.id,
+               item.record_revision,
+               ctx.owner,
+               Ecto.UUID.generate()
+             )
   end
 
   defp reviewer(ctx) do

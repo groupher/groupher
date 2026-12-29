@@ -11,7 +11,7 @@ import { openGithubEnvironment } from '../../support/environment/github.ts'
 
 const exec = promisify(execFile)
 
-/** 独占 job 中只读核对实际数据库；不主动调用消费者。 */
+/** 独占 job 中核对存储与授权后的收件箱读回，不主动调用消费者。 */
 export async function assertDrained(articleId: string, community: string, phase: 'vote' | 'undo') {
   let stage = 'environment'
   try {

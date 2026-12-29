@@ -223,6 +223,7 @@ defmodule GroupherServer.CMS.Widgets.Submissions do
   defp author_number(root, %{id: user, type: :anonymous}) do
     # Serialize allocation per discussion until the speech transaction commits.
     Repo.one!(from(a in Article, where: a.id == ^root, select: a.id, lock: "FOR NO KEY UPDATE"))
+
     next_number =
       from(n in "widget_author_numbers",
         prefix: "cms",

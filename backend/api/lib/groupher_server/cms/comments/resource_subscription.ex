@@ -56,6 +56,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
          {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
          {:ok, publication} <- publication(instance),
+         true <- is_nil(publication.private_boundary) == is_nil(data[:private_boundary]),
          {:ok, proofs} <- PostPublications.verify([publication.occurrence_ref]),
          {:ok, %{log: log, actor_id: actor_id}} <- ResourceSolution.verify(data, source.meta),
          true <- log.community_id == instance.community_id do
@@ -64,6 +65,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
         community_ref: instance.community_ref,
         scope_ref: instance.id,
         option_type: :post_solution,
+        community_id: instance.community_id,
+        private_boundary: data[:private_boundary],
         occurrence_ref: log.event_ref,
         operation_ref: log.operation_ref,
         occurred_at: log.occurred_at,
@@ -86,6 +89,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
       {:ok, state, fact, Map.fetch!(domains, instance.community_ref)}
     else
       false -> {:error, :invalid_source}
+      {:ok, %PostPublication{}} -> {:error, :invalid_source}
       nil -> {:error, :resource_unverified}
       {:error, _} = error -> error
     end
@@ -114,12 +118,16 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
          {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
          {:ok, publication} <- publication(instance),
-         {:ok, state} <- visibility(opened, instance) do
+         true <- is_nil(publication.private_boundary) == is_nil(data[:private_boundary]),
+         {:ok, state} <- visibility(opened, instance, data[:private_boundary]) do
       fact = %{
         target_ref: instance.article_id,
         community_ref: instance.community_ref,
         scope_ref: instance.id,
         option_type: :post_comment,
+        actor_id: opened.payload.actor_id,
+        community_id: instance.community_id,
+        private_boundary: data[:private_boundary],
         occurrence_ref: opened.id,
         operation_ref: opened.meta.operation_ref,
         occurred_at: opened.meta.occurred_at,
@@ -135,6 +143,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
       {:ok, state, fact, Map.fetch!(domains, instance.community_ref)}
     else
       false -> {:error, :invalid_source}
+      {:ok, %PostPublication{}} -> {:error, :invalid_source}
       nil -> {:error, :resource_unverified}
       {:error, _} = error -> error
     end
@@ -153,13 +162,14 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
     end
   end
 
-  defp visibility(opened, instance) do
+  defp visibility(opened, instance, boundary) do
     with %Comment{root_comment_id: nil} = comment <- Repo.get(Comment, opened.payload.comment_id),
          {:ok, role} <- NoticeFact.role(comment),
          data = Map.merge(opened.payload, role),
          data =
            Map.merge(data, %{
              recipient_id: role.role_recipient,
+             private_boundary: boundary,
              occurrence_ref: Integer.to_string(comment.id),
              community_ref: instance.community_ref
            }),

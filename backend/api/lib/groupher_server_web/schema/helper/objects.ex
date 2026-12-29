@@ -44,16 +44,17 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
 
       quote do
         object unquote(:"#{thread}_lite") do
+          meta(:restricted, true)
           @desc "Stable article ID, shared across community listings."
-          field(:id, non_null(:id))
+          field(:id, non_null(:id), meta: [visibility: :public])
           @desc "Content thread this article belongs to."
-          field(:thread, non_null(unquote(:"#{thread}_thread")))
+          field(:thread, non_null(unquote(:"#{thread}_thread")), meta: [visibility: :public])
           @desc "Article ID within the listed community and thread."
-          field(:inner_id, non_null(:id))
+          field(:inner_id, non_null(:id), meta: [visibility: :public])
           @desc "Published article title."
-          field(:title, non_null(:string))
+          field(:title, non_null(:string), meta: [visibility: :public])
           @desc "Short preview of the article body."
-          field(:digest, :string)
+          field(:digest, :string, meta: [visibility: :public])
           @desc "Bounded upvote member preview for this list entry."
           field(:meta, non_null(:article_lite_meta),
             resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_lite_preview_meta/3
@@ -75,12 +76,16 @@ defmodule GroupherServerWeb.Schema.Helper.Objects do
         end
 
         object unquote(:"#{thread}_page") do
+          meta(:restricted, true)
           @desc "Article summaries in the requested page."
-          field(:entries, non_null(list_of(non_null(unquote(:"#{thread}_lite")))))
+          field(:entries, non_null(list_of(non_null(unquote(:"#{thread}_lite")))),
+            meta: [visibility: :public]
+          )
+
           @desc "Pinned article summaries returned separately from the page entries."
           field(:pinned_entries, non_null(list_of(non_null(unquote(:"#{thread}_lite")))))
           @desc "Pagination metadata for the requested page."
-          field(:page_info, non_null(:page_info))
+          field(:page_info, non_null(:page_info), meta: [visibility: :public])
         end
       end
     end)

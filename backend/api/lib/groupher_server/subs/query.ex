@@ -27,13 +27,35 @@ defmodule GroupherServer.Subs.Query do
 
   def current_for_actor(_, _), do: {:error, :invalid_subscription_request}
 
+  @doc "只返回请求社区当前连续绑定上的本人选项。"
+  def post_choice(%{thread: thread} = article, %User{} = actor, option)
+      when (thread == :post and option in [:post_comment, :post_solution, :post_reference]) or
+             (thread == :ticket and option == :ticket_activity) or
+             (thread == :doc and option == :doc_release) do
+    with true <- Subs.Config.resource_enabled?(),
+         {:ok, %{scope_ref: _} = fact} <- CMS.post_subscription_scope(article, actor),
+         {:ok, selected} <- current(fact.community_ref, actor.id, fact.scope_ref, option) do
+      {:ok, %{scope_ref: fact.scope_ref, current: selected}}
+    else
+      false -> {:ok, nil}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc "只提供当前可读社区中已建域的站内选项。"
   def choice(community, %User{id: id} = actor) do
     with true <- Subs.Config.enabled?(),
          {:ok, canonical} <- CMS.check_resource_access(actor, :read, community),
          {:ok, domain} <- domain(canonical.ref),
          {:ok, selected} <- current(canonical.ref, id) do
-      {:ok, %{post_available: not is_nil(domain.post_enabled_from_boundary), current: selected}}
+      available = not is_nil(domain.post_enabled_from_boundary)
+
+      {:ok,
+       %{
+         post_available: available,
+         topic_available: available and Subs.Config.topics_enabled?(),
+         current: selected
+       }}
     else
       false -> {:ok, nil}
       {:error, :subs_domain_unavailable} -> {:ok, nil}
@@ -42,10 +64,10 @@ defmodule GroupherServer.Subs.Query do
   end
 
   @doc "分页仅返回本人仍有权查看的社区，暂停保留关系。"
-  def page_own(%User{id: id}, pagi) do
+  def page_own(%User{id: id} = actor, pagi) do
     if Subs.Config.enabled?() do
       query =
-        from(c in CMS.communities_public_query(),
+        from(c in CMS.communities_public_query(actor),
           where: c.ref in subquery(from(r in subquery(own_refs(id)), select: r.community_ref))
         )
 
@@ -82,6 +104,8 @@ defmodule GroupherServer.Subs.Query do
         on: c.subscription_id == s.id and c.community_ref == s.community_ref,
         join: ch in ConditionChannel,
         on: ch.condition_id == c.id and ch.channel_type == :inbox,
+        left_join: email in ConditionChannel,
+        on: email.condition_id == c.id and email.channel_type == :email,
         where: s.community_ref == ^ref and s.user_id == ^user_id and s.option_type == :post_topic,
         where: s.resource_scope_ref == 0 and is_nil(s.cancelled_at_boundary),
         where: c.option_type == :post_topic and is_nil(c.ended_at_boundary),
@@ -99,13 +123,17 @@ defmodule GroupherServer.Subs.Query do
           channel_generation: ch.generation,
           ended_at_boundary: c.ended_at_boundary,
           paused: c.paused,
+          email_enabled: not is_nil(email.enabled_from_boundary),
           topic_query: c.topic_query,
           topic_digest: c.topic_digest,
           topic_semantics: c.topic_semantics
         }
       )
 
-    {:ok, Repo.all(query)}
+    with {:ok, proof} <- CMS.private_membership_context_by_ref(ref, user_id) do
+      member_id = if proof == :public, do: nil, else: proof.member_id
+      {:ok, Repo.all(select_merge(query, [], %{member_id: type(^member_id, :integer)}))}
+    end
   end
 
   @doc "只在隔离域按稳定引用读取未取消关系。"
@@ -170,6 +198,8 @@ defmodule GroupherServer.Subs.Query do
         on: c.subscription_id == s.id and c.community_ref == d.community_ref,
         join: ch in ConditionChannel,
         on: ch.condition_id == c.id,
+        left_join: email in ConditionChannel,
+        on: email.condition_id == c.id and email.channel_type == :email,
         where: d.community_ref == ^community_ref and is_nil(d.retired_at),
         where: s.user_id == ^user_id and is_nil(s.cancelled_at_boundary),
         where:
@@ -187,6 +217,7 @@ defmodule GroupherServer.Subs.Query do
           post_generation: d.post_generation,
           module_start: d.post_enabled_from_boundary,
           condition_start: c.active_from_boundary,
+          email_enabled: not is_nil(email.enabled_from_boundary),
           channel_start: ch.enabled_from_boundary
         }
       )
@@ -244,6 +275,13 @@ defmodule GroupherServer.Subs.Query do
       )
 
     query =
+      if option in [:ticket_activity, :doc_release, :post_reference] do
+        where(query, [c, s], s.user_id != ^fact.actor_id)
+      else
+        query
+      end
+
+    query =
       if option == :post_topic do
         select_merge(query, [c], %{
           id: c.id,
@@ -255,7 +293,22 @@ defmodule GroupherServer.Subs.Query do
         query
       end
 
-    {:ok, Repo.all(query)}
+    {:ok, Repo.all(member_candidates(query, fact))}
+  end
+
+  defp member_candidates(query, %{community_id: site_id, private_boundary: boundary})
+       when is_integer(boundary) and boundary > 0 do
+    members = CMS.private_membership_candidates(site_id, boundary)
+
+    from([c, s] in query,
+      join: m in subquery(members),
+      on: m.recipient_id == s.user_id,
+      select_merge: %{member_id: m.member_id, private_boundary: type(^boundary, :integer)}
+    )
+  end
+
+  defp member_candidates(query, _) do
+    select_merge(query, [], %{member_id: nil, private_boundary: nil})
   end
 
   @doc "按稳定社区引用排序取得完整共享边界，调用者已经持有社区准入。"

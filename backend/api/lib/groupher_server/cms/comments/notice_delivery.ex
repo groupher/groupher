@@ -4,11 +4,11 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
       EventHub -> NoticeDelivery -> Messaging
   """
-  use GroupherServer.EventHub, key: :post_comment_notice, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :post_comment_notice
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo, Subs}
   alias CMS.Articles.{BindingInstances, MutationLock}
-  alias CMS.Comments.{NoticeFact, ResourceSubscription}
+  alias CMS.Comments.{DocNoticeWait, NoticeFact, ResourceSubscription}
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
   alias CMS.Model.{ArticleBinding, BindingInstance, Comment, CommentBody, CommentLifecycle}
   alias CMS.Model.Mentions.{Receipt, Relation}
@@ -41,7 +41,10 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
     end
   end
 
-  def handle(%EventHub.Event{type: :post_comment_noticed, payload: data, meta: meta}, callback) do
+  def handle(
+        %EventHub.Event{type: :post_comment_noticed, payload: data, meta: meta} = origin,
+        callback
+      ) do
     with true <- callback.item_key == Jason.encode!([:target, :user, [data.recipient_id]]),
          true <- meta.suboperation_ref == "#{data.scope_ref}:#{data.recipient_id}",
          %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
@@ -49,11 +52,11 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
            instance.article_id == data.article_ref and
              instance.community_ref == data.community_ref and
              instance.physical_binding_id == data.physical_binding_id,
-         {:ok, _} <- ResourceSubscription.prepare(instance.article_id, instance.community_id),
+         {:ok, _} <- prepare_subscription(data, instance),
          {:ok, :pass} <-
            MutationLock.admit([instance.article_id], [instance.community_id], :exclusive),
-         {:ok, _} <- deliver(data, meta, instance) do
-      {:ok, :completed}
+         {:ok, result} <- deliver(origin, instance) do
+      if result == :doc_mention_waiting, do: {:ok, result}, else: {:ok, :completed}
     else
       {:error, reason}
       when reason in [:unknown_role, :unknown_channel, :temporarily_hidden, :recovery_required] ->
@@ -64,7 +67,21 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
     end
   end
 
-  defp deliver(data, meta, instance) do
+  defp prepare_subscription(%{source_thread: source}, _) when is_binary(source) do
+    {:ok, :outside}
+  end
+
+  defp prepare_subscription(_, instance) do
+    ResourceSubscription.prepare(instance.article_id, instance.community_id)
+  end
+
+  defp subscription_evidence(%{source_thread: source}, _) when is_binary(source) do
+    {:ok, %{}}
+  end
+
+  defp subscription_evidence(data, meta), do: Subs.resource_evidence_in_transaction(data, meta)
+
+  defp deliver(%{payload: data, meta: meta} = origin, instance) do
     role = if data.role == "reply", do: :reply, else: :comment
 
     source =
@@ -84,28 +101,55 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
       source: source
     }
 
-    with {:ok, state} <- state(data, meta, instance) do
+    with {:ok, state} <- delivery_state(data, meta, instance) do
       case state do
         :closed ->
           Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :withdrawn})
 
-        :hidden ->
+        state when state in [:hidden, :personal_hidden] ->
           case Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :hidden}) do
-            {:ok, :unavailable} -> {:error, :temporarily_hidden}
+            {:ok, :unavailable} -> hold(origin, input, state)
             result -> result
           end
 
         :visible ->
-          with {:ok, direct} <- evidence(data, meta, role),
-               {:ok, subscriptions} <- Subs.resource_evidence_in_transaction(data, meta) do
-            combined = Map.merge(direct, subscriptions)
-
-            Messaging.reconcile_comment_notice_in_transaction(%{
-              input
-              | source: put_elem(source, tuple_size(source) - 1, combined)
-            })
+          with {:ok, proof} <- DocNoticeWait.status(origin) do
+            deliver_current(proof, input, data, meta, role)
           end
       end
+    end
+  end
+
+  defp hold(%{payload: %{source_thread: source}} = origin, input, state)
+       when is_binary(source) do
+    with {:ok, wait} <- DocNoticeWait.defer(origin, state) do
+      case wait do
+        :expired ->
+          Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :withdrawn})
+
+        _ ->
+          {:ok, :doc_mention_waiting}
+      end
+    end
+  end
+
+  defp hold(_, _, _), do: {:error, :temporarily_hidden}
+
+  defp deliver_current(:suspended, _, _, _, _), do: {:ok, :doc_mention_waiting}
+
+  defp deliver_current(:expired, input, _, _, _) do
+    Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :withdrawn})
+  end
+
+  defp deliver_current(_, input, data, meta, role) do
+    with {:ok, direct} <- evidence(data, meta, role),
+         {:ok, subscriptions} <- subscription_evidence(data, meta) do
+      combined = Map.merge(direct, subscriptions)
+
+      Messaging.reconcile_comment_notice_in_transaction(%{
+        input
+        | source: put_elem(input.source, tuple_size(input.source) - 1, combined)
+      })
     end
   end
 
@@ -171,6 +215,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
          data =
            Map.merge(data, %{
              recipient_id: recipient,
+             private_boundary: fact.private_boundary,
              occurrence_ref: fact.resource_occurrence,
              community_ref: fact.community_ref
            }),
@@ -183,12 +228,26 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
   defp original_direct(fact, direct, recipient) do
     with true <- direct.payload.recipient_id == recipient,
-         {:ok, :visible} <- state(direct.payload, direct.meta, fact.instance) do
+         {:ok, :visible} <- delivery_state(direct.payload, direct.meta, fact.instance) do
       evidence(direct.payload, direct.meta, :comment)
     else
       _ -> {:error, :resource_unverified}
     end
   end
+
+  defp delivery_state(%{private_member_id: id, private_boundary: boundary} = data, meta, instance) do
+    case CMS.Communities.PrivateMembers.verify(
+           instance.community_id,
+           data.recipient_id,
+           boundary,
+           id
+         ) do
+      {:ok, :eligible} -> state(data, meta, instance)
+      {:error, _} -> {:ok, :closed}
+    end
+  end
+
+  defp delivery_state(data, meta, instance), do: state(data, meta, instance)
 
   defp state(data, meta, instance) do
     comment = Repo.get(Comment, data.comment_id)
@@ -214,7 +273,8 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
   defp verify_live(data, meta, instance, comment, ids) do
     with true <-
-           comment.thread == :post and comment.article_id == data.article_ref and
+           comment.thread == NoticeFact.source_thread(data) and
+             comment.article_id == data.article_ref and
              comment.author_id == data.actor_id and
              DateTime.compare(comment.inserted_at, meta.occurred_at) != :gt,
          true <- origin_valid?(data, meta),
@@ -236,16 +296,37 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
         |> CMS.Gate.scope(
           recipient,
           :read,
-          CommentContext.for_thread(:post, community_id: instance.community_id)
+          CommentContext.for_thread(comment.thread, community_id: instance.community_id)
         )
+
+      viewer =
+        if is_integer(data[:private_boundary]) do
+          Repo.get!(Accounts.Model.User, community.user_id)
+        end
 
       public =
         CMS.Gate.scope(
           Comment,
-          nil,
+          viewer,
           :read,
-          CommentContext.for_thread(:post, community_id: instance.community_id)
+          CommentContext.for_thread(comment.thread, community_id: instance.community_id)
         )
+
+      public =
+        if viewer do
+          from(c in public,
+            where:
+              not exists(
+                from(b in CMS.Model.CommentReviewBlock,
+                  where:
+                    b.comment_id == parent_as(:gate_comment_lifecycle).comment_id and
+                      is_nil(b.resolved_at)
+                )
+              )
+          )
+        else
+          public
+        end
 
       visible =
         Repo.all(
@@ -255,12 +336,19 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
           )
         )
 
-      enabled = CMS.Communities.Enable.allow_thread(Repo.preload(community, :dashboard), :post)
+      enabled =
+        CMS.Communities.Enable.allow_thread(Repo.preload(community, :dashboard), comment.thread)
 
-      if enabled == {:ok, :post} and Enum.sort(visible) == Enum.sort(ids) do
-        {:ok, :visible}
-      else
-        {:ok, :hidden}
+      cond do
+        enabled == {:ok, comment.thread} and Enum.sort(visible) == Enum.sort(ids) ->
+          {:ok, :visible}
+
+        is_binary(data[:source_thread]) and enabled == {:ok, comment.thread} ->
+          public_ids = Repo.all(from(c in public, where: c.id in ^ids, select: c.id))
+          {:ok, if(Enum.sort(public_ids) == Enum.sort(ids), do: :personal_hidden, else: :hidden)}
+
+        true ->
+          {:ok, :hidden}
       end
     else
       {:error, :unknown_role} = error -> error
@@ -284,7 +372,8 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
         false
 
       marker ->
-        marker.payload["scope_ref"] == data.scope_ref and
+        marker.payload["source_thread"] == data[:source_thread] and
+          marker.payload["scope_ref"] == data.scope_ref and
           marker.payload["article_ref"] == data.article_ref and
           marker.payload["actor_id"] == data.actor_id and
           marker.payload["physical_binding_id"] == data.physical_binding_id and
@@ -305,7 +394,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
   defp evidence(data, meta, role) do
     direct =
-      if data.role_recipient == data.recipient_id and
+      if NoticeFact.source_thread(data) == :post and data.role_recipient == data.recipient_id and
            data.occurrence_ref == Integer.to_string(data.comment_id) do
         [{role, "comment:#{data.comment_id}"}]
       else
@@ -315,8 +404,14 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
     with {:ok, mentions} <- mention(data, meta),
          {:ok, channel} <- Messaging.comment_channel_in_transaction(data) do
       Enum.reduce_while(direct ++ mentions, {:ok, %{}}, fn key, {:ok, acc} ->
-        case channel(data, key, channel) do
-          {:ok, proof} -> {:cont, {:ok, Map.put(acc, key, proof)}}
+        source = {:comment, data.occurrence_ref, data.scope_ref}
+
+        with {:ok, proof} <- channel(data, key, channel),
+             {:ok, email} <-
+               Messaging.email_source_channel_in_transaction(data.recipient_id, source) do
+          proof = if proof.revoked, do: proof, else: %{proof | email: email}
+          {:cont, {:ok, Map.put(acc, key, proof)}}
+        else
           {:error, _} = error -> {:halt, error}
         end
       end)

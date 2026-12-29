@@ -371,7 +371,10 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
       const capability = verifyCapability(await parseCapabilityInput(context), environment)
       const uploadUrl = localStore
         ? (await localStore.createUpload(capability),
-          localStore.uploadUrl(capability.uploadRef, managedUploadOrigin || capability.canonicalUrl))
+          localStore.uploadUrl(
+            capability.uploadRef,
+            managedUploadOrigin || capability.canonicalUrl,
+          ))
         : await createPresignedPutUrl({
             checksumSha256: capability.checksumSha256,
             contentType: capability.declaredMimeType,

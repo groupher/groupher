@@ -52,7 +52,7 @@ test('rejects aliases, malformed entries, generated name collisions and cycles',
 test('Article and Doc permissions retain their required scopes and dependencies', async () => {
   const { readFile } = await import('node:fs/promises')
   const source = JSON.parse(
-    await readFile(new URL('../gate.contract.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../permissions/actions.contract.json', import.meta.url), 'utf8'),
   )
   const all = new Map(
     validateGateContract(source, new Set(['post', 'blog', 'changelog', 'doc'])).map((item) => [
@@ -85,7 +85,7 @@ test('Article and Doc permissions retain their required scopes and dependencies'
 test('permission contract is the only source and contains no alias metadata protocol', async () => {
   const { readFile } = await import('node:fs/promises')
   const source = JSON.parse(
-    await readFile(new URL('../gate.contract.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../permissions/actions.contract.json', import.meta.url), 'utf8'),
   )
   assert.deepEqual(Object.keys(source), ['permissions'])
   assert.ok(

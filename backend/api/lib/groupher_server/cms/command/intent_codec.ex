@@ -194,6 +194,8 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
        }},
     subs_community_update:
       {:fields, %{"action" => :raw, "subscription_id" => :raw, "revision" => :raw}},
+    community_private_membership:
+      {:fields, %{"action" => :raw, "user_id" => :raw, "member_id" => :raw, "boundary" => :raw}},
     community_subscribe: {:fields, %{"community_id" => :raw}},
     community_unsubscribe: {:fields, %{"community_id" => :raw}},
     community_application_submit: :digest,

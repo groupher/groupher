@@ -17,15 +17,15 @@ defmodule GroupherServer.Analysis do
   alias __MODULE__.ArticleInsights
 
   @doc """
-  检查完成周的累计修正工作。
+  返回互动检查点修复查询，供派发器在同一条 SQL 中检测待修复工作。
 
   ## Examples
 
-      Analysis.interaction_repair_pending?()
+      Analysis.interaction_repair_query()
   """
-  defdelegate interaction_repair_pending?(),
+  defdelegate interaction_repair_query(),
     to: GroupherServer.Analysis.InteractionCheckpoints,
-    as: :pending?
+    as: :pending_query
 
   @doc """
   推进有界的互动累计检查点修正。

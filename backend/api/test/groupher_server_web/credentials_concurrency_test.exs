@@ -4,7 +4,7 @@ defmodule GroupherServerWeb.CredentialsConcurrencyTest do
   import Ecto.Query
   import GroupherServer.Support.Factory
 
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, Auth, CMS, Repo}
   alias Ecto.Adapters.SQL.Sandbox
   alias Accounts.Model.{Credential, CredentialGrant}
   alias CMS.Model.CommunityAdmin
@@ -367,10 +367,10 @@ defmodule GroupherServerWeb.CredentialsConcurrencyTest do
   end
 
   @open_actions %{api: [], mcp: ["analysis.web.read"]}
-  defp manage(:add, user, args), do: CMS.add_credential_grant(user, args, @open_actions)
-  defp manage(:update, user, args), do: CMS.update_credential_grant(user, args, @open_actions)
+  defp manage(:add, user, args), do: Auth.add_credential_grant(user, args, @open_actions)
+  defp manage(:update, user, args), do: Auth.update_credential_grant(user, args, @open_actions)
 
-  defp manage(:revoke, user, args), do: CMS.revoke_credential_grant(user, args)
+  defp manage(:revoke, user, args), do: Auth.revoke_credential_grant(user, args)
 
   defp await_lock_wait!(row, pid, deadline) do
     blocked = select(row, [], fragment("pg_backend_pid() = ANY(pg_blocking_pids(?::int))", ^pid))

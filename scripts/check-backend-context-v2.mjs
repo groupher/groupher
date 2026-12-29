@@ -9,7 +9,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const backendRoot = path.join(repoRoot, 'backend', 'api', 'lib', 'groupher_server')
 const registryPath = path.join(repoRoot, 'backend', 'api', '.context-registry-v2.json')
 const grantConstants = new Set(
-  JSON.parse(readFileSync(path.join(repoRoot, 'packages/contracts/gate.contract.json'), 'utf8'))
+  JSON.parse(readFileSync(path.join(repoRoot, 'packages/contracts/permissions/actions.contract.json'), 'utf8'))
     .permissions.map(({ action }) => action.replaceAll('.', '_')),
 )
 const isGrantConstant = (module, name) => module === 'Passport.GateAction' && grantConstants.has(name)

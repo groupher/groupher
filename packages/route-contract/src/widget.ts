@@ -8,7 +8,9 @@ export const isWidgetAssetPath = (pathname: string): boolean =>
 
 /** Browser-facing submission routes. Publisher commands are service-to-service. */
 export const widgetSubmissionRoute = (pathname: string) =>
-  /^\/api\/widgets\/(w_[A-Za-z0-9_-]{22})\/(locator|uploads|session\/(?:issue|rotate|revoke))$/.exec(pathname)
+  /^\/api\/widgets\/(w_[A-Za-z0-9_-]{22})\/(locator|uploads|session\/(?:issue|rotate|revoke))$/.exec(
+    pathname,
+  )
 
 const credentialHeaders = [
   'authorization',
@@ -34,10 +36,11 @@ export async function validateWidgetRequest(
       { status: 400, headers },
     )
   }
-  const forbidden = submission?.[2] === 'uploads'
-    ? credentialHeaders.filter(name => name !== 'authorization')
-    : credentialHeaders
-  if (!forbidden.some(name => request.headers.has(name))) return null
+  const forbidden =
+    submission?.[2] === 'uploads'
+      ? credentialHeaders.filter((name) => name !== 'authorization')
+      : credentialHeaders
+  if (!forbidden.some((name) => request.headers.has(name))) return null
 
   const origin = request.headers.get('origin')
   if (origin && origin !== 'null') {

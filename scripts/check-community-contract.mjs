@@ -115,9 +115,27 @@ if (
 }
 
 const communityServer = readFileSync(path.join(communityRoot, 'src/server/community.ts'), 'utf8')
-const authTokenReads = communityServer.match(/getAuthToken\(\)/g)?.length || 0
-if (authTokenReads !== 0) {
-  throw new Error('Public Community loaders must not read the auth token')
+if (/\bgetAuthToken\b/.test(communityServer)) {
+  throw new Error('Community loaders must use the private cache boundary to read credentials')
+}
+
+// 新增加载器默认为公开读取。只有明确支持成员身份的入口能取用请求凭据。
+const sessionLoaders = new Set([
+  'loadCommunityRequestContext',
+  'readCommunityShell',
+  'loadPosts',
+  'loadPost',
+  'loadArticleStats',
+  'loadTicket',
+  'loadPostTicketProgress',
+  'loadDoc',
+  'loadComments',
+])
+for (const block of communityServer.split(/^(?:export )?const /m).slice(1)) {
+  const name = block.match(/^\w+/)?.[0]
+  if (/\bgetPrivateRequestToken\b/.test(block) && !sessionLoaders.has(name)) {
+    throw new Error(`Public Community loader ${name} must not read the auth token`)
+  }
 }
 
 const stripTypeScriptComments = (source) =>

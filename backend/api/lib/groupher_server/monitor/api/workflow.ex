@@ -165,7 +165,7 @@ defmodule GroupherServer.Monitor.API.Workflow do
   defp credential_access(%Actor{user: %{id: user_id} = user, credential: nil}, range, id) do
     with {:ok, credential} <- Accounts.get_credential(id),
          true <- credential.mode == :api,
-         {:ok, communities} <- CMS.credential_communities(user) do
+         {:ok, communities} <- CMS.lord_communities(user.id) do
       lords = MapSet.new(communities, & &1.id)
 
       granted =

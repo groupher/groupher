@@ -1,9 +1,8 @@
 defmodule GroupherServer.Accounts.Mailbox do
   @moduledoc """
-  Public account boundary for mailbox status and unread-counter workflows.
+  维护仍由旧通知写入链使用的未读投影和缓存失效。
 
-  Query and read-state access belongs to Messaging; this facade owns the
-  account mailbox projection and its cache invalidation.
+  用户摘要和阅读状态由 Accounts.Inbox 委托 Messaging 处理。
 
       Messaging rows
           |
@@ -14,20 +13,10 @@ defmodule GroupherServer.Accounts.Mailbox do
           +--> Mailbox.Effects
   """
 
-  alias __MODULE__.{Effects, Projection, Query, Workflow}
+  alias __MODULE__.{Effects, Projection, Workflow}
   alias GroupherServer.Accounts
 
   alias Accounts.Model.User
-
-  @doc """
-  Returns the embedded unread status for a user.
-
-  ## Examples
-
-      Accounts.Mailbox.status(user)
-  """
-  @spec status(User.t()) :: {:ok, map()} | {:error, term()}
-  def status(%User{} = user), do: Query.status(user)
 
   @doc """
   Rebuilds and persists one user's mailbox counters.

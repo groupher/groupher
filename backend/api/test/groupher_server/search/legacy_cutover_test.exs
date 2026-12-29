@@ -147,23 +147,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
   end
 
   test "周期重放重新打开已排空的统计交付，外部未决阻止封闭" do
-    {_, article, _, owner} = mock_article(:post)
-    root = Repo.get_by!(Event, resource_id: article.id, event: "article.published")
-    assert {:ok, :pass} = perform(root)
-
-    for event <-
-          Repo.all(
-            from(e in Event,
-              where: e.resource_id == ^article.id and e.event == "article.search_sync"
-            )
-          ) do
-      assert {:ok, :pass} = perform(event)
-    end
-
-    assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
-    GroupherServer.Test.PostUpvoteFixture.project!(article)
-    assert {:ok, [_ | _]} = Publications.run(:search)
-    assert {:ok, :pass} = drained(article.id)
+    article = settled_metrics_fixture()
     keys = from(k in DocumentKey, where: k.resource_identity == ^article.id)
 
     {count, _} =
@@ -185,22 +169,200 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     refute Repo.exists?(from(d in Document, where: d.article_id == ^article.id))
   end
 
+  @tag timeout: 90_000
+  test "冻结跨过真实定时轮询零再生，恢复后只交付一次并确认原键" do
+    configure_algolia({self(), "published"})
+    article = settled_metrics_fixture()
+    due_article = settled_metrics_fixture()
+
+    progress_query =
+      from(p in ConsumerProgress, where: p.target_ref == ^article.id and p.consumer == "search")
+
+    keys = from(k in DocumentKey, where: k.resource_identity == ^article.id)
+    age = DateTime.add(DateTime.utc_now(:second), -301, :second)
+    assert {count, _} = Repo.update_all(keys, set: [updated_at: age])
+    assert count > 0
+
+    before = Repo.one!(progress_query)
+    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    assert Repo.one!(progress_query).requested == before.requested + 1
+    assert {:ok, [claim]} = CMS.Outbox.InteractionProgress.claim_search_target(article.id)
+    assert claim.status == :claimed
+
+    due_progress =
+      Repo.get_by!(ConsumerProgress,
+        consumer: "search",
+        target_type: "article",
+        target_ref: due_article.id,
+        type: "upvote",
+        emotion: "fixed",
+        scope_ref: "stable"
+      )
+
+    assert due_progress.status == :pending
+    assert due_progress.requested == due_progress.applied
+    due_key = Repo.get_by!(DocumentKey, resource_identity: due_article.id)
+
+    assert {1, _} =
+             Repo.update_all(from(k in DocumentKey, where: k.id == ^due_key.id),
+               set: [updated_at: age]
+             )
+
+    due_key = Repo.reload!(due_key)
+
+    assert DateTime.compare(
+             due_key.updated_at,
+             DateTime.add(DateTime.utc_now(:second), -300, :second)
+           ) != :gt
+
+    target = %{provider: "algolia", account: "isolated", environment: "test", index: "isolated"}
+
+    assert {:ok, %{task_namespace: namespace}} = Search.IndexOwnership.target(target)
+    settle_fixture_tasks(namespace)
+
+    assert {:ok, _} = Search.IndexOwnership.bind(target, Ecto.UUID.generate())
+    previous = Application.get_env(:groupher_server, :search_writer_target)
+
+    on_exit(fn ->
+      if previous do
+        Application.put_env(:groupher_server, :search_writer_target, previous)
+      else
+        Application.delete_env(:groupher_server, :search_writer_target)
+      end
+    end)
+
+    Application.put_env(:groupher_server, :search_writer_target, Map.put(target, :generation, 1))
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:search])
+    EventHub.install_registry!()
+    assert {:ok, _} = Search.IndexOwnership.freeze(target, 1, Ecto.UUID.generate())
+    assert {:ok, %{pending: %{progress: true}}} = Search.IndexOwnership.drain_status()
+
+    assert {:error, :legacy_pending} =
+             Search.IndexOwnership.take_over(target, 1, Ecto.UUID.generate())
+
+    assert_receive {:submitted, [_ | _]}
+    assert_receive {:poll, _}
+    flush_platform_messages()
+
+    assert {:ok, _} = EventHub.live_registry(:search)
+    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    assert Repo.reload!(due_progress) == due_progress
+    assert Repo.reload!(due_key) == due_key
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [])
+    EventHub.install_registry!()
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:search)
+
+    # The production timer now has to rely on the draining writer guard.
+    assert {:error, :legacy_frozen} = Indexer.upsert_article(:post, article.id)
+    assert_receive :search_reconcile, 35_000
+    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    assert Repo.one!(progress_query) == claim
+    assert Repo.reload!(due_progress) == due_progress
+    assert Repo.reload!(due_key) == due_key
+    refute_received {:submitted, _}
+    before_keys = Repo.all(keys)
+
+    assert {:ok, %{generation: 2}} =
+             Search.IndexOwnership.resume_legacy(target, 1, Ecto.UUID.generate())
+
+    assert Repo.one!(progress_query) == claim
+    Application.put_env(:groupher_server, :search_writer_target, Map.put(target, :generation, 2))
+    assert {:error, :event_hub_disabled} = EventHub.live_registry(:search)
+
+    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    regenerated = Repo.reload!(due_progress)
+    assert regenerated.status == :pending
+    assert regenerated.requested == due_progress.requested + 1
+    assert regenerated.applied == due_progress.applied
+    assert Repo.reload!(due_key) == due_key
+    assert Repo.one!(progress_query) == claim
+
+    # Expire only this fixture's lease independently of timer delivery rounding.
+    assert {1, _} = Repo.update_all(progress_query, set: [lease_until: age])
+    assert {:ok, _} = CMS.Outbox.InteractionProgress.recover("search")
+    assert {:error, :stale_interaction_progress} = CMS.Outbox.InteractionProgress.lock(claim)
+    assert {:ok, [:delivered]} = Publications.run_search_target(article.id)
+    assert_receive {:accepted, task_ref}
+
+    assert %{generation: 2, state: :confirmed, action: :metrics} =
+             Repo.get_by!(Search.Model.ExternalAttempt,
+               task_namespace: namespace,
+               task_ref: task_ref
+             )
+
+    assert_receive {:submitted, refs}
+    assert Enum.sort(refs) == Enum.sort(Enum.map(before_keys, & &1.document_key))
+    assert_receive {:poll, _}
+    assert {:ok, []} = Publications.run_search_target(article.id)
+    refute_received {:submitted, _}
+
+    progress = Repo.one!(progress_query)
+    assert progress.id == claim.id
+    assert progress.requested == claim.requested
+    assert progress.applied == claim.requested
+
+    assert Repo.all(keys) |> Enum.map(& &1.id) |> Enum.sort() ==
+             before_keys |> Enum.map(& &1.id) |> Enum.sort()
+
+    for key <- before_keys do
+      revision = key.latest_document_revision + 1
+
+      assert %{latest_document_revision: ^revision, confirmed_revision: ^revision} =
+               Repo.get!(DocumentKey, key.id)
+    end
+  end
+
+  defp settled_metrics_fixture do
+    {_, article, _, owner} = mock_article(:post)
+    root = Repo.get_by!(Event, resource_id: article.id, event: "article.published")
+    assert {:ok, :pass} = perform(root)
+
+    for event <-
+          Repo.all(
+            from(e in Event,
+              where: e.resource_id == ^article.id and e.event == "article.search_sync"
+            )
+          ) do
+      assert {:ok, :pass} = perform(event)
+    end
+
+    assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
+    GroupherServer.Test.PostUpvoteFixture.project!(article)
+    assert {:ok, [:delivered]} = Publications.run_search_target(article.id)
+    assert {:ok, :pass} = drained(article.id)
+    article
+  end
+
   defmodule Transport do
     @moduledoc false
     @behaviour Tesla.Adapter
 
     @impl true
     def call(%Tesla.Env{method: :post, body: body} = env, owner) do
+      {owner, task} =
+        case owner do
+          {pid, _status} ->
+            task = System.unique_integer([:positive])
+            send(pid, {:accepted, Integer.to_string(task)})
+            {pid, task}
+
+          pid ->
+            {pid, 71}
+        end
+
       requests = Jason.decode!(body)["requests"]
       ids = Enum.map(requests, & &1["body"]["objectID"])
       send(owner, {:submitted, ids})
-      mock_reply(env, %{"taskID" => 71, "objectIDs" => ids})
+      mock_reply(env, %{"taskID" => task, "objectIDs" => ids})
     end
 
-    def call(%Tesla.Env{method: :get} = env, owner) do
+    def call(%Tesla.Env{method: :get} = env, {owner, status}) do
       send(owner, {:poll, env.url})
-      mock_reply(env, %{"status" => "notPublished"})
+      mock_reply(env, %{"status" => status})
     end
+
+    def call(%Tesla.Env{method: :get} = env, owner), do: call(env, {owner, "notPublished"})
 
     defp mock_reply(env, body) do
       {:ok,
@@ -229,19 +391,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
 
     assert {:ok, _} = CMS.Interactions.upvote(article, owner, Ecto.UUID.generate())
     GroupherServer.Test.PostUpvoteFixture.project!(article)
-    original = Application.fetch_env!(:tesla, :adapter)
-    Application.put_env(:tesla, :adapter, {Transport, self()})
-    on_exit(fn -> Application.put_env(:tesla, :adapter, original) end)
-    assert {Transport, :call, [pid]} = Tesla.effective_adapter(Tesla)
-    assert pid == self()
-    config = Application.fetch_env!(:groupher_server, :search_artiments)
-    algolia = [application_id: "isolated", admin_api_key: "isolated", index_name: "isolated"]
-
-    Application.put_env(
-      :groupher_server,
-      :search_artiments,
-      Keyword.merge(config, platform: CMS.SearchArtiments.Algolia, algolia: algolia)
-    )
+    configure_algolia(self())
 
     fixture = Repo.get_by!(ConsumerProgress, consumer: "search", target_ref: article.id)
     assert fixture.requested > fixture.applied
@@ -269,6 +419,47 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
 
     assert {:error, :legacy_pending} = drained(article.id)
     refute Repo.exists?(from(d in Document, where: d.article_id == ^article.id))
+  end
+
+  defp configure_algolia(transport_arg) do
+    original = Application.fetch_env!(:tesla, :adapter)
+    Application.put_env(:tesla, :adapter, {Transport, transport_arg})
+    on_exit(fn -> Application.put_env(:tesla, :adapter, original) end)
+    assert {Transport, :call, [pid]} = Tesla.effective_adapter(Tesla)
+    assert pid == transport_arg
+    config = Application.fetch_env!(:groupher_server, :search_artiments)
+    algolia = [application_id: "isolated", admin_api_key: "isolated", index_name: "isolated"]
+
+    Application.put_env(
+      :groupher_server,
+      :search_artiments,
+      Keyword.merge(config, platform: CMS.SearchArtiments.Algolia, algolia: algolia)
+    )
+  end
+
+  defp settle_fixture_tasks(namespace) do
+    receive do
+      {:accepted, ref} ->
+        attempt =
+          Repo.get_by!(Search.Model.ExternalAttempt, task_namespace: namespace, task_ref: ref)
+
+        if attempt.state == :submitted do
+          assert {:ok, :pass} = CMS.SearchArtiments.Algolia.reconcile_task(attempt)
+        end
+
+        settle_fixture_tasks(namespace)
+    after
+      0 -> :ok
+    end
+  end
+
+  defp flush_platform_messages do
+    receive do
+      {:submitted, _} -> flush_platform_messages()
+      {:poll, _} -> flush_platform_messages()
+    after
+      0 -> :ok
+    end
   end
 
   defp perform(event) do

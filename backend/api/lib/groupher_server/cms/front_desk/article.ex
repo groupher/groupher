@@ -171,11 +171,16 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
 
   ## Examples
 
-      FrontDesk.Article.post_comment_result(post.id, community, comment.id)
+      FrontDesk.Article.post_comment_result(post.id, community, comment.id, actor)
   """
-  @spec post_comment_result(Ecto.UUID.t(), Community.t(), pos_integer(), term()) ::
+  @spec post_comment_result(
+          Ecto.UUID.t(),
+          Community.t(),
+          pos_integer(),
+          GroupherServer.Accounts.Model.User.t()
+        ) ::
           {:ok, {Comment.t(), Article.t()}} | {:error, term()}
-  def post_comment_result(article_id, %Community{} = community, comment_id, actor \\ nil) do
+  def post_comment_result(article_id, %Community{} = community, comment_id, actor) do
     scope = CMS.Gate.scope(Article, actor, :read, ArticleScopeContext.public(:post))
 
     query =

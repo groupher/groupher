@@ -195,7 +195,7 @@ defmodule GroupherServer.CMS.Comments do
         item_edits \\ []
       )
       when is_binary(community_slug) do
-    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug) do
+    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug, user, []) do
       comment
       |> Update.execute(
         body_bag,
@@ -228,7 +228,7 @@ defmodule GroupherServer.CMS.Comments do
   @doc "Builds the deletion result for the comment in the specified community."
   def delete_comment_result(%Comment{} = comment, %User{} = user, command_id, community_slug)
       when is_binary(community_slug) do
-    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug) do
+    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug, user, []) do
       comment
       |> Delete.execute(user, command_id, community)
       |> CommandResult.build()
@@ -310,7 +310,7 @@ defmodule GroupherServer.CMS.Comments do
   @doc "Replies through the Community binding selected by the public Comment path."
   def reply_comment_result(%Comment{} = comment, body, %User{} = user, command_id, community_slug)
       when is_binary(community_slug) do
-    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug) do
+    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug, user, []) do
       comment
       |> Create.reply(body, user, command_id, community)
       |> CommandResult.build()
@@ -334,7 +334,7 @@ defmodule GroupherServer.CMS.Comments do
         community_slug
       )
       when is_binary(community_slug) do
-    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug) do
+    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug, user, []) do
       comment
       |> Create.reply(body, user, command_id, community, true)
       |> CommandResult.build()

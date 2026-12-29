@@ -11,7 +11,7 @@ defmodule GroupherServer.Accounts.Model.AnonymousSession do
   alias Accounts.Model.User
   alias CMS.Model.CommunityWidget
 
-  @schema_prefix "account"
+  @schema_prefix "accounts"
   @primary_key {:id, :binary_id, autogenerate: true}
   schema "anonymous_sessions" do
     belongs_to(:user, User)

@@ -21,7 +21,7 @@
     "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
     "test:oauth": "bun test/oauth-local.cjs",
     "test:codex": "bun test/cli-local.mjs",
-    "generate:tools": "bun test/generate-tools-contract.ts",
+    "generate:tools": "bun test/generate-tools-contract.ts && cd ../.. && bun x --bun --no-install oxfmt -c frontend/core/config/oxfmt.json packages/contracts/mcp/tools.contract.json",
     "test": "bun test/generate-tools-contract.ts --check && bun x --bun --no-install vitest --config ./vitest.config.mts run",
     "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
     "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json",
@@ -30,6 +30,7 @@
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "graphql": "^17.1.0",
     "jose": "6.2.19",
     "zod": "^4.6.7"
   },

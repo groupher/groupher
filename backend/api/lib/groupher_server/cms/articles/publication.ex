@@ -83,12 +83,12 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, _edited_article} <- mark_edited_on_republish(locked_article, public, snapshot),
          {:ok, _linked_tickets} <-
            revalidate_linked_tickets(locked_article, snapshot, operation_ref),
-         {:ok, _mentions} <-
-           Mentions.capture_article_in_transaction(selected, snapshot, binding, operation_ref),
          {:ok, _stats} <- maybe_initialize_stats(locked_article, first_publish?),
          {:ok, lifecycle} <- transition_lifecycle(lifecycle),
          {:ok, _review} <-
            register_review(locked_article, snapshot, lifecycle, first_publish?, operation_ref),
+         {:ok, mentions} <-
+           capture_mentions(selected, snapshot, binding, user, first_publish?, operation_ref),
          {:ok, _activity} <-
            record_publication_changes(
              locked_article,
@@ -122,6 +122,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          working_copy: source_work,
          actor: user,
          first_publish?: first_publish?,
+         first_direct_mention?: first_publish? and is_map(mentions.notice),
          published_by_id: user.id
        }}
     else
@@ -386,6 +387,23 @@ defmodule GroupherServer.CMS.Articles.Publication do
     Lifecycle.transition(lifecycle, :published)
   end
 
+  defp capture_mentions(public, snapshot, binding, user, first_publish?, operation) do
+    mode =
+      cond do
+        first_publish? and binding.thread in [:blog, :changelog, :doc] ->
+          {:publication, user.id}
+
+        not first_publish? and binding.thread in [:post, :blog, :changelog, :doc] and
+            CMS.Articles.EditMention.enabled?() ->
+          {:edit, user.id}
+
+        true ->
+          CMS.Articles.PostPublicationJoint.mention_capture_mode(binding.thread, first_publish?)
+      end
+
+    Mentions.Workflow.capture_article_in_transaction(public, snapshot, binding, operation, mode)
+  end
+
   defp register_review(article, snapshot, lifecycle, first_publish?, operation_ref) do
     community_ids =
       ArticleBinding
@@ -462,6 +480,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
              community,
              snapshot,
              public.published_by_id,
+             public.published_at,
              first_publish?,
              operation_ref
            ) do
@@ -478,7 +497,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
     CMS.Articles.Effects.updated(binding, community, snapshot, operation_ref)
   end
 
-  defp maybe_enqueue_first_publish_notification(%{visibility: :admins_only}, _, _, _, _, _) do
+  defp maybe_enqueue_first_publish_notification(%{visibility: :admins_only}, _, _, _, _, _, _) do
     {:ok, :unchanged}
   end
 
@@ -487,6 +506,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          community,
          snapshot,
          published_by_id,
+         occurred_at,
          true,
          operation_ref
        ) do
@@ -495,6 +515,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
       community,
       snapshot,
       published_by_id,
+      occurred_at,
       operation_ref
     )
   end
@@ -504,6 +525,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          _community,
          _snapshot,
          _published_by_id,
+         _occurred_at,
          false,
          _operation_ref
        ) do

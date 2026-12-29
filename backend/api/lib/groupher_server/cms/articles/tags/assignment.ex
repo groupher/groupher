@@ -109,7 +109,7 @@ defmodule GroupherServer.CMS.Articles.Tags.Assignment do
            BindingTags.replace(binding, Enum.map(community_tags, & &1.id)),
          {:ok, _} <- sync_tag_stats(updated_article, Repo.get!(Article, article_id), old_tags),
          {:ok, thread} <- FrontDesk.thread_of(article),
-         {:ok, _} <- MatchFacts.record(evidence, old_tags, community_tags, opts[:operation_ref]),
+         {:ok, _} <- MatchFacts.record(evidence, old_tags, community_tags, opts),
          {:ok, _} <-
            maybe_invalidate_taxonomy(
              old_tags,

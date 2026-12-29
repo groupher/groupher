@@ -18,5 +18,10 @@ defmodule GroupherServer.CMS.Model.BindingMatchFact do
     field(:occurred_at, :utc_datetime)
     field(:snapshot_id, Ecto.UUID)
     field(:tags, {:array, :map})
+    field(:event_id, Ecto.UUID)
+    field(:actor_id, :integer)
+    field(:rule_boundary, :integer)
+    field(:post_generation, :integer)
+    field(:private_boundary, :integer)
   end
 end

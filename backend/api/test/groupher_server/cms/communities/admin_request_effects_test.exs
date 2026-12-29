@@ -12,12 +12,7 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestEffectsTest do
     {:ok, recipient} = db_insert(:user)
     {:ok, community} = mock_community(actor)
 
-    request = %CommunityAdminRequest{
-      id: Ecto.UUID.generate(),
-      community_id: community.id,
-      revision: 1,
-      type: :invite
-    }
+    request = insert_request(community, recipient, actor, :invite, recipient)
 
     operation = Ecto.UUID.generate()
 
@@ -76,28 +71,14 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestEffectsTest do
 
     assert Repo.get!(Event, event.id).status == :done
 
-    notice =
-      Repo.one!(
-        from(n in GroupherServer.Messaging.Model.Notice, where: n.request_id == ^request.id)
-      )
-
-    assert notice.user_id == recipient.id
-    assert notice.request_type == :community_admin
-    assert notice.event_type == :created
-    assert notice.type == :invite
-    assert length(notice.from_users) == 1
+    assert_request_fact(request, :created, :invite, recipient.id, actor.id)
 
     assert {:ok, :pass} =
              GroupherServer.Jobs.CMSOutboxAdminRequest.perform(%Oban.Job{
                args: %{"event_id" => event.id}
              })
 
-    assert Repo.aggregate(
-             from(n in GroupherServer.Messaging.Model.Notice,
-               where: n.request_id == ^request.id
-             ),
-             :count
-           ) == 1
+    assert_request_fact(request, :created, :invite, recipient.id, actor.id)
   end
 
   test "application and result requests deliver their declared action and actor" do
@@ -105,12 +86,7 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestEffectsTest do
     {:ok, recipient} = db_insert(:user)
     {:ok, community} = mock_community(actor)
 
-    request = %CommunityAdminRequest{
-      id: Ecto.UUID.generate(),
-      community_id: community.id,
-      revision: 1,
-      type: :apply
-    }
+    request = insert_request(community, actor, actor, :apply, recipient)
 
     operation = Ecto.UUID.generate()
 
@@ -136,13 +112,7 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestEffectsTest do
                args: %{"event_id" => event.id}
              })
 
-    notice =
-      Repo.one!(
-        from(n in GroupherServer.Messaging.Model.Notice, where: n.request_id == ^request.id)
-      )
-
-    assert notice.type == :apply
-    assert hd(notice.from_users).user_id == actor.id
+    assert_request_fact(request, :created, :apply, recipient.id, actor.id)
 
     result_request = %{request | revision: 2}
     result_operation = Ecto.UUID.generate()
@@ -169,15 +139,7 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestEffectsTest do
                args: %{"event_id" => result_event.id}
              })
 
-    result_notice =
-      Repo.one!(
-        from(n in GroupherServer.Messaging.Model.Notice,
-          where: n.request_id == ^request.id and n.event_type == :decided
-        )
-      )
-
-    assert result_notice.type == :result
-    assert hd(result_notice.from_users).user_id == actor.id
+    assert_request_fact(result_request, :decided, :result, recipient.id, actor.id)
   end
 
   test "system expiry result permits an empty actor snapshot" do
@@ -185,12 +147,8 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestEffectsTest do
     {:ok, recipient} = db_insert(:user)
     {:ok, community} = mock_community(actor)
 
-    request = %CommunityAdminRequest{
-      id: Ecto.UUID.generate(),
-      community_id: community.id,
-      revision: 3,
-      type: :invite
-    }
+    request = insert_request(community, recipient, actor, :invite, recipient)
+    request = Repo.update!(Ecto.Changeset.change(request, status: :expired, revision: 2))
 
     operation = Ecto.UUID.generate()
 
@@ -216,13 +174,41 @@ defmodule GroupherServer.Test.CMS.Communities.AdminRequestEffectsTest do
                args: %{"event_id" => event.id}
              })
 
-    notice =
-      Repo.one!(
-        from(n in GroupherServer.Messaging.Model.Notice, where: n.request_id == ^request.id)
-      )
+    assert_request_fact(request, :expired, :result, recipient.id, nil)
+  end
 
-    assert notice.type == :result
-    assert notice.from_users == []
-    assert notice.from_users_count == 0
+  defp assert_request_fact(request, event, action, recipient, actor) do
+    occurrence = "community_admin:#{request.id}:#{request.revision}:#{event}"
+    reason = "#{occurrence}:#{action}"
+    community_id = request.community_id
+
+    assert %{recipient: ^recipient, actor: ^actor, reason: ^reason} =
+             Repo.one!(
+               from(n in "notice_facts",
+                 join: m in "message_members",
+                 on: m.notice_id == n.id,
+                 join: r in "notice_reasons",
+                 on: r.notice_id == n.id and r.type == "request",
+                 where:
+                   n.occurrence_type == "request" and n.occurrence_ref == ^occurrence and
+                     n.scope_type == "community" and n.scope_ref == ^community_id,
+                 select: %{recipient: n.recipient_id, actor: m.actor_id, reason: r.instance_ref}
+               ),
+               prefix: "messaging"
+             )
+  end
+
+  defp insert_request(community, subject, creator, type, recipient) do
+    %CommunityAdminRequest{}
+    |> CommunityAdminRequest.changeset(%{
+      community_id: community.id,
+      subject_user_id: subject.id,
+      created_by_id: creator.id,
+      type: type,
+      proposed_permissions: %{},
+      original_recipient_ids: [recipient.id],
+      expires_at: DateTime.add(DateTime.utc_now(:second), 600)
+    })
+    |> Repo.insert!()
   end
 end

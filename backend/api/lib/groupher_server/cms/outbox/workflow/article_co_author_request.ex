@@ -1,11 +1,11 @@
 defmodule GroupherServer.CMS.Outbox.Workflow.ArticleCoAuthorRequest do
   @moduledoc """
-  Delivers durable Article co-author request notices and invalidates recipient mailboxes.
+  Delivers durable Article co-author request notices.
 
-      Oban job -> CMS -> ArticleCoAuthorRequest workflow -> Messaging -> mailbox cache
+      Oban job -> CMS -> ArticleCoAuthorRequest workflow -> Messaging -> current inbox
   """
 
-  alias GroupherServer.{Accounts, CMS, ErrorCat, Messaging}
+  alias GroupherServer.{CMS, ErrorCat, Messaging}
   alias CMS.ErrorCat, as: CMSErrorCat
   alias CMS.Outbox
 
@@ -14,10 +14,6 @@ defmodule GroupherServer.CMS.Outbox.Workflow.ArticleCoAuthorRequest do
     case Outbox.execute(event_id, &Messaging.notify(:article_co_author_request, &1),
            on_error: if(job.attempt >= job.max_attempts, do: :fail, else: :classify)
          ) do
-      {:ok, {_notice, users}} ->
-        _ = Accounts.mailbox_invalidate_users(users)
-        {:ok, :pass}
-
       {:ok, _result} ->
         {:ok, :pass}
 

@@ -108,23 +108,26 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
     end)
 
     confirm(fn result -> {:ok, confirmation(result)} end)
-    present(fn confirmation -> update_result(confirmation, comment.id, community) end)
+    present(fn confirmation -> update_result(confirmation, comment.id, community, actor) end)
   end
 
-  defp update_result(%Confirmation{data: data}, comment_id, community) do
-    update_result(%{command_id: data["command_id"]}, comment_id, community)
+  defp update_result(%Confirmation{data: data}, comment_id, community, actor) do
+    update_result(%{command_id: data["command_id"]}, comment_id, community, actor)
   end
 
-  defp update_result(receipt, comment_id, community) do
+  defp update_result(receipt, comment_id, community, actor) do
     with {:ok, current} <- ORM.find(Comment, comment_id),
          {:ok, binding} <- FrontDesk.resolve_binding(current.article_id, community.id),
          {:ok, thread} <- FrontDesk.thread_of(current),
          {:ok, article} <-
-           FrontDesk.article(%{
-             community: community.slug,
-             thread: thread,
-             inner_id: binding.inner_id
-           }),
+           FrontDesk.article(
+             %{
+               community: community.slug,
+               thread: thread,
+               inner_id: binding.inner_id
+             },
+             actor
+           ),
          {:ok, loaded} <- Persist.preload_full_body(current) do
       {:ok,
        %{

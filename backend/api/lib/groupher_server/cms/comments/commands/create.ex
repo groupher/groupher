@@ -147,7 +147,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
        }}
     end)
 
-    present(fn confirmation -> reply_result(confirmation, target_comment, community, user) end)
+    present(fn confirmation ->
+      replay_created(confirmation, target_comment, command_id, community, user)
+    end)
   end
 
   @doc "Executes the top-level Comment `receipt_pipeline`."
@@ -417,7 +419,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
   defp complete_create_new(thread, article, comment, community, context, lifecycle) do
     %{command_id: command_id, operation_ref: operation_ref} = context
-    capture_mode = if thread == :post, do: :deferred, else: :direct
+    capture_mode = CMS.Comments.NoticeFact.capture_mode(comment, :direct)
 
     with {:ok, _active_article} <- update_active_timestamp(thread, article, comment),
          {:ok, _} <-
@@ -450,25 +452,25 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          %Article{id: article_id, thread: :post},
          command_id,
          %Community{} = community,
-         user
+         actor
        ) do
     with {comment_id, ""} when comment_id > 0 <- Integer.parse(result_key),
          {:ok, {comment, canonical_article}} <-
-           FrontDesk.post_comment_result(article_id, community, comment_id, user) do
+           FrontDesk.post_comment_result(article_id, community, comment_id, actor) do
       {:ok, comment_result(comment, canonical_article, command_id, canonical_article.community)}
     else
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
     end
   end
 
-  defp created_result(receipt, article, command_id, community, user) do
-    replay_created(receipt, article, command_id, community, user)
+  defp created_result(receipt, article, command_id, community, actor) do
+    replay_created(receipt, article, command_id, community, actor)
   end
 
-  defp replay_created(receipt, article, command_id, request_community, user) do
+  defp replay_created(receipt, article, command_id, request_community, actor) do
     with {:ok, comment} <- confirmed_comment(receipt),
          {:ok, %Community{} = community} <- replay_community(comment, request_community),
-         {:ok, canonical_article} <- replay_article(article, community, user) do
+         {:ok, canonical_article} <- replay_article(article, community, actor) do
       {:ok, comment_result(comment, canonical_article, command_id, community)}
     else
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
@@ -505,7 +507,19 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     CMS.Comments.RequestCommunity.resolve(comment)
   end
 
-  defp replay_article(%Article{id: article_id, thread: thread}, %Community{} = community, user) do
+  defp replay_article(%Comment{} = target, %Community{} = community, actor) do
+    with {:ok, thread} <- FrontDesk.thread_of(target) do
+      replay_bound_article(target.article_id, thread, community, actor)
+    end
+  end
+
+  defp replay_article(%Article{id: article_id, thread: thread}, %Community{} = community, actor) do
+    replay_bound_article(article_id, thread, community, actor)
+  end
+
+  defp replay_article(article, _community, _actor), do: replay_article(article)
+
+  defp replay_bound_article(article_id, thread, community, actor) do
     with {:ok, binding} <- FrontDesk.resolve_binding(article_id, community.id) do
       FrontDesk.article(
         %{
@@ -513,12 +527,10 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
           thread: thread,
           inner_id: binding.inner_id
         },
-        user
+        actor
       )
     end
   end
-
-  defp replay_article(article, _community, _user), do: replay_article(article)
 
   defp replay_article(%Article{id: article_id}) do
     FrontDesk.article(article_id, mode: :internal, preload: [author: :user])
@@ -577,28 +589,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         submission_intent(body, submission)
       )
       |> normalize_comments_locked()
-    end
-  end
-
-  defp reply_result(%Confirmation{data: data}, target_comment, community, user) do
-    with {:ok, binding} <- FrontDesk.resolve_binding(target_comment.article_id, community.id),
-         {:ok, thread} <- FrontDesk.thread_of(target_comment),
-         {:ok, article} <-
-           FrontDesk.article(
-             %{
-               community: community.slug,
-               thread: thread,
-               inner_id: binding.inner_id
-             },
-             user
-           ) do
-      replay_created(
-        %Confirmation{data: data},
-        article,
-        data["command_id"],
-        community,
-        user
-      )
     end
   end
 
@@ -706,7 +696,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
              operation_ref,
              :comment
            ),
-         {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref) do
+         {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(
+             article,
+             associated_reply,
+             operation_ref,
+             :create
+           ) do
       {:ok,
        %{
          comment: associated_reply,

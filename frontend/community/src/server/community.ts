@@ -6,7 +6,7 @@
  *     -> Phoenix GraphQL + public cache headers
  *     -> normalized public DTO for hydration
  *
- * Viewer-private state never crosses this SSR boundary. ArticleStats uses the same normalizer as
+ * Authenticated community and Post reads use the incoming session and private cache headers. ArticleStats uses the same normalizer as
  * browser and mutation paths before entering the shared Query cache.
  */
 import type { ResultOf } from '@graphql-typed-document-node/core'
@@ -21,6 +21,7 @@ import { parseDashboard, parseWallpaper } from '~/lib/ssr/parse'
 import { normalizeArticleStats } from '~/query/articleStatsNormalize'
 import { normalizeCommentPage, type TCommentCollection } from '~/query/commentPage'
 import { toArticlePageFilter } from '~/query/filter'
+import { projectTicket } from '~/query/ticket'
 import { articleStats as articleStatsDocument } from '~/schemas/pages/articleStats'
 import { blog as blogDocument } from '~/schemas/pages/blog'
 import { changelog, changelogPage } from '~/schemas/pages/changelog'
@@ -46,7 +47,7 @@ import type {
 } from '~/spec'
 
 import { setPublicCacheHeaders, setVolatilePublicCacheHeaders } from './cache-headers'
-import { fetchGraphQL, setPrivateCacheHeader } from './graphql'
+import { fetchGraphQL, getPrivateRequestToken, setPrivateCacheHeader } from './graphql'
 import {
   isCommunityPathContextTrusted,
   isDirectCommunityOriginPage,
@@ -70,6 +71,7 @@ export const loadCommunityRequestContext = createServerFn({ method: 'GET', stric
       .split(':')[0]
       .toLowerCase()
     return {
+      hasSession: Boolean(getPrivateRequestToken()),
       mobilePagination: request.headers.get('sec-ch-ua-mobile') === '?1',
       customDomain: isCommunityPathContextTrusted(pathname, slug) && !isPlatformHost(host),
       directOriginPage: isDirectCommunityOriginPage(host, pathname),
@@ -79,14 +81,18 @@ export const loadCommunityRequestContext = createServerFn({ method: 'GET', stric
 
 /** Reads bootstrap directly from Phoenix, sharing only the transport normalization. */
 const readCommunityShell = async (communitySlug: string): Promise<TCommunityShell | null> => {
+  const token = getPrivateRequestToken()
   const result = await fetchGraphQL<ResultOf<typeof communityDocument>>(
     communityDocument,
-    { slug: communitySlug, userHasLogin: false },
-    null,
+    { slug: communitySlug, userHasLogin: Boolean(token) },
+    token,
     { allowErrorCodes: [5504] },
   )
   const community = result.data?.community as unknown as TCommunity | null | undefined
-  if (!community) return null
+  if (!community) {
+    setPrivateCacheHeader()
+    return null
+  }
   return { community, dashboard: parseDashboard(community), wallpaper: parseWallpaper(community) }
 }
 
@@ -94,7 +100,7 @@ const loadCommunity = createServerFn({ method: 'GET', strict: false })
   .validator((data: { community: string }) => data)
   .handler(async ({ data }): Promise<TCommunityShell | null> => {
     setPublicCacheHeaders([CACHE_TAG.communityCache(data.community)])
-    return readCommunityShell(data.community)
+    return withArticlePageCachePolicy(() => readCommunityShell(data.community))
   })
 
 /** Bypasses browser/CDN GET bootstrap caches after pagination revision mismatch. */
@@ -137,11 +143,17 @@ const loadPosts = createServerFn({ method: 'GET', strict: false })
         [CACHE_TAG.articlesCache(data.community, THREAD.POST)],
         filter.order === ARTICLE_ORDER.UPVOTES,
       )
-      const result = await fetchGraphQL<ResultOf<typeof postPage>>(postPage, {
-        filter,
-        thread: 'POST',
-        pagi: data.pagi,
-      })
+      const token = getPrivateRequestToken()
+      const result = await fetchGraphQL<ResultOf<typeof postPage>>(
+        postPage,
+        {
+          filter,
+          thread: 'POST',
+          pagi: data.pagi,
+        },
+        token,
+      )
+      if (!result.data?.postPage) setPrivateCacheHeader()
       return result.data?.postPage ?? null
     }),
   )
@@ -153,14 +165,18 @@ const loadPost = createServerFn({ method: 'GET', strict: false })
       CACHE_TAG.articleCache(data.community, THREAD.POST, data.innerId),
       CACHE_TAG.articlesCache(data.community, THREAD.POST),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof postDocument>>(
-      postDocument,
-      {
-        article: { community: data.community, innerId: data.innerId, thread: 'POST' },
-      },
-      null,
-      { allowErrorCodes: [6008] },
+    const token = getPrivateRequestToken()
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof postDocument>>(
+        postDocument,
+        {
+          article: { community: data.community, innerId: data.innerId, thread: 'POST' },
+        },
+        token,
+        { allowErrorCodes: [6008] },
+      ),
     )
+    if (!result.data?.post) setPrivateCacheHeader()
     return (result.data?.post ?? null) as unknown as TPost | null
   })
 
@@ -183,8 +199,13 @@ const loadBlog = createServerFn({ method: 'GET', strict: false })
   })
 
 const loadArticleStats = createServerFn({ method: 'POST', strict: false })
-  .validator((data: { community: string; thread: TThread; innerIds: string[] }) => data)
+  .validator(
+    (data: { community: string; thread: TThread; innerIds: string[]; anonymous?: boolean }) => data,
+  )
   .handler(async ({ data }) => {
+    const token = getPrivateRequestToken()
+    // 只有匿名投影可进入共享 hydration，拒绝跨会话的旧请求。
+    if (data.anonymous && token) throw new Error('Article statistics session changed')
     setVolatilePublicCacheHeaders([
       CACHE_TAG.communityCache(data.community),
       CACHE_TAG.articlesCache(data.community, data.thread),
@@ -192,11 +213,15 @@ const loadArticleStats = createServerFn({ method: 'POST', strict: false })
         CACHE_TAG.articleCache(data.community, data.thread, innerId),
       ),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof articleStatsDocument>>(articleStatsDocument, {
-      community: data.community,
-      thread: data.thread,
-      innerIds: data.innerIds,
-    })
+    const result = await fetchGraphQL<ResultOf<typeof articleStatsDocument>>(
+      articleStatsDocument,
+      {
+        community: data.community,
+        thread: data.thread,
+        innerIds: data.innerIds,
+      },
+      token,
+    )
     return (result.data?.articleStats ?? []).map(normalizeArticleStats)
   })
 
@@ -264,10 +289,10 @@ const loadTicket = createServerFn({ method: 'GET', strict: false })
         community: data.community,
         innerId: data.innerId,
       },
-      null,
+      getPrivateRequestToken(),
       { allowErrorCodes: [6301] },
     )
-    return result.data?.ticket ?? null
+    return projectTicket(result.data?.ticket ?? null)
   })
 
 const loadPostTicketProgress = createServerFn({ method: 'GET', strict: false })
@@ -276,9 +301,13 @@ const loadPostTicketProgress = createServerFn({ method: 'GET', strict: false })
     setCommunityPageCacheHeaders(data.community, [
       CACHE_TAG.articlesCache(data.community, THREAD.POST),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof postTicketProgressDocument>>(
-      postTicketProgressDocument,
-      { community: data.community, postInnerIds: data.postInnerIds },
+    const token = getPrivateRequestToken()
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof postTicketProgressDocument>>(
+        postTicketProgressDocument,
+        { community: data.community, postInnerIds: data.postInnerIds },
+        token,
+      ),
     )
     return (result.data?.postTicketProgress ?? []) as unknown as readonly TPostTicketProgress[]
   })
@@ -287,9 +316,16 @@ const loadDocTree = createServerFn({ method: 'GET', strict: false })
   .validator((data: { community: string }) => data)
   .handler(async ({ data }) => {
     setCommunityPageCacheHeaders(data.community, [CACHE_TAG.docTreeCache(data.community)])
-    const result = await fetchGraphQL<ResultOf<typeof docPublicTree>>(docPublicTree, {
-      community: data.community,
-    })
+    // 导航树只允许匿名公开投影，私有社区的已授权正文可独立阅读。
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof docPublicTree>>(
+        docPublicTree,
+        { community: data.community },
+        null,
+        { allowErrorCodes: [5504] },
+      ),
+    )
+    if (!result.data?.docPublicTree) setPrivateCacheHeader()
     return result.data?.docPublicTree as unknown as TDocPublicTree | null
   })
 
@@ -299,14 +335,16 @@ const loadDoc = createServerFn({ method: 'GET', strict: false })
     setCommunityPageCacheHeaders(data.community, [
       CACHE_TAG.articleCache(data.community, THREAD.DOC, data.innerId),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof doc>>(
-      doc,
-      {
-        article: { community: data.community, innerId: data.innerId, thread: THREAD.DOC },
-      },
-      null,
-      { allowErrorCodes: [6008] },
+    const token = getPrivateRequestToken()
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof doc>>(
+        doc,
+        { article: { community: data.community, innerId: data.innerId, thread: THREAD.DOC } },
+        token,
+        { allowErrorCodes: [6008] },
+      ),
     )
+    if (!result.data?.doc) setPrivateCacheHeader()
     return (result.data?.doc ?? null) as unknown as TDoc | null
   })
 
@@ -314,17 +352,22 @@ const loadComments = createServerFn({ method: 'POST', strict: false })
   .validator((data: { collection: TCommentCollection; pagi: TPagiGraphQLInput }) => data)
   .handler(async ({ data: { collection, pagi } }) => {
     const { community, thread, innerId } = collection.article
+    const token = getPrivateRequestToken()
     setVolatilePublicCacheHeaders([
       CACHE_TAG.communityCache(community),
       CACHE_TAG.commentsListCache(community),
       CACHE_TAG.commentsCache(community, thread, innerId),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof commentPage>>(commentPage, {
-      article: collection.article,
-      mode: collection.mode,
-      filter: { sort: collection.sort || 'ASC_INSERTED' },
-      pagi,
-    })
+    const result = await fetchGraphQL<ResultOf<typeof commentPage>>(
+      commentPage,
+      {
+        article: collection.article,
+        mode: collection.mode,
+        filter: { sort: collection.sort || 'ASC_INSERTED' },
+        pagi,
+      },
+      token,
+    )
     if (!result.data?.commentPage) throw new Error('Comment page is unavailable')
     return normalizeCommentPage(result.data.commentPage)
   })

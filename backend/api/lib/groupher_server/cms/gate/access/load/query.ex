@@ -209,12 +209,12 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
   end
 
   @doc "Loads a canonical Article and its owner/co-author scope without a Community binding."
-  def article_author_management(actor, %Article{} = resource) do
-    with %Article{thread: thread} = canonical <- Queries.resource(Article, resource.id),
+  def article_author_management(actor, %Article{} = resource, mode) do
+    with {%Article{thread: thread} = canonical, %ArticleLifecycle{} = article_lifecycle} <-
+           article_author_facts(resource.id, mode),
          true <- thread in [:post, :blog, :changelog, :doc],
          canonical <- preload_article_author(canonical),
-         {:ok, article_passport_scope} <- article_passport_scope(actor, canonical),
-         %ArticleLifecycle{} = article_lifecycle <- Queries.article_lifecycle(canonical.id) do
+         {:ok, article_passport_scope} <- article_passport_scope(actor, canonical) do
       {:ok,
        %ArticleContext{
          article: canonical,
@@ -224,14 +224,32 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
          article_passport_scope: article_passport_scope
        }}
     else
+      {%Article{}, nil} -> {:error, ErrorCat.resource_not_found()}
       nil -> {:error, ErrorCat.resource_not_found()}
       false -> {:error, ErrorCat.gate_resource_mismatch()}
       {:error, _reason} = error -> error
     end
   end
 
-  def article_author_management(_actor, _resource) do
+  def article_author_management(_actor, _resource, _mode) do
     {:error, ErrorCat.gate_resource_mismatch()}
+  end
+
+  defp article_author_facts(id, :locked) do
+    with %Article{} = article <- Queries.resource(Article, id) do
+      {article, Queries.article_lifecycle(id)}
+    end
+  end
+
+  defp article_author_facts(id, :snapshot) do
+    Repo.one(
+      from(article in Article,
+        join: lifecycle in ArticleLifecycle,
+        on: lifecycle.article_id == article.id,
+        where: article.id == ^id,
+        select: {article, lifecycle}
+      )
+    )
   end
 
   @doc "Loads an ordinary Article against an explicit ArticleBinding binding."
@@ -349,7 +367,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
        %CommentContext{
          comment: canonical,
          comment_lifecycle: comment_lifecycle,
-         public_readable?: public_comment_reachable?(canonical, community, parent_context, actor),
+         public_readable?: public_comment_reachable?(canonical, parent_context, actor),
          comment_author_user_id: canonical.author_id,
          article: parent_resource(parent_context),
          article_lifecycle: parent_lifecycle(parent_context),
@@ -368,16 +386,34 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
     end
   end
 
-  defp public_comment_reachable?(comment, community, parent_context, actor) do
-    viewer = if Map.get(parent_resource(parent_context), :visibility) == :admins_only, do: actor
+  defp public_comment_reachable?(comment, parent, actor) do
+    community = parent.community
 
     context =
       CMS.Gate.Context.Scope.Comment.for_thread(comment.thread, community_id: community.id)
 
-    Comment
-    |> CMS.Gate.scope(viewer, :read, context)
-    |> where([c], c.id == ^comment.id)
-    |> Repo.exists?()
+    # 私有 Post 需要当前成员资格。作者及审核员的读取例外不能绕过写入阻断。
+    viewer = if comment.thread == :post, do: actor
+
+    query = CMS.Gate.scope(Comment, viewer, :read, context)
+    query = where(query, [c], c.id == ^comment.id)
+
+    if viewer do
+      not parent.review_restricted? and
+        Repo.exists?(
+          from(c in query,
+            where:
+              not exists(
+                from(b in CMS.Model.CommentReviewBlock,
+                  where: b.comment_id == ^comment.id and is_nil(b.resolved_at),
+                  select: 1
+                )
+              )
+          )
+        )
+    else
+      Repo.exists?(query)
+    end
   end
 
   defp comment_resource(id, :locked), do: Queries.resource(Comment, id)

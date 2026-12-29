@@ -4,6 +4,7 @@ defmodule GroupherServer.Messaging.NotificationRequest do
 
       recipient and message -> request context -> current actor check -> projection
   """
+  import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Messaging, Repo}
   alias Accounts.Model.User
   alias CMS.Outbox.Event
@@ -96,18 +97,39 @@ defmodule GroupherServer.Messaging.NotificationRequest do
 
   @doc "每次打开时重新取回账户、请求与当前资源。"
   def detail(recipient_id, message_id) do
-    NotificationStore.request_detail(recipient_id, message_id, &authorize/2)
+    Repo.transact_result(fn ->
+      query = from(u in User, where: u.id == ^recipient_id, lock: "FOR NO KEY UPDATE")
+
+      case Repo.one(query) do
+        %User{} = actor ->
+          NotificationStore.request_detail(recipient_id, message_id, fn _, locator ->
+            current_request(actor, locator)
+          end)
+
+        nil ->
+          {:error, :unavailable}
+      end
+    end)
   end
 
-  defp authorize(recipient_id, locator) do
-    case Repo.get(User, recipient_id) do
-      %User{} = actor -> current_request(actor, locator)
-      nil -> {:error, :unavailable}
+  defp current_request(actor, %{
+         type: "community_admin",
+         id: id,
+         scope: {"community", scope},
+         revision: 1,
+         event: "created",
+         action: action
+       }) do
+    key = {id, scope, 1, :created}
+
+    with {:ok, type} <- enum([:invite, :apply], action),
+         {:ok, :current} <-
+           CMS.verify_community_admin_request_creation(id, scope, 1, actor.id, type),
+         {:ok, %{^key => {true, _, _}}} <- CMS.community_admin_inbox_proofs(actor, [key]) do
+      CMS.community_admin_request_detail(id, scope, actor)
+    else
+      _ -> {:error, :unavailable}
     end
-  end
-
-  defp current_request(actor, %{type: "community_admin", id: id, scope: {"community", scope}}) do
-    CMS.community_admin_request_detail(id, scope, actor)
   end
 
   defp current_request(actor, %{type: "article_co_author", id: id, scope: {"shared", 0}}) do

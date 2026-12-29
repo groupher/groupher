@@ -27,6 +27,14 @@ defmodule GroupherServer.CMS.Articles.Effects do
   defdelegate projections_selected(binding, public, first_publish?, operation_ref), to: Outbox
   @doc "Records one Binding visibility transition."
   defdelegate visibility_changed(binding, community, operation_ref), to: Outbox
+  @doc "Rechecks the original comment notices after a Blog or Changelog visibility change."
+  def recheck_comment_notices(%{thread: thread} = article, scope, operation_ref)
+      when thread in [:blog, :changelog] do
+    CMS.Comments.NoticeFact.recheck_article_in_transaction(article, scope, operation_ref)
+  end
+
+  def recheck_comment_notices(_article, _scope, _operation_ref), do: {:ok, :pass}
+
   @doc "Records one Binding review transition."
   defdelegate review_changed(binding, community, operation_ref), to: Outbox
   @doc "Records a Docs removal under its sealed site Release."
@@ -37,6 +45,7 @@ defmodule GroupherServer.CMS.Articles.Effects do
                 community,
                 snapshot,
                 actor_id,
+                occurred_at,
                 operation_ref
               ),
               to: Outbox

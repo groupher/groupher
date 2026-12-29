@@ -80,7 +80,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
     end)
 
     confirm(fn result -> {:ok, confirmation(result)} end)
-    present(fn confirmation -> delete_result(confirmation, comment.id, community) end)
+    present(fn confirmation -> delete_result(confirmation, comment.id, community, actor) end)
   end
 
   @pipeline operation: :comment_restore,
@@ -101,7 +101,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
     end)
 
     confirm(fn result -> {:ok, confirmation(result)} end)
-    present(fn confirmation -> delete_result(confirmation, comment.id, community) end)
+    present(fn confirmation -> delete_result(confirmation, comment.id, community, actor) end)
   end
 
   defp prepare_resource(%Comment{thread: :post} = comment, community) do
@@ -110,20 +110,23 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
 
   defp prepare_resource(_, _), do: {:ok, :outside}
 
-  defp delete_result(%Confirmation{data: data}, comment_id, community) do
-    delete_result(%{command_id: data["command_id"]}, comment_id, community)
+  defp delete_result(%Confirmation{data: data}, comment_id, community, actor) do
+    delete_result(%{command_id: data["command_id"]}, comment_id, community, actor)
   end
 
-  defp delete_result(receipt, comment_id, community) do
+  defp delete_result(receipt, comment_id, community, actor) do
     with {:ok, current} <- ORM.find(Comment, comment_id),
          {:ok, binding} <- FrontDesk.resolve_binding(current.article_id, community.id),
          {:ok, thread} <- FrontDesk.thread_of(current),
          {:ok, article} <-
-           FrontDesk.article(%{
-             community: community.slug,
-             thread: thread,
-             inner_id: binding.inner_id
-           }) do
+           FrontDesk.article(
+             %{
+               community: community.slug,
+               thread: thread,
+               inner_id: binding.inner_id
+             },
+             actor
+           ) do
       {:ok,
        %{
          comment: GroupherServer.Repo.preload(current, :body),

@@ -163,21 +163,21 @@ defmodule GroupherServer.Test.Query.CMS.MemberPreviewCacheTest do
       )
 
     assert %{requested: 1, applied: 0} = progress
-    assert {:ok, _} = Publications.run(:cache)
+    assert {:ok, _} = Publications.run_cache_target(target_type, target_ref)
     assert %{requested: 1, applied: 1} = Repo.reload!(progress)
     assert :ets.info(f.cache, :size) == 0
 
     pending = Enum.map(readers, &cached(f.cache, &1))
     assert Enum.all?(pending, & &1["upvotePreviewPending"])
 
-    assert {:ok, _} = MemberPreviews.run()
+    assert {:ok, _} = MemberPreviews.AsyncPreview.run_target(target_type, target_ref)
     assert %{requested: 2, applied: 1} = Repo.reload!(progress)
     assert {:ok, _} = CMS.Interactions.upvote(target, f.voter, command)
     assert {:ok, _} = InteractionDispatcher.dispatch()
     assert %{requested: 2, applied: 1} = Repo.reload!(progress)
     assert Enum.map(readers, &cached(f.cache, &1)) == pending
 
-    assert {:ok, _} = Publications.run(:cache)
+    assert {:ok, _} = Publications.run_cache_target(target_type, target_ref)
     assert %{requested: 2, applied: 2} = Repo.reload!(progress)
     assert :ets.info(f.cache, :size) == 0
 

@@ -5,10 +5,12 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
 
   import Ecto.Query
   alias GroupherServer.Messaging
-  alias Messaging.{NotificationRead, NotificationScan, NotificationStore}
+  alias Messaging.{NotificationAuthority, NotificationRead, NotificationScan, NotificationStore}
 
   @prefix "messaging"
   @time ~U[2026-12-26 00:00:00.000000Z]
+
+  defp article_uuid(index), do: Ecto.UUID.load!(<<index::128>>)
 
   setup do
     {:ok, user} = db_insert(:user)
@@ -18,12 +20,31 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
       recipient_id: user.id,
       actor_id: actor.id,
       scope: {:binding, 101},
-      source: {:upvote, "1", :article, 1},
+      source: {:upvote, "1", :article, article_uuid(1)},
       occurred_at: @time,
       proof: :confirmed
     }
 
     %{event: event, owner: user.id}
+  end
+
+  test "扫描保留最早的请求到期时间，过期后不复用版本证明" do
+    now = DateTime.to_unix(DateTime.utc_now(), :microsecond)
+    old = now - 1
+    later = now + 60_000_000
+    future = %{"request_expires_at" => later, "binding:17" => 1}
+    earlier = %{"request_expires_at" => old, "42" => 2}
+
+    assert {:ok, %{"request_expires_at" => ^old, "binding:17" => 1, "42" => 2} = proof} =
+             NotificationAuthority.merge_all(%{}, %{1 => future, 2 => earlier})
+
+    authorize = fn :versions, versions ->
+      assert versions == %{"binding:17" => 1}
+      {:ok, :current}
+    end
+
+    assert {:ok, :current} = NotificationAuthority.validate(authorize, future)
+    assert {:error, :stale_scan} = NotificationAuthority.validate(authorize, proof)
   end
 
   test "固定上界扫描跨批归并，持续追加不阻塞本轮，刷新才纳入新增", %{event: event, owner: owner} do
@@ -33,7 +54,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
 
         %{
           event
-          | source: {:upvote, to_string(id), :article, target},
+          | source: {:upvote, to_string(id), :article, article_uuid(target)},
             occurred_at: DateTime.add(@time, id)
         }
       end
@@ -43,7 +64,9 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert %{entries: [], complete: false, continuation: token} = first
 
     assert {:ok, [:created]} =
-             NotificationStore.create_batch([%{event | source: {:upvote, "21", :article, 6}}])
+             NotificationStore.create_batch([
+               %{event | source: {:upvote, "21", :article, article_uuid(6)}}
+             ])
 
     {rows, sizes} = collect(owner, token, 1, 3, [], [byte_size(token)])
     assert length(rows) == 5
@@ -75,7 +98,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:ok, _} =
              NotificationStore.create_batch([
                event,
-               %{event | source: {:upvote, "2", :article, 2}}
+               %{event | source: {:upvote, "2", :article, article_uuid(2)}}
              ])
 
     first = page(owner, nil, 1, 1)
@@ -103,18 +126,42 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:error, :unavailable} =
              NotificationScan.page(owner, "notification", 1, 1, 1, third, &access/1)
 
-    assert {:error, :backpressure} =
-             NotificationScan.page(owner, "notification", 1, 1, 1, nil, &access/1)
+    # 单批预算只够清掉一个子项，仍需背压。后续调用继承已提交的清理进度。
+    for _ <- 1..2 do
+      assert {:error, :backpressure} =
+               NotificationScan.page(owner, "notification", 1, 1, 1, nil, &access/1)
 
-    assert count("inbox_scans", owner) == 3
-    assert {:ok, 1} = NotificationScan.cleanup(owner, "notification", 1)
-    assert {:ok, 1} = NotificationScan.cleanup(owner, "notification", 1)
-    assert {:ok, 0} = NotificationScan.cleanup(owner, "notification", 1)
+      assert count("inbox_scans", owner) == 3
+    end
+
     assert %{entries: [_], complete: true} = page(owner, nil, 2, 5)
   end
 
+  test "背压回收只结算失效工作，保留当前引用和已提交标读计数", %{event: event, owner: owner} do
+    operation = prepare_many(event, owner)
+    assert {:ok, :invalidated} = NotificationScan.invalidate(owner, DateTime.utc_now())
+
+    for _ <- 1..2 do
+      assert %{pending: true} = page(owner, nil, 1, 1)
+      assert {:ok, :invalidated} = NotificationScan.invalidate(owner, DateTime.utc_now())
+    end
+
+    for _ <- 1..2 do
+      assert {:error, :backpressure} =
+               NotificationScan.page(owner, "notification", 1, 1, 500, nil, &access/1)
+    end
+
+    assert %{pending: true, continuation: cursor} = page(owner, nil, 1, 500)
+    assert %{entries: [%{read_ref: ref}]} = page(owner, cursor, 1, 500)
+
+    assert {:ok, %{state: :partial, affected_count: 500}} =
+             NotificationRead.all(owner, "notification", operation, &access/1)
+
+    assert {:ok, _} = NotificationRead.confirm(owner, ref, &access/1)
+  end
+
   test "过期工作禁止续查，分批删除归约行后释放", %{event: event, owner: owner} do
-    second = %{event | source: {:upvote, "2", :article, 1}}
+    second = %{event | source: {:upvote, "2", :article, article_uuid(1)}}
     assert {:ok, [:created, :created]} = NotificationStore.create_batch([event, second])
     first = page(owner, nil, 1, 1)
     row = from(s in "inbox_scans", where: s.recipient_id == ^owner)
@@ -136,7 +183,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "已撤销锚点和原权限修订都不能确认后续成员", %{event: event, owner: owner} do
-    second = %{event | source: {:upvote, "2", :article, 1}}
+    second = %{event | source: {:upvote, "2", :article, article_uuid(1)}}
     assert {:ok, _} = NotificationStore.create_batch([event, second])
     assert {:ok, [%{id: id}]} = NotificationStore.page(owner, 10)
     assert {:ok, ref} = NotificationRead.reference(owner, id, &access/1)
@@ -315,7 +362,9 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "跨批完整覆盖后大组可读，新增后旧证明失效，重建只确认所见", %{event: event, owner: owner} do
-    events = for id <- 1..501, do: %{event | source: {:upvote, to_string(id), :article, 1}}
+    events =
+      for id <- 1..501, do: %{event | source: {:upvote, to_string(id), :article, article_uuid(1)}}
+
     assert {:ok, _} = NotificationStore.create_batch(events)
     first = page(owner, nil, 10, 500)
     assert %{entries: [], complete: false} = first
@@ -346,7 +395,9 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:ok, _} = NotificationRead.reference(owner, id, &access/1)
 
     assert {:ok, [:created]} =
-             NotificationStore.create_batch([%{event | source: {:upvote, "502", :article, 1}}])
+             NotificationStore.create_batch([
+               %{event | source: {:upvote, "502", :article, article_uuid(1)}}
+             ])
 
     assert {:error, :unavailable} = NotificationRead.confirm(owner, ref, &access/1)
     next = page(owner, nil, 10, 500)
@@ -370,7 +421,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
             true -> 4
           end
 
-        %{event | source: {:upvote, to_string(id), :article, target}}
+        %{event | source: {:upvote, to_string(id), :article, article_uuid(target)}}
       end
 
     for batch <- [Enum.take(events, 2), Enum.slice(events, 2, 501), Enum.drop(events, 503)] do
@@ -402,11 +453,12 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:ok, messages} = NotificationStore.page(owner, 10)
     by_target = Map.new(messages, &{&1.target_ref, &1.id})
 
-    for target <- ["1", "2", "3"] do
-      assert {:error, :unavailable} = NotificationRead.reference(owner, by_target[target], verify)
+    for target <- 1..3 do
+      assert {:error, :unavailable} =
+               NotificationRead.reference(owner, by_target[article_uuid(target)], verify)
     end
 
-    assert {:ok, ref} = NotificationRead.reference(owner, by_target["4"], verify)
+    assert {:ok, ref} = NotificationRead.reference(owner, by_target[article_uuid(4)], verify)
 
     assert {:error, :unavailable} =
              NotificationRead.confirm(owner, ref, fn _ -> {:error, :unknown} end)
@@ -428,7 +480,9 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
              NotificationRead.all(owner, "notification", operation, fn _ -> {:error, :unknown} end)
 
     assert {:ok, [:created]} =
-             NotificationStore.create_batch([%{event | source: {:upvote, "502", :article, 501}}])
+             NotificationStore.create_batch([
+               %{event | source: {:upvote, "502", :article, article_uuid(501)}}
+             ])
 
     assert {:ok, 501} = NotificationRead.all(owner, "notification", operation, &access/1)
     assert {:ok, 501} = NotificationRead.all(owner, "notification", operation, &access/1)
@@ -551,7 +605,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     assert {:ok, [:created]} = NotificationStore.create_batch([event])
     assert {:ok, [%{id: id}]} = NotificationStore.page(owner, 10)
     assert {:ok, first} = NotificationRead.reference(owner, id, &access/1)
-    next = %{event | source: {:upvote, "2", :article, 1}}
+    next = %{event | source: {:upvote, "2", :article, article_uuid(1)}}
     assert {:ok, [:created]} = NotificationStore.create_batch([next])
     assert {:ok, second} = NotificationRead.reference(owner, id, &access/1)
     assert {:ok, 1} = NotificationRead.confirm(owner, first, &access/1)
@@ -643,7 +697,10 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
 
   defp prepare_many(event, owner, total \\ 501) do
     for range <- Enum.chunk_every(1..total, 100) do
-      batch = for id <- range, do: %{event | source: {:upvote, to_string(id), :article, id}}
+      batch =
+        for id <- range,
+            do: %{event | source: {:upvote, to_string(id), :article, article_uuid(id)}}
+
       assert {:ok, _} = NotificationStore.create_batch(batch)
     end
 

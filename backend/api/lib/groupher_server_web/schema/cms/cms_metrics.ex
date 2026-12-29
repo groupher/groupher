@@ -19,26 +19,28 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
 
   @desc "Fields shared by posts, blog articles, changelogs and Docs."
   interface :article do
+    meta(:restricted, true)
     # article 所包含的共同字段
     @desc "Stable article ID, independent of its community route."
     field(:id, non_null(:id),
+      meta: [visibility: :public],
       resolve: fn source, _, _ ->
         {:ok, Map.get(source, :article_id) || Map.get(source, :id)}
       end
     )
 
     @desc "Article number within the community."
-    field(:inner_id, :id)
+    field(:inner_id, :id, meta: [visibility: :public])
     @desc "Article headline."
-    field(:title, :string)
+    field(:title, :string, meta: [visibility: :public])
     @desc "Current counts and their revisions."
-    field(:article_stats, :article_stats)
+    field(:article_stats, :article_stats, meta: [visibility: :public])
     @desc "Thread and interaction metadata."
-    field(:meta, :article_meta)
+    field(:meta, :article_meta, meta: [visibility: :public])
     @desc "Cover image URL."
-    field(:cover_url, :string)
+    field(:cover_url, :string, meta: [visibility: :public])
     @desc "Alternate cover image URL for dark mode."
-    field(:cover_url_dark, :string)
+    field(:cover_url_dark, :string, meta: [visibility: :public])
 
     # 这里只是遵循 absinthe 的规范，并不是指返回以下的字段
     resolve_type(fn
@@ -75,15 +77,60 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
     value(:relevance)
   end
 
+  @desc "当前公开绑定的文章详情定位。"
+  object :owned_article_search_path do
+    field(:community, non_null(:string))
+    field(:thread, non_null(:article_thread))
+    field(:inner_id, non_null(:id))
+  end
+
+  @desc "一段纯文本及其匹配状态。"
+  object :owned_article_search_segment do
+    field(:text, non_null(:string))
+    field(:matched, non_null(:boolean))
+  end
+
+  @desc "当前公开选版中的纯文本高亮。"
+  object :owned_article_search_highlight do
+    field(:field, non_null(:search_highlight_field))
+    field(:segments, non_null(list_of(non_null(:owned_article_search_segment))))
+  end
+
   object :owned_article_search_hit do
     field(:id, non_null(:id))
+    field(:path, non_null(:owned_article_search_path))
     field(:title, non_null(:string))
+    field(:digest, non_null(:string))
+    field(:highlights, non_null(list_of(non_null(:owned_article_search_highlight))))
     field(:upvotes_count, non_null(:integer))
     field(:comments_count, non_null(:integer))
   end
 
   object :owned_article_search_page do
     field(:entries, non_null(list_of(non_null(:owned_article_search_hit))))
+    field(:start_cursor, :string)
+    field(:end_cursor, :string)
+    field(:has_previous_page, non_null(:boolean))
+    field(:has_next_page, non_null(:boolean))
+  end
+
+  @desc "当前社区中的评论及文章定位。"
+  object :owned_comment_search_path do
+    field(:article, non_null(:owned_article_search_path))
+    field(:inner_id, non_null(:id))
+  end
+
+  object :owned_comment_search_hit do
+    field(:id, non_null(:id))
+    field(:author_id, non_null(:id))
+
+    field :path, non_null(:owned_comment_search_path) do
+      resolve(fn hit, _, _ -> {:ok, %{article: hit.path, inner_id: hit.inner_id}} end)
+    end
+  end
+
+  object :owned_comment_search_page do
+    field(:entries, non_null(list_of(non_null(:owned_comment_search_hit))))
     field(:start_cursor, :string)
     field(:end_cursor, :string)
     field(:has_previous_page, non_null(:boolean))

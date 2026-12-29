@@ -2,7 +2,7 @@
 
 > 状态：current
 
-现行入口由 CMS、Accounts 和 Monitor 各自提供。[顶层 Search](../../../backend/api/lib/groupher_server/search.ex) 提供查询、注册、执行和分页准备。S3 在独立测试入口验证真实用户、社区、日志与结构化内容检索。当前授权和接管边界见[顶层 Search 与产品入口](roadmap/search-context.md)和[跨模块任务与验收](../../migrations/frontdesk-project-search.md)。
+社区搜索框通过 [SearchOwnedArticles](../../../frontend/core/schemas/pages/search.ts) 查询已接管文章索引，按账号、社区、线程和关键词隔离分页缓存。前端沿当前绑定的社区 slug、线程及站内编号跳转，显示本次回读的票数和评论数。搜索来源未启用或索引暂停时显示不可用。现行入口由 CMS、Accounts 和 Monitor 各自提供。[顶层 Search](../../../backend/api/lib/groupher_server/search.ex) 提供查询、注册、执行和分页准备。S3 在独立测试入口验证真实用户、社区、日志与结构化内容检索。当前授权和接管边界见[顶层 Search 与产品入口](roadmap/search-context.md)和[跨模块任务与验收](../../migrations/frontdesk-project-search.md)。
 
 [CMS 结构化查询回归](../../../backend/api/test/groupher_server/search/structured_test.exs)通过 `Search.run` 和 `Search.suggest` 验证当前搜索能力、绑定以及票数条件。索引全文仍需 S2.4 与 S4.1：S1 实验表可执行真实 PostgreSQL 词检索，CMS 当前注册的 Artiment 资源仅支持结构化查询。
 
@@ -54,7 +54,7 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 [隔离入口](../../../backend/api/test/groupher_server/search/stale_index_test.exs)在测试注册表中把 S1 PostgreSQL 召回接到 `Search.run/3` 和 `Search.suggest/2`。候选只携带完整键及索引快照 ID；[CMS 确认](../../../backend/api/lib/groupher_server/cms/search_artiments/structured.ex)复用结构检索的公开 Gate、绑定和显式筛选，在同一查询读取当前公开选版及模块开关。选版过期、绑定关闭或当前读者无权时，两个入口都不交付该候选。确认不把顶层关键词重新编译进 CMS SQL。
 
-隔离夹具在真实发布事务中显式登记 S2.3 修订，冻结索引并验证 T1 后的旧候选，再显式消费修订验证 T2。正式来源尚未把修订登记、EventHub 幂等领取和消费恢复接成一条链路，本验收不代表正式队列停消费与追平。当前只覆盖 Article（含 Doc）、轻量返回与公开读取；评论确认、摘要和高亮、正式候选引擎注册与 S4.2 切换还未接入。
+隔离夹具在真实发布事务中显式登记 S2.3 修订，冻结索引并验证 T1 后的旧候选，再显式消费修订验证 T2。正式来源尚未把修订登记、EventHub 幂等领取和消费恢复接成一条链路，本验收不代表正式队列停消费与追平。该早期演练只覆盖 Article（含 Doc）的公开读取。受控 GraphQL 文章与评论的当前合同和隔离验收见下文；生产切换仍待验收。
 
 ## S2.3 隔离 EventHub 接收
 
@@ -63,6 +63,14 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 此切片不登记默认生产监听器。正式事务接线、范围批次、公平调度、超时恢复和来源覆盖仍需按[跨计划依赖表](../../migrations/interaction-search-eventhub.md)验收。S4.2、E7.3 冲突索引写权和 B4 保留联合切换门槛。
 
 活动修订接收先取 CMS 来源锁，再尝试共享索引状态锁；离线重建独占索引状态，按停写约定校验来源，不获取逐资源事务锁。隔离用例用实际 SQL 核对接收锁序，并确认已被替代的修订不写索引。
+
+## S4.1 受控文章结果
+
+`searchOwnedArticles` 在同一个 CMS 确认查询中核对 Gate、当前社区绑定和公开选版，并回读同版正文。结果包含定位、公开标题、实时统计、`digest` 及 `highlights`。正文最多回读 7,000 字符，摘要最多 180 字符。高亮按字面查询词返回标题或摘要中的文本段和匹配布尔值。前端按文本节点渲染，匹配样式由客户端组件处理。旧选版、撤权、模块下线和解绑镜像不返回片段。
+
+`searchOwnedComments` 与文章入口共用受控索引注册、可信读取者、接管代次和重建版本检查。按社区及线程检索评论和回复，CMS 按当前 Gate、逻辑实例及正文版本/hash 确认轻量结果和路径。评论结果包含评论站内号及父文章路径。全文先按相关性降序（正文完整相等、包含原检索短语、分词匹配），同分按完整稳定键排序。旧游标、跨结果类型游标和暂停期间的查询都不会交付结果。
+
+前端检索面板、评论摘要和高亮、生产放行仍待验收。
 
 ## S4.2 文章联合候选
 
@@ -93,6 +101,10 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 | `state`          | 当前 Article Lifecycle 状态、版本；独立于正文                           |
 | `tag`            | 当前逻辑绑定下的权威标签关联和 slug；凭据记录排序后输入摘要，独立于正文 |
 
-全文、排序、未开放字段（包括票数）和跨社区条件均拒绝。CMS 在一个 SQL 快照中执行当前 Gate、核对绑定和模块，并评估显式条件；同收件人和锚点共享读取。命中与失配均带实际输入、候选键、条件摘要、收件人和锚点；已确认的历史公开快照返回 `superseded`，无法核实的目标快照返回 `not_ready`，无权目标不返回凭据。
+排序、未开放字段（包括票数）和跨社区条件均拒绝。CMS 在一个 SQL 快照中执行当前 Gate、核对绑定和模块，并评估显式条件；同收件人和锚点共享读取。命中与失配均带实际输入、候选键、条件摘要、收件人和锚点；已确认的历史公开快照返回 `superseded`，无法核实的目标快照返回 `not_ready`，无权目标不返回凭据。
 
-[原生反例](../../../backend/api/test/groupher_server/search/match_direct_test.exs)覆盖同键结果、标签与状态单独变化、旧快照和未知版本、换绑和撤权。凭据只说明该次读取的匹配与授权；即使首尾同样命中，期间也可能撤下后重新加回标签。端点一致不能证明持续匹配或持续授权。09 话题订阅仍需按[匹配合同](roadmap/query-contract.md#单资源匹配)验证正式变化来源、触发覆盖和重试交接。索引条件等待 S4.2 接管证据，本切片不接入 Subs 运行时。
+[原生反例](../../../backend/api/test/groupher_server/search/match_direct_test.exs)覆盖同键结果、标签与状态单独变化、旧快照和未知版本、换绑和撤权。凭据只说明该次读取的匹配与授权；即使首尾同样命中，期间也可能撤下后重新加回标签。端点一致不能证明持续匹配或持续授权。09 话题订阅仍需按[匹配合同](roadmap/query-contract.md#单资源匹配)验证正式变化来源、触发覆盖和重试交接。
+
+[全文话题](../../../backend/api/lib/groupher_server/search/topic_index.ex)使用非空 `query.text` 与 Post 类型、线程条件。原资源还须提供 `article_revision`、`binding_revision` 和 `resource_revision`。当前 Gate 通过后核对同实例在役索引的版本水位和原修订记录，读取不可变快照标题及正文，复用文章检索词法。已被覆盖的旧快照只接受类型和线程条件。缺原文、缺水位、索引停流或当前绑定失效时等待或拒绝。全文证据包含 `post-fulltext:1`、原版和当前快照标识、索引版本、水位和内容摘要。
+
+[私有话题匹配](../../../backend/api/test/groupher_server/search/private_topic_test.exs)使用同一批量入口。资源附带 `community_id` 和原选版的 `private_boundary`，每名候选携带原 `member_id`。按收件人、成员实例和锚点分组，先验证原成员仍连续有效，再核对当前 Gate、绑定、原选版事件和三项修订。标题与全文只在原不可变快照上评估，结果返回前复核成员资格。凭据仅含真值与证据，`source: :private_snapshot` 的 `index_watermark` 表示已核验的原文章修订。私有正文与标题不进入公共索引，撤权或重入后旧成员实例失效。

@@ -160,15 +160,27 @@ async function observeReadableDetail(
   return observations
 }
 
-const subscribeCommunity = `
-  mutation SubscribeCommunity($community: String!, $commandId: ID!) {
-    subscribeCommunity(community: $community, commandId: $commandId) { slug }
+const updateCommunitySubscription = `
+  mutation UpdateCommunitySubscription($community: String!, $commandId: ID!) {
+    updateCommunitySubscription(
+      community: $community
+      commandId: $commandId
+      action: SELECT
+      subscriptionId: "0"
+      revision: 0
+    ) {
+      receipt { subscriptionId revision }
+      current { subscriptionId revision paused }
+    }
   }
 `
 
 const verifySubscription = `
   query VerifySubscription($slug: String!) {
-    community(slug: $slug) { slug viewerHasSubscribed }
+    community(slug: $slug) { slug subscriptionChoicesEnabled viewerHasSubscribed }
+    communitySubscriptionChoice(community: $slug) {
+      current { subscriptionId revision paused }
+    }
   }
 `
 
@@ -188,16 +200,21 @@ test(
       users.community,
     )
     const subscriber = await users.open('member')
-    const subscription = await graphQL(subscriber, sites.community, subscribeCommunity, {
+    const subscription = await graphQL(subscriber, sites.community, updateCommunitySubscription, {
       community: users.community,
       commandId: randomUUID(),
     })
-    expect(subscription.subscribeCommunity?.slug).toBe(users.community)
+    const { receipt, current } = subscription.updateCommunitySubscription
+    expect(receipt.subscriptionId).toMatch(/^[1-9]\d*$/)
+    expect(receipt.revision).toBe(1)
+    expect(current).toEqual({ ...receipt, paused: false })
     const readback = await graphQL(subscriber, sites.community, verifySubscription, {
       slug: users.community,
     })
+    expect(readback.communitySubscriptionChoice?.current).toEqual(current)
     expect(readback.community).toMatchObject({
       slug: users.community,
+      subscriptionChoicesEnabled: true,
       viewerHasSubscribed: true,
     })
     await subscriber.setExtraHTTPHeaders({ 'x-groupher-scenario-trace': '1' })

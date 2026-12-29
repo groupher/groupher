@@ -4,7 +4,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, EventHub, Messaging, Repo}
   alias Accounts.Model.Achievement
-  alias Messaging.Model.{Notice, NoticeActor}
+  alias Messaging.Model.Notice
+  alias CMS.Interactions.Model.NoticeOrigin
   alias CMS.Interactions.Consumers.{Effects, Publications}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo}
   alias CMS.Interactions.Projection.AsyncStats
@@ -48,7 +49,10 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
       assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
       assert {:ok, _} = Effects.run(:achievement)
       assert {:ok, _} = Effects.run(:ticket)
-      assert %{status: :done} = Repo.get_by!(ConsumerTodo, target_ref: post.id, consumer: "ticket")
+
+      assert %{status: :done} =
+               Repo.get_by!(ConsumerTodo, target_ref: post.id, consumer: "ticket")
+
       flush_publications(:ticket_repair, post.id)
       flush_publications(:cache, post.id)
 
@@ -84,12 +88,8 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     assert {:ok, _} = Effects.run(:achievement)
     assert Repo.get_by!(Achievement, user_id: author.id).articles_upvotes_count == 1
     assert {:ok, _} = Effects.run(:notification)
-    notice = Repo.get_by!(Notice, user_id: author.id, article_id: post.id, type: :upvote)
-    assert notice.from_users_count == 1
-
-    assert Repo.exists?(
-             from(a in NoticeActor, where: a.notice_id == ^notice.id and a.user_id == ^actor.id)
-           )
+    assert visible_actors(author.id, post.id, "upvote") == [actor.id]
+    refute Repo.get_by(Notice, user_id: author.id, article_id: post.id, type: :upvote)
 
     assert 2 ==
              Repo.aggregate(
@@ -104,7 +104,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     assert {:ok, _} = Effects.run(:achievement)
     assert {:ok, _} = Effects.run(:notification)
     assert Repo.get_by!(Achievement, user_id: author.id).articles_upvotes_count == 1
-    assert Repo.get!(Notice, notice.id).from_users_count == 1
+    assert visible_actors(author.id, post.id, "upvote") == [actor.id]
 
     assert {:ok, _} = Effects.run(:ticket)
     assert %{status: :done} = Repo.get_by!(ConsumerTodo, target_ref: post.id, consumer: "ticket")
@@ -235,48 +235,14 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
     assert {:ok, count} = InteractionDispatcher.dispatch()
     assert count >= 7
-    counters = :counters.new(1, [])
-    pid = self()
-    handler = make_ref()
-    telemetry = Keyword.fetch!(Repo.config(), :telemetry_prefix) ++ [:query]
+    assert {:ok, _} = Effects.run(:notification)
+    assert visible_actors(author.id, post.id, "upvote") == Enum.sort(actor_ids)
 
-    :ok =
-      :telemetry.attach(
-        handler,
-        telemetry,
-        fn _, _, metadata, _ ->
-          if self() == pid do
-            params = Map.get(metadata, :params, []) || []
-            query = metadata.query
+    assert {:ok, %{entries: [%{actor_count: 7}]}} =
+             Messaging.inbox_page(author.id, :notification, 10, nil)
 
-            if author.id in params and query =~ ~s(UPDATE "accounts"."users") and
-                 query =~ ~s("mailbox") do
-              :counters.add(counters, 1, 1)
-            end
-
-            if query =~ ~s(INSERT INTO "messaging"."notice_actors") do
-              send(pid, {handler, query, params})
-            end
-          end
-        end,
-        nil
-      )
-
-    try do
-      assert {:ok, _} = Effects.run(:notification)
-      assert :counters.get(counters, 1) == 1
-    after
-      :telemetry.detach(handler)
-    end
-
-    notice = Repo.get_by!(Notice, user_id: author.id, article_id: post.id, type: :upvote)
-    batches = actor_batches(handler, notice.id)
-    assert length(batches) == 2
-    assert Enum.sort(List.flatten(batches)) == Enum.sort(actor_ids)
-    assert length(notice.from_users) == 5
-    assert notice.from_users_count == 7
-    assert Repo.aggregate(from(a in NoticeActor, where: a.notice_id == ^notice.id), :count) == 7
-    assert Repo.get!(Accounts.Model.User, author.id).mailbox.unread_notifications_count == 1
+    assert {:ok, %{unread_total_count: 1}} = Messaging.inbox_summary(author.id)
+    refute Repo.get_by(Notice, user_id: author.id, article_id: post.id, type: :upvote)
   end
 
   test "同一成员多次点赞合并通知并确认所有对应待办" do
@@ -290,10 +256,9 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     assert count >= 3
     assert {:ok, outcomes} = Effects.run(:notification)
     assert :delivered in outcomes
-    notice = Repo.get_by!(Notice, user_id: author.id, article_id: post.id, type: :upvote)
-    assert notice.from_users_count == 1
+    assert visible_actors(author.id, post.id, "upvote") == [actor.id]
 
-    assert 2 ==
+    assert 3 ==
              Repo.aggregate(
                from(t in ConsumerTodo,
                  where:
@@ -471,8 +436,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
 
     assert %{articles_collects_count: 1} = Repo.get_by!(Achievement, user_id: owner.id)
 
-    assert %{from_users_count: 1} =
-             Repo.get_by!(Notice, user_id: owner.id, article_id: article.id, type: :collect)
+    assert visible_actors(owner.id, article.id, "collect") == [actor.id]
 
     assert Repo.aggregate(
              from(t in ConsumerTodo,
@@ -488,6 +452,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
     assert {:ok, _} = Effects.run(:achievement)
     assert {:ok, _} = Effects.run(:notification)
     assert %{articles_collects_count: 0} = Repo.get_by!(Achievement, user_id: owner.id)
+    assert visible_actors(owner.id, article.id, "collect") == []
     refute Repo.get_by(Notice, user_id: owner.id, article_id: article.id, type: :collect)
   end
 
@@ -539,32 +504,24 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncEffectsTest do
       ) || 0
 
     assert count == 0
+    assert visible_actors(owner.id, article.id, "collect") == []
     refute Repo.get_by(Notice, user_id: owner.id, article_id: article.id, type: :collect)
   end
 
-  # notice_id 和 user_id 都是整数。按实际 INSERT 列序归属，避免其他通知的编号碰撞。
-  defp actor_batches(ref, notice_id) do
-    receive do
-      {^ref, sql, params} ->
-        [_, header] = Regex.run(~r/notice_actors" \(([^)]+)\) VALUES /, sql)
-        columns = String.split(header, ",")
-        notice_column = Enum.find_index(columns, &(&1 == ~s("notice_id")))
-        user_column = Enum.find_index(columns, &(&1 == ~s("user_id")))
-
-        actors =
-          params
-          |> Enum.chunk_every(length(columns))
-          |> Enum.filter(&(Enum.fetch!(&1, notice_column) == notice_id))
-          |> Enum.map(&Enum.fetch!(&1, user_column))
-
-        if actors == [] do
-          actor_batches(ref, notice_id)
-        else
-          [actors | actor_batches(ref, notice_id)]
-        end
-    after
-      0 -> []
-    end
+  defp visible_actors(recipient, target, role) do
+    Repo.all(
+      from(n in "notice_facts",
+        prefix: "messaging",
+        join: o in NoticeOrigin,
+        on: o.fact_ref == n.occurrence_ref,
+        where:
+          n.recipient_id == ^recipient and n.occurrence_type == "interaction" and
+            o.article_ref == ^target and fragment("?::text", o.type) == ^role and
+            is_nil(n.withdrawn_at),
+        order_by: o.actor_id,
+        select: o.actor_id
+      )
+    )
   end
 
   defp captured_cache_requests(requests) do

@@ -11,6 +11,17 @@ defmodule GroupherServer.Passport.Permissions do
   alias Passport.Catalog
   alias Passport.Scope.{Article, Community, Global}
 
+  @doc "发现与签发按可用线程计算授权，执行仍须提供实际线程。"
+  def delegable?(actor, scope, action) do
+    with {:ok, %{scope: :community, grantable: true, requires_thread: threads}} <-
+           Catalog.get(action) do
+      candidates = if map_size(threads) == 0, do: [nil], else: Map.keys(threads)
+      Enum.any?(candidates, &(allowed?(actor, scope, action, &1) == {:ok, true}))
+    else
+      _ -> false
+    end
+  end
+
   @doc "Checks actor-bound Community facts for one Action."
   def allowed?(%Actor{credential: nil, user: user}, scope, action) do
     allowed?(user, scope, action)

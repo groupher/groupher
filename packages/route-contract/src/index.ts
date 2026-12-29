@@ -1,6 +1,6 @@
-import { widgetSubmissionRoute } from '#widget'
 import { WIDGET_GRAPHQL_ROUTE } from '@groupher/contracts/widget'
 
+import { widgetSubmissionRoute } from '#widget'
 import { isWidgetAssetPath } from '#widget'
 
 export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from '#widget'

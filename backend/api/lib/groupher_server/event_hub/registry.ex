@@ -6,11 +6,92 @@ defmodule GroupherServer.EventHub.Registry do
   """
 
   @scopes %{
+    follow: %{
+      modules: [GroupherServer.Accounts.Fans.Fact, GroupherServer.Accounts.Fans.Delivery],
+      execution: [follow_notice: :runner],
+      unused: [],
+      derived: []
+    },
+    ticket_notice: %{
+      modules: [GroupherServer.CMS.Tickets.NoticeFact, GroupherServer.CMS.Tickets.NoticeDelivery],
+      execution: [ticket_notice: :runner],
+      unused: [ticket_notice_basis: "原收件人的角色凭据分页"],
+      derived: []
+    },
     search: %{
       modules: [GroupherServer.CMS.SearchArtiments.SourceEvents],
       execution: [artiment_search: :runner],
       unused: [],
       derived: [artiment_search: :artiment_search_page, artiment_search: :artiment_search_module]
+    },
+    direct_mentions: %{
+      modules: [
+        GroupherServer.CMS.Comments.NoticeFact,
+        GroupherServer.CMS.Comments.NoticeDelivery,
+        GroupherServer.CMS.Comments.NoticeReview,
+        GroupherServer.CMS.Articles.EditMention,
+        GroupherServer.CMS.Articles.PublicationMentionSource,
+        GroupherServer.CMS.Articles.FirstMention
+      ],
+      execution: [
+        post_comment_notice: :runner,
+        post_comment_review: :runner,
+        article_edit_mention: :runner,
+        article_first_mention: :runner
+      ],
+      unused: [
+        post_comment_started: "原创建范围锚点",
+        post_comment_opened: "首次可见凭据",
+        doc_comment_notice_deferred: "原 Doc 等待凭据",
+        article_edit_mention_waiting: "等待原编辑范围首次合法公开",
+        article_publication_mention_waiting: "等待原发布范围首次合法公开",
+        article_first_mention_suspended: "原首发未证等待期限"
+      ],
+      derived: [
+        post_comment_review: :post_comment_review_page,
+        post_comment_review: :post_comment_notice_rechecked,
+        post_comment_notice: :doc_comment_notice_deferred,
+        article_first_mention: :article_first_mention_suspended
+      ]
+    },
+    post_subscriptions: %{
+      modules: [
+        GroupherServer.CMS.Articles.PostPublicationEvents,
+        GroupherServer.CMS.Articles.PostDirectEvents,
+        GroupherServer.Subs.MatchEvents,
+        GroupherServer.Subs.MatchRechecks,
+        GroupherServer.Subs.ResourceEvents,
+        GroupherServer.Subs.TopicEvents,
+        GroupherServer.Subs.TopicInbox,
+        GroupherServer.Subs.TopicScan
+      ],
+      execution: [
+        subs_post_publication: :runner,
+        isolated_post_direct: :runner,
+        isolated_subs_inbox: :runner,
+        isolated_subs_recheck: :runner,
+        isolated_subs_resource: :runner,
+        isolated_topic_inbox: :runner,
+        controlled_topic_scan: :runner
+      ],
+      unused: [],
+      derived: [
+        subs_post_publication: :subs_post_scan_page,
+        subs_post_publication: :subs_post_restored,
+        subs_post_publication: :subs_post_recovery_match,
+        subs_post_publication: :subs_match_created,
+        isolated_subs_recheck: :subs_match_recheck_page,
+        isolated_subs_recheck: :subs_match_recheck,
+        isolated_subs_resource: :subs_post_resource_matched,
+        controlled_topic_scan: :subs_post_topic_matched,
+        controlled_topic_scan: :subs_post_topic_restore_page,
+        controlled_topic_scan: :subs_post_topic_restore_condition,
+        controlled_topic_scan: :subs_post_topic_restore_match,
+        controlled_topic_scan: :subs_post_topic_scan_page,
+        controlled_topic_scan: :subs_post_topic_pending_condition,
+        controlled_topic_scan: :subs_post_topic_recheck_page,
+        controlled_topic_scan: :subs_post_topic_recheck_item
+      ]
     },
     interaction: %{
       modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
@@ -38,17 +119,132 @@ defmodule GroupherServer.EventHub.Registry do
     }
   }
 
+  @comment_outbox_modules [
+    GroupherServer.CMS.Comments.NoticeFact,
+    GroupherServer.CMS.Articles.EditMentionSource,
+    GroupherServer.CMS.Articles.FirstMentionSource,
+    GroupherServer.CMS.Articles.FirstMentionOrigin,
+    GroupherServer.CMS.Articles.PublicationMentionSource
+  ]
+
   @modules Enum.flat_map(@scopes, fn {_, scope} -> scope.modules end)
+  @declaration_modules Enum.uniq(@modules ++ @comment_outbox_modules)
+  # 只读来源装配复用正式事件的验证器。
+  @validator_modules @declaration_modules --
+                       [
+                         GroupherServer.CMS.Articles.EditMentionSource,
+                         GroupherServer.CMS.Articles.FirstMentionSource
+                       ]
+  @topic_modules [
+    GroupherServer.Subs.TopicEvents,
+    GroupherServer.Subs.TopicInbox,
+    GroupherServer.Subs.TopicScan
+  ]
+  @topic_listeners [:controlled_topic_scan, :isolated_topic_inbox]
   @test_build Application.compile_env(:groupher_server, :env) == :test
-  @release_build Application.compile_env(:groupher_server, :env) == :prod
+  @runtime_env Application.compile_env(:groupher_server, :env)
   @snapshot {__MODULE__, :registry}
+  @ticket_outbox {__MODULE__, :ticket_outbox}
+  @comment_outbox {__MODULE__, :comment_outbox}
+  @follow_basis {__MODULE__, :follow_basis}
+  @post_subscription_sources {__MODULE__, :post_subscription_sources}
 
   @doc "启动时固定正式装配，禁止运行中由领域模块各自重建。"
   def install! do
     registry = build!()
+
+    identity = %{instance: "accounts-follow", build: "follow-basis-v1"}
+
+    local =
+      assemble!(
+        [GroupherServer.Accounts.Fans.Fact],
+        [],
+        [user_followed: "原事务交付", user_unfollowed: "原事务撤销"],
+        [],
+        identity
+      )
+
+    :persistent_term.put(@follow_basis, {local, assemble_scopes!([:follow], identity)})
+
+    ticket_outbox =
+      assemble!(
+        [GroupherServer.CMS.Tickets.NoticeFact],
+        [],
+        [
+          ticket_noticed: "原事务已登记 Ticket Outbox",
+          ticket_notice_basis: "原收件人的角色凭据分页",
+          ticket_notice_rechecked: "原事务已登记 Ticket Outbox"
+        ],
+        [],
+        %{instance: "ticket-outbox", build: "ticket-v2"}
+      )
+
+    :persistent_term.put(@ticket_outbox, ticket_outbox)
+
+    comment_outbox =
+      assemble!(
+        @comment_outbox_modules,
+        [],
+        [
+          post_first_visible: "原站内首发事实",
+          article_first_mention_delivery: "原事务已登记文章 Outbox",
+          article_first_mention_suspended: "原首发未证等待期限",
+          article_publication_mention_waiting: "原发布等待公开",
+          article_publication_mention_recorded: "原事务已登记文章 Outbox",
+          article_publication_mention_retracted: "原事务已登记文章 Outbox",
+          article_edit_mention_waiting: "原编辑等待公开",
+          article_edit_mention_recorded: "原事务已登记文章 Outbox",
+          article_edit_mention_retracted: "原事务已登记文章 Outbox",
+          post_comment_started: "原创建范围锚点",
+          post_comment_opened: "首次可见凭据",
+          doc_comment_notice_deferred: "原 Doc 等待凭据",
+          post_comment_noticed: "原事务已登记评论 Outbox",
+          post_comment_notice_rechecked: "原事务已登记评论 Outbox",
+          post_comment_review_page: "原事务已登记评论 Outbox"
+        ],
+        [],
+        %{instance: "comment-outbox", build: "post-comment-v1"}
+      )
+
+    :persistent_term.put(@comment_outbox, comment_outbox)
     :persistent_term.put(@snapshot, registry)
     registry
   end
+
+  @doc "只读取评论 Outbox 的原事实装配，不注册执行监听器。"
+  def comment_outbox!, do: :persistent_term.get(@comment_outbox)
+
+  @doc "确认评论原事实装配已完成启动。"
+  def comment_outbox_ready?, do: :persistent_term.get(@comment_outbox, nil) != nil
+
+  @doc false
+  def verify_source(registry, %GroupherServer.EventHub.Model.Event{} = record) do
+    with {:ok, contract} <- event(registry, record.type, record.payload_version),
+         {:ok, routes} <- routes(registry, contract),
+         true <- routes == record.expected_routes do
+      GroupherServer.EventHub.Persist.runtime_event(contract, record)
+    else
+      _ -> {:error, :invalid_source}
+    end
+  end
+
+  @doc "读取停流后保留的 Post 首发证据，未装配执行监听器。"
+  def verify_post_subscription_source(record) do
+    @post_subscription_sources
+    |> :persistent_term.get()
+    |> Enum.find_value({:error, :invalid_source}, fn registry ->
+      case verify_source(registry, record) do
+        {:ok, _} = verified -> verified
+        {:error, _} -> nil
+      end
+    end)
+  end
+
+  @doc "只读取 Ticket Outbox 取证装配，不注册执行监听器。"
+  def ticket_outbox!, do: :persistent_term.get(@ticket_outbox)
+
+  @doc "读取关注原事实的事务交付和 EventHub 交付装配。"
+  def follow_basis!, do: :persistent_term.get(@follow_basis)
 
   @doc "只读取启动快照，离线检查命令须先执行静态装配。"
   def current!, do: :persistent_term.get(@snapshot)
@@ -66,70 +262,173 @@ defmodule GroupherServer.EventHub.Registry do
   end
 
   @doc false
-  def validate(%{module: module, type: type}, payload) when module in @modules do
+  def validate(%{module: module, type: type}, payload) when module in @validator_modules do
     validate_declared(module, type, payload)
   end
 
   if @test_build do
     def validate(%{module: module, persistence: policy}, payload) do
-      apply(module, policy.validator, [payload])
+      GroupherServer.Test.EventHub.FixtureDispatch.validate(module, policy.validator, payload)
     end
   else
     def validate(_, _), do: false
   end
 
-  for module <- @modules do
+  for module <- @validator_modules do
     defp validate_declared(unquote(module), type, payload) do
       unquote(module).__event_hub_validate__(type, payload)
     end
   end
 
-  if @release_build do
-    defp check_release!(scopes) do
-      check!(scopes == [], "production EventHub activation forbidden")
+  @doc "只接受明确列出的正式范围，拒绝未知值、重复值与隐式启用。"
+  def release_options(env) do
+    names = Map.new(Map.keys(@scopes), &{Atom.to_string(&1), &1})
+
+    scopes =
+      case Map.get(env, "EVENT_HUB_LIVE_SCOPES") do
+        nil ->
+          []
+
+        value ->
+          value
+          |> String.split(",")
+          |> Enum.map(fn name ->
+            Map.get(names, name) || raise ArgumentError, "unknown live scope"
+          end)
+      end
+
+    topics? =
+      case Map.get(env, "EVENT_HUB_LIVE_TOPICS", "false") do
+        "true" -> true
+        "false" -> false
+        _ -> raise ArgumentError, "invalid EVENT_HUB_LIVE_TOPICS"
+      end
+
+    recovery_seconds =
+      case Map.get(env, "EVENT_HUB_POST_RECOVERY_SECONDS") do
+        nil ->
+          nil
+
+        value ->
+          case Integer.parse(value) do
+            {seconds, ""} when seconds > 0 -> seconds
+            _ -> raise ArgumentError, "invalid EVENT_HUB_POST_RECOVERY_SECONDS"
+          end
+      end
+
+    check!(not topics? or :search in scopes, "topics require search")
+    validate_options!(scopes, topics?, recovery_seconds)
+  end
+
+  defp options! do
+    keys = ~w(EVENT_HUB_LIVE_SCOPES EVENT_HUB_LIVE_TOPICS EVENT_HUB_POST_RECOVERY_SECONDS)
+    env = for key <- keys, value = System.get_env(key), into: %{}, do: {key, value}
+
+    if @runtime_env == :prod or (@runtime_env == :dev and map_size(env) > 0) do
+      release_options(env)
+    else
+      validate_options!(
+        Application.get_env(:groupher_server, :event_hub_live_scopes, []),
+        Application.get_env(:groupher_server, :event_hub_live_topics, false),
+        Application.get_env(:groupher_server, :post_subscription_recovery_seconds)
+      )
     end
-  else
-    defp check_release!(_), do: {:ok, :valid}
+  end
+
+  defp validate_options!(scopes, topics?, recovery_seconds) do
+    check!(is_list(scopes) and Enum.uniq(scopes) == scopes, "invalid live scopes")
+    check!(scopes -- Map.keys(@scopes) == [], "unknown live scope")
+
+    check!(
+      is_nil(recovery_seconds) or
+        (is_integer(recovery_seconds) and recovery_seconds > 0 and :post_subscriptions in scopes),
+      "invalid post_subscription_recovery_seconds"
+    )
+
+    check!(
+      is_boolean(topics?) and (not topics? or :post_subscriptions in scopes),
+      "topics require post_subscriptions"
+    )
+
+    check!(
+      :post_subscriptions not in scopes or :direct_mentions in scopes,
+      "post_subscriptions requires direct_mentions"
+    )
+
+    {:ok, {Enum.sort(scopes), topics?, recovery_seconds}}
   end
 
   defp build! do
-    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
-    check!(is_list(scopes) and Enum.uniq(scopes) == scopes, "invalid live scopes")
-    check!(scopes -- Map.keys(@scopes) == [], "unknown live scope")
-    check_release!(scopes)
+    {:ok, {scopes, topics?, recovery_seconds}} = options!()
 
     check!(
-      Enum.all?(@modules, &(not &1.__event_hub__().test_only)),
+      Enum.all?(@modules, &(not declaration(&1).test_only)),
       "test-only default declaration"
     )
 
     version = Application.spec(:groupher_server, :vsn)
     modules = [__MODULE__ | @modules]
     hashes = Enum.map(modules, & &1.module_info(:md5))
-    fingerprint = :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes}))
+
+    fingerprint =
+      :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes, topics?, recovery_seconds}))
 
     identity = %{
       instance: to_string(node()),
       build: "#{version}-#{Base.encode16(fingerprint, case: :lower)}"
     }
 
-    full = assemble_scopes!(Map.keys(@scopes), identity)
-    active = if scopes == Map.keys(@scopes), do: full, else: assemble_scopes!(scopes, identity)
-    Map.put(active, :scopes, scopes)
+    read_registries =
+      Enum.map([false, true], fn enabled ->
+        assembled = assemble_scopes!([:post_subscriptions], identity, enabled)
+        events = Map.take(assembled.events, [:post_first_visible, :subs_post_scan_page])
+        listeners = assembled.listeners
+
+        %{
+          events: events,
+          event_names: names(events),
+          listeners: listeners,
+          listener_names: names(listeners)
+        }
+      end)
+
+    :persistent_term.put(@post_subscription_sources, read_registries)
+
+    active = assemble_scopes!(scopes, identity, topics?)
+
+    Map.merge(active, %{
+      scopes: scopes,
+      post_topics: topics?,
+      post_recovery_seconds: recovery_seconds
+    })
   end
 
-  defp assemble_scopes!(scopes, identity) do
+  defp assemble_scopes!(scopes, identity, topics? \\ false) do
     selected = Enum.map(scopes, &Map.fetch!(@scopes, &1))
     modules = Enum.flat_map(selected, & &1.modules)
     execution = Enum.flat_map(selected, & &1.execution)
     unused = Enum.flat_map(selected, & &1.unused)
     derived = Enum.flat_map(selected, & &1.derived)
-    assemble!(modules, execution, unused, derived, identity)
+
+    if topics? do
+      assemble!(modules, execution, unused, derived, identity)
+    else
+      assemble!(
+        modules -- @topic_modules,
+        Keyword.drop(execution, @topic_listeners),
+        unused,
+        Keyword.drop(derived, @topic_listeners),
+        identity
+      )
+    end
   end
 
   @doc "检查命令和 CI 独立核对应用模块清单。"
   def check_declarations! do
-    check_declarations!(Application.spec(:groupher_server, :modules), @modules)
+    check_declarations!(
+      Application.spec(:groupher_server, :modules),
+      @declaration_modules
+    )
   end
 
   def check_declarations!(available, registered) do
@@ -150,7 +449,7 @@ defmodule GroupherServer.EventHub.Registry do
   if @test_build do
     @doc "显式装配隔离声明；不会加入应用默认路由。"
     def assemble_isolated!(modules, execution, unused, identity) do
-      check!(Enum.all?(modules, & &1.__event_hub__().test_only), "non-test declaration")
+      check!(Enum.all?(modules, &declaration(&1).test_only), "non-test declaration")
       assemble!(modules, execution, unused, [], identity)
     end
   else
@@ -160,6 +459,16 @@ defmodule GroupherServer.EventHub.Registry do
     end
   end
 
+  for module <- @declaration_modules do
+    defp declaration(unquote(module)), do: unquote(module).__event_hub__()
+  end
+
+  if @test_build do
+    defp declaration(module), do: GroupherServer.Test.EventHub.FixtureDispatch.declaration(module)
+  else
+    defp declaration(_), do: raise(ArgumentError, "unregistered event declaration")
+  end
+
   @doc "核对装配、执行责任及已知派生关系。"
   def assemble!(registered, execution, unused, derived, identity) do
     check!(
@@ -167,7 +476,7 @@ defmodule GroupherServer.EventHub.Registry do
       "missing identity"
     )
 
-    contracts = Enum.map(registered, & &1.__event_hub__())
+    contracts = Enum.map(registered, &declaration/1)
 
     check!(
       @test_build or Enum.all?(contracts, &(not &1.test_only)),

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
+import { inboxOperationKey } from '~/query/inboxOperation'
 import { commentKeys, viewerQueryKeys } from '~/query/key'
 import { cmdIntentRepository, createCmdIntent } from '~/query/mutation/cmdIntent'
 import useCmdIntentRecovery from '~/query/useCmdIntentRecovery'
@@ -76,6 +77,14 @@ describe('stores/account/provider', () => {
       defaultOptions: { queries: { retry: false } },
     })
     const oldKey = viewerQueryKeys.myReports('user:e2e', 1)
+    const inbox = [...viewerQueryKeys.all, 'user:e2e', 'inbox', 'MENTION', 20]
+    const privateStats = ['article', 'article-stats', 'home', 'POST', '42', 'user:e2e']
+    queryClient.setQueryData(privateStats, { views: 8 })
+    const previous = inboxOperationKey('user:e2e', 'MENTION')
+    const next = inboxOperationKey('user:another', 'MENTION')
+    sessionStorage.setItem(previous, 'old-operation')
+    sessionStorage.setItem(next, 'new-operation')
+    queryClient.setQueryData(inbox, { entries: ['private'] })
     queryClient.setQueryData(oldKey, { entries: ['private'] })
     const privateTicket = ['ticket', 'internal-detail', 'home', 'uuid']
     const privateBoard = ['ticket', 'kanban', 'internal', 'home', 20, {}]
@@ -96,6 +105,17 @@ describe('stores/account/provider', () => {
 
     await waitFor(() => expect(result.current.accountScope).toBe('user:another'))
     await waitFor(() => expect(queryClient.getQueryData(oldKey)).toBeUndefined())
+    expect(queryClient.getQueryData(inbox)).toBeUndefined()
+    expect(queryClient.getQueryData(privateStats)).toBeUndefined()
+    expect(sessionStorage.getItem(previous)).toBeNull()
+    expect(sessionStorage.getItem(next)).toBe('new-operation')
+    act(() => {
+      queryClient.setQueryData(viewerQueryKeys.session(), {
+        sessionState: { isValid: false, user: null },
+      })
+    })
+    await waitFor(() => expect(result.current.isLogin).toBe(false))
+    await waitFor(() => expect(sessionStorage.getItem(next)).toBeNull())
     expect(queryClient.getQueryData(privateTicket)).toBeUndefined()
     expect(queryClient.getQueryData(privateBoard)).toBeUndefined()
     expect(queryClient.getQueryData(publicBoard)).toEqual({ ticketsCount: 1 })

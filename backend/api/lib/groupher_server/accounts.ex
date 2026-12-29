@@ -47,8 +47,6 @@ defmodule GroupherServer.Accounts do
   @doc "按当前根帖投影公开作者署名。"
   defdelegate public_author(user, installation, root), to: __MODULE__.PublicAuthor, as: :project
 
-  @doc "Checks the digest and validity of a community credential."
-  defdelegate verify_api_token(raw_token), to: __MODULE__.ApiTokens, as: :verify
   @doc "声明公开身份检索能力。"
   defdelegate search_resources(), to: __MODULE__.Search.Directory
 
@@ -156,6 +154,19 @@ defmodule GroupherServer.Accounts do
   defdelegate fans_mark_viewer_follow_status(result, viewer),
     to: GroupherServer.Accounts.Fans,
     as: :mark_viewer_follow_status
+
+  @doc "按原关注实例批量复核收件人当前可见的站内事实。"
+  defdelegate visible_follow_notices(recipient, candidates),
+    to: GroupherServer.Accounts.Fans.MailboxAccess,
+    as: :visible
+
+  defdelegate direct_preferences(viewer), to: __MODULE__.Inbox
+  defdelegate update_direct_preferences(viewer, command_id, params), to: __MODULE__.Inbox
+  defdelegate inbox_summary(viewer), to: __MODULE__.Inbox, as: :summary
+  defdelegate inbox_detail(viewer, id), to: __MODULE__.Inbox, as: :detail
+  defdelegate inbox_page(viewer, stream, position), to: __MODULE__.Inbox, as: :page
+  defdelegate confirm_inbox(viewer, reference), to: __MODULE__.Inbox, as: :confirm
+  defdelegate confirm_all_inbox(viewer, stream, operation), to: __MODULE__.Inbox, as: :all
 
   @doc "Returns the Accounts Dataloader source used by the GraphQL adapter."
   @spec dataloader_source() :: Dataloader.Ecto.t()
@@ -306,9 +317,6 @@ defmodule GroupherServer.Accounts do
   defdelegate mailbox_invalidate_users(arg1),
     to: GroupherServer.Accounts.Mailbox,
     as: :invalidate_users
-
-  @doc "Delegates GroupherServer.Accounts.Mailbox.status/1 through the Accounts Context boundary."
-  defdelegate mailbox_status(arg1), to: GroupherServer.Accounts.Mailbox, as: :status
 
   @doc "Delegates GroupherServer.Accounts.Mailbox.update_status_many_in_transaction/1 through the Accounts Context boundary."
   defdelegate mailbox_update_status_many_in_transaction(arg1),

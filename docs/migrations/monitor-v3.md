@@ -199,13 +199,13 @@ observer.*                 → monitor.*（保留表内数据与关联）
 
 以上是基线 12 个模型对应的表。新增迁移，按实际库目录补齐对象清单。优先原地改 schema 名，例如 `ALTER SCHEMA observer RENAME TO monitor`，所有表的完整限定名随之改变。逐项核查表、索引、约束、序列、视图、函数、授权、默认权限、search_path 与动态 SQL，残留旧前缀的对象显式改名。保留不含旧名且语义准确的短表名。历史迁移不改写。
 
-| 边界            | 同批切换内容                                                                                                                                                                                                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phoenix / Ecto  | [DBPrefix](../../backend/api/lib/helper/constant/db_prefix.ex) 改为 `monitor()`，同步 schema prefix、门面、目录、alias、原生 SQL、Repo 配置、清理任务、测试夹具、种子和备份脚本                                                                                   |
-| 环境身份        | `OBSERVER_ENVIRONMENT` → `MONITOR_ENVIRONMENT`，`:observer_environment` → `:monitor_environment`。API、Worker 和调度任务保留相同实际值，生产缺失时阻止启动。按[迁移验收矩阵](monitor-v3-contracts.md#迁移验收矩阵)核对部署和历史数据                              |
-| Jobs / 运维     | 盘点队列中的 worker 模块名、定时任务、任务参数、缓存、遥测、看板与告警。暂停调度并排空旧任务，未执行及重试任务按稳定身份迁移或重新排程，防止漏跑或重复                                                                                                            |
-| Passport / Gate | [gate.contract.json](../../packages/contracts/gate.contract.json) 中 `api.observer.read` → `api.monitor.read`、`api.observer.platform.read` → `api.monitor.platform.read`。迁移已存授权、角色模板和策略引用，重新生成两端常量，失效旧权限缓存。其余来源权限不合并 |
-| GraphQL / 前端  | 替换 Observer 类型、枚举、模块、operation、fragment、生成类型、特性目录和组件名，如 ObserverGroups → MonitorGroups。同步翻译、路由、消费方、测试、部署配置及现行文档；保留浏览器原生 IntersectionObserver 等无关标识                                              |
+| 边界            | 同批切换内容                                                                                                                                                                                                                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phoenix / Ecto  | [DBPrefix](../../backend/api/lib/helper/constant/db_prefix.ex) 改为 `monitor()`，同步 schema prefix、门面、目录、alias、原生 SQL、Repo 配置、清理任务、测试夹具、种子和备份脚本                                                                                                                 |
+| 环境身份        | `OBSERVER_ENVIRONMENT` → `MONITOR_ENVIRONMENT`，`:observer_environment` → `:monitor_environment`。API、Worker 和调度任务保留相同实际值，生产缺失时阻止启动。按[迁移验收矩阵](monitor-v3-contracts.md#迁移验收矩阵)核对部署和历史数据                                                            |
+| Jobs / 运维     | 盘点队列中的 worker 模块名、定时任务、任务参数、缓存、遥测、看板与告警。暂停调度并排空旧任务，未执行及重试任务按稳定身份迁移或重新排程，防止漏跑或重复                                                                                                                                          |
+| Passport / Gate | [permissions/actions.contract.json](../../packages/contracts/permissions/actions.contract.json) 中 `api.observer.read` → `api.monitor.read`、`api.observer.platform.read` → `api.monitor.platform.read`。迁移已存授权、角色模板和策略引用，重新生成两端常量，失效旧权限缓存。其余来源权限不合并 |
+| GraphQL / 前端  | 替换 Observer 类型、枚举、模块、operation、fragment、生成类型、特性目录和组件名，如 ObserverGroups → MonitorGroups。同步翻译、路由、消费方、测试、部署配置及现行文档；保留浏览器原生 IntersectionObserver 等无关标识                                                                            |
 
 ```text
 空库完整建库 + 现有库副本演练 → 校验备份可恢复 → 暂停入口与调度、排空旧进程

@@ -11,12 +11,19 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
   """
   import Helper.Utils, only: [plural: 1, past_verb: 1]
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
   alias GroupherServerWeb.GraphQL.PagiCost
   alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers, as: R
 
   @threads CMS.list_configured_artiment_threads()
+  @read_actions %{
+    post: Action.post_read(),
+    blog: Action.blog_read(),
+    changelog: Action.changelog_read(),
+    doc: Action.doc_read()
+  }
 
   @doc "Declares pagination with the platform default or the field's existing execution policy."
   defmacro pagi(omitted_size \\ :platform, branch_size \\ :same) do
@@ -67,9 +74,19 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
   defmacro article_queries do
     @threads
     |> Enum.map(fn thread ->
+      grant = Map.fetch!(@read_actions, thread)
+
       quote do
         @desc unquote("Read a #{thread} by its community, thread and local ID.")
         field unquote(thread), non_null(unquote(thread)) do
+          meta(:open, true)
+
+          middleware(M.Passport,
+            action: unquote(grant),
+            public: true,
+            locator: [:article, :community]
+          )
+
           @desc "Community, thread and local ID of the article."
           arg(:article, non_null(:article_path_input))
 

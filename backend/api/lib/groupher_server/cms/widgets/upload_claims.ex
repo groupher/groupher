@@ -83,8 +83,8 @@ defmodule GroupherServer.CMS.Widgets.UploadClaims do
   end
 
   defp valid_attachment?(%{"uploadRef" => ref} = item) when is_binary(ref) do
-      byte_size(ref) in 1..160 and
-        Map.get(item, "visibility", "inherit") in ["inherit", "admins_only"]
+    byte_size(ref) in 1..160 and
+      Map.get(item, "visibility", "inherit") in ["inherit", "admins_only"]
   end
 
   defp valid_attachment?(_), do: false

@@ -365,8 +365,9 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
     from(passport in GroupherServer.Passport.Model.GlobalPassport, where: false, select: 1)
   end
 
-  defp apply_actor_policy(query, :public, :public, _context), do: {:ok, query}
-  defp apply_actor_policy(query, _actor, :public, _context), do: {:ok, query}
+  defp apply_actor_policy(query, actor, :public, _context) do
+    {:ok, CommunityChain.community_actor(query, :public, actor)}
+  end
 
   defp apply_actor_policy(query, actor, :insights_management, %{
          passport_granted_community_slugs: slugs,

@@ -2,14 +2,14 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
   @moduledoc "为三来源原型创建有来源标记、可重入的本地受控样本。"
   import Plug.Conn
   import Ecto.Query, only: [from: 2]
-  alias GroupherServer.{CMS, Monitor, Repo}
+  alias GroupherServer.{Auth, CMS, Monitor, Repo}
   alias GroupherServer.Seed.Run
   alias GroupherServer.Seed.MonitorApiPlug
 
   def run(run, %{"alias" => name, "community" => slug}) do
     with {:ok, user, binding} <- Run.user(run, name),
          %CMS.Model.Community{} = community <- Repo.get_by(CMS.Model.Community, slug: slug),
-         {:ok, permitted} <- CMS.credential_communities(user),
+         {:ok, permitted} <- CMS.lord_communities(user.id),
          true <- Enum.any?(permitted, &(&1.id == community.id)) do
       key = "monitor_v3:" <> slug
 
@@ -76,7 +76,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
     now = DateTime.utc_now(:second)
 
     with {:ok, credential} <-
-           CMS.create_credential(
+           Auth.create_credential(
              user,
              %{
                mode: :api,
@@ -87,7 +87,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
              ["analysis.web.read"]
            ),
          {:ok, requests} <- requests(credential.token, community.slug),
-         {:ok, _} <- CMS.revoke_credential(user, %{id: credential.credential.id}),
+         {:ok, _} <- Auth.revoke_credential(user, %{id: credential.credential.id}),
          {:ok, log} <- logs(user, community, now),
          {:ok, calls} <- mcp(user, community, now) do
       # 与真实调度步长对齐，避免 Cron 在两个确认窗口之间插入不同相位。
@@ -182,7 +182,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
           Monitor.mcp_call_record(%{
             call_id: id,
             request_id: Ecto.UUID.generate(),
-            tool: "community_analysis_pages",
+            tool: "analysis_trend_pages",
             occurred_at: now,
             duration_ms: 12,
             result: "rejected",
@@ -208,6 +208,11 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
     scope = {:community, community.id}
     coverage = fn _, _ -> {:ok, :pass} end
 
+    # 受控采集没有托管生产者水位。避免与正式 15 分钟闭窗共用修订基线，
+    # 仅在重合时取下一个 5 分钟边界，重入仍由已保存的 first_until 唯一确定。
+    mcp_until =
+      if rem(DateTime.to_unix(first), 900) == 0, do: DateTime.add(first, 300), else: first
+
     with {:ok, _} <-
            Monitor.finding_scan(scope, :ticket_projection_failure, %{
              from: DateTime.add(first, -900),
@@ -215,18 +220,19 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
              ingested_before: first,
              coverage: coverage
            }),
-         {:ok, _} <-
+         {:ok, scan} <-
            Monitor.finding_scan(scope, :mcp_parameter_error, %{
-             from: DateTime.add(first, -3600),
-             until: first,
-             ingested_before: first,
+             from: DateTime.add(mcp_until, -3600),
+             until: mcp_until,
+             ingested_before: mcp_until,
              coverage: coverage
            }),
+         {:ok, :pass} <- verify_community_mcp(scope, scan, saved["call_ids"]),
          {:ok, _} <-
            Monitor.finding_scan(:global, :mcp_parameter_error, %{
-             from: DateTime.add(first, -3600),
-             until: first,
-             ingested_before: first,
+             from: DateTime.add(mcp_until, -3600),
+             until: mcp_until,
+             ingested_before: mcp_until,
              coverage: coverage
            }) do
       {:ok,
@@ -235,6 +241,28 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
          "api_confirmation_earliest_until",
          DateTime.to_iso8601(DateTime.add(first, 300))
        )}
+    end
+  end
+
+  # 重入时相同窗口可能返回 stale，只有本轮调用仍在开放发现中才允许继续。
+  defp verify_community_mcp(scope, %{result: result, findings: count}, calls)
+       when result in [:applied, :stale] do
+    with {:ok, identity} <- Monitor.Findings.Window.identity(scope) do
+      query =
+        from(f in Monitor.Findings.Model.Finding,
+          where:
+            f.environment == ^identity.environment and f.scope_key == ^identity.scope_key and
+              f.source == "mcp" and f.detector == "mcp_parameter_error" and
+              f.component == "analysis_trend_pages" and f.reason == "days:invalid_input" and
+              f.active and f.status == "open" and f.created_at <= ^DateTime.utc_now(:second) and
+              fragment("? @> ?", f.evidence_refs, type(^calls, {:array, Ecto.UUID}))
+        )
+
+      if Repo.exists?(query) do
+        {:ok, :pass}
+      else
+        {:error, {:monitor_community_mcp_missing, result, count}}
+      end
     end
   end
 end

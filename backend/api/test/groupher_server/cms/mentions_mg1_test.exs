@@ -7,10 +7,11 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, EventHub, Jobs, Messaging, Repo}
   alias CMS.Articles.{BindingInstances, BindingPersist, BindingTrashPersist}
   alias CMS.Mentions
-  alias CMS.Model.{Article, ArticleBinding, ArticlePublic, ArticleSnapshot}
+  alias CMS.Model.{Article, ArticleBinding, ArticlePublic, ArticleSnapshot, CommandReceipt}
+  alias CMS.Outbox.Event, as: OutboxEvent
   alias CMS.Model.Mentions.{Receipt, Relation}
 
   @p1 "a0000000-0000-4000-8000-000000000001"
@@ -102,32 +103,35 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
                           op
                         )
 
-               assert {:ok, selected} = CMS.Comments.Persist.preload_full_body(comment)
                scope = active_scope(binding)
 
-               assert {:ok, %{current: [row], selection_key: key}} =
-                        Mentions.capture_comment_in_transaction(selected, binding, op)
-
-               assert {:ok, %{entries: [%{id: id, source: %{type: :comment, inner_id: inner}}]}} =
+               assert {:ok,
+                       %{entries: [%{id: instance, source: %{type: :comment, inner_id: inner}}]}} =
                         Mentions.mentions(ctx.community.slug, {:comment, comment.id})
 
-               assert row.id == id and inner == comment.inner_id
+               assert inner == comment.inner_id
                selection = selected_comment(comment, scope)
+               occurrence = Integer.to_string(comment.id)
 
-               assert {:ok, [_]} =
-                        Mentions.attach_occurrence_in_transaction(
-                          key,
-                          comment_fact(selection, :comment, Integer.to_string(comment.id))
-                        )
+               {origin, job} =
+                 original_comment_notice(op, instance, comment, scope, ctx.bob, :comment)
 
-               send(self(), {:rollback_fixture, comment.id, row.id})
+               assert origin.payload["occurrence_ref"] == occurrence
+
+               assert {:ok, []} =
+                        attach(selection, comment_fact(selection, :comment, occurrence))
+
+               send(self(), {:rollback_fixture, comment.id, instance, origin.id, job.id})
                {:error, :fixture_rollback}
              end)
 
-    assert_received {:rollback_fixture, comment_id, instance_id}
+    assert_received {:rollback_fixture, comment_id, instance_id, origin_id, job_id}
     refute Repo.get(CMS.Model.Comment, comment_id)
     refute Repo.get(Relation, instance_id)
     refute Repo.get_by(Receipt, instance_id: instance_id)
+    refute Repo.get(EventHub.Model.Event, origin_id)
+    refute Repo.get(OutboxEvent, job_id)
+    refute Repo.get_by(CommandReceipt, command_id: op)
 
     assert {:ok, %{entries: [%{source: %{type: :post}}]}} =
              Mentions.mentioned_by(ctx.community.slug, {:user, ctx.bob.id})
@@ -164,7 +168,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
   test "父资源永久清理覆盖来边、出边和子评论，保留旧实例的撤销凭据", ctx do
     source = selected(ctx.post, ctx.community)
     assert {:ok, %{current: [row]}} = capture(source)
-    assert {:ok, [_]} = attach(source, publication(source, @p1))
+    assert %Receipt{occurrence_type: :publication} = Repo.get_by!(Receipt, instance_id: row.id)
 
     {_, other, _, _} = mock_article(:blog, ctx.community, ctx.author)
     incoming = selected(other, ctx.community)
@@ -212,17 +216,15 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
 
   test "两处引用共用 R，首次公开只关联一次，重放和冲突均不覆盖原事实", ctx do
     selection = selected(ctx.post, ctx.community)
-    fact = publication(selection, @p1)
 
     assert {:ok, %{current: [row], removed: []}} = capture(selection)
     assert row.occurrences_count == 2
     assert row.target_user_id == ctx.bob.id
     assert Enum.map(row.positions["items"], & &1["path"]) == [[0, 0], [0, 1]]
-    refute Repo.get_by(Receipt, instance_id: row.id)
-    assert {:ok, [receipt]} = attach(selection, fact)
-    assert receipt.instance_id == row.id
-    assert receipt.occurrence_ref == @p1
+    assert [receipt] = Repo.all(from(r in Receipt, where: r.instance_id == ^row.id))
+    assert receipt.occurrence_type == :publication
     assert receipt.scope_ref == selection.binding_ref
+    fact = %{publication(selection, receipt.occurrence_ref) | occurred_at: receipt.occurred_at}
     assert {:ok, []} = attach(selection, fact)
 
     assert {:error, :conflicting_mention_occurrence} =
@@ -236,25 +238,35 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert {:ok, %{current: [again]}} = capture(selection)
     assert again.id == row.id
     assert again.first_seen_at == row.first_seen_at
-    assert Repo.get_by!(Receipt, instance_id: row.id).occurrence_ref == @p1
+    assert Repo.get_by!(Receipt, instance_id: row.id).occurrence_ref == receipt.occurrence_ref
   end
 
   test "来源拒绝后整笔回滚，原绑定和选版不匹配时无关系残留", ctx do
-    selection = selected(ctx.post, ctx.community)
+    {:ok, destination} = mock_community(ctx.author)
+
+    assert {:ok, _} =
+             Repo.transact_result(fn ->
+               BindingPersist.mirror(ctx.post, destination, Ecto.UUID.generate())
+             end)
+
+    selection = selected(ctx.post, destination)
     fact = publication(selection, @p1)
     before = Repo.get_by!(Relation, source_article_id: ctx.post.id)
+    original = Repo.get_by!(Receipt, instance_id: before.id)
+    refute Repo.get_by(Receipt, instance_id: before.id, scope_ref: selection.binding_ref)
 
     assert {:error, :source_rejected} =
              Repo.transact_result(fn ->
                with {:ok, _} <- Mentions.capture_in_transaction(selection),
-                    {:ok, _} <-
+                    {:ok, [_]} <-
                       Mentions.attach_occurrence_in_transaction(selection.selection_key, fact) do
                  {:error, :source_rejected}
                end
              end)
 
     assert Repo.get_by!(Relation, source_article_id: ctx.post.id) == before
-    refute Repo.get_by(Receipt, source_ref: ctx.post.id)
+    assert [^original] = Repo.all(from(r in Receipt, where: r.instance_id == ^before.id))
+    refute Repo.get_by(Receipt, instance_id: before.id, scope_ref: selection.binding_ref)
     assert {:error, :stale_mention_selection} = capture(%{selection | community_id: 0})
 
     assert {:error, :unconfirmed_mention_fact} =
@@ -264,9 +276,11 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
   test "同一物理行 X→Y→X 采用独立逻辑实例，旧事实不能复活", ctx do
     {:ok, destination} = mock_community(ctx.author)
     original = selected(ctx.post, ctx.community)
-    fact = publication(original, @p1)
     assert {:ok, %{current: [row]}} = capture(original)
-    assert {:ok, [_]} = attach(original, fact)
+    receipt = Repo.get_by!(Receipt, instance_id: row.id, scope_ref: original.binding_ref)
+    occurrence = receipt.occurrence_ref
+    fact = %{publication(original, occurrence) | occurred_at: receipt.occurred_at}
+    assert {:ok, []} = attach(original, fact)
 
     assert {:ok, _} = move(ctx.post, ctx.community, destination, original.binding_ref)
     focus = {:article, ctx.post.id}
@@ -299,7 +313,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert length(Enum.uniq([original.binding_ref, middle.binding_ref, returned.binding_ref])) ==
              3
 
-    assert [%Receipt{scope_ref: prior, occurrence_ref: @p1, withdrawn_at: %DateTime{}}] =
+    assert [%Receipt{scope_ref: prior, occurrence_ref: ^occurrence, withdrawn_at: %DateTime{}}] =
              Repo.all(from(r in Receipt, where: r.instance_id == ^row.id))
 
     assert prior == original.binding_ref
@@ -316,10 +330,16 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     x = selected(ctx.post, ctx.community)
     y = selected(ctx.post, destination)
     assert {:ok, %{current: [row]}} = capture(x)
-    assert {:ok, [_]} = attach(x, publication(x, @p1))
+    original = Repo.get_by!(Receipt, instance_id: row.id, scope_ref: x.binding_ref)
+    assert original.occurrence_type == :publication
+    assert is_nil(original.withdrawn_at)
+
     assert {:ok, %{current: [%{id: id}]}} = capture(y)
     assert id == row.id
-    assert {:error, :conflicting_mention_occurrence} = attach(y, publication(y, @p1))
+
+    assert {:error, :conflicting_mention_occurrence} =
+             attach(y, publication(y, original.occurrence_ref))
+
     assert {:ok, [_]} = attach(y, publication(y, @p2))
     assert {:ok, _} = move(ctx.post, ctx.community, destination, x.binding_ref)
     refute Repo.get(ArticleBinding, x.binding_id)
@@ -337,6 +357,14 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     node = mention(ctx.bob)
     original = mock_body_bag(Jason.encode!([node, node]))
 
+    assert {:ok, _} =
+             Messaging.update_direct_preferences(ctx.bob, Ecto.UUID.generate(), %{
+               enabled: true,
+               generation: 0
+             })
+
+    create_id = Ecto.UUID.generate()
+
     assert {:ok, comment} =
              CMS.Comments.create_comment(
                ctx.community,
@@ -344,7 +372,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
                binding.inner_id,
                original,
                ctx.author,
-               Ecto.UUID.generate()
+               create_id
              )
 
     first = selected_comment(comment, scope)
@@ -352,9 +380,19 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert row.source_binding_ref == scope.instance_id
     assert row.occurrences_count == 2
     fact = comment_fact(first, :comment, Integer.to_string(comment.id))
-    assert {:ok, [_]} = attach(first, fact)
 
-    moved = edit_comment(comment, ctx.author, first, scope, [%{"text" => "移位"}, node])
+    {origin, original_job} =
+      original_comment_notice(create_id, row.id, comment, scope, ctx.bob, :comment)
+
+    assert origin.payload["occurrence_ref"] == fact.occurrence_ref
+    assert {:ok, []} = attach(first, fact)
+    assert {:ok, :pass} = deliver_notice(original_job)
+    assert {:ok, :pass} = deliver_notice(original_job)
+
+    assert {:ok, %{entries: [%{id: original_id}]}} =
+             Messaging.inbox_page(ctx.bob.id, :mention, 10, nil)
+
+    {moved, _} = edit_comment(comment, ctx.author, first, scope, [%{"text" => "移位"}, node])
 
     assert {:ok, %{entries: [%{id: same_id, occurrences_count: 1}]}} =
              Mentions.mentions(ctx.community.slug, {:comment, comment.id})
@@ -369,15 +407,34 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
     assert Repo.get_by!(Receipt, instance_id: row.id).occurrence_ref ==
              Integer.to_string(comment.id)
 
-    removed = edit_comment(comment, ctx.author, moved, scope, [%{"text" => "删除所有引用并保留普通正文"}])
+    {removed, _} = edit_comment(comment, ctx.author, moved, scope, [%{"text" => "删除所有引用并保留普通正文"}])
     assert {:ok, %{current: [], removed: []}} = capture(removed)
     refute Repo.get(Relation, row.id)
     assert Repo.get_by!(Receipt, instance_id: row.id).revoked_at
-    added = edit_comment(comment, ctx.author, removed, scope, [node])
+    {added, add_id} = edit_comment(comment, ctx.author, removed, scope, [node])
     assert {:ok, %{current: [new]}} = capture(added)
     refute new.id == row.id
-    assert {:ok, [receipt]} = attach(added, comment_fact(added, :edit, Ecto.UUID.generate()))
-    assert receipt.instance_id == new.id
+    {edit, edit_job} = original_comment_notice(add_id, new.id, comment, scope, ctx.bob, :edit)
+    assert {:ok, _} = Ecto.UUID.cast(edit.payload["occurrence_ref"])
+
+    edit_fact = %{
+      comment_fact(added, :edit, edit.payload["occurrence_ref"])
+      | occurred_at: edit.occurred_at,
+        operation_ref: edit.operation_ref
+    }
+
+    assert {:ok, []} = attach(added, edit_fact)
+
+    assert {:error, :conflicting_mention_occurrence} =
+             attach(added, %{edit_fact | occurrence_ref: Ecto.UUID.generate()})
+
+    assert {:ok, :pass} = deliver_notice(edit_job)
+    assert {:ok, :pass} = deliver_notice(edit_job)
+
+    assert {:ok, %{entries: [%{id: edit_id}]}} =
+             Messaging.inbox_page(ctx.bob.id, :mention, 10, nil)
+
+    refute edit_id == original_id
     assert {:error, :stale_mention_selection} = attach(first, fact)
     assert is_nil(Repo.get_by!(Receipt, instance_id: new.id).revoked_at)
   end
@@ -530,6 +587,7 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
 
   defp edit_comment(comment, author, previous, scope, ast) do
     bag = mock_body_bag(Jason.encode!(ast))
+    command_id = Ecto.UUID.generate()
 
     assert {:ok, _} =
              CMS.Comments.update_comment(
@@ -537,10 +595,46 @@ defmodule GroupherServer.Test.CMS.MentionsMG1Test do
                bag,
                previous.revision.version,
                author,
-               Ecto.UUID.generate()
+               command_id
              )
 
-    selected_comment(comment, scope)
+    {selected_comment(comment, scope), command_id}
+  end
+
+  defp original_comment_notice(command_id, instance, comment, scope, recipient, type) do
+    operation = Repo.get_by!(CommandReceipt, command_id: command_id).operation_ref
+
+    origin =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_comment_noticed",
+        operation_ref: operation,
+        suboperation_ref: "#{scope.instance_id}:#{recipient.id}"
+      )
+
+    assert origin.payload["relation_ref"] == instance
+    assert origin.payload["comment_id"] == comment.id
+    assert origin.payload["recipient_id"] == recipient.id
+    assert origin.payload["scope_ref"] == scope.instance_id
+    assert origin.payload["physical_binding_id"] == scope.binding.id
+
+    receipt = Repo.get_by!(Receipt, instance_id: instance, scope_ref: scope.instance_id)
+    assert receipt.occurrence_type == type
+    assert receipt.occurrence_ref == origin.payload["occurrence_ref"]
+    assert receipt.selection_ref == Integer.to_string(origin.payload["selection_ref"])
+    assert receipt.occurred_at == origin.occurred_at
+
+    job = Repo.get_by!(OutboxEvent, event: "comment.inbox_delivery", resource_id: origin.id)
+    assert job.operation_ref == operation
+    assert job.data["origin_ref"] == origin.id
+    {origin, job}
+  end
+
+  defp deliver_notice(job) do
+    Jobs.CMSMentionNotifier.perform(%Oban.Job{
+      args: %{"event_id" => job.id},
+      attempt: 1,
+      max_attempts: 5
+    })
   end
 
   defp comment_fact(selection, occurrence_type, occurrence) do

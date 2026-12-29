@@ -360,8 +360,7 @@ export async function captureViewport(
   }
   copyChildren(document.body, clone)
   sanitizeClone(sources, clones, missing, target)
-  // Scrolling is DOM state and is lost when the clone is serialized. Move
-  // the children inside the original clipping box without altering layout.
+  // HTML children already use their visible bounds. Only offset direct text and SVG here.
   sources.forEach((source, index) => {
     const { scrollLeft, scrollTop } = source
     const copy = clones[index]
@@ -376,7 +375,7 @@ export async function captureViewport(
         span.append(node)
         span.style.display = 'inline-block'
         span.style.translate = `${-scrollLeft}px ${-scrollTop}px`
-      } else if (node instanceof HTMLElement || node instanceof SVGElement) {
+      } else if (node instanceof SVGElement) {
         const declared = node.style.translate
         // Keep a host-defined translation by composing this offset.
         const axes = declared && declared !== 'none' ? declared.split(/\s+(?![^()]*\))/) : []

@@ -48,7 +48,7 @@ defmodule GroupherServer.Test.CMS.Comments.Commands.CreateLoadingContractTest do
   end
 
   test "a new Post comment returns from the current binding without opening article content" do
-    {community, article, _, _owner} = mock_article(:post)
+    {community, article, _, owner} = mock_article(:post)
     {:ok, user} = db_insert(:user)
     command_id = Ecto.UUID.generate()
     body = mock_comment("post comment result")
@@ -92,7 +92,34 @@ defmodule GroupherServer.Test.CMS.Comments.Commands.CreateLoadingContractTest do
     assert Enum.count(
              from_numbering,
              &String.starts_with?(&1, ~s(INSERT INTO "cms"."outbox_events"))
-           ) == 1
+           ) == 2
+
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
+
+    assert [
+             %{event: "comment.inbox_delivery", resource_type: "comment_notice"} = delivery,
+             %{event: "comment.post_created", resource_type: "article"} = creation
+           ] =
+             Repo.all(
+               from(e in CMS.Outbox.Event,
+                 where: e.operation_ref == ^receipt.operation_ref,
+                 order_by: e.event
+               )
+             )
+
+    assert creation.resource_id == article.id
+    assert creation.data["comment_id"] == first.comment.id
+    assert delivery.data == %{"origin_ref" => delivery.resource_id}
+
+    assert %{
+             type: "post_comment_noticed",
+             operation_ref: operation_ref,
+             payload: %{"comment_id" => comment_id, "recipient_id" => recipient_id}
+           } = Repo.get!(GroupherServer.EventHub.Model.Event, delivery.resource_id)
+
+    assert operation_ref == receipt.operation_ref
+    assert comment_id == first.comment.id
+    assert recipient_id == owner.id
 
     reads =
       statements
@@ -115,12 +142,24 @@ defmodule GroupherServer.Test.CMS.Comments.Commands.CreateLoadingContractTest do
 
     assert confirmation_query in replay_statements
 
+    refute Enum.any?(
+             replay_statements,
+             &String.starts_with?(&1, ~s(INSERT INTO "cms"."outbox_events"))
+           )
+
     {{:ok, next}, next_statements} =
       capture_statements(fn ->
         Create.create(:post, article, body, user, Ecto.UUID.generate())
       end)
 
-    refute Enum.any?(next_statements, &String.contains?(&1, ~s("comment_review_blocks")))
+    assert [recipient_gate_query] =
+             Enum.filter(next_statements, &String.contains?(&1, ~s("comment_review_blocks")))
+
+    assert recipient_gate_query =~ ~r/^SELECT [a-z0-9]+\."id" FROM "cms"\."comments"/
+    assert recipient_gate_query =~ ~r/[a-z0-9]+\."id" = ANY\(\$\d+\)/
+    assert recipient_gate_query =~ ~s("cms"."comment_lifecycles")
+    refute recipient_gate_query =~ ~s("cms"."article_snapshot_bodies")
+    refute recipient_gate_query =~ ~s("cms"."comment_bodies")
     assert next.comment.floor == first.comment.floor + 1
   end
 

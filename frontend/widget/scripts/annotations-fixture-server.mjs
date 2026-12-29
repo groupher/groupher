@@ -135,7 +135,8 @@ const assetServer = createServer(async (request, response) => {
     return
   }
   if (url.pathname === '/font/allowed.ttf' || url.pathname === '/font/denied.ttf') {
-    const headers = url.pathname === '/font/allowed.ttf' ? { 'Access-Control-Allow-Origin': HOST_ORIGIN } : {}
+    const headers =
+      url.pathname === '/font/allowed.ttf' ? { 'Access-Control-Allow-Origin': HOST_ORIGIN } : {}
     await sendFile(response, join(demoDir, 'matrix.ttf'), 'font/ttf', headers)
     return
   }

@@ -539,7 +539,9 @@ defmodule GroupherServer.CMS.Widgets.Discussion do
   end
 
   defp may_moderate?(%{type: :registered} = user, community) do
-    CMS.Passport.Authorization.check(user, CMS.GateAction.review_decide(), %{community: community}) ==
+    CMS.Gate.PassportAccess.check(user, GroupherServer.Passport.GateAction.review_decide(), %{
+      community: community
+    }) ==
       {:ok, true}
   end
 

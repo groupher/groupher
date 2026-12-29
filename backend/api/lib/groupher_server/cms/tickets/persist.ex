@@ -394,7 +394,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
 
   @doc false
   def create_user(community, post_id, attrs, context) do
-    with {:ok, post, _public, snapshot, post_binding} <- lock_public_post(community, post_id),
+    with {:ok, post, _public, snapshot, post_binding} <-
+           lock_public_post(community, post_id, context.actor),
          {:ok, body_bag} <- snapshot_body_bag(snapshot),
          {:ok, author} <- Persist.ensure_author_exists(context.actor),
          {:ok, %{article: article, working_copy: working_copy}} <-
@@ -1205,10 +1206,12 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:ok, :pass}
   end
 
-  defp lock_public_post(community, post_id) do
+  defp lock_public_post(community, post_id, actor) do
     with {:ok, _post, _binding} <- lock_post_source(community, post_id),
+         {:ok, membership} <- CMS.Communities.PrivateMembers.context(community.id, actor.id),
+         viewer = if(membership == :public, do: nil, else: actor),
          {:ok, post, public, revision, binding} <-
-           CMS.Tickets.Query.source_post(community, post_id) do
+           CMS.Tickets.Query.source_post(community, post_id, viewer) do
       {:ok, post, public, revision, binding}
     end
   end
@@ -1597,8 +1600,12 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:error, ErrorCat.invalid_ticket_content()}
   end
 
-  defp ensure_update_lifecycle(:internal, _article, _expected_lifecycle_version) do
+  defp ensure_update_lifecycle(:internal, _article, nil) do
     {:ok, :pass}
+  end
+
+  defp ensure_update_lifecycle(:internal, _article, _expected_lifecycle_version) do
+    {:error, ErrorCat.invalid_ticket_content()}
   end
 
   defp ensure_update_lifecycle(:public, %Article{} = article, expected_lifecycle_version)
@@ -1971,7 +1978,9 @@ defmodule GroupherServer.CMS.Tickets.Persist do
 
   defp has_visible_source?(community, ticket_id) do
     Repo.exists?(
-      from(s in subquery(VisibleSources.links(community)), where: s.ticket_id == ^ticket_id)
+      from(s in subquery(VisibleSources.publication_links(community)),
+        where: s.ticket_id == ^ticket_id
+      )
     )
   end
 

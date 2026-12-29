@@ -16,6 +16,47 @@ defmodule GroupherServer.Messaging do
   alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
 
   @doc """
+  仅隔离装配在互动消费者事务内投影已核验的原发生。
+
+  ## Examples
+
+      Messaging.deliver_isolated_interactions_in_transaction(verified_rows)
+  """
+  defdelegate deliver_isolated_interactions_in_transaction(rows),
+    to: Messaging.InteractionInbox,
+    as: :deliver_in_transaction
+
+  @doc """
+  在原来源回读事务中同步一次已核实的文章编辑站内依据。
+
+  ## Examples
+
+      Messaging.reconcile_article_edit_mention_in_transaction(verified_edit_fact)
+  """
+  defdelegate reconcile_article_edit_mention_in_transaction(fact),
+    to: Messaging.EditInbox,
+    as: :reconcile_in_transaction
+
+  @doc """
+  在原业务事务内终止已核验的整条文章选版发生，保留原操作对应的快照、绑定和收件人。
+
+  ## Examples
+
+      Messaging.withdraw_article_edit_mention_in_transaction(%{
+        recipient_id: recipient_id,
+        actor_id: actor_id,
+        scope: {:binding, scope_ref},
+        target_ref: article_id,
+        occurred_at: occurred_at,
+        source: {:edit, snapshot_id, %{}},
+        proof: :confirmed
+      })
+  """
+  def withdraw_article_edit_mention_in_transaction(fact) do
+    NotificationStore.withdraw(%{fact | proof: :withdrawn})
+  end
+
+  @doc """
   按 CMS 已核实的原评论、回复或编辑发生更新展示。
 
   ## Examples
@@ -71,6 +112,24 @@ defmodule GroupherServer.Messaging do
   defdelegate comment_channel_in_transaction(data), to: Messaging.DirectPreferences
 
   @doc """
+  收件人锁内复核已确认评论历史的原站内偏好。
+
+  ## Examples
+
+      Messaging.comment_history_in_transaction(recipient.id, original_sources)
+  """
+  defdelegate comment_history_in_transaction(recipient, sources), to: Messaging.DirectPreferences
+
+  @doc """
+  按原请求来源和锁内授权消费一个收件人的事实。
+
+  ## Examples
+
+      Messaging.record_request_fact_in_transaction(fact, :current)
+  """
+  defdelegate record_request_fact_in_transaction(fact, state), to: Messaging.NotificationAccess
+
+  @doc """
   隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
 
   ## Examples
@@ -91,6 +150,36 @@ defmodule GroupherServer.Messaging do
   defdelegate withdraw_isolated_post_in_transaction(fact, recipient),
     to: Messaging.PostInbox,
     as: :withdraw_in_transaction
+
+  @doc """
+  按已核实的 Ticket 业务发生写入或终止单条站内展示。
+
+  ## Examples
+
+      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
+  """
+  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
+
+  @doc """
+  在原事务内按 Ticket 活动、绑定和收件人合并角色和订阅证据。
+
+  ## Examples
+
+      {:ok, matches} =
+        Subs.ticket_subscription_evidence_in_transaction(occurrence, scope_ref, recipient_id)
+
+      Messaging.reconcile_ticket_in_transaction(confirmed_ticket, matches)
+  """
+  defdelegate reconcile_ticket_in_transaction(fact, evidence), to: NotificationStore
+
+  @doc """
+  读取本人直接提及与评论回复的站内偏好。
+
+  ## Examples
+
+      {:ok, %{enabled: enabled, generation: generation}} = Messaging.direct_preferences(actor)
+  """
+  defdelegate direct_preferences(actor), to: Messaging.DirectPreferences, as: :current
 
   @doc """
   受信本人设置直接提及站内偏好。
@@ -126,6 +215,28 @@ defmodule GroupherServer.Messaging do
     as: :evidence_in_transaction
 
   @doc """
+  检查同一 Post 首发的已确认提及历史。
+
+  ## Examples
+
+      Messaging.confirmed_default_post_mention?(fact, recipient_id)
+  """
+  defdelegate confirmed_default_post_mention?(fact, recipient),
+    to: Messaging.PostInbox,
+    as: :confirmed_default?
+
+  @doc """
+  按原证更新默认 Post 首发的直接提及。
+
+  ## Examples
+
+      Messaging.reconcile_default_post_mention_in_transaction(fact, recipient_id, receipts, evidence)
+  """
+  defdelegate reconcile_default_post_mention_in_transaction(fact, recipient, groups, evidence),
+    to: Messaging.PostInbox,
+    as: :reconcile_default_in_transaction
+
+  @doc """
   仅在隔离发布事务内投影已由来源核验的 Post 站内订阅事实。
 
   ## Examples
@@ -155,13 +266,71 @@ defmodule GroupherServer.Messaging do
   defdelegate record_follow_fact_in_transaction(fact, original), to: NotificationStore
 
   @doc """
-  按已核实的 Ticket 业务发生写入或终止单条站内展示。
+  在原关系写事务内区分新增水位与撤销失效。
 
   ## Examples
 
-      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
+      Messaging.follow_access_changed_in_transaction(:user_unfollowed, cancellation.payload)
   """
-  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
+  defdelegate follow_access_changed_in_transaction(type, payload),
+    to: Messaging.NotificationAccess,
+    as: :changed_in_transaction
+
+  @doc """
+  调用方持有原请求收件人锁时，在生命周期事务内使旧扫描和阅读引用失效。
+
+  ## Examples
+
+      Messaging.invalidate_inbox_access_in_transaction([original_recipient_id], DateTime.utc_now())
+  """
+  defdelegate invalidate_inbox_access_in_transaction(recipients, now),
+    to: Messaging.NotificationScan,
+    as: :invalidate_access_in_transaction
+
+  @doc """
+  在本人锁内复验单条展示的当前授权。
+
+  ## Examples
+
+      Messaging.inbox_detail(recipient.id, display_id)
+  """
+  defdelegate inbox_detail(recipient, id), to: Messaging.InboxDetail, as: :read
+
+  @doc """
+  按分类读取本人授权的展示及续查游标。
+
+  ## Examples
+
+      Messaging.inbox_page(viewer.id, :notification, 10, nil)
+  """
+  defdelegate inbox_page(recipient, stream, first, cursor), to: Messaging.ViewerInbox, as: :page
+
+  @doc """
+  核对当前授权并读取本人未读摘要。
+
+  ## Examples
+
+      Messaging.inbox_summary(viewer.id)
+  """
+  defdelegate inbox_summary(recipient), to: Messaging.ViewerInbox, as: :summary
+
+  @doc """
+  确认本人仍有效的原阅读引用。
+
+  ## Examples
+
+      Messaging.confirm_inbox(viewer.id, entry.read_ref)
+  """
+  defdelegate confirm_inbox(recipient, reference), to: Messaging.ViewerInbox, as: :confirm
+
+  @doc """
+  按原操作编号续作本人分类的冻结标读任务。
+
+  ## Examples
+
+      Messaging.confirm_all_inbox(viewer.id, :notification, operation_ref)
+  """
+  defdelegate confirm_all_inbox(recipient, stream, operation), to: Messaging.ViewerInbox, as: :all
 
   @doc """
   Stores mention messages derived from an artiment and its parsed mentions.
@@ -173,17 +342,6 @@ defmodule GroupherServer.Messaging do
   def send_mention(artiment, mentions, from_user) do
     Commands.SendMention.run(artiment, mentions, from_user)
   end
-
-  @doc """
-  Records verified mention recipients within the caller's transaction.
-
-  ## Examples
-
-      Messaging.record_mention_recipients_in_transaction(content, source, recipient_ids, author)
-  """
-  defdelegate record_mention_recipients_in_transaction(content, source, recipient_ids, author),
-    to: Commands.SendMention,
-    as: :record_recipients_in_transaction
 
   @doc """
   Records mention mailbox rows within the caller's transaction; invalidate after commit.
@@ -254,7 +412,12 @@ defmodule GroupherServer.Messaging do
 
       Messaging.detach_interaction_actor(user)
   """
-  defdelegate detach_interaction_actor(actor), to: Messaging.Notices.Persist
+  def detach_interaction_actor(actor) do
+    with {:ok, recipients} <- Messaging.Notices.Persist.detach_interaction_actor(actor),
+         {:ok, _} <- NotificationStore.detach_actor_in_transaction(actor) do
+      {:ok, recipients}
+    end
+  end
 
   @doc """
   Returns the current user's paged direct-mention inbox.
@@ -330,4 +493,66 @@ defmodule GroupherServer.Messaging do
       Messaging.notify(:comment_created, %{comment_id: comment.id})
   """
   def notify(event, payload), do: Notify.dispatch(event, payload)
+
+  @doc """
+  读取本人邮箱验证与邮件选择。
+
+  ## Examples
+
+      Messaging.email_preferences(user.id)
+  """
+  def email_preferences(id), do: Messaging.DeliveryRoute.preferences(id)
+
+  @doc """
+  向当前账号邮箱签发一次性验证挑战。
+
+  ## Examples
+
+      Messaging.request_email_verification(user.id)
+  """
+  def request_email_verification(id), do: Messaging.DeliveryRoute.request_verification(id)
+
+  @doc """
+  确认本人当前邮箱的验证挑战。
+
+  ## Examples
+
+      Messaging.confirm_email_verification(user.id, token)
+  """
+  def confirm_email_verification(id, token) do
+    Messaging.DeliveryRoute.confirm_verification(id, token)
+  end
+
+  @doc """
+  按本人当前修订更新邮件偏好。
+
+  ## Examples
+
+      Messaging.update_email_preferences(user.id, true, revision)
+  """
+  def update_email_preferences(id, enabled, revision) do
+    Messaging.DeliveryRoute.set_enabled(id, enabled, revision)
+  end
+
+  @doc """
+  随原发生冻结邮件授权，首次拒绝也保留。
+
+  ## Examples
+
+      Messaging.freeze_email_source_in_transaction(user.id, {:mention, instance_id, scope_ref})
+  """
+  defdelegate freeze_email_source_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :freeze_in_transaction
+
+  @doc """
+  复核原发生与当前邮件代次。
+
+  ## Examples
+
+      Messaging.email_source_channel_in_transaction(user.id, {:mention, instance_id, scope_ref})
+  """
+  defdelegate email_source_channel_in_transaction(recipient, source_key),
+    to: Messaging.EmailQueue,
+    as: :channel_in_transaction
 end

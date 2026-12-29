@@ -1,10 +1,10 @@
 defmodule GroupherServer.Subs.MatchRechecks do
   @moduledoc """
-  隔离装配中的主动撤权。原命令只登记重查，监听器按原事实复核并撤销单条依据。
+  受控装配中的主动撤权。原命令只登记重查，监听器按原事实复核并撤销单条依据。
 
       区间或范围终止 -> EventHub -> 原 Match 和 P1 -> 站内撤销
   """
-  use GroupherServer.EventHub, key: :isolated_subs_recheck, isolated: true, test_only: true
+  use GroupherServer.EventHub, key: :isolated_subs_recheck, isolated: true
 
   import Ecto.Query
 
@@ -12,8 +12,6 @@ defmodule GroupherServer.Subs.MatchRechecks do
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias Subs.Model.Match
   alias Subs.Persist.Matches
-
-  @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @page_size 4
 
@@ -42,6 +40,9 @@ defmodule GroupherServer.Subs.MatchRechecks do
   )
 
   listen([:subs_match_recheck_scope, :subs_match_recheck_page, :subs_match_recheck])
+
+  @doc "成员实例关闭时按原实例重查，重新加入不会恢复旧资格。"
+  def member_revoked(id, operation_ref), do: enqueue("member", id, 0, operation_ref)
 
   @doc "暂停和取消终止原关系的未结资格，恢复不补发。"
   def choice_changed(%{action: action, subscription_id: id, revision: revision}, operation_ref)
@@ -72,6 +73,20 @@ defmodule GroupherServer.Subs.MatchRechecks do
     end
   end
 
+  @doc "仅重查本次删除的原引用实例，避免同目标新引用继承原理由。"
+  def references_removed(ids, operation_ref) do
+    if Subs.Config.resource_enabled?() do
+      Enum.reduce_while(ids, {:ok, :unchanged}, fn id, _ ->
+        case enqueue("reference", id, 0, operation_ref) do
+          {:ok, _} -> {:cont, {:ok, :registered}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    else
+      {:ok, :disabled}
+    end
+  end
+
   @doc "审核变化只登记原目标的范围意图，不依赖直接收件人。"
   def review_changed(article_id, comment_id, operation_ref) do
     if Subs.Config.resource_enabled?() do
@@ -89,41 +104,36 @@ defmodule GroupherServer.Subs.MatchRechecks do
   end
 
   defp enabled? do
-    @test_build and Application.get_env(:groupher_server, :post_publication_joint, false)
+    Subs.Config.publication_enabled?()
   end
 
   defp enqueue(type, ref, generation, operation_ref, time \\ DateTime.utc_now(:second))
 
-  # 只在测试构建接入动态装配，生产命令图不依赖隔离 registry。
-  if @test_build do
-    defp enqueue(type, ref, generation, operation_ref, time) do
-      if enabled?() do
-        payload = %{
-          scope_type: type,
-          scope_ref: ref,
-          generation: generation,
-          change_ref: operation_ref
-        }
+  defp enqueue(type, ref, generation, operation_ref, time) do
+    if enabled?() do
+      payload = %{
+        scope_type: type,
+        scope_ref: ref,
+        generation: generation,
+        change_ref: operation_ref
+      }
 
-        meta = %EventHub.Meta{
-          operation_ref: operation_ref,
-          suboperation_ref: type,
-          occurred_at: time
-        }
+      meta = %EventHub.Meta{
+        operation_ref: operation_ref,
+        suboperation_ref: type,
+        occurred_at: time
+      }
 
-        EventHub.persist(
-          PostPublicationJoint.registry!(),
-          :subs_match_recheck_scope,
-          1,
-          payload,
-          meta
-        )
-      else
-        {:ok, :disabled}
-      end
+      EventHub.persist(
+        PostPublicationJoint.registry!(),
+        :subs_match_recheck_scope,
+        1,
+        payload,
+        meta
+      )
+    else
+      {:ok, :disabled}
     end
-  else
-    defp enqueue(_, _, _, _, _), do: {:ok, :disabled}
   end
 
   @doc false
@@ -135,8 +145,10 @@ defmodule GroupherServer.Subs.MatchRechecks do
       }) do
     uuid?(change) and is_integer(generation) and generation >= 0 and
       case type do
+        "reference" -> uuid?(ref) and generation == 0
         "resource_review" -> uuid?(ref)
         "comment" -> is_integer(ref) and ref > 0 and generation > 0
+        "member" -> is_integer(ref) and ref > 0 and generation == 0
         "subscription" -> is_integer(ref) and ref > 0
         "module" -> is_binary(ref) and ref != ""
         "binding" -> ref == change and generation == 0
@@ -226,7 +238,10 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
   defp scoped(%{scope_type: "resource_review", scope_ref: target, generation: 0}) do
     from(m in Match,
-      where: m.target_ref == ^target and m.authorization_type == :public_post_resource
+      left_join: e in EventHub.Model.Event,
+      on: e.id == m.source_event_id and m.condition_option_type == :post_reference,
+      where: m.authorization_type == :public_post_resource,
+      where: m.target_ref == ^target or fragment("? ->> 'source_ref' = ?", e.payload, ^target)
     )
   end
 
@@ -237,10 +252,20 @@ defmodule GroupherServer.Subs.MatchRechecks do
     )
   end
 
+  defp scoped(%{scope_type: "reference", scope_ref: id}) do
+    from(m in Match,
+      where: m.condition_option_type == :post_reference and m.occurrence_ref == ^id
+    )
+  end
+
   defp scoped(%{scope_type: "comment", scope_ref: id, generation: scope}) do
     from(m in Match,
       where: m.resource_scope_ref == ^scope and m.resource_occurrence == ^Integer.to_string(id)
     )
+  end
+
+  defp scoped(%{scope_type: "member", scope_ref: id}) do
+    from(m in Match, where: m.member_id == ^id)
   end
 
   defp scoped(%{scope_type: "subscription", scope_ref: id, generation: revision}) do
@@ -253,9 +278,14 @@ defmodule GroupherServer.Subs.MatchRechecks do
 
   defp scoped(%{scope_type: "binding", scope_ref: operation}) do
     from(m in Match,
+      left_join: e in EventHub.Model.Event,
+      on: e.id == m.source_event_id and m.condition_option_type == :post_reference,
       join: instance in CMS.Model.BindingInstance,
-      on: instance.id == m.scope_ref,
-      where: instance.close_operation_ref == ^operation
+      on: instance.close_operation_ref == ^operation,
+      where:
+        instance.id == m.scope_ref or
+          fragment("? ->> 'source_scope' = ?::text", e.payload, instance.id),
+      distinct: true
     )
   end
 

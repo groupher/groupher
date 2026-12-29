@@ -80,6 +80,13 @@ defmodule GroupherServer.Monitor.Mcp.Workflow do
          {:ok, window} <- window(filters, %{}) do
       sample = Query.scoped(Map.merge(filters, window))
 
+      sample =
+        if filters[:tool] do
+          sample
+        else
+          where(sample, [call], call.tool != "find_queries")
+        end
+
       totals =
         sample
         |> group_metrics()

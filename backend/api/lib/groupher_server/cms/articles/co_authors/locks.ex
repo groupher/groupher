@@ -33,9 +33,10 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Locks do
          true <- Enum.all?(request_ids, &is_binary/1),
          %Article{} = article <-
            Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR UPDATE")),
+         %Author{user_id: owner_id} <- Repo.get(Author, article.author_id),
          pending <- pending_for_users(article_id, ids),
          extra_user_ids <- Enum.flat_map(pending, &[&1.subject_user_id, &1.created_by_id]),
-         locked_user_ids <- Enum.sort(Enum.uniq(ids ++ extra_user_ids)),
+         locked_user_ids <- Enum.sort(Enum.uniq([owner_id | ids ++ extra_user_ids])),
          users <- lock_users(locked_user_ids),
          true <- Enum.map(users, & &1.id) == locked_user_ids,
          authors <- lock_authors(locked_user_ids),
@@ -47,6 +48,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Locks do
       {:ok,
        %{
          article: article,
+         owner: Enum.find(users, &(&1.id == owner_id)),
          users: users,
          authors: authors,
          members: members,

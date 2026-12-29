@@ -510,7 +510,7 @@ test('tabs isolate drafts and storage failure stays in memory', async ({ page })
       },
     })
   })
-  await failed.route('**/api/graphql?*', async (route) => {
+  await failed.route('**/api/widget/graphql?*', async (route) => {
     const response = await route.fetch()
     const json = await response.json()
     const content = json.data?.widgetBootstrap?.content
@@ -899,7 +899,7 @@ test('explicit publication reuses its command after a lost response and clears o
     mimeType: 'text/plain',
     buffer: Buffer.from('attachment bytes'),
   })
-  await page.getByRole('radio', { name: '问答', exact: true }).check()
+  await page.getByRole('combobox', { name: '更多分类' }).selectOption('qa')
   await page.getByLabel('帖子可见范围').selectOption('admins_only')
   await page.getByRole('button', { name: '预览反馈' }).click()
   await page.getByLabel('checkout.txt可见范围').selectOption('admins_only')
@@ -925,7 +925,7 @@ test('explicit publication reuses its command after a lost response and clears o
 })
 
 test('replies from a specific post and preserves the home draft', async ({ page }) => {
-  await page.route('**/api/graphql?*', async (route) => {
+  await page.route('**/api/widget/graphql?*', async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
     const upstream = await route.fetch()
     const json = await upstream.json()

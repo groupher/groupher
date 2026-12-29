@@ -38,7 +38,8 @@ defmodule GroupherServer.CMS.Outbox.Workflow.Ticket do
     end
   end
 
-  defp deliver(%{event: "ticket.notification"} = event) do
+  defp deliver(%{event: type} = event)
+       when type in ["ticket.notification", "ticket.inbox_delivery"] do
     CMS.Tickets.Effects.Notifications.deliver(event)
   end
 

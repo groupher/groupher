@@ -5,11 +5,22 @@ defmodule GroupherServer.Monitor.Findings.ApiRules do
       固定版本参数 -> 样本资格 -> 命中 / 恢复 / 中间区间
   """
   @policy %{step_seconds: 300, trigger_windows: 2, recovery_windows: 2, cooldown_seconds: 1800}
-  @operations ["query.analysis_trends_overview", "mixed"]
+  @external_resource Path.expand(
+                       "../../../../priv/monitor_operations.generated.json",
+                       __DIR__
+                     )
+  @operations @external_resource
+              |> File.read!()
+              |> Jason.decode!()
+              |> Map.keys()
+              |> Enum.map(&Macro.underscore/1)
+              |> Enum.map(&String.replace(&1, "/", "."))
+              |> Enum.sort()
+              |> List.insert_at(-1, "mixed")
 
   def maximum_groups(:server), do: 1
   def maximum_groups(:authorization), do: 64
-  def maximum_groups(_), do: 2
+  def maximum_groups(_), do: length(@operations)
 
   @doc """
   返回调度器使用的同版步长、窗口及迟到配置。

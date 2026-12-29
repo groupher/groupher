@@ -35,6 +35,42 @@ defmodule GroupherServer.Subs.TopicRules do
     {:ok, %{items: page, next: next}}
   end
 
+  @doc "保存时固定匹配语义，升级不得重新解释旧谓词。"
+  def semantics(%{"text" => text}) when is_binary(text) and text != "", do: "post-fulltext:1"
+  def semantics(_), do: "post-direct:1"
+
+  @doc "仅 Search 明确永久下线的字段终止条件，未知字段保留待查。"
+  def field_status(%{"sources" => [%{"filter" => filter}]}) do
+    statuses =
+      Enum.map(fields(filter), fn field ->
+        {:ok, status} = Search.match_field_status({:article, :post}, field)
+        status
+      end)
+
+    cond do
+      :retired in statuses -> :retired
+      statuses != [] and Enum.all?(statuses, &(&1 == :available)) -> :available
+      true -> :unknown
+    end
+  end
+
+  def field_status(_), do: :unknown
+
+  defp fields(%{"and" => children}), do: Enum.flat_map(children, &fields/1)
+  defp fields(%{"field" => field}), do: [field]
+  defp fields(_), do: []
+
+  @doc "选版只覆盖固定输入，标签等可变字段须另有连续变更证明。"
+  def selection_covered?(%{"sources" => [%{"filter" => filter}]}), do: fixed_filter?(filter)
+  def selection_covered?(_), do: false
+
+  defp fixed_filter?(%{"and" => children}) when is_list(children) and children != [] do
+    Enum.all?(children, &fixed_filter?/1)
+  end
+
+  defp fixed_filter?(%{"field" => field}), do: field in ["title", "type", "thread"]
+  defp fixed_filter?(_), do: false
+
   defdelegate validate(input, community, recipient), to: Search, as: :validate_topic
 
   def decide(%{authorization: :revoked}, _, _), do: {:ok, :terminated}

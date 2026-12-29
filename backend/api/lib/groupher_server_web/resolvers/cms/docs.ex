@@ -194,13 +194,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   end
 
   @doc "Reads the public document tree, resolving a community reference without counting a view."
-  def doc_public_tree(_root, %{community: %Community{} = community}, _info) do
-    CMS.public_doc_tree(community)
+  def doc_public_tree(_root, %{community: %Community{} = community}, %{context: context}) do
+    public_tree(community, context)
   end
 
-  def doc_public_tree(_root, %{community: community}, _info) do
+  def doc_public_tree(_root, %{community: community}, %{context: context}) do
     with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      CMS.public_doc_tree(community)
+      public_tree(community, context)
     end
   end
 
@@ -209,7 +209,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: %Community{} = community} = args,
         %{context: context}
       ) do
-    CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user))
+    cover(community, args, context)
   end
 
   def doc_cover(
@@ -218,7 +218,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{context: context}
       ) do
     with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user))
+      cover(community, args, context)
     end
   end
 
@@ -610,6 +610,18 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{context: %{cur_user: user}}
       ) do
     CMS.update_pinned_doc_appearance(community, node_id, appearance, user, command_id)
+  end
+
+  defp public_tree(community, context) do
+    with {:ok, tree} <- CMS.public_doc_tree(community) do
+      GroupherServerWeb.GraphQL.PublicResult.tree(tree, context)
+    end
+  end
+
+  defp cover(community, args, context) do
+    with {:ok, cover} <- CMS.doc_cover(community, doc_cover_view(args), args[:cur_user]) do
+      GroupherServerWeb.GraphQL.PublicResult.cover(cover, context)
+    end
   end
 
   defp doc_cover_view(args) do

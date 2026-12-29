@@ -50,7 +50,8 @@ describe('Widget posting credentials', () => {
     new Response(null, { status: 204, headers: { 'access-control-allow-origin': origin } })
 
   it.each(['session/issue', 'session/rotate', 'session/revoke', 'uploads', 'locator'])(
-    'rejects an ambient account cookie on %s before forwarding the body', async path => {
+    'rejects an ambient account cookie on %s before forwarding the body',
+    async (path) => {
       const req = new Request(base + path, {
         method: 'POST',
         headers: { cookie: 'groupher-auth.token=account', authorization: 'Bearer posting', origin },

@@ -152,8 +152,8 @@ defmodule GroupherServer.Test.Monitor.LifecyclePersistenceV3Test do
       g = %{
         g
         | source: "mcp",
-          component: "community_analysis_pages",
-          candidate: %{g.candidate | source: "mcp", component: "community_analysis_pages"}
+          component: "analysis_trend_pages",
+          candidate: %{g.candidate | source: "mcp", component: "analysis_trend_pages"}
       }
 
       assert {:ok, _} = Workflow.publish(window(0), detector, 1, result([g]))

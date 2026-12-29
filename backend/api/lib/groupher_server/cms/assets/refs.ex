@@ -164,10 +164,10 @@ defmodule GroupherServer.CMS.Assets.Refs do
   end
 
   defp protected_assets(community_id) do
-      from(a in CommunityAsset,
-        where: a.community_id == ^community_id and a.requires_reader_access,
-        select: a.id
-      )
+    from(a in CommunityAsset,
+      where: a.community_id == ^community_id and a.requires_reader_access,
+      select: a.id
+    )
   end
 
   defp generic_ref_allowed(%CommunityAsset{requires_reader_access: true}) do

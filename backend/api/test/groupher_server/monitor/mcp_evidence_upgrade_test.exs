@@ -34,7 +34,7 @@ defmodule GroupherServer.Test.Monitor.McpEvidenceUpgradeTest do
             %Call{
               call_id: member,
               environment: env,
-              tool: "community_analysis_pages",
+              tool: "analysis_trend_pages",
               occurred_at: call_at,
               inserted_at: call_at,
               result: "rejected",
@@ -55,7 +55,7 @@ defmodule GroupherServer.Test.Monitor.McpEvidenceUpgradeTest do
               environment: env,
               scope_key: "global",
               source: "mcp",
-              component: "community_analysis_pages",
+              component: "analysis_trend_pages",
               detector: "mcp_parameter_error",
               detector_version: 1,
               reason: "days:invalid_input",

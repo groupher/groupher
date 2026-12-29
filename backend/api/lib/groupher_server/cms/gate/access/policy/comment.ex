@@ -56,7 +56,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Comment do
          true <- context.comment_lifecycle.state in [:deleted, :visible],
          true <- article.thread == :post,
          {:ok, true} <-
-           CMS.Passport.Authorization.check(user, Action.review_decide(), %{community: community}),
+           CMS.Gate.PassportAccess.check(user, Action.review_decide(), %{community: community}),
          true <-
            GroupherServer.Repo.exists?(
              from(a in CMS.Model.CommunityAdmin,

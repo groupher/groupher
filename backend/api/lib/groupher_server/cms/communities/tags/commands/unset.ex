@@ -32,7 +32,7 @@ defmodule GroupherServer.CMS.Communities.Tags.Commands.Unset do
     gate(fn candidate -> check_article_gate(actor, community, candidate) end)
 
     change(fn canonical, operation_ref ->
-      Assignment.remove(canonical, tag.id, operation_ref: operation_ref)
+      Assignment.remove(canonical, tag.id, operation_ref: operation_ref, actor_id: actor.id)
     end)
   end
 

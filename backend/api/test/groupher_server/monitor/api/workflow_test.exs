@@ -279,7 +279,7 @@ defmodule GroupherServer.Test.Monitor.API.WorkflowTest do
 
   test "凭据管理范围独立确认，API 平台读取者不能任意筛选他人的凭据", ctx do
     {:ok, %{credential: credential}} =
-      CMS.create_credential(
+      Auth.create_credential(
         ctx.actor.user,
         %{
           mode: :api,

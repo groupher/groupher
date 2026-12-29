@@ -1,0 +1,5038 @@
+{
+  "counts": {
+    "catalog": 53,
+    "registry": 53,
+    "default": 37,
+    "manualOptIn": 53,
+    "hostedHttp": 37
+  },
+  "coverage": {
+    "onlyInPhoenix": [],
+    "onlyInMcp": [],
+    "onlyInCatalog": [],
+    "onlyInRegistry": []
+  },
+  "origins": {
+    "operationAndPermission": "Phoenix export",
+    "inputAndResultValidation": "hand-authored TypeScript and separate Phoenix admission rules",
+    "returnedFields": "hand-authored TypeScript, copied into generated static catalog",
+    "domains": "report classification",
+    "hostedHttpRegistration": "same default registration as executeMcpRequest; no hosted OAuth request",
+    "unknown": [
+      "semantic validator coverage",
+      "SDL output scalar and nullability parity",
+      "real per-tool authorization"
+    ]
+  },
+  "findings": {
+    "input": [
+      {
+        "label": "41 个汉字搜索",
+        "operation": "McpInternalTicketSearch",
+        "tsAccepts": true,
+        "phoenixResult": "{:error, :malformed}"
+      },
+      {
+        "label": "1334 个汉字进展",
+        "operation": "McpAddInternalTicketUpdate",
+        "tsAccepts": true,
+        "phoenixResult": "{:error, :malformed}"
+      },
+      {
+        "label": "空更新",
+        "operation": "McpUpdateTicket",
+        "tsAccepts": true,
+        "phoenixResult": "{:error, :malformed}"
+      },
+      {
+        "label": "显式清空排期",
+        "operation": "McpUpdateTicket",
+        "tsAccepts": true,
+        "phoenixResult": "{:ok, \"McpUpdateTicket\"}"
+      }
+    ],
+    "invalidOutputCursor": {
+      "operation": "McpPublicArticlePage",
+      "validatorAccepts": true,
+      "handler": {
+        "accepted": true,
+        "returnedOriginal": true
+      }
+    },
+    "writeChannel": {
+      "tool": "update_ticket",
+      "staticPermissions": ["mcp:write", "ticket.update"],
+      "defaultRegistered": false,
+      "manualOptInRegistered": true,
+      "hostedRegistered": false,
+      "phoenixManualCredentialAndServerFlag": "source inspection; not exercised by this scanner"
+    }
+  },
+  "tools": [
+    {
+      "name": "add_ticket_case_member",
+      "operation": "McpAddTicketCaseMember",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$caseId: ID!",
+        "$ticketId: ID!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "caseId", "ticketId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.manage_case"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "addTicketCaseMember.digest",
+        "addTicketCaseMember.id",
+        "addTicketCaseMember.lifecycleVersion",
+        "addTicketCaseMember.publicationState",
+        "addTicketCaseMember.status",
+        "addTicketCaseMember.title",
+        "addTicketCaseMember.type",
+        "addTicketCaseMember.workflowVersion",
+        "addTicketCaseMember.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "addTicketCaseMember.title",
+        "addTicketCaseMember.digest",
+        "addTicketCaseMember.status",
+        "addTicketCaseMember.id",
+        "addTicketCaseMember.type",
+        "addTicketCaseMember.publicationState",
+        "addTicketCaseMember.workflowVersion",
+        "addTicketCaseMember.lifecycleVersion",
+        "addTicketCaseMember.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "addTicketCaseMember.digest",
+        "addTicketCaseMember.id",
+        "addTicketCaseMember.lifecycleVersion",
+        "addTicketCaseMember.publicationState",
+        "addTicketCaseMember.status",
+        "addTicketCaseMember.title",
+        "addTicketCaseMember.type",
+        "addTicketCaseMember.workflowVersion",
+        "addTicketCaseMember.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "add_ticket_case_worker",
+      "operation": "McpAddTicketCaseWorker",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$caseId: ID!",
+        "$workerId: ID!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "workerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "caseId", "workerId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.manage_case"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "addTicketCaseWorker.digest",
+        "addTicketCaseWorker.id",
+        "addTicketCaseWorker.lifecycleVersion",
+        "addTicketCaseWorker.publicationState",
+        "addTicketCaseWorker.status",
+        "addTicketCaseWorker.title",
+        "addTicketCaseWorker.type",
+        "addTicketCaseWorker.workflowVersion",
+        "addTicketCaseWorker.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "addTicketCaseWorker.title",
+        "addTicketCaseWorker.digest",
+        "addTicketCaseWorker.status",
+        "addTicketCaseWorker.id",
+        "addTicketCaseWorker.type",
+        "addTicketCaseWorker.publicationState",
+        "addTicketCaseWorker.workflowVersion",
+        "addTicketCaseWorker.lifecycleVersion",
+        "addTicketCaseWorker.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "addTicketCaseWorker.digest",
+        "addTicketCaseWorker.id",
+        "addTicketCaseWorker.lifecycleVersion",
+        "addTicketCaseWorker.publicationState",
+        "addTicketCaseWorker.status",
+        "addTicketCaseWorker.title",
+        "addTicketCaseWorker.type",
+        "addTicketCaseWorker.workflowVersion",
+        "addTicketCaseWorker.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "add_ticket_update",
+      "operation": "McpAddInternalTicketUpdate",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$id: ID!",
+        "$body: String!",
+        "$supersedesId: ID",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "supersedesId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "id", "body", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.update"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "addTicketUpdate.digest",
+        "addTicketUpdate.id",
+        "addTicketUpdate.lifecycleVersion",
+        "addTicketUpdate.publicationState",
+        "addTicketUpdate.status",
+        "addTicketUpdate.title",
+        "addTicketUpdate.type",
+        "addTicketUpdate.workflowVersion",
+        "addTicketUpdate.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "addTicketUpdate.title",
+        "addTicketUpdate.digest",
+        "addTicketUpdate.status",
+        "addTicketUpdate.id",
+        "addTicketUpdate.type",
+        "addTicketUpdate.publicationState",
+        "addTicketUpdate.workflowVersion",
+        "addTicketUpdate.lifecycleVersion",
+        "addTicketUpdate.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "addTicketUpdate.digest",
+        "addTicketUpdate.id",
+        "addTicketUpdate.lifecycleVersion",
+        "addTicketUpdate.publicationState",
+        "addTicketUpdate.status",
+        "addTicketUpdate.title",
+        "addTicketUpdate.type",
+        "addTicketUpdate.workflowVersion",
+        "addTicketUpdate.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "community_analysis_active",
+      "operation": "McpAnalysisActiveVisitors",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": ["analysisActiveVisitors.visitors"],
+      "returnedFields": ["analysisActiveVisitors.visitors"],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": ["analysisActiveVisitors.visitors"],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "community_analysis_environment",
+      "operation": "McpAnalysisTrendEnvironment",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$days: Int",
+        "$dimension: AnalysisTrendEnvironmentDimension!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["BROWSER", "OS", "DEVICE", "LANGUAGE", "SCREEN"]
+          }
+        },
+        "required": ["community", "dimension"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "analysisTrendEnvironment.items.label",
+        "analysisTrendEnvironment.items.metrics.views",
+        "analysisTrendEnvironment.items.metrics.visitors",
+        "analysisTrendEnvironment.items.metrics.visits",
+        "analysisTrendEnvironment.items.value",
+        "analysisTrendEnvironment.status"
+      ],
+      "returnedFields": [
+        "analysisTrendEnvironment.status",
+        "analysisTrendEnvironment.items.value",
+        "analysisTrendEnvironment.items.label",
+        "analysisTrendEnvironment.items.metrics.visitors",
+        "analysisTrendEnvironment.items.metrics.visits",
+        "analysisTrendEnvironment.items.metrics.views"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "analysisTrendEnvironment.items.label",
+        "analysisTrendEnvironment.items.metrics.bounceRate",
+        "analysisTrendEnvironment.items.metrics.views",
+        "analysisTrendEnvironment.items.metrics.visitDuration",
+        "analysisTrendEnvironment.items.metrics.visitors",
+        "analysisTrendEnvironment.items.metrics.visits",
+        "analysisTrendEnvironment.items.value",
+        "analysisTrendEnvironment.status"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "community_analysis_location",
+      "operation": "McpAnalysisTrendLocation",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$days: Int",
+        "$dimension: AnalysisTrendLocationDimension!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["COUNTRY", "REGION", "CITY"]
+          }
+        },
+        "required": ["community", "dimension"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "analysisTrendLocation.items.label",
+        "analysisTrendLocation.items.metrics.views",
+        "analysisTrendLocation.items.metrics.visitors",
+        "analysisTrendLocation.items.metrics.visits",
+        "analysisTrendLocation.items.value",
+        "analysisTrendLocation.status"
+      ],
+      "returnedFields": [
+        "analysisTrendLocation.status",
+        "analysisTrendLocation.items.value",
+        "analysisTrendLocation.items.label",
+        "analysisTrendLocation.items.metrics.visitors",
+        "analysisTrendLocation.items.metrics.visits",
+        "analysisTrendLocation.items.metrics.views"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "analysisTrendLocation.items.label",
+        "analysisTrendLocation.items.metrics.bounceRate",
+        "analysisTrendLocation.items.metrics.views",
+        "analysisTrendLocation.items.metrics.visitDuration",
+        "analysisTrendLocation.items.metrics.visitors",
+        "analysisTrendLocation.items.metrics.visits",
+        "analysisTrendLocation.items.value",
+        "analysisTrendLocation.status"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "community_analysis_overview",
+      "operation": "McpAnalysisTrendsOverview",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$days: Int"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          }
+        },
+        "required": ["community"]
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "analysisTrendsOverview.range.days",
+        "analysisTrendsOverview.range.endAt",
+        "analysisTrendsOverview.range.startAt",
+        "analysisTrendsOverview.status",
+        "analysisTrendsOverview.summary.pageviews.value",
+        "analysisTrendsOverview.summary.visitors.value"
+      ],
+      "returnedFields": [
+        "analysisTrendsOverview.status",
+        "analysisTrendsOverview.range.days",
+        "analysisTrendsOverview.range.startAt",
+        "analysisTrendsOverview.range.endAt",
+        "analysisTrendsOverview.summary.pageviews.value",
+        "analysisTrendsOverview.summary.visitors.value"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "analysisTrendsOverview.range.days",
+        "analysisTrendsOverview.range.endAt",
+        "analysisTrendsOverview.range.startAt",
+        "analysisTrendsOverview.status",
+        "analysisTrendsOverview.summary.pageviews.value",
+        "analysisTrendsOverview.summary.visitors.value"
+      ],
+      "feedback": true,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "community_analysis_pages",
+      "operation": "McpAnalysisTrendPages",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$days: Int",
+        "$dimension: AnalysisTrendPagesDimension!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["PATH", "ENTRY", "EXIT", "TITLE", "QUERY"]
+          }
+        },
+        "required": ["community", "dimension"]
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "analysisTrendPages.error.code",
+        "analysisTrendPages.error.message",
+        "analysisTrendPages.error.providerStatus",
+        "analysisTrendPages.error.section",
+        "analysisTrendPages.items.label",
+        "analysisTrendPages.items.metrics.bounceRate",
+        "analysisTrendPages.items.metrics.views",
+        "analysisTrendPages.items.metrics.visitDuration",
+        "analysisTrendPages.items.metrics.visitors",
+        "analysisTrendPages.items.metrics.visits",
+        "analysisTrendPages.items.value",
+        "analysisTrendPages.status"
+      ],
+      "returnedFields": [
+        "analysisTrendPages.status",
+        "analysisTrendPages.items.value",
+        "analysisTrendPages.items.label",
+        "analysisTrendPages.items.metrics.visitors",
+        "analysisTrendPages.items.metrics.visits",
+        "analysisTrendPages.items.metrics.views",
+        "analysisTrendPages.items.metrics.bounceRate",
+        "analysisTrendPages.items.metrics.visitDuration",
+        "analysisTrendPages.error.code",
+        "analysisTrendPages.error.message",
+        "analysisTrendPages.error.section",
+        "analysisTrendPages.error.providerStatus"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "analysisTrendPages.error.code",
+        "analysisTrendPages.error.message",
+        "analysisTrendPages.error.providerStatus",
+        "analysisTrendPages.error.section"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "analysisTrendPages.items.label",
+        "analysisTrendPages.items.metrics.bounceRate",
+        "analysisTrendPages.items.metrics.views",
+        "analysisTrendPages.items.metrics.visitDuration",
+        "analysisTrendPages.items.metrics.visitors",
+        "analysisTrendPages.items.metrics.visits",
+        "analysisTrendPages.items.value",
+        "analysisTrendPages.status"
+      ],
+      "feedback": true,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "community_analysis_sources",
+      "operation": "McpAnalysisTrendSources",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$days: Int",
+        "$dimension: AnalysisTrendSourcesDimension!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["REFERRER", "CHANNEL", "DOMAIN"]
+          }
+        },
+        "required": ["community", "dimension"]
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "analysisTrendSources.error.code",
+        "analysisTrendSources.error.message",
+        "analysisTrendSources.error.providerStatus",
+        "analysisTrendSources.error.section",
+        "analysisTrendSources.items.label",
+        "analysisTrendSources.items.metrics.views",
+        "analysisTrendSources.items.metrics.visitors",
+        "analysisTrendSources.items.metrics.visits",
+        "analysisTrendSources.items.value",
+        "analysisTrendSources.status"
+      ],
+      "returnedFields": [
+        "analysisTrendSources.status",
+        "analysisTrendSources.items.value",
+        "analysisTrendSources.items.label",
+        "analysisTrendSources.items.metrics.visitors",
+        "analysisTrendSources.items.metrics.visits",
+        "analysisTrendSources.items.metrics.views",
+        "analysisTrendSources.error.code",
+        "analysisTrendSources.error.message",
+        "analysisTrendSources.error.section",
+        "analysisTrendSources.error.providerStatus"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "analysisTrendSources.error.code",
+        "analysisTrendSources.error.message",
+        "analysisTrendSources.error.providerStatus",
+        "analysisTrendSources.error.section"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "analysisTrendSources.items.label",
+        "analysisTrendSources.items.metrics.bounceRate",
+        "analysisTrendSources.items.metrics.views",
+        "analysisTrendSources.items.metrics.visitDuration",
+        "analysisTrendSources.items.metrics.visitors",
+        "analysisTrendSources.items.metrics.visits",
+        "analysisTrendSources.items.value",
+        "analysisTrendSources.status"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "community_analysis_summary",
+      "operation": "McpAnalysisWebSummary",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$days: Int"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "analysisWebSummary.status",
+        "analysisWebSummary.summary.bounces",
+        "analysisWebSummary.summary.totalTime",
+        "analysisWebSummary.summary.visits"
+      ],
+      "returnedFields": [
+        "analysisWebSummary.status",
+        "analysisWebSummary.summary.visits",
+        "analysisWebSummary.summary.bounces",
+        "analysisWebSummary.summary.totalTime"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "analysisWebSummary.status",
+        "analysisWebSummary.summary.bounces",
+        "analysisWebSummary.summary.totalTime",
+        "analysisWebSummary.summary.visits"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "community_analysis_traffic",
+      "operation": "McpAnalysisTrendTraffic",
+      "domain": "analysis",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$days: Int"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          }
+        },
+        "required": ["community"]
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "analysisTrendTraffic.cells.hour",
+        "analysisTrendTraffic.cells.views",
+        "analysisTrendTraffic.cells.visitors",
+        "analysisTrendTraffic.cells.visits",
+        "analysisTrendTraffic.cells.weekday",
+        "analysisTrendTraffic.error.code",
+        "analysisTrendTraffic.error.message",
+        "analysisTrendTraffic.error.providerStatus",
+        "analysisTrendTraffic.error.section",
+        "analysisTrendTraffic.status",
+        "analysisTrendTraffic.timezone"
+      ],
+      "returnedFields": [
+        "analysisTrendTraffic.status",
+        "analysisTrendTraffic.timezone",
+        "analysisTrendTraffic.cells.weekday",
+        "analysisTrendTraffic.cells.hour",
+        "analysisTrendTraffic.cells.visitors",
+        "analysisTrendTraffic.cells.visits",
+        "analysisTrendTraffic.cells.views",
+        "analysisTrendTraffic.error.code",
+        "analysisTrendTraffic.error.message",
+        "analysisTrendTraffic.error.section",
+        "analysisTrendTraffic.error.providerStatus"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "analysisTrendTraffic.error.code",
+        "analysisTrendTraffic.error.message",
+        "analysisTrendTraffic.error.providerStatus",
+        "analysisTrendTraffic.error.section"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "analysisTrendTraffic.cells.hour",
+        "analysisTrendTraffic.cells.views",
+        "analysisTrendTraffic.cells.visitors",
+        "analysisTrendTraffic.cells.visits",
+        "analysisTrendTraffic.cells.weekday",
+        "analysisTrendTraffic.status",
+        "analysisTrendTraffic.timezone"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "create_ticket_from_post",
+      "operation": "McpCreateTicketFromPost",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$postId: ID!",
+        "$commandId: ID!",
+        "$title: String",
+        "$digest: String"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "postId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": ["community", "postId", "commandId"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.create"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "createTicketFromPost.digest",
+        "createTicketFromPost.id",
+        "createTicketFromPost.lifecycleVersion",
+        "createTicketFromPost.publicationState",
+        "createTicketFromPost.status",
+        "createTicketFromPost.title",
+        "createTicketFromPost.type",
+        "createTicketFromPost.workflowVersion",
+        "createTicketFromPost.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "createTicketFromPost.title",
+        "createTicketFromPost.digest",
+        "createTicketFromPost.status",
+        "createTicketFromPost.id",
+        "createTicketFromPost.type",
+        "createTicketFromPost.publicationState",
+        "createTicketFromPost.workflowVersion",
+        "createTicketFromPost.lifecycleVersion",
+        "createTicketFromPost.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "createTicketFromPost.digest",
+        "createTicketFromPost.id",
+        "createTicketFromPost.lifecycleVersion",
+        "createTicketFromPost.publicationState",
+        "createTicketFromPost.status",
+        "createTicketFromPost.title",
+        "createTicketFromPost.type",
+        "createTicketFromPost.workflowVersion",
+        "createTicketFromPost.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "create_worker_ticket",
+      "operation": "McpCreateWorkerTicket",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$parentId: ID!",
+        "$expectedWorkflowVersion: Int!",
+        "$title: String",
+        "$digest: String"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": ["community", "commandId", "parentId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.create"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "createWorkerTicket.digest",
+        "createWorkerTicket.id",
+        "createWorkerTicket.lifecycleVersion",
+        "createWorkerTicket.publicationState",
+        "createWorkerTicket.status",
+        "createWorkerTicket.title",
+        "createWorkerTicket.type",
+        "createWorkerTicket.workflowVersion",
+        "createWorkerTicket.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "createWorkerTicket.title",
+        "createWorkerTicket.digest",
+        "createWorkerTicket.status",
+        "createWorkerTicket.id",
+        "createWorkerTicket.type",
+        "createWorkerTicket.publicationState",
+        "createWorkerTicket.workflowVersion",
+        "createWorkerTicket.lifecycleVersion",
+        "createWorkerTicket.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "createWorkerTicket.digest",
+        "createWorkerTicket.id",
+        "createWorkerTicket.lifecycleVersion",
+        "createWorkerTicket.publicationState",
+        "createWorkerTicket.status",
+        "createWorkerTicket.title",
+        "createWorkerTicket.type",
+        "createWorkerTicket.workflowVersion",
+        "createWorkerTicket.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "current_user",
+      "operation": "CurrentUser",
+      "domain": "identity",
+      "effect": "read",
+      "scope": "identity",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": ["sessionState.isValid", "sessionState.user.login"],
+      "returnedFields": ["login"],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "mapped",
+      "mappingSource": "(data) => {\n      return { login: data.sessionState?.user?.login ?? null };\n    }",
+      "structurallyCheckedFields": ["sessionState.isValid", "sessionState.user.login"],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "ensure_ticket_draft",
+      "operation": "McpEnsureTicketDraft",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$id: ID!",
+        "$expectedLifecycleVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedLifecycleVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "id", "expectedLifecycleVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.update"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "ensureTicketDraft.digest",
+        "ensureTicketDraft.id",
+        "ensureTicketDraft.lifecycleVersion",
+        "ensureTicketDraft.publicationState",
+        "ensureTicketDraft.status",
+        "ensureTicketDraft.title",
+        "ensureTicketDraft.type",
+        "ensureTicketDraft.workflowVersion",
+        "ensureTicketDraft.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "ensureTicketDraft.title",
+        "ensureTicketDraft.digest",
+        "ensureTicketDraft.status",
+        "ensureTicketDraft.id",
+        "ensureTicketDraft.type",
+        "ensureTicketDraft.publicationState",
+        "ensureTicketDraft.workflowVersion",
+        "ensureTicketDraft.lifecycleVersion",
+        "ensureTicketDraft.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "ensureTicketDraft.digest",
+        "ensureTicketDraft.id",
+        "ensureTicketDraft.lifecycleVersion",
+        "ensureTicketDraft.publicationState",
+        "ensureTicketDraft.status",
+        "ensureTicketDraft.title",
+        "ensureTicketDraft.type",
+        "ensureTicketDraft.workflowVersion",
+        "ensureTicketDraft.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "get_article",
+      "operation": "McpPublicArticle",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$thread: ArticleThread!", "$innerId: ID!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "innerId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,9}$"
+          }
+        },
+        "required": ["community", "thread", "innerId"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicArticle.digest",
+        "mcpPublicArticle.innerId",
+        "mcpPublicArticle.markdown",
+        "mcpPublicArticle.thread",
+        "mcpPublicArticle.title",
+        "mcpPublicArticle.truncated",
+        "mcpPublicArticle.url"
+      ],
+      "returnedFields": [
+        "mcpPublicArticle.innerId",
+        "mcpPublicArticle.thread",
+        "mcpPublicArticle.title",
+        "mcpPublicArticle.digest",
+        "mcpPublicArticle.url",
+        "mcpPublicArticle.markdown",
+        "mcpPublicArticle.truncated"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicArticle.digest",
+        "mcpPublicArticle.innerId",
+        "mcpPublicArticle.markdown",
+        "mcpPublicArticle.thread",
+        "mcpPublicArticle.title",
+        "mcpPublicArticle.truncated",
+        "mcpPublicArticle.url"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_article_stats",
+      "operation": "McpPublicArticleStats",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$thread: ArticleThread!", "$innerIds: [ID!]!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "innerIds": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          }
+        },
+        "required": ["community", "thread", "innerIds"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicArticleStats.collectsCount",
+        "mcpPublicArticleStats.commentsCount",
+        "mcpPublicArticleStats.innerId",
+        "mcpPublicArticleStats.upvotesCount",
+        "mcpPublicArticleStats.views"
+      ],
+      "returnedFields": [
+        "mcpPublicArticleStats.innerId",
+        "mcpPublicArticleStats.views",
+        "mcpPublicArticleStats.upvotesCount",
+        "mcpPublicArticleStats.commentsCount",
+        "mcpPublicArticleStats.collectsCount"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicArticleStats.collectsCount",
+        "mcpPublicArticleStats.commentsCount",
+        "mcpPublicArticleStats.innerId",
+        "mcpPublicArticleStats.upvotesCount",
+        "mcpPublicArticleStats.views"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_comment",
+      "operation": "McpPublicComment",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$thread: ArticleThread!",
+        "$innerId: ID!",
+        "$commentId: ID!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "innerId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,9}$"
+          },
+          "commentId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,9}$"
+          }
+        },
+        "required": ["community", "thread", "innerId", "commentId"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicComment.bodyVersion",
+        "mcpPublicComment.digest",
+        "mcpPublicComment.innerId",
+        "mcpPublicComment.markdown",
+        "mcpPublicComment.truncated"
+      ],
+      "returnedFields": [
+        "mcpPublicComment.innerId",
+        "mcpPublicComment.digest",
+        "mcpPublicComment.bodyVersion",
+        "mcpPublicComment.markdown",
+        "mcpPublicComment.truncated"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicComment.bodyVersion",
+        "mcpPublicComment.digest",
+        "mcpPublicComment.innerId",
+        "mcpPublicComment.markdown",
+        "mcpPublicComment.truncated"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_community",
+      "operation": "McpCommunityInfo",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpCommunityInfo.description",
+        "mcpCommunityInfo.slug",
+        "mcpCommunityInfo.threads",
+        "mcpCommunityInfo.title"
+      ],
+      "returnedFields": [
+        "mcpCommunityInfo.slug",
+        "mcpCommunityInfo.title",
+        "mcpCommunityInfo.description",
+        "mcpCommunityInfo.threads"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpCommunityInfo.description",
+        "mcpCommunityInfo.slug",
+        "mcpCommunityInfo.threads",
+        "mcpCommunityInfo.title"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_community_api_overview",
+      "operation": "McpCommunityApiOverview",
+      "domain": "monitor",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$from: DateTime!", "$until: DateTime!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": ["community", "from", "until"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "api.monitor.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "communityApiSummary.activeTotal",
+        "communityApiSummary.source",
+        "communityApiSummary.sourceHealth.reportScope",
+        "communityApiSummary.sourceHealth.state",
+        "communityApiSummary.sourceHealth.verified"
+      ],
+      "returnedFields": [
+        "communityApiSummary.source",
+        "communityApiSummary.activeTotal",
+        "communityApiSummary.sourceHealth.state",
+        "communityApiSummary.sourceHealth.verified",
+        "communityApiSummary.sourceHealth.reportScope"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "communityApiSummary.activeTotal",
+        "communityApiSummary.source",
+        "communityApiSummary.sourceHealth.reportScope",
+        "communityApiSummary.sourceHealth.state",
+        "communityApiSummary.sourceHealth.verified"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_community_logs_summary",
+      "operation": "McpCommunityLogsSummary",
+      "domain": "monitor",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$from: DateTime!", "$until: DateTime!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": ["community", "from", "until"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "logger.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "communityLogsSummary.activeTotal",
+        "communityLogsSummary.source",
+        "communityLogsSummary.sourceHealth.reportScope",
+        "communityLogsSummary.sourceHealth.state",
+        "communityLogsSummary.sourceHealth.verified"
+      ],
+      "returnedFields": [
+        "communityLogsSummary.source",
+        "communityLogsSummary.activeTotal",
+        "communityLogsSummary.sourceHealth.state",
+        "communityLogsSummary.sourceHealth.verified",
+        "communityLogsSummary.sourceHealth.reportScope"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "communityLogsSummary.activeTotal",
+        "communityLogsSummary.source",
+        "communityLogsSummary.sourceHealth.reportScope",
+        "communityLogsSummary.sourceHealth.state",
+        "communityLogsSummary.sourceHealth.verified"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_community_mcp_overview",
+      "operation": "McpCommunityMcpOverview",
+      "domain": "monitor",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$from: DateTime!", "$until: DateTime!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": ["community", "from", "until"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.community.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "communityMcpSummary.activeTotal",
+        "communityMcpSummary.source",
+        "communityMcpSummary.sourceHealth.reportScope",
+        "communityMcpSummary.sourceHealth.state",
+        "communityMcpSummary.sourceHealth.verified"
+      ],
+      "returnedFields": [
+        "communityMcpSummary.source",
+        "communityMcpSummary.activeTotal",
+        "communityMcpSummary.sourceHealth.state",
+        "communityMcpSummary.sourceHealth.verified",
+        "communityMcpSummary.sourceHealth.reportScope"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "communityMcpSummary.activeTotal",
+        "communityMcpSummary.source",
+        "communityMcpSummary.sourceHealth.reportScope",
+        "communityMcpSummary.sourceHealth.state",
+        "communityMcpSummary.sourceHealth.verified"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_community_tag_stats",
+      "operation": "McpCommunityTagStats",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$thread: ArticleThread!", "$slug: String!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["community", "thread", "slug"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpCommunityTagStats.contentsCount",
+        "mcpCommunityTagStats.todayContentsCount"
+      ],
+      "returnedFields": [
+        "mcpCommunityTagStats.contentsCount",
+        "mcpCommunityTagStats.todayContentsCount"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpCommunityTagStats.contentsCount",
+        "mcpCommunityTagStats.todayContentsCount"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_docs_cover",
+      "operation": "McpDocsCover",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpDocsCover.cards.items.href",
+        "mcpDocsCover.cards.items.title",
+        "mcpDocsCover.cards.title",
+        "mcpDocsCover.pinnedDocs.href",
+        "mcpDocsCover.pinnedDocs.title",
+        "mcpDocsCover.truncated"
+      ],
+      "returnedFields": [
+        "mcpDocsCover.cards.title",
+        "mcpDocsCover.cards.items.title",
+        "mcpDocsCover.cards.items.href",
+        "mcpDocsCover.pinnedDocs.title",
+        "mcpDocsCover.pinnedDocs.href",
+        "mcpDocsCover.truncated"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpDocsCover.cards.items.href",
+        "mcpDocsCover.cards.items.title",
+        "mcpDocsCover.cards.title",
+        "mcpDocsCover.pinnedDocs.href",
+        "mcpDocsCover.pinnedDocs.title",
+        "mcpDocsCover.truncated"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_docs_tree",
+      "operation": "McpDocsTree",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpDocsTree.nodes.href",
+        "mcpDocsTree.nodes.id",
+        "mcpDocsTree.nodes.parentNodeId",
+        "mcpDocsTree.nodes.title",
+        "mcpDocsTree.nodes.type",
+        "mcpDocsTree.truncated"
+      ],
+      "returnedFields": [
+        "mcpDocsTree.nodes.id",
+        "mcpDocsTree.nodes.parentNodeId",
+        "mcpDocsTree.nodes.type",
+        "mcpDocsTree.nodes.title",
+        "mcpDocsTree.nodes.href",
+        "mcpDocsTree.truncated"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpDocsTree.nodes.href",
+        "mcpDocsTree.nodes.id",
+        "mcpDocsTree.nodes.parentNodeId",
+        "mcpDocsTree.nodes.title",
+        "mcpDocsTree.nodes.type",
+        "mcpDocsTree.truncated"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_internal_ticket",
+      "operation": "McpInternalTicket",
+      "domain": "internal-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$id: ID!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": ["community", "id"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "ticket.read_internal"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpInternalTicket.digest",
+        "mcpInternalTicket.id",
+        "mcpInternalTicket.innerId",
+        "mcpInternalTicket.lifecycleVersion",
+        "mcpInternalTicket.publicationState",
+        "mcpInternalTicket.sources.commentNumber",
+        "mcpInternalTicket.sources.id",
+        "mcpInternalTicket.sources.parentNumber",
+        "mcpInternalTicket.sources.type",
+        "mcpInternalTicket.status",
+        "mcpInternalTicket.title",
+        "mcpInternalTicket.type",
+        "mcpInternalTicket.workflowVersion",
+        "mcpInternalTicket.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "mcpInternalTicket.innerId",
+        "mcpInternalTicket.title",
+        "mcpInternalTicket.digest",
+        "mcpInternalTicket.status",
+        "mcpInternalTicket.id",
+        "mcpInternalTicket.type",
+        "mcpInternalTicket.publicationState",
+        "mcpInternalTicket.workflowVersion",
+        "mcpInternalTicket.lifecycleVersion",
+        "mcpInternalTicket.workingCopyRevision",
+        "mcpInternalTicket.sources.id",
+        "mcpInternalTicket.sources.type",
+        "mcpInternalTicket.sources.parentNumber",
+        "mcpInternalTicket.sources.commentNumber"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpInternalTicket.digest",
+        "mcpInternalTicket.id",
+        "mcpInternalTicket.innerId",
+        "mcpInternalTicket.lifecycleVersion",
+        "mcpInternalTicket.publicationState",
+        "mcpInternalTicket.sources.commentNumber",
+        "mcpInternalTicket.sources.id",
+        "mcpInternalTicket.sources.parentNumber",
+        "mcpInternalTicket.sources.type",
+        "mcpInternalTicket.status",
+        "mcpInternalTicket.title",
+        "mcpInternalTicket.type",
+        "mcpInternalTicket.workflowVersion",
+        "mcpInternalTicket.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_internal_ticket_board",
+      "operation": "McpInternalTicketBoard",
+      "domain": "internal-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$filter: TicketFilter", "$pagi: PagiInput"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["USER", "WORKER", "CASE"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+              }
+            },
+            "additionalProperties": false
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "ticket.read_internal"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpInternalTicketBoard.done.entries.digest",
+        "mcpInternalTicketBoard.done.entries.id",
+        "mcpInternalTicketBoard.done.entries.innerId",
+        "mcpInternalTicketBoard.done.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.done.entries.publicationState",
+        "mcpInternalTicketBoard.done.entries.status",
+        "mcpInternalTicketBoard.done.entries.title",
+        "mcpInternalTicketBoard.done.entries.type",
+        "mcpInternalTicketBoard.done.entries.workflowVersion",
+        "mcpInternalTicketBoard.done.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.done.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.done.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.done.pageInfo.page",
+        "mcpInternalTicketBoard.done.pageInfo.size",
+        "mcpInternalTicketBoard.done.pageInfo.totalCount",
+        "mcpInternalTicketBoard.done.pageInfo.totalPages",
+        "mcpInternalTicketBoard.todo.entries.digest",
+        "mcpInternalTicketBoard.todo.entries.id",
+        "mcpInternalTicketBoard.todo.entries.innerId",
+        "mcpInternalTicketBoard.todo.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.todo.entries.publicationState",
+        "mcpInternalTicketBoard.todo.entries.status",
+        "mcpInternalTicketBoard.todo.entries.title",
+        "mcpInternalTicketBoard.todo.entries.type",
+        "mcpInternalTicketBoard.todo.entries.workflowVersion",
+        "mcpInternalTicketBoard.todo.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.todo.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.todo.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.todo.pageInfo.page",
+        "mcpInternalTicketBoard.todo.pageInfo.size",
+        "mcpInternalTicketBoard.todo.pageInfo.totalCount",
+        "mcpInternalTicketBoard.todo.pageInfo.totalPages",
+        "mcpInternalTicketBoard.wip.entries.digest",
+        "mcpInternalTicketBoard.wip.entries.id",
+        "mcpInternalTicketBoard.wip.entries.innerId",
+        "mcpInternalTicketBoard.wip.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.wip.entries.publicationState",
+        "mcpInternalTicketBoard.wip.entries.status",
+        "mcpInternalTicketBoard.wip.entries.title",
+        "mcpInternalTicketBoard.wip.entries.type",
+        "mcpInternalTicketBoard.wip.entries.workflowVersion",
+        "mcpInternalTicketBoard.wip.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.wip.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.wip.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.wip.pageInfo.page",
+        "mcpInternalTicketBoard.wip.pageInfo.size",
+        "mcpInternalTicketBoard.wip.pageInfo.totalCount",
+        "mcpInternalTicketBoard.wip.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpInternalTicketBoard.todo.entries.innerId",
+        "mcpInternalTicketBoard.todo.entries.title",
+        "mcpInternalTicketBoard.todo.entries.digest",
+        "mcpInternalTicketBoard.todo.entries.status",
+        "mcpInternalTicketBoard.todo.entries.id",
+        "mcpInternalTicketBoard.todo.entries.type",
+        "mcpInternalTicketBoard.todo.entries.publicationState",
+        "mcpInternalTicketBoard.todo.entries.workflowVersion",
+        "mcpInternalTicketBoard.todo.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.todo.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.todo.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.todo.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.todo.pageInfo.page",
+        "mcpInternalTicketBoard.todo.pageInfo.size",
+        "mcpInternalTicketBoard.todo.pageInfo.totalCount",
+        "mcpInternalTicketBoard.todo.pageInfo.totalPages",
+        "mcpInternalTicketBoard.wip.entries.innerId",
+        "mcpInternalTicketBoard.wip.entries.title",
+        "mcpInternalTicketBoard.wip.entries.digest",
+        "mcpInternalTicketBoard.wip.entries.status",
+        "mcpInternalTicketBoard.wip.entries.id",
+        "mcpInternalTicketBoard.wip.entries.type",
+        "mcpInternalTicketBoard.wip.entries.publicationState",
+        "mcpInternalTicketBoard.wip.entries.workflowVersion",
+        "mcpInternalTicketBoard.wip.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.wip.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.wip.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.wip.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.wip.pageInfo.page",
+        "mcpInternalTicketBoard.wip.pageInfo.size",
+        "mcpInternalTicketBoard.wip.pageInfo.totalCount",
+        "mcpInternalTicketBoard.wip.pageInfo.totalPages",
+        "mcpInternalTicketBoard.done.entries.innerId",
+        "mcpInternalTicketBoard.done.entries.title",
+        "mcpInternalTicketBoard.done.entries.digest",
+        "mcpInternalTicketBoard.done.entries.status",
+        "mcpInternalTicketBoard.done.entries.id",
+        "mcpInternalTicketBoard.done.entries.type",
+        "mcpInternalTicketBoard.done.entries.publicationState",
+        "mcpInternalTicketBoard.done.entries.workflowVersion",
+        "mcpInternalTicketBoard.done.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.done.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.done.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.done.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.done.pageInfo.page",
+        "mcpInternalTicketBoard.done.pageInfo.size",
+        "mcpInternalTicketBoard.done.pageInfo.totalCount",
+        "mcpInternalTicketBoard.done.pageInfo.totalPages"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpInternalTicketBoard.done.pageInfo.page",
+        "mcpInternalTicketBoard.done.pageInfo.size",
+        "mcpInternalTicketBoard.done.pageInfo.totalCount",
+        "mcpInternalTicketBoard.done.pageInfo.totalPages",
+        "mcpInternalTicketBoard.todo.pageInfo.page",
+        "mcpInternalTicketBoard.todo.pageInfo.size",
+        "mcpInternalTicketBoard.todo.pageInfo.totalCount",
+        "mcpInternalTicketBoard.todo.pageInfo.totalPages",
+        "mcpInternalTicketBoard.wip.pageInfo.page",
+        "mcpInternalTicketBoard.wip.pageInfo.size",
+        "mcpInternalTicketBoard.wip.pageInfo.totalCount",
+        "mcpInternalTicketBoard.wip.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpInternalTicketBoard.done.entries.digest",
+        "mcpInternalTicketBoard.done.entries.id",
+        "mcpInternalTicketBoard.done.entries.innerId",
+        "mcpInternalTicketBoard.done.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.done.entries.publicationState",
+        "mcpInternalTicketBoard.done.entries.status",
+        "mcpInternalTicketBoard.done.entries.title",
+        "mcpInternalTicketBoard.done.entries.type",
+        "mcpInternalTicketBoard.done.entries.workflowVersion",
+        "mcpInternalTicketBoard.done.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.done.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.done.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.todo.entries.digest",
+        "mcpInternalTicketBoard.todo.entries.id",
+        "mcpInternalTicketBoard.todo.entries.innerId",
+        "mcpInternalTicketBoard.todo.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.todo.entries.publicationState",
+        "mcpInternalTicketBoard.todo.entries.status",
+        "mcpInternalTicketBoard.todo.entries.title",
+        "mcpInternalTicketBoard.todo.entries.type",
+        "mcpInternalTicketBoard.todo.entries.workflowVersion",
+        "mcpInternalTicketBoard.todo.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.todo.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.todo.pageInfo.hasPreviousPage",
+        "mcpInternalTicketBoard.wip.entries.digest",
+        "mcpInternalTicketBoard.wip.entries.id",
+        "mcpInternalTicketBoard.wip.entries.innerId",
+        "mcpInternalTicketBoard.wip.entries.lifecycleVersion",
+        "mcpInternalTicketBoard.wip.entries.publicationState",
+        "mcpInternalTicketBoard.wip.entries.status",
+        "mcpInternalTicketBoard.wip.entries.title",
+        "mcpInternalTicketBoard.wip.entries.type",
+        "mcpInternalTicketBoard.wip.entries.workflowVersion",
+        "mcpInternalTicketBoard.wip.entries.workingCopyRevision",
+        "mcpInternalTicketBoard.wip.pageInfo.hasNextPage",
+        "mcpInternalTicketBoard.wip.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_ticket",
+      "operation": "McpPublicTicket",
+      "domain": "public-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$innerId: Int!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "innerId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "innerId"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicTicket.digest",
+        "mcpPublicTicket.innerId",
+        "mcpPublicTicket.plainText",
+        "mcpPublicTicket.status",
+        "mcpPublicTicket.title"
+      ],
+      "returnedFields": [
+        "mcpPublicTicket.innerId",
+        "mcpPublicTicket.title",
+        "mcpPublicTicket.digest",
+        "mcpPublicTicket.status",
+        "mcpPublicTicket.plainText"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicTicket.digest",
+        "mcpPublicTicket.innerId",
+        "mcpPublicTicket.plainText",
+        "mcpPublicTicket.status",
+        "mcpPublicTicket.title"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_ticket_board",
+      "operation": "McpPublicTicketBoard",
+      "domain": "public-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$pagi: PagiInput"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicTicketBoard.done.entries.digest",
+        "mcpPublicTicketBoard.done.entries.innerId",
+        "mcpPublicTicketBoard.done.entries.status",
+        "mcpPublicTicketBoard.done.entries.title",
+        "mcpPublicTicketBoard.done.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.done.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.done.pageInfo.page",
+        "mcpPublicTicketBoard.done.pageInfo.size",
+        "mcpPublicTicketBoard.done.pageInfo.totalCount",
+        "mcpPublicTicketBoard.done.pageInfo.totalPages",
+        "mcpPublicTicketBoard.todo.entries.digest",
+        "mcpPublicTicketBoard.todo.entries.innerId",
+        "mcpPublicTicketBoard.todo.entries.status",
+        "mcpPublicTicketBoard.todo.entries.title",
+        "mcpPublicTicketBoard.todo.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.todo.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.todo.pageInfo.page",
+        "mcpPublicTicketBoard.todo.pageInfo.size",
+        "mcpPublicTicketBoard.todo.pageInfo.totalCount",
+        "mcpPublicTicketBoard.todo.pageInfo.totalPages",
+        "mcpPublicTicketBoard.wip.entries.digest",
+        "mcpPublicTicketBoard.wip.entries.innerId",
+        "mcpPublicTicketBoard.wip.entries.status",
+        "mcpPublicTicketBoard.wip.entries.title",
+        "mcpPublicTicketBoard.wip.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.wip.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.wip.pageInfo.page",
+        "mcpPublicTicketBoard.wip.pageInfo.size",
+        "mcpPublicTicketBoard.wip.pageInfo.totalCount",
+        "mcpPublicTicketBoard.wip.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpPublicTicketBoard.todo.entries.innerId",
+        "mcpPublicTicketBoard.todo.entries.title",
+        "mcpPublicTicketBoard.todo.entries.digest",
+        "mcpPublicTicketBoard.todo.entries.status",
+        "mcpPublicTicketBoard.todo.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.todo.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.todo.pageInfo.page",
+        "mcpPublicTicketBoard.todo.pageInfo.size",
+        "mcpPublicTicketBoard.todo.pageInfo.totalCount",
+        "mcpPublicTicketBoard.todo.pageInfo.totalPages",
+        "mcpPublicTicketBoard.wip.entries.innerId",
+        "mcpPublicTicketBoard.wip.entries.title",
+        "mcpPublicTicketBoard.wip.entries.digest",
+        "mcpPublicTicketBoard.wip.entries.status",
+        "mcpPublicTicketBoard.wip.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.wip.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.wip.pageInfo.page",
+        "mcpPublicTicketBoard.wip.pageInfo.size",
+        "mcpPublicTicketBoard.wip.pageInfo.totalCount",
+        "mcpPublicTicketBoard.wip.pageInfo.totalPages",
+        "mcpPublicTicketBoard.done.entries.innerId",
+        "mcpPublicTicketBoard.done.entries.title",
+        "mcpPublicTicketBoard.done.entries.digest",
+        "mcpPublicTicketBoard.done.entries.status",
+        "mcpPublicTicketBoard.done.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.done.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.done.pageInfo.page",
+        "mcpPublicTicketBoard.done.pageInfo.size",
+        "mcpPublicTicketBoard.done.pageInfo.totalCount",
+        "mcpPublicTicketBoard.done.pageInfo.totalPages"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpPublicTicketBoard.done.pageInfo.page",
+        "mcpPublicTicketBoard.done.pageInfo.size",
+        "mcpPublicTicketBoard.done.pageInfo.totalCount",
+        "mcpPublicTicketBoard.done.pageInfo.totalPages",
+        "mcpPublicTicketBoard.todo.pageInfo.page",
+        "mcpPublicTicketBoard.todo.pageInfo.size",
+        "mcpPublicTicketBoard.todo.pageInfo.totalCount",
+        "mcpPublicTicketBoard.todo.pageInfo.totalPages",
+        "mcpPublicTicketBoard.wip.pageInfo.page",
+        "mcpPublicTicketBoard.wip.pageInfo.size",
+        "mcpPublicTicketBoard.wip.pageInfo.totalCount",
+        "mcpPublicTicketBoard.wip.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicTicketBoard.done.entries.digest",
+        "mcpPublicTicketBoard.done.entries.innerId",
+        "mcpPublicTicketBoard.done.entries.status",
+        "mcpPublicTicketBoard.done.entries.title",
+        "mcpPublicTicketBoard.done.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.done.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.todo.entries.digest",
+        "mcpPublicTicketBoard.todo.entries.innerId",
+        "mcpPublicTicketBoard.todo.entries.status",
+        "mcpPublicTicketBoard.todo.entries.title",
+        "mcpPublicTicketBoard.todo.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.todo.pageInfo.hasPreviousPage",
+        "mcpPublicTicketBoard.wip.entries.digest",
+        "mcpPublicTicketBoard.wip.entries.innerId",
+        "mcpPublicTicketBoard.wip.entries.status",
+        "mcpPublicTicketBoard.wip.entries.title",
+        "mcpPublicTicketBoard.wip.pageInfo.hasNextPage",
+        "mcpPublicTicketBoard.wip.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_ticket_board_feedback",
+      "operation": "McpPublicTicketBoardFeedback",
+      "domain": "public-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicTicketBoardFeedback.participation.participantsCount",
+        "mcpPublicTicketBoardFeedback.participation.state",
+        "mcpPublicTicketBoardFeedback.sourceCount",
+        "mcpPublicTicketBoardFeedback.ticketsCount"
+      ],
+      "returnedFields": [
+        "mcpPublicTicketBoardFeedback.ticketsCount",
+        "mcpPublicTicketBoardFeedback.sourceCount",
+        "mcpPublicTicketBoardFeedback.participation.state",
+        "mcpPublicTicketBoardFeedback.participation.participantsCount"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicTicketBoardFeedback.participation.participantsCount",
+        "mcpPublicTicketBoardFeedback.participation.state",
+        "mcpPublicTicketBoardFeedback.sourceCount",
+        "mcpPublicTicketBoardFeedback.ticketsCount"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "get_ticket_timeline",
+      "operation": "McpPublicTicketTimeline",
+      "domain": "public-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$pagi: PagiInput",
+        "$windowStart: DateTime!",
+        "$windowEnd: DateTime!",
+        "$unscheduled: Boolean"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          },
+          "windowStart": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "windowEnd": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "unscheduled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["community", "windowStart", "windowEnd"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicTicketTimeline.entries.id",
+        "mcpPublicTicketTimeline.entries.plannedEndAt",
+        "mcpPublicTicketTimeline.entries.plannedStartAt",
+        "mcpPublicTicketTimeline.entries.status",
+        "mcpPublicTicketTimeline.entries.title",
+        "mcpPublicTicketTimeline.hasNextPage"
+      ],
+      "returnedFields": [
+        "mcpPublicTicketTimeline.entries.id",
+        "mcpPublicTicketTimeline.entries.title",
+        "mcpPublicTicketTimeline.entries.status",
+        "mcpPublicTicketTimeline.entries.plannedStartAt",
+        "mcpPublicTicketTimeline.entries.plannedEndAt",
+        "mcpPublicTicketTimeline.hasNextPage"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicTicketTimeline.entries.id",
+        "mcpPublicTicketTimeline.entries.plannedEndAt",
+        "mcpPublicTicketTimeline.entries.plannedStartAt",
+        "mcpPublicTicketTimeline.entries.status",
+        "mcpPublicTicketTimeline.entries.title",
+        "mcpPublicTicketTimeline.hasNextPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "link_ticket_source",
+      "operation": "McpLinkTicketSource",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$ticketId: ID!",
+        "$type: TicketSourceTypeEnum!",
+        "$sourcePath: TicketSourcePathInput!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"]
+          },
+          "sourcePath": {
+            "type": "object",
+            "properties": {
+              "parentThread": {
+                "type": "string",
+                "enum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET"]
+              },
+              "parentNumber": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              },
+              "commentNumber": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": ["parentThread", "parentNumber"],
+            "additionalProperties": false
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "community",
+          "commandId",
+          "ticketId",
+          "type",
+          "sourcePath",
+          "expectedWorkflowVersion"
+        ],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.link_source"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "linkTicketSource.digest",
+        "linkTicketSource.id",
+        "linkTicketSource.lifecycleVersion",
+        "linkTicketSource.publicationState",
+        "linkTicketSource.sources.commentNumber",
+        "linkTicketSource.sources.id",
+        "linkTicketSource.sources.parentNumber",
+        "linkTicketSource.sources.type",
+        "linkTicketSource.status",
+        "linkTicketSource.title",
+        "linkTicketSource.type",
+        "linkTicketSource.workflowVersion",
+        "linkTicketSource.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "linkTicketSource.title",
+        "linkTicketSource.digest",
+        "linkTicketSource.status",
+        "linkTicketSource.id",
+        "linkTicketSource.type",
+        "linkTicketSource.publicationState",
+        "linkTicketSource.workflowVersion",
+        "linkTicketSource.lifecycleVersion",
+        "linkTicketSource.workingCopyRevision",
+        "linkTicketSource.sources.id",
+        "linkTicketSource.sources.type",
+        "linkTicketSource.sources.parentNumber",
+        "linkTicketSource.sources.commentNumber"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "linkTicketSource.digest",
+        "linkTicketSource.id",
+        "linkTicketSource.lifecycleVersion",
+        "linkTicketSource.publicationState",
+        "linkTicketSource.sources.commentNumber",
+        "linkTicketSource.sources.id",
+        "linkTicketSource.sources.parentNumber",
+        "linkTicketSource.sources.type",
+        "linkTicketSource.status",
+        "linkTicketSource.title",
+        "linkTicketSource.type",
+        "linkTicketSource.workflowVersion",
+        "linkTicketSource.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "list_articles",
+      "operation": "McpPublicArticlePage",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$thread: ArticleThread!",
+        "$pagi: PagiInput",
+        "$tag: String",
+        "$when: WhenEnum",
+        "$order: ArticleOrderEnum"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "when": {
+            "type": "string",
+            "enum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"]
+          },
+          "order": {
+            "type": "string",
+            "enum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"]
+          },
+          "pagi": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "offset": {
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "configRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": ["size"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["offset"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "cursor": {
+                    "type": "object",
+                    "properties": {
+                      "first": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "after": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "configRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": ["first"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["cursor"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["community", "thread"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicArticlePage.entries.digest",
+        "mcpPublicArticlePage.entries.innerId",
+        "mcpPublicArticlePage.entries.thread",
+        "mcpPublicArticlePage.entries.title",
+        "mcpPublicArticlePage.pageInfo.endCursor",
+        "mcpPublicArticlePage.pageInfo.hasNextPage",
+        "mcpPublicArticlePage.pageInfo.hasPreviousPage",
+        "mcpPublicArticlePage.pageInfo.page",
+        "mcpPublicArticlePage.pageInfo.size",
+        "mcpPublicArticlePage.pageInfo.totalCount",
+        "mcpPublicArticlePage.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpPublicArticlePage.entries.innerId",
+        "mcpPublicArticlePage.entries.thread",
+        "mcpPublicArticlePage.entries.title",
+        "mcpPublicArticlePage.entries.digest",
+        "mcpPublicArticlePage.pageInfo.hasPreviousPage",
+        "mcpPublicArticlePage.pageInfo.hasNextPage",
+        "mcpPublicArticlePage.pageInfo.page",
+        "mcpPublicArticlePage.pageInfo.size",
+        "mcpPublicArticlePage.pageInfo.totalCount",
+        "mcpPublicArticlePage.pageInfo.totalPages",
+        "mcpPublicArticlePage.pageInfo.endCursor"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpPublicArticlePage.pageInfo.endCursor",
+        "mcpPublicArticlePage.pageInfo.page",
+        "mcpPublicArticlePage.pageInfo.size",
+        "mcpPublicArticlePage.pageInfo.totalCount",
+        "mcpPublicArticlePage.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicArticlePage.entries.digest",
+        "mcpPublicArticlePage.entries.innerId",
+        "mcpPublicArticlePage.entries.thread",
+        "mcpPublicArticlePage.entries.title",
+        "mcpPublicArticlePage.pageInfo.hasNextPage",
+        "mcpPublicArticlePage.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_authorized_communities",
+      "operation": "McpAuthorizedCommunities",
+      "domain": "identity",
+      "effect": "read",
+      "scope": "identity",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpAuthorizedCommunities.capabilities",
+        "mcpAuthorizedCommunities.slug",
+        "mcpAuthorizedCommunities.title"
+      ],
+      "returnedFields": ["communities.slug", "communities.title", "communities.capabilities"],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "mapped",
+      "mappingSource": "(data) => ({ communities: data.mcpAuthorizedCommunities })",
+      "structurallyCheckedFields": [
+        "mcpAuthorizedCommunities.capabilities",
+        "mcpAuthorizedCommunities.slug",
+        "mcpAuthorizedCommunities.title"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_comment_replies",
+      "operation": "McpPublicCommentReplies",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$thread: ArticleThread!",
+        "$innerId: ID!",
+        "$commentId: ID!",
+        "$pagi: PagiInput"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "innerId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,9}$"
+          },
+          "commentId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,9}$"
+          },
+          "pagi": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "offset": {
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "configRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": ["size"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["offset"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "cursor": {
+                    "type": "object",
+                    "properties": {
+                      "first": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "after": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "configRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": ["first"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["cursor"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["community", "thread", "innerId", "commentId"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicCommentReplies.entries.body.digest",
+        "mcpPublicCommentReplies.entries.innerId",
+        "mcpPublicCommentReplies.pageInfo.endCursor",
+        "mcpPublicCommentReplies.pageInfo.hasNextPage",
+        "mcpPublicCommentReplies.pageInfo.hasPreviousPage",
+        "mcpPublicCommentReplies.pageInfo.page",
+        "mcpPublicCommentReplies.pageInfo.size",
+        "mcpPublicCommentReplies.pageInfo.totalCount",
+        "mcpPublicCommentReplies.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpPublicCommentReplies.entries.innerId",
+        "mcpPublicCommentReplies.entries.body.digest",
+        "mcpPublicCommentReplies.pageInfo.hasPreviousPage",
+        "mcpPublicCommentReplies.pageInfo.hasNextPage",
+        "mcpPublicCommentReplies.pageInfo.page",
+        "mcpPublicCommentReplies.pageInfo.size",
+        "mcpPublicCommentReplies.pageInfo.totalCount",
+        "mcpPublicCommentReplies.pageInfo.totalPages",
+        "mcpPublicCommentReplies.pageInfo.endCursor"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpPublicCommentReplies.pageInfo.endCursor",
+        "mcpPublicCommentReplies.pageInfo.page",
+        "mcpPublicCommentReplies.pageInfo.size",
+        "mcpPublicCommentReplies.pageInfo.totalCount",
+        "mcpPublicCommentReplies.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicCommentReplies.entries.body.digest",
+        "mcpPublicCommentReplies.entries.innerId",
+        "mcpPublicCommentReplies.pageInfo.hasNextPage",
+        "mcpPublicCommentReplies.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_comments",
+      "operation": "McpPublicCommentPage",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$thread: ArticleThread!",
+        "$innerId: ID!",
+        "$mode: CommentsMode!",
+        "$pagi: PagiInput"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "innerId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,9}$"
+          },
+          "mode": {
+            "default": "REPLIES",
+            "type": "string",
+            "enum": ["TIMELINE", "REPLIES"]
+          },
+          "pagi": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "offset": {
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "configRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": ["size"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["offset"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "cursor": {
+                    "type": "object",
+                    "properties": {
+                      "first": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "after": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "configRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": ["first"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["cursor"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["community", "thread", "innerId"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicCommentPage.entries.body.digest",
+        "mcpPublicCommentPage.entries.innerId",
+        "mcpPublicCommentPage.pageInfo.endCursor",
+        "mcpPublicCommentPage.pageInfo.hasNextPage",
+        "mcpPublicCommentPage.pageInfo.hasPreviousPage",
+        "mcpPublicCommentPage.pageInfo.page",
+        "mcpPublicCommentPage.pageInfo.size",
+        "mcpPublicCommentPage.pageInfo.totalCount",
+        "mcpPublicCommentPage.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpPublicCommentPage.entries.innerId",
+        "mcpPublicCommentPage.entries.body.digest",
+        "mcpPublicCommentPage.pageInfo.hasPreviousPage",
+        "mcpPublicCommentPage.pageInfo.hasNextPage",
+        "mcpPublicCommentPage.pageInfo.page",
+        "mcpPublicCommentPage.pageInfo.size",
+        "mcpPublicCommentPage.pageInfo.totalCount",
+        "mcpPublicCommentPage.pageInfo.totalPages",
+        "mcpPublicCommentPage.pageInfo.endCursor"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpPublicCommentPage.pageInfo.endCursor",
+        "mcpPublicCommentPage.pageInfo.page",
+        "mcpPublicCommentPage.pageInfo.size",
+        "mcpPublicCommentPage.pageInfo.totalCount",
+        "mcpPublicCommentPage.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicCommentPage.entries.body.digest",
+        "mcpPublicCommentPage.entries.innerId",
+        "mcpPublicCommentPage.pageInfo.hasNextPage",
+        "mcpPublicCommentPage.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_community_tags",
+      "operation": "McpCommunityTags",
+      "domain": "public-content",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$thread: ArticleThread!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          }
+        },
+        "required": ["community", "thread"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpCommunityTags.groups.tags.slug",
+        "mcpCommunityTags.groups.tags.title",
+        "mcpCommunityTags.groups.title",
+        "mcpCommunityTags.truncated"
+      ],
+      "returnedFields": [
+        "mcpCommunityTags.groups.title",
+        "mcpCommunityTags.groups.tags.slug",
+        "mcpCommunityTags.groups.tags.title",
+        "mcpCommunityTags.truncated"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpCommunityTags.groups.tags.slug",
+        "mcpCommunityTags.groups.tags.title",
+        "mcpCommunityTags.groups.title",
+        "mcpCommunityTags.truncated"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_feedback_source_tickets",
+      "operation": "McpPublicFeedbackSourceTickets",
+      "domain": "public-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$pagi: PagiInput",
+        "$source: FeedbackSourceInput!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "sourceType": {
+                "type": "string",
+                "enum": ["POST", "BLOG", "CHANGELOG", "DOC", "COMMENT", "TICKET"]
+              },
+              "sourceRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": ["sourceType", "sourceRef"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["community", "source"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicFeedbackSourceTickets.entries.innerId",
+        "mcpPublicFeedbackSourceTickets.entries.title",
+        "mcpPublicFeedbackSourceTickets.pageInfo.hasNextPage",
+        "mcpPublicFeedbackSourceTickets.pageInfo.hasPreviousPage",
+        "mcpPublicFeedbackSourceTickets.pageInfo.page",
+        "mcpPublicFeedbackSourceTickets.pageInfo.size",
+        "mcpPublicFeedbackSourceTickets.pageInfo.totalCount",
+        "mcpPublicFeedbackSourceTickets.pageInfo.totalPages",
+        "mcpPublicFeedbackSourceTickets.state",
+        "mcpPublicFeedbackSourceTickets.totalCount"
+      ],
+      "returnedFields": [
+        "mcpPublicFeedbackSourceTickets.state",
+        "mcpPublicFeedbackSourceTickets.totalCount",
+        "mcpPublicFeedbackSourceTickets.entries.innerId",
+        "mcpPublicFeedbackSourceTickets.entries.title",
+        "mcpPublicFeedbackSourceTickets.pageInfo.hasPreviousPage",
+        "mcpPublicFeedbackSourceTickets.pageInfo.hasNextPage",
+        "mcpPublicFeedbackSourceTickets.pageInfo.page",
+        "mcpPublicFeedbackSourceTickets.pageInfo.size",
+        "mcpPublicFeedbackSourceTickets.pageInfo.totalCount",
+        "mcpPublicFeedbackSourceTickets.pageInfo.totalPages"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpPublicFeedbackSourceTickets.pageInfo.page",
+        "mcpPublicFeedbackSourceTickets.pageInfo.size",
+        "mcpPublicFeedbackSourceTickets.pageInfo.totalCount",
+        "mcpPublicFeedbackSourceTickets.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicFeedbackSourceTickets.entries.innerId",
+        "mcpPublicFeedbackSourceTickets.entries.title",
+        "mcpPublicFeedbackSourceTickets.pageInfo.hasNextPage",
+        "mcpPublicFeedbackSourceTickets.pageInfo.hasPreviousPage",
+        "mcpPublicFeedbackSourceTickets.state",
+        "mcpPublicFeedbackSourceTickets.totalCount"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_internal_tickets",
+      "operation": "McpInternalTicketPage",
+      "domain": "internal-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$filter: TicketFilter", "$pagi: PagiInput"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["USER", "WORKER", "CASE"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+              }
+            },
+            "additionalProperties": false
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "ticket.read_internal"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpInternalTicketPage.entries.digest",
+        "mcpInternalTicketPage.entries.id",
+        "mcpInternalTicketPage.entries.innerId",
+        "mcpInternalTicketPage.entries.lifecycleVersion",
+        "mcpInternalTicketPage.entries.publicationState",
+        "mcpInternalTicketPage.entries.status",
+        "mcpInternalTicketPage.entries.title",
+        "mcpInternalTicketPage.entries.type",
+        "mcpInternalTicketPage.entries.workflowVersion",
+        "mcpInternalTicketPage.entries.workingCopyRevision",
+        "mcpInternalTicketPage.pageInfo.hasNextPage",
+        "mcpInternalTicketPage.pageInfo.hasPreviousPage",
+        "mcpInternalTicketPage.pageInfo.page",
+        "mcpInternalTicketPage.pageInfo.size",
+        "mcpInternalTicketPage.pageInfo.totalCount",
+        "mcpInternalTicketPage.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpInternalTicketPage.entries.innerId",
+        "mcpInternalTicketPage.entries.title",
+        "mcpInternalTicketPage.entries.digest",
+        "mcpInternalTicketPage.entries.status",
+        "mcpInternalTicketPage.entries.id",
+        "mcpInternalTicketPage.entries.type",
+        "mcpInternalTicketPage.entries.publicationState",
+        "mcpInternalTicketPage.entries.workflowVersion",
+        "mcpInternalTicketPage.entries.lifecycleVersion",
+        "mcpInternalTicketPage.entries.workingCopyRevision",
+        "mcpInternalTicketPage.pageInfo.hasPreviousPage",
+        "mcpInternalTicketPage.pageInfo.hasNextPage",
+        "mcpInternalTicketPage.pageInfo.page",
+        "mcpInternalTicketPage.pageInfo.size",
+        "mcpInternalTicketPage.pageInfo.totalCount",
+        "mcpInternalTicketPage.pageInfo.totalPages"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpInternalTicketPage.pageInfo.page",
+        "mcpInternalTicketPage.pageInfo.size",
+        "mcpInternalTicketPage.pageInfo.totalCount",
+        "mcpInternalTicketPage.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpInternalTicketPage.entries.digest",
+        "mcpInternalTicketPage.entries.id",
+        "mcpInternalTicketPage.entries.innerId",
+        "mcpInternalTicketPage.entries.lifecycleVersion",
+        "mcpInternalTicketPage.entries.publicationState",
+        "mcpInternalTicketPage.entries.status",
+        "mcpInternalTicketPage.entries.title",
+        "mcpInternalTicketPage.entries.type",
+        "mcpInternalTicketPage.entries.workflowVersion",
+        "mcpInternalTicketPage.entries.workingCopyRevision",
+        "mcpInternalTicketPage.pageInfo.hasNextPage",
+        "mcpInternalTicketPage.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_post_ticket_links",
+      "operation": "McpInternalPostTicketLinks",
+      "domain": "internal-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$postId: ID!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "postId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": ["community", "postId"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "ticket.read_internal"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpInternalPostTicketLinks.entries.digest",
+        "mcpInternalPostTicketLinks.entries.id",
+        "mcpInternalPostTicketLinks.entries.innerId",
+        "mcpInternalPostTicketLinks.entries.lifecycleVersion",
+        "mcpInternalPostTicketLinks.entries.publicationState",
+        "mcpInternalPostTicketLinks.entries.status",
+        "mcpInternalPostTicketLinks.entries.title",
+        "mcpInternalPostTicketLinks.entries.type",
+        "mcpInternalPostTicketLinks.entries.workflowVersion",
+        "mcpInternalPostTicketLinks.entries.workingCopyRevision",
+        "mcpInternalPostTicketLinks.truncated"
+      ],
+      "returnedFields": [
+        "mcpInternalPostTicketLinks.truncated",
+        "mcpInternalPostTicketLinks.entries.innerId",
+        "mcpInternalPostTicketLinks.entries.title",
+        "mcpInternalPostTicketLinks.entries.digest",
+        "mcpInternalPostTicketLinks.entries.status",
+        "mcpInternalPostTicketLinks.entries.id",
+        "mcpInternalPostTicketLinks.entries.type",
+        "mcpInternalPostTicketLinks.entries.publicationState",
+        "mcpInternalPostTicketLinks.entries.workflowVersion",
+        "mcpInternalPostTicketLinks.entries.lifecycleVersion",
+        "mcpInternalPostTicketLinks.entries.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpInternalPostTicketLinks.entries.digest",
+        "mcpInternalPostTicketLinks.entries.id",
+        "mcpInternalPostTicketLinks.entries.innerId",
+        "mcpInternalPostTicketLinks.entries.lifecycleVersion",
+        "mcpInternalPostTicketLinks.entries.publicationState",
+        "mcpInternalPostTicketLinks.entries.status",
+        "mcpInternalPostTicketLinks.entries.title",
+        "mcpInternalPostTicketLinks.entries.type",
+        "mcpInternalPostTicketLinks.entries.workflowVersion",
+        "mcpInternalPostTicketLinks.entries.workingCopyRevision",
+        "mcpInternalPostTicketLinks.truncated"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_ticket_dependencies",
+      "operation": "McpInternalTicketDependencies",
+      "domain": "internal-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$id: ID!"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": ["community", "id"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "ticket.read_internal"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpInternalTicketDependencies.entries.predecessorEndpoint",
+        "mcpInternalTicketDependencies.entries.predecessorId",
+        "mcpInternalTicketDependencies.entries.predecessorTitle",
+        "mcpInternalTicketDependencies.entries.successorEndpoint",
+        "mcpInternalTicketDependencies.entries.successorId",
+        "mcpInternalTicketDependencies.entries.successorTitle",
+        "mcpInternalTicketDependencies.entries.waiting",
+        "mcpInternalTicketDependencies.truncated"
+      ],
+      "returnedFields": [
+        "mcpInternalTicketDependencies.truncated",
+        "mcpInternalTicketDependencies.entries.predecessorId",
+        "mcpInternalTicketDependencies.entries.predecessorEndpoint",
+        "mcpInternalTicketDependencies.entries.predecessorTitle",
+        "mcpInternalTicketDependencies.entries.successorId",
+        "mcpInternalTicketDependencies.entries.successorEndpoint",
+        "mcpInternalTicketDependencies.entries.successorTitle",
+        "mcpInternalTicketDependencies.entries.waiting"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpInternalTicketDependencies.entries.predecessorEndpoint",
+        "mcpInternalTicketDependencies.entries.predecessorId",
+        "mcpInternalTicketDependencies.entries.predecessorTitle",
+        "mcpInternalTicketDependencies.entries.successorEndpoint",
+        "mcpInternalTicketDependencies.entries.successorId",
+        "mcpInternalTicketDependencies.entries.successorTitle",
+        "mcpInternalTicketDependencies.entries.waiting",
+        "mcpInternalTicketDependencies.truncated"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_ticket_feedback_sources",
+      "operation": "McpPublicTicketFeedbackSources",
+      "domain": "public-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$pagi: PagiInput", "$ticketNumber: Int"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          },
+          "ticketNumber": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicTicketFeedbackSources.entries.commentNumber",
+        "mcpPublicTicketFeedbackSources.entries.commentsCount",
+        "mcpPublicTicketFeedbackSources.entries.parentNumber",
+        "mcpPublicTicketFeedbackSources.entries.parentSlug",
+        "mcpPublicTicketFeedbackSources.entries.parentThread",
+        "mcpPublicTicketFeedbackSources.entries.sourceRef",
+        "mcpPublicTicketFeedbackSources.entries.sourceType",
+        "mcpPublicTicketFeedbackSources.entries.title",
+        "mcpPublicTicketFeedbackSources.entries.upvotesCount",
+        "mcpPublicTicketFeedbackSources.entries.views",
+        "mcpPublicTicketFeedbackSources.pageInfo.hasNextPage",
+        "mcpPublicTicketFeedbackSources.pageInfo.hasPreviousPage",
+        "mcpPublicTicketFeedbackSources.pageInfo.page",
+        "mcpPublicTicketFeedbackSources.pageInfo.size",
+        "mcpPublicTicketFeedbackSources.pageInfo.totalCount",
+        "mcpPublicTicketFeedbackSources.pageInfo.totalPages",
+        "mcpPublicTicketFeedbackSources.state",
+        "mcpPublicTicketFeedbackSources.totalCount"
+      ],
+      "returnedFields": [
+        "mcpPublicTicketFeedbackSources.state",
+        "mcpPublicTicketFeedbackSources.totalCount",
+        "mcpPublicTicketFeedbackSources.entries.sourceType",
+        "mcpPublicTicketFeedbackSources.entries.sourceRef",
+        "mcpPublicTicketFeedbackSources.entries.title",
+        "mcpPublicTicketFeedbackSources.entries.parentThread",
+        "mcpPublicTicketFeedbackSources.entries.parentNumber",
+        "mcpPublicTicketFeedbackSources.entries.parentSlug",
+        "mcpPublicTicketFeedbackSources.entries.commentNumber",
+        "mcpPublicTicketFeedbackSources.entries.upvotesCount",
+        "mcpPublicTicketFeedbackSources.entries.commentsCount",
+        "mcpPublicTicketFeedbackSources.entries.views",
+        "mcpPublicTicketFeedbackSources.pageInfo.hasPreviousPage",
+        "mcpPublicTicketFeedbackSources.pageInfo.hasNextPage",
+        "mcpPublicTicketFeedbackSources.pageInfo.page",
+        "mcpPublicTicketFeedbackSources.pageInfo.size",
+        "mcpPublicTicketFeedbackSources.pageInfo.totalCount",
+        "mcpPublicTicketFeedbackSources.pageInfo.totalPages"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpPublicTicketFeedbackSources.pageInfo.page",
+        "mcpPublicTicketFeedbackSources.pageInfo.size",
+        "mcpPublicTicketFeedbackSources.pageInfo.totalCount",
+        "mcpPublicTicketFeedbackSources.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicTicketFeedbackSources.entries.commentNumber",
+        "mcpPublicTicketFeedbackSources.entries.commentsCount",
+        "mcpPublicTicketFeedbackSources.entries.parentNumber",
+        "mcpPublicTicketFeedbackSources.entries.parentSlug",
+        "mcpPublicTicketFeedbackSources.entries.parentThread",
+        "mcpPublicTicketFeedbackSources.entries.sourceRef",
+        "mcpPublicTicketFeedbackSources.entries.sourceType",
+        "mcpPublicTicketFeedbackSources.entries.title",
+        "mcpPublicTicketFeedbackSources.entries.upvotesCount",
+        "mcpPublicTicketFeedbackSources.entries.views",
+        "mcpPublicTicketFeedbackSources.pageInfo.hasNextPage",
+        "mcpPublicTicketFeedbackSources.pageInfo.hasPreviousPage",
+        "mcpPublicTicketFeedbackSources.state",
+        "mcpPublicTicketFeedbackSources.totalCount"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "list_tickets",
+      "operation": "McpPublicTicketPage",
+      "domain": "public-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": ["$community: String!", "$pagi: PagiInput"],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "mcp.content.read"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpPublicTicketPage.entries.digest",
+        "mcpPublicTicketPage.entries.innerId",
+        "mcpPublicTicketPage.entries.status",
+        "mcpPublicTicketPage.entries.title",
+        "mcpPublicTicketPage.pageInfo.endCursor",
+        "mcpPublicTicketPage.pageInfo.hasNextPage",
+        "mcpPublicTicketPage.pageInfo.hasPreviousPage",
+        "mcpPublicTicketPage.pageInfo.page",
+        "mcpPublicTicketPage.pageInfo.size",
+        "mcpPublicTicketPage.pageInfo.totalCount",
+        "mcpPublicTicketPage.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpPublicTicketPage.entries.innerId",
+        "mcpPublicTicketPage.entries.title",
+        "mcpPublicTicketPage.entries.digest",
+        "mcpPublicTicketPage.entries.status",
+        "mcpPublicTicketPage.pageInfo.hasPreviousPage",
+        "mcpPublicTicketPage.pageInfo.hasNextPage",
+        "mcpPublicTicketPage.pageInfo.page",
+        "mcpPublicTicketPage.pageInfo.size",
+        "mcpPublicTicketPage.pageInfo.totalCount",
+        "mcpPublicTicketPage.pageInfo.totalPages",
+        "mcpPublicTicketPage.pageInfo.endCursor"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpPublicTicketPage.pageInfo.endCursor",
+        "mcpPublicTicketPage.pageInfo.page",
+        "mcpPublicTicketPage.pageInfo.size",
+        "mcpPublicTicketPage.pageInfo.totalCount",
+        "mcpPublicTicketPage.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpPublicTicketPage.entries.digest",
+        "mcpPublicTicketPage.entries.innerId",
+        "mcpPublicTicketPage.entries.status",
+        "mcpPublicTicketPage.entries.title",
+        "mcpPublicTicketPage.pageInfo.hasNextPage",
+        "mcpPublicTicketPage.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "move_ticket",
+      "operation": "McpMoveTicket",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$id: ID!",
+        "$expectedWorkflowVersion: Int!",
+        "$status: TicketStatusEnum",
+        "$rank: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "status": {
+            "type": "string",
+            "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "id", "expectedWorkflowVersion", "rank"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.transition"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "moveTicket.digest",
+        "moveTicket.id",
+        "moveTicket.lifecycleVersion",
+        "moveTicket.publicationState",
+        "moveTicket.rank",
+        "moveTicket.status",
+        "moveTicket.title",
+        "moveTicket.type",
+        "moveTicket.workflowVersion",
+        "moveTicket.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "moveTicket.title",
+        "moveTicket.digest",
+        "moveTicket.status",
+        "moveTicket.id",
+        "moveTicket.type",
+        "moveTicket.publicationState",
+        "moveTicket.workflowVersion",
+        "moveTicket.lifecycleVersion",
+        "moveTicket.workingCopyRevision",
+        "moveTicket.rank"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "moveTicket.digest",
+        "moveTicket.id",
+        "moveTicket.lifecycleVersion",
+        "moveTicket.publicationState",
+        "moveTicket.rank",
+        "moveTicket.status",
+        "moveTicket.title",
+        "moveTicket.type",
+        "moveTicket.workflowVersion",
+        "moveTicket.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "remove_ticket_case_member",
+      "operation": "McpRemoveTicketCaseMember",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$caseId: ID!",
+        "$ticketId: ID!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "caseId", "ticketId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.manage_case"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "removeTicketCaseMember.digest",
+        "removeTicketCaseMember.id",
+        "removeTicketCaseMember.lifecycleVersion",
+        "removeTicketCaseMember.publicationState",
+        "removeTicketCaseMember.status",
+        "removeTicketCaseMember.title",
+        "removeTicketCaseMember.type",
+        "removeTicketCaseMember.workflowVersion",
+        "removeTicketCaseMember.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "removeTicketCaseMember.title",
+        "removeTicketCaseMember.digest",
+        "removeTicketCaseMember.status",
+        "removeTicketCaseMember.id",
+        "removeTicketCaseMember.type",
+        "removeTicketCaseMember.publicationState",
+        "removeTicketCaseMember.workflowVersion",
+        "removeTicketCaseMember.lifecycleVersion",
+        "removeTicketCaseMember.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "removeTicketCaseMember.digest",
+        "removeTicketCaseMember.id",
+        "removeTicketCaseMember.lifecycleVersion",
+        "removeTicketCaseMember.publicationState",
+        "removeTicketCaseMember.status",
+        "removeTicketCaseMember.title",
+        "removeTicketCaseMember.type",
+        "removeTicketCaseMember.workflowVersion",
+        "removeTicketCaseMember.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "search_internal_tickets",
+      "operation": "McpInternalTicketSearch",
+      "domain": "internal-ticket",
+      "effect": "read",
+      "scope": "community",
+      "graphqlOperationType": "query",
+      "graphqlVariables": [
+        "$community: String!",
+        "$query: String!",
+        "$type: TicketTypeEnum",
+        "$pagi: PagiInput"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "type": {
+            "type": "string",
+            "enum": ["USER", "WORKER", "CASE"]
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["offset"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["community", "query"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:read", "ticket.read_internal"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "mcpInternalTicketSearch.entries.digest",
+        "mcpInternalTicketSearch.entries.id",
+        "mcpInternalTicketSearch.entries.innerId",
+        "mcpInternalTicketSearch.entries.lifecycleVersion",
+        "mcpInternalTicketSearch.entries.publicationState",
+        "mcpInternalTicketSearch.entries.status",
+        "mcpInternalTicketSearch.entries.title",
+        "mcpInternalTicketSearch.entries.type",
+        "mcpInternalTicketSearch.entries.workflowVersion",
+        "mcpInternalTicketSearch.entries.workingCopyRevision",
+        "mcpInternalTicketSearch.pageInfo.hasNextPage",
+        "mcpInternalTicketSearch.pageInfo.hasPreviousPage",
+        "mcpInternalTicketSearch.pageInfo.page",
+        "mcpInternalTicketSearch.pageInfo.size",
+        "mcpInternalTicketSearch.pageInfo.totalCount",
+        "mcpInternalTicketSearch.pageInfo.totalPages"
+      ],
+      "returnedFields": [
+        "mcpInternalTicketSearch.entries.innerId",
+        "mcpInternalTicketSearch.entries.title",
+        "mcpInternalTicketSearch.entries.digest",
+        "mcpInternalTicketSearch.entries.status",
+        "mcpInternalTicketSearch.entries.id",
+        "mcpInternalTicketSearch.entries.type",
+        "mcpInternalTicketSearch.entries.publicationState",
+        "mcpInternalTicketSearch.entries.workflowVersion",
+        "mcpInternalTicketSearch.entries.lifecycleVersion",
+        "mcpInternalTicketSearch.entries.workingCopyRevision",
+        "mcpInternalTicketSearch.pageInfo.hasPreviousPage",
+        "mcpInternalTicketSearch.pageInfo.hasNextPage",
+        "mcpInternalTicketSearch.pageInfo.page",
+        "mcpInternalTicketSearch.pageInfo.size",
+        "mcpInternalTicketSearch.pageInfo.totalCount",
+        "mcpInternalTicketSearch.pageInfo.totalPages"
+      ],
+      "projectedButNotStructurallyChecked": [
+        "mcpInternalTicketSearch.pageInfo.page",
+        "mcpInternalTicketSearch.pageInfo.size",
+        "mcpInternalTicketSearch.pageInfo.totalCount",
+        "mcpInternalTicketSearch.pageInfo.totalPages"
+      ],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "mcpInternalTicketSearch.entries.digest",
+        "mcpInternalTicketSearch.entries.id",
+        "mcpInternalTicketSearch.entries.innerId",
+        "mcpInternalTicketSearch.entries.lifecycleVersion",
+        "mcpInternalTicketSearch.entries.publicationState",
+        "mcpInternalTicketSearch.entries.status",
+        "mcpInternalTicketSearch.entries.title",
+        "mcpInternalTicketSearch.entries.type",
+        "mcpInternalTicketSearch.entries.workflowVersion",
+        "mcpInternalTicketSearch.entries.workingCopyRevision",
+        "mcpInternalTicketSearch.pageInfo.hasNextPage",
+        "mcpInternalTicketSearch.pageInfo.hasPreviousPage"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": true,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": true
+      }
+    },
+    {
+      "name": "set_ticket_assignees",
+      "operation": "McpSetTicketAssignees",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$ticketId: ID!",
+        "$assigneeLogins: [String!]!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assigneeLogins": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "community",
+          "commandId",
+          "ticketId",
+          "assigneeLogins",
+          "expectedWorkflowVersion"
+        ],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.assign"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "setTicketAssignees.digest",
+        "setTicketAssignees.id",
+        "setTicketAssignees.lifecycleVersion",
+        "setTicketAssignees.publicationState",
+        "setTicketAssignees.status",
+        "setTicketAssignees.title",
+        "setTicketAssignees.type",
+        "setTicketAssignees.workflowVersion",
+        "setTicketAssignees.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "setTicketAssignees.title",
+        "setTicketAssignees.digest",
+        "setTicketAssignees.status",
+        "setTicketAssignees.id",
+        "setTicketAssignees.type",
+        "setTicketAssignees.publicationState",
+        "setTicketAssignees.workflowVersion",
+        "setTicketAssignees.lifecycleVersion",
+        "setTicketAssignees.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "setTicketAssignees.digest",
+        "setTicketAssignees.id",
+        "setTicketAssignees.lifecycleVersion",
+        "setTicketAssignees.publicationState",
+        "setTicketAssignees.status",
+        "setTicketAssignees.title",
+        "setTicketAssignees.type",
+        "setTicketAssignees.workflowVersion",
+        "setTicketAssignees.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "set_ticket_dependency",
+      "operation": "McpSetTicketDependency",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$id: ID!",
+        "$predecessorId: ID!",
+        "$predecessorEndpoint: TicketEndpoint!",
+        "$successorEndpoint: TicketEndpoint!",
+        "$present: Boolean!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "predecessorId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "predecessorEndpoint": {
+            "type": "string",
+            "enum": ["START", "FINISH"]
+          },
+          "successorEndpoint": {
+            "type": "string",
+            "enum": ["START", "FINISH"]
+          },
+          "present": {
+            "type": "boolean"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "community",
+          "commandId",
+          "id",
+          "predecessorId",
+          "predecessorEndpoint",
+          "successorEndpoint",
+          "present",
+          "expectedWorkflowVersion"
+        ],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.update"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "setTicketDependency.digest",
+        "setTicketDependency.id",
+        "setTicketDependency.lifecycleVersion",
+        "setTicketDependency.publicationState",
+        "setTicketDependency.status",
+        "setTicketDependency.title",
+        "setTicketDependency.type",
+        "setTicketDependency.workflowVersion",
+        "setTicketDependency.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "setTicketDependency.title",
+        "setTicketDependency.digest",
+        "setTicketDependency.status",
+        "setTicketDependency.id",
+        "setTicketDependency.type",
+        "setTicketDependency.publicationState",
+        "setTicketDependency.workflowVersion",
+        "setTicketDependency.lifecycleVersion",
+        "setTicketDependency.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "setTicketDependency.digest",
+        "setTicketDependency.id",
+        "setTicketDependency.lifecycleVersion",
+        "setTicketDependency.publicationState",
+        "setTicketDependency.status",
+        "setTicketDependency.title",
+        "setTicketDependency.type",
+        "setTicketDependency.workflowVersion",
+        "setTicketDependency.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "set_ticket_facets",
+      "operation": "McpSetTicketFacets",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$ticketId: ID!",
+        "$facets: [TicketFacetInput!]!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "facets": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["key", "value"],
+              "additionalProperties": false
+            }
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "ticketId", "facets", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.update"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "setTicketFacets.digest",
+        "setTicketFacets.id",
+        "setTicketFacets.lifecycleVersion",
+        "setTicketFacets.publicationState",
+        "setTicketFacets.status",
+        "setTicketFacets.title",
+        "setTicketFacets.type",
+        "setTicketFacets.workflowVersion",
+        "setTicketFacets.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "setTicketFacets.title",
+        "setTicketFacets.digest",
+        "setTicketFacets.status",
+        "setTicketFacets.id",
+        "setTicketFacets.type",
+        "setTicketFacets.publicationState",
+        "setTicketFacets.workflowVersion",
+        "setTicketFacets.lifecycleVersion",
+        "setTicketFacets.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "setTicketFacets.digest",
+        "setTicketFacets.id",
+        "setTicketFacets.lifecycleVersion",
+        "setTicketFacets.publicationState",
+        "setTicketFacets.status",
+        "setTicketFacets.title",
+        "setTicketFacets.type",
+        "setTicketFacets.workflowVersion",
+        "setTicketFacets.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "set_ticket_tags",
+      "operation": "McpSetTicketTags",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$ticketId: ID!",
+        "$tagIds: [Int!]!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tagIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "ticketId", "tagIds", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.update"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "setTicketTags.digest",
+        "setTicketTags.id",
+        "setTicketTags.lifecycleVersion",
+        "setTicketTags.publicationState",
+        "setTicketTags.status",
+        "setTicketTags.title",
+        "setTicketTags.type",
+        "setTicketTags.workflowVersion",
+        "setTicketTags.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "setTicketTags.title",
+        "setTicketTags.digest",
+        "setTicketTags.status",
+        "setTicketTags.id",
+        "setTicketTags.type",
+        "setTicketTags.publicationState",
+        "setTicketTags.workflowVersion",
+        "setTicketTags.lifecycleVersion",
+        "setTicketTags.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "setTicketTags.digest",
+        "setTicketTags.id",
+        "setTicketTags.lifecycleVersion",
+        "setTicketTags.publicationState",
+        "setTicketTags.status",
+        "setTicketTags.title",
+        "setTicketTags.type",
+        "setTicketTags.workflowVersion",
+        "setTicketTags.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "transition_ticket",
+      "operation": "McpTransitionTicket",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$id: ID!",
+        "$expectedWorkflowVersion: Int!",
+        "$status: TicketStatusEnum!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "status": {
+            "type": "string",
+            "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+          }
+        },
+        "required": ["community", "commandId", "id", "expectedWorkflowVersion", "status"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.transition"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "transitionTicket.digest",
+        "transitionTicket.id",
+        "transitionTicket.lifecycleVersion",
+        "transitionTicket.publicationState",
+        "transitionTicket.status",
+        "transitionTicket.title",
+        "transitionTicket.type",
+        "transitionTicket.workflowVersion",
+        "transitionTicket.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "transitionTicket.title",
+        "transitionTicket.digest",
+        "transitionTicket.status",
+        "transitionTicket.id",
+        "transitionTicket.type",
+        "transitionTicket.publicationState",
+        "transitionTicket.workflowVersion",
+        "transitionTicket.lifecycleVersion",
+        "transitionTicket.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "transitionTicket.digest",
+        "transitionTicket.id",
+        "transitionTicket.lifecycleVersion",
+        "transitionTicket.publicationState",
+        "transitionTicket.status",
+        "transitionTicket.title",
+        "transitionTicket.type",
+        "transitionTicket.workflowVersion",
+        "transitionTicket.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "unlink_ticket_source",
+      "operation": "McpUnlinkTicketSource",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$ticketId: ID!",
+        "$sourceId: ID!",
+        "$expectedWorkflowVersion: Int!"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["community", "commandId", "ticketId", "sourceId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.link_source"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "unlinkTicketSource.digest",
+        "unlinkTicketSource.id",
+        "unlinkTicketSource.lifecycleVersion",
+        "unlinkTicketSource.publicationState",
+        "unlinkTicketSource.status",
+        "unlinkTicketSource.title",
+        "unlinkTicketSource.type",
+        "unlinkTicketSource.workflowVersion",
+        "unlinkTicketSource.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "unlinkTicketSource.title",
+        "unlinkTicketSource.digest",
+        "unlinkTicketSource.status",
+        "unlinkTicketSource.id",
+        "unlinkTicketSource.type",
+        "unlinkTicketSource.publicationState",
+        "unlinkTicketSource.workflowVersion",
+        "unlinkTicketSource.lifecycleVersion",
+        "unlinkTicketSource.workingCopyRevision"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "unlinkTicketSource.digest",
+        "unlinkTicketSource.id",
+        "unlinkTicketSource.lifecycleVersion",
+        "unlinkTicketSource.publicationState",
+        "unlinkTicketSource.status",
+        "unlinkTicketSource.title",
+        "unlinkTicketSource.type",
+        "unlinkTicketSource.workflowVersion",
+        "unlinkTicketSource.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    },
+    {
+      "name": "update_ticket",
+      "operation": "McpUpdateTicket",
+      "domain": "ticket-command",
+      "effect": "write",
+      "scope": "community",
+      "graphqlOperationType": "mutation",
+      "graphqlVariables": [
+        "$community: String!",
+        "$commandId: ID!",
+        "$id: ID!",
+        "$expectedWorkflowVersion: Int!",
+        "$priority: Int",
+        "$plannedStartAt: DateTime",
+        "$plannedEndAt: DateTime"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "plannedStartAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plannedEndAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["community", "commandId", "id", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "staticContractMatchesInput": true,
+      "permissions": ["mcp:write", "ticket.update"],
+      "staticContractMatchesPermissions": true,
+      "staticContractMatchesOutput": true,
+      "projectedFields": [
+        "updateTicket.digest",
+        "updateTicket.id",
+        "updateTicket.lifecycleVersion",
+        "updateTicket.plannedEndAt",
+        "updateTicket.plannedStartAt",
+        "updateTicket.priority",
+        "updateTicket.publicationState",
+        "updateTicket.status",
+        "updateTicket.title",
+        "updateTicket.type",
+        "updateTicket.workflowVersion",
+        "updateTicket.workingCopyRevision"
+      ],
+      "returnedFields": [
+        "updateTicket.title",
+        "updateTicket.digest",
+        "updateTicket.status",
+        "updateTicket.id",
+        "updateTicket.type",
+        "updateTicket.publicationState",
+        "updateTicket.workflowVersion",
+        "updateTicket.lifecycleVersion",
+        "updateTicket.workingCopyRevision",
+        "updateTicket.priority",
+        "updateTicket.plannedStartAt",
+        "updateTicket.plannedEndAt"
+      ],
+      "projectedButNotStructurallyChecked": [],
+      "projectedButNotDocumented": [],
+      "documentedButNotProjected": [],
+      "outputMode": "passthrough",
+      "mappingSource": null,
+      "structurallyCheckedFields": [
+        "updateTicket.digest",
+        "updateTicket.id",
+        "updateTicket.lifecycleVersion",
+        "updateTicket.plannedEndAt",
+        "updateTicket.plannedStartAt",
+        "updateTicket.priority",
+        "updateTicket.publicationState",
+        "updateTicket.status",
+        "updateTicket.title",
+        "updateTicket.type",
+        "updateTicket.workflowVersion",
+        "updateTicket.workingCopyRevision"
+      ],
+      "feedback": false,
+      "channels": {
+        "defaultSdkRegistration": false,
+        "manualWriteOptInSdkRegistration": true,
+        "hostedHttpRegistration": false
+      }
+    }
+  ]
+}

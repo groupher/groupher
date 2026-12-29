@@ -38,7 +38,8 @@ defmodule GroupherServer.CMS.Mentions.Projection do
       source: %{type: thread, article_id: article_id},
       selection_key: {thread, article_id, scope(binding, instance), snapshot_id},
       revision: %{snapshot_id: snapshot_id, published_at: public.published_at},
-      mentioned_at: public.updated_at
+      # Doc 发布与订阅共用封存时间，公开行的写入可能跨秒。
+      mentioned_at: if(thread == :doc, do: public.published_at, else: public.updated_at)
     }
 
     project(body, selection, binding, operation_ref)

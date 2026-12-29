@@ -1,0 +1,10 @@
+[
+  {
+    "id": "search.articles",
+    "checks": {
+      "e2e": {
+        "tests": ["community.search.owned-articles"]
+      }
+    }
+  }
+]

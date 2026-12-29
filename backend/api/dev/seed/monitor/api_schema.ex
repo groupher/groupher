@@ -5,7 +5,7 @@ defmodule GroupherServer.Seed.MonitorApiSchema do
 
   query do
     field :first, :string do
-      meta(:api, true)
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:mood, :string, default_value: "ok")
       middleware(M.Authorize, :login)
@@ -14,7 +14,7 @@ defmodule GroupherServer.Seed.MonitorApiSchema do
     end
 
     field :second, :string do
-      meta(:api, true)
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:mood, :string, default_value: "ok")
       middleware(M.Authorize, :login)
@@ -23,7 +23,7 @@ defmodule GroupherServer.Seed.MonitorApiSchema do
     end
 
     field :third, :string do
-      meta(:api, true)
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:mood, :string, default_value: "ok")
       middleware(M.Authorize, :login)

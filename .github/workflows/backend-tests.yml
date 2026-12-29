@@ -12,6 +12,8 @@ on:
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/workspace/src/routes/$community/third-part/api-tokens.tsx'
       - 'frontend/core/schemas/pages/credentials.ts'
+      - 'frontend/core/schemas/pages/ticket-operation.generated.ts'
+      - 'frontend/workspace/src/features/mcp-insights/**'
       - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
@@ -34,6 +36,8 @@ on:
       - 'frontend/e2e/playwright.config.ts'
       - 'frontend/workspace/src/routes/$community/third-part/api-tokens.tsx'
       - 'frontend/core/schemas/pages/credentials.ts'
+      - 'frontend/core/schemas/pages/ticket-operation.generated.ts'
+      - 'frontend/workspace/src/features/mcp-insights/**'
       - 'frontend/core/query/credentials.ts'
       - 'frontend/core/lib/graphql/proxy.ts'
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
@@ -105,7 +109,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Check generated Passport action contract
-        run: bun ../../packages/contracts/scripts/generate-gate-contract.mjs --check
+        run: |
+          bun ../../packages/contracts/scripts/generate-gate-contract.mjs --check
 
       - name: Setup Elixir
         uses: erlef/setup-beam@v1
@@ -264,6 +269,19 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: pnpm --filter @groupher/mcp-server test
 
+      - name: Build MCP server from source
+        if: matrix.partition == 1
+        working-directory: ${{ github.workspace }}
+        run: pnpm --filter @groupher/mcp-server build
+
+      - name: Check Phoenix operation exports
+        if: matrix.partition == 1
+        env:
+          MIX_ENV: test
+        run: |
+          pnpm --dir ../.. contracts:check
+          bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
+
       - name: Run tests
         run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1
 
@@ -276,5 +294,5 @@ jobs:
           set -o pipefail
           mix run --no-start -e 'true = Mix.env() == :test; cfg = GroupherServer.Repo.config(); "localhost" = cfg[:hostname]; 5432 = cfg[:port]; "groupher_server_search_cutover_test" = cfg[:database]'
           result_log="$(mktemp)"
-          mix test test/groupher_server/search/switch_proof_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
-          grep -Fxq 'Result: 1 passed' "$result_log"
+          mix test test/groupher_server/search/switch_proof_test.exs test/groupher_server/search/comment_index_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
+          grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"

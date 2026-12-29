@@ -33,6 +33,17 @@ defmodule GroupherServer.CMS.DocTree.Effects do
     end
   end
 
+  @doc "Requests rechecks of the original Doc comment notices after the site write."
+  def recheck_comment_notices(_community, [], _operation_ref), do: {:ok, :pass}
+
+  def recheck_comment_notices(%Community{id: community_id}, article_ids, operation_ref) do
+    CMS.Comments.NoticeFact.recheck_docs_in_transaction(
+      Enum.uniq(article_ids),
+      community_id,
+      operation_ref
+    )
+  end
+
   @doc "Projects immutable business fields for duplicate Outbox comparison."
   def payload_projection(event, data) do
     case event do

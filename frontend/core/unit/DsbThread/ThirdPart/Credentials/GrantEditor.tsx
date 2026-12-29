@@ -8,6 +8,7 @@ import { updateCredentialGrant } from '~/schemas/pages/credentials'
 import Button from '~/ui/Buttons/Button'
 import PermissionChecklist from '~/unit/DsbThread/Admin/PermissionChecklist'
 
+import { permissionLabel } from '../../Admin/permissionLabel'
 import CredentialError from './CredentialError'
 
 export default function GrantEditor({
@@ -80,7 +81,6 @@ export default function GrantEditor({
       )}
       {options.data && (
         <PermissionChecklist
-          labels={mode === 'MCP' ? { 'analysis.web.read': t('dsb.mcp.read_analytics') } : undefined}
           grantablePermissions={grantable}
           permissions={permissions}
           requirements={Object.fromEntries(
@@ -95,7 +95,8 @@ export default function GrantEditor({
       )}
       {lockedPermissions.map((key) => (
         <label key={key}>
-          <input checked disabled type='checkbox' /> {key} ({t(`${tPrefix}.locked_permission`)})
+          <input checked disabled type='checkbox' /> {permissionLabel(t, key)} (
+          {t(`${tPrefix}.locked_permission`)})
         </label>
       ))}
       {update.error && <CredentialError />}

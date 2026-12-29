@@ -36,6 +36,56 @@ const entries = [
 ]
 const choose = (files = [], options = {}) => makePlan({ entries, units, files, ...options })
 
+test('收件箱领域变更选择双账号隔离与私有编辑执行键，无关路径不触发', () => {
+  const [entry] = JSON.parse(
+    readFileSync(new URL('../../scenarios/registry/accounts.json', import.meta.url)),
+  )
+  const keys = [
+    'community.account.inbox-isolation',
+    'community.account.inbox-private-edit',
+    'community.account.inbox-private-post',
+    'community.account.inbox-private-ticket',
+  ]
+  const source = 'community/inbox.live.spec.ts'
+  const select = (...files) =>
+    makePlan({
+      entries: [{ ...entry, registry: 'accounts.json' }],
+      units: {
+        e2e: new Map(
+          keys.map((key, index) =>
+            e2e(
+              key,
+              (key.endsWith('private-ticket') ? 'community/private-ticket.live.spec.ts' : source) +
+                ':' +
+                (index + 1),
+            ),
+          ),
+        ),
+      },
+      files,
+    })
+
+  for (const file of [
+    'frontend/core/ui/AccountUnit/Inbox.tsx',
+    'frontend/core/query/inboxOperation.ts',
+    'backend/api/lib/groupher_server/messaging/notification_read.ex',
+    'backend/api/lib/groupher_server_web/schema/account/account_mutations.ex',
+    'backend/api/schema.graphql',
+    'frontend/e2e/fixtures/private-member.ts',
+  ]) {
+    const plan = select(file)
+    assert.deepEqual(plan.scenarios, { 'accounts.inbox': { e2e: keys } })
+    assert.deepEqual(Object.keys(plan.selected.e2e), keys)
+  }
+
+  const inbox = select('frontend/e2e/scenarios/community/inbox.live.spec.ts')
+  assert.deepEqual(inbox.scenarios, { 'accounts.inbox': { e2e: keys.slice(0, 3) } })
+  const ticket = 'community.account.inbox-private-ticket'
+  const ticketPlan = select('frontend/e2e/scenarios/community/private-ticket.live.spec.ts')
+  assert.deepEqual(ticketPlan.scenarios, { 'accounts.inbox': { e2e: [ticket] } })
+  assert.deepEqual(select('docs/feature/messaging/roadmap/inbox-and-delivery.md').selected, {})
+})
+
 test('候选删除 SQL 预算后仍按基线选择，现存分区的解析及读取错误继续抛出', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'scenario-budgets-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
