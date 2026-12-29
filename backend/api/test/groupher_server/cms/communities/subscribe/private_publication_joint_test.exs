@@ -57,7 +57,7 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     fact = Repo.get_by!(PostPublication, target_ref: post.id)
     article = %{post | community: site}
 
-    for option <- [:post_comment, :post_reference] do
+    for option <- [:post_reference] do
       assert {:ok, nil} = Subs.post_choice(article, reader, option)
       request = Map.merge(select, %{scope_ref: fact.scope_ref, option: option})
       assert {:error, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
@@ -65,6 +65,44 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
 
     request = Map.merge(select, %{scope_ref: fact.scope_ref, option: :post_solution})
     assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
+
+    comment_request = %{request | option: :post_comment}
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), comment_request)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article_inner_id(post, site),
+               mock_comment("owner comment"),
+               owner,
+               command
+             )
+
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+    event = Repo.get_by!(Event, type: "subs_post_resource_scan", operation_ref: operation)
+    assert event.payload["private_boundary"] == 2
+    assert {:ok, scan} = EventHub.source_event(registry, event.id, :subs_post_resource_scan, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(scan, nil) end)
+
+    comment_match =
+      Repo.get_by!(Subs.Model.Match, source_event_id: event.id, recipient_id: reader.id)
+
+    assert comment_match.member_id == member_id
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.deliver(comment_match) end)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    assert {:ok, _} = GroupherServer.Messaging.confirm_inbox(reader.id, ref)
+
+    assert {:ok, %{entries: [%{read: true}]}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
 
     command = Ecto.UUID.generate()
     body = mock_comment("private")
@@ -154,6 +192,17 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
                grant
                | boundary: 3
              })
+
+    assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :post_comment)
+
+    assert {:ok, {:ok, :terminated}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.delivery_eligibility(comment_match) end)
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.deliver(comment_match) end)
+
+    assert {:ok, %{entries: []}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
 
     assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :post_solution)
 

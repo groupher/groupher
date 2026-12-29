@@ -14,7 +14,7 @@
 
 ## 私有成员实例
 
-社区所有者在受控写权启用时，通过 updatePrivateMembership 对空社区启用私有范围。首次边界为 1。授予或撤销都要提交当前边界，撤销须指定原成员实例。重放返回原回执和当前边界。再次加入会建立新实例，旧发生不能复用新授权。成员关系由 [CMS 成员权威](../../../backend/api/lib/groupher_server/cms/communities/private_members.ex) 管理。社区、文章、评论的公开读取路径核对当前成员和社区所有者。私有 Post 首发按发生时的成员边界冻结候选，并在消费、读回和撤销时核对原实例。见[真实发布与退出重入回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/private_publication_joint_test.exs)。私有 Doc 和 Ticket 仍需来源及读证。
+社区所有者在受控写权启用时，通过 updatePrivateMembership 对空社区启用私有范围。首次边界为 1。授予或撤销都要提交当前边界，撤销须指定原成员实例。重放返回原回执和当前边界。再次加入会建立新实例，旧发生不能复用新授权。成员关系由 [CMS 成员权威](../../../backend/api/lib/groupher_server/cms/communities/private_members.ex) 管理。社区、文章、评论的公开读取路径核对当前成员和社区所有者。私有 Post 首发按发生时的成员边界冻结候选，并在消费、读回和撤销时核对原实例。见[真实发布与退出重入回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/private_publication_joint_test.exs)。私有 Post 顶层评论和解答按各自发生事务冻结成员边界。私有 Doc 使用封存发布的成员边界。撤权关闭本人选择，重新加入后须重新选择。私有 Ticket、引用及评论直接角色合并仍待联验。
 
 ## 当前可用路径
 
@@ -62,11 +62,11 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 
 ## S3.1 公开 Post 隔离选项
 
-[本人命令](../../../backend/api/lib/groupher_server/subs/commands/update_post.ex)由 [Subs 配置](../../../backend/api/lib/groupher_server/subs/config.ex)核对资源写权，支持公开 Post 新评论、解答变化、Doc 发布和 Ticket 进展。每次写入校验原公开绑定、本人 Gate 和规则域。原操作重放只返回原回执与当前有权读取的选择。社区关系的资源范围为零，Post 选择使用原逻辑实例，按选项独立变更。暂停恢复更换生效区间，取消后再选使用新条件。社区人数、本人社区列表和成员查询只计社区关系。
+[本人命令](../../../backend/api/lib/groupher_server/subs/commands/update_post.ex)由 [Subs 配置](../../../backend/api/lib/groupher_server/subs/config.ex)核对资源写权，支持 Post 新评论、解答变化、Doc 发布和公开 Ticket 进展。每次写入校验原绑定、本人 Gate 和规则域。原操作重放只返回原回执与当前有权读取的选择。社区关系的资源范围为零，Post 选择使用原逻辑实例，按选项独立变更。暂停恢复更换生效区间，取消后再选使用新条件。社区人数、本人社区列表和成员查询只计社区关系。
 
 [原生来源回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/post_resource_source_test.exs)核对两条新评论各自的创建意图和删除后的可见性。审核中的创建意图不能证明首次可见。解答状态依据实际 Activity 识别采纳、替换与撤销，重复操作和空变化不生成新发生。[范围夹具](../../../backend/api/test/groupher_server/cms/communities/subscribe/resource_scan_test.exs)以完整游标验证跨页子项，多目标站内投递及私有成员授权仍待联验。
 
-[资源联验](../../migrations/evidence/subs-post-resources.md#首次可见与站内依据)只在显式隔离模式下接顶层评论首次可见。扫描按原绑定和规则域固定范围，单目标按条件 ID 续页。直接角色及提及复用同一次评论发生。站内凭据在撤销、删除及原绑定关闭后重新核验。[解答状态联验](../../migrations/evidence/subs-post-resources.md#解答状态站内联验)使用真实命令和原 Activity 交接站内提醒。统一收件箱读侧接线与真实私有发生仍待联合验收。
+[资源联验](../../migrations/evidence/subs-post-resources.md#首次可见与站内依据)只在显式隔离模式下接顶层评论首次可见。扫描按原绑定和规则域固定范围，单目标按条件 ID 续页。直接角色及提及复用同一次评论发生。站内凭据在撤销、删除及原绑定关闭后重新核验。[解答状态联验](../../migrations/evidence/subs-post-resources.md#解答状态站内联验)使用真实命令和原 Activity 交接站内提醒。私有评论和解答读侧复核原成员实例及当前社区边界。站内历史在成员退出后停止披露。
 
 ## 公开资源与引用实例
 

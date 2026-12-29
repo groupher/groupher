@@ -22,9 +22,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
   ]
 
   event(:subs_post_resource_scan,
+    optional: [:private_boundary],
     required: @scope ++ [:cursor],
     identity: [:origin_ref, :cursor],
-    compare: @scope -- [:origin_ref],
+    compare: (@scope -- [:origin_ref]) ++ [:private_boundary],
     validator: :valid_scan?,
     require_suboperation: true
   )
@@ -206,7 +207,11 @@ defmodule GroupherServer.Subs.ResourceEvents do
   @doc "首次可见事务内只登记一个范围扫描，原评论身份与域边界不可替换。"
   def register(%EventHub.Event{type: :post_comment_opened} = source, instance, domain) do
     payload = scope(source.id, instance, domain)
-    scan(:subs_post_resource_scan, payload, source.meta, source.id)
+
+    with {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(instance.community_id) do
+      payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+      scan(:subs_post_resource_scan, payload, source.meta, source.id)
+    end
   end
 
   @doc "原解答 Activity 是业务发生，扫描保留原操作和原作者。"
@@ -261,7 +266,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
       is_integer(payload.generation) and payload.generation > 0 and
       is_integer(payload.enabled_from) and payload.enabled_from >= 0 and
       is_integer(payload.boundary) and payload.boundary >= payload.enabled_from and
-      match?({:ok, _}, cursor(payload.cursor))
+      match?({:ok, _}, cursor(payload.cursor)) and valid_private_boundary?(payload)
   end
 
   @doc false
