@@ -45,6 +45,10 @@ export default function PostChoice({ accountScope, community, innerId, option }:
   const queryKey = [...communitySubscriptionKeys.prefix(accountScope), 'post', article, option]
   const choice = useQuery({
     queryKey,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
     queryFn: async ({ signal }) => {
       if (option === 'TICKET_ACTIVITY') {
         const result = await browserGraphQLRequest(
@@ -101,8 +105,8 @@ export default function PostChoice({ accountScope, community, innerId, option }:
   })
 
   if (choice.isError) return <p role='alert'>暂时无法读取订阅</p>
-  if (!choice.data) return null
-  const disabled = choice.isFetching || save.isPending
+  if (!choice.data || choice.isPaused || choice.isFetching) return null
+  const disabled = save.isPending
   return (
     <div className={s.actions}>
       <span>{labels[option]} · 站内通知</span>

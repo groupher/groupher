@@ -258,3 +258,32 @@ test('工单入口按公开路径读取进展选项并提交原绑定', async ()
     }),
   )
 })
+
+test.each(['POST', 'DOC'] as const)(
+  '%s 撤权后重新打开隐藏旧选择，重授后读取新关系',
+  async (thread) => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+    const open = () =>
+      render(
+        <QueryClientProvider client={client}>
+          <PostSubscription thread={thread} innerId={23} />
+        </QueryClientProvider>,
+      )
+    state.request.mockResolvedValue({
+      postSubscriptionChoice: { scopeRef: '19', current: { subscriptionId: '31', revision: 1 } },
+    })
+    const first = open()
+    await screen.findAllByText('取消订阅')
+    first.unmount()
+    state.request.mockResolvedValue({ postSubscriptionChoice: null })
+    const revoked = open()
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(screen.queryByText('取消订阅')).toBeNull()
+    expect(screen.queryByText('订阅')).toBeNull()
+    revoked.unmount()
+    state.request.mockResolvedValue({ postSubscriptionChoice: { scopeRef: '19', current: null } })
+    open()
+    await screen.findAllByText('订阅')
+    expect(screen.queryByText('取消订阅')).toBeNull()
+  },
+)
