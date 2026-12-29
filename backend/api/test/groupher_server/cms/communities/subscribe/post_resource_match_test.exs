@@ -16,21 +16,28 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     if tags[:controlled] do
       previous = Application.fetch_env!(:groupher_server, :event_hub_live_scopes)
       previous_topics = Application.fetch_env(:groupher_server, :event_hub_live_topics)
-      previous_window = Application.fetch_env(:groupher_server, :post_subscription_recovery_seconds)
+
+      previous_window =
+        Application.fetch_env(:groupher_server, :post_subscription_recovery_seconds)
+
       refute Subs.enabled?()
       refute Subs.resource_enabled?()
       assert {:error, :event_hub_disabled} = EventHub.live_registry(:post_subscriptions)
 
       on_exit(fn ->
         Application.put_env(:groupher_server, :event_hub_live_scopes, previous)
+
         case previous_topics do
           {:ok, value} -> Application.put_env(:groupher_server, :event_hub_live_topics, value)
           :error -> Application.delete_env(:groupher_server, :event_hub_live_topics)
         end
 
         case previous_window do
-          {:ok, value} -> Application.put_env(:groupher_server, :post_subscription_recovery_seconds, value)
-          :error -> Application.delete_env(:groupher_server, :post_subscription_recovery_seconds)
+          {:ok, value} ->
+            Application.put_env(:groupher_server, :post_subscription_recovery_seconds, value)
+
+          :error ->
+            Application.delete_env(:groupher_server, :post_subscription_recovery_seconds)
         end
 
         EventHub.Registry.install!()
@@ -81,7 +88,6 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
         end
       end)
     end
-
   end
 
   defp fixture do
@@ -161,7 +167,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
     attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
     command = Ecto.UUID.generate()
-    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.author, command_id: command)
+
+    assert {:ok, _} =
+             create_published_article(f.site, :post, attrs, f.author, command_id: command)
 
     operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
     source = Repo.get_by!(Event, type: "subs_reference_scan", operation_ref: operation)
@@ -177,7 +185,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     next = Repo.get_by!(Event, type: "subs_reference_scan", causation_id: source.id)
     consume(next, registry, :isolated_subs_resource)
     assert {:ok, page} = EventHub.source_event(registry, next.id, :subs_reference_scan, 1)
-    assert {:ok, {:ok, :completed}} = Repo.transaction(fn -> Subs.ResourceEvents.handle(page, nil) end)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(page, nil) end)
 
     expected = chosen |> Enum.take(4) |> Enum.map(fn {user, _} -> user.id end) |> Enum.sort()
     assert Enum.sort(Enum.map(matches(source), & &1.recipient_id)) == expected
@@ -218,6 +228,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
 
     consume(root, registry, :controlled_topic_scan)
     consume(root, registry, :subs_post_publication)
+
     assert %{id: delivery_id} =
              delivery = Repo.get_by!(Event, type: "subs_match_created", causation_id: root.id)
 
@@ -237,6 +248,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert {:ok, %{notification: 1, mention: 0}} = NotificationRead.summary(f.reader.id)
 
     choose(f, f.reader)
+
     {:ok, _} =
       CMS.Articles.set_cat(f.post.id, CMS.Artiment.Const.cat_map().qa, f.author, f.site.id)
 
@@ -248,6 +260,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
            )
 
     consume(source, registry, :isolated_subs_resource)
+
     comment_delivery =
       Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
 
@@ -259,10 +272,12 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert {:ok, _} = CMS.Comments.accept_solution(comment, f.author, command)
     assert {:ok, _} = CMS.Comments.accept_solution(comment, f.author, command)
     receipt = Repo.get_by!(CommandReceipt, command_id: command)
+
     source =
       Repo.get_by!(Event, type: "subs_post_solution_scan", operation_ref: receipt.operation_ref)
 
     consume(source, registry, :isolated_subs_resource)
+
     solution_delivery =
       Repo.get_by!(Event, type: "subs_post_resource_matched", causation_id: source.id)
 
@@ -282,6 +297,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
   @tag :controlled
   test "无订阅的直接提及沿受控 P1 交付且不登记默认 Outbox", f do
     registry = PostPublicationJoint.registry!()
+
     mention = %{
       "type" => "mention",
       "key" => "user:#{f.reader.login}",
@@ -354,7 +370,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     attrs = attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
 
     assert {:ok, post} =
-             create_published_article(f.site, :post, attrs, f.author, command_id: Ecto.UUID.generate())
+             create_published_article(f.site, :post, attrs, f.author,
+               command_id: Ecto.UUID.generate()
+             )
 
     fact = Repo.get_by!(PostPublication, target_ref: post.id)
     root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
@@ -366,21 +384,35 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     article = Repo.get!(CMS.Model.Article, post.id)
     assert {:ok, item} = CMS.Articles.trash(article, f.author, community: f.site)
     restore_post(f, item)
-    work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
+    work =
+      Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id, scope_type: :default)
+
     body = mock_body_bag(mock_rich_text("撤销原提及"))
 
     assert {:ok, edited} =
              CMS.Articles.save_working_copy(
-               article, f.site, work.id, %{body_bag: body}, work.revision, f.author, Ecto.UUID.generate()
+               article,
+               f.site,
+               work.id,
+               %{body_bag: body},
+               work.revision,
+               f.author,
+               Ecto.UUID.generate()
              )
 
     assert {:ok, _} =
              CMS.Articles.publish_article(
-               article, f.site, %{working_copy_id: work.id, revision: edited.revision},
-               fact.selection_ref, f.author, Ecto.UUID.generate()
+               article,
+               f.site,
+               %{working_copy_id: work.id, revision: edited.revision},
+               fact.selection_ref,
+               f.author,
+               Ecto.UUID.generate()
              )
 
     assert {:ok, groups} = CMS.publication_mention_receipts([{fact, f.reader.id}])
+
     assert [%{revoked_at: %DateTime{}, instance_id: instance}] =
              Map.fetch!(groups, {fact.occurrence_ref, fact.scope_ref, f.reader.id})
 
@@ -545,10 +577,13 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
           type: "subs_match_created",
           business_key: Jason.encode!([match.match_ref])
         )
+
       assert {:ok, _} = EventHub.handoff(registry, delivery.id, %{})
       row = Repo.get_by!(WorkItem, event_id: delivery.id, listener_key: "isolated_subs_inbox")
       assert {:ok, claim} = WorkItems.claim(row.id)
-      assert {:ok, [%WorkItem{status: :pending, last_error_code: "post_recovery_deadline_unverified"}]} =
+
+      assert {:ok,
+              [%WorkItem{status: :pending, last_error_code: "post_recovery_deadline_unverified"}]} =
                Runner.run(registry, :isolated_subs_inbox, [claim])
 
       assert {:ok, %{notification: 0}} = NotificationRead.summary(match.recipient_id)
@@ -576,6 +611,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert root.payload["recovery_deadline"] == DateTime.to_unix(root.occurred_at) + 120
     assert {:ok, source} = EventHub.source_event(registry, root.id, :post_first_visible, 1)
     changed = Map.update!(source.payload, :recovery_deadline, &(&1 + 1))
+
     assert {:error, :event_conflict} =
              Repo.transact_result(fn ->
                EventHub.persist(registry, :post_first_visible, 1, changed, source.meta)
@@ -604,6 +640,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     # 启动快照变更不能覆盖已捕获的原截止。
     registry = recovery_snapshot(nil)
     receipt = restore_post(f, item)
+
     recovered =
       Repo.get_by!(Event, type: "subs_post_restored", operation_ref: receipt.operation_ref)
 
@@ -611,9 +648,14 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
 
     stopped_page = Repo.get_by!(Event, type: "subs_post_scan_page", causation_id: root.id)
     assert {:ok, _} = EventHub.handoff(registry, stopped_page.id, %{})
-    stopped = Repo.get_by!(WorkItem, event_id: stopped_page.id, listener_key: "subs_post_publication")
+
+    stopped =
+      Repo.get_by!(WorkItem, event_id: stopped_page.id, listener_key: "subs_post_publication")
+
     assert {:ok, claim} = WorkItems.claim(stopped.id)
-    assert {:ok, [%WorkItem{status: :pending}]} = Runner.run(registry, :subs_post_publication, [claim])
+
+    assert {:ok, [%WorkItem{status: :pending}]} =
+             Runner.run(registry, :subs_post_publication, [claim])
 
     consume(recovered, registry, :subs_post_publication)
     page = Repo.get_by!(Event, type: "subs_post_restored", causation_id: recovered.id)
@@ -624,7 +666,8 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     deliveries =
       Repo.all(
         from(e in Event,
-          where: e.type == "subs_post_recovery_match" and e.operation_ref == ^receipt.operation_ref
+          where:
+            e.type == "subs_post_recovery_match" and e.operation_ref == ^receipt.operation_ref
         )
       )
 
@@ -636,7 +679,9 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     end
 
     for match <- matches(root) -- originals do
-      ordinary = Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+      ordinary =
+        Repo.get_by!(Event, type: "subs_match_created", suboperation_ref: match.match_ref)
+
       consume(ordinary, registry, :isolated_subs_inbox)
     end
 
@@ -802,8 +847,10 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
     assert Repo.reload!(lifecycle).state == :visible
     assert {:ok, held} = verify.(f.reader.id, [anchor])
     assert %{access: :unavailable, eligibility: :eligible} = held[match.match_ref]
+
     assert {:error, %{reason: :inbox_unavailable}} =
              Messaging.inbox_page(f.reader.id, :notification, 10, nil)
+
     assert {:error, _} = Messaging.confirm_inbox(f.reader.id, reference)
 
     assert {:ok, _} =
@@ -818,6 +865,7 @@ defmodule GroupherServer.Test.Subs.PostResourceMatch do
              end)
 
     assert {:ok, ^proofs} = verify.(f.reader.id, [anchor])
+
     assert {:ok, %{entries: [%{id: ^display}]}} =
              Messaging.inbox_page(f.reader.id, :notification, 10, nil)
 

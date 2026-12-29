@@ -25,7 +25,6 @@ defmodule GroupherServer.Subs.MatchEvents do
   alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
   alias Subs.Persist.Matches
 
-
   @doc false
   @impl true
   def handle(event, _) do
@@ -211,7 +210,8 @@ defmodule GroupherServer.Subs.MatchEvents do
              type: :publish
            ),
          true <- is_integer(actor) and actor > 0 and actor != recipient,
-         {:ok, direct} <- CMS.post_edit_mention_evidence(match.operation_ref, match.scope_ref, recipient),
+         {:ok, direct} <-
+           CMS.post_edit_mention_evidence(match.operation_ref, match.scope_ref, recipient),
          {:ok, subscriptions} <- edit_evidence(match.operation_ref, match.scope_ref, recipient) do
       Messaging.reconcile_article_edit_mention_in_transaction(%{
         recipient_id: recipient,
@@ -231,7 +231,11 @@ defmodule GroupherServer.Subs.MatchEvents do
 
   def project_recipient(%{author_id: id}, _, %{recipient_id: id}), do: {:ok, :self_authored}
 
-  def project_recipient(fact, domain, %Match{source_event_id: source_id, recipient_id: recipient} = match) do
+  def project_recipient(
+        fact,
+        domain,
+        %Match{source_event_id: source_id, recipient_id: recipient} = match
+      ) do
     key = {fact.occurrence_ref, fact.scope_ref, recipient}
 
     with {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, match),
@@ -249,8 +253,17 @@ defmodule GroupherServer.Subs.MatchEvents do
     key = {fact.occurrence_ref, fact.scope_ref, recipient}
 
     with %Event{id: source_id} <-
-           Repo.get_by(Event, type: "post_first_visible", business_key: Jason.encode!([fact.occurrence_ref])),
-         {:ok, root} <- EventHub.source_event(PostPublicationJoint.registry!(), source_id, :post_first_visible, 1),
+           Repo.get_by(Event,
+             type: "post_first_visible",
+             business_key: Jason.encode!([fact.occurrence_ref])
+           ),
+         {:ok, root} <-
+           EventHub.source_event(
+             PostPublicationJoint.registry!(),
+             source_id,
+             :post_first_visible,
+             1
+           ),
          {:ok, ^fact, domain} <- PostPublicationScan.locked_source(root),
          {:ok, matches} <- recipient_matches(source_id, recipient, fact, domain, nil),
          {:ok, groups} <- CMS.publication_mention_receipts([{fact, recipient}]),
@@ -391,6 +404,7 @@ defmodule GroupherServer.Subs.MatchEvents do
     fields = ~w(source_event_id occurrence_ref operation_ref occurred_at target_ref selection_ref
                 community_ref scope_ref recipient_id topic_revision topic_snapshot_id
                 member_id private_boundary)a
+
     Map.take(row, fields) == Map.take(match, fields) and
       row.source_event_id == row.occurrence_ref and
       is_nil(row.member_id) == is_nil(row.private_boundary) and
@@ -401,16 +415,26 @@ defmodule GroupherServer.Subs.MatchEvents do
   defp verify_matches(matches, fact, domain, verified_match) do
     Enum.reduce_while(matches, {:ok, []}, fn match, {:ok, verified} ->
       case match_eligibility(match, fact, domain, verified_match) do
-        {:ok, status} when status in [:eligible, :terminated, :suspended] -> {:cont, {:ok, [{match, status} | verified]}}
-        {:ok, :pending} -> {:halt, {:error, :topic_source_unverified}}
-        {:error, _} = error -> {:halt, error}
+        {:ok, status} when status in [:eligible, :terminated, :suspended] ->
+          {:cont, {:ok, [{match, status} | verified]}}
+
+        {:ok, :pending} ->
+          {:halt, {:error, :topic_source_unverified}}
+
+        {:error, _} = error ->
+          {:halt, error}
       end
     end)
   end
 
   defp match_eligibility(match, _, _, match), do: {:ok, :eligible}
 
-  defp match_eligibility(%Match{authorization_type: :public_post_topic} = match, _fact, _domain, _) do
+  defp match_eligibility(
+         %Match{authorization_type: :public_post_topic} = match,
+         _fact,
+         _domain,
+         _
+       ) do
     Subs.TopicMatches.verify_delivery(match)
   end
 
@@ -423,7 +447,8 @@ defmodule GroupherServer.Subs.MatchEvents do
          role: :proven,
          authorized: status != :suspended,
          revoked: status == :terminated,
-         inbox: if(status != :suspended, do: {match.channel_generation, match.channel_generation}),
+         inbox:
+           if(status != :suspended, do: {match.channel_generation, match.channel_generation}),
          email: Subs.EmailAuthorization.channel(match, status == :eligible)
        }}
     end)

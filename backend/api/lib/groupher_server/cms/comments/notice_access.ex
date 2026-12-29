@@ -454,7 +454,8 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
   defp role_valid?(_, _, _, _), do: false
 
-  defp mention_allowed?(%{reasons: [{role, _, :email}]}, _, _) when role in ["reply", "comment"] do
+  defp mention_allowed?(%{reasons: [{role, _, :email}]}, _, _)
+       when role in ["reply", "comment"] do
     {:ok, true}
   end
 
