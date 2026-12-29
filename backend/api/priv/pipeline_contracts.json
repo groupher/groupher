@@ -3,6 +3,52 @@
   "pipelines": [
     {
       "access": "user",
+      "arity": 3,
+      "module": "GroupherServer.Accounts.CollectFolders.Commands.Add",
+      "name": "execute_direct",
+      "operation": "collect_add_direct",
+      "pipeline": "direct_pipeline",
+      "stages": ["gate", "change", "present"],
+      "steps": [],
+      "target": "article"
+    },
+    {
+      "access": "user",
+      "arity": 4,
+      "confirmation": "GroupherServer.Accounts.CollectFolders.MembershipConfirmation",
+      "module": "GroupherServer.Accounts.CollectFolders.Commands.Add",
+      "name": "execute_receipt",
+      "operation": "collect_add",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "article"
+    },
+    {
+      "access": "user",
+      "arity": 3,
+      "module": "GroupherServer.Accounts.CollectFolders.Commands.Remove",
+      "name": "execute_direct",
+      "operation": "collect_remove_direct",
+      "pipeline": "direct_pipeline",
+      "stages": ["gate", "change", "present"],
+      "steps": [],
+      "target": "article"
+    },
+    {
+      "access": "user",
+      "arity": 4,
+      "confirmation": "GroupherServer.Accounts.CollectFolders.MembershipConfirmation",
+      "module": "GroupherServer.Accounts.CollectFolders.Commands.Remove",
+      "name": "execute_receipt",
+      "operation": "collect_remove",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "article"
+    },
+    {
+      "access": "user",
       "arity": 5,
       "confirmation": "GroupherServer.AlertWall.Commands.Resolve.Confirmation",
       "module": "GroupherServer.AlertWall.Commands.Resolve",
@@ -1782,6 +1828,18 @@
     },
     {
       "access": "user",
+      "arity": 4,
+      "confirmation": "GroupherServer.Messaging.Commands.UpdateDirectPreferences.Confirmation",
+      "module": "GroupherServer.Messaging.Commands.UpdateDirectPreferences",
+      "name": "update",
+      "operation": "messaging_direct_preferences_update",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "target"
+    },
+    {
+      "access": "user",
       "arity": 6,
       "confirmation": "GroupherServer.ReviewBot.Commands.UpdateConfig.Confirmation",
       "module": "GroupherServer.ReviewBot.Commands.UpdateConfig",
@@ -1791,6 +1849,42 @@
       "stages": ["prepare", "gate", "change", "confirm", "present"],
       "steps": [],
       "target": "scope"
+    },
+    {
+      "access": "user",
+      "arity": 4,
+      "confirmation": "GroupherServer.Subs.Commands.UpdateCommunity.Confirmation",
+      "module": "GroupherServer.Subs.Commands.UpdateCommunity",
+      "name": "update",
+      "operation": "subs_community_update",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "community"
+    },
+    {
+      "access": "user",
+      "arity": 4,
+      "confirmation": "GroupherServer.Subs.Commands.UpdatePost.Confirmation",
+      "module": "GroupherServer.Subs.Commands.UpdatePost",
+      "name": "update",
+      "operation": "subs_post_update",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "article"
+    },
+    {
+      "access": "user",
+      "arity": 4,
+      "confirmation": "GroupherServer.Subs.Commands.UpdateTopic.Confirmation",
+      "module": "GroupherServer.Subs.Commands.UpdateTopic",
+      "name": "update",
+      "operation": "subs_topic_update",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "community"
     }
   ],
   "schema_version": 2
