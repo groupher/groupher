@@ -113,3 +113,11 @@ describe('Community query freshness', () => {
     )
   })
 })
+
+it('工单详情按账号隔离，退出共享 hydration', () => {
+  const member = communityQueries.ticket('home', 23, 'user:member')
+  expect(member.queryKey).not.toEqual(communityQueries.ticket('home', 23, 'user:owner').queryKey)
+  expect(member.queryKey).not.toEqual(communityQueries.ticket('home', 23).queryKey)
+  expect(member.meta?.hydration).toBe('private')
+  expect(member.gcTime).toBe(0)
+})

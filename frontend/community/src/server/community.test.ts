@@ -2,6 +2,7 @@ import { GROUPHER_AUTH_TOKEN_COOKIE } from '@groupher/contracts/auth'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import {
+  loadTicket,
   loadArticleStats,
   loadPostTicketProgress,
   loadCommunity,
@@ -115,4 +116,37 @@ it('私有列表统计与进展使用成员凭据，拒绝结果不能转为空�
   expect(request.mock.calls[0][1].headers.cookie).toBe(state.cookie)
   expect(request.mock.calls[1][1].headers.cookie).toBe(state.cookie)
   expect(state.headers.get('cache-control')).toBe('private, no-store')
+})
+
+it('工单详情使用本人凭据且只保留公开进展', async () => {
+  state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=member'
+  const request = vi.fn(async (_url: string, _init: { headers: { cookie?: string } }) =>
+    Response.json({
+      data: {
+        ticket: {
+          innerId: 23,
+          activity: { entries: [{ payload: 'internal' }] },
+          updates: [
+            { visibility: 'PUBLIC', body: 'visible' },
+            { visibility: 'INTERNAL', body: 'internal' },
+          ],
+        },
+      },
+    }),
+  )
+  vi.stubGlobal('fetch', request)
+  const data = { community: 'home', innerId: 23 }
+  expect(await loadTicket({ data })).toEqual({
+    innerId: 23,
+    activity: null,
+    updates: [{ visibility: 'PUBLIC', body: 'visible' }],
+  })
+  expect(request.mock.calls[0][1].headers.cookie).toBe(state.cookie)
+  expect(state.headers.get('cache-control')).toBe('private, no-store')
+  state.cookie = ''
+  request.mockResolvedValueOnce(
+    Response.json({ data: { ticket: null }, errors: [{ extensions: { code: 6301 } }] }),
+  )
+  expect(await loadTicket({ data })).toBeNull()
+  expect(request.mock.calls[1][1].headers.cookie).toBeUndefined()
 })

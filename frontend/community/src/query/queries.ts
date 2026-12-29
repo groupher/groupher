@@ -118,11 +118,18 @@ export const communityQueries = {
       gcTime: 10 * 60_000,
       meta: { hydration: 'public' },
     }),
-  ticket: (community: string, innerId: number) =>
+  ticket: (community: string, innerId: number, accountScope?: string) =>
     queryOptions({
-      ...ticketQueries.detail(community, innerId),
-      queryFn: ({ signal }) => loadTicket({ data: { community, innerId }, signal }),
-      meta: { hydration: 'public' },
+      ...ticketQueries.detail(community, innerId, accountScope),
+      gcTime: 0,
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: 'always',
+      retry: false,
+      ...(accountScope
+        ? {}
+        : {
+            queryFn: ({ signal }) => loadTicket({ data: { community, innerId }, signal }),
+          }),
     }),
   postTicketProgress: (community: string, postInnerIds: number[]) =>
     queryOptions({
