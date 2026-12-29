@@ -785,6 +785,18 @@
     {
       "access": "user",
       "arity": 4,
+      "confirmation": "GroupherServer.CMS.Communities.PrivateMembership.Confirmation",
+      "module": "GroupherServer.CMS.Communities.PrivateMembership",
+      "name": "update",
+      "operation": "community_private_membership",
+      "pipeline": "receipt_pipeline",
+      "stages": ["gate", "change", "confirm", "present"],
+      "steps": [],
+      "target": "community"
+    },
+    {
+      "access": "user",
+      "arity": 4,
       "confirmation": "GroupherServer.CMS.Communities.Subscriptions.Confirmation",
       "module": "GroupherServer.CMS.Communities.Subscriptions.Commands.Subscribe",
       "name": "execute_pipeline",
