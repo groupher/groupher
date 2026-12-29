@@ -27,6 +27,8 @@ export const setPublicCacheHeaders = (tags: readonly string[]): void => {
       `public, s-maxage=${PUBLIC_CACHE_FRESH_SECONDS}, stale-while-revalidate=${PUBLIC_CACHE_STALE_WHILE_REVALIDATE_SECONDS}`,
     )
   }
+  const vary = mergeCacheTags(getResponseHeader('vary'), ['Cookie'])
+  setResponseHeader('vary', vary.join(', '))
   const merged = mergeCacheTags(getResponseHeader('cache-tag'), tags)
   setResponseHeader('cache-tag', merged.join(', '))
 }

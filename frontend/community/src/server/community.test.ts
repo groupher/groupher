@@ -1,0 +1,65 @@
+import { GROUPHER_AUTH_TOKEN_COOKIE } from '@groupher/contracts/auth'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import { loadCommunity, refreshCommunity, loadPosts, loadPost } from './community'
+
+const state = vi.hoisted(() => ({ cookie: '', headers: new Headers() }))
+vi.mock('@tanstack/react-start', () => ({
+  createServerFn: () => ({
+    validator: () => ({ handler: (fn: unknown) => fn }),
+    handler: (fn: unknown) => fn,
+  }),
+}))
+vi.mock('@tanstack/react-start/server', () => ({
+  getRequest: () =>
+    new Request('https://community.example/home/post', { headers: { cookie: state.cookie } }),
+  getResponseHeader: (name: string) => state.headers.get(name),
+  setResponseHeader: (name: string, value: string) => state.headers.set(name, value),
+}))
+afterEach(() => {
+  vi.unstubAllGlobals()
+  state.headers = new Headers()
+  state.cookie = ''
+})
+
+it.each(['owner', 'member'])('社区与帖子读取沿用 %s 的请求身份', async (identity) => {
+  state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=' + identity
+  const request = vi.fn(
+    async (_url: string, _init: { headers: { cookie: string }; body: string }) =>
+      Response.json({
+        data: {
+          community: { slug: 'home' },
+          postPage: { entries: [] },
+          post: { innerId: '23' },
+        },
+      }),
+  )
+  vi.stubGlobal('fetch', request)
+  const data = { community: 'home', innerId: '23' }
+  await loadCommunity({ data })
+  await refreshCommunity({ data })
+  await loadPosts({ data })
+  await loadPost({ data })
+  expect(request).toHaveBeenCalledTimes(4)
+  for (const [, init] of request.mock.calls) {
+    expect(init.headers.cookie).toBe(state.cookie)
+  }
+  expect(JSON.parse(request.mock.calls[0][1].body).variables.userHasLogin).toBe(true)
+  expect(state.headers.get('cache-control')).toBe('private, no-store')
+})
+
+it('匿名公开引导保留缓存并按 Cookie 区分', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ data: { community: { slug: 'home' } } }))
+  await loadCommunity({ data: { community: 'home' } })
+  expect(state.headers.get('cache-control')).toContain('public')
+  expect(state.headers.get('vary')).toContain('Cookie')
+})
+
+it.each(['', 'revoked'])('拒绝结果不缓存 %s', async (identity) => {
+  state.cookie = identity ? GROUPHER_AUTH_TOKEN_COOKIE + '=' + identity : ''
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ data: { community: null }, errors: [{ extensions: { code: 5504 } }] }),
+  )
+  expect(await loadCommunity({ data: { community: 'home' } })).toBeNull()
+  expect(state.headers.get('cache-control')).toBe('private, no-store')
+})
