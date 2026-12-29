@@ -73,6 +73,6 @@ GraphQL --> CMS.Communities.Subscriptions.Commands
 [资源事件](../../../backend/api/lib/groupher_server/subs/resource_events.ex)在原业务事务登记发生与规则边界。扫描按条件 ID 续页，命中保留原绑定和选项区间。本人管理复用[资源选择组件](../../../frontend/core/unit/CommunitySubscription/PostSubscription.tsx)和[查询与变更](../../../frontend/core/schemas/pages/postSubscription.ts)，按账号隔离缓存。
 
 - Doc 从已封存的发布成员取得原选版。使用 `postSubscriptionChoice` 和 `updatePostSubscription`，选项为 `DOC_RELEASE`。见[两次发布与原读证](../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)。
-- Ticket 通过 `ticketSubscriptionChoice` 和 `updateTicketSubscription` 按社区及公开编号解析目标。原发布、状态变化和公开进展按活动标识区分。见[原活动、角色与订阅撤销回归](../../../backend/api/test/groupher_server/cms/tickets/notice_delivery_test.exs)。
+- Ticket 通过 `ticketSubscriptionChoice` 和 `updateTicketSubscription` 按社区及编号解析已发布的用户 Ticket。原发布、状态变化和公开进展按活动标识区分。私有社区从成员可读的 Post 创建 Ticket，预览与发布核对同一来源。订阅按原活动冻结成员边界，投递和读回核对原成员实例及当前绑定。退出后重新加入须重新选择。角色通知只取公开来源。见[原活动、角色与订阅撤销回归](../../../backend/api/test/groupher_server/cms/tickets/notice_delivery_test.exs)。
 - [Post 引用](../../../backend/api/lib/groupher_server/subs/post_reference.ex)按被引用文章的原绑定选条件，站内读证使用发起文章的原绑定和发布操作。[真实引用回归](../../../backend/api/test/groupher_server/cms/mentions_real_test.exs)覆盖重复链接、原实例删除与重建。通过 `POST_REFERENCE` 管理。联合部署需同时包含站内合并、原实例读证和撤销重查。
 - [标签观察](../../../backend/api/lib/groupher_server/cms/articles/tags/match_facts.ex)只覆盖隔离写入，跨选版缺连续证据。Roadmap 进展目前只有 Ticket 原活动可核对。独立标签和 Roadmap 选项仍待来源确认。

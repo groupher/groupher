@@ -80,14 +80,20 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
   end
 
   def post_scope(%{thread: :ticket, community: %Community{} = site} = article, actor) do
-    with {:ok, %CMS.Model.BindingInstance{} = instance} <-
-           CMS.Tickets.NoticeAuthority.ticket_scope(article.id, site, actor),
-         {:ok, ^instance} <- CMS.Tickets.NoticeAuthority.ticket_scope(article.id, site, nil) do
+    with {:ok, proof} <- CMS.Communities.PrivateMembers.context(site.id, actor.id),
+         boundary = if(proof == :public, do: nil, else: proof.boundary),
+         {:ok, %CMS.Model.BindingInstance{} = instance} <-
+           CMS.Tickets.NoticeAuthority.subscription_binding(article.id, site, actor, boundary),
+         true <-
+           proof != :public or
+             CMS.Tickets.NoticeAuthority.ticket_scope(article.id, site, nil) == {:ok, instance} do
       {:ok,
        %{
          scope_ref: instance.id,
          community_ref: instance.community_ref,
          community_id: instance.community_id,
+         private_boundary: boundary,
+         member_id: if(proof == :public, do: nil, else: proof.member_id),
          target_ref: article.id
        }}
     else

@@ -150,15 +150,21 @@ defmodule GroupherServer.CMS.Tickets.NoticeFact do
   alias CMS.Model.{BindingInstance, TicketState}
   alias EventHub.Meta
 
-  @doc "仅对原公开发生认领真实角色名单。"
+  @doc "原事务冻结订阅活动，公开发生另认领真实角色名单。"
   def capture(community, %TicketState{type: :user} = state, source, actor, operation) do
     with true <- Repo.in_transaction?(),
          {:ok, original} <- NoticeAuthority.original(source, actor, operation),
          true <- original.ticket_ref == state.article_id,
-         {:ok, scope} <- NoticeAuthority.ticket_scope(state.article_id, community, nil) do
+         {:ok, boundary} <- CMS.Communities.PrivateMembers.boundary_in_transaction(community.id),
+         viewer = if(boundary, do: actor),
+         {:ok, scope} <-
+           NoticeAuthority.subscription_binding(state.article_id, community, viewer, boundary) do
       case scope do
         :unavailable ->
           {:ok, :suppressed}
+
+        %BindingInstance{} when not is_nil(boundary) ->
+          GroupherServer.Subs.register_ticket_resource_in_transaction(original, scope, operation)
 
         %BindingInstance{} ->
           with {:ok, _} <-

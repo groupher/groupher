@@ -9,6 +9,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias Accounts.Model.User
   alias Activity.Model.TicketLog
+  alias CMS.Communities.PrivateMembers
   alias CMS.Gate.Context.Scope
   alias CMS.Model.{Article, ArticleBinding, ArticleReviewBlock, Author, BindingInstance}
   alias CMS.Model.{Comment, CommandReceipt, TicketState, TicketUpdate, Community}
@@ -72,7 +73,11 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
            CMS.Articles.MutationLock.admit([data.target_ref], [instance.community_id], :exclusive),
          {:ok, state} <- verify(original, meta),
          %Community{} = community <- Repo.get(Community, instance.community_id),
-         {:ok, current} <- ticket_scope(data.target_ref, community, nil) do
+         {:ok, boundary} <- PrivateMembers.boundary(community.id),
+         true <- valid_boundary?(boundary, data[:private_boundary]),
+         viewer = if(boundary > 0, do: Repo.get!(User, community.user_id)),
+         {:ok, current} <-
+           subscription_binding(data.target_ref, community, viewer, data[:private_boundary]) do
       if state == :current and current == instance do
         {:ok, :current}
       else
@@ -83,6 +88,11 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
       _ -> {:error, :invalid_ticket_notice}
     end
   end
+
+  defp valid_boundary?(0, nil), do: true
+
+  defp valid_boundary?(current, original),
+    do: is_integer(original) and original > 0 and original <= current
 
   @doc "读取原 Ticket 活动、当前 Gate 和连续绑定，不获取写锁。"
   def subscription_proof(%{type: :subs_ticket_scan, payload: data, meta: meta}, match) do
@@ -95,6 +105,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
            match.selection_ref == data.activity_ref and match.occurrence_ref == data.origin_ref,
          true <-
            match.community_ref == data.community_ref and match.rule_boundary == data.boundary,
+         true <- match.private_boundary == data[:private_boundary],
          true <-
            match.post_generation == data.generation and
              match.post_enabled_from_boundary == data.enabled_from,
@@ -102,8 +113,24 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
          %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
          %Community{} = site <- Repo.get(Community, instance.community_id),
          %User{} = viewer <- Repo.get(User, match.recipient_id),
-         {:ok, current} <- ticket_scope(data.target_ref, site, viewer) do
-      access = if state == :current and current == instance, do: :public, else: :terminated
+         {:ok, boundary} <- PrivateMembers.boundary(site.id),
+         true <- valid_boundary?(boundary, data[:private_boundary]),
+         {:ok, current} <-
+           subscription_binding(data.target_ref, site, viewer, data[:private_boundary]) do
+      eligible =
+        case data[:private_boundary] do
+          nil ->
+            is_nil(match.member_id)
+
+          original ->
+            is_integer(match.member_id) and
+              PrivateMembers.verify(site.id, viewer.id, original, match.member_id) ==
+                {:ok, :eligible}
+        end
+
+      access =
+        if state == :current and current == instance and eligible, do: :public, else: :terminated
+
       {:ok, %{access: access, actor_id: data.actor_id, versions: %{}}}
     else
       _ -> {:error, :invalid_ticket_notice}
@@ -191,9 +218,13 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
     end
   end
 
-  defp ticket_scopes(ids, community, viewer) do
-    with {:ok, tickets} <-
-           CMS.Gate.scope(TicketState, viewer, :read, Scope.Ticket.public(community)) do
+  defp ticket_scopes(ids, community, viewer, mode \\ :public) do
+    context =
+      if mode == :subscription,
+        do: Scope.Ticket.subscription(community),
+        else: Scope.Ticket.public(community)
+
+    with {:ok, tickets} <- CMS.Gate.scope(TicketState, viewer, :read, context) do
       query =
         from([ticket_state: state, ticket_binding: binding] in tickets,
           join: instance in BindingInstance,
@@ -214,6 +245,31 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
         )
 
       {:ok, Map.new(Repo.all(query), &{&1.article_id, &1})}
+    end
+  end
+
+  @doc "按社区内编号定位订阅目标，由本人选择入口继续复核可见性。"
+  def subscription_article(site, inner_id, actor) do
+    with {:ok, tickets} <-
+           CMS.Gate.scope(TicketState, actor, :read, Scope.Ticket.subscription(site)),
+         %Article{} = article <-
+           tickets
+           |> where([ticket_binding: b], b.inner_id == ^inner_id)
+           |> select([ticket_article: a], a)
+           |> Repo.one() do
+      {:ok, %{article | community: site}}
+    else
+      _ -> {:error, :resource_unverified}
+    end
+  end
+
+  @doc "私有订阅只使用成员可读的已发布用户 Ticket，角色名单仍走公开范围。"
+  def subscription_binding(id, site, viewer, nil), do: ticket_scope(id, site, viewer)
+
+  def subscription_binding(id, site, %User{} = viewer, boundary)
+      when is_integer(boundary) and boundary > 0 do
+    with {:ok, instances} <- ticket_scopes([id], site, viewer, :subscription) do
+      {:ok, Map.get(instances, id, :unavailable)}
     end
   end
 
