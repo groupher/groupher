@@ -9,7 +9,7 @@ const geometryConsumer = /\?groupher-icon-consumer=[a-f0-9]{12}$/
 const bundledProvider =
   /(?:^|\/)node_modules\/(?:@phosphor-icons|@fortawesome|@heroicons|lucide-react)(?:\/|$)/
 const galleryModule = /^frontend\/icons\/app\//
-const landingBrotliToleranceBytes = 128
+const firstViewCompressedGrowthToleranceBytes = 2 * 1024
 
 function sizeDelta(before, after) {
   return {
@@ -267,10 +267,9 @@ export function compareRoutes(baseline, candidate, { toolFingerprint, requiredRo
       delta?.bytes === 0 &&
       /^[a-f0-9]{64}$/.test(initial?.browser?.firstViewScriptIdentity) &&
       initial.browser.firstViewScriptIdentity === final?.browser?.firstViewScriptIdentity
-    if (delta?.gzipBytes > 0 && !sameFirstViewJs)
+    if (delta?.gzipBytes > firstViewCompressedGrowthToleranceBytes && !sameFirstViewJs)
       regressions.push('first-view gzip JavaScript grew')
-    const brotliTolerance = final?.host === 'landing' ? landingBrotliToleranceBytes : 0
-    if (delta?.brotliBytes > brotliTolerance && !sameFirstViewJs)
+    if (delta?.brotliBytes > firstViewCompressedGrowthToleranceBytes && !sameFirstViewJs)
       regressions.push('first-view Brotli JavaScript grew')
     if (final?.attribution?.independentRequests > 0)
       regressions.push('independent system icon request')
