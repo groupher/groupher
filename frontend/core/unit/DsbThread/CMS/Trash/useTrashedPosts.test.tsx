@@ -79,11 +79,15 @@ describe('useTrashedPosts', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false))
 
-    expect(mocks.query).toHaveBeenCalledWith(S.trashedPosts, {
-      community: 'home',
-      thread: 'POST',
-      pagi: { offset: { page: 1, size: 20 } },
-    })
+    expect(mocks.query).toHaveBeenCalledWith(
+      S.trashedPosts,
+      {
+        community: 'home',
+        thread: 'POST',
+        pagi: { offset: { page: 1, size: 20 } },
+      },
+      { accountScope: 'viewer-1', signal: expect.any(AbortSignal) },
+    )
     expect(result.current.pagedPosts.entries[0]?.id).toBe('trash-1')
   })
 
@@ -99,11 +103,15 @@ describe('useTrashedPosts', () => {
       await result.current.retry()
     })
     await waitFor(() => expect(result.current.error).toBeNull())
-    expect(mocks.query).toHaveBeenLastCalledWith(S.trashedPosts, {
-      community: 'other',
-      thread: 'POST',
-      pagi: { offset: { page: 1, size: 20 } },
-    })
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      S.trashedPosts,
+      {
+        community: 'other',
+        thread: 'POST',
+        pagi: { offset: { page: 1, size: 20 } },
+      },
+      { accountScope: 'viewer-1', signal: expect.any(AbortSignal) },
+    )
   })
 
   it('restores a row and reloads the current page', async () => {
@@ -124,6 +132,7 @@ describe('useTrashedPosts', () => {
         thread: 'POST',
         commandId: expect.any(String),
       }),
+      { accountScope: 'viewer-1' },
     )
     expect(mocks.query).toHaveBeenCalledTimes(2)
     expect(mocks.toast).toHaveBeenCalledWith('dsb.cms.trash.restored')
@@ -149,6 +158,7 @@ describe('useTrashedPosts', () => {
         thread: 'POST',
         commandId: expect.any(String),
       }),
+      { accountScope: 'viewer-1' },
     )
     expect(mocks.query).toHaveBeenCalledTimes(2)
     expect(mocks.toast).toHaveBeenCalledWith('dsb.cms.trash.permanently_deleted')
@@ -159,11 +169,15 @@ describe('useTrashedPosts', () => {
     const { result } = renderHook(() => useTrashedPosts(null, 'CHANGELOG'), { wrapper })
 
     await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(mocks.query).toHaveBeenCalledWith(S.trashedPosts, {
-      community: 'home',
-      thread: 'CHANGELOG',
-      pagi: { offset: { page: 1, size: 20 } },
-    })
+    expect(mocks.query).toHaveBeenCalledWith(
+      S.trashedPosts,
+      {
+        community: 'home',
+        thread: 'CHANGELOG',
+        pagi: { offset: { page: 1, size: 20 } },
+      },
+      { accountScope: 'viewer-1', signal: expect.any(AbortSignal) },
+    )
 
     await act(async () => {
       expect(await result.current.restore('trash-1')).toBe(true)
@@ -171,6 +185,7 @@ describe('useTrashedPosts', () => {
     expect(mocks.mutate).toHaveBeenCalledWith(
       S.restoreTrashedPost,
       expect.objectContaining({ thread: 'CHANGELOG' }),
+      { accountScope: 'viewer-1' },
     )
   })
 })

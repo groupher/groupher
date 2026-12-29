@@ -64,7 +64,7 @@ P0 填齐后才允许执行生产阶段；P7 仍须对实际生产收口版本�
 | Run ID / UTC 时间 / 操作者 | 唯一 Run ID；文件记录 UTC；执行窗口对用户展示可使用北京时间                                                                                    |
 | 无实际用户的确认           | 确认人、确认时间、用户声明来源、本次数据库账号/内容盘点与审计证据位置；区分测试/系统账号；不能仅以数量证明无实际用户；若与声明冲突则停止并核实 |
 | 授权范围                   | 新库创建与连接切换；seed 写入；tmp 等 disposable 资源物理删除；故障注入范围；旧库是否保留                                                      |
-| Revision                   | 仓库 SHA、API image、Community / Dash / Auth / Press / Review AI 等实际部署版本                                                                |
+| Revision                   | 仓库 SHA、API image、Community / Workspace / Auth / Press / Review AI 等实际部署版本                                                           |
 | 数据库                     | 服务实例 ID、旧库名、新库名、host、端口、角色；不记录密码或完整连接串                                                                          |
 | 数据库切换方法             | 服务控制台/CLI 的准确操作及每个消费者的更新步骤；执行前填写服务专用命令                                                                        |
 | Worker / 存储              | Fly app/machine、Cloudflare deployment IDs、manifest mount/path、告警接收位置                                                                  |
@@ -163,11 +163,11 @@ PY
 
 逐实例核对目标库/角色/服务器身份，时区须为 UTC；记录 machine ID 和 image SHA，不能把一次 RPC 当作所有实例的证据。迁移角色与运行角色可不同，但均须登记预期值。
 
-| 消费者类型                              | 取证方法与 P0 交付要求                                                                                                                                |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API / Elixir worker                     | 使用上述现有 RPC，从自身 Repo 连接查询；保存输出                                                                                                      |
-| Press / 其他直连 Worker                 | P0 交付在该部署自身连接上执行同等 SQL 的受控命令及调用示例；含 Hyperdrive 配置 ID 与部署 ID，不输出 URL/密码；尚无命令时 BLOCKED，不能以 API RPC 代替 |
-| Auth / Community / Dash 等经 API 委托者 | 无独立数据库连接的服务不伪造 SQL 证据；记录其实际上游配置及一次正式请求关联 ID，关联到已取证的 Phoenix 实例/部署；浏览器同源 facade 也须验证          |
+| 消费者类型                                   | 取证方法与 P0 交付要求                                                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API / Elixir worker                          | 使用上述现有 RPC，从自身 Repo 连接查询；保存输出                                                                                                      |
+| Press / 其他直连 Worker                      | P0 交付在该部署自身连接上执行同等 SQL 的受控命令及调用示例；含 Hyperdrive 配置 ID 与部署 ID，不输出 URL/密码；尚无命令时 BLOCKED，不能以 API RPC 代替 |
+| Auth / Community / Workspace 等经 API 委托者 | 无独立数据库连接的服务不伪造 SQL 证据；记录其实际上游配置及一次正式请求关联 ID，关联到已取证的 Phoenix 实例/部署；浏览器同源 facade 也须验证          |
 
 ### 4.2 Prod 环境与常驻检查
 
@@ -336,7 +336,7 @@ FROM token_windows;
 
 ## 7. ReviewBot / AlertWall / 可见性线上验收
 
-每项使用独立 seed 目标，保存前后请求与列表响应。人工在真实 Dash 操作；自动化同样走正式认证、CSRF 和 GraphQL，不引入通用或长期登录旁路；唯一例外是 §5.1 中 P0 评审、P7 禁用并移除的固定测试用户一次性 Auth 兑换入口。五种 hold 分别为 `ai_review_hold`、`human_review_hold`、`ai_suspect_hold`、`manual_hold`、`report_threshold_hold`。
+每项使用独立 seed 目标，保存前后请求与列表响应。人工在真实 Workspace 操作；自动化同样走正式认证、CSRF 和 GraphQL，不引入通用或长期登录旁路；唯一例外是 §5.1 中 P0 评审、P7 禁用并移除的固定测试用户一次性 Auth 兑换入口。五种 hold 分别为 `ai_review_hold`、`human_review_hold`、`ai_suspect_hold`、`manual_hold`、`report_threshold_hold`。
 
 | ID     | 操作                                                                             | 通过标准                                                                                                                                                                                                                                         |
 | ------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -373,7 +373,7 @@ PS-V09 中难以稳定复现的 AI 分支，用本地确定性测试补充，但
 ## 9. 浏览器与真实环境证据
 
 - 使用 `https://groupher.com/dev` 进入主测试社区，`/mock` 作为 Y，`/tmp` 作为可删除重建社区；具体内容 URL 从 manifest 读取，不猜 thread/innerId。
-- Dash 走 `https://dash.groupher.com`，从实际 UI 进入审核页面并记录最终 URL；不沿用已删除的社区 dashboard 路径。
+- Workspace 走 `https://ws.groupher.com`，从实际 UI 进入审核页面并记录最终 URL；不沿用已删除的社区 dashboard 路径。
 - 验收浏览器同源 `/graphql`；另核对 API origin 健康和部署版本。仅 origin 成功不能关闭公共入口验收。
 - 匿名、登录、平台审核会话隔离。记录 Console/Network 中非预期错误；预期拒绝需与目标用例对应。
 - 记录 AI provider 请求、Oban `cms_review`、Mention/通知 Outbox 的关联 ID、重试与最终状态。空队列只有配合已完成的实际事件才有证明力。

@@ -1,13 +1,9 @@
 import type { MotionValue } from 'motion/react'
 
 import { COVER_SCENES, type TCoverScene } from '../../../const/coverScenes'
-import { getCoverGeometry, getCoverSlot, type TCoverTransition } from './coverLoop'
+import { getCoverColumn, getCoverGeometry, getCoverSlot, type TCoverTransition } from './coverLoop'
 import CoverSceneCard from './CoverSceneCard'
-import {
-  getWallpaperTileAnimation,
-  getWallpaperTileMotion,
-  type THeightTier,
-} from './wallpaperTileMotion'
+import { getWallpaperTileAnimation, getWallpaperTileMotion } from './wallpaperTileMotion'
 
 const MOTION_BY_SCENE = getWallpaperTileMotion(COVER_SCENES)
 
@@ -40,7 +36,7 @@ export default function CoverLoopScene({
   const endSlot = transition ? getCoverSlot(index, transition.to) : startSlot
   const rawEndSlot = startSlot - (transition?.shift ?? 0)
   const wraps = Boolean(transition && rawEndSlot !== endSlot)
-  const tier = Math.min(3, Math.max(0, Math.abs(endSlot) - 1)) as THeightTier
+  const tier = getCoverColumn(endSlot)
   const tileMotion = getWallpaperTileAnimation(MOTION_BY_SCENE[scene.id], tier, COVER_SCENES.length)
   const common = {
     scene,
@@ -50,7 +46,7 @@ export default function CoverLoopScene({
     reducedMotion,
     direction: Math.sign(transition?.shift ?? 1),
     onSelect,
-  }
+  } as const
 
   return (
     <>

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-// Keep this boundary aligned with the max-width: 1650px layout in styles.css.
-const DESKTOP_QUERY = '(min-width: 1651px)'
+// Keep this boundary aligned with the max-width: 1439px layout in styles.css.
+const DESKTOP_QUERY = '(min-width: 1440px)'
 
 const subscribe = (onChange: () => void) => {
   const media = window.matchMedia(DESKTOP_QUERY)

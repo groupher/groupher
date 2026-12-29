@@ -104,13 +104,13 @@ const AUTH_CORE_ACTIONS = new Set([
 const FIRST_PARTY_AUTH_HOSTS = new Set([
   'groupher.com',
   'community.groupher.com',
-  'dash.groupher.com',
+  'ws.groupher.com',
 ])
 
 const LOCAL_AUTH_HOSTS = new Set([
   'groupher.localhost',
   'community.groupher.localhost',
-  'dash.groupher.localhost',
+  'ws.groupher.localhost',
 ])
 
 const isAllowedLocalAuthOrigin = (url: URL): boolean => {
@@ -120,7 +120,7 @@ const isAllowedLocalAuthOrigin = (url: URL): boolean => {
   const managed = process.env.DEV_HUB_MANAGED_ENVIRONMENT === 'true' && root !== ''
   const hosts = managed
     ? /^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(root)
-      ? new Set([root, `community.${root}`, `dash.${root}`])
+      ? new Set([root, `community.${root}`, `ws.${root}`])
       : new Set<string>()
     : LOCAL_AUTH_HOSTS
   return hosts.has(url.hostname) && (url.port === '' || url.port === '443')
@@ -193,6 +193,13 @@ export const mapBrowserSessionError = (
       error.code === AUTH_ERROR.OAUTH_LAST_LOGIN_METHOD
     ) {
       return { code: error.code, status: 409 }
+    }
+    if (
+      error.upstreamStatus === 401 ||
+      error.upstreamStatus === 403 ||
+      error.upstreamStatus === 503
+    ) {
+      return { code: error.code ?? fallbackCode, status: error.upstreamStatus }
     }
   }
 

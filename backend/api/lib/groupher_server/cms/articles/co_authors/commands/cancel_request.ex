@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CancelRequest do
   alias Accounts.Model.User
   alias CMS.Articles.CoAuthors.{Effects, Locks}
   alias CMS.Articles.CoAuthors.Requests, as: Rules
-  alias CMS.Model.{Article, ArticleCoAuthorRequest, Author}
+  alias CMS.Model.{Article, ArticleCoAuthorRequest}
 
   defmodule Confirmation do
     @moduledoc """
@@ -79,9 +79,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CancelRequest do
     with %ArticleCoAuthorRequest{} = candidate <-
            Repo.get_by(ArticleCoAuthorRequest, id: request_id, article_id: article.id),
          user_ids = Enum.uniq([actor.id, candidate.subject_user_id, candidate.created_by_id]),
-         {:ok, locked} <- Locks.lock(article.id, user_ids, [candidate.id]),
+         {:ok, %{owner: owner} = locked} <- Locks.lock(article.id, user_ids, [candidate.id]),
          [request] <- locked.requests,
-         {:ok, owner} <- owner_user(locked.article),
          {:ok, :pass} <- authorize_cancel_locked(request, actor, owner),
          {:ok, result} <- cancel_or_expire(request, revision, actor, owner, operation) do
       {:ok, result}
@@ -89,19 +88,6 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CancelRequest do
       nil -> {:error, :request_not_found}
       {:error, _} = error -> error
       _ -> {:error, :invalid_article_co_author_request}
-    end
-  end
-
-  defp owner_user(%Article{author_id: author_id}) do
-    case Repo.get(Author, author_id) do
-      %Author{user_id: id} when is_integer(id) ->
-        case Repo.get(User, id) do
-          %User{} = owner -> {:ok, owner}
-          nil -> {:error, :article_owner_not_found}
-        end
-
-      _ ->
-        {:error, :article_owner_not_found}
     end
   end
 
@@ -141,11 +127,11 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CancelRequest do
                  operation_index: 0
                }),
              {:ok, _} <-
-               Effects.request_notice(
+               Effects.request_closed(
                  cancelled,
-                 :cancelled,
                  actor,
                  [other_party(cancelled, actor, owner)],
+                 owner,
                  operation
                ) do
           {:ok, cancelled}
@@ -173,11 +159,11 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CancelRequest do
                  operation_index: 0
                }),
              {:ok, _} <-
-               Effects.request_notice(
+               Effects.request_closed(
                  expired,
-                 :expired,
                  :system,
                  Enum.uniq([expired.subject_user_id, owner.id]),
+                 owner,
                  operation
                ) do
           {:ok, expired}

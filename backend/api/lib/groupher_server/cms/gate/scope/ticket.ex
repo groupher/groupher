@@ -28,18 +28,28 @@ defmodule GroupherServer.CMS.Gate.Scope.Ticket do
   def scope(%Ecto.Query{} = query, actor, action, %TicketContext{} = context)
       when action in @actions do
     case context.visibility do
-      :public -> {:ok, public_scope(query, context)}
-      :internal -> internal_scope(query, actor, context)
-      _ -> {:error, ErrorCat.scope_context_missing()}
+      :public ->
+        {:ok, public_scope(query, context, nil)}
+
+      :member
+      when action == :read and is_struct(actor, GroupherServer.Accounts.Model.User) ->
+        {:ok, public_scope(query, context, actor)}
+
+      :internal ->
+        internal_scope(query, actor, context)
+
+      _ ->
+        {:error, ErrorCat.scope_context_missing()}
     end
   end
 
   def scope(_query, _actor, _action, _context), do: {:error, ErrorCat.scope_context_missing()}
 
-  defp public_scope(query, %TicketContext{community_id: community_id}) do
+  defp public_scope(query, %TicketContext{community_id: community_id}, viewer) do
     public_articles =
       from(article in Article, where: article.thread == :ticket)
       |> CMS.Gate.Scope.Article.public_identity(:ticket)
+      |> CMS.Gate.Scope.CommunityChain.community_actor(:public, viewer)
       |> where([gate_community: community], community.id == ^community_id)
       |> select([article], article.id)
 

@@ -17,6 +17,15 @@ defmodule GroupherServer.CMS.Interactions do
   alias Accounts.Model.User
   alias CMS.Interactions.{CommandResult, ErrorCat, Reactions, Projection, Scope}
 
+  @doc "查询尚未交接 Ticket 的可靠来源。"
+  defdelegate pending_ticket_changes(), to: CMS.Interactions.Events
+
+  @doc "在身份脱离事务中清除互动身份并登记重建。"
+  defdelegate detach_identity(user_id), to: CMS.Interactions.Maintenance
+
+  @doc "终止删除目标的独立互动发布。"
+  defdelegate terminate(target_type, ids), to: CMS.Interactions.Maintenance
+
   @doc """
   Attaches an account folder to an existing collect fact inside the caller's transaction.
 
@@ -49,6 +58,9 @@ defmodule GroupherServer.CMS.Interactions do
   """
   @spec viewer_states([struct()], User.t() | nil, keyword()) :: map()
   defdelegate viewer_states(artiments, viewer, opts \\ []), to: Projection
+
+  @doc "Reads Article command state without loading member previews."
+  defdelegate article_command_state(article, viewer), to: Projection
 
   @doc "Resolves public Article paths and returns ordered private Interaction state."
   @spec article_states_for_paths([map()], User.t(), keyword()) ::

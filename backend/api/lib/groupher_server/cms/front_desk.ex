@@ -33,6 +33,9 @@ defmodule GroupherServer.CMS.FrontDesk do
 
   @max_batch 100
 
+  @doc "从已授权的选定版本提取指定字段。"
+  defdelegate project(source, fields), to: CMS.FrontDesk.Project
+
   @doc "Reads one resource status by locator, or a bounded batch by resolved identities."
   def artiment_status(community, refs) when is_list(refs) and length(refs) <= @max_batch do
     CMS.Artiment.Status.read_many(community, refs)
@@ -51,11 +54,6 @@ defmodule GroupherServer.CMS.FrontDesk do
 
   @doc "Builds a link to one Comment below its parent resource path."
   defdelegate comment_url(parent, comment_inner_id), to: CommentFrontDesk, as: :url
-
-  @doc "Reads a Comment reached through a stored Community Mention."
-  defdelegate mentioned_comment(community_slug, locator, actor),
-    to: CommentFrontDesk,
-    as: :read_mentioned
 
   @doc "Reads one Community by id, public slug, or explicit {:ref, stable_ref} locator."
   def community(ref), do: Community.read(ref)
@@ -189,7 +187,7 @@ defmodule GroupherServer.CMS.FrontDesk do
   def article_lite(ref, actor, opts), do: Article.read_lite(ref, actor, opts)
 
   @doc "Reads a confirmed top-level Comment with its author and current public Post parent."
-  defdelegate post_comment_result(article_id, community, comment_id), to: Article
+  defdelegate post_comment_result(article_id, community, comment_id, actor), to: Article
 
   @doc "Reads an explicitly selected Article Snapshot after edit admission."
   def article_snapshot(article_id, snapshot_id, community, actor, opts \\ []) do

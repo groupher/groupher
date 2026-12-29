@@ -1,0 +1,268 @@
+{
+  "status": "twelve_case_evidence_across_two_runs",
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "rows": [
+    {
+      "run": "r1-original-eight",
+      "key": "comment.upvote/first",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 15,
+        "query-us": 225040,
+        "queue-us": 213,
+        "rows": 43,
+        "sql-count": 49,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r1-original-eight",
+      "key": "comment.upvote/replay",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 1,
+        "decode-us": 5,
+        "query-us": 41967,
+        "queue-us": 142,
+        "rows": 8,
+        "sql-count": 12,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r1-original-eight",
+      "key": "comment.upvote/duplicate",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 7,
+        "query-us": 39505,
+        "queue-us": 133,
+        "rows": 28,
+        "sql-count": 33,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r1-original-eight",
+      "key": "comment.upvote/undo",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 11,
+        "query-us": 63917,
+        "queue-us": 168,
+        "rows": 37,
+        "sql-count": 43,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r1-original-eight",
+      "key": "post.upvote/first",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 205,
+        "query-us": 174961,
+        "queue-us": 2461,
+        "rows": 28,
+        "sql-count": 34,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r1-original-eight",
+      "key": "post.upvote/replay",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 4,
+        "query-us": 7605,
+        "queue-us": 442,
+        "rows": 19,
+        "sql-count": 25,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r1-original-eight",
+      "key": "post.undo-upvote/first",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 20,
+        "query-us": 50882,
+        "queue-us": 562,
+        "rows": 26,
+        "sql-count": 31,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r1-original-eight",
+      "key": "post.undo-upvote/replay",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 1,
+        "query-us": 6631,
+        "queue-us": 443,
+        "rows": 19,
+        "sql-count": 25,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r2-new-comment-emotion",
+      "key": "comment.emotion/first",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 23,
+        "query-us": 75420,
+        "queue-us": 2871,
+        "rows": 49,
+        "sql-count": 54,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r2-new-comment-emotion",
+      "key": "comment.emotion/replay",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 1,
+        "decode-us": 6,
+        "query-us": 24444,
+        "queue-us": 159,
+        "rows": 9,
+        "sql-count": 12,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r2-new-comment-emotion",
+      "key": "comment.emotion/duplicate",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 9,
+        "query-us": 40284,
+        "queue-us": 168,
+        "rows": 32,
+        "sql-count": 36,
+        "transactions": 2
+      }
+    },
+    {
+      "run": "r2-new-comment-emotion",
+      "key": "comment.emotion/undo",
+      "status": "collected",
+      "dimensions": {
+        "size": 1,
+        "identity": "signed-in"
+      },
+      "metrics": {
+        "author-query-growth": 2,
+        "decode-us": 8,
+        "query-us": 42231,
+        "queue-us": 159,
+        "rows": 42,
+        "sql-count": 48,
+        "transactions": 2
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r1.log",
+      "sha256": "4fcb321b69311666ea230912b85437e6807068b4524c37a620ee9e53593b0e85"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r1/sql/report.json",
+      "sha256": "697c447a839efd3e1c0a737885289457a92b90ee86f7bb09d4cf98a3ed7e2837"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r1-sources.json",
+      "sha256": "f157284b5d9b8fc700bfa9fcdd6be7a9e759c0adac66365c3d737a8d45b3e1c9"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r2.log",
+      "sha256": "d4f0a3f37c545f5117190bab7c65921f5b936fe9aaf06e0891930ac0e8b359cf"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r2/sql/report.json",
+      "sha256": "cd8cb119239c0b2a799351a92067455ee51e5c7a6fd9e9f7c8662b483af22990"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r2-sources.json",
+      "sha256": "14d35d34bda953071bd28ef1df2ab39b6ede1d07d00f77b30f9ccb3b73863c65"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/comment-emotion-registry-r1.log",
+      "sha256": "e2c5b7672fe14e0960f22498d6d2ae6a8d6e6305f7ffa95a30fea5bd4aa877bc"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/scenarios-affected-r1.log",
+      "sha256": "91fd46c085f31d94efa2fc96fa2dde9f20f0e1a79c2ffad288fcbc08c95bcfcc"
+    }
+  ],
+  "commands": [
+    "pnpm check:scenarios",
+    "pnpm scenario:affected --base 27025a9753034cdaa73a4b31097c2248b8844998",
+    "pnpm scenario:run post.upvote post.undo-upvote comment.upvote comment.emotion --check sql --output .playwright/interaction-a0/native-sql-r1",
+    "pnpm scenario:run comment.emotion --check sql --output .playwright/interaction-a0/native-sql-r2"
+  ],
+  "history": [
+    "r1 11/12 passed; new Comment emotion undo assertion expected explicit zero instead of sparse omission, so overall run failed; retained",
+    "r2 corrects test to sparse response and independently verifies Fact count; 4 passed,119 excluded, report status0",
+    "Other eight unchanged cases have r1 collected samples and passing assertions; no claim that r1 overall passed"
+  ],
+  "scope": "当前正式产品 GraphQL 同步入口的原生 SQL 样本；非 P3 吞吐窗口，不和不同字段/夹具的 mutation SQL 直接做差；未启用严格预算"
+}

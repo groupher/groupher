@@ -7,12 +7,15 @@ defmodule GroupherServerWeb.Resolvers.CMS.ArticleStats do
 
   alias GroupherServer.CMS
 
-  @doc "Reads public article statistics for a batch of inner IDs in one community and thread."
+  @doc "Reads viewer-authorized article statistics for a batch of inner IDs in one community and thread."
   def article_stats(
         _root,
         %{community: community, thread: thread, inner_ids: inner_ids},
-        _info
+        %{context: context}
       ) do
-    CMS.public_article_stats(community, thread, inner_ids)
+    case Map.get(context, :cur_user) do
+      nil -> CMS.public_article_stats(community, thread, inner_ids)
+      viewer -> CMS.article_stats_for_viewer(community, thread, inner_ids, viewer)
+    end
   end
 end

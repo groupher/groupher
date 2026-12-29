@@ -24,11 +24,12 @@
 - [`frontend-account-passport-gate.md`](./frontend-account-passport-gate.md)：AccountStore、Passport、前端 Gate 与各应用的认证策略。
 - [`passport-request-scope.md`](./passport-request-scope.md)：communityActivity 与 communityActivityStats 字段内的 Community scope 传递已实施，Article Action 待接入。
 - [`account-identity.md`](./account-identity.md)：`login`、`nickname`、`user.id` 的身份边界。
+- [Phase 0 · 后端统一导出 GraphQL 操作合同](roadmap/graphql-operation-contracts.md)：MCP 扩展前的跨端生成方案与验收。
 - [`contracts.md`](./contracts.md)：跨运行时 contract 的归属、生成、freshness 与 Gate Action 目标合同。
 - [`protocol-constants.md`](./protocol-constants.md)：前端裸写协议字符串的历史审计和现有归属记录。
 - [`policy.md`](./policy.md)：后端 Policy 的准入决策职责，以及与 Gate、Lifecycle、Config、Workflow 和 Persist 的边界。
 - [`orm.md`](./orm.md)：`Helper.ORM` namespace、Ecto 默认写入、AdvisoryLock API 与裸 SQL 边界。
-- [GraphQL 执行入口与分页成本治理](roadmap/graphql-execution-and-pagination-cost.md)（入口已发布，生产业务验收待补）。现行合同见 [GraphQL 执行入口与请求预算](graphql-execution.md)，验收数据见 [回放与 SQL 基线](roadmap/graphql-complexity-baseline.md)。
+- [GraphQL 执行入口与分页成本治理](roadmap/graphql-execution-and-pagination-cost.md)（执行入口已上线）。现行合同见 [GraphQL 执行入口与请求预算](graphql-execution.md)，生产证据见 [入口切换记录](graphql-endpoint-inventory.md#生产入口切换记录)，计分证据见 [回放与 SQL 基线](roadmap/graphql-complexity-baseline.md)。
 - [`pagination.md`](./pagination.md)：统一 offset/cursor 分页、Flop adapter、Lite read model、领域 Query 目录与 N+1 门禁。
 - [`article-stats-and-public-cache.md`](./article-stats-and-public-cache.md)：ArticleStats 公共计数、SSR hydration、HTML/CDN 缓存和 tracking 判断。
 - [`roadmap/article-stats-target.md`](roadmap/article-stats-target.md)：ArticleStats 模型 direct-cutover 的历史设计记录；
@@ -49,8 +50,9 @@
 - [`cms-multi-entry-boundary.md`](./cms-multi-entry-boundary.md)：GraphQL、CLI、MCP 与 Plugin 复用同一 CMS facade 和领域用例的多入口架构。
 - [GraphQL 执行入口与请求预算](graphql-execution.md)：Phoenix 路由职责、请求合同、成本门禁和切换顺序。
 - [`graphql-resolver-boundary.md`](./graphql-resolver-boundary.md)：GraphQL resolver 越界审计、目标职责和 R1-R5 完成结果。
-- [`cms-outbox.md`](./cms-outbox.md)：当前 CMS Domain Outbox、typed event、Jobs Worker、Workflow 和
-  provider effect 边界；不建立 Dispatcher 或动态 handler registry。
+- [EventHub 设计](roadmap/event-hub.md)、[可靠性合同](roadmap/event-hub-execution.md)与[迁移计划](../migrations/event-hub.md)规划跨领域事件统一，尚未实施。
+- [CMS Domain Outbox](cms-outbox.md) 说明领域事件如何交给 Oban Worker，以及 Workflow 如何处理投递与重试。
+- [互动事件批量消费与故障恢复](cms-outbox-batch-consumption.md) 说明 `InteractionDispatcher` 如何分发待办，以及各消费者如何合批、确认和恢复。
 - [`cms-command.md`](./cms-command.md)：CMS 用户写命令、Receipt 幂等与 Confirmation 边界。
 - [`cms-write-boundary-contract.md`](./cms-write-boundary-contract.md)：CMS Command 的 receipt/write/workflow
   pipeline 目标合同、Gate/事务边界、编译后 contracts 与纯 Elixir 调用图检查，以及当前实现与自动化缺口。

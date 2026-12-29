@@ -9,7 +9,18 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
 
   alias GroupherServer.{Accounts, CMS, Pagi, Repo}
   alias Accounts.Model.User
-  alias CMS.Model.{Article, ArticleCoAuthor, ArticleCoAuthorRequest, Author}
+  alias CMS.Articles.CoAuthors.{Effects, Requests}
+
+  alias CMS.Model.{
+    Article,
+    ArticleBinding,
+    ArticleCoAuthor,
+    ArticleCoAuthorRequest,
+    Author,
+    CommunityLifecycle,
+    DocsTrashedArticle
+  }
+
   alias Helper.ORM
   alias Helper.ORM.Pagi.Order
 
@@ -222,6 +233,206 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
       nil -> {:error, :request_not_found}
     end
   end
+
+  @doc """
+  核对 `{请求 UUID, 文章 UUID, 请求修订, 事件}` 并返回当前可见的原发生集合。
+
+  复用详情的文章权限与管理 Gate；同一篇文章只复核一次。本查询不提供收件箱扫描的授权修订。
+  """
+  def visible_request_occurrences(%User{} = actor, candidates)
+      when is_list(candidates) and length(candidates) <= 500 do
+    ids =
+      for {id, _, _, _} <- candidates, Ecto.UUID.cast(id) == {:ok, id}, do: id
+
+    if length(ids) == length(candidates) do
+      {:ok, visible_occurrences(request_rows(ids), MapSet.new(candidates), actor)}
+    else
+      {:error, :permission_denied}
+    end
+  end
+
+  def visible_request_occurrences(_, _), do: {:error, :permission_denied}
+
+  @doc "在同一事务核验请求 UUID、原发生和其文章的全部社区依赖。"
+  def inbox_request_proofs(%User{} = actor, candidates) when length(candidates) <= 500 do
+    ids = for {id, _, _} <- candidates, Ecto.UUID.cast(id) == {:ok, id}, do: id
+
+    with true <- Repo.in_transaction?() and length(ids) == length(candidates),
+         rows <- request_rows(ids),
+         true <-
+           Enum.all?(rows, fn {_, article, _} ->
+             article.thread in [:post, :blog, :changelog, :doc]
+           end),
+         articles = Map.new(rows, fn {request, article, _} -> {request.id, article.id} end),
+         {:ok, dependencies} <- request_community_versions(Enum.uniq(Map.values(articles))),
+         versions = Map.new(dependencies, fn {_, community, version} -> {community, version} end),
+         {:ok, :current} <- verify_community_versions(versions) do
+      per_article =
+        Enum.group_by(dependencies, &elem(&1, 0), fn {_, community, version} ->
+          {Integer.to_string(community), version}
+        end)
+
+      expected =
+        MapSet.new(candidates, fn {id, revision, event} -> {id, articles[id], revision, event} end)
+
+      trashed = trashed_docs(rows)
+
+      active_rows =
+        Enum.reject(rows, fn {_, article, _} ->
+          not Map.has_key?(per_article, article.id) or MapSet.member?(trashed, article.id)
+        end)
+
+      visible = visible_occurrences(active_rows, expected, actor)
+
+      originals =
+        Map.new(rows, fn {request, _, author} ->
+          {request.id, Effects.original_recipient(request, %User{id: author.user_id})}
+        end)
+
+      deadlines =
+        Map.new(rows, fn {request, _, _} ->
+          {request.id, if(request.status == :pending, do: request.expires_at)}
+        end)
+
+      {:ok,
+       Map.new(expected, fn {id, article, revision, event} = occurrence ->
+         {{id, revision, event},
+          {MapSet.member?(visible, occurrence) and
+             (event != :created or originals[id] == actor.id),
+           Map.new(Map.get(per_article, article, [])), deadlines[id]}}
+       end)}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  @doc "区分有效请求身份和已永久清除绑定的 Doc。"
+  def request_source?(request_id, article_id) do
+    Repo.exists?(
+      from(request in ArticleCoAuthorRequest,
+        join: article in Article,
+        on: article.id == request.article_id,
+        join: binding in ArticleBinding,
+        on: binding.article_id == article.id,
+        where:
+          request.id == ^request_id and article.id == ^article_id and
+            article.thread in [:post, :blog, :changelog, :doc]
+      )
+    )
+  end
+
+  defp trashed_docs(rows) do
+    case for({_, %{thread: :doc, id: id}, _} <- rows, do: id) |> Enum.uniq() do
+      [] ->
+        MapSet.new()
+
+      ids ->
+        from(doc in DocsTrashedArticle, where: doc.article_id in ^ids, select: doc.article_id)
+        |> Repo.all()
+        |> MapSet.new()
+    end
+  end
+
+  @doc "锁定现行社区版本；遇到并发写入不等待，避免反向等待已持账号锁的事务。"
+  def verify_community_versions(versions) when map_size(versions) == 0, do: {:ok, :current}
+
+  def verify_community_versions(versions) when is_map(versions) and map_size(versions) <= 128 do
+    if Repo.in_transaction?() do
+      ids = Map.keys(versions)
+
+      current =
+        Repo.all(
+          from(lifecycle in CommunityLifecycle,
+            where: lifecycle.community_id in ^ids,
+            order_by: lifecycle.community_id,
+            lock: "FOR SHARE SKIP LOCKED",
+            select: {lifecycle.community_id, lifecycle.version}
+          )
+        )
+        |> Map.new()
+
+      cond do
+        current == versions -> {:ok, :current}
+        map_size(current) != map_size(versions) -> {:error, :unavailable}
+        true -> {:error, :stale_scan}
+      end
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  def verify_community_versions(_), do: {:error, :unavailable}
+
+  @doc "隔离采集候选文章的社区可见性依赖。版本快照用于比较连续性，不能代替 Gate。"
+  def request_community_versions(article_ids)
+      when is_list(article_ids) and length(article_ids) <= 500 do
+    versions =
+      Repo.all(
+        from(binding in ArticleBinding,
+          left_join: lifecycle in CommunityLifecycle,
+          on: lifecycle.community_id == binding.community_id,
+          where: binding.article_id in ^article_ids,
+          limit: 4097,
+          select: {binding.article_id, binding.community_id, lifecycle.version}
+        )
+      )
+
+    if length(versions) <= 4096 and
+         Enum.all?(versions, fn {_, _, version} -> is_integer(version) end) do
+      {:ok, MapSet.new(versions)}
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  defp request_rows(ids) do
+    Repo.all(
+      from(request in ArticleCoAuthorRequest,
+        join: article in Article,
+        on: article.id == request.article_id,
+        join: author in assoc(article, :author),
+        where: request.id in ^ids,
+        select: {request, article, author}
+      )
+    )
+  end
+
+  defp visible_occurrences(requests, expected, actor) do
+    now = DateTime.utc_now()
+
+    requests
+    |> Enum.filter(fn {request, _, _} ->
+      current_request?(request, now) and MapSet.member?(expected, request_occurrence(request))
+    end)
+    |> Enum.group_by(
+      fn {_, article, author} -> %{article | author: author} end,
+      fn {request, _, _} -> request end
+    )
+    |> Enum.flat_map(fn {article, requests} ->
+      if match?({:ok, _}, permissions(article, actor)) do
+        manager? =
+          Enum.any?(requests, &(&1.subject_user_id != actor.id)) and manager?(article, actor)
+
+        for request <- requests, request.subject_user_id == actor.id or manager? do
+          request_occurrence(request)
+        end
+      else
+        []
+      end
+    end)
+    |> MapSet.new()
+  end
+
+  defp request_occurrence(request) do
+    event = if request.status == :pending, do: :created, else: request.status
+    {request.id, request.article_id, request.revision, event}
+  end
+
+  defp current_request?(%{status: :pending, revision: revision} = request, now) do
+    match?({:ok, :pass}, Requests.pending(request, revision, now))
+  end
+
+  defp current_request?(_, _), do: true
 
   @doc "Loads the current member row for one Article User, if a membership exists."
   def member_for_user(%Article{} = article, user_id) when is_integer(user_id) do

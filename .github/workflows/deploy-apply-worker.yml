@@ -36,12 +36,20 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
 
+  workflow_dispatch:
+    inputs:
+      confirm_production_release:
+        description: Confirm production release after checking the GraphQL API rollout order
+        required: true
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
   group: deploy-apply-worker-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 jobs:
   validate:
@@ -54,11 +62,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -76,7 +80,7 @@ jobs:
     name: Deploy Apply Worker
     needs: validate
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
 
     steps:
       - uses: actions/checkout@v7
@@ -84,11 +88,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -96,7 +96,7 @@ jobs:
       - name: Verify required Icons release
         run: |
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            if node frontend/icons/distribution/verify-host-release.mjs; then exit 0; fi
+            if bun frontend/icons/distribution/verify-host-release.mjs; then exit 0; fi
             sleep 30
           done
           exit 1

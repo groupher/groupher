@@ -1,5 +1,78 @@
 import { graphql } from '~/graphql/authoring'
 
+export const communitySubscriptionChoice = graphql(`
+  query CommunitySubscriptionChoice($community: String!) {
+    communitySubscriptionChoice(community: $community) {
+      postAvailable
+      topicAvailable
+      current {
+        subscriptionId
+        revision
+        paused
+        emailEnabled
+      }
+    }
+  }
+`)
+
+export const updateCommunitySubscription = graphql(`
+  mutation UpdateCommunitySubscription(
+    $community: String!
+    $commandId: ID!
+    $action: CommunitySubscriptionAction!
+    $subscriptionId: ID!
+    $revision: Int!
+  ) {
+    updateCommunitySubscription(
+      community: $community
+      commandId: $commandId
+      action: $action
+      subscriptionId: $subscriptionId
+      revision: $revision
+    ) {
+      receipt {
+        subscriptionId
+        revision
+      }
+      current {
+        subscriptionId
+        revision
+        paused
+        emailEnabled
+      }
+    }
+  }
+`)
+
+export const pagedOwnCommunitySubscriptions = graphql(`
+  query PagedOwnCommunitySubscriptions($pagi: PagiInput) {
+    pagedOwnCommunitySubscriptions(pagi: $pagi) {
+      entries {
+        slug
+        title
+      }
+      ...PagedCommunitiesPageInfo
+    }
+  }
+`)
+
+export const pagedCommunitySubscribers = graphql(`
+  query PagedCommunitySubscribers($community: String!, $pagi: PagiInput) {
+    pagedCommunitySubscribers(community: $community, pagi: $pagi) {
+      entries {
+        login
+        nickname
+      }
+      pageInfo {
+        ... on OffsetPageInfo {
+          hasNextPage
+          hasPreviousPage
+        }
+      }
+    }
+  }
+`)
+
 export const subscribedCommunities = graphql(`
   "Anyone can get anyone's subscribed communities"
   query PagedSubscribedCommunities($login: String!, $filter: UserListFilter, $pagi: PagiInput) {
@@ -26,6 +99,7 @@ export const community = graphql(`
       desc
       logo
       subscribersCount
+      subscriptionChoicesEnabled
       homepage
       articlesCount
       views
@@ -268,6 +342,19 @@ export const pagedCommunities = graphql(`
         ...CommunityFields
         contributesDigest
         viewerHasSubscribed @include(if: $userHasLogin)
+      }
+      ...PagedCommunitiesPageInfo
+    }
+  }
+`)
+
+/** Current account's Community administration memberships. */
+export const administeredCommunities = graphql(`
+  query AdministeredCommunities($pagi: PagiInput) {
+    administeredCommunities(pagi: $pagi) {
+      entries {
+        ref
+        ...CommunityFields
       }
       ...PagedCommunitiesPageInfo
     }

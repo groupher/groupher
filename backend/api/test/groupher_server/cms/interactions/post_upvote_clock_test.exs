@@ -1,104 +1,63 @@
 defmodule GroupherServer.Test.CMS.Interactions.PostUpvoteClockTest do
   use ExUnit.Case, async: false
-
   import Ecto.Query
   import GroupherServer.Support.Factory, only: [mock_article: 1]
-
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Analysis, CMS, Repo}
-  alias CMS.Model.{Article, PostReactionInfo}
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Interactions.Model.{ReactionStats, InteractionEvent}
+  alias CMS.Interactions.Projection.AsyncStats
+  alias CMS.Outbox.InteractionDispatcher
 
-  test "首建竞争事务回滚、已有行被占用，点赞都在获得写锁后记时" do
+  test "前台点赞不等待已发布统计行，来源时间与后续独立发布均可核对" do
     Sandbox.unboxed_run(Repo, fn ->
       {community, article, _, actor} = mock_article(:post)
-      owner = self()
-      target = from(a in Article, where: a.id == ^article.id)
+      assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      assert {:ok, _} = AsyncStats.publish([article.id])
+      assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
+      stats = from(s in ReactionStats, where: s.article_id == ^article.id and s.type == "upvote")
+      parent = self()
+
+      holder =
+        Task.async(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            Repo.transact_result(fn ->
+              Repo.one!(from(s in stats, select: s.id, lock: "FOR UPDATE"))
+              send(parent, {:locked, self()})
+
+              receive do
+                :release -> {:ok, :done}
+              after
+                10_000 -> {:error, :barrier_timeout}
+              end
+            end)
+          end)
+        end)
+
+      assert_receive {:locked, pid}, 3_000
 
       try do
-        for revision <- [1, 3] do
-          assert {:error, {:release, waiter, earliest}} =
-                   Repo.transact(fn ->
-                     if revision == 1 do
-                       Repo.insert!(%PostReactionInfo{article_id: article.id})
-                     else
-                       Repo.one!(
-                         from(r in PostReactionInfo,
-                           where: r.article_id == ^article.id,
-                           select: r.id,
-                           lock: "FOR UPDATE"
-                         )
-                       )
-                     end
+        writer =
+          Task.async(fn ->
+            Sandbox.unboxed_run(Repo, fn ->
+              CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+            end)
+          end)
 
-                     waiter =
-                       Task.async(fn ->
-                         Sandbox.unboxed_run(Repo, fn ->
-                           Repo.transact(fn ->
-                             pid = Repo.one!(select(target, [], fragment("pg_backend_pid()")))
-                             send(owner, {:voting, pid})
-                             CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
-                           end)
-                         end)
-                       end)
-
-                     assert_receive {:voting, pid}, 5_000
-
-                     observed =
-                       wait_for_block!(target, pid, System.monotonic_time(:millisecond) + 3000)
-
-                     earliest = observed |> DateTime.truncate(:second) |> DateTime.add(1, :second)
-
-                     # 字段精度为秒。跨过下一个数据库整秒再解锁，才能区分等待前后的取值。
-                     wait_us = DateTime.diff(earliest, observed, :microsecond)
-                     Process.sleep(div(wait_us + 999, 1000))
-                     {:error, {:release, waiter, earliest}}
-                   end)
-
-          assert {:ok, _} = Task.await(waiter, 10_000)
-
-          info =
-            Repo.one!(
-              from(r in PostReactionInfo,
-                where: r.article_id == ^article.id,
-                select: map(r, [:upvotes_count, :interaction_revision, :interaction_snapshot_at])
-              )
-            )
-
-          assert info.interaction_revision == revision
-          assert info.upvotes_count == 1
-          assert DateTime.compare(info.interaction_snapshot_at, earliest) in [:eq, :gt]
-
-          event =
-            Repo.get_by!(Analysis.Model.MetricEvent,
-              article_id: article.id,
-              interaction_revision: revision
-            )
-
-          assert event.occurred_at == info.interaction_snapshot_at
-          assert event.total_after == 1
-
-          assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
-        end
+        assert {:ok, {:ok, _}} = Task.yield(writer, 3_000)
+        events = Repo.all(from(e in InteractionEvent, where: e.article_ref == ^article.id))
+        assert length(events) == 3
+        assert Enum.all?(events, &match?(%DateTime{}, &1.occurred_at))
       after
-        assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
+        send(pid, :release)
       end
+
+      assert {:ok, :done} = Task.await(holder)
+      assert {:ok, _} = InteractionDispatcher.dispatch()
+      assert {:ok, _} = AsyncStats.publish([article.id])
+      assert 1 == Repo.one!(select(stats, [s], s.count))
+      assert {:ok, _} = CMS.Interactions.MemberPreviews.run()
+      assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
     end)
-  end
-
-  defp wait_for_block!(target, pid, deadline) do
-    query =
-      select(target, [], {
-        fragment("pg_backend_pid() = ANY(pg_blocking_pids(?::int))", ^pid),
-        type(fragment("clock_timestamp()"), :utc_datetime_usec)
-      })
-
-    case Repo.one!(query) do
-      {true, observed} ->
-        observed
-
-      {false, _} ->
-        assert System.monotonic_time(:millisecond) < deadline, "点赞未等在计数行上"
-        wait_for_block!(target, pid, deadline)
-    end
   end
 end

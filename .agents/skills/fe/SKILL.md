@@ -11,7 +11,7 @@ description: 在 Groupher 的 Core 和各产品宿主中开发或评审组件、
 
 从受影响的宿主路由入手，按[目录归属](../../../docs/rules/fe.md#目录归属)定位负责该功能的 UI、查询、手写的 GraphQL operation 或服务端 handler。修改 Core 时，找出使用该能力的宿主，在相关宿主中验证共享行为。修改 Widget 时，检查其嵌入运行环境。
 
-普通 GraphQL 请求统一使用 `/graphql`，每个 HTTP 请求选择一个操作。修改分页选集时核对真实请求的页大小、模式和 revision，SSR 与浏览器复用分页变量构造，并用代表性操作和变量运行严格回放。 [GraphQL 开发维护](../../../docs/architecture/graphql-execution.md#开发维护) · [验收矩阵](../../../docs/infra/tooling/validation.md#graphql-验收矩阵)
+普通 GraphQL 请求统一使用 `/graphql`。修改分页选集时核对真实请求的页大小、模式和 revision，SSR 与浏览器复用分页变量构造，并用代表性操作和变量运行严格回放。 [GraphQL 开发维护](../../../docs/architecture/graphql-execution.md#开发维护) · [验收矩阵](../../../docs/infra/tooling/validation.md#graphql-验收矩阵)
 
 ## 评审组件
 
@@ -32,6 +32,8 @@ description: 在 Groupher 的 Core 和各产品宿主中开发或评审组件、
 - 默认宿主不得加载 Widget 的 loader、运行时或 CSS。Widget 负责自己的 Lit/Shadow DOM 运行时和专用 CSS 构建；只能从 Core 引用范围明确的共享契约或工具。
 - Rich Editor 的运行时和 CSS 在编辑器入口延迟加载，Widget 中的编辑器也遵守此约定。
 - 修改 provider、依赖时间的 UI、动态导入或共享导出时，检查服务端与客户端边界、首次渲染稳定性和打包影响。
+
+公开路由或共享导入发生变化时，按[统一验收指南](../../../docs/infra/tooling/acceptance/scenarios.md)分别观察真实原始 HTML、Hydration 和生产构建目标。按 KB 报告体积，浏览器请求与静态构建产物分别取证。
 
 ## 验证
 

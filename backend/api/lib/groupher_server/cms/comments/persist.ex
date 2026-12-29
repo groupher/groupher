@@ -153,9 +153,21 @@ defmodule GroupherServer.CMS.Comments.Persist do
              where: body.comment_id == ^comment.id and body.version == ^expected_version
            )
            |> Repo.update_all(set: updates) do
-        {1, _} -> {:ok, Repo.preload(comment, :body, force: true)}
+        {1, _} -> preload_full_body(comment)
         {0, _} -> body_update_error(comment.id)
       end
+    end
+  end
+
+  @doc "强制回读完整正文，避免复用调用方已有的部分选列。"
+  @spec preload_full_body(Comment.t()) :: T.domain_res(Comment.t())
+  def preload_full_body(%Comment{} = comment) do
+    case Repo.preload(comment, :body, force: true) do
+      %Comment{body: %CommentBody{} = body} = loaded ->
+        {:ok, %{loaded | body: %{body | project_selection: :full}}}
+
+      _ ->
+        {:error, CMS.ErrorCat.comment_body_not_found()}
     end
   end
 
@@ -178,12 +190,53 @@ defmodule GroupherServer.CMS.Comments.Persist do
           version: body.version + 1
         }
 
-        with {:ok, _body} <- body |> CommentBody.changeset(attrs) |> Repo.update() do
+        changeset =
+          if Repo.exists?(
+               from(s in CMS.Model.WidgetSubmission, where: s.comment_id == ^comment.id)
+             ) do
+            CommentBody.tombstone_changeset(body, attrs)
+          else
+            CommentBody.changeset(body, attrs)
+          end
+
+        with {:ok, _body} <- Repo.update(changeset) do
           {:ok, Repo.preload(comment, :body, force: true)}
         end
 
       nil ->
         {:error, CMS.ErrorCat.comment_body_not_found()}
+    end
+  end
+
+  @doc "恢复命令持有评论及生命周期锁后，在同一事务中还原删除前的正文。"
+  def restore_deleted(%Comment{} = comment, operation_ref) do
+    with true <- Repo.in_transaction?(),
+         {:ok, %{state: :deleted} = lifecycle} <- CMS.Comments.Lifecycle.lock(comment.id),
+         {:ok, restored} <- restore_body(comment),
+         {:ok, _} <- CMS.Comments.Lifecycle.restore(lifecycle, operation_ref) do
+      {:ok, restored}
+    else
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, :comment_not_deleted}
+    end
+  end
+
+  defp restore_body(comment) do
+    query =
+      from(b in CommentBody,
+        where: b.comment_id == ^comment.id,
+        select_merge: %{body_before_deletion: b.body_before_deletion},
+        lock: "FOR UPDATE"
+      )
+
+    case Repo.one(query) do
+      %CommentBody{body_before_deletion: saved} = body when is_map(saved) ->
+        with {:ok, _} <- body |> CommentBody.restore_changeset() |> Repo.update() do
+          {:ok, Repo.preload(comment, :body, force: true)}
+        end
+
+      _ ->
+        {:error, :comment_body_unavailable}
     end
   end
 
@@ -198,9 +251,12 @@ defmodule GroupherServer.CMS.Comments.Persist do
   defp question_post?(_article), do: false
 
   defp insert_body(%Comment{} = comment, payload) do
-    %CommentBody{}
-    |> CommentBody.changeset(body_attrs(payload, 1) |> Map.put(:comment_id, comment.id))
-    |> Repo.insert()
+    attrs = Map.put(body_attrs(payload, 1), :comment_id, comment.id)
+
+    case Repo.insert(CommentBody.changeset(%CommentBody{}, attrs)) do
+      {:ok, body} -> {:ok, %{body | project_selection: :full}}
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   defp body_attrs(payload, version) do

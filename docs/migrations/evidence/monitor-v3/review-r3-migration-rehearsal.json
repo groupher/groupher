@@ -1,0 +1,101 @@
+{
+  "database": "groupher_groupher_f9fb3a1b_f9fb3a1bf91ac25b_test",
+  "baseline_migrations": 869,
+  "prior_migrations": 887,
+  "final_migrations": 890,
+  "steps": [
+    {
+      "step": "upgrade-drop",
+      "seconds": 24.553,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-create",
+      "seconds": 10.451,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-restore",
+      "seconds": 3.15,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-before-audit",
+      "seconds": 10.771,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-prior",
+      "seconds": 10.277,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-prior-audit",
+      "seconds": 15.819,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-final",
+      "seconds": 8.277,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-after-audit",
+      "seconds": 14.606,
+      "exit_code": 0
+    },
+    {
+      "step": "upgrade-readback",
+      "seconds": 9.402,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-drop",
+      "seconds": 18.002,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-create",
+      "seconds": 9.721,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-restore",
+      "seconds": 3.23,
+      "exit_code": 0
+    },
+    {
+      "step": "recovery-audit",
+      "seconds": 18.631,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-drop",
+      "seconds": 22.202,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-create",
+      "seconds": 18.131,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-migrate",
+      "seconds": 37.133,
+      "exit_code": 0
+    },
+    {
+      "step": "empty-audit",
+      "seconds": 15.338,
+      "exit_code": 0
+    }
+  ],
+  "restored_schema_and_fingerprints": true,
+  "other_environment_registry_unchanged": true,
+  "dump_sha256": "609e6a8c3ae464df354a8907c8959f1fbdaef5e68e49ca2cbe3b643a86e659b8",
+  "real_job_on_original_data_passed": true,
+  "original_manual_and_evidence_preserved": true,
+  "cursor_aligned_utc_900_not_future": true,
+  "failed_first_job_readback": "r3-first-upgrade-failed/",
+  "runner_pool_size": 2
+}

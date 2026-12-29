@@ -1,8 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import {
   buildSchema,
@@ -18,6 +17,7 @@ import {
   typeFromAST,
 } from 'graphql'
 
+import { monitorDocuments, sharedDocuments } from '../../../codegen.ts'
 import {
   DEFAULT_EFFECTIVE_PAGI_CONFIG,
   articlePagiRequest,
@@ -31,10 +31,9 @@ const read = (source) => fs.readFileSync(path.join(root, source), 'utf8')
 const backend = 'backend/api'
 const fixtures = 'contracts/graphql/fixtures'
 const schema = buildSchema(read(`${backend}/schema.graphql`))
-const codegen = read('codegen.ts').split('documents: [')[1].split('],')[0]
 const codegenPaths = [
   ...new Set(
-    [...codegen.matchAll(/'([^']+)'/g)].flatMap(([, pattern]) =>
+    [...sharedDocuments, ...monitorDocuments].flatMap((pattern) =>
       fs.globSync(pattern, { cwd: root }),
     ),
   ),
@@ -66,6 +65,8 @@ function sampleValue(type) {
       return 1
     case 'Float':
       return 1
+    case 'UUID':
+      return '00000000-0000-4000-8000-000000000001'
     case 'ID':
       return '1'
     case 'DateTime':
@@ -123,16 +124,18 @@ async function generatedRows() {
     }
   }
 
-  const generatedPath = 'frontend/core/lib/graphql/generated/graphql.ts'
-  const code = stripTypeScriptTypes(
-    read(generatedPath).replace(/^import .*TypedDocumentNode.*\n/m, ''),
-  )
-  const generated = await import(
-    `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
-  )
-  const rows = Object.values(generated)
-    .filter((document) => document.kind === Kind.DOCUMENT)
-    .flatMap((document) => operationRows(document, sources, 'generated'))
+  const rows = []
+  for (const generatedPath of [
+    'frontend/core/lib/graphql/generated/graphql.ts',
+    'frontend/core/lib/graphql/generated/monitor/graphql.ts',
+  ]) {
+    const generated = await import(pathToFileURL(path.join(root, generatedPath)).href)
+    rows.push(
+      ...Object.values(generated)
+        .filter((document) => document.kind === Kind.DOCUMENT)
+        .flatMap((document) => operationRows(document, sources, 'generated')),
+    )
+  }
   const names = new Set(rows.map(({ name }) => name))
   const missing = Object.keys(sources).filter((name) => !names.has(name))
   if (missing.length) throw new Error(`缺少必测生成操作: ${missing.join(', ')}`)
@@ -271,18 +274,6 @@ function generatedOperation(generated, name) {
   return row
 }
 
-function directOffsetRows(generated) {
-  const { operations, sizes } = requiredPagination.direct_offset
-  return operations.flatMap((name) => {
-    const row = generatedOperation(generated, name)
-    return sizes.map((size) => ({
-      ...row,
-      scenario: `direct-offset-${size}`,
-      variables: { ...row.variables, pagi: offset(size).offset },
-    }))
-  })
-}
-
 // 预算边界以实际生成文档为准，最大页用来观测公开合同可表达的请求。
 function paginationBoundaries(generated) {
   const boundaries = JSON.parse(read(`${fixtures}/pagination-budget-boundaries.json`))
@@ -321,8 +312,8 @@ function paginationBoundaries(generated) {
 // 复用 SSR 查询选项所调用的纯构造函数，并覆盖非平台默认值和 Cursor 模式。
 function ssrRows(generated) {
   const community = 'frontend/community/src/server/community.ts'
-  const dash = 'frontend/dash/src/server/community.ts'
-  const dashCms = 'frontend/dash/src/server/cms.ts'
+  const dash = 'frontend/workspace/src/server/community.ts'
+  const dashCms = 'frontend/workspace/src/server/cms.ts'
   const filter = { community: 'home' }
   const configs = {
     'route-inputs': DEFAULT_EFFECTIVE_PAGI_CONFIG,
@@ -377,7 +368,6 @@ const internal = Object.keys(requiredInternalOperations).flatMap(internalRows)
 const rows = deduplicate([
   ...generated,
   ...paginationBoundaries(generated),
-  ...directOffsetRows(generated),
   ...ssrRows(generated),
   ...internal,
   ...fixtureRows(),

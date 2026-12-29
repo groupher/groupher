@@ -90,8 +90,8 @@ export function createHubIdentityGuard(
 ) {
   let initial: Promise<THubIdentity> | undefined
 
-  const readIdentity = async (): Promise<THubIdentity> => {
-    const response = await request('/api/identity', { cache: 'no-store' })
+  const readIdentity = async (signal?: AbortSignal): Promise<THubIdentity> => {
+    const response = await request('/api/identity', { cache: 'no-store', signal })
     if (!response.ok) throw new Error('Could not verify the Dev Hub identity.')
     const identity = (await response.json()) as {
       instanceId?: unknown
@@ -113,10 +113,10 @@ export function createHubIdentityGuard(
     return null
   }
 
-  const initialize = () =>
+  const initialize = (signal?: AbortSignal) =>
     (initial ??= (async () => {
       const expected = readPageIdentity()
-      const current = await readIdentity()
+      const current = await readIdentity(signal)
       if (
         expected !== undefined &&
         (expected?.instanceId !== current?.instanceId || expected?.repoRoot !== current?.repoRoot)
@@ -125,10 +125,13 @@ export function createHubIdentityGuard(
           'The Dev Hub instance changed. Reload this page before controlling services.',
         )
       return current
-    })())
-  const mutationHeaders = async (): Promise<Record<string, string>> => {
-    const expected = await initialize()
-    const current = await readIdentity()
+    })().catch((error) => {
+      initial = undefined
+      throw error
+    }))
+  const mutationHeaders = async (signal?: AbortSignal): Promise<Record<string, string>> => {
+    const expected = await initialize(signal)
+    const current = await readIdentity(signal)
     if (expected?.instanceId !== current?.instanceId || expected?.repoRoot !== current?.repoRoot) {
       throw new Error('The Dev Hub instance changed. Reload this page before controlling services.')
     }
@@ -319,4 +322,40 @@ export function subscribeServiceLogs(id: string, listener: TLogListener): () => 
     listeners.delete(listener)
     if (listeners.size === 0) logListeners.delete(id)
   }
+}
+
+export class ScenarioControlHTTPError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message)
+  }
+}
+
+export async function requestScenarioControl<T>(
+  path: string,
+  method: 'GET' | 'POST',
+  options: { ids?: string[]; signal?: AbortSignal } = {},
+): Promise<T> {
+  const response = await fetch('/api/scenarios/control/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(await mutationHeaders(options.signal)) },
+    body: options.ids ? JSON.stringify({ ids: options.ids }) : undefined,
+    cache: 'no-store',
+    signal: options.signal,
+  })
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: string
+      code?: string
+    } | null
+    throw new ScenarioControlHTTPError(
+      body?.error || `场景操作失败 (HTTP ${response.status})`,
+      response.status,
+      body?.code,
+    )
+  }
+  return (await response.json()) as T
 }

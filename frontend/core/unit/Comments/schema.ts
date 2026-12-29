@@ -16,7 +16,7 @@ const commentPage = graphql(`
       entries {
         ...CommentPublicFields
         replyToComment {
-          ...CommentPublicFields
+          ...CommentReferenceFields
         }
         replies {
           ...CommentPublicReplyFields
@@ -25,7 +25,7 @@ const commentPage = graphql(`
       pinnedEntries {
         ...CommentPublicFields
         replyToComment {
-          ...CommentPublicFields
+          ...CommentReferenceFields
         }
         replies {
           ...CommentPublicReplyFields
@@ -61,12 +61,16 @@ const updateComment = graphql(`
   mutation UpdateComment(
     $comment: CommentPathInput!
     $bodyBag: ArtimentBodyBagInput!
+    $itemEdits: [WidgetItemEditInput!]
+    $annotationNotes: [AnnotationNoteEditInput!]
     $expectedVersion: Int!
     $commandId: ID!
   ) {
     updateComment(
       comment: $comment
       bodyBag: $bodyBag
+      itemEdits: $itemEdits
+      annotationNotes: $annotationNotes
       expectedVersion: $expectedVersion
       commandId: $commandId
     ) {
@@ -142,6 +146,10 @@ const reconcileComments = graphql(`
         commentInnerId
         comment {
           ...CommentFields
+          publishedViewerHasUpvoted
+          emotions {
+            publishedViewerHasReacted
+          }
           article {
             innerId
             commentsRevision
@@ -177,12 +185,16 @@ const upvoteComment = graphql(`
       }
       upvotesCount
       commentInteractionRevision
+      upvoteRevision
+      emotionStatsRevision
       reactionOutcome
       previewRequested
       emotions {
         ...CommentEmotionFields
+        publishedViewerHasReacted
       }
       viewerHasUpvoted
+      publishedViewerHasUpvoted
       replyToComment {
         innerId
       }
@@ -200,12 +212,16 @@ const undoUpvoteComment = graphql(`
       }
       upvotesCount
       commentInteractionRevision
+      upvoteRevision
+      emotionStatsRevision
       reactionOutcome
       previewRequested
       emotions {
         ...CommentEmotionFields
+        publishedViewerHasReacted
       }
       viewerHasUpvoted
+      publishedViewerHasUpvoted
       replyToComment {
         innerId
       }
@@ -222,9 +238,15 @@ const emotionToComment = graphql(`
   ) {
     emotionToComment(comment: $comment, emotion: $emotion, commandId: $commandId) {
       innerId
+      meta {
+        ...CommentMetaFields
+      }
       upvotesCount
       viewerHasUpvoted
+      publishedViewerHasUpvoted
       commentInteractionRevision
+      upvoteRevision
+      emotionStatsRevision
       reactionOutcome
       previewRequested
       replyToComment {
@@ -232,6 +254,7 @@ const emotionToComment = graphql(`
       }
       emotions {
         ...CommentEmotionFields
+        publishedViewerHasReacted
       }
     }
   }
@@ -246,9 +269,15 @@ const undoEmotionToComment = graphql(`
   ) {
     undoEmotionToComment(comment: $comment, emotion: $emotion, commandId: $commandId) {
       innerId
+      meta {
+        ...CommentMetaFields
+      }
       upvotesCount
       viewerHasUpvoted
+      publishedViewerHasUpvoted
       commentInteractionRevision
+      upvoteRevision
+      emotionStatsRevision
       reactionOutcome
       previewRequested
       replyToComment {
@@ -256,6 +285,7 @@ const undoEmotionToComment = graphql(`
       }
       emotions {
         ...CommentEmotionFields
+        publishedViewerHasReacted
       }
     }
   }

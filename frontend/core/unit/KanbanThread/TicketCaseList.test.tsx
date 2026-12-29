@@ -7,6 +7,7 @@ import { ticketQueries } from '~/query/ticket'
 
 import TicketCaseList from './TicketCaseList'
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/schemas/pages/ticket', async (load) => ({
   ...(await load<typeof import('~/schemas/pages/ticket')>()),
   ticketPageInternal: parse(

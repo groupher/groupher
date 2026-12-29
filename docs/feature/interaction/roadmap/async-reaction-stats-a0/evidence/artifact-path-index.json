@@ -1,0 +1,1096 @@
+{
+  "indexed_at": "2026-12-19T17:10:47.761671+00:00",
+  "scope": "26个关键结果内显式path形式的.playwright证据索引；正式162窗由matrix-raw-validation另行核验。",
+  "source_reports": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/stats-cost-result.json",
+      "sha256": "6796298868312e00493a2a1e5625af8c6f6057d11256388a33eea1f1680c866a"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/stats-protocol.json",
+      "sha256": "ffec8955f36b1205a44372c784e2a6018ef9f59138c1f3e118b22ed8e610cc74"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/physical-fact-concurrency-result.json",
+      "sha256": "bb38a0a66dc960594370cea4b85de1c370c21976437aacde2b3c642212039c2a"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/physical-fact-concurrency-counts.json",
+      "sha256": "c6d6acb3f681b99bb65fe8a9ac86395aad35c63afd81b6216580b90337a24b25"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/real-publication-lock.json",
+      "sha256": "ff0529ab657b1443c36c56867e8fa4c5488bb1aa39b43b08ac2999c227de6952"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/real-stats-loss-repair.json",
+      "sha256": "94b16933ebdbeb211c832709a5cc5335eb7b1bc0485c59fdde50edd0d2139966"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/outbox-auto-flush.json",
+      "sha256": "47b57bdbcadfe05b35f34d3147e847fc236d3e0fd678ebd20a1a48178329ad7d"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/outbox-auto-plans.json",
+      "sha256": "bda4ade4b2ab30a046996d4b19f5c9297d68819aa032c19b9fa3b166e31d3379"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/fairness-domain-small-result.json",
+      "sha256": "bea56b2ed0b829dbc6e79a987baf1472d53471ae779b26881d809e5e649e908a"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/fairness-domain-million-result.json",
+      "sha256": "d84375b920eccc499db51a089e82b06f7e43d7a7c3e0da11bb088af01428f725"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/domain-recovery-result.json",
+      "sha256": "d9612d868d57b8c670a0ec4af1fec69dba689b46449435f5bbbc3c99f1b30e3f"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/consumer-progress-result.json",
+      "sha256": "3f793c8b5a9826e2ec7036269c8fb6345e6d65b72d639d84cc968d97427beee2"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/domain-hundred-result.json",
+      "sha256": "9077a879870ac10f9152668163bb7055387c4752d69f67fbf4f82c130e531825"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/retirement-result.json",
+      "sha256": "2beb4b5edabcf1daff91d0801a0e4d082e04c5ae6fc2b29340106b06f0793ab0"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/publication-visibility-result.json",
+      "sha256": "868674955a88fff2fb853f5d36582e77bc8db2a72509c93dfa05ad64239c7bd1"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/analysis-auto-result.json",
+      "sha256": "89b4fc0be1098f14d29d75e2b096dcffe9dad3bfa0e3819e9836de765bd16ac8"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/analysis-small-continuous-result.json",
+      "sha256": "bf092a1330e1070e947efac304d886c62b30f85cdb3fdce71f77b646de877c57"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/analysis-backoff-result.json",
+      "sha256": "7beaa7b86a99fda6f26543c10c4266104dd5068744c025bc265bc9d48650642d"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/analysis-archive-result.json",
+      "sha256": "384dcb356e875f0b0644a3d832cf9a03885cbe9739441a89014a949d355fb70a"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/analysis-real-source-cutoff-result.json",
+      "sha256": "5e45049ad9b00971d2105c17a94701376fa18d1439497d0ebc9e6ff3e06eddcd"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/analysis-storage-result.json",
+      "sha256": "f7cd37afab2709d5a4f8955b704b3e6237206d692c46a9d03780ef11678b8530"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/whole-cost-progress-result.json",
+      "sha256": "f9ae7c459d6a66904a5ec807641653c21a1d3aa37d634240546beee2156beb2e"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/outage-recovery-result.json",
+      "sha256": "c9e33fe817dd1e2eddee5f1e404d98d5d106c37ff7c46e1901dd5b4d76b56c5a"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/sustainable-corrected-result.json",
+      "sha256": "b224226184389513b8779afe254efe25f5d791a08952d98932c9dab4169e7412"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/native-notification-lock-reproduction.json",
+      "sha256": "f999238d5d4d0d48fe8b42fa66e687df00624f28d4ca41989c9f2f695870b1bb"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/native-interaction-sql-result.json",
+      "sha256": "ae90bad851e3d8c8b629a55f5b845bbcd98fbaa47a09f80185ac4f19d21ba7ce"
+    }
+  ],
+  "paths": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-backoff-r1-archive.json",
+      "kind": "file",
+      "bytes": 8337,
+      "references": [
+        {
+          "report": "analysis-backoff-result.json",
+          "expected_sha256": "b55edfdf28f51177abd55c260211a959d748b851bedbf6306d2bf262a8ce2874"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-backoff-r1-auto.json",
+      "kind": "file",
+      "bytes": 4662,
+      "references": [
+        {
+          "report": "analysis-backoff-result.json",
+          "expected_sha256": "a466f0ac012a8f885319cdf04db72573947d7d6da69f057eced515b631a2ad18"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-backoff-r1-protocol.json",
+      "kind": "file",
+      "bytes": 606,
+      "references": [
+        {
+          "report": "analysis-backoff-result.json",
+          "expected_sha256": "b16525bd5321bc865a996e7aa339b974dc52f34d0ad459d2322a8f7413006e91"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-backoff-r1.json",
+      "kind": "file",
+      "bytes": 1129,
+      "references": [
+        {
+          "report": "analysis-backoff-result.json",
+          "expected_sha256": "f92a19bf9b089c79fe6391e68034bcfc4fcceadc79f227e35936497111e2a5c0"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-backoff-r1.log",
+      "kind": "file",
+      "bytes": 276,
+      "references": [
+        {
+          "report": "analysis-backoff-result.json",
+          "expected_sha256": "697c7936f3fe7ef362cea23ea15c9ba0ff6a05122465043056f11ba572e1bbaf"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-small-continuous-r3.json",
+      "kind": "file",
+      "bytes": 11243,
+      "references": [
+        {
+          "report": "analysis-small-continuous-result.json",
+          "expected_sha256": "dc33ffbca188dcdd78c51bf0574dd185225ca0e55ecd34dc55688abc02802644"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-small-continuous-r3.json.ndjson",
+      "kind": "file",
+      "bytes": 10649,
+      "references": [
+        {
+          "report": "analysis-small-continuous-result.json",
+          "expected_sha256": "c0e46e4214c15686ad2202fe845572a73ad9f46b085b79b4ee71feac56d65b65"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-small-continuous-r3.log",
+      "kind": "file",
+      "bytes": 267,
+      "references": [
+        {
+          "report": "analysis-small-continuous-result.json",
+          "expected_sha256": "d0caef268620eb389acf6a26f322e6460b8aba0dc0ca0a93eff3a01bf03479eb"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.add-remove.json",
+      "kind": "file",
+      "bytes": 248,
+      "references": [
+        {
+          "report": "analysis-real-source-cutoff-result.json",
+          "expected_sha256": "f0c746864d2476b43048b6327dbc7a44b4b6e9be13deb3faf6096d337c8da999"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.content-conflict.json",
+      "kind": "file",
+      "bytes": 161,
+      "references": [
+        {
+          "report": "analysis-real-source-cutoff-result.json",
+          "expected_sha256": "674e12fce1457d701c4e5c056b273886c46abb6d6320025779a40cca29562605"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.continuous-repair.json",
+      "kind": "file",
+      "bytes": 2345,
+      "references": [
+        {
+          "report": "analysis-real-source-cutoff-result.json",
+          "expected_sha256": "feac5be2a31dfef3facfe96e4cf8ad115fdac35d7f3b0aaed59ab4cd973a173b"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.cutoff-scope.json",
+      "kind": "file",
+      "bytes": 130,
+      "references": [
+        {
+          "report": "analysis-real-source-cutoff-result.json",
+          "expected_sha256": "09c9d7524a9a8872e7b5593b41f73c9f5b4e84389c1e7fa4bcffe10639b1230a"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.log",
+      "kind": "file",
+      "bytes": 1644,
+      "references": [
+        {
+          "report": "analysis-real-source-cutoff-result.json",
+          "expected_sha256": "46bed11bc504ba13f0c5ee7865a06eb699b875b88f4423fccb8749f3823ef9f6"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-storage-r1-sources.json",
+      "kind": "file",
+      "bytes": 1198,
+      "references": [
+        {
+          "report": "analysis-storage-result.json",
+          "expected_sha256": "93aa095f249c58e344d9823fe69308eca738821deb47477fbe17030a715aca34"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-storage-r1.json",
+      "kind": "file",
+      "bytes": 17081,
+      "references": [
+        {
+          "report": "analysis-storage-result.json",
+          "expected_sha256": "ddb1b41b807a22ec3241561e15ca696a194c1a22ecd03611d3be9fc7df34e971"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-storage-r1.log",
+      "kind": "file",
+      "bytes": 1183,
+      "references": [
+        {
+          "report": "analysis-storage-result.json",
+          "expected_sha256": "b36bbb9c41ac2981f10218bc6f211d9c91af6287a5d5cf5abfb47f0226cc0bc8"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/comment-emotion-registry-r1.log",
+      "kind": "file",
+      "bytes": 14534,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "e2c5b7672fe14e0960f22498d6d2ae6a8d6e6305f7ffa95a30fea5bd4aa877bc"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5-sources.json",
+      "kind": "file",
+      "bytes": 647,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "698af34cc111edc253af9475e26d6f24be1c230adca38df32ee841659f71c122"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5.after-recovery.json",
+      "kind": "file",
+      "bytes": 469,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "ea9c09375482c72cb1cf3460111b7c7c7b39be0d6aca4d0a367c45174612e76d"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5.before-recovery.json",
+      "kind": "file",
+      "bytes": 323,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "007eaabd23d127be25a2f05db9f98a7f60c52776c50c732719d17a80cf8d9be7"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5.log",
+      "kind": "file",
+      "bytes": 272,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "353c85bfa46b71919fe920899162db29910a85cd2d6825d424cfb9f24f1af798"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5.preview-after-recovery.json",
+      "kind": "file",
+      "bytes": 517,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "c4442e9d522bd83a8255999a8edd2edffff31f5bfd9b80be9163317fcf0dbb70"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5.preview-before-recovery.json",
+      "kind": "file",
+      "bytes": 442,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "0335d6c46582a88853c3cf73c1596bbef79237bd658c6040939ae83d84ed629e"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5.transient-failures.json",
+      "kind": "file",
+      "bytes": 484,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "ba7bba7a37df757193769fc219b4cf2b52a2358f843394c79f36f7766abe6385"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-failure-r5.transient-recovered.json",
+      "kind": "file",
+      "bytes": 186,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "9555dc85a3fd2dc09a180afbba3253fc86507702c37d766c7ff6d1efea1ab1e6"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-guard-regression-r1-sources.json",
+      "kind": "file",
+      "bytes": 924,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "cb0cb58faf5f6cf2fb08a43b91da411883f182510786add4a01a288f4becfde7"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-guard-regression-r1.log",
+      "kind": "file",
+      "bytes": 407,
+      "references": [
+        {
+          "report": "consumer-progress-result.json",
+          "expected_sha256": "62c695448235796798fddb7a5af78c46d758f63036d46305b7c8d778fdec5dc7"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-hundred-r1.hundred-targets-before-requeue.json",
+      "kind": "file",
+      "bytes": 305,
+      "references": [
+        {
+          "report": "domain-hundred-result.json",
+          "expected_sha256": "c3c5c71cbf9c307f6f147bcd7834c8d13190a3b4c7ce896950b050ecc477e9d2"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-hundred-r1.hundred-targets-recovered.json",
+      "kind": "file",
+      "bytes": 255,
+      "references": [
+        {
+          "report": "domain-hundred-result.json",
+          "expected_sha256": "0bd95b2fff319dcb59fc911946a0e0b3c7c547bf110bf4cad0de68d451113e34"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-hundred-r1.log",
+      "kind": "file",
+      "bytes": 322,
+      "references": [
+        {
+          "report": "domain-hundred-result.json",
+          "expected_sha256": "c46fb90924a1d4c6374173546aa3f64f6058e4e9dcaf4858c1516e5f9d3aad68"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-recovery-r1-sources.json",
+      "kind": "file",
+      "bytes": 518,
+      "references": [
+        {
+          "report": "domain-recovery-result.json",
+          "expected_sha256": "dfd2e2f720d0d6524b7c036212d406358d734922328be844dfe43299f909952b"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-recovery-r1.log",
+      "kind": "file",
+      "bytes": 271,
+      "references": [
+        {
+          "report": "domain-recovery-result.json",
+          "expected_sha256": "fcd32b0fa67ac87a9f11fc094e864fc907ab76633eb93fedeb0e4159a94af10c"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-recovery-r1.preview-append.json",
+      "kind": "file",
+      "bytes": 624,
+      "references": [
+        {
+          "report": "domain-recovery-result.json",
+          "expected_sha256": "fb84d68a079150afbe3b68abe2018c647c158aa09457f35bec8d51344ed46e63"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-recovery-r1.stats-crash-before-retry.json",
+      "kind": "file",
+      "bytes": 106,
+      "references": [
+        {
+          "report": "domain-recovery-result.json",
+          "expected_sha256": "b05c80f59470e393f794199b472b16651563447bf41240a65dd32ace82e7636e"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-recovery-r1.stats-crash-recovered.json",
+      "kind": "file",
+      "bytes": 335,
+      "references": [
+        {
+          "report": "domain-recovery-result.json",
+          "expected_sha256": "2cec81dbaccc9bfd0240855067c0641e5dce7197ba991c55a689104e2564b644"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-million-r1-own-state.json",
+      "kind": "file",
+      "bytes": 1104,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "a4d756eb7289af73a1a62894675febd17649690c12551b4e8f18b41a93fd336c"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-million-r1-state.json",
+      "kind": "file",
+      "bytes": 954,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "663be270bad2a52c40b7d269a75dab2417992b7f1f5b1b91be555cd4c731e9b2"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-million-r1.json.ndjson",
+      "kind": "file",
+      "bytes": 1013851,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "dfb80600d4d5a257f9288504b6b86c29c508176b5f60579fc346b527a6ec7faf"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-million-r1.log",
+      "kind": "file",
+      "bytes": 1119,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "186beacb204feb808eb1825b09ea31b7dc92414d28497ef3ecb689408c03806a"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-ready-recovery-r1.json",
+      "kind": "file",
+      "bytes": 1021982,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "bdd841b801b45bc4928df58dcda62e0100369c3c63ce67c7fa744b05e5334662"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-ready-recovery-r1.json.before.json",
+      "kind": "file",
+      "bytes": 1001432,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "498bd283f34d8ac99a5d5aacd939be474a84203decb679662f167c8985d575fb"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-ready-recovery-r1.json.cleanup.json",
+      "kind": "file",
+      "bytes": 35,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "48646b46faeca92c4fcb144c91e0c115cf7e808c88509a61606cdeb13dd5c163"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-ready-recovery-r1.log",
+      "kind": "file",
+      "bytes": 270,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "5fde4fb9af95ebdbd6e958cdc8811521b1ff795860911118a8717b3ec3a68246"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-recovery-and-analysis-backoff-sources.json",
+      "kind": "file",
+      "bytes": 897,
+      "references": [
+        {
+          "report": "fairness-domain-million-result.json",
+          "expected_sha256": "e51d666868db2fc37e163a99b4110a099a823155ca0290183ec0380baedb7cd8"
+        },
+        {
+          "report": "analysis-backoff-result.json",
+          "expected_sha256": "e51d666868db2fc37e163a99b4110a099a823155ca0290183ec0380baedb7cd8"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-small-r2-state.json",
+      "kind": "file",
+      "bytes": 953,
+      "references": [
+        {
+          "report": "fairness-domain-small-result.json",
+          "expected_sha256": "aa03550e9bd37d1d10b142ed19f0f8b191eeb1da395772070a04cf82129a7a71"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-small-r2.json",
+      "kind": "file",
+      "bytes": 102145,
+      "references": [
+        {
+          "report": "fairness-domain-small-result.json",
+          "expected_sha256": "f1fb242515439dd73e64b0c412ccb64729ee2eedad0dcf098f8205b4857410bc"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/fairness-small-r2.log",
+      "kind": "file",
+      "bytes": 270,
+      "references": [
+        {
+          "report": "fairness-domain-small-result.json",
+          "expected_sha256": "8a622a91a7d5aa5fd18a26eccde33dac985ca7df9228196f2b1e3e4cf5def747"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r1-sources.json",
+      "kind": "file",
+      "bytes": 1769,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "f157284b5d9b8fc700bfa9fcdd6be7a9e759c0adac66365c3d737a8d45b3e1c9"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r1.log",
+      "kind": "file",
+      "bytes": 1597,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "4fcb321b69311666ea230912b85437e6807068b4524c37a620ee9e53593b0e85"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r1/sql/report.json",
+      "kind": "file",
+      "bytes": 211950,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "697c447a839efd3e1c0a737885289457a92b90ee86f7bb09d4cf98a3ed7e2837"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r2-sources.json",
+      "kind": "file",
+      "bytes": 1411,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "14d35d34bda953071bd28ef1df2ab39b6ede1d07d00f77b30f9ccb3b73863c65"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r2.log",
+      "kind": "file",
+      "bytes": 684,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "d4f0a3f37c545f5117190bab7c65921f5b936fe9aaf06e0891930ac0e8b359cf"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/native-sql-r2/sql/report.json",
+      "kind": "file",
+      "bytes": 85349,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "cd8cb119239c0b2a799351a92067455ee51e5c7a6fd9e9f7c8662b483af22990"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r1-controller.json",
+      "kind": "file",
+      "bytes": 2316,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "55c978f8b095e7611005b2e9bb59ab8594c304e8f740c8381185a0e28b0e7232"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r1-sources.json",
+      "kind": "file",
+      "bytes": 4220,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "9c8892e80ea54b250b0260905cfc0d8a86a425c6f0cbb120df97e83549c6ff57"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r1.log",
+      "kind": "file",
+      "bytes": 1110,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "9c74262abeed7ef238c75e037077b397aa9a506f85e54458b27145662e6dd435"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r2-after-reset.log",
+      "kind": "file",
+      "bytes": 622858,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "09398faaed426abe3efaaca99ff2c1cb885e28ac63bd4cecaeb4d7938d10711f"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r2-before-reset.log",
+      "kind": "file",
+      "bytes": 664460,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "433147f206d924160c265490ddee3b732567e65b773e1ddfb613ed43949bbb01"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r2-controller.json",
+      "kind": "file",
+      "bytes": 2457,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "aa94686fc5c123b283380ac51d6c89625f8c89f6d8f8afb08f531ff7af2cd83a"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r2-sources.json",
+      "kind": "file",
+      "bytes": 4220,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "26d9685cfa78e92a78827a42eb06e6a554d0182bf7bbf62f21901d5410f62c88"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r2.json",
+      "kind": "file",
+      "bytes": 31916,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "7d733fcb0152404aa7adb8ff25f293ddedbef53b652843474de6c4190e1c9a2e"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r2.json.before.json",
+      "kind": "file",
+      "bytes": 3644,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "4b41444b1283eebd2c40394dcab5c48428b3862c38313f378784b30a8112e269"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/outage-r2.log",
+      "kind": "file",
+      "bytes": 711,
+      "references": [
+        {
+          "report": "outage-recovery-result.json",
+          "expected_sha256": "ade8e03318f66a802cd5686165b08ec856ade111dcf82c6dab8f82c528404afa"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.cleanup-first.json",
+      "kind": "file",
+      "bytes": 155,
+      "references": [
+        {
+          "report": "retirement-result.json",
+          "expected_sha256": "028ba2992ee5f30a977cf776744e999b853427cee971647de3c1b50a325965cb"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.failed-pending.json",
+      "kind": "file",
+      "bytes": 88,
+      "references": [
+        {
+          "report": "retirement-result.json",
+          "expected_sha256": "0cbacaaf22d2b1050ad9aaee250b06ca3466bc7f554c6858e86ffdc8bdd666d2"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.log",
+      "kind": "file",
+      "bytes": 268,
+      "references": [
+        {
+          "report": "retirement-result.json",
+          "expected_sha256": "ea9008d69c8ac6b8d248aa4f88176c87df68eb0b7816e839437411570d01315a"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/retirement-r1.requeue-first.json",
+      "kind": "file",
+      "bytes": 98,
+      "references": [
+        {
+          "report": "retirement-result.json",
+          "expected_sha256": "39094a382bb27086b346c75245b9d81ab213e8d58d11eded7242e61aa470248d"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/scenarios-affected-r1.log",
+      "kind": "file",
+      "bytes": 246736,
+      "references": [
+        {
+          "report": "native-interaction-sql-result.json",
+          "expected_sha256": "91fd46c085f31d94efa2fc96fa2dde9f20f0e1a79c2ffad288fcbc08c95bcfcc"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3-controller.json",
+      "kind": "file",
+      "bytes": 2054,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "cf52c3a6c092aaff68cac80aef0e76dadcda657feff0642b6aeced3cad43f231"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3-method.json",
+      "kind": "file",
+      "bytes": 1366,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "f6cc106c0ec136a2687f71312bb99f311b7f258675beba5ad00dadd2fd289e5a"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3-readback.log",
+      "kind": "file",
+      "bytes": 34,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "bebb793152be35bbf1c0f55d80b7dedcc86fe7d943497b4529b3c4ac747c4aab"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3-sources.json",
+      "kind": "file",
+      "bytes": 3945,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "0a4d82c853d421763e330d907bd41e3b30129360d7559d81e45bfda724d9c313"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3.json",
+      "kind": "file",
+      "bytes": 41938,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "9acffa657682ef19a260efdd8a6c8f629e6486ed1d937eafd3e5d020151cda45"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3.json.attempts.ndjson",
+      "kind": "file",
+      "bytes": 24678053,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "03f0a2918b9b783395196b3326cb010a07caee9155d1da390a9aa4d87b77a6d1"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3.json.readback.json",
+      "kind": "file",
+      "bytes": 725,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "0949afd368d0ad42e14721a7617a7778b45440611b567236c1da21dc4cc4bd35"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sustainable-r3.log",
+      "kind": "file",
+      "bytes": 271,
+      "references": [
+        {
+          "report": "sustainable-corrected-result.json",
+          "expected_sha256": "1e90e656094e56593b6f76a13de2e65413d1eed10cb480ac3706e328c00d902a"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/visibility-r1-sources.json",
+      "kind": "file",
+      "bytes": 2339,
+      "references": [
+        {
+          "report": "publication-visibility-result.json",
+          "expected_sha256": "ec6ecf4c05fc2623e239e947147cb9771402eb88e5bae01d948a7af50f3e1aa6"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/visibility-r1.json",
+      "kind": "file",
+      "bytes": 6684,
+      "references": [
+        {
+          "report": "publication-visibility-result.json",
+          "expected_sha256": "a17b640ed0a2e3ca526619eb618d0c217c4a0bf3d2146e4f8d6e002e8330cad7"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/visibility-r1.log",
+      "kind": "file",
+      "bytes": 270,
+      "references": [
+        {
+          "report": "publication-visibility-result.json",
+          "expected_sha256": "a2782a94fb18638bb403af4f4c1e8200ed35b70b99a7a38d688119c8a623b7fe"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/manifest.json",
+      "kind": "file",
+      "bytes": 1946,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "729bebc3cb3edf1e1731188d141b5be0093b7b357ec5c9f4045d02e92f0193f1"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/result.json",
+      "kind": "file",
+      "bytes": 109043,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "4c56496b0bd09b62ee54a18fe9124ba6f3bdd7ddfb53d5965dc4e377641c5e9b"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/runner.log",
+      "kind": "file",
+      "bytes": 270,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "ff66dcd2b85478f2b25ec99e66da4730695b6f65b52418ae4f10b5dc7d1ad18a"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/manifest.json",
+      "kind": "file",
+      "bytes": 1938,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "4f6f19d6a630dd3f8358bd315a6b89dbbda4006f2c3a0feba24e615af45eca21"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/result.json",
+      "kind": "file",
+      "bytes": 108231,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "b2ab8706390532e0817d577cb9e7ed91ed7b6cda32ee51180c62d889b8aa29a1"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/runner.log",
+      "kind": "file",
+      "bytes": 270,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "47814707c33d589bf98f6d1aab535ced5b6dd78f37a3102c8ecfa2cc6b76928f"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/manifest.json",
+      "kind": "file",
+      "bytes": 1934,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "0849a9747324e37e0d8b4c8eedd75301f1cb96502bbb081be5e812a1d4246304"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/result.json",
+      "kind": "file",
+      "bytes": 108579,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "70046e009f07854b94050e64be6d0b8054aa33faa29162cec3cf105ae46a531e"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/runner.log",
+      "kind": "file",
+      "bytes": 270,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "1aea22eeba1ec96ac696b3778e12a7024856aa8ca0b8f6032c54b55b2b6ca8ad"
+        }
+      ]
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-r1-state.json",
+      "kind": "file",
+      "bytes": 2410,
+      "references": [
+        {
+          "report": "whole-cost-progress-result.json",
+          "expected_sha256": "0db51b32d95707243683ad79fa45a870472024d255eb4a04ecbc594b2d59876a"
+        }
+      ]
+    }
+  ],
+  "large_hash_validation": "all_89_files_matched_see_artifact-integrity-final.json"
+}

@@ -49,11 +49,15 @@ export const resolveAuthRedirect = ({
     const redirect = new URL(url, base)
     const trustedDomain = normalizeDomain(sharedDomain || base.hostname)
 
+    if (redirect.hostname === `workspace.${trustedDomain}`) {
+      redirect.hostname = `ws.${trustedDomain}`
+    }
     const isTrusted =
       redirect.protocol === base.protocol &&
       redirect.port === base.port &&
       !redirect.username &&
       !redirect.password &&
+      redirect.hostname !== `dash.${trustedDomain}` &&
       isDomainOrSubdomain(redirect.hostname, trustedDomain)
 
     return isTrusted ? redirect.toString() : baseUrl

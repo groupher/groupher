@@ -1,0 +1,1246 @@
+{
+  "status": "three_paired_foreground_and_read_rounds_recorded",
+  "case": "hot_read",
+  "concurrency": 12,
+  "cell": {
+    "case": "hot_read",
+    "concurrency": 12,
+    "windows": 18,
+    "complete_three_paired_rounds": true,
+    "groups": {
+      "g0-dev": {
+        "median_changes_per_second": 225.6,
+        "median_request_p50_ms": 34.328,
+        "median_request_p95_ms": 148.032,
+        "median_request_p99_ms": 374.585,
+        "median_checkout_p95_ms": 0.135,
+        "background_passed_rounds": 0,
+        "background_failed_rounds": 3,
+        "normal_auto_drain_within_10s_rounds": 0,
+        "ordinary_read_count": 439,
+        "median_ordinary_read_p50_ms": 9.592,
+        "median_ordinary_read_p95_ms": 147.051,
+        "median_ordinary_read_p99_ms": 269.99,
+        "median_ordinary_read_checkout_p95_ms": 0.517
+      },
+      "g0-sql": {
+        "median_changes_per_second": 246.23333333333332,
+        "median_request_p50_ms": 29.971,
+        "median_request_p95_ms": 147.689,
+        "median_request_p99_ms": 338.277,
+        "median_checkout_p95_ms": 0.109,
+        "background_passed_rounds": 0,
+        "background_failed_rounds": 3,
+        "normal_auto_drain_within_10s_rounds": 0,
+        "ordinary_read_count": 437,
+        "median_ordinary_read_p50_ms": 10.071,
+        "median_ordinary_read_p95_ms": 116.803,
+        "median_ordinary_read_p99_ms": 208.509,
+        "median_ordinary_read_checkout_p95_ms": 0.533
+      },
+      "g1": {
+        "median_changes_per_second": 439.0,
+        "median_request_p50_ms": 18.676,
+        "median_request_p95_ms": 62.124,
+        "median_request_p99_ms": 228.419,
+        "median_checkout_p95_ms": 0.229,
+        "background_passed_rounds": 0,
+        "background_failed_rounds": 0,
+        "normal_auto_drain_within_10s_rounds": null,
+        "ordinary_read_count": 433,
+        "median_ordinary_read_p50_ms": 10.067,
+        "median_ordinary_read_p95_ms": 88.512,
+        "median_ordinary_read_p99_ms": 229.161,
+        "median_ordinary_read_checkout_p95_ms": 1.028
+      },
+      "g2": {
+        "median_changes_per_second": 394.9,
+        "median_request_p50_ms": 20.131,
+        "median_request_p95_ms": 69.645,
+        "median_request_p99_ms": 267.579,
+        "median_checkout_p95_ms": 0.213,
+        "background_passed_rounds": 0,
+        "background_failed_rounds": 0,
+        "normal_auto_drain_within_10s_rounds": null,
+        "ordinary_read_count": 434,
+        "median_ordinary_read_p50_ms": 10.846,
+        "median_ordinary_read_p95_ms": 122.739,
+        "median_ordinary_read_p99_ms": 228.049,
+        "median_ordinary_read_checkout_p95_ms": 1.105
+      },
+      "g3": {
+        "median_changes_per_second": 402.1,
+        "median_request_p50_ms": 20.12,
+        "median_request_p95_ms": 70.943,
+        "median_request_p99_ms": 216.411,
+        "median_checkout_p95_ms": 0.204,
+        "background_passed_rounds": 3,
+        "background_failed_rounds": 0,
+        "normal_auto_drain_within_10s_rounds": 3,
+        "ordinary_read_count": 438,
+        "median_ordinary_read_p50_ms": 10.768,
+        "median_ordinary_read_p95_ms": 124.795,
+        "median_ordinary_read_p99_ms": 216.427,
+        "median_ordinary_read_checkout_p95_ms": 1.402
+      },
+      "g4": {
+        "median_changes_per_second": 393.93333333333334,
+        "median_request_p50_ms": 20.472,
+        "median_request_p95_ms": 72.193,
+        "median_request_p99_ms": 270.792,
+        "median_checkout_p95_ms": 0.211,
+        "background_passed_rounds": 3,
+        "background_failed_rounds": 0,
+        "normal_auto_drain_within_10s_rounds": 3,
+        "ordinary_read_count": 436,
+        "median_ordinary_read_p50_ms": 10.444,
+        "median_ordinary_read_p95_ms": 104.887,
+        "median_ordinary_read_p99_ms": 228.906,
+        "median_ordinary_read_checkout_p95_ms": 1.363
+      }
+    },
+    "g4_paired_ratios": {
+      "g0-dev": [
+        {
+          "repeat": 1,
+          "throughput_ratio": 1.7461583924349882,
+          "request_p95_ratio": 0.4549421746649373,
+          "request_p99_ratio": 0.7206829599850362,
+          "ordinary_read_p95_ratio": 0.9291017526777021,
+          "ordinary_read_p99_ratio": 0.8309712924913238
+        },
+        {
+          "repeat": 2,
+          "throughput_ratio": 1.7640211640211638,
+          "request_p95_ratio": 0.47842885165942106,
+          "request_p99_ratio": 0.7229120226383865,
+          "ordinary_read_p95_ratio": 0.5675611326655953,
+          "ordinary_read_p99_ratio": 0.858909589244046
+        },
+        {
+          "repeat": 3,
+          "throughput_ratio": 1.7220060527453522,
+          "request_p95_ratio": 0.5509681014068811,
+          "request_p99_ratio": 0.5192408438640792,
+          "ordinary_read_p95_ratio": 0.6298903101645008,
+          "ordinary_read_p99_ratio": 0.9361171090154513
+        }
+      ],
+      "g0-sql": [
+        {
+          "repeat": 1,
+          "throughput_ratio": 1.5869477642003493,
+          "request_p95_ratio": 0.4841204801955287,
+          "request_p99_ratio": 0.8121092474395132,
+          "ordinary_read_p95_ratio": 1.0456580738508428,
+          "ordinary_read_p99_ratio": 0.8356612466322529
+        },
+        {
+          "repeat": 2,
+          "throughput_ratio": 1.5796669825368892,
+          "request_p95_ratio": 0.4888177183134831,
+          "request_p99_ratio": 0.7829232116990918,
+          "ordinary_read_p95_ratio": 0.7592309752513591,
+          "ordinary_read_p99_ratio": 1.1121678200940968
+        },
+        {
+          "repeat": 3,
+          "throughput_ratio": 1.6332695462001094,
+          "request_p95_ratio": 0.5110071830913132,
+          "request_p99_ratio": 0.5537651096586526,
+          "ordinary_read_p95_ratio": 0.8669842844707358,
+          "ordinary_read_p99_ratio": 1.0046967984350887
+        }
+      ]
+    }
+  },
+  "rows": [
+    {
+      "label": "p4-g0-dev-hot_read-c12-r1",
+      "group": "g0-dev",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 1,
+      "changes_per_second": 225.6,
+      "changed_in_window": 6768,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 6780,
+          "p50_ms": 34.328,
+          "p95_ms": 148.032,
+          "p99_ms": 379.583
+        },
+        "elapsed_us": {
+          "count": 6780,
+          "p50_ms": 33.771,
+          "p95_ms": 145.78,
+          "p99_ms": 378.194
+        },
+        "checkout_us": {
+          "count": 6780,
+          "p50_ms": 0.03,
+          "p95_ms": 0.135,
+          "p99_ms": 0.382
+        },
+        "connection_setup_us": {
+          "count": 6780,
+          "p50_ms": 0.392,
+          "p95_ms": 1.218,
+          "p99_ms": 4.773
+        }
+      },
+      "ordinary_read_count": 147,
+      "ordinary_read_latency": {
+        "p50_ms": 9.726,
+        "p95_ms": 131.456,
+        "p99_ms": 275.468
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.04,
+        "p95_ms": 0.517,
+        "p99_ms": 20.467
+      },
+      "background_drain_us": null,
+      "background_observed_us": 60006095,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 5,
+          "waiting": 189,
+          "done": 6586
+        },
+        "all_acknowledged": false,
+        "changed_commands": 6780,
+        "confirmed_events": 6780
+      },
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p4-g0-dev-hot_read-c12-r1/summary.json",
+      "raw_summary_sha256": "9afa346505755dab45497e2b68c50ef63b5592543aec61d6e7eab3a69d5bdc4c"
+    },
+    {
+      "label": "p4-g0-sql-hot_read-c12-r1",
+      "group": "g0-sql",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 1,
+      "changes_per_second": 248.23333333333332,
+      "changed_in_window": 7447,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 7459,
+          "p50_ms": 30.572,
+          "p95_ms": 139.11,
+          "p99_ms": 336.85
+        },
+        "elapsed_us": {
+          "count": 7459,
+          "p50_ms": 30.105,
+          "p95_ms": 136.73,
+          "p99_ms": 334.253
+        },
+        "checkout_us": {
+          "count": 7459,
+          "p50_ms": 0.027,
+          "p95_ms": 0.109,
+          "p99_ms": 0.289
+        },
+        "connection_setup_us": {
+          "count": 7459,
+          "p50_ms": 0.343,
+          "p95_ms": 1.118,
+          "p99_ms": 3.416
+        }
+      },
+      "ordinary_read_count": 144,
+      "ordinary_read_latency": {
+        "p50_ms": 10.111,
+        "p95_ms": 116.803,
+        "p99_ms": 273.922
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.037,
+        "p95_ms": 0.533,
+        "p99_ms": 50.978
+      },
+      "background_drain_us": null,
+      "background_observed_us": 60020002,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 1098,
+          "done": 6357
+        },
+        "all_acknowledged": false,
+        "changed_commands": 7459,
+        "confirmed_events": 7459
+      },
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p4-g0-sql-hot_read-c12-r1/summary.json",
+      "raw_summary_sha256": "870a6cebcc0eccabdb6069815ef2382f89f043095d84a5e9988c0db77a99cfd9"
+    },
+    {
+      "label": "p4-g1-hot_read-c12-r1",
+      "group": "g1",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 1,
+      "changes_per_second": 428.03333333333336,
+      "changed_in_window": 12841,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 12853,
+          "p50_ms": 19.338,
+          "p95_ms": 65.526,
+          "p99_ms": 257.28
+        },
+        "elapsed_us": {
+          "count": 12853,
+          "p50_ms": 18.583,
+          "p95_ms": 62.29,
+          "p99_ms": 251.926
+        },
+        "checkout_us": {
+          "count": 12853,
+          "p50_ms": 0.03,
+          "p95_ms": 0.233,
+          "p99_ms": 0.878
+        },
+        "connection_setup_us": {
+          "count": 12853,
+          "p50_ms": 0.532,
+          "p95_ms": 1.626,
+          "p99_ms": 6.776
+        }
+      },
+      "ordinary_read_count": 143,
+      "ordinary_read_latency": {
+        "p50_ms": 10.094,
+        "p95_ms": 125.649,
+        "p99_ms": 229.161
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.042,
+        "p95_ms": 1.224,
+        "p99_ms": 22.445
+      },
+      "background_drain_us": null,
+      "background_observed_us": null,
+      "background_validation": null,
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g1-hot_read-c12-r1/summary.json",
+      "raw_summary_sha256": "d87f329fb93b97dc707565aa0f8340a6df7e54daae5ceb518cb05051954c8956"
+    },
+    {
+      "label": "p4-g2-hot_read-c12-r1",
+      "group": "g2",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 1,
+      "changes_per_second": 394.9,
+      "changed_in_window": 11847,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 11859,
+          "p50_ms": 20.131,
+          "p95_ms": 71.301,
+          "p99_ms": 267.579
+        },
+        "elapsed_us": {
+          "count": 11859,
+          "p50_ms": 19.416,
+          "p95_ms": 67.873,
+          "p99_ms": 264.655
+        },
+        "checkout_us": {
+          "count": 11859,
+          "p50_ms": 0.029,
+          "p95_ms": 0.213,
+          "p99_ms": 0.676
+        },
+        "connection_setup_us": {
+          "count": 11859,
+          "p50_ms": 0.539,
+          "p95_ms": 1.78,
+          "p99_ms": 6.001
+        }
+      },
+      "ordinary_read_count": 144,
+      "ordinary_read_latency": {
+        "p50_ms": 11.056,
+        "p95_ms": 110.705,
+        "p99_ms": 297.587
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.053,
+        "p95_ms": 1.105,
+        "p99_ms": 20.091
+      },
+      "background_drain_us": 1013946,
+      "background_observed_us": 1013946,
+      "background_validation": null,
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g2-hot_read-c12-r1/summary.json",
+      "raw_summary_sha256": "83e87c707c17ffb907b885f15bb6382639bd3cac5037bb3417693fea77031fe8"
+    },
+    {
+      "label": "p4-g3-hot_read-c12-r1",
+      "group": "g3",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 1,
+      "changes_per_second": 413.3666666666667,
+      "changed_in_window": 12401,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 12413,
+          "p50_ms": 19.165,
+          "p95_ms": 69.115,
+          "p99_ms": 216.411
+        },
+        "elapsed_us": {
+          "count": 12413,
+          "p50_ms": 18.5,
+          "p95_ms": 66.729,
+          "p99_ms": 208.973
+        },
+        "checkout_us": {
+          "count": 12413,
+          "p50_ms": 0.03,
+          "p95_ms": 0.204,
+          "p99_ms": 0.59
+        },
+        "connection_setup_us": {
+          "count": 12413,
+          "p50_ms": 0.519,
+          "p95_ms": 1.717,
+          "p99_ms": 6.403
+        }
+      },
+      "ordinary_read_count": 147,
+      "ordinary_read_latency": {
+        "p50_ms": 10.768,
+        "p95_ms": 124.795,
+        "p99_ms": 216.427
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.044,
+        "p95_ms": 1.402,
+        "p99_ms": 26.289
+      },
+      "background_drain_us": 456,
+      "background_observed_us": 456,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "domain_failure_count_delta": 0,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g3-hot_read-c12-r1/summary.json",
+      "raw_summary_sha256": "0b6f79266c0839969853f4d21f6576879158fd4a912af619aec3dafdaff809d7"
+    },
+    {
+      "label": "p4-g4-hot_read-c12-r1",
+      "group": "g4",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 1,
+      "changes_per_second": 393.93333333333334,
+      "changed_in_window": 11818,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 11830,
+          "p50_ms": 20.734,
+          "p95_ms": 67.346,
+          "p99_ms": 273.559
+        },
+        "elapsed_us": {
+          "count": 11830,
+          "p50_ms": 20.005,
+          "p95_ms": 65.349,
+          "p99_ms": 270.896
+        },
+        "checkout_us": {
+          "count": 11830,
+          "p50_ms": 0.029,
+          "p95_ms": 0.211,
+          "p99_ms": 0.588
+        },
+        "connection_setup_us": {
+          "count": 11830,
+          "p50_ms": 0.537,
+          "p95_ms": 1.69,
+          "p99_ms": 6.569
+        }
+      },
+      "ordinary_read_count": 145,
+      "ordinary_read_latency": {
+        "p50_ms": 10.444,
+        "p95_ms": 122.136,
+        "p99_ms": 228.906
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.045,
+        "p95_ms": 1.363,
+        "p99_ms": 23.407
+      },
+      "background_drain_us": 299839,
+      "background_observed_us": 299839,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "domain_failure_count_delta": 0,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g4-hot_read-c12-r1/summary.json",
+      "raw_summary_sha256": "c9705498f2b2b56f18ccee697c94e87d09eb230f34a6f5e6dbad5e69a41f1aaa"
+    },
+    {
+      "label": "p4-g4-hot_read-c12-r2",
+      "group": "g4",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 2,
+      "changes_per_second": 388.96666666666664,
+      "changed_in_window": 11669,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 11681,
+          "p50_ms": 20.472,
+          "p95_ms": 72.193,
+          "p99_ms": 270.792
+        },
+        "elapsed_us": {
+          "count": 11681,
+          "p50_ms": 19.758,
+          "p95_ms": 69.217,
+          "p99_ms": 264.284
+        },
+        "checkout_us": {
+          "count": 11681,
+          "p50_ms": 0.029,
+          "p95_ms": 0.206,
+          "p99_ms": 0.614
+        },
+        "connection_setup_us": {
+          "count": 11681,
+          "p50_ms": 0.543,
+          "p95_ms": 1.701,
+          "p99_ms": 8.095
+        }
+      },
+      "ordinary_read_count": 144,
+      "ordinary_read_latency": {
+        "p50_ms": 10.683,
+        "p95_ms": 104.887,
+        "p99_ms": 231.897
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.04,
+        "p95_ms": 2.028,
+        "p99_ms": 17.036
+      },
+      "background_drain_us": 337454,
+      "background_observed_us": 337454,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "domain_failure_count_delta": 0,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g4-hot_read-c12-r2/summary.json",
+      "raw_summary_sha256": "37fbb31176a094a02b697d75880443890713f43b2760a53c466adbf1466ff696"
+    },
+    {
+      "label": "p4-g3-hot_read-c12-r2",
+      "group": "g3",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 2,
+      "changes_per_second": 364.6333333333333,
+      "changed_in_window": 10939,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 10951,
+          "p50_ms": 21.856,
+          "p95_ms": 88.936,
+          "p99_ms": 192.372
+        },
+        "elapsed_us": {
+          "count": 10951,
+          "p50_ms": 21.073,
+          "p95_ms": 85.153,
+          "p99_ms": 186.816
+        },
+        "checkout_us": {
+          "count": 10951,
+          "p50_ms": 0.029,
+          "p95_ms": 0.212,
+          "p99_ms": 0.647
+        },
+        "connection_setup_us": {
+          "count": 10951,
+          "p50_ms": 0.572,
+          "p95_ms": 2.08,
+          "p99_ms": 10.278
+        }
+      },
+      "ordinary_read_count": 146,
+      "ordinary_read_latency": {
+        "p50_ms": 12.578,
+        "p95_ms": 86.923,
+        "p99_ms": 188.06
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.042,
+        "p95_ms": 1.857,
+        "p99_ms": 13.419
+      },
+      "background_drain_us": 496,
+      "background_observed_us": 496,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "domain_failure_count_delta": 0,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g3-hot_read-c12-r2/summary.json",
+      "raw_summary_sha256": "8fae99b59ee5b538628f850e7adb1286b097c7154d015d8f4ee5baf4504b9606"
+    },
+    {
+      "label": "p4-g2-hot_read-c12-r2",
+      "group": "g2",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 2,
+      "changes_per_second": 439.9,
+      "changed_in_window": 13197,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 13209,
+          "p50_ms": 18.613,
+          "p95_ms": 55.552,
+          "p99_ms": 239.517
+        },
+        "elapsed_us": {
+          "count": 13209,
+          "p50_ms": 17.916,
+          "p95_ms": 53.791,
+          "p99_ms": 229.432
+        },
+        "checkout_us": {
+          "count": 13209,
+          "p50_ms": 0.03,
+          "p95_ms": 0.199,
+          "p99_ms": 0.654
+        },
+        "connection_setup_us": {
+          "count": 13209,
+          "p50_ms": 0.512,
+          "p95_ms": 1.545,
+          "p99_ms": 5.29
+        }
+      },
+      "ordinary_read_count": 145,
+      "ordinary_read_latency": {
+        "p50_ms": 9.89,
+        "p95_ms": 122.739,
+        "p99_ms": 188.496
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.057,
+        "p95_ms": 1.387,
+        "p99_ms": 33.614
+      },
+      "background_drain_us": 328268,
+      "background_observed_us": 328268,
+      "background_validation": null,
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g2-hot_read-c12-r2/summary.json",
+      "raw_summary_sha256": "93fed35ad3f49671fde6f7eca4be6a74f2042959f8d0cc4a909c49e4681dd8d5"
+    },
+    {
+      "label": "p4-g1-hot_read-c12-r2",
+      "group": "g1",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 2,
+      "changes_per_second": 439.0,
+      "changed_in_window": 13170,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 13182,
+          "p50_ms": 18.676,
+          "p95_ms": 62.124,
+          "p99_ms": 198.952
+        },
+        "elapsed_us": {
+          "count": 13182,
+          "p50_ms": 17.977,
+          "p95_ms": 60.85,
+          "p99_ms": 184.667
+        },
+        "checkout_us": {
+          "count": 13182,
+          "p50_ms": 0.03,
+          "p95_ms": 0.229,
+          "p99_ms": 1.0
+        },
+        "connection_setup_us": {
+          "count": 13182,
+          "p50_ms": 0.537,
+          "p95_ms": 1.492,
+          "p99_ms": 4.717
+        }
+      },
+      "ordinary_read_count": 146,
+      "ordinary_read_latency": {
+        "p50_ms": 10.067,
+        "p95_ms": 69.487,
+        "p99_ms": 231.165
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.038,
+        "p95_ms": 0.601,
+        "p99_ms": 4.43
+      },
+      "background_drain_us": null,
+      "background_observed_us": null,
+      "background_validation": null,
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g1-hot_read-c12-r2/summary.json",
+      "raw_summary_sha256": "3c0e9617994ae231d9c1f1050207b5ef869dd05d3d1da77f4683ad8b061d4e6d"
+    },
+    {
+      "label": "p4-g0-sql-hot_read-c12-r2",
+      "group": "g0-sql",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 2,
+      "changes_per_second": 246.23333333333332,
+      "changed_in_window": 7387,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 7399,
+          "p50_ms": 29.336,
+          "p95_ms": 147.689,
+          "p99_ms": 345.873
+        },
+        "elapsed_us": {
+          "count": 7399,
+          "p50_ms": 28.757,
+          "p95_ms": 144.52,
+          "p99_ms": 342.764
+        },
+        "checkout_us": {
+          "count": 7399,
+          "p50_ms": 0.026,
+          "p95_ms": 0.108,
+          "p99_ms": 0.302
+        },
+        "connection_setup_us": {
+          "count": 7399,
+          "p50_ms": 0.342,
+          "p95_ms": 1.072,
+          "p99_ms": 3.258
+        }
+      },
+      "ordinary_read_count": 146,
+      "ordinary_read_latency": {
+        "p50_ms": 9.669,
+        "p95_ms": 138.149,
+        "p99_ms": 208.509
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.038,
+        "p95_ms": 1.524,
+        "p99_ms": 10.79
+      },
+      "background_drain_us": null,
+      "background_observed_us": 60020908,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 806,
+          "done": 6589
+        },
+        "all_acknowledged": false,
+        "changed_commands": 7399,
+        "confirmed_events": 7399
+      },
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p4-g0-sql-hot_read-c12-r2/summary.json",
+      "raw_summary_sha256": "2686ba369822c4f5c06bda2300b0ce76b74f017907c7443bf59365fac754e522"
+    },
+    {
+      "label": "p4-g0-dev-hot_read-c12-r2",
+      "group": "g0-dev",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 2,
+      "changes_per_second": 220.5,
+      "changed_in_window": 6615,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 6627,
+          "p50_ms": 35.369,
+          "p95_ms": 150.896,
+          "p99_ms": 374.585
+        },
+        "elapsed_us": {
+          "count": 6627,
+          "p50_ms": 34.668,
+          "p95_ms": 148.045,
+          "p99_ms": 373.538
+        },
+        "checkout_us": {
+          "count": 6627,
+          "p50_ms": 0.028,
+          "p95_ms": 0.146,
+          "p99_ms": 0.399
+        },
+        "connection_setup_us": {
+          "count": 6627,
+          "p50_ms": 0.407,
+          "p95_ms": 1.188,
+          "p99_ms": 3.15
+        }
+      },
+      "ordinary_read_count": 144,
+      "ordinary_read_latency": {
+        "p50_ms": 9.515,
+        "p95_ms": 184.803,
+        "p99_ms": 269.99
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.052,
+        "p95_ms": 0.43,
+        "p99_ms": 9.502
+      },
+      "background_drain_us": null,
+      "background_observed_us": 60028000,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 55,
+          "done": 6568
+        },
+        "all_acknowledged": false,
+        "changed_commands": 6627,
+        "confirmed_events": 6627
+      },
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p4-g0-dev-hot_read-c12-r2/summary.json",
+      "raw_summary_sha256": "127701dc460935ef986e65a21fa471cab84e1e71dc17b91bc4d58bbeac019fc9"
+    },
+    {
+      "label": "p4-g2-hot_read-c12-r3",
+      "group": "g2",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 3,
+      "changes_per_second": 394.1333333333333,
+      "changed_in_window": 11824,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 11835,
+          "p50_ms": 20.337,
+          "p95_ms": 69.645,
+          "p99_ms": 269.809
+        },
+        "elapsed_us": {
+          "count": 11835,
+          "p50_ms": 19.577,
+          "p95_ms": 67.83,
+          "p99_ms": 265.756
+        },
+        "checkout_us": {
+          "count": 11835,
+          "p50_ms": 0.03,
+          "p95_ms": 0.228,
+          "p99_ms": 1.047
+        },
+        "connection_setup_us": {
+          "count": 11835,
+          "p50_ms": 0.552,
+          "p95_ms": 1.79,
+          "p99_ms": 6.563
+        }
+      },
+      "ordinary_read_count": 145,
+      "ordinary_read_latency": {
+        "p50_ms": 10.846,
+        "p95_ms": 165.498,
+        "p99_ms": 228.049
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.044,
+        "p95_ms": 0.878,
+        "p99_ms": 13.001
+      },
+      "background_drain_us": 893053,
+      "background_observed_us": 893053,
+      "background_validation": null,
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g2-hot_read-c12-r3/summary.json",
+      "raw_summary_sha256": "a3e3bc5a6a667c80b5327b9cf21c1ba2e6ceaaf400851c7f1e2a167a9498dae9"
+    },
+    {
+      "label": "p4-g3-hot_read-c12-r3",
+      "group": "g3",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 3,
+      "changes_per_second": 402.1,
+      "changed_in_window": 12063,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 12075,
+          "p50_ms": 20.12,
+          "p95_ms": 70.943,
+          "p99_ms": 281.642
+        },
+        "elapsed_us": {
+          "count": 12075,
+          "p50_ms": 19.434,
+          "p95_ms": 68.454,
+          "p99_ms": 275.176
+        },
+        "checkout_us": {
+          "count": 12075,
+          "p50_ms": 0.03,
+          "p95_ms": 0.204,
+          "p99_ms": 1.02
+        },
+        "connection_setup_us": {
+          "count": 12075,
+          "p50_ms": 0.543,
+          "p95_ms": 1.471,
+          "p99_ms": 4.538
+        }
+      },
+      "ordinary_read_count": 145,
+      "ordinary_read_latency": {
+        "p50_ms": 9.968,
+        "p95_ms": 151.293,
+        "p99_ms": 276.954
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.043,
+        "p95_ms": 0.365,
+        "p99_ms": 3.85
+      },
+      "background_drain_us": 399,
+      "background_observed_us": 399,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "domain_failure_count_delta": 0,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g3-hot_read-c12-r3/summary.json",
+      "raw_summary_sha256": "e77fb4b9667a13cd805b3dedf42d171882436d201b6d1df3f5a997af9b21c7d2"
+    },
+    {
+      "label": "p4-g4-hot_read-c12-r3",
+      "group": "g4",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 3,
+      "changes_per_second": 398.3,
+      "changed_in_window": 11949,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 11961,
+          "p50_ms": 19.885,
+          "p95_ms": 79.108,
+          "p99_ms": 187.326
+        },
+        "elapsed_us": {
+          "count": 11961,
+          "p50_ms": 19.158,
+          "p95_ms": 76.631,
+          "p99_ms": 183.552
+        },
+        "checkout_us": {
+          "count": 11961,
+          "p50_ms": 0.031,
+          "p95_ms": 0.227,
+          "p99_ms": 1.274
+        },
+        "connection_setup_us": {
+          "count": 11961,
+          "p50_ms": 0.55,
+          "p95_ms": 1.739,
+          "p99_ms": 6.852
+        }
+      },
+      "ordinary_read_count": 147,
+      "ordinary_read_latency": {
+        "p50_ms": 10.342,
+        "p95_ms": 92.626,
+        "p99_ms": 194.659
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.045,
+        "p95_ms": 1.106,
+        "p99_ms": 13.019
+      },
+      "background_drain_us": 492,
+      "background_observed_us": 492,
+      "background_validation": {
+        "status": "passed"
+      },
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "domain_failure_count_delta": 0,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g4-hot_read-c12-r3/summary.json",
+      "raw_summary_sha256": "c70efd1cb4072eb00bd277f2611e9d87c0bb16b34b71e352731df6cf4d3dc044"
+    },
+    {
+      "label": "p4-g0-dev-hot_read-c12-r3",
+      "group": "g0-dev",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 3,
+      "changes_per_second": 231.3,
+      "changed_in_window": 6939,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 6951,
+          "p50_ms": 33.924,
+          "p95_ms": 143.58,
+          "p99_ms": 360.769
+        },
+        "elapsed_us": {
+          "count": 6951,
+          "p50_ms": 33.411,
+          "p95_ms": 140.688,
+          "p99_ms": 359.445
+        },
+        "checkout_us": {
+          "count": 6951,
+          "p50_ms": 0.029,
+          "p95_ms": 0.125,
+          "p99_ms": 0.325
+        },
+        "connection_setup_us": {
+          "count": 6951,
+          "p50_ms": 0.399,
+          "p95_ms": 1.108,
+          "p99_ms": 3.575
+        }
+      },
+      "ordinary_read_count": 148,
+      "ordinary_read_latency": {
+        "p50_ms": 9.592,
+        "p95_ms": 147.051,
+        "p99_ms": 207.943
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.045,
+        "p95_ms": 0.936,
+        "p99_ms": 45.591
+      },
+      "background_drain_us": null,
+      "background_observed_us": 60008405,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 279,
+          "done": 6668
+        },
+        "all_acknowledged": false,
+        "changed_commands": 6951,
+        "confirmed_events": 6951
+      },
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p4-g0-dev-hot_read-c12-r3/summary.json",
+      "raw_summary_sha256": "e4e137192d32b29eb1627b2db4b184517f557b15d830294b124a953ba797566a"
+    },
+    {
+      "label": "p4-g0-sql-hot_read-c12-r3",
+      "group": "g0-sql",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 3,
+      "changes_per_second": 243.86666666666667,
+      "changed_in_window": 7316,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 7328,
+          "p50_ms": 29.971,
+          "p95_ms": 154.808,
+          "p99_ms": 338.277
+        },
+        "elapsed_us": {
+          "count": 7328,
+          "p50_ms": 29.466,
+          "p95_ms": 153.706,
+          "p99_ms": 337.824
+        },
+        "checkout_us": {
+          "count": 7328,
+          "p50_ms": 0.027,
+          "p95_ms": 0.113,
+          "p99_ms": 0.292
+        },
+        "connection_setup_us": {
+          "count": 7328,
+          "p50_ms": 0.336,
+          "p95_ms": 1.215,
+          "p99_ms": 3.747
+        }
+      },
+      "ordinary_read_count": 147,
+      "ordinary_read_latency": {
+        "p50_ms": 10.071,
+        "p95_ms": 106.837,
+        "p99_ms": 193.749
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.036,
+        "p95_ms": 0.307,
+        "p99_ms": 10.268
+      },
+      "background_drain_us": null,
+      "background_observed_us": 60031921,
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": {
+        "statuses": {
+          "running": 4,
+          "waiting": 770,
+          "done": 6554
+        },
+        "all_acknowledged": false,
+        "changed_commands": 7328,
+        "confirmed_events": 7328
+      },
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p4-g0-sql-hot_read-c12-r3/summary.json",
+      "raw_summary_sha256": "67909dcac4df901be98022745a5bc5e96ebb3760e1b69adf94c3c18a4345b552"
+    },
+    {
+      "label": "p4-g1-hot_read-c12-r3",
+      "group": "g1",
+      "case": "hot_read",
+      "concurrency": 12,
+      "repeat": 3,
+      "changes_per_second": 451.7,
+      "changed_in_window": 13551,
+      "latency_all_sent_including_drain": {
+        "total_us": {
+          "count": 13560,
+          "p50_ms": 18.37,
+          "p95_ms": 58.122,
+          "p99_ms": 228.419
+        },
+        "elapsed_us": {
+          "count": 13560,
+          "p50_ms": 17.693,
+          "p95_ms": 54.085,
+          "p99_ms": 223.231
+        },
+        "checkout_us": {
+          "count": 13560,
+          "p50_ms": 0.03,
+          "p95_ms": 0.196,
+          "p99_ms": 0.583
+        },
+        "connection_setup_us": {
+          "count": 13560,
+          "p50_ms": 0.523,
+          "p95_ms": 1.554,
+          "p99_ms": 5.83
+        }
+      },
+      "ordinary_read_count": 144,
+      "ordinary_read_latency": {
+        "p50_ms": 9.403,
+        "p95_ms": 88.512,
+        "p99_ms": 217.455
+      },
+      "ordinary_read_checkout": {
+        "p50_ms": 0.04,
+        "p95_ms": 1.028,
+        "p99_ms": 33.667
+      },
+      "background_drain_us": null,
+      "background_observed_us": null,
+      "background_validation": null,
+      "jobs_validation": null,
+      "domain_failure_count_delta": null,
+      "native_event_acknowledgements": null,
+      "stats_validation_status": "passed",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-g1-hot_read-c12-r3/summary.json",
+      "raw_summary_sha256": "3c8f0e9d6415fbdd2749ddd77918b2efba00ed5995fc0eed5c29060baaf798a6"
+    }
+  ],
+  "scope": "完整三轮六组；各窗读样本和分位数保留；负面后台不是通过；最后c24尚未完成。"
+}

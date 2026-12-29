@@ -7,6 +7,7 @@ import usePagiPosition from '~/hooks/usePagiPosition'
 import useTrans from '~/hooks/useTrans'
 import { graphqlQueryOptions } from '~/query'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
@@ -121,6 +122,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
   saveStatusRef.current = saveStatus
   const { currentDocId, syncDocIdToUrl } = useDocEditorUrl()
   const { slug: community } = useCommunity()
+  const { accountScope } = useAccount()
   const { data, refetch: reload } = useQuery(
     graphqlQueryOptions<{
       docsWorkspaceTree?: {
@@ -128,7 +130,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
         queueRevision: number
         nodes: TWorkspaceNode[]
       }
-    }>(S.docsWorkspaceTree, { community }),
+    }>(S.docsWorkspaceTree, { community }, { accountScope }),
   )
   const trashPosition = usePagiPosition(`${community}:doc-trash`)
   const {
@@ -137,11 +139,15 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
     isFetching: trashLoading,
     refetch: reloadTrash,
   } = useQuery(
-    graphqlQueryOptions<TDocTreeTrashData>(S.communityDocTrashItems, {
-      communityRef: community,
-      thread: 'DOC',
-      pagi: trashPosition.input,
-    }),
+    graphqlQueryOptions<TDocTreeTrashData>(
+      S.communityDocTrashItems,
+      {
+        communityRef: community,
+        thread: 'DOC',
+        pagi: trashPosition.input,
+      },
+      { accountScope },
+    ),
   )
   const trashItems = trashData?.communityArticleTrashItems?.entries ?? []
   const initialTabs = useMemo(() => initialData?.tabs.map(mapTab) ?? [], [initialData])

@@ -20,7 +20,6 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
     GroupherServer.Jobs.CMSOutboxComment,
     GroupherServer.Jobs.CMSOutboxCommunity,
     GroupherServer.Jobs.CMSOutboxDocs,
-    GroupherServer.Jobs.CMSOutboxInteraction,
     GroupherServer.Jobs.CMSOutboxPress,
     GroupherServer.Jobs.CMSOutboxSearch,
     GroupherServer.Jobs.CMSOutboxTicket
@@ -60,7 +59,6 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {type, "GroupherServer.Jobs.CMSOutboxComment"}
         when type in [
                "comment.changed",
-               "comment.created",
                "comment.post_created",
                "comment.replied",
                "comment.updated",
@@ -87,29 +85,22 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {"docs.approval_status", "GroupherServer.Jobs.CMSOutboxDocs"} ->
           true
 
-        {"mention.notify", "GroupherServer.Jobs.CMSMentionNotifier"} ->
+        {type, "GroupherServer.Jobs.CMSMentionNotifier"}
+        when type in ["mention.notify", "comment.inbox_delivery", "article.inbox_delivery"] ->
           true
 
         {"cms.artiment_review", "GroupherServer.Jobs.CMSArtimentReview"} ->
           true
 
-        {"press.cache_invalidation", "GroupherServer.Jobs.CMSOutboxPress"} ->
+        {type, "GroupherServer.Jobs.CMSOutboxPress"}
+        when type in ["press.cache_invalidation", "press.config_invalidation"] ->
           true
 
         {type, "GroupherServer.Jobs.CMSOutboxTicket"}
         when type in [
                "ticket.notification",
+               "ticket.inbox_delivery",
                "ticket.cache_invalidation"
-             ] ->
-          true
-
-        {type, "GroupherServer.Jobs.CMSOutboxInteraction"}
-        when type in [
-               "interaction.upvote_changed",
-               "interaction.post_upvote_added",
-               "interaction.post_upvote_removed",
-               "interaction.collect_changed",
-               "interaction.emotion_changed"
              ] ->
           true
 

@@ -5,6 +5,8 @@
 > 版本为 `4244410b-e384-4857-a577-ee491aa8551d`，Landing Worker 版本为
 > `0bba8372-8601-4e03-9cbd-cd23e6ad0089`。
 
+> Workspace 域名和 Worker 为本次代码迁移的发布目标，实际生产配置与 DNS 切换待按[切换手册](../migrations/dash-to-workspace/cutover.md)执行。
+
 ## 目标与产品边界
 
 Groupher 的公共站点保持 path-first URL；独立产品使用独立子域名：
@@ -15,7 +17,8 @@ groupher.com/pricing                  Landing
 groupher.com/book-demo                Landing
 groupher.com/:community/...           Community / Press
 
-dash.groupher.com/...                 Dash
+ws.groupher.com/...                   Workspace（规范入口）
+workspace.groupher.com/...            Workspace（长名称页面入口）
 apply.groupher.com/...                Apply
 auth.groupher.com/...                 Auth direct origin
 ```
@@ -42,7 +45,7 @@ edge-router
 landing
 community
 dashboard
-dash
+workspace
 apply
 auth
 assets-hub
@@ -68,7 +71,7 @@ edge-router Worker
 
 `edge-router` 当前通过 Worker Routes 绑定 `groupher.com/*` 和 `www.groupher.com/*`；社区
 自定义域名只有在写入显式 hostname 映射并配置入口后才交给 Router。它的配置、binding
-和路由表不知道旧 Main、Dashboard、Dash、Apply 的存在；这些独立产品各自管理自己的域名和
+和路由表不知道旧 Main、Dashboard、Workspace、Apply 的存在；这些独立产品各自管理自己的域名和
 完整路径空间。
 
 Cloudflare Worker 下游使用 Service Binding，不通过公开的 `*.groupher.com` 或
@@ -103,7 +106,7 @@ Cloudflare Worker 下游使用 Service Binding，不通过公开的 `*.groupher.
    - `/:community/feed.{xml,atom,json}`
    - `/:community/{post,blog,changelog,doc}/feed.xml`
    - `/:community/{llms.txt,sitemap.xml}`
-8. 旧 Dashboard、Dash、Apply 公共产品路径返回 `404`。
+8. 旧 Dashboard、Workspace、Apply 公共产品路径返回 `404`。
 9. 旧 Dashboard 根域 API/资产不再代理，以下路径与其他未知 `/api/*` 一样返回 `404`：
    - `/api/artiment/*`
    - `/api/docs/import/*`
@@ -156,7 +159,7 @@ talk.example.com/api/utils/slugify -> Community, internal path /api/utils/slugif
 - 输出结构化日志和 Trace，记录 route class、目标服务、状态码和耗时。
 
 它不渲染产品 UI，不实现社区业务逻辑，也不持有 Community 的备用实现。Community 是
-社区页面的唯一目标；Router 不配置旧 Main、Dashboard、Dash、Apply 的 origin、binding、
+社区页面的唯一目标；Router 不配置旧 Main、Dashboard、Workspace、Apply 的 origin、binding、
 fallback、feature flag 或双写逻辑。Community 返回的 `404`、`500` 或其他响应均为最终响应。
 
 ## Host、Service Binding 与自定义社区域名
@@ -204,6 +207,8 @@ adapter 测试中。
 
 ## Landing 与 Workers Static Assets
 
+发布含 Widget 的 Landing 时，先记录线上 `/widget/v1.js` 当前引用的 hash 模块及其依赖。将上一版仍在分发的模块与新版资源一同纳入 Landing 发布物，逐个核对旧 URL 对应的文件内容。部署后从已登记的客户 origin 请求旧、新模块，确认两者均返回 JavaScript、HTTP 200 和允许跨域的响应头，再用新版 loader 打开面板。干净构建只复制当前 manifest，发布者需要从上次发布物保留旧模块。
+
 `frontend/landing` 继续生成静态产物，但托管方式统一为名为 `landing`
 的 Worker，使用 Workers Static Assets：
 
@@ -228,7 +233,7 @@ frontend/landing/out
 独立应用在自己的子域名提供健康检查：
 
 ```text
-dash.groupher.com/health
+ws.groupher.com/health
 apply.groupher.com/health
 auth.groupher.com/health
 ```
@@ -246,7 +251,8 @@ Landing 和 Community 通过少量真实公共页面 smoke check 验证。Status
 
 ```text
 groupher.localhost                    Landing / Community 公共入口
-dash.groupher.localhost               Dash
+ws.groupher.localhost                 Workspace
+workspace.groupher.localhost          Workspace（长名称页面入口）
 apply.groupher.localhost              Apply
 auth.groupher.localhost               Auth
 ```
@@ -267,7 +273,7 @@ auth.groupher.localhost               Auth
 ```text
 /@fs/*  /@id/*  /@vite/*  /@react-refresh  /src/*
 /_vite/*  /node_modules/.vite/*
-/__dash_hmr  /__apply_hmr
+/__workspace_hmr  /__apply_hmr
 dev-only _serverFn routes and HMR WebSocket upgrades
 ```
 
@@ -323,10 +329,13 @@ smoke；不能同时配置同 hostname 的 Worker Route 与 Custom Domain。
 
 ### CLI 与 Vite 插件版本验证和回滚
 
-当前分支的候选组合精确锁定 `cf@1.0.0-rc.4` 和
-`@cloudflare/vite-plugin@2.0.0-rc.4`。两项版本及其平台 binding 被列入
-`minimumReleaseAgeExclude`，只放行这一组经验证的发布候选版本。合并前必须通过全套 Worker
-构建、测试和各项目部署 dry-run。
+当前分支的候选组合精确锁定 `cf@1.2.0` 和
+`@cloudflare/vite-plugin@2.2.0`，锁文件解析到 `@cloudflare/config@1.3.0`。
+CLI 与 Vite 插件采用精确版本，依赖需通过现有供应链校验。合并前需验收全套 Worker
+构建、测试和各项目部署 dry-run。Cloudflare 上游 TS 配置加载依赖 Node.js 的 `registerHooks`。仓库采用固定版本的
+[`@cloudflare/config` Bun 加载补丁](../../patches/@cloudflare__config@1.3.0.patch)，
+Bun 下编译 TS 配置及本地依赖、以独立临时模块重新加载并返回依赖列表，随后沿用 Cloudflare schema 校验。
+当前配置禁止不支持的 `cf-worker` 导入属性及依赖 `import.meta.url` 的配置；升级配置包时应重新验证构建、配置重载和部署。
 
 此前的生产构建链使用 `cf@1.0.0-beta.31` 和
 `@cloudflare/vite-plugin@2.0.0-beta.v.16`。当时 `cf` 要求插件跟随同编号的 beta 版本，
@@ -336,7 +345,7 @@ smoke；不能同时配置同 hostname 的 Worker Route 与 Custom Domain。
 声明运行时全局类型，`.cloudflare/types/index.d.ts` 只需要配置中的绑定类型。
 
 如果发布候选版本未能通过验收，回滚时将 `cf`、Vite 插件、相关平台 binding 和锁文件整体恢复到
-上一组已验证版本，然后执行 frozen install、全部 Wrangler dry-run 和 Service Binding smoke。
+上一组已验证版本，然后执行 frozen install、全部 cf dry-run 和 Service Binding smoke。
 若新版已经部署，再将 Cloudflare deployment 切回上一已验证 Worker version。不得只回退 CLI
 而继续读取新的 TypeScript 配置。
 
@@ -363,7 +372,7 @@ Community 已独立部署并承担自身域名流量，不再设置单独的“�
    Press transform 和目标 404。
 2. 建立 `infra/edge-router` Worker、Cloudflare 配置、bindings、observability 和单元测试。
 3. 让 Dev Gateway 复用共享生产规则，并在本地 adapter 中保留 dev-only 规则。
-4. Dash 保持独立产品域名，不接入 Edge Router。
+4. Workspace 保持独立产品域名，不接入 Edge Router。
 5. 配置 Landing、Community、Auth Service Bindings，并验证 host/header 契约。
 6. 将 Landing `out` 部署为 `landing` Worker Static Assets。
 7. 完成本地、active downstream preview、version override 和 direct origin 验证。
@@ -398,11 +407,11 @@ Dev Gateway 不在这条生产迁移链中退役；后续只有在本地开发�
 ## 验收条件
 
 - Landing、Community 与 Press 公共路径按上述优先级正确分流。
-- 旧 Dashboard、Dash、Apply 公共路径以及 `/health/*` 返回 `404`。
-- Dash、Apply 只通过独立子域名提供产品页面。
+- 旧 Dashboard、Workspace、Apply 公共路径以及 `/health/*` 返回 `404`。
+- Workspace、Apply 只通过独立子域名提供产品页面。
 - `/api/utils/slugify` 在平台根域交给 Community；旧 Dashboard 的其他根域 API/资产返回
   `404`，Dashboard 调用方只使用其独立域名。
-- Router 配置中不存在旧 Main、Dashboard、Dash、Apply 的 hostname、binding、origin、fallback
+- Router 配置中不存在旧 Main、Dashboard、Workspace、Apply 的 hostname、binding、origin、fallback
   或 feature flag。
 - 未识别 `/api/*` 不会误入 Community。
 - 平台根域和社区自定义域名使用互斥规则；自定义域名的 GraphQL-like 路径不会进入平台

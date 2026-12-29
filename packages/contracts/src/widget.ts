@@ -1,3 +1,5 @@
+export const WIDGET_GRAPHQL_ROUTE = '/api/widget/graphql'
+
 /** Browser event names emitted by the public Widget loader. */
 export const WIDGET_EVENT = {
   ERROR: 'groupher-widget:error',

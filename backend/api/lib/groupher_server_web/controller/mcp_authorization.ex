@@ -8,7 +8,7 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
 
   require GroupherServerWeb.ErrorCat
 
-  alias GroupherServer.{Accounts, CMS}
+  alias GroupherServer.{Accounts, Auth}
   alias GroupherServerWeb.{Context, ErrorCat, RequestLogger}
   alias GroupherServerWeb.ServiceAuth.Verifier
 
@@ -63,12 +63,27 @@ defmodule GroupherServerWeb.Controller.McpAuthorization do
     with true <- Application.get_env(:groupher_server, :mcp_graphql_enabled, false),
          ["Bearer " <> token] <- get_req_header(conn, "authorization"),
          {:ok, binding} <- Verifier.verify_mcp_issue(token),
-         %{browser_session_user: user} <- conn |> fetch_cookies() |> Context.build_context() do
+         {:ok, user} <- Context.authenticate_browser_session(conn) do
       RequestLogger.bind_verified_mcp(conn)
 
-      case CMS.issue_mcp_credential(
+      actions =
+        GroupherServerWeb.Schema.PublicContract.grant_options(
+          GroupherServerWeb.Schema,
+          :mcp,
+          :oauth
+        )
+
+      grants =
+        case binding.community do
+          nil -> []
+          slug -> [%{community: slug, permissions: %{"analysis.web.read" => true}}]
+        end
+
+      case Auth.issue_mcp_credential(
              user,
              binding,
+             grants,
+             actions,
              conn.assigns[:http_request_id] || Ecto.UUID.generate()
            ) do
         {:ok, credential} -> json(conn, %{id: to_string(credential.id)})

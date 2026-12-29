@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.Accounts.OauthFlows do
   test "reusing a registration reference is idempotent only for the same live flow" do
     provider = %{provider: "linuxdo", provider_id: "idempotent-id", login: "suggested"}
     ref = "idempotent-registration"
-    return_to = "https://dash.groupher.localhost/"
+    return_to = "https://ws.groupher.localhost/"
     assert {:ok, original} = OauthFlows.create_registration(ref, provider, return_to)
     assert {:ok, replay} = OauthFlows.create_registration(ref, provider, return_to)
     assert replay.id == original.id
@@ -42,7 +42,7 @@ defmodule GroupherServer.Test.Accounts.OauthFlows do
     ref = "flow_registration_test"
 
     assert {:ok, _} =
-             OauthFlows.create_registration(ref, provider, "https://dash.groupher.localhost/")
+             OauthFlows.create_registration(ref, provider, "https://ws.groupher.localhost/")
 
     assert {:ok, %{provider: "linuxdo", suggested_login: login}} =
              OauthFlows.registration_summary(ref)

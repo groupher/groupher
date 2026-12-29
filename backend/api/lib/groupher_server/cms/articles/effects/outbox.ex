@@ -29,6 +29,19 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
 
   alias Accounts.Model.User
 
+  @doc "在原文章提及事务登记可靠领取任务。"
+  def enqueue_mention(event) do
+    CMS.Outbox.send(%{
+      event: "article.inbox_delivery",
+      worker: Jobs.CMSMentionNotifier,
+      resource_type: "article_notice",
+      resource_id: event.id,
+      operation_ref: event.meta.operation_ref,
+      dedupe_key: DedupeKey.encode([event.id]),
+      data: %{"origin_ref" => event.id}
+    })
+  end
+
   @doc "Records the first selected public Snapshot for an admitted Binding."
   def published(binding, community, snapshot, operation_ref) do
     publication("article.published", binding, community, snapshot, operation_ref, nil)
@@ -195,9 +208,47 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
         %Community{} = community,
         %ArticleSnapshot{article_id: article_id} = snapshot,
         actor_id,
+        %DateTime{} = occurred_at,
         operation_ref
       )
       when is_binary(operation_ref) and is_integer(actor_id) do
+    dedupe_key = DedupeKey.encode([article.id, community.id])
+
+    identity = %{
+      "article_id" => article.id,
+      "community_id" => community.id,
+      "snapshot_id" => snapshot.id,
+      "thread" => to_string(article.thread),
+      "author_id" => article.author_id,
+      "published_by_id" => actor_id,
+      "occurred_at" => DateTime.to_iso8601(occurred_at)
+    }
+
+    with %ArticleBinding{} = binding <-
+           Repo.get_by(ArticleBinding, article_id: article.id, community_id: community.id),
+         {:ok, [instance]} <-
+           CMS.Articles.BindingInstances.resolve_active_scopes_in_transaction([binding]),
+         identity = Map.put(identity, "binding_instance_id", instance.id),
+         {:ok, original} <- CMS.Outbox.first_publication(article.id, dedupe_key),
+         {:ok, data} <- publication_data(original, identity, operation_ref, community, snapshot) do
+      CMS.Outbox.send(%{
+        event: "article.first_published_notification",
+        worker: Jobs.CMSOutboxArticle,
+        resource_type: "article",
+        resource_id: article.id,
+        operation_ref: operation_ref,
+        dedupe_key: dedupe_key,
+        data: data
+      })
+    else
+      nil -> {:error, :first_publication_binding_not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  def enqueue_first_publish_notification(_, _, _, _, _, _), do: invalid_arguments()
+
+  defp publication_data(nil, identity, _, community, snapshot) do
     recipients =
       Repo.all(
         from(admin in CommunityAdmin,
@@ -212,38 +263,36 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
            from(author in Author,
              join: user in User,
              on: user.id == author.user_id,
-             where: author.id == ^article.author_id,
+             where: author.id == ^identity["author_id"],
              select: user
            )
          ) do
       %User{} = author ->
-        CMS.Outbox.send(%{
-          event: "article.first_published_notification",
-          worker: Jobs.CMSOutboxArticle,
-          resource_type: "article",
-          resource_id: article.id,
-          operation_ref: operation_ref,
-          dedupe_key: DedupeKey.encode([article.id, community.id]),
-          data: %{
-            article_id: article.id,
-            community_id: community.id,
-            community_slug: community.slug,
-            thread: article.thread,
-            title: snapshot.title || "",
-            digest: Map.get(snapshot, :digest) || snapshot.title || "",
-            author_id: article.author_id,
-            author: author |> CMS.Model.Embeds.User.from_account_user() |> Map.from_struct(),
-            published_by_id: actor_id,
-            notify_user_ids: recipients
-          }
-        })
+        {:ok,
+         Map.merge(identity, %{
+           "community_slug" => community.slug,
+           "title" => snapshot.title || "",
+           "digest" => Map.get(snapshot, :digest) || snapshot.title || "",
+           "author" => author |> CMS.Model.Embeds.User.from_account_user() |> Map.from_struct(),
+           "occurrence_ref" => Ecto.UUID.generate(),
+           "notify_user_ids" => recipients
+         })}
 
       nil ->
         {:error, :first_publish_author_not_found}
     end
   end
 
-  def enqueue_first_publish_notification(_, _, _, _, _), do: invalid_arguments()
+  defp publication_data(original, identity, operation_ref, _, _) do
+    ref = original.data["occurrence_ref"]
+
+    if original.operation_ref == operation_ref and Ecto.UUID.cast(ref) == {:ok, ref} and
+         Map.take(original.data, Map.keys(identity)) == identity do
+      {:ok, original.data}
+    else
+      {:error, :first_publication_identity_conflict}
+    end
+  end
 
   @doc "Atomically fans out external effects with replay-stable child identities."
   def dispatch(event) do
@@ -260,9 +309,15 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
                dedupe_key: DedupeKey.encode([event.id]),
                data: %{}
              }),
-           {:ok, search} <- child(event, "article.search_sync", Jobs.CMSOutboxSearch),
+           {:ok, search} <-
+             GroupherServer.Search.legacy_intent(fn ->
+               child(event, "article.search_sync", Jobs.CMSOutboxSearch)
+             end),
            {:ok, cdn} <- child(event, "article.cdn_purge", Jobs.CMSOutboxCDN) do
-        children = %{press: press, search: search, cdn: cdn}
+        children = %{press: press, cdn: cdn}
+
+        children =
+          if search == :suppressed, do: children, else: Map.put(children, :search, search)
 
         {:ok,
          %{
@@ -329,9 +384,13 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
           "snapshot_id"
         ])
 
+      "article.inbox_delivery" ->
+        CMS.Comments.NoticeOutbox.payload_projection(data)
+
       "article.first_published_notification" ->
         CMS.Outbox.Event.project_fields(data, [
           "article_id",
+          "binding_instance_id",
           "community_id",
           "community_slug",
           "thread",
@@ -340,6 +399,9 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
           "author_id",
           "author",
           "published_by_id",
+          "snapshot_id",
+          "occurrence_ref",
+          "occurred_at",
           "notify_user_ids"
         ])
 

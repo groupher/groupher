@@ -14,7 +14,7 @@ Groupher 按产品、安全和运行时边界划分域名。搜索引擎优化�
 | `groupher.com`             | 官网与平台托管的公开社区  | 允许索引                                 |
 | 社区自定义域名             | 对应社区的公开内容        | 允许索引，并服从唯一 canonical 合同      |
 | `community.groupher.com`   | Community Worker 部署源站 | 除 `/health` 外不提供公开页面            |
-| `dash.groupher.com`        | 已认证的社区管理后台      | 全站 `noindex, nofollow`，不提供 sitemap |
+| `ws.groupher.com`          | 已认证的社区管理后台      | 全站 `noindex, nofollow`，不提供 sitemap |
 | `auth.groupher.com`        | 登录、OAuth 与 Session    | 不作为搜索内容入口                       |
 | `apply.groupher.com`       | 社区申请流程              | 按公开入口和私有状态页分别治理           |
 | `inspire-me.groupher.com`  | 内部反馈研究工具          | 全站 `noindex, nofollow`                 |

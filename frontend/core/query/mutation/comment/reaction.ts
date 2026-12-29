@@ -1,11 +1,10 @@
 import { browserGraphQLRequest } from '~/graphql/client'
-import type { TCommentViewerStates } from '~/lib/commentViewerState'
+import { commentViewerStateFromResult } from '~/lib/commentViewerState'
 import type { TEmotionRawType, TEmotionType } from '~/spec'
 import commentsSchema from '~/unit/Comments/schema'
 
-import { viewerQueryKeys } from '../../key'
 import { requestMemberPreview } from '../../memberPreview'
-import { writeCommentReactionReceipt } from '../commentReactionReceipt'
+import { readCommentReactionState, writeCommentReactionReceipt } from '../commentReactionReceipt'
 import type { TOperationContext, TReadOperationContext } from '../optimistic/types'
 import {
   commentOperationQueueKey,
@@ -16,10 +15,40 @@ import {
   patchCommentViewerState,
   publicEmotions,
   selectCommentFromCache,
-  updateCommentEmotion,
   type TCommentMutationResult,
   type TCommentTarget,
 } from './cache'
+
+const mergePublishedReaction = (
+  comment: TCommentTarget['comment'],
+  result: TCommentMutationResult,
+) => {
+  const newerUpvote =
+    typeof result.upvoteRevision === 'number'
+      ? result.upvoteRevision >= (comment.upvoteRevision ?? -1)
+      : (result.commentInteractionRevision ?? 0) >= (comment.commentInteractionRevision ?? 0)
+  const newerEmotion =
+    typeof result.emotionStatsRevision === 'number'
+      ? result.emotionStatsRevision >= (comment.emotionStatsRevision ?? -1)
+      : (result.commentInteractionRevision ?? 0) >= (comment.commentInteractionRevision ?? 0)
+  return {
+    ...comment,
+    ...(newerUpvote
+      ? {
+          upvotesCount: result.upvotesCount,
+          upvoteRevision: result.upvoteRevision,
+          ...(result.meta ? { meta: result.meta } : {}),
+        }
+      : {}),
+    ...(newerEmotion
+      ? { emotions: publicEmotions(result), emotionStatsRevision: result.emotionStatsRevision }
+      : {}),
+    commentInteractionRevision: Math.max(
+      comment.commentInteractionRevision ?? 0,
+      result.commentInteractionRevision ?? 0,
+    ),
+  }
+}
 
 export const commentUpvoteOperation = {
   name: 'comment.upvote',
@@ -27,34 +56,22 @@ export const commentUpvoteOperation = {
   entityKey: (target: TCommentTarget) => `${target.articleKey}:${target.commentInnerId}`,
   queueKey: (target: TCommentTarget) => commentOperationQueueKey(target),
   read: (context: TReadOperationContext, target: TCommentTarget): boolean => {
-    if (context.accountScope) {
-      const prefix = viewerQueryKeys.commentStatePrefix(context.accountScope, target.articleKey)
-      for (const { queryKey } of context.queryClient
-        .getQueryCache()
-        .findAll({ queryKey: prefix })) {
-        const state =
-          context.queryClient.getQueryData<TCommentViewerStates>(queryKey)?.[target.commentInnerId]
-        if (typeof state?.viewerHasUpvoted === 'boolean') return state.viewerHasUpvoted
-      }
-    }
+    const state = readCommentReactionState(
+      context.queryClient,
+      context.accountScope,
+      target.articleKey,
+      target.commentInnerId,
+    )
+    if (typeof state?.viewerHasUpvoted === 'boolean') return state.viewerHasUpvoted
     return Boolean(
+      target.comment.viewerHasUpvoted ??
       selectCommentFromCache(context.queryClient, target.scope, target.comment).viewerHasUpvoted,
     )
   },
   queriesToCancel: commentReactionCancelTargets,
   authorityTargets: commentReactionAuthorityTargets,
   prepare: (context: TOperationContext, target: TCommentTarget, next: boolean) =>
-    makeCommentReactionPlan(
-      context,
-      target,
-      'upvotesCount',
-      (comment) => ({
-        ...comment,
-        upvotesCount: Math.max(0, (comment.upvotesCount || 0) + (next ? 1 : -1)),
-      }),
-      'viewerHasUpvoted',
-      next,
-    ),
+    makeCommentReactionPlan(context, target, 'viewerHasUpvoted', next),
   execute: async (
     _context: TOperationContext,
     target: TCommentTarget,
@@ -96,45 +113,30 @@ export const commentUpvoteOperation = {
         commandId: context.commandId,
         commentInnerId: target.commentInnerId,
       })
-    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) => ({
-      ...comment,
-      meta: result.meta,
-      upvotesCount: result.upvotesCount,
-      ...(typeof result.commentInteractionRevision === 'number'
-        ? { commentInteractionRevision: result.commentInteractionRevision }
-        : {}),
-    }))
+    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) =>
+      mergePublishedReaction(comment, result),
+    )
     if (context.accountScope) {
+      const viewerState = {
+        ...commentViewerStateFromResult(result),
+        viewerHasUpvoted: result.viewerHasUpvoted ?? nextViewerState,
+      }
       patchCommentViewerState(
         context.queryClient,
         context.accountScope,
         target.articleKey,
         target.commentInnerId,
-        (state) => ({
-          ...state,
-          viewerHasUpvoted:
-            typeof result.viewerHasUpvoted === 'boolean'
-              ? result.viewerHasUpvoted
-              : nextViewerState,
-        }),
+        (state) => ({ ...state, ...viewerState }),
       )
-    }
-    if (context.accountScope && result.reactionOutcome !== 'UNCHANGED') {
-      writeCommentReactionReceipt({
-        commandId: context.commandId,
-        accountScope: context.accountScope,
-        articleKey: target.articleKey,
-        commentRef: target.commentInnerId,
-        upvotesCount: result.upvotesCount || 0,
-        emotions: publicEmotions(result) || [],
-        viewerHasUpvoted:
-          typeof result.viewerHasUpvoted === 'boolean' ? result.viewerHasUpvoted : nextViewerState,
-        viewerEmotion: (result.emotions || []).find((emotion) => emotion.viewerHasReacted)?.type,
-        commentInteractionRevision:
-          typeof result.commentInteractionRevision === 'number'
-            ? result.commentInteractionRevision
-            : undefined,
-      })
+      if (result.reactionOutcome !== 'UNCHANGED') {
+        writeCommentReactionReceipt({
+          commandId: context.commandId,
+          accountScope: context.accountScope,
+          articleKey: target.articleKey,
+          commentRef: target.commentInnerId,
+          viewerState,
+        })
+      }
     }
   },
 }
@@ -148,32 +150,27 @@ export const commentEmotionOperation = {
     `${target.articleKey}:${target.commentInnerId}:${target.emotionName}`,
   queueKey: (target: TCommentEmotionTarget) => commentOperationQueueKey(target),
   read: (context: TReadOperationContext, target: TCommentEmotionTarget): boolean => {
-    if (context.accountScope) {
-      const prefix = viewerQueryKeys.commentStatePrefix(context.accountScope, target.articleKey)
-      for (const { queryKey } of context.queryClient
-        .getQueryCache()
-        .findAll({ queryKey: prefix })) {
-        const state =
-          context.queryClient.getQueryData<TCommentViewerStates>(queryKey)?.[target.commentInnerId]
-        const value = state?.emotionFlags[target.emotionName as never]
-        if (typeof value === 'boolean') return value
-      }
-    }
+    const state = readCommentReactionState(
+      context.queryClient,
+      context.accountScope,
+      target.articleKey,
+      target.commentInnerId,
+    )
+    const value = state?.emotionFlags[target.emotionName as never]
+    if (typeof value === 'boolean') return value
     const comment = selectCommentFromCache(context.queryClient, target.scope, target.comment)
-    const emotion = (comment.emotions || []).find((item) => item.type === target.emotionName)
+    const emotion =
+      (target.comment.emotions || []).find((item) => item.type === target.emotionName) ||
+      (comment.emotions || []).find((item) => item.type === target.emotionName)
     return Boolean(emotion?.viewerHasReacted)
   },
   queriesToCancel: commentReactionCancelTargets,
   authorityTargets: commentReactionAuthorityTargets,
   prepare: (context: TOperationContext, target: TCommentEmotionTarget, next: boolean) =>
-    makeCommentReactionPlan(
-      context,
-      target,
-      'emotions',
-      (comment) => updateCommentEmotion(comment, target.emotionName, next),
-      'emotionFlags',
-      { name: target.emotionName, enabled: next },
-    ),
+    makeCommentReactionPlan(context, target, 'emotionFlags', {
+      name: target.emotionName,
+      enabled: next,
+    }),
   execute: async (
     _context: TOperationContext,
     target: TCommentEmotionTarget,
@@ -219,49 +216,34 @@ export const commentEmotionOperation = {
         commandId: context.commandId,
         commentInnerId: target.commentInnerId,
       })
-    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) => ({
-      ...comment,
-      emotions: publicEmotions(result),
-      ...(typeof result.commentInteractionRevision === 'number'
-        ? { commentInteractionRevision: result.commentInteractionRevision }
-        : {}),
-    }))
+    patchCommentEverywhere(context.queryClient, target.scope, target.commentInnerId, (comment) =>
+      mergePublishedReaction(comment, result),
+    )
     if (context.accountScope) {
       const confirmed = (result.emotions || []).find(
         (emotion) => emotion.type === target.emotionName,
       )
+      const viewerState = commentViewerStateFromResult(result)
+      viewerState.emotionFlags = {
+        ...viewerState.emotionFlags,
+        [target.emotionName]: confirmed?.viewerHasReacted ?? nextViewerState,
+      }
       patchCommentViewerState(
         context.queryClient,
         context.accountScope,
         target.articleKey,
         target.commentInnerId,
-        (state) => ({
-          ...state,
-          emotionFlags: {
-            ...state.emotionFlags,
-            [target.emotionName]:
-              typeof confirmed?.viewerHasReacted === 'boolean'
-                ? confirmed.viewerHasReacted
-                : nextViewerState,
-          },
-        }),
+        (state) => ({ ...state, ...viewerState }),
       )
-    }
-    if (context.accountScope && result.reactionOutcome !== 'UNCHANGED') {
-      writeCommentReactionReceipt({
-        commandId: context.commandId,
-        accountScope: context.accountScope,
-        articleKey: target.articleKey,
-        commentRef: target.commentInnerId,
-        upvotesCount: result.upvotesCount || target.comment.upvotesCount || 0,
-        emotions: publicEmotions(result) || [],
-        viewerHasUpvoted: Boolean(result.viewerHasUpvoted ?? target.comment.viewerHasUpvoted),
-        viewerEmotion: (result.emotions || []).find((emotion) => emotion.viewerHasReacted)?.type,
-        commentInteractionRevision:
-          typeof result.commentInteractionRevision === 'number'
-            ? result.commentInteractionRevision
-            : undefined,
-      })
+      if (result.reactionOutcome !== 'UNCHANGED') {
+        writeCommentReactionReceipt({
+          commandId: context.commandId,
+          accountScope: context.accountScope,
+          articleKey: target.articleKey,
+          commentRef: target.commentInnerId,
+          viewerState,
+        })
+      }
     }
   },
 }

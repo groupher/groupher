@@ -49,6 +49,23 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     refute Map.has_key?(context, :auth_failure)
   end
 
+  test "unavailable service JWKS returns 503 without using the Cookie identity", %{key: key} do
+    config = Application.fetch_env!(:groupher_server, Verifier)
+    Application.put_env(:groupher_server, Verifier, Keyword.drop(config, [:jwks, :jwks_url]))
+    {:ok, user} = db_insert(:user)
+    {:ok, session} = BrowserSessions.create(user)
+
+    result =
+      build_conn()
+      |> Phoenix.ConnTest.put_req_cookie("groupher-auth.token", session.access_token)
+      |> put_req_header("authorization", "Bearer #{service_token(key)}")
+      |> post("/graphql", query: "query Probe { __typename }")
+
+    assert %{"errors" => [%{"extensions" => %{"code" => code}}]} = json_response(result, 503)
+    assert code == AuthContract.service_jwks_unavailable()
+    refute Map.has_key?(result.private, :absinthe)
+  end
+
   test "classifies a verified service and delegated browser session once", %{key: key} do
     {:ok, user} = db_insert(:user)
     {:ok, %{access_token: browser_token}} = BrowserSessions.create(user)
@@ -273,10 +290,8 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
         }
       )
 
-    assert response_conn.private.absinthe.context.delegation_auth_failure ==
-             AuthContract.token_invalid()
-
-    response = json_response(response_conn, 200)
+    refute Map.has_key?(response_conn.private, :absinthe)
+    response = json_response(response_conn, 401)
 
     assert get_in(response, ["data", "trackArticleView"]) == nil
 
@@ -322,6 +337,80 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
     assert {:ok, %{views: 0, views_revision: 0}} = CMS.ArticleStats.fetch(:post, post.id)
     assert Repo.aggregate(ViewDedupeState, :count) == 0
     assert Repo.aggregate(Ecto.Query.where(MetricEvent, article_id: ^post.id), :count) == 0
+  end
+
+  test "MCP hosted delegation cannot write even with the origin switch and a write grant", %{
+    key: key
+  } do
+    for flag <- [:mcp_graphql_enabled, :mcp_manual_commands_enabled] do
+      previous = Application.fetch_env(:groupher_server, flag)
+      Application.put_env(:groupher_server, flag, true)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:groupher_server, flag, value)
+          :error -> Application.delete_env(:groupher_server, flag)
+        end
+      end)
+    end
+
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, author} = db_insert(:user)
+    {_, post, _, _} = mock_article(:post, community, author)
+    authorization_id = Ecto.UUID.generate()
+    client_id = "read-only-fixture"
+    consent = %{authorization_id: authorization_id, client_name: "Hosted", client_id: client_id}
+
+    {:ok, credential} =
+      Accounts.issue_mcp_credential(
+        owner,
+        consent,
+        [%{community_id: community.id, permissions: %{"ticket.create" => true}}],
+        "hosted-write-negative"
+      )
+
+    token =
+      service_token(key, %{
+        "aud" => "phoenix:mcp-graphql",
+        "scope" => "mcp:query",
+        "sub" => "service:mcp",
+        "exp" => DateTime.to_unix(DateTime.utc_now()) + 20,
+        "mcp_delegation" => %{
+          "user_subject" =>
+            String.replace_prefix(Accounts.Profiles.delegation_subject(owner), "user:", ""),
+          "credential_id" => credential.id,
+          "authorization_id" => authorization_id,
+          "client_id" => client_id
+        }
+      })
+
+    request = fn query, variables ->
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post("/mcp/graphql", %{query: query, variables: variables})
+    end
+
+    assert %{"data" => %{"sessionState" => %{"isValid" => true}}} =
+             json_response(request.("{ sessionState { isValid } }", %{}), 200)
+
+    command_id = Ecto.UUID.generate()
+
+    response =
+      request.(
+        "mutation($community: String!, $postId: UUID!, $commandId: UUID!, $title: String) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId, title: $title) { id } }",
+        %{
+          community: community.slug,
+          postId: post.id,
+          commandId: command_id,
+          title: "Must stay rejected"
+        }
+      )
+
+    assert %{"errors" => [%{"message" => "MCP operation is outside the authorization scope"}]} =
+             json_response(response, 403)
+
+    refute Repo.get_by(CMS.Model.CommandReceipt, command_id: command_id)
   end
 
   test "MCP accepts only a short-lived service delegation bound to an active MCP grant", %{

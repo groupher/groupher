@@ -1,0 +1,26 @@
+{
+  "base_sha": "b5735d3480f34c03f8edbb059f00a01a2c96c2e1",
+  "tests_passed": 1,
+  "tests_skipped": 3,
+  "seed": 716649,
+  "elapsed_seconds": 8.2,
+  "scope": "common endpoint SQL baseline correctness smoke, not performance",
+  "files": {
+    "scripts/experiments/interaction-a0/boundary.exs": "bad6643f13a95c380e8cdbc1fe3ca2f9fc8a554f2419a5d92bc5bf2e2d9980d0",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "ad7ffbbf004bce1c85fc87022404e7aa0af67476c8dd3b46343f0ee763c49d38",
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "aba2d201c197ece7563aaef8a4632855c7f4484ff1ffb303d34c7203e6c3bf6c"
+  },
+  "row": {
+    "background_drain_us": null,
+    "background_mode": "not_started",
+    "mode": "hotspot",
+    "confirmed_changed_in_window": 8,
+    "experiment_group": "g0-sql",
+    "started_count": 8,
+    "unresolved_count": 0,
+    "initial_backlog": null,
+    "end_backlog": null,
+    "final_backlog": null,
+    "requested_count": 8
+  }
+}

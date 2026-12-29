@@ -1,0 +1,86 @@
+[
+  {
+    "id": "dashboard.appearance",
+    "checks": {
+      "e2e": {
+        "tests": [
+          "workspace.appearance.publish",
+          "workspace.appearance.denied",
+          "workspace.appearance.discard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "dashboard.docs-marker",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.docs-marker.update"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.info",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.info.update"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.kanban",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.kanban.rename"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.seo",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.seo.update"]
+      }
+    }
+  },
+  {
+    "id": "dashboard.widget-installation",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.widget-installation.configure"]
+      }
+    }
+  },
+  {
+    "id": "workspace.initialize",
+    "checks": {
+      "sql": {
+        "cases": ["signed-in-shell"]
+      }
+    }
+  },
+  {
+    "id": "workspace.cms.settings-return",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.cms.settings-return"]
+      }
+    }
+  },
+  {
+    "id": "workspace.navigation.permissions",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.navigation.permissions"]
+      }
+    }
+  },
+  {
+    "id": "workspace.activity.read",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.activity.read"]
+      }
+    }
+  }
+]

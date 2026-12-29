@@ -18,6 +18,19 @@ describe('decodeSourceTree', () => {
     expect(decodeSourceTree(value)).toEqual(value)
   })
 
+  it.each(['../outside', 'docs/../outside', '/outside', 'C:/outside', 'docs\\outside'])(
+    'rejects unsafe repository root %s',
+    (root) => {
+      expect(() =>
+        decodeSourceTree({
+          navigation: [],
+          schemaVersion: 2,
+          source: { configPaths: [], framework: 'vitepress', root },
+        }),
+      ).toThrow('repository-relative root')
+    },
+  )
+
   it('rejects an unsupported schema version', () => {
     expect(() =>
       decodeSourceTree({

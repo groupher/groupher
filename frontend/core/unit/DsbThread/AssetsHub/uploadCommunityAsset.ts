@@ -16,11 +16,19 @@ import type { TFinalizeResult, THubUploadResult, TUploadProgress } from './spec'
 type TCreateAssetUploadIntent = ResultOf<typeof S.createCommunityAssetUploadIntent>
 type TCreateAssetUploadVariables = VariablesOf<typeof S.createCommunityAssetUploadIntent>
 
+type TUploadIntent = Pick<
+  NonNullable<TCreateAssetUploadIntent['createCommunityAssetUploadIntent']>,
+  'uploadRef' | 'capability' | 'assetPublicRef'
+> & { endpoint?: string }
+
 export type TCommunityAssetUploadStage = 'checksum' | 'intent' | 'presign' | 'put' | 'finalize'
 export type TCommunityAssetUploadStageState = 'done' | 'running'
 
 export type TCommunityAssetUploadOptions = {
   community: string
+  issueIntent?: (
+    file: TCreateAssetUploadVariables['file'],
+  ) => Promise<TUploadIntent | null | undefined>
   file: File
   onProgress?: (progress: TUploadProgress) => void
   onStage?: (
@@ -71,6 +79,7 @@ const runStage = async <T>(
 export const uploadCommunityAsset = async ({
   community,
   file,
+  issueIntent,
   onProgress,
   onStage,
   thread,
@@ -84,22 +93,24 @@ export const uploadCommunityAsset = async ({
     sizeBytes: file.size,
     ...(thread ? { thread } : {}),
   }
-  const intent = await runStage(
+  const uploadIntent = await runStage<TUploadIntent | null | undefined>(
     'intent',
     () =>
-      browserGraphQLRequest<TCreateAssetUploadIntent, TCreateAssetUploadVariables>(
-        S.createCommunityAssetUploadIntent,
-        { community, file: fileInput },
-      ),
+      issueIntent
+        ? issueIntent(fileInput)
+        : browserGraphQLRequest<TCreateAssetUploadIntent, TCreateAssetUploadVariables>(
+            S.createCommunityAssetUploadIntent,
+            { community, file: fileInput },
+          ).then((result) => result.createCommunityAssetUploadIntent),
     onStage,
   )
-  const uploadIntent = intent.createCommunityAssetUploadIntent
   if (!uploadIntent) throw new Error('Asset upload intent was not created')
   const { capability, uploadRef, assetPublicRef } = uploadIntent
+  const endpoint = uploadIntent.endpoint ?? ASSETS_HUB_ENDPOINT
   const presignJson = await runStage(
     'presign',
     async () => {
-      const response = await fetch(`${ASSETS_HUB_ENDPOINT}/uploads`, {
+      const response = await fetch(`${endpoint}/uploads`, {
         body: JSON.stringify({ capability }),
         headers: { 'content-type': 'application/json' },
         method: 'POST',
@@ -129,7 +140,7 @@ export const uploadCommunityAsset = async ({
   const finalizeJson = await runStage(
     'finalize',
     async () => {
-      const response = await fetch(`${ASSETS_HUB_ENDPOINT}/uploads/${uploadRef}/finalize`, {
+      const response = await fetch(`${endpoint}/uploads/${uploadRef}/finalize`, {
         body: JSON.stringify({ capability }),
         headers: { 'content-type': 'application/json' },
         method: 'POST',

@@ -69,6 +69,14 @@ export type TArticleStats = {
   snapshotAt: string
 }
 
+export type TArticleEmotionState = {
+  type: ArticleEmotion
+  revision: number
+  publishedCount: number
+  viewerHasReacted: boolean
+  publishedViewerHasReacted: boolean
+}
+
 export type TArticleViewerState = {
   articleKey: string
   viewerHasViewed?: boolean
@@ -76,6 +84,13 @@ export type TArticleViewerState = {
   viewerHasCollected?: boolean
   viewerEmotion?: EmotionType | null
   interactionRevision?: number
+  publishedUpvotesCount?: number
+  publishedViewerHasUpvoted?: boolean
+  collectRevision?: number
+  publishedCollectsCount?: number
+  publishedViewerHasCollected?: boolean
+  emotionStates?: TArticleEmotionState[]
+  observedAt?: number
 }
 
 type TBaseArticle = {
@@ -84,12 +99,20 @@ type TBaseArticle = {
   innerId?: TID
   version?: number
   title?: string
+  widgetSite?: string | null
+  publicAuthor?: {
+    type: string
+    nickname?: string | null
+    avatar?: string | null
+    opaqueAuthorKey?: string | null
+  } | null
+  source?: string | null
   digest?: string | null
   body?: TDocument
   copyRight?: string
   isQuestion?: boolean
   isPinned?: boolean
-  author?: TAccount
+  author?: TAccount | null
   upvotesCount?: never
   community?: TCommunity
   communities?: readonly TCommunity[]
@@ -182,6 +205,7 @@ export type TPagedArticles = {
 }
 
 export type TComment = {
+  source?: string | null
   rootInnerId?: string | null
   innerId: string
   thread?: TThread
@@ -192,6 +216,7 @@ export type TComment = {
   bodyVersion?: number
   insertedAt?: string
   updatedAt?: string
+  publicAuthor?: TBaseArticle['publicAuthor']
   author?: TUser
   repliesRevision?: number
   hasReplyEntries?: boolean
@@ -203,9 +228,16 @@ export type TComment = {
   replyToComment?: TComment | null
   upvotesCount?: number
   commentInteractionRevision?: number
+  upvoteRevision?: number
+  emotionStatsRevision?: number
   previewRequested?: boolean
   reactionOutcome?: ReactionOutcome
   viewerHasUpvoted?: boolean
+  publishedViewerHasUpvoted?: boolean
+  collectRevision?: number
+  publishedCollectsCount?: number
+  publishedViewerHasCollected?: boolean
+  emotionStates?: TArticleEmotionState[]
   isArticleAuthor?: boolean
   emotions?: TEmotion[]
   meta?: {

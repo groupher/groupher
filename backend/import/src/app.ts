@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dash proxy / Phoenix import job
+ *   Workspace proxy / Phoenix import job
  *     -> Import module
  *     -> canonical source tree / apply batch
  *     -> Phoenix persistence boundary
@@ -102,7 +102,7 @@ const resolveAuthOptions = async (
   if (!serviceToken) return json({ error: { code: 'unauthorized' }, ok: false }, 401)
   try {
     const actor = await verifier.verify(serviceToken, 'docs:import:proxy')
-    if (actor.subject !== 'service:dash') {
+    if (actor.subject !== 'service:workspace') {
       return json({ error: { code: 'forbidden' }, ok: false }, 403)
     }
   } catch (error) {
@@ -138,7 +138,7 @@ const resolveAuthOptions = async (
   return {
     backendToken: backendToken.trim(),
     previewSecret: previewSecret.trim(),
-    serviceSubject: 'service:dash',
+    serviceSubject: 'service:workspace',
     userRef,
   }
 }

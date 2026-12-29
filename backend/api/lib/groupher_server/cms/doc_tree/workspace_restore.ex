@@ -14,6 +14,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
+  alias CMS.Articles.BindingInstances
   alias CMS.DocTree.Publish.{Queue, TargetTree, TreeCodec, TreeOrder}
   alias CMS.DocTree.{Publish.Queue.Dependencies, WorkspacePersist}
   alias CMS.Model.{Article, ArticleLifecycle, ArticlePublic, Community, DocsPublishQueue}
@@ -113,8 +114,12 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
          {:ok, :pass} <-
            CMS.Articles.MutationLock.admit(restored_ids ++ affected, [community.id], :exclusive),
          {:ok, :pass} <- authorize(community, docs, actor),
+         {:ok, :verified} <-
+           BindingInstances.verify_community_bindings_in_transaction(community.id, restored_ids),
          {:ok, :pass} <- authorize_survivors(community, affected, actor),
          {:ok, :pass} <- restore_lifecycles(community, docs),
+         {:ok, _} <-
+           CMS.Articles.CoAuthors.Effects.docs_visibility_changed(restored_ids, community.id),
          {:ok, :pass} <- save_workspace(community, rows, draft, target_draft),
          {:ok, queue} <-
            Queue.advance(
@@ -128,7 +133,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
            ),
          {:ok, queue} <-
            reconcile(community, queue, public, current, target_queue, actor, operation_ref),
-         {:ok, :pass} <- remove_trash(action, entries, docs) do
+         {:ok, :pass} <- remove_trash(action, entries, docs),
+         {:ok, _} <-
+           CMS.DocTree.Effects.recheck_comment_notices(community, restored_ids, operation_ref) do
       {:ok,
        %{
          tree_revision: queue.tree_lock_version,

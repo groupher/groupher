@@ -14,7 +14,7 @@ const consent = {
   authorizationId: 'test-internal-authorization',
 }
 const report = 'send_feedback'
-const overview = 'community_analysis_overview'
+const overview = 'analysis_trends_overview'
 const category = 'missing_capability'
 const seed = 'isolated-fixture-proof-seed'
 const callId = '811f93bd-13b1-4ad8-a63d-e9dd53984e70'
@@ -57,7 +57,9 @@ it('offers references and allowlisted intent only while enabled, with no busines
     },
   }
   const graphql = {
-    query: vi.fn().mockResolvedValueOnce(data).mockResolvedValueOnce(data),
+    query: vi.fn().mockResolvedValueOnce({authorizedCommunities:[{capabilities:['analysis.web.read']}]})
+      .mockResolvedValueOnce({authorizedCommunities:[{capabilities:['analysis.web.read']}]})
+      .mockResolvedValueOnce(data).mockResolvedValueOnce(data),
   }
   const collect = vi.fn<(calls: readonly McpCallSummary[]) => void>()
   const insights = { collect, feedback }
@@ -76,15 +78,16 @@ it('offers references and allowlisted intent only while enabled, with no busines
       .additionalProperties,
   ).toBe(false)
 
-  const prior = await toolResult(call(graphql, { collect }, overview, { community: 'home' }))
+  const selection = 'status range { days startAt endAt } summary { pageviews { value } visitors { value } }'
+  const prior = await toolResult(call(graphql, { collect }, overview, { community: 'home', selection }))
   expect(JSON.parse(prior.content[0].text)).toEqual(data)
   const success = await toolResult(
-    call(graphql, insights, overview, { community: 'home', intent: 'compare' }),
+    call(graphql, insights, overview, { community: 'home', intent: 'compare', selection }),
   )
   const { callRef, ...result } = JSON.parse(success.content[0].text)
   const [summary] = collect.mock.calls[1][0]
   expect(result).toEqual(data)
-  expect(graphql.query.mock.calls[1][1]).toEqual({ community: 'home' })
+  expect(graphql.query.mock.calls[3][1]).toEqual({ community: 'home' })
   expect(summary).toMatchObject({
     intent: 'compare',
     feedback_subject: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -107,7 +110,7 @@ it('offers references and allowlisted intent only while enabled, with no busines
     call_id: summary.call_id,
     feedback_subject: summary.feedback_subject,
   })
-  expect(graphql.query).toHaveBeenCalledTimes(2)
+  expect(graphql.query).toHaveBeenCalledTimes(4)
   expect(collect).toHaveBeenCalledTimes(2)
 })
 
@@ -155,7 +158,9 @@ it('rejects arbitrary intent before tool execution and skips reporting upstream 
     async () => 'unavailable',
   )
   const graphql = {
-    query: vi.fn().mockResolvedValue({ analysisTrendsOverview: { status: 'unavailable' } }),
+    query: vi.fn().mockResolvedValue({
+      analysisTrendsOverview: { status: 'unavailable', range: null, summary: null },
+    }),
   }
   const collect = vi.fn<(calls: readonly McpCallSummary[]) => void>()
   const insights = { collect, feedback }
@@ -170,14 +175,14 @@ it('rejects arbitrary intent before tool execution and skips reporting upstream 
   })
   expect(collect.mock.calls[0][0][0].intent).toBeUndefined()
   const unavailable = await toolResult(
-    call(graphql, insights, overview, { community: 'home', intent: 'view' }),
+    call(graphql, insights, overview, { community: 'home', intent: 'view', selection: 'status' }),
   )
   expect(JSON.parse(unavailable.content[0].text).callRef).toBeUndefined()
   expect(collect.mock.calls[1][0][0]).toMatchObject({ result: 'unavailable', intent: 'view' })
   expect(collect.mock.calls[1][0][0].feedback_subject).toBeUndefined()
 })
 
-it('delivers only the allowlist with the Observer scope and reports pending, duplicate and limits', async () => {
+it('delivers only the allowlist with the Monitor scope and reports pending, duplicate and limits', async () => {
   const fetchImpl = vi
     .fn()
     .mockResolvedValueOnce(
@@ -210,12 +215,12 @@ it('delivers only the allowlist with the Observer scope and reports pending, dup
   const [[, tokenRequest], ...writes] = fetchImpl.mock.calls
   expect(Object.fromEntries(tokenRequest.body)).toEqual({
     grant_type: 'client_credentials',
-    resource: 'https://phoenix.test/internal/observer/mcp-calls',
+    resource: 'https://phoenix.test/internal/monitor/mcp-calls',
     scope: 'mcp:observe',
   })
   expect(writes).toHaveLength(6)
   for (const [url, request] of writes) {
-    expect(url.href).toBe('https://phoenix.test/internal/observer/mcp-feedbacks')
+    expect(url.href).toBe('https://phoenix.test/internal/monitor/mcp-feedbacks')
     expect(request.redirect).toBe('manual')
     expect(request.headers.Authorization).toBe('Bearer fixture-token')
     expect(JSON.parse(request.body)).toEqual({

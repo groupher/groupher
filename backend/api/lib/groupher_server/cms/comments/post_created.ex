@@ -9,8 +9,7 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
 
   import Ecto.Query
   alias GroupherServer.{Analysis, CMS, Jobs, PublicCache, Repo}
-  alias CMS.Gate.Context.Scope.Comment, as: CommentContext
-  alias CMS.Model.{Article, ArticleBinding, ArtimentReview, Comment, Community}
+  alias CMS.Model.{Article, ArticleBinding, ArtimentReview, Community}
   alias CMS.Outbox.Event
   alias CMS.Review.RequestSubmission
 
@@ -38,7 +37,7 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
          true <-
            is_boolean(contribution?) and
              (not contribution? or Map.has_key?(frozen, "occurred_at")),
-         true <- valid_notice?(notice) do
+         true <- valid_notice?(notice, data) do
       {:ok, projection |> Map.merge(frozen) |> Map.put("record_contribution", contribution?)}
     else
       false -> {:error, :invalid_post_comment_event}
@@ -73,18 +72,14 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
 
   defp frozen_fields(_, _), do: {:error, :invalid_post_comment_event}
 
-  defp valid_notice?(nil), do: true
+  defp valid_notice?(nil, _), do: true
 
-  defp valid_notice?(%{
-         "source_endpoint_id" => source,
-         "published_revision_identity" => revision,
-         "notify_user_ids" => users
-       }) do
-    uuid?(source) and is_binary(revision) and revision != "" and is_list(users) and users != [] and
-      Enum.all?(users, &positive_id?/1)
+  defp valid_notice?(notice, data) do
+    CMS.Mentions.Effects.valid?(notice) and notice["source_type"] == "comment" and
+      notice["source_ref"] == data["comment_id"] and
+      notice["community_id"] == data["community_id"] and
+      notice["binding_id"] == data["binding_id"]
   end
-
-  defp valid_notice?(_notice), do: false
 
   @doc "Lists first-time Post commenters not yet handed over to the Ticket projection."
   def pending_ticket_changes do
@@ -141,7 +136,6 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
              event.operation_ref
            ),
          {:ok, _} <- sync_search(data["count_changed"], article_id),
-         {:ok, _} <- subscribe(event),
          {:ok, _} <- record_contribution(data) do
       {:ok, :applied}
     end
@@ -205,13 +199,11 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
   defp enqueue_notice(nil, _community_id, _operation_ref), do: {:ok, :pass}
 
   defp enqueue_notice(notice, community_id, operation_ref) do
-    CMS.ArtimentMentions.Effects.enqueue_notifications(
-      notice["source_endpoint_id"],
-      notice["published_revision_identity"],
-      operation_ref,
-      community_id,
-      notice["notify_user_ids"]
-    )
+    if notice["community_id"] == community_id do
+      CMS.Mentions.Effects.enqueue(notice, operation_ref)
+    else
+      {:error, :invalid_post_comment_event}
+    end
   end
 
   defp update_ticket(false, _id, _actor, _operation_ref), do: {:ok, :pass}
@@ -226,28 +218,6 @@ defmodule GroupherServer.CMS.Comments.PostCreated do
 
   defp sync_search(false, _id), do: {:ok, :pass}
   defp sync_search(true, id), do: Jobs.search_index(:sync_article_metrics, :post, id)
-
-  defp subscribe(%Event{data: data, resource_id: article_id}) do
-    community_id = data["community_id"]
-    comment_id = data["comment_id"]
-    actor_id = data["actor_id"]
-    scope = CMS.Gate.scope(Comment, nil, :list, CommentContext.all_public())
-
-    query =
-      from([comment, gate_comment_binding: binding] in scope,
-        where:
-          comment.id == ^comment_id and comment.article_id == ^article_id and
-            comment.author_id == ^actor_id and
-            binding.community_id == ^community_id and
-            as(:gate_comment_lifecycle).state == :visible
-      )
-
-    if Repo.exists?(query) do
-      Jobs.subscribe_community(%Community{id: community_id}, %{id: actor_id})
-    else
-      {:ok, :subscription_not_required}
-    end
-  end
 
   defp purge(%Event{data: %{"comments_revision" => nil}}), do: {:ok, :pass}
 

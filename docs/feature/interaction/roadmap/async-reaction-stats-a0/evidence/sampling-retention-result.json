@@ -1,0 +1,406 @@
+{
+  "status": "diagnostic_verified",
+  "formal_windows": 0,
+  "observations": {
+    "sampling-negative-r3": {
+      "admitted_count": 8,
+      "drain_requests_per_second": 10.391783217010309,
+      "changes_per_second": 2.6666666666666665,
+      "warmup_requests": 0,
+      "not_started_after_checkout_count": 0,
+      "end_backlog": {
+        "source_events": 1,
+        "preview_targets": 1,
+        "pending_units": 8,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 6
+      },
+      "pool_exhausted_before_deadline": true,
+      "started_count": 8,
+      "sent_distinct_article_targets": 1,
+      "native_event_acknowledgements": null,
+      "diagnostic": true,
+      "harness_drain_ms": 769.987,
+      "client_exit_count": 0,
+      "runtime_profile": "p3-ordinary-pools-consumer-progress",
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "window_start_us": -576460739142023,
+      "jobs_validation": null,
+      "initial_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "domain_failure_count_delta": 0,
+      "requested_count": 8,
+      "in_flight": 0,
+      "not_started_count": 0,
+      "background_drain_us": null,
+      "successful_requests_per_second": 2.6666666666666665,
+      "aggregate_cost": null,
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "fixture_profile": "prior_state",
+      "requests_per_second": 2.6666666666666665,
+      "mode": "hotspot",
+      "successful_count": 8,
+      "job_schema": "a0_boundary_jobs",
+      "outcome_matrix": {
+        "command.committed/CHANGED/1": 8
+      },
+      "unresolved_count": 0,
+      "final_backlog": {
+        "source_events": 1,
+        "preview_targets": 1,
+        "pending_units": 8,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 6
+      },
+      "window_end_us": -576460736142023,
+      "completed_count": 8,
+      "background_observation_limit_ms": 0,
+      "stats_validation": {
+        "status": "failed",
+        "targets": [
+          {
+            "target": "99c7182e-0e8d-49c1-8269-3eab7068c4a5",
+            "expected": 8,
+            "observed": {
+              "count": 1,
+              "cardinality": 1
+            },
+            "consistent": false
+          }
+        ],
+        "applicable": true
+      },
+      "concurrency": 1,
+      "drain_ms": 769.839,
+      "failed_count": 0,
+      "client_timeout_count": 0,
+      "distinct_article_targets": 1,
+      "background_observed_us": 549,
+      "experiment_group": "g4",
+      "time_unknown": 0,
+      "confirmed_changed_in_window": 8,
+      "completed_after_window": 0,
+      "drain_successful_per_second": 10.391783217010309,
+      "ordinary_read_rate_hz": null,
+      "background_mode": "continuous",
+      "window_start_utc": "2026-12-19T08:35:12.536947Z",
+      "load_mode": "finite_burst",
+      "ordinary_read_probes": [],
+      "window_ms": 3000
+    },
+    "sampling-normal-r3": {
+      "started_count": 8,
+      "failed_count": 0,
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "successful_requests_per_second": 2.6666666666666665,
+      "load_mode": "finite_burst",
+      "completed_count": 8,
+      "not_started_after_checkout_count": 0,
+      "stats_validation": {
+        "status": "passed",
+        "targets": [
+          {
+            "target": "e7778941-f8df-4399-bfe6-f7686c3fd77c",
+            "expected": 8,
+            "observed": {
+              "count": 8,
+              "cardinality": 8
+            },
+            "consistent": true
+          }
+        ],
+        "applicable": true
+      },
+      "background_observed_us": 451355,
+      "warmup_requests": 0,
+      "diagnostic": true,
+      "ordinary_read_probes": [],
+      "not_started_count": 0,
+      "sent_distinct_article_targets": 1,
+      "drain_ms": 527.35,
+      "pool_exhausted_before_deadline": true,
+      "time_unknown": 0,
+      "admitted_count": 8,
+      "drain_successful_per_second": 15.170190575519104,
+      "domain_failure_count_delta": 0,
+      "fixture_profile": "prior_state",
+      "job_schema": "a0_boundary_jobs",
+      "drain_requests_per_second": 15.170190575519104,
+      "background_validation": {
+        "status": "passed"
+      },
+      "mode": "hotspot",
+      "in_flight": 0,
+      "background_mode": "continuous",
+      "ordinary_read_rate_hz": null,
+      "window_start_utc": "2026-12-19T08:36:08.073720Z",
+      "requests_per_second": 2.6666666666666665,
+      "requested_count": 8,
+      "background_drain_us": 451355,
+      "window_ms": 3000,
+      "successful_count": 8,
+      "window_start_us": -576460738060357,
+      "client_timeout_count": 0,
+      "jobs_validation": {
+        "status": "passed"
+      },
+      "completed_after_window": 0,
+      "confirmed_changed_in_window": 8,
+      "concurrency": 1,
+      "window_end_us": -576460735060357,
+      "runtime_profile": "p3-ordinary-pools-consumer-progress",
+      "background_observation_limit_ms": 60000,
+      "outcome_matrix": {
+        "command.committed/CHANGED/1": 8
+      },
+      "changes_per_second": 2.6666666666666665,
+      "client_exit_count": 0,
+      "initial_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "unresolved_count": 0,
+      "aggregate_cost": null,
+      "end_backlog": {
+        "source_events": 3,
+        "preview_targets": 1,
+        "pending_units": 4,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "experiment_group": "g4",
+      "distinct_article_targets": 1,
+      "harness_drain_ms": 527.513
+    },
+    "sampling-g2-warm-r3": {
+      "started_count": 8,
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "native_event_acknowledgements": null,
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0,
+        "consumer_progress": null
+      },
+      "successful_requests_per_second": 2.6666666666666665,
+      "load_mode": "finite_burst",
+      "completed_count": 8,
+      "stats_validation": {
+        "status": "passed",
+        "targets": [
+          {
+            "target": "adccf6f1-ec1f-48d8-9c23-78cf8c3d83b2",
+            "expected": 12,
+            "observed": {
+              "count": 12,
+              "cardinality": 12
+            },
+            "consistent": true
+          }
+        ],
+        "applicable": true
+      },
+      "background_observed_us": 3188,
+      "warmup_requests": 4,
+      "diagnostic": true,
+      "ordinary_read_probes": [],
+      "successful_count": 8,
+      "window_start_us": -576460737666201,
+      "drain_ms": 422.207,
+      "failed_count": 0,
+      "window_end_us": -576460734666201,
+      "requested_count": 8,
+      "client_timeout_count": 0,
+      "time_unknown": 0,
+      "drain_successful_per_second": 18.948051548174238,
+      "domain_failure_count_delta": null,
+      "fixture_profile": "prior_state",
+      "job_schema": "a0_boundary_jobs",
+      "drain_requests_per_second": 18.948051548174238,
+      "background_validation": null,
+      "mode": "hotspot",
+      "in_flight": 0,
+      "background_mode": "paused_then_controlled_drain",
+      "ordinary_read_rate_hz": null,
+      "window_start_utc": "2026-12-19T08:36:42.352266Z",
+      "requests_per_second": 2.6666666666666665,
+      "background_drain_us": 3188,
+      "window_ms": 3000,
+      "pool_exhausted_before_deadline": true,
+      "harness_drain_ms": 422.351,
+      "jobs_validation": null,
+      "completed_after_window": 0,
+      "confirmed_changed_in_window": 8,
+      "concurrency": 1,
+      "admitted_count": 8,
+      "not_started_count": 0,
+      "runtime_profile": "p3-ordinary-pools-consumer-progress",
+      "background_observation_limit_ms": 60000,
+      "outcome_matrix": {
+        "command.committed/CHANGED/1": 8
+      },
+      "changes_per_second": 2.6666666666666665,
+      "client_exit_count": 0,
+      "initial_backlog": {
+        "source_events": 0,
+        "pending_units": 0,
+        "consumer_progress": null
+      },
+      "unresolved_count": 0,
+      "aggregate_cost": null,
+      "sent_distinct_article_targets": 1,
+      "end_backlog": {
+        "source_events": 8,
+        "pending_units": 8,
+        "consumer_progress": null
+      },
+      "not_started_after_checkout_count": 0,
+      "experiment_group": "g2",
+      "distinct_article_targets": 1
+    }
+  },
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-negative-r3.ndjson",
+      "sha256": "f834c2e984bc6891a2c9a8a9300fbe292d43f5559321f86092ba0354ed7694fb"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-negative-r3.log",
+      "sha256": "1339840690a27e0e3502b4dc58c8b419054d1c519b0cd0eaa35aae29b5924685"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-negative-r3.ndjson.attempts.ndjson",
+      "sha256": "bc8492700670552a55e4a8606488f682185822c88b94011179f9a56fccf4d251"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-normal-r3.ndjson",
+      "sha256": "521266d0862992e1033101f4a6ba704cea54bb3e0868df0e2d28977c6bf115fe"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-normal-r3.log",
+      "sha256": "3bdcfee5d9b89b3db11cb34a0ebc7075865cda3c99bc82d470f44fea2665097d"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-normal-r3.ndjson.attempts.ndjson",
+      "sha256": "472d29a7b65454dadd4eec48e4606d40528d537baed3b96fa96961106d7ae6e5"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-g2-warm-r3.ndjson",
+      "sha256": "3c767ff0b49d384baf0a09d3e4872d5fec4717af9ac99f7bbc94bbcc62b06412"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-g2-warm-r3.log",
+      "sha256": "5dc4d395f028f05ae17ece44eeab31717f849c43f2a6ba5f7a9965fb67c07caa"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-g2-warm-r3.ndjson.attempts.ndjson",
+      "sha256": "936640005e2403ba7c25d87571d5c25f7fee9c49052e7ef59ad9027f4c358c94"
+    }
+  ],
+  "source_manifest": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-retention-r3-sources.json",
+  "controls_sources": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/sampling-retention-final-controls-sources.json",
+  "notes": [
+    "负面诊断故意使用 0ms 观察值，正式固定60000ms",
+    "正常 G4 seed114474 1passed8.1s；G2 seed190876 1passed8.7s",
+    "负面诊断 seed 255949；0/1 passed 是预期失败，不能算通过",
+    "脚本分类与矩阵续跑尚待正式窗口实际检验"
+  ]
+}

@@ -8,7 +8,12 @@ defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GateActionContract do
 
   test "the generated Gate metadata matches every canonical permission" do
     contract =
-      File.read!(Path.expand("../../../../../../packages/contracts/gate.contract.json", __DIR__))
+      File.read!(
+        Path.expand(
+          "../../../../../../packages/contracts/permissions/actions.contract.json",
+          __DIR__
+        )
+      )
       |> Jason.decode!()
 
     permissions = Map.new(contract["permissions"], &{&1["action"], &1})

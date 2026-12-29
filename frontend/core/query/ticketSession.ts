@@ -10,6 +10,7 @@ export const resetTicketSession = (client: QueryClient): Promise<void> =>
         case 'page':
         case 'search':
           return queryKey[2] === 'internal'
+        case 'detail':
         case 'internal-detail':
         case 'internal-page':
         case 'post-links-internal':
@@ -17,6 +18,7 @@ export const resetTicketSession = (client: QueryClient): Promise<void> =>
         case 'dependencies':
         case 'dependency-search':
         case 'tag-groups':
+        case 'timeline':
           return true
         default:
           return false

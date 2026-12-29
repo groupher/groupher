@@ -58,13 +58,21 @@ export const McpTokens = tokenCoordinator<LocalEnv>((request, env, state) => {
 
 export default {
   fetch(request: Request, env: LocalEnv, context: Parameters<typeof worker.fetch>[2]) {
-    const path = new URL(request.url).pathname
+    const requestUrl = new URL(request.url)
+    const path = requestUrl.pathname
     if (request.method === 'GET' && path === '/health') {
       return Response.json({ status: 'ok' })
     }
     const workerEnv = bindingsFor(env)
     if (path === '/_local/mcp/clients') {
       return registerClient(request, workerEnv, env.MCP_LOCAL_PROVISION_TOKEN)
+    }
+    // Portless terminates HTTPS before forwarding to the local Vite listener.
+    // Only restore HTTPS for the configured MCP host.
+    const resource = new URL(env.MCP_RESOURCE)
+    if (requestUrl.protocol === 'http:' && requestUrl.host === resource.host) {
+      requestUrl.protocol = resource.protocol
+      request = new Request(requestUrl, request)
     }
     return worker.fetch(request, workerEnv, context)
   },

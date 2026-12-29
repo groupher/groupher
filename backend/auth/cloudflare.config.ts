@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
     ...(phoenixMcp
       ? {
           [phoenixMcp]: 'phoenix:mcp-graphql',
-          [new URL('/internal/observer/mcp-calls', phoenixMcp).href]: 'phoenix:mcp-observer',
+          [new URL('/internal/monitor/mcp-calls', phoenixMcp).href]: 'phoenix:mcp-monitor',
         }
       : {}),
   }
@@ -76,6 +76,7 @@ export default defineConfig(({ mode }) => {
         // Provision Linux DO secrets separately when enabling that provider.
         NEXTAUTH_SECRET: bindings.secret(),
         SERVICE_AUTH_CLIENTS_JSON: bindings.secret(),
+        SERVICE_AUTH_CLIENTS_JSON_WORKERS: bindings.secret(),
         SERVICE_AUTH_CLIENTS_JSON_IMPORT: bindings.secret(),
         SERVICE_AUTH_CLIENTS_JSON_MAINTENANCE: bindings.secret(),
         SERVICE_AUTH_CLIENTS_JSON_ADDITIONS: bindings.secret(),

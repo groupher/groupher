@@ -5,8 +5,8 @@ export default function useSalon() {
   const { cn, fg, rainbow } = useTwBelt()
 
   return {
-    wrapper: 'row w-full h-5/6 relative mt-5',
-    notes: cn('text-sm absolute bottom-8 left-12 opacity-80', fg('digest')),
+    wrapper: 'relative dashboard-access-widget',
+    notes: cn('text-sm absolute bottom-4 left-12 opacity-80', fg('digest')),
     highlight: cn('bold-sm ml-1 mr-1', rainbow(COLOR.PINK, 'fg')),
   }
 }

@@ -1,0 +1,9 @@
+{
+  "run": 1797609004399616,
+  "plans": {
+    "direct_rotation": "Limit  (cost=0.43..6.20 rows=1 width=16) (actual time=0.049..0.050 rows=1 loops=1)\n  Buffers: shared hit=5\n  ->  Index Only Scan using a0_todos_run_id_consumer_target_id_id_index on a0_todos a0  (cost=0.43..6.20 rows=1 width=16) (actual time=0.049..0.049 rows=1 loops=1)\n        Index Cond: ((run_id = '1797609004399616'::bigint) AND (consumer = 'stats'::text) AND (target_id > '1'::bigint))\n        Heap Fetches: 1\n        Buffers: shared hit=5\nPlanning:\n  Buffers: shared hit=20\nPlanning Time: 0.144 ms\nExecution Time: 0.066 ms",
+    "ready_target": "Limit  (cost=2.99..2.99 rows=1 width=32) (actual time=0.019..0.020 rows=1 loops=1)\n  Buffers: shared hit=2\n  ->  Sort  (cost=2.99..2.99 rows=1 width=32) (actual time=0.019..0.019 rows=1 loops=1)\n        Sort Key: available_at, oldest_at, id\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=2\n        ->  Seq Scan on a0_ready a0  (cost=0.00..2.98 rows=1 width=32) (actual time=0.014..0.016 rows=1 loops=1)\n              Filter: ((NOT failed) AND (requested > applied) AND (run_id = '1797609004399616'::bigint) AND (consumer = 'stats'::text))\n              Rows Removed by Filter: 90\n              Buffers: shared hit=2\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.107 ms\nExecution Time: 0.027 ms"
+  },
+  "hot_rows": 1000000,
+  "cold_rows": 1
+}

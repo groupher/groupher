@@ -1,0 +1,51 @@
+{
+  "full_first": {
+    "baseline": "85080f4002bfa0b1045dec9064e0d40a4e03b5a8",
+    "source_manifest": "r5-candidate-source.json",
+    "fresh_owned_test_database": true,
+    "pool_size": 5,
+    "max_cases": 4,
+    "elapsed_seconds": 1123.664,
+    "exit_code": 2,
+    "source_unchanged": true,
+    "passed": 3638,
+    "failures": 1,
+    "skipped": 45,
+    "excluded": 56,
+    "total": 3740,
+    "exunit_seconds": 1116.6,
+    "seed": 660780
+  },
+  "failed_test": "test/groupher_server/cms/assets_test.exs:778",
+  "failure": "ExUnit.TimeoutError at 60000ms in CMS.Assets.Query.collect_usage_batches/4",
+  "fresh_focus": {
+    "passed": 1,
+    "failures": 0,
+    "excluded_by_location": 52,
+    "seconds": 8.9,
+    "seed": 660780,
+    "max_cases": 1,
+    "fresh_owned_test_database": true,
+    "timeout_unchanged": true
+  },
+  "assets_code_changed": false,
+  "classification": "相同seed新库全量未再次出现失败。保留首轮超时，确切原因未定位；未改Assets代码或超时。",
+  "full_retry": {
+    "baseline": "85080f4002bfa0b1045dec9064e0d40a4e03b5a8",
+    "source_manifest": "r5-candidate-source.json",
+    "fresh_owned_test_database": true,
+    "pool_size": 5,
+    "max_cases": 4,
+    "seed": 660780,
+    "elapsed_seconds": 639.204,
+    "exit_code": 0,
+    "source_unchanged": true,
+    "passed": 3639,
+    "failures": 0,
+    "skipped": 45,
+    "excluded": 56,
+    "total": 3740,
+    "exunit_seconds": 632.4,
+    "skip_exclude_unchanged": true
+  }
+}

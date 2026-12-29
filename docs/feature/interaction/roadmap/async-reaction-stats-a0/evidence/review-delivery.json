@@ -1,0 +1,19 @@
+{
+  "status": "notification_accepted_review_pending",
+  "notified": true,
+  "thread_id": "01a28908-8d04-7100-9c5c-14c477a76751",
+  "review_turn_id": "01a28f78-cb50-7690-8e95-264e0d390c60",
+  "host_id": "local",
+  "authorized_by": "用户goal明确要求完成后通知该会话review",
+  "sent_at": "2026-12-19T18:03:22.999Z",
+  "tool_result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"threadId\":\"01a28908-8d04-7100-9c5c-14c477a76751\",\"turnId\":\"01a28f78-cb50-7690-8e95-264e0d390c60\"}"
+      }
+    ],
+    "isError": false
+  },
+  "scope": "A0实验交付review；未要求等待审计完成，不自动进入A1"
+}

@@ -26,7 +26,7 @@ describe('useChangeI18n', () => {
         }),
     )
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <MetricProvider value={METRIC.DASHBOARD}>
+      <MetricProvider value={METRIC.WORKSPACE}>
         <LocaleProvider initData={{ locale: LOCALE.EN, localeData: 'initial' }}>
           {children}
         </LocaleProvider>

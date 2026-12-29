@@ -14,10 +14,12 @@ export function isHubProcessAlive(pid: number): boolean {
   }
 }
 
-/** PID 必须与启动时间一起核验，防止 PID 被其他进程复用。 */
+/** PID 与 UTC 启动时间共同确认进程身份，避免测试与服务的时区差异。 */
 export async function processStartTime(pid: number): Promise<string> {
-  const { stdout } = await execFileAsync('ps', ['-o', 'lstart=', '-p', String(pid)])
-  const time = Date.parse(stdout.trim())
+  const { stdout } = await execFileAsync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+    env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' },
+  })
+  const time = Date.parse(`${stdout.trim()} UTC`)
   if (!Number.isFinite(time)) throw new Error('Cannot verify the Hub process start time.')
   return new Date(time).toISOString()
 }

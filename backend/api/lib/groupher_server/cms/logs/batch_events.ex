@@ -4,7 +4,7 @@ defmodule GroupherServer.CMS.Logs.BatchEvents do
 
       Ticket 确认事务 -> 批次事件 -> 输入关联 -> 删除意图
   """
-  alias GroupherServer.{Activity, Observer}
+  alias GroupherServer.{Activity, Monitor}
 
   @doc "保存一次实际处理的批次阶段；关联失败使确认事务回滚。"
   def record(community_id, changes, context, phase, duration_ms) do
@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Logs.BatchEvents do
         }
       end
 
-    Observer.ticket_projection_record(
+    Monitor.ticket_projection_record(
       %{
         event_id: event_ref(community_id, context, phase),
         community_id: community_id,

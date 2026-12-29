@@ -5,8 +5,6 @@ defmodule GroupherServerWeb.Schema.CMS.Credentials do
       Dash -> credential management -> Credential + Grant
   """
   use Helper.GqlSchemaSuite
-  alias GroupherServer.CMS
-  alias GroupherServerWeb.GraphQL.PagiCost
   alias GroupherServerWeb.Resolvers.Credentials
 
   enum :credential_type do
@@ -92,7 +90,6 @@ defmodule GroupherServerWeb.Schema.CMS.Credentials do
       arg(:community, :string)
       arg(:status, :credential_status)
       arg(:pagi, :offset_pagi_input)
-      complexity(PagiCost.for_offset(&CMS.credential_page_size/1))
       middleware(M.Authorize, :login)
       resolve(&Credentials.page/3)
     end

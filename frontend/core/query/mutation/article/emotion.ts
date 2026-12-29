@@ -101,19 +101,18 @@ export const articleEmotionOperation = {
     articleInteractionAuthorityTargets(context, target.article),
   execute: requestArticleEmotion,
   reconcile: (context, target, _next, result) => {
-    if (result.previewRequested)
-      requestMemberPreview(
-        context.queryClient,
-        context.accountScope,
-        articlePathOf(target.article),
-        { type: 'EMOTION', emotion: target.emotion, commandId: result.commandId },
-      )
-    applyArticleInteractionResult(
+    const { path: currentPath } = applyArticleInteractionResult(
       context.queryClient,
       context.accountScope,
       articlePathOf(target.article),
       result,
     )
+    if (result.previewRequested)
+      requestMemberPreview(context.queryClient, context.accountScope, currentPath, {
+        type: 'EMOTION',
+        emotion: target.emotion,
+        commandId: result.commandId,
+      })
   },
 } satisfies TOptimisticOperation<TArticleEmotionTarget, boolean, TArticleEmotionResult>
 

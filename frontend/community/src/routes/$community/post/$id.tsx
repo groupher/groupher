@@ -1,8 +1,9 @@
-import RestrictedCommentFromHash from '@community/components/RestrictedCommentFromHash'
+import AccountPostFallback from '@community/components/AccountPostFallback'
 import RestrictedResource from '@community/components/RestrictedResource'
 import { prefetchComments } from '@community/query/commentSurface'
 import { communityQueries } from '@community/query/queries'
 import { loadResourceWithStatus } from '@community/query/restrictedResource'
+import { canReadAccountPost } from '@community/server/accountPost'
 import { communityPublicPath } from '@community/server/public-path'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
@@ -24,7 +25,13 @@ export const Route = createFileRoute('/$community/post/$id')({
       { type: 'POST', articleInnerId: params.id },
     )
     if (restricted) return { post: null, restricted }
-    if (!post) throw notFound()
+    if (!post) {
+      const allowed = await canReadAccountPost({
+        data: { community: params.community, innerId: params.id },
+      })
+      if (allowed) return { post: null, restricted: null }
+      throw notFound()
+    }
     await prefetchComments(
       context.queryClient,
       params.community,
@@ -56,20 +63,17 @@ export const Route = createFileRoute('/$community/post/$id')({
       },
     ],
   }),
+  notFoundComponent: AccountPostFallback,
   component: PostDetail,
 })
 
 function PostDetail() {
   const { community, id } = Route.useParams()
-  const { restricted } = Route.useLoaderData()
+  const { post, restricted } = Route.useLoaderData()
   if (restricted) {
-    return (
-      <>
-        <RestrictedResource node={restricted} />
-        <RestrictedCommentFromHash community={community} articleId={id} />
-      </>
-    )
+    return <RestrictedResource node={restricted} />
   }
+  if (!post) return <AccountPostFallback />
   return (
     <ArticleQueryProvider community={community} innerId={id} thread={THREAD.POST}>
       <CommentsStoreProvider>

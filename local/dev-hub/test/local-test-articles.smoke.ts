@@ -56,7 +56,7 @@ try {
   assert.equal(article.snapshotId, null)
   evidence.article = article
   checks.push(
-    'normal Dash Content Publisher created a real owner-bound Article and default WorkingCopy',
+    'normal Workspace Content Publisher created a real owner-bound Article and default WorkingCopy',
   )
   assert.deepEqual(await create(), article)
   await assert.rejects(create('primary', '--title', 'Conflicting title'), /fixture_conflict/)

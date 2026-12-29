@@ -5,7 +5,7 @@ import { executeMcpRequest } from './http.ts'
 import { createMcpInsightsDelivery } from './insights-delivery.ts'
 import type { McpCallSummary, PhoenixObservation } from './insights.ts'
 
-const tool = 'community_analysis_pages'
+const tool = 'analysis_trend_pages'
 const externalId = '12345678-1234-4000-8000-123456789abc'
 
 function message(id: number, dimension: string, name = tool) {
@@ -15,12 +15,18 @@ function message(id: number, dimension: string, name = tool) {
     method: 'tools/call',
     params: {
       name,
-      arguments: {
-        community: 'client-supplied-community',
-        days: 7,
-        dimension,
-        extra: 'discard-me',
-      },
+      arguments: name === 'session_state'
+        ? { selection:'isValid user { login }' }
+        : {
+          community: 'client-supplied-community',
+          days: 7,
+          ...(name === 'analysis_trend_pages' || name === 'analysis_trend_sources' ? {dimension} : {}),
+          selection: name === 'analysis_trends_overview'
+            ? 'status range { days startAt endAt } summary { pageviews { value } visitors { value } }'
+            : name === 'analysis_trend_traffic'
+              ? 'status timezone cells { weekday hour visitors visits views } error { code }'
+              : 'status items { value label metrics { visitors visits views } } error { code }',
+        },
     },
   }
 }
@@ -32,7 +38,7 @@ function request(body: object | object[]) {
       accept: 'application/json, text/event-stream',
       'content-type': 'application/json',
       'x-request-id': externalId,
-      'x-groupher-observer-login': 'client-supplied-login',
+      'x-groupher-monitor-login': 'client-supplied-login',
     },
     body: JSON.stringify(body),
   })
@@ -52,8 +58,9 @@ function backendResponse(results: unknown, status = 200) {
     status,
     headers: {
       'x-request-id': 'phoenix-request-safe',
-      'x-groupher-observer-login': 'verified-login',
-      'x-groupher-observer-community': 'verified-community',
+      'x-groupher-monitor-login': 'verified-login',
+      'x-groupher-monitor-community': 'verified-community',
+      'x-groupher-monitor-community-id': '98123',
       'x-groupher-api-release': 'api-fixture',
     },
   })
@@ -62,11 +69,15 @@ function backendResponse(results: unknown, status = 200) {
 afterEach(() => vi.restoreAllMocks())
 
 it('captures each known tool in a mixed batch, including refusal before the SDK callback', async () => {
+  const begin = vi.fn()
   const fetchBackend = vi.fn<typeof fetch>(async (_url, init) => {
+    expect(begin).toHaveBeenCalled()
     const body = JSON.parse(init?.body as string)
     if (body.variables.dimension === 'PATH') {
       return backendResponse({
-        data: { analysisTrendPages: { status: 'ok', items: [], values: ['discard-me'] } },
+        data: {
+          analysisTrendPages: { status: 'ok', items: [], error: null, values: ['discard-me'] },
+        },
       })
     }
     return backendResponse({ errors: [{ message: 'phx-only-error', extensions: { code: 4353 } }] })
@@ -80,7 +91,7 @@ it('captures each known tool in a mixed batch, including refusal before the SDK 
       message(4, 'ENTRY', 'unknown_tool'),
     ]),
     client(fetchBackend),
-    { collect, release: 'mcp-fixture' },
+    { collect, begin, release: 'mcp-fixture' },
   )
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual([
@@ -92,6 +103,7 @@ it('captures each known tool in a mixed batch, including refusal before the SDK 
     expect.objectContaining({ id: 3, result: expect.objectContaining({ isError: true }) }),
     expect.objectContaining({ id: 4, result: expect.objectContaining({ isError: true }) }),
   ])
+  expect(begin).toHaveBeenCalledTimes(3)
   expect(fetchBackend).toHaveBeenCalledTimes(2)
   expect(collect).toHaveBeenCalledOnce()
   const [invalid, success, denied] = collect.mock.calls[0][0]
@@ -106,19 +118,21 @@ it('captures each known tool in a mixed batch, including refusal before the SDK 
     summary: {
       days: 7,
       received: 'REFERRER',
-      allowed: ['PATH', 'ENTRY', 'EXIT', 'TITLE', 'QUERY'],
+      allowed: ['ENTRY', 'EXIT', 'PATH', 'QUERY', 'TITLE'],
     },
     mcp_release: 'mcp-fixture',
   })
   expect(invalid.request_id).toBeUndefined()
   expect(invalid.login).toBeUndefined()
   expect(invalid.community_slug).toBeUndefined()
+  expect(invalid.community_id).toBeUndefined()
   expect(success).toMatchObject({
     result: 'success',
     upstream_result: 'success',
     request_id: 'phoenix-request-safe',
     login: 'verified-login',
     community_slug: 'verified-community',
+    community_id: '98123',
     api_release: 'api-fixture',
     summary: { days: 7, dimension: 'PATH' },
   })
@@ -157,7 +171,7 @@ it('captures all messages in the fixed 80 success, 15 invalid dimension and 5 au
     const { variables } = JSON.parse(init?.body as string)
     return variables.dimension === 'TITLE'
       ? backendResponse({ errors: [{ extensions: { code: 4353 } }] }, 403)
-      : backendResponse({ data: { analysisTrendPages: { status: 'ok', items: [] } } })
+      : backendResponse({ data: { analysisTrendPages: { status: 'ok', items: [], error: null } } })
   })
   const samples = Array.from({ length: 100 }, (_, id) =>
     message(id, id < 80 ? 'PATH' : id < 95 ? 'REFERRER' : 'TITLE'),
@@ -287,7 +301,7 @@ function brokenBody(error: Error) {
   )
 }
 
-it('preserves confirmed upstream success if the tool result cannot be serialized', async () => {
+it('strips unselected fields before serializing a confirmed upstream success', async () => {
   const collect = vi.fn<(calls: readonly McpCallSummary[]) => void>()
   const reply = await executeMcpRequest(
     request(message(1, 'PATH')),
@@ -300,7 +314,7 @@ it('preserves confirmed upstream success if the tool result cannot be serialized
         observation?.started()
         observation?.responded(backendResponse({}))
         const value = {
-          analysisTrendPages: { status: 'ok', items: [] },
+          analysisTrendPages: { status: 'ok', items: [], error: null },
           toJSON: () => {
             throw new Error('private serialization error')
           },
@@ -311,11 +325,13 @@ it('preserves confirmed upstream success if the tool result cannot be serialized
     { collect },
   )
 
-  expect(await reply.json()).toMatchObject({ result: { isError: true } })
+  const result = (await reply.json()).result
+  expect(result.isError).toBeUndefined()
+  expect(JSON.parse(result.content[0].text)).toEqual({
+    analysisTrendPages: { status: 'ok', items: [], error: null },
+  })
   expect(collect.mock.calls[0][0][0]).toMatchObject({
-    result: 'unknown',
-    failure_stage: 'delivery',
-    error_code: 'response_unavailable',
+    result: 'success',
     upstream_result: 'success',
   })
 })
@@ -353,10 +369,10 @@ it('delivers allowed summaries with the scoped worker service token and reports 
   expect(fetchImpl.mock.calls[0][0].href).toBe('https://auth.test/oauth2/token')
   expect(Object.fromEntries(fetchImpl.mock.calls[0][1].body)).toEqual({
     grant_type: 'client_credentials',
-    resource: 'https://phoenix.test/internal/observer/mcp-calls',
+    resource: 'https://phoenix.test/internal/monitor/mcp-calls',
     scope: 'mcp:observe',
   })
-  expect(fetchImpl.mock.calls[1][0].href).toBe('https://phoenix.test/internal/observer/mcp-calls')
+  expect(fetchImpl.mock.calls[1][0].href).toBe('https://phoenix.test/internal/monitor/mcp-calls')
   expect(fetchImpl.mock.calls[1][1].headers.Authorization).toBe('Bearer synthetic-service-token')
   expect(fetchImpl.mock.calls[1][1].redirect).toBe('manual')
   expect(JSON.parse(fetchImpl.mock.calls[1][1].body)).toEqual(first)
@@ -364,7 +380,7 @@ it('delivers allowed summaries with the scoped worker service token and reports 
   fetchImpl.mockResolvedValueOnce(new Response(null, { status: 204 }))
   await deliver([first])
   expect(fetchImpl).toHaveBeenCalledTimes(4)
-  expect(fetchImpl.mock.calls[3][0].href).toBe('https://phoenix.test/internal/observer/mcp-calls')
+  expect(fetchImpl.mock.calls[3][0].href).toBe('https://phoenix.test/internal/monitor/mcp-calls')
 })
 
 const overview = {
@@ -379,14 +395,14 @@ const cell = { ...counts, weekday: 6, hour: 23 }
 
 it.each([
   {
-    name: 'current_user',
+    name: 'session_state',
     nested: [],
     root: 'sessionState',
     valid: { isValid: true, user: { login: 'alice' } },
-    malformed: { isValid: true, user: null },
+    malformed: { isValid: true, user: { login: 1 } },
   },
   {
-    name: 'community_analysis_overview',
+    name: 'analysis_trends_overview',
     root: 'analysisTrendsOverview',
     nested: ['startAt', 'endAt'].map((key) => ({
       ...overview,
@@ -396,38 +412,38 @@ it.each([
     malformed: { status: 'ok', summary: {} },
   },
   {
-    name: 'community_analysis_pages',
+    name: 'analysis_trend_pages',
     root: 'analysisTrendPages',
     nested: [
       { value: { x: 1 } },
       { label: ['x'] },
-      { metrics: { ...counts, bounceRate: 'invalid' } },
-    ].map((change) => ({ status: 'ok', items: [{ ...row, ...change }] })),
-    valid: { status: 'ok', items: [] },
-    malformed: { status: 'ok', items: [null] },
+      { metrics: { ...counts, visits: 'invalid' } },
+    ].map((change) => ({ status: 'ok', items: [{ ...row, ...change }], error:null })),
+    valid: { status: 'ok', items: [], error: null },
+    malformed: { status: 'ok', items: [1] },
   },
   {
-    name: 'community_analysis_sources',
+    name: 'analysis_trend_sources',
     root: 'analysisTrendSources',
-    nested: [{ status: 'ok', items: [{ ...row, metrics: { ...counts, views: 1.5 } }] }],
-    valid: { status: 'ok', items: [] },
+    nested: [{ status: 'ok', items: [{ ...row, metrics: { ...counts, views: 1.5 } }], error:null }],
+    valid: { status: 'ok', items: [], error: null },
     malformed: { status: 'ok', items: {} },
   },
   {
-    name: 'community_analysis_traffic',
+    name: 'analysis_trend_traffic',
     root: 'analysisTrendTraffic',
-    nested: [{ weekday: 9 }, { hour: 42 }, { hour: -1 }, { weekday: -1 }].map((change) => ({
+    nested: [{ weekday: 'nine' }, { hour: '42' }].map((change) => ({
       status: 'ok',
       timezone: 'UTC',
-      cells: [{ ...cell, ...change }],
+      cells: [{ ...cell, ...change }], error:null,
     })),
-    valid: { status: 'ok', timezone: 'UTC', cells: [] },
-    malformed: { status: 'ok', cells: null },
+    valid: { status: 'ok', timezone: 'UTC', cells: [], error: null },
+    malformed: { status: 'ok', cells: 1 },
   },
 ])(
   'checks the operation result before counting $name or issuing feedback',
   async ({ name, root, valid, malformed, nested }) => {
-    const dimension = name === 'community_analysis_sources' ? 'REFERRER' : 'PATH'
+    const dimension = name === 'analysis_trend_sources' ? 'REFERRER' : 'PATH'
     const feedback = {
       issue: vi.fn(async () => ({ reference: 'ref', subject: 'a'.repeat(64) })),
       submit: vi.fn(async () => 'accepted' as const),
@@ -444,7 +460,7 @@ it.each([
 
     for (const data of [
       { other: true },
-      { [root]: null },
+      { [root]: 1 },
       { [root]: malformed },
       ...nested.map((value) => ({ [root]: value })),
     ]) {
@@ -459,24 +475,26 @@ it.each([
       expect(summary.feedback_subject).toBeUndefined()
     }
 
-    if (name !== 'current_user') {
-      const { summary } = await run({ [root]: { status: 'unavailable' } })
+    if (name !== 'session_state') {
+      const unavailable = Object.fromEntries(Object.keys(valid).map((key) => [key, null]))
+      const { summary } = await run({ [root]: { ...unavailable, status: 'unavailable' } })
       expect(summary).toMatchObject({ result: 'unavailable', upstream_result: 'unavailable' })
     }
     expect(feedback.issue).not.toHaveBeenCalled()
 
     const { summary, result } = await run({ [root]: valid })
     expect(summary).toMatchObject({ result: 'success', upstream_result: 'success' })
-    const eligible = ['community_analysis_overview', 'community_analysis_pages'].includes(name)
+    const eligible = ['analysis_trends_overview', 'analysis_trend_pages'].includes(name)
     expect(feedback.issue).toHaveBeenCalledTimes(eligible ? 1 : 0)
     expect(JSON.parse(result.content[0].text).callRef).toBe(eligible ? 'ref' : undefined)
 
-    if (name === 'community_analysis_pages' || name === 'community_analysis_sources') {
+    if (name === 'analysis_trend_pages' || name === 'analysis_trend_sources') {
       const populated = await run({
         [root]: {
           status: 'ok',
+          error: null,
           items: [
-            row,
+            { ...row, metrics: { ...counts, bounceRate: null, visitDuration: null } },
             {
               value: null,
               label: null,
@@ -487,15 +505,59 @@ it.each([
       })
       expect(populated.summary.result).toBe('success')
     }
-    if (name === 'community_analysis_traffic') {
+    if (name === 'analysis_trend_traffic') {
       const populated = await run({
-        [root]: { status: 'ok', timezone: 'UTC', cells: [cell, { ...cell, weekday: 0, hour: 0 }] },
+        [root]: {
+          status: 'ok',
+          timezone: 'UTC',
+          error: null,
+          cells: [cell, { ...cell, weekday: 0, hour: 0 }],
+        },
       })
       expect(populated.summary.result).toBe('success')
     }
-    if (name === 'community_analysis_overview') {
+    if (name === 'analysis_trends_overview') {
       const partial = await run({ [root]: { ...overview, status: 'partial' } })
       expect(partial.summary.result).toBe('success')
     }
   },
 )
+
+it('independent diagnostic authentication failure leaves the successful tool result and execution count intact', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fetchBackend = vi.fn<typeof fetch>(async () =>
+    backendResponse({
+      data: { analysisTrendPages: { status: 'ok', items: [], error: null, values: [] } },
+    }),
+  )
+  const fetchDiagnostic = vi.fn<typeof fetch>(async () => new Response(null, { status: 400 }))
+  const delivery = createMcpInsightsDelivery({
+    tokenEndpoint: new URL('https://auth.example/token'),
+    phoenixEndpoint: new URL('https://phoenix.test/mcp/graphql'),
+    diagnosticEndpoint: new URL('https://unregistered-console.example/calls'),
+    serviceClientId: 'mcp',
+    serviceClientSecret: 'private',
+    fetchImpl: fetchDiagnostic,
+  })
+  const writes: Promise<void>[] = []
+  try {
+    const response = await executeMcpRequest(request(message(1, 'PATH')), client(fetchBackend), {
+      begin: delivery.begin,
+      collect: (calls) => {
+        writes.push(delivery.deliverCalls(calls))
+      },
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ result: { content: [{ type: 'text' }] } })
+    await Promise.all(writes)
+    expect(fetchBackend).toHaveBeenCalledTimes(1)
+    expect(fetchDiagnostic).toHaveBeenCalledTimes(1)
+    expect(delivery.health()).toMatchObject({
+      state: 'failed',
+      failed_count: 1,
+      acknowledged_count: 0,
+    })
+  } finally {
+    warn.mockRestore()
+  }
+})

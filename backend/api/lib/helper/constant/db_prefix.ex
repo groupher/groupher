@@ -16,10 +16,12 @@ defmodule Helper.Constant.DBPrefix do
   @cms "cms"
   @accounts "accounts"
   @passport "passport"
-  @observer "observer"
+  @monitor "monitor"
   @analysis "analysis"
   @delivery "delivery"
   @messaging "messaging"
+  @search "search"
+  @subs "subs"
   @log "log"
   @activity "activity"
   @alert_wall "alert_wall"
@@ -31,6 +33,12 @@ defmodule Helper.Constant.DBPrefix do
   def cms, do: @cms
   @doc "Returns the Messaging PostgreSQL schema prefix."
   def messaging, do: @messaging
+
+  @doc "返回 Search 的 PostgreSQL schema 前缀。"
+  def search, do: @search
+  @doc "返回 Subs 的 PostgreSQL schema 前缀。"
+  def subs, do: @subs
+
   @doc "Returns the Delivery PostgreSQL schema prefix."
   def delivery, do: @delivery
   @doc "Returns the Analysis PostgreSQL schema prefix."
@@ -39,8 +47,8 @@ defmodule Helper.Constant.DBPrefix do
   def accounts, do: @accounts
   @doc "Returns the Passport PostgreSQL schema prefix."
   def passport, do: @passport
-  @doc "Returns the Observer PostgreSQL schema prefix."
-  def observer, do: @observer
+  @doc "Returns the Monitor PostgreSQL schema prefix."
+  def monitor, do: @monitor
   @doc "Returns the Log PostgreSQL schema prefix."
   def log, do: @log
   @doc "Returns the Activity PostgreSQL schema prefix."

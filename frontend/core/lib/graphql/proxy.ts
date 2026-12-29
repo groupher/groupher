@@ -5,8 +5,12 @@ import {
   GROUPHER_AUTH_TOKEN_COOKIE,
   GROUPHER_VIEWER_COOKIE,
 } from '@groupher/contracts/auth'
+import { hasCommunityBearer, rejectProductCommunityBearer } from '@groupher/contracts/graphql-auth'
 import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
+import { isSubmissionAsset } from '@groupher/route-contract'
 import { requestBody } from '@groupher/service/http'
+
+const SCENARIO_SQL_HEADER = 'x-groupher-scenario-sql'
 
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -30,7 +34,11 @@ const configuredGraphQLEndpoint = (): URL | Response => {
   }
 
   try {
-    return new URL('/graphql', value)
+    const endpoint = new URL(value)
+    if (endpoint.pathname !== '/graphql') {
+      throw new Error('Expected /graphql')
+    }
+    return endpoint
   } catch {
     return Response.json(
       { errors: [{ message: 'GRAPHQL_ENDPOINT is not configured correctly.' }] },
@@ -125,6 +133,10 @@ export const proxyGraphQLRequest = async (
   request: Request,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> => {
+  if (hasCommunityBearer(request.headers.get('authorization'))) {
+    return rejectProductCommunityBearer()
+  }
+
   if (request.method === 'POST') {
     const contentType = request.headers.get('content-type') || ''
     if (!contentType.startsWith('application/json')) {
@@ -156,16 +168,57 @@ export const proxyGraphQLRequest = async (
   const targetUrl = new URL(endpoint)
   targetUrl.search = requestUrl.search
 
+  const measureSql =
+    request.method === 'POST' &&
+    process.env.SCENARIO_SSR_TRACE === '1' &&
+    process.env.CI === 'true' &&
+    process.env.GITHUB_ACTIONS === 'true' &&
+    process.env.GROUPHER_E2E_SEED === '1' &&
+    endpoint.hostname === '127.0.0.1' &&
+    request.headers.get('x-groupher-scenario-trace') === '1'
+  const outgoing = proxyHeaders(request)
+  if (measureSql) outgoing.set(SCENARIO_SQL_HEADER, '1')
   const response = await fetcher(targetUrl, {
     body: await requestBody(request),
     cache: 'no-store',
-    headers: proxyHeaders(request),
+    headers: outgoing,
     method: request.method,
   })
 
+  const received = responseHeaders(response.headers)
+  if (!measureSql) received.delete(SCENARIO_SQL_HEADER)
   return new Response(response.body, {
-    headers: responseHeaders(response.headers),
+    headers: received,
     status: response.status,
     statusText: response.statusText,
   })
+}
+
+/** Serves reader-checked images and attachments through the Community origin. */
+export async function proxySubmissionAsset(
+  request: Request,
+  fetcher: typeof fetch = fetch,
+): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  const headers = new Headers({
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  if (request.method !== 'GET' || !isSubmissionAsset(pathname))
+    return new Response(null, { status: 404, headers })
+  const endpoint = configuredGraphQLEndpoint()
+  if (endpoint instanceof Response) return endpoint
+  endpoint.pathname = pathname
+  const upstream = await fetcher(endpoint, {
+    headers: proxyHeaders(request),
+    cache: 'no-store',
+    redirect: 'manual',
+    signal: request.signal,
+  })
+  if (upstream.status !== 200) return new Response(null, { status: 404, headers })
+  for (const name of ['content-type', 'content-disposition']) {
+    const value = upstream.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+  return new Response(upstream.body, { headers })
 }

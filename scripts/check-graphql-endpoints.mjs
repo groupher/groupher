@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const repository = fileURLToPath(new URL('..', import.meta.url))
 const environmentExpression = 'GRAPHQL_ENDPOINT|MOCK_GRAPHQL_PATH|PHOENIX_MCP_GRAPHQL|API_SITE'
 const environmentMatch = new RegExp(environmentExpression)
-const expression = `/(graphiql|((api|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|${environmentExpression}`
+const expression = `/(graphiql|((api(/widget)?|mcp|seed)/)?graphql)([^[:alnum:]_-]|$)|${environmentExpression}`
 const moduleSpecifiers =
   /(?:^\s*(?:import|export)\s+(?:[^'"]*?\bfrom\s+)?|^\s*}\s*from\s+|(?<!\.\s*)(?<![$\w])(?:import|require)\s*\(\s*)(['"])[^'"]*\1/g
 
@@ -33,6 +33,10 @@ function ideUse(path, source) {
     return /href="https?:\/\/[^"/]+\/graphiql"/.test(source)
   }
 
+  if (path === 'infra/edge-router/src/api.test.ts') {
+    return /^\s*\[['"]\/graphiql['"],\s*false\],\s*$/.test(source)
+  }
+
   return (
     path === 'backend/api/test/groupher_server_web/graphql_playground_test.exs' &&
     /\b(?:get|post|put|head|delete|options|patch|conn|http_post|Finch\.build)\(/.test(source)
@@ -50,7 +54,7 @@ function owner(path) {
 export function identify(path, line, source) {
   const input = /\.[cm]?[jt]sx?$/.test(path) ? source.replace(moduleSpecifiers, '') : source
   const targets = [
-    ...new Set(input.match(/\/(?:graphiql|(?:(?:api|mcp|seed)\/)?graphql)(?![\w-])/g)),
+    ...new Set(input.match(/\/(?:graphiql|(?:(?:api(?:\/widget)?|mcp|seed)\/)?graphql)(?![\w-])/g)),
   ]
 
   if (targets.length === 0) {
@@ -90,11 +94,14 @@ function classify(path, line, source, target, envKeys) {
     }
   } else if (docs) {
     purpose = '文档'
+  } else if (target === '/api/graphql') {
+    purpose = fixture ? '退役断言' : '退役入口'
+    status = fixture ? '保留' : '迁移'
   } else if (path.startsWith('frontend/mock-server/') || envKeys.includes('MOCK_GRAPHQL_PATH')) {
     purpose = 'Mock'
   } else if (target === '/seed/graphql' || path.includes('/seed/')) {
     purpose = 'Seed'
-  } else if (target === '/api/graphql' || target === '/mcp/graphql') {
+  } else if (['/api/widget/graphql', '/mcp/graphql'].includes(target)) {
     purpose = '专用凭据'
   } else if (fixture) {
     purpose = '测试'

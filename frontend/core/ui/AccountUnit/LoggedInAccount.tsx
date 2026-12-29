@@ -5,6 +5,7 @@
  */
 
 import * as Icon from '@groupher/icons/site'
+import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { type FC, useEffect, useState } from 'react'
 
@@ -13,21 +14,27 @@ import useTrans from '~/hooks/useTrans'
 import Img from '~/Img'
 import { signOut } from '~/oauth'
 import { Link } from '~/platform'
+import { inboxSummary } from '~/query/inbox'
 import type { TSpace, TUser } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import ImgFallback from '~/ui/ImgFallback'
+import ThemeSwitch from '~/ui/ThemeSwitch'
 import Tooltip from '~/ui/Tooltip'
 import AccountConnections from '~/unit/AccountConnections'
 import AccountSessionDrawer from '~/unit/AccountSessionDrawer'
 import MyReports from '~/unit/AlertWall/MyReports'
 
+import Inbox from './Inbox'
 import useSalon, { cn } from './salon/logged_in_account'
 
 type TProps = {
   withName?: boolean
   user: TUser
+  workspace?: boolean
+  beforeLogout?: () => Promise<boolean>
 } & TSpace
 
-const LoggedInAccount: FC<TProps> = ({ user }) => {
+const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) => {
   const s = useSalon()
   const { t } = useTrans()
   const router = useRouter()
@@ -37,14 +44,21 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
   useEffect(() => {
     if (new URL(window.location.href).searchParams.has('oauthLink')) setShowConnections(true)
   }, [])
+  const { accountScope } = useAccount()
+  const [inboxScope, setInboxScope] = useState<string | null>(null)
+  useEffect(() => setInboxScope(null), [accountScope])
+  const mailbox = useQuery({ ...inboxSummary(accountScope ?? ''), enabled: !!accountScope })
   const [showReports, setShowReports] = useState(false)
 
-  const { avatar, nickname } = user
+  const { avatar, nickname, login } = user
 
   return (
     <>
       <AccountConnections show={showConnections} onClose={() => setShowConnections(false)} />
       <AccountSessionDrawer show={showSessions} onClose={() => setShowSessions(false)} />
+      {accountScope && inboxScope === accountScope && (
+        <Inbox key={accountScope} scope={accountScope} onClose={() => setInboxScope(null)} />
+      )}
       <MyReports show={showReports} onClose={() => setShowReports(false)} />
       <Tooltip
         accessibleContent
@@ -54,13 +68,43 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
             <div className={s.baseInfo}>
               <div className={s.userName}>{nickname}</div>
             </div>
-            <div className={s.menuBar}>
-              <div className={s.menuTitle}>{t('account.menu.settings')}</div>
-              <Icon.Settings className={s.icon} />
-            </div>
-            <div className={s.menuBar}>
-              <div className={s.menuTitle}>{t('account.menu.profile')}</div>
-            </div>
+            {workspace ? (
+              <>
+                <div className={s.menuBar}>
+                  <span>{t('account.menu.profile')}</span>
+                  <span className={s.loginBy}>@{login}</span>
+                </div>
+                <div className={s.menuBar}>
+                  <span>{t('dsb.workspace.personal_theme')}</span>
+                  <ThemeSwitch />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={s.menuBar}>
+                  <div className={s.menuTitle}>{t('account.menu.settings')}</div>
+                  <Icon.Settings className={s.icon} />
+                </div>
+                <div className={s.menuBar}>
+                  <div className={s.menuTitle}>{t('account.menu.profile')}</div>
+                </div>
+              </>
+            )}
+            {accountScope && (
+              <button
+                type='button'
+                className={s.menuBar}
+                onClick={() => setInboxScope(accountScope)}
+              >
+                {t('inbox.title')}
+                {mailbox.isSuccess &&
+                  !mailbox.isPaused &&
+                  !mailbox.isFetching &&
+                  !!mailbox.data.unreadTotalCount && (
+                    <span aria-live='polite'>{mailbox.data.unreadTotalCount}</span>
+                  )}
+              </button>
+            )}
             <button type='button' className={s.menuBar} onClick={() => setShowConnections(true)}>
               <span className={s.menuTitle}>{t('account.connections.title')}</span>
             </button>
@@ -101,14 +145,17 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
               type='button'
               aria-label='Log out'
               className={cn(s.menuBar, s.warningActive)}
-              onClick={() => signOut(() => void router.invalidate())}
+              onClick={async () => {
+                if (beforeLogout && !(await beforeLogout())) return
+                await signOut(() => void router.invalidate())
+              }}
             >
               <span className={s.menuTitle}>{t('account.menu.logout')}</span>
               <Icon.SignOut className={s.logoutIcon} />
             </button>
           </div>
         }
-        placement='bottom-end'
+        placement={workspace ? 'top-start' : 'bottom-end'}
         trigger='click'
         noPadding
       >

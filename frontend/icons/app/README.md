@@ -18,11 +18,11 @@ pnpm --filter @groupher/icons-gallery run build
 ## 公网静态发布
 
 公网入口为 [icons.groupher.com](https://icons.groupher.com/)，使用本目录的
-[Workers 静态资源配置](wrangler.jsonc)。从仓库根目录构建并部署 Gallery。
+[Workers 静态资源配置](deploy/cloudflare.config.ts)。从仓库根目录构建并部署 Gallery。
 
 ```sh
 pnpm --filter @groupher/icons-gallery run build
-pnpm --filter @groupher/import exec wrangler deploy --config "$PWD/frontend/icons/app/wrangler.jsonc"
+pnpm --filter @groupher/icons-gallery run deploy
 GALLERY_URL=https://icons.groupher.com pnpm exec playwright test -c frontend/icons/app/e2e/playwright.config.mts
 ```
 
@@ -42,7 +42,7 @@ Gallery Worker 从静态绑定读取 Gallery 页面和预览，从 R2 读取公�
 
 ```sh
 node frontend/icons/distribution/build.mjs .playwright/icons-release
-pnpm --filter @groupher/import exec wrangler deploy --dry-run --env preview --config "$PWD/frontend/icons/app/wrangler.jsonc"
+pnpm --filter @groupher/icons-gallery run deploy:preview:dry-run
 ```
 
 发布任务先校验内容哈希并上传对象，随后使用 R2 的条件写入切换 `current.json`。稳定 URL 按 ETag 重新验证，带哈希的 Sprite 可长期缓存。线上探测失败时，发布器用本次提交的 ETag 恢复旧清单和旧稳定 URL，并保留发布窗口内可能已经保存的新 SVG 地址。保留桶中的历史对象，即可继续为旧会话提供此前的哈希 URL。

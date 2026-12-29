@@ -1,0 +1,9 @@
+{
+  "seed": 499373,
+  "passed": 1,
+  "failed": 0,
+  "elapsed_seconds": 11.4,
+  "scope": "same prepared foreground state and actual GraphQL critical SQL frequencies, not equal historic event tables",
+  "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/prior-state-check-r2.log",
+  "source_manifest": "prior-state-and-analysis-auto-source.json"
+}

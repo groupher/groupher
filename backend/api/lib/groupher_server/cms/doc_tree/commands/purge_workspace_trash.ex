@@ -24,9 +24,17 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
       end
     end)
 
-    change(fn canonical, _operation_ref ->
+    change(fn canonical, operation_ref ->
       with {:ok, queue} <- Queue.lock_or_create(canonical) do
-        WorkspaceTrashPurge.run(canonical, queue, queue_revision, action_id, actor, command_id)
+        WorkspaceTrashPurge.run(
+          canonical,
+          queue,
+          queue_revision,
+          action_id,
+          actor,
+          command_id,
+          operation_ref
+        )
       end
     end)
 
@@ -55,7 +63,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
       end
     end)
 
-    change(fn community, _operation_ref ->
+    change(fn community, operation_ref ->
       with {:ok, queue} <- Queue.lock_or_create(community) do
         case Repo.one(
                from(a in TrashAction,
@@ -76,7 +84,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
                 queue.queue_revision,
                 current.hash_id,
                 :operations,
-                current.hash_id
+                current.hash_id,
+                operation_ref
               )
             else
               {:error, :docs_trash_not_due}

@@ -11,7 +11,7 @@ import { prepareIconHubAssets } from './generate-iconhub.mjs'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const providerImages = fileURLToPath(new URL('../providers/previews', import.meta.url))
 const providerLicenses = fileURLToPath(new URL('../providers/licenses', import.meta.url))
-const hosts = ['dash', 'landing', 'community']
+const hosts = ['workspace', 'landing', 'community']
 const clean = process.argv.includes('--clean')
 const requested = process.argv.slice(2).filter((argument) => argument !== '--clean')
 const targets = requested.length ? requested : hosts

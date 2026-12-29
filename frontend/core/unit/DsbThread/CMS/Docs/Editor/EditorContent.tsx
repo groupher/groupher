@@ -6,10 +6,12 @@ import { Group as PanelGroup, Panel, Separator } from 'react-resizable-panels'
 import { DSB_DOC_EVENT } from '~/const/dsb/docs'
 import useEvent from '~/hooks/useEvent'
 import { useDsbShellUi } from '~/stores/dsbShellUi'
+import useWorkspaceEditGuard from '~/unit/DsbThread/SideMenu/useWorkspaceEditGuard'
 
 import ActionSnackbar from '../ActionSnackbar'
 import AddTabPortal from './AddTabPortal'
 import Article from './Article'
+import { isDraftDirty } from './Article/helper'
 import DocsEditorCommandsProvider from './commands/provider'
 import useSalon from './salon'
 import { DOC_EDITOR_SNACKBAR_STICKY_TOP } from './salon/layout'
@@ -17,11 +19,17 @@ import SideTree from './SideTree'
 import ConfirmDeleteModal from './SideTree/ConfirmDeleteModal'
 import useSideTreeLogic from './SideTree/useLogic'
 import { hasTreeChanges } from './store'
+import { useDocsEditorStore } from './store/hooks'
 import Tabs from './Tabs'
 
 const EditorContent: FC = () => {
   const { submenuCollapsed } = useDsbShellUi()
   const sideTree = useSideTreeLogic()
+  const editor = useDocsEditorStore()
+  useWorkspaceEditGuard(
+    isDraftDirty(editor.draft, editor.savedDraft) || hasTreeChanges(sideTree),
+    editor.draftSaveStatus.saving,
+  )
   const showTabs = sideTree.tabs.length > 0
   const s = useSalon({ showTabs, submenuCollapsed })
   const showSideTree = sideTree.activeTabId !== null

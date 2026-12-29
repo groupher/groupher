@@ -115,7 +115,7 @@ preview 不是直接访问 Press origin 的内容路径：新增隔离的 stagin
 
 ### P0：完成切换准备并修复领域投影
 
-1. Press Fly 发布 workflow、Dockerfile 与 fly.toml 已移除，禁止再从当前分支发布旧运行时；使用 `.github/workflows/deploy-press-worker.yml` 将 Press 和 edge-router 发布到隔离 preview 与 production Environment。production 目标必须勾选 `confirm_press_cutover`。需要 DDL 时勾选 `apply_migrations`，由独立 `migrate` job 使用短时 `PRESS_MIGRATION_DATABASE_URL`，失败阻断 deploy；代码发布不勾选时不需要 DDL 凭据。
+1. Press Fly 发布 workflow、Dockerfile 与 fly.toml 已移除，禁止再从当前分支发布旧运行时；使用 `.github/workflows/deploy-press-worker.yml` 发布 Press 到隔离 preview 与 production Environment；edge-router 使用独立 `Deploy Edge Router Worker` workflow。production 目标必须勾选 `confirm_press_cutover`。需要 DDL 时勾选 `apply_migrations`，由独立 `migrate` job 使用短时 `PRESS_MIGRATION_DATABASE_URL`，失败阻断 deploy；代码发布不勾选时不需要 DDL 凭据。
 2. 准备将 `press.groupher.com` Custom Domain/DNS 绑定到 Worker 的步骤；Phoenix 的 URL 与 resource 沿用。
 3. 将 Review restriction Press invalidation 和 Doc Feed Gate/visibility 修复部署到当前生产 Phoenix；生产仍为 V1 时 backport，不等待 V2 切换。记录修复 release/revision、生产复验及 Phoenix 回滚步骤；回滚移除修复时阻断 P3，已上线 Press 通过 P1 停服机制返回 503。
 4. 核对生产 Press DB grant、host/port、DNS、TLS/CA 与防火墙，不输出密码。PublicDatabase origin 必须从 Cloudflare 公网可达；loopback、private/link-local 地址不能直接用于本文配置。按 P2 的 cf/schema/受保护文件流程创建 cache-disabled Hyperdrive，由最小 Worker probe 以受限角色执行 `SELECT 1` 和 analysis 表只读查询，并等待连接关闭。若仅私网可达，先完成独立网络边界调整与实测验证，再退出 P0。
@@ -231,7 +231,7 @@ pnpm --filter @groupher/edge-router exec cf hyperdrive update <id> --caching-dis
 2. 保留现有 Press path classification、community slug 注入、自定义域名解析、请求方法/body/query/header 透传和 response status/header 规则。
 3. 将 `press.groupher.com` 直接绑定到 Press Worker，作为 Phoenix invalidation endpoint。`PRESS_INTERNAL_URL=https://press.groupher.com` 与 `PRESS_INTERNAL_RESOURCE=https://press.groupher.com/internal` 均保持原值，不调整 Auth resource。
 4. 正式域名绑定 default 入口，只提供健康检查和内部签名接口。先经平台/社区域名 → `Public` 读取真实公开验收数据，再以相同路径/ID 直接请求 `press.groupher.com` 的 Markdown、Doc、RSS/Atom/JSON Feed、llms/sitemap。GET/HEAD/If-None-Match 在 disabled=false/true 下均应 no-store 404，不能用不存在的数据冒充入口拒绝；`/health` 可用、正确签名 invalidation 成功，匿名/错误签名拒绝。记录完整四组合矩阵，确认内容 URL 不能选择 named entrypoint。
-5. 进入 best-effort cutover window 后，显式将 Press 与 edge-router 的 `PRESS_PUBLIC_DISABLED` 设为 `false`，先从 Fly detach `press.groupher.com` 的 domain/DNS，再运行 production 部署流程：它先为 Press Worker attach Custom Domain 并部署，再发布 edge-router → named `Public` Service Binding。两步在同一窗口内完成；不做中间态可见性验收。随后检查 TLS、health、签名 invalidation、失败 Outbox 重试及 item 4 矩阵。平台公开输出不通过 default origin，不新增 canary 或双路由。
+5. 进入 best-effort cutover window 后，显式将 Press 与 edge-router 的 `PRESS_PUBLIC_DISABLED` 设为 `false`，先从 Fly detach `press.groupher.com` 的 domain/DNS，再运行 production 部署流程：先通过 Press workflow 为 Press Worker attach Custom Domain 并部署，再通过独立 Edge Router workflow 发布 edge-router → named `Public` Service Binding。两步在同一窗口内完成；不做中间态可见性验收。随后检查 TLS、health、签名 invalidation、失败 Outbox 重试及 item 4 矩阵。平台公开输出不通过 default origin，不新增 canary 或双路由。
 6. 域名和 edge-router 硬切完成后停止旧 Fly Press Machines。故障处理限定在 Cloudflare：先发布 503 停服 release，再修复或恢复已验收的 Worker version；`press.groupher.com` 始终绑定 Worker。
 
 **退出条件：** 旧 Press Fly 已退役；平台/社区内容经 Service Binding → named `Public` 输出，正式域名只触达 default；default 内容路径始终 404，Public 在 disabled=false/true 下分别正常/503，health/签名 invalidation 可用；最终验收与窗口结束时间已记录；没有 HTTP loop。上述结果是恢复后的验收，不是窗口内的连续保证。
@@ -307,7 +307,7 @@ restriction 开始/结束均须触发 Press invalidation，且 outbox retry/fail
 2. 执行 preview Press Drizzle migrations；确认 preview `analysis.press_*` schema/version 与该环境一致。需要 CI migration 时，只在对应 GitHub Environment 临时设置 `PRESS_MIGRATION_DATABASE_URL`，勾选 `apply_migrations`；记录 migration job 结果后移除该 secret。migration 不放在 Worker startup/Cron 中执行，Worker runtime secret 不包含数据库 owner URL。
 3. 通过 preview default origin 验证 health、签名 invalidation 与内容 404；通过 staging edge-router HTTP → named `Public` 验证真实 Markdown/Feed/llms/sitemap、cache/metrics 与四组合矩阵。确认所有请求只访问 staging Phoenix/Auth 和 preview 数据。
 4. 经 staging edge-router 跑平台/社区域名路由矩阵，比对迁移前基线，并确认 Cloudflare 停服/恢复流程可执行。
-5. 确认 production schema、Hyperdrive、secret、Free 实测/超限拒绝服务合同与 503 release 就绪，显式将 Press 与 edge-router 的 `PRESS_PUBLIC_DISABLED` 设为 `false`，记录 cutover window 开始时间；从 Fly detach `press.groupher.com` 的 domain/DNS，然后运行 production 部署流程并勾选 `confirm_press_cutover`。流程先为 Press Worker attach Custom Domain 并部署，再发布 named `Public` binding；允许服务中断，不做中间态可见性验收。完成后复验 TLS、default health/internal、default 内容 404 与 Outbox 重试。
+5. 确认 production schema、Hyperdrive、secret、Free 实测/超限拒绝服务合同与 503 release 就绪，显式将 Press 与 edge-router 的 `PRESS_PUBLIC_DISABLED` 设为 `false`，记录 cutover window 开始时间；从 Fly detach `press.groupher.com` 的 domain/DNS，然后运行 production 部署流程并勾选 `confirm_press_cutover`。先通过 Press workflow 为 Press Worker attach Custom Domain 并部署，再通过独立 Edge Router workflow 发布 named `Public` binding；允许服务中断，不做中间态可见性验收。完成后复验 TLS、default health/internal、default 内容 404 与 Outbox 重试。
 6. 停服/修复触发条件：任何 Draft/private/review-blocked 内容泄露；Phoenix invalidation 丢失/伪成功；5xx 或 p95 持续显著高于基线；Free CPU/账号额度耗尽（按已接受策略拒绝服务，不升级）；数据库连接耗尽。
 7. 硬切后的运行故障按 Cloudflare 停服/修复步骤处理并保持目标 hostname 绑定 Worker。Phoenix 修复必须回滚时，先验证平台/社区内容 503，再回滚 Phoenix；修复恢复并复验后才能恢复公开输出。
 8. 硬切验收后立即停止旧 Press Fly Machines。后续观察和恢复全部基于 Worker、edge-router 与 Phoenix。

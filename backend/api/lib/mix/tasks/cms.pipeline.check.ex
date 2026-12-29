@@ -72,7 +72,8 @@ defmodule Mix.Tasks.Cms.Pipeline.Check do
     end
   end
 
-  defp contracts do
+  @doc false
+  def contracts do
     modules = CompiledModules.production()
 
     pipeline_modules =
@@ -88,7 +89,7 @@ defmodule Mix.Tasks.Cms.Pipeline.Check do
       module.__pipeline_contracts__()
       |> Enum.map(&Map.put(&1, :module, module))
     end)
-    |> Enum.filter(&(&1[:adapter] == @cms_adapter and cms_module?(&1.module)))
+    |> Enum.filter(&(&1[:adapter] == @cms_adapter))
     |> Enum.sort_by(fn contract ->
       {Atom.to_string(contract.module), Atom.to_string(contract.name)}
     end)

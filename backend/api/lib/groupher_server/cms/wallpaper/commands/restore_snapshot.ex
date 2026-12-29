@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Wallpaper.Commands.RestoreSnapshot do
             target: :community,
             params: :input
   receipt_pipeline run_receipt(community, input, actor, command_id) do
-    gate(fn candidate -> CMS.Gate.check_in_transaction(actor, :update, candidate) end)
+    gate(fn candidate -> CMS.Gate.check_in_transaction(actor, :dashboard_update, candidate) end)
 
     change(fn canonical, _operation_ref ->
       restore_input = input |> Map.delete("command_id") |> Map.put(:command_id, command_id)

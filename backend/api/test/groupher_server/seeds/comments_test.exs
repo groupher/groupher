@@ -22,6 +22,7 @@ defmodule GroupherServer.Test.Seeds.CommentsTest do
       assert length(comments) == 3
 
       [first | _] = comments
+      GroupherServer.Test.PostUpvoteFixture.project!(first)
       {:ok, first} = ORM.find(Comment, first.id)
       first = %{first | request_community_slug: community.slug}
       counts = CMS.Interactions.counts([first]) |> Map.fetch!({:comment, first.id})
@@ -29,10 +30,8 @@ defmodule GroupherServer.Test.Seeds.CommentsTest do
       assert counts.upvotes_count > 0
 
       emotion_total =
-        first.emotions
-        |> Map.from_struct()
-        |> Enum.filter(fn {k, _v} -> String.ends_with?(Atom.to_string(k), "_count") end)
-        |> Enum.map(fn {_k, v} -> v end)
+        CMS.Interactions.public_state(first).emotions
+        |> Enum.map(& &1.count)
         |> Enum.sum()
 
       assert emotion_total > 0

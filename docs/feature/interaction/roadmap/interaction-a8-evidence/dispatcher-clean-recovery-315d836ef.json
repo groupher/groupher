@@ -1,0 +1,26 @@
+{
+  "windows": [],
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "pairs": 3,
+  "background_pool": 2,
+  "recovery_ms": 50996,
+  "foreground_pool": 12,
+  "duration_seconds": 30,
+  "workload": "mixed_restart_recovery",
+  "prior_source_count": 286462,
+  "prior_pending": 13271,
+  "prior_pending_roles": {
+    "search": 67,
+    "source": 13204,
+    "ticket_feedback": 0
+  },
+  "recovered": true,
+  "mismatches": 0,
+  "within_recovery_budget": false,
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "analysis_sources": 7924,
+  "analysis_missing": 0
+}

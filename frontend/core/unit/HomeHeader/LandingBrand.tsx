@@ -6,9 +6,9 @@ export default function LandingBrand() {
   const { cn, fg } = useTwBelt()
 
   return (
-    <div className='row-center'>
-      <Logo.Groupher aria-hidden='true' className='mr-1 size-5' />
-      <h1 className={cn('bold-sm max-w-[80px] grow text-base', fg('digest'))}>Groupher</h1>
+    <div className='row-center shrink-0 gap-3'>
+      <Logo.Groupher aria-hidden='true' className='size-8' />
+      <span className={cn('text-xl font-normal', fg('title'))}>Groupher</span>
     </div>
   )
 }

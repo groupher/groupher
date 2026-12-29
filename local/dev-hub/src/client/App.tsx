@@ -94,7 +94,7 @@ export function App() {
           <>
             <ServiceSection
               title='Frontend'
-              description='The public, dashboard, and local research applications.'
+              description='The public, Workspace, and local research applications.'
               group='frontend'
               services={services}
               metricsByService={metricsByService}

@@ -1,16 +1,11 @@
 defmodule GroupherServer.Test.CMS.Interactions.SnapshotMembersTest do
   use GroupherServer.TestMate, async: false
   import Ecto.Query
-  alias GroupherServer.{CMS, Repo, Test}
-  alias Test.PostUpvoteFixture
-
-  alias CMS.Model.{
-    ArticleUpvote,
-    PostReactionInfo,
-    PostEmotionInfo,
-    CommentReactionInfo,
-    CommentEmotionInfo
-  }
+  alias GroupherServer.{CMS, Repo}
+  alias CMS.Model.ArticleUpvote
+  alias CMS.Interactions.Model.{ReactionStats, MemberPreview}
+  alias CMS.Interactions.{MemberPreviews, Projection.AsyncStats}
+  alias CMS.Outbox.InteractionDispatcher
 
   test "RX-02 RX-04 upvote, emotion and collect replenish the fifth effective participant" do
     {_community, article, _, _} = mock_article(:post)
@@ -38,37 +33,11 @@ defmodule GroupherServer.Test.CMS.Interactions.SnapshotMembersTest do
     assert {:ok, _} = CMS.Interactions.undo_collect(article, newest, Ecto.UUID.generate())
     expected = users |> Enum.drop(1) |> Enum.drop(-1) |> Enum.reverse() |> Enum.map(& &1.id)
 
-    PostUpvoteFixture.project!(article)
-    refresh_previews(:article_id, article.id)
+    publish()
 
-    fixed =
-      Repo.one!(
-        from(i in PostReactionInfo,
-          where: i.article_id == ^article.id,
-          select: %{
-            count: i.upvotes_count,
-            collects: i.collects_count,
-            users: i.latest_upvoted_users,
-            collected: i.latest_collected_users
-          }
-        )
-      )
-
-    assert fixed.count == 5
-    assert fixed.collects == 5
-    assert ids(fixed.users) == expected
-    assert ids(fixed.collected) == expected
-
-    emotion =
-      Repo.one!(
-        from(i in PostEmotionInfo,
-          where: i.article_id == ^article.id and i.emotion == "beer",
-          select: %{count: i.users_count, users: i.latest_users}
-        )
-      )
-
-    assert emotion.count == 5
-    assert ids(emotion.users) == expected
+    for {type, emotion} <- [{"upvote", "fixed"}, {"collect", "fixed"}, {"emotion", "beer"}] do
+      assert_dimension(:article_id, article.id, type, emotion, expected)
+    end
   end
 
   test "RX-02 Comment reactions use the same bounded replenishment" do
@@ -103,54 +72,48 @@ defmodule GroupherServer.Test.CMS.Interactions.SnapshotMembersTest do
     assert {:ok, _} = CMS.Interactions.undo_emotion(comment, :heart, newest, Ecto.UUID.generate())
     expected = users |> Enum.drop(1) |> Enum.drop(-1) |> Enum.reverse() |> Enum.map(& &1.id)
 
-    refresh_previews(:comment_id, comment.id)
-
-    fixed =
-      Repo.one!(
-        from(i in CommentReactionInfo,
-          where: i.comment_id == ^comment.id,
-          select: %{count: i.upvotes_count, users: i.latest_upvoted_users}
-        )
-      )
-
-    emotion =
-      Repo.one!(
-        from(i in CommentEmotionInfo,
-          where: i.comment_id == ^comment.id and i.emotion == "heart",
-          select: %{count: i.users_count, users: i.latest_users}
-        )
-      )
-
-    assert fixed.count == 5
-    assert emotion.count == 5
-    assert ids(fixed.users) == expected
-    assert ids(emotion.users) == expected
+    publish()
+    assert_dimension(:comment_id, comment.id, "upvote", "fixed", expected)
+    assert_dimension(:comment_id, comment.id, "emotion", "heart", expected)
   end
 
-  test "CNT-04 corrupted counters cannot silently underflow or lose the authoritative fact" do
+  test "CNT-04 丢失公开统计不丢权威 Fact，撤销和异步修复后收敛" do
     {_community, article, _, actor} = mock_article(:post)
-    {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    publish()
 
-    Repo.update_all(from(i in PostReactionInfo, where: i.article_id == ^article.id),
-      set: [upvotes_count: 0]
+    Repo.delete_all(
+      from(s in ReactionStats, where: s.article_id == ^article.id and s.type == "upvote")
     )
 
-    assert {:error, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
+    assert {:error, _} = CMS.Interactions.public_state(article)
 
-    assert Repo.exists?(
+    assert {:ok, %{reaction_outcome: :changed}} =
+             CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
+
+    refute Repo.exists?(
              from(f in ArticleUpvote,
                where: f.article_id == ^article.id and f.user_id == ^actor.id
              )
            )
+
+    publish()
+    assert %{upvotes_count: 0} = CMS.Interactions.public_state(article)
   end
 
-  defp refresh_previews(target, id) do
-    query = from(b in CMS.Interactions.Model.MemberPreviewBatch, where: field(b, ^target) == ^id)
-    Repo.update_all(query, set: [available_at: DateTime.utc_now()])
-
-    for batch <- Repo.all(query),
-        do: assert({:ok, :pass} = CMS.refresh_member_preview(batch.batch_id))
+  defp publish do
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, _} = MemberPreviews.run()
   end
 
-  defp ids(users), do: Enum.map(users, &(Map.get(&1, "id") || Map.get(&1, :id)))
+  defp assert_dimension(target, id, type, emotion, expected) do
+    selector =
+      dynamic([s], field(s, ^target) == ^id and s.type == ^type and s.emotion == ^emotion)
+
+    assert length(expected) ==
+             Repo.one!(from(s in ReactionStats, where: ^selector, select: s.count))
+
+    assert expected == Repo.one!(from(p in MemberPreview, where: ^selector, select: p.members))
+  end
 end

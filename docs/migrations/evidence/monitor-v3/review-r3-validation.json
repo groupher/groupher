@@ -1,0 +1,86 @@
+{
+  "status": "complete",
+  "baseline": "c736180f4081a1d7ebda0329c49cb9a3cd34bd12",
+  "source_manifest_sha256": "af5deac62d7bc9fc0bc77061fb587e5790306b7fd2f0088cd111caa27f8380b6",
+  "monitor": {
+    "passed": 172,
+    "failed": 0,
+    "seconds": 78.6,
+    "includes_performance": true,
+    "additional_null_cutoff_cases": "后续5项升级专项及最终全库覆盖，运行时代码未改"
+  },
+  "frontend": {
+    "files": 9,
+    "passed": 45,
+    "seconds": 6.12
+  },
+  "upgrade_focused": {
+    "passed": 5,
+    "seconds": 2.5
+  },
+  "full_backend": {
+    "baseline": "c736180f4081a1d7ebda0329c49cb9a3cd34bd12",
+    "source_manifest": "r3-candidate-source.json",
+    "fresh_owned_test_database": true,
+    "pool_size": 5,
+    "max_cases": 4,
+    "erlang_schedulers": "4:4",
+    "elapsed_seconds": 1022.521,
+    "exit_code": 0,
+    "source_unchanged": true,
+    "passed": 3610,
+    "failures": 0,
+    "skipped": 45,
+    "excluded": 56,
+    "exunit_seconds": 1011.0
+  },
+  "native": {
+    "passed": 9,
+    "same_batch": true,
+    "duration_seconds": 295.687,
+    "external_preparation_seconds": 314.815,
+    "workspace_unchanged": true
+  },
+  "database_column_names_passed": true,
+  "node_checks": [
+    {
+      "check": "docscoverage",
+      "exit_code": 0,
+      "elapsed_seconds": 3.108
+    },
+    {
+      "check": "context-v2",
+      "exit_code": 0,
+      "elapsed_seconds": 6.469
+    },
+    {
+      "check": "timeout-boundary",
+      "exit_code": 0,
+      "elapsed_seconds": 6.734
+    },
+    {
+      "check": "business-return",
+      "exit_code": 0,
+      "elapsed_seconds": 5.443
+    },
+    {
+      "check": "dev-fixture",
+      "exit_code": 0,
+      "elapsed_seconds": 5.103
+    }
+  ],
+  "pushed": false,
+  "runtime_restored": true,
+  "all_9_committed_sources_match_validated_versions": true,
+  "local_code_commits": [
+    {
+      "sha": "edf44b002ea5ef12d53081a28f3f6a2399c2faec",
+      "title": "feat(be): keep recovered log identities inactive across windows"
+    },
+    {
+      "sha": "1f1bddb40cf184bb372ea27f9842ff947596df64",
+      "title": "feat(be): recover MCP scheduling and partial retention safely"
+    }
+  ],
+  "evidence_commit": "本次第3笔归档提交，最终SHA及空Git状态见提交后r3-final-git-status.json和最终回复"
+}

@@ -360,7 +360,10 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
     stats_reads = Enum.filter(queries, &article_stats_select_query?/1)
     # 只在计数后读取统计，锁内身份确认不读取评论参与者快照。
     assert length(stats_reads) == 1
-    assert Enum.count(stats_reads, &String.contains?(&1, ~s["cms"."post_emotion_infos"])) == 1
+
+    assert Enum.count(stats_reads, &String.contains?(&1, ~s["cms"."interaction_reaction_stats"])) ==
+             1
+
     refute Enum.any?(stats_reads, &String.starts_with?(&1, ~s[SELECT a0."comments_participants"]))
 
     refute Enum.any?(
@@ -478,17 +481,18 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
     {_community, post, _attrs, _user} = mock_article(:post)
     article = Repo.get!(CMS.Model.Article, post.id)
 
-    Repo.insert!(%CMS.Model.PostReactionInfo{article_id: article.id, upvotes_count: 9})
-
-    assert {:ok, :pass} = CMS.ArticleStats.rebuild_interaction_fields(article)
+    assert {:ok, _} = CMS.ArticleStats.rebuild_interaction_fields(article)
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
 
     assert {:ok,
             %{
               comments_count: 0,
               comments_revision: 1,
               upvotes_count: 0,
-              interaction_revision: 1
+              interaction_revision: revision
             }} = CMS.ArticleStats.fetch(:post, post.id)
+
+    assert revision > 0
   end
 
   test "ArticleStats snapshot default and every owner update use database clock" do
@@ -531,11 +535,17 @@ defmodule GroupherServer.Test.CMS.ViewTrackerTest do
                  String.contains?(&1, ~s(UPDATE "cms"."article_stats")))
            )
 
-    assert Enum.any?(
+    refute Enum.any?(
              interaction_queries,
-             &(String.contains?(&1, ~s(UPDATE "cms"."post_reaction_infos")) and
-                 String.contains?(&1, "clock_timestamp()"))
+             &(String.contains?(&1, ~s("cms"."interaction_reaction_stats")) and
+                 String.starts_with?(&1, ["UPDATE", "INSERT"]))
            )
+
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.publish([post.id])
+
+    assert {:ok, %{upvotes_count: 1, snapshot_at: %DateTime{}}} =
+             CMS.ArticleStats.fetch(:post, post.id)
 
     for queries <- [comment_queries, view_queries] do
       assert Enum.any?(queries, fn query ->

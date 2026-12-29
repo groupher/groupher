@@ -6,28 +6,40 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   """
   @behaviour Absinthe.Middleware
 
-  alias GroupherServer.{Auth, Observer}
+  alias GroupherServer.{Auth, Monitor}
   alias Auth.Actor
 
   @impl true
-  def call(%{context: %{mcp_request: true, mcp_action: action}} = resolution, :capture_mcp) do
-    community = resolution.arguments[:community] || resolution.arguments[:community_ref]
-    grant = Auth.grant_for_community(resolution.context[:actor], community)
-    capture(resolution, action, grant)
+  def call(%{context: %{actor: %Actor{credential: credential}}} = resolution, {:begin, action})
+      when not is_nil(credential) do
+    case GroupherServerWeb.GraphQL.PublicAdmission.operation(resolution) do
+      %{action: ^action} -> capture(resolution, action, nil)
+      _ -> reject(resolution)
+    end
   end
 
+  def call(%{context: %{api_request: true}} = resolution, {:begin, _}), do: reject(resolution)
+  def call(%{context: %{mcp_request: true}} = resolution, {:begin, _}), do: reject(resolution)
+
   def call(%{private: %{__MODULE__ => field}} = resolution, :record) do
-    if field.denial do
-      record(resolution, field, "deny", field.denial)
-    else
-      reason = if field.action == "identity.read", do: "identity", else: "ok"
-      record(resolution, field, "allow", reason)
-    end
+    result = if field.denial, do: "deny", else: "allow"
+    reason = field.denial || if(field.action == "identity.read", do: "identity", else: "ok")
+    recorded = record(resolution, field, result, reason)
+
+    resolution =
+      GroupherServerWeb.GraphQL.ApiObservation.decision(resolution, match?({:ok, _}, recorded))
 
     %{resolution | private: Map.delete(resolution.private, __MODULE__)}
   end
 
   def call(resolution, _), do: resolution
+
+  defp reject(resolution) do
+    resolution
+    |> capture(nil, nil)
+    |> deny("field_not_allowed")
+    |> GroupherServerWeb.ErrorResponse.put_error(GroupherServer.CMS.permission_denied_error())
+  end
 
   @doc "Marks a tracked field with the reason supplied by its authorization middleware."
   def deny(%{private: %{__MODULE__ => _}} = resolution, reason) do
@@ -55,13 +67,24 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   defp record(resolution, field, result, reason) do
     context = resolution.context
 
-    Observer.record_credential_access(
+    community =
+      if context[:api_request], do: GroupherServerWeb.GraphQL.ApiObservation.community(resolution)
+
+    [key] = Absinthe.Resolution.path(resolution)
+
+    Monitor.record_credential_access(
       Map.merge(context[:credential_access] || %{}, %{
         mode: if(context[:api_request], do: :api, else: :mcp),
         type: field.type,
         credential_id: field.credential_id,
         grant_id: field.grant && field.grant.id,
-        community_id: field.grant && field.grant.community_id,
+        community_id:
+          if(context[:api_request],
+            do: community && community.id,
+            else: field.grant && field.grant.community_id
+          ),
+        stage: "field_authorization",
+        response_key: :crypto.hash(:sha256, key) |> Base.encode16(case: :lower),
         action: field.action,
         result: result,
         reason: reason,

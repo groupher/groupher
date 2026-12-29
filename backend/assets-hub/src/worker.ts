@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dashboard / Phoenix capability
+ *   Workspace / Phoenix capability
  *     -> Assets Hub module
  *     -> R2 / measured result
  *     -> Phoenix asset state
@@ -21,6 +21,7 @@ import {
   verifyPublishClaim,
   verifyCapability,
   verifyReviewReadCapability,
+  verifyAttachmentReadCapability,
 } from './capability'
 import { GeneratedImageBatchDO } from './generated-batch-do'
 import {
@@ -442,17 +443,28 @@ const serveOriginalByStorageKey = async (
 const originLookupFailed = (error: unknown) => {
   const message =
     error instanceof Error ? error.message : 'Asset origin lookup failed before public read.'
-  const status = error instanceof PhoenixGraphQLError && error.status >= 500 ? 503 : 502
-
+  let status = 502
+  let code = 'asset_origin_lookup_failed'
   if (error instanceof PhoenixGraphQLError) {
+    const upstreamCode = error.errors[0]?.extensions?.code
+    if (typeof upstreamCode === 'string' || typeof upstreamCode === 'number') {
+      code = String(upstreamCode)
+    }
+    if ([401, 403, 503].includes(error.status)) {
+      status = error.status
+    } else if (code === '4031' || code === 'SERVICE_SCOPE_FORBIDDEN') {
+      status = 403
+    } else if (error.status >= 500) {
+      status = 503
+    }
     console.warn('[assets-hub] Phoenix origin lookup failed', {
-      message,
+      code,
       phoenixStatus: error.status,
       status,
     })
   }
 
-  return errorResponse('asset_origin_lookup_failed', message, status, {
+  return errorResponse(code, message, status, {
     'cache-control': noStore,
     ...corsHeaders,
   })
@@ -549,7 +561,12 @@ const serveAsset = async (request: Request, env: Env) => {
   return serveOriginalByStorageKey(env, originInfo, request.method)
 }
 
-const serveReviewImage = async (request: Request, env: Env, token: string) => {
+const servePrivateAsset = async (
+  request: Request,
+  env: Env,
+  token: string,
+  attachment: boolean,
+) => {
   if (!['GET', 'HEAD'].includes(request.method)) {
     return errorResponse('method_not_allowed', 'Method not allowed.', 405, {
       allow: 'GET, HEAD',
@@ -558,7 +575,8 @@ const serveReviewImage = async (request: Request, env: Env, token: string) => {
   }
 
   try {
-    const capability = verifyReviewReadCapability(token, env)
+    const verify = attachment ? verifyAttachmentReadCapability : verifyReviewReadCapability
+    const capability = verify(token, env)
     const object = await env.ASSETS_BUCKET.get(capability.objectKey)
     const contentType = object?.httpMetadata?.contentType
 
@@ -578,7 +596,8 @@ const serveReviewImage = async (request: Request, env: Env, token: string) => {
     const headers = new Headers({
       'cache-control': noStore,
       'content-length': String(object.size),
-      'content-type': contentType,
+      'content-type': attachment ? 'application/octet-stream' : contentType,
+      ...(attachment && { 'content-disposition': 'attachment' }),
       'x-content-type-options': 'nosniff',
     })
     return new Response(request.method === 'HEAD' ? null : object.body, { headers })
@@ -677,8 +696,14 @@ export default {
 
     if (url.pathname === '/internal/assets/delete') return enqueueAssetDelete(request, env)
 
-    const reviewImageMatch = url.pathname.match(/^\/review\/([^/]+)$/)
-    if (reviewImageMatch) return serveReviewImage(request, env, reviewImageMatch[1]!)
+    const privateAssetMatch = url.pathname.match(/^\/(review|attachments)\/([^/]+)$/)
+    if (privateAssetMatch)
+      return servePrivateAsset(
+        request,
+        env,
+        privateAssetMatch[2]!,
+        privateAssetMatch[1] === 'attachments',
+      )
 
     if (url.pathname === '/generated-batches' || url.pathname.startsWith('/generated-batches/')) {
       return handleGeneratedBatchRequest(request, env)

@@ -53,13 +53,13 @@ test('Article failures distinguish browser preparation from an attempted dispatc
 test('browser targets must share the owning environment domain', () => {
   const services = [
     { id: 'auth', url: 'https://auth.groupher-feature.localhost/health' },
-    { id: 'dash', url: 'https://dash.groupher-feature.localhost/home/overview' },
+    { id: 'workspace', url: 'https://ws.groupher-feature.localhost/home/overview' },
   ]
-  assert.equal(localPublicRoot(services, 'dash'), 'groupher-feature.localhost')
+  assert.equal(localPublicRoot(services, 'workspace'), 'groupher-feature.localhost')
   assert.throws(() =>
     localPublicRoot(
-      [{ ...services[0] }, { ...services[1], url: 'https://dash.groupher.localhost/' }],
-      'dash',
+      [{ ...services[0] }, { ...services[1], url: 'https://ws.groupher.localhost/' }],
+      'workspace',
     ),
   )
 })

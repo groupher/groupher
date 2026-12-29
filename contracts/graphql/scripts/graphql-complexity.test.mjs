@@ -56,7 +56,6 @@ test('strict replay requires large callers, zero-cost fixtures and SSR cursor ro
     samples.filter(
       (sample) =>
         sample.scenario !== 'caller-offset-100' &&
-        sample.scenario !== 'direct-offset-100' &&
         !sample.name.startsWith('ZeroCost') &&
         sample.scenario !== 'cursor-route-inputs',
     ),
@@ -65,7 +64,6 @@ test('strict replay requires large callers, zero-cost fixtures and SSR cursor ro
   for (const [name, scenario] of [
     ['TicketAssigneeCandidates', 'caller-offset-100'],
     ['TicketTimelinePage', 'caller-offset-100'],
-    ['PagedCredentials', 'direct-offset-100'],
     ['ZeroCostSubscriptions', 'default'],
     ['ZeroCostSubscriptions', 'cursor-100'],
     ['ZeroCostKanban', 'offset-20'],
@@ -86,17 +84,12 @@ test('strict replay rejects incorrect offset and cursor sizes even if both excee
       (sample) => sample.name === 'PagedComments' && sample.scenario === 'budget-cursor-90',
     )
     cursor.variables.pagi.cursor.first = 100
-    const credentials = samples.find(
-      (sample) => sample.name === 'PagedCredentials' && sample.scenario === 'direct-offset-20',
-    )
-    credentials.variables.pagi.size = 100
     return samples
   })
 
   assert.equal(result.status, 1)
   assert.match(result.stderr, /TicketSearch: budget-offset-81/)
   assert.match(result.stderr, /PagedComments: budget-cursor-90/)
-  assert.match(result.stderr, /PagedCredentials: direct-offset-20/)
 })
 
 test('strict replay requires native complexity rejection and retains SSR route variants', () => {

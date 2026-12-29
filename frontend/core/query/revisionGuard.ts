@@ -2,6 +2,8 @@ import type { TComment } from '~/spec'
 
 type TRevisioned = {
   commentInteractionRevision?: number | null
+  upvoteRevision?: number | null
+  emotionStatsRevision?: number | null
   repliesRevision?: number | null
 }
 
@@ -39,10 +41,22 @@ const sameComment = (left: TComment, right: TComment): boolean =>
 
 const mergeComment = (previous: TComment & TRevisioned, next: TComment & TRevisioned) => {
   if (!sameComment(previous, next)) return next
-  const interaction = copyIfOlder(previous, next, 'commentInteractionRevision', [
-    'upvotesCount',
-    'emotions',
-  ])
+  const hasIndependent =
+    typeof next.upvoteRevision === 'number' && typeof next.emotionStatsRevision === 'number'
+  let interaction = hasIndependent
+    ? copyIfOlder(
+        previous,
+        copyIfOlder(previous, next, 'upvoteRevision', ['upvotesCount']),
+        'emotionStatsRevision',
+        ['emotions'],
+      )
+    : copyIfOlder(previous, next, 'commentInteractionRevision', ['upvotesCount', 'emotions'])
+  if (hasIndependent && (previous.upvoteRevision ?? -1) > (next.upvoteRevision ?? -1)) {
+    interaction = {
+      ...interaction,
+      meta: { ...interaction.meta, isArticleAuthorUpvoted: previous.meta?.isArticleAuthorUpvoted },
+    }
+  }
   const replyFields = [
     'repliesCount',
     'hasReplyEntries',

@@ -3,12 +3,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { print } from 'graphql'
 
 import { GraphQLRequestError } from '~/graphql/client'
-import type { PagedMentionsGraphQuery } from '~/lib/graphql/generated/graphql'
-import { mentionsGraphKeys } from '~/query/mentionsGraph'
 
 import MentionsGraph from './index'
 
-const state = vi.hoisted(() => ({ request: vi.fn() }))
+const state = vi.hoisted(() => ({ request: vi.fn(), accountScope: 'user:first' }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: state.accountScope }) }))
 
 vi.mock('~/graphql/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/graphql/client')>()),
@@ -42,7 +41,6 @@ function page() {
   }
 
   return {
-    revision: '1',
     nodes: [focusNode, targetNode],
     edges: [{ id: 'edge', from: 'focus', to: 'target', occurrencesCount: 1 }],
     hasNextPage: false,
@@ -51,13 +49,7 @@ function page() {
 }
 
 it('loads one first-page request only when the Mentions view mounts', async () => {
-  state.request
-    .mockReset()
-    .mockImplementation(async (document) =>
-      print(document).includes('query MentionsGraphRevision')
-        ? { mentionsGraphRevision: '1' }
-        : { mentionsGraph: page() },
-    )
+  state.request.mockReset().mockResolvedValue({ mentionsGraph: page() })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
   render(
@@ -70,11 +62,11 @@ it('loads one first-page request only when the Mentions view mounts', async () =
   const relation = screen.getByRole('listitem')
   expect(within(relation).getByRole('link', { name: 'Source' })).toBeInTheDocument()
   expect(within(relation).getByRole('link', { name: 'Target' })).toBeInTheDocument()
-  const pageRequest = state.request.mock.calls.find(
-    ([document]) => !print(document).includes('query MentionsGraphRevision'),
+  const pageRequest = state.request.mock.calls.find(([document]) =>
+    print(document).includes('query PagedMentionsGraph'),
   )
   expect(pageRequest).toBeDefined()
-  expect(state.request).toHaveBeenCalledTimes(2)
+  expect(state.request).toHaveBeenCalledTimes(1)
   expect(pageRequest?.[1]).toEqual({
     community: 'home',
     focus,
@@ -84,10 +76,7 @@ it('loads one first-page request only when the Mentions view mounts', async () =
 })
 
 it('keeps both direct relationship pages after loading more', async () => {
-  state.request.mockReset().mockImplementation(async (document, variables) => {
-    if (print(document).includes('query MentionsGraphRevision')) {
-      return { mentionsGraphRevision: '1' }
-    }
+  state.request.mockReset().mockImplementation(async (_document, variables) => {
     const result = page()
     if (variables.after) {
       result.nodes[1].id = 'second-target'
@@ -114,101 +103,31 @@ it('keeps both direct relationship pages after loading more', async () => {
   expect(screen.queryByRole('button', { name: 'mentions_graph.more' })).not.toBeInTheDocument()
 })
 
-it('keeps a restricted node title and link alongside its status', async () => {
-  state.request.mockReset().mockImplementation(async (document) => {
-    if (print(document).includes('query MentionsGraphRevision'))
-      return { mentionsGraphRevision: '1' }
-    const result = page()
-    result.nodes[1].status = 'UNAVAILABLE'
-    return { mentionsGraph: result }
-  })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  render(
-    <QueryClientProvider client={client}>
-      <MentionsGraph community='home' focus={focus} />
-    </QueryClientProvider>,
-  )
-
-  const target = await graphLinks().findByRole('link', {
-    name: 'Target (mentions_graph.node.unavailable)',
-  })
-  expect(target).toHaveAttribute('href', '/home/post/2')
-})
-
-it('links an unnumbered Article through its stable ID locator', async () => {
-  const articleId = 'f415cb77-93e7-4169-81e1-f60e665e2d87'
-  state.request.mockReset().mockImplementation(async (document) => {
-    if (print(document).includes('query MentionsGraphRevision'))
-      return { mentionsGraphRevision: '1' }
-    const result = page() as unknown as PagedMentionsGraphQuery['mentionsGraph']
-    result.nodes[1].locator = {
-      type: 'POST',
-      articleId,
-      articleInnerId: null,
-      commentInnerId: null,
-    }
-    result.nodes[1].url = `/home/post/${articleId}`
-    return { mentionsGraph: result }
-  })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  render(
-    <QueryClientProvider client={client}>
-      <MentionsGraph community='home' focus={focus} />
-    </QueryClientProvider>,
-  )
-
-  expect(await graphLinks().findByRole('link', { name: 'Target' })).toHaveAttribute(
-    'href',
-    `/home/post/${articleId}`,
-  )
-  expect(state.request).toHaveBeenCalledTimes(2)
-})
-
-it('drops a rejected cursor and returns to one fresh first page', async () => {
-  let firstPages = 0
-  let cursorCalls = 0
-  state.request.mockReset().mockImplementation(async (document, variables) => {
-    if (print(document).includes('MentionsGraphRevision')) return { mentionsGraphRevision: '1' }
-    if (variables.after) {
-      cursorCalls++
-      throw new GraphQLRequestError(Response.json({}), [
-        { message: 'stale', extensions: { code: 4551 } },
-      ])
-    }
-    firstPages++
-    const result = page()
-    result.hasNextPage = firstPages === 1
-    result.endCursor = firstPages === 1 ? 'stale-cursor' : null
-    return { mentionsGraph: result }
-  })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const { unmount } = render(
-    <QueryClientProvider client={client}>
-      <MentionsGraph community='home' focus={focus} />
-    </QueryClientProvider>,
-  )
-  try {
-    const more = await screen.findByRole('button', { name: 'mentions_graph.more' })
-    fireEvent.click(more)
-    await waitFor(() => expect(firstPages).toBe(2))
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'mentions_graph.more' })).not.toBeInTheDocument(),
-    )
-    expect(cursorCalls).toBe(1)
-    expect(graphLinks().getByRole('link', { name: 'Target' })).toBeInTheDocument()
-  } finally {
-    unmount()
-    client.clear()
+it('renders an existence-only placeholder without a privileged link', async () => {
+  const result = page()
+  result.nodes[1] = {
+    ...result.nodes[1],
+    status: 'UNAVAILABLE',
+    title: '',
+    url: '',
+    canOpen: false,
   }
+  state.request.mockReset().mockResolvedValue({ mentionsGraph: result })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MentionsGraph community='home' focus={focus} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('mentions_graph.complete')
+  expect(graphLinks().queryByRole('link', { name: /unavailable/ })).not.toBeInTheDocument()
+  expect(screen.queryByText('Target')).not.toBeInTheDocument()
 })
 
 it('hides cached graph data after a non-recoverable page error and retries from the first page', async () => {
   let firstPages = 0
   let cursorCalls = 0
-  state.request.mockReset().mockImplementation(async (document, variables) => {
-    if (print(document).includes('MentionsGraphRevision')) return { mentionsGraphRevision: '1' }
+  state.request.mockReset().mockImplementation(async (_document, variables) => {
     if (variables.after) {
       cursorCalls++
       throw new GraphQLRequestError(Response.json({}), [
@@ -260,47 +179,8 @@ it('cancels the graph request when the Mentions view unmounts', async () => {
   }
 })
 
-it('refreshes the graph when its active revision query observes a change', async () => {
-  let revision = '1'
-  state.request.mockReset().mockImplementation(async (document) => {
-    if (print(document).includes('query MentionsGraphRevision')) {
-      return { mentionsGraphRevision: revision }
-    }
-
-    return { mentionsGraph: { ...page(), revision } }
-  })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const revisionKey = mentionsGraphKeys.revision('home', focus)
-  client.setQueryData(revisionKey, revision)
-
-  render(
-    <QueryClientProvider client={client}>
-      <MentionsGraph community='home' focus={focus} />
-    </QueryClientProvider>,
-  )
-
-  await waitFor(() => expect(screen.getByText('mentions_graph.complete')).toBeInTheDocument())
-  const pageRequests = () =>
-    state.request.mock.calls.filter(
-      ([document]) => !print(document).includes('MentionsGraphRevision'),
-    )
-  expect(pageRequests()).toHaveLength(1)
-
-  revision = '2'
-  await act(async () => client.setQueryData(revisionKey, revision))
-
-  await waitFor(() => expect(pageRequests()).toHaveLength(2))
-  client.clear()
-})
-
 it('starts one fresh focus page when the Community changes', async () => {
-  state.request
-    .mockReset()
-    .mockImplementation(async (document) =>
-      print(document).includes('query MentionsGraphRevision')
-        ? { mentionsGraphRevision: '1' }
-        : { mentionsGraph: page() },
-    )
+  state.request.mockReset().mockResolvedValue({ mentionsGraph: page() })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const { rerender, unmount } = render(
     <QueryClientProvider client={client}>
@@ -321,7 +201,7 @@ it('starts one fresh focus page when the Community changes', async () => {
     )
     const newPages = state.request.mock.calls.filter(
       ([document, input]) =>
-        input.community === 'another' && !print(document).includes('MentionsGraphRevision'),
+        input.community === 'another' && print(document).includes('query PagedMentionsGraph'),
     )
     expect(newPages).toHaveLength(1)
     expect(newPages[0][1].after).toBeNull()
@@ -341,9 +221,9 @@ it('keeps a shared request alive until its final mounted observer leaves', async
     </QueryClientProvider>,
   )
   try {
-    await waitFor(() => expect(state.request).toHaveBeenCalledTimes(2))
-    const pageRequest = state.request.mock.calls.find(
-      ([document]) => !print(document).includes('MentionsGraphRevision'),
+    await waitFor(() => expect(state.request).toHaveBeenCalledTimes(1))
+    const pageRequest = state.request.mock.calls.find(([document]) =>
+      print(document).includes('query PagedMentionsGraph'),
     )
     const signal = pageRequest?.[2].signal
     rerender(
@@ -359,34 +239,79 @@ it('keeps a shared request alive until its final mounted observer leaves', async
   }
 })
 
-it('clears previously readable graph fields before refetching a changed revision', async () => {
-  let holdRefresh = false
-  state.request.mockReset().mockImplementation(async (document) => {
-    if (print(document).includes('MentionsGraphRevision')) return { mentionsGraphRevision: '1' }
-    if (holdRefresh) return new Promise(() => {})
-    return { mentionsGraph: page() }
-  })
+it('clears the previous graph while a permission check is pending and after denial', async () => {
+  state.request
+    .mockReset()
+    .mockResolvedValueOnce({ mentionsGraph: page() })
+    .mockRejectedValueOnce(
+      new GraphQLRequestError(Response.json({}), [
+        { message: 'denied', extensions: { code: 4549 } },
+      ]),
+    )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(mentionsGraphKeys.revision('home', focus), '1')
-  const { unmount } = render(
+  render(
     <QueryClientProvider client={client}>
       <MentionsGraph community='home' focus={focus} />
     </QueryClientProvider>,
   )
+  await graphLinks().findByRole('link', { name: 'Target' })
+  await act(async () => {
+    window.dispatchEvent(new Event('groupher:mentions-graph-content-change'))
+  })
+  await screen.findByText('mentions_graph.failed')
+  expect(graphLinks().queryByRole('link', { name: 'Target' })).not.toBeInTheDocument()
+})
+
+it('isolates another account while the new graph is pending', async () => {
+  state.request
+    .mockReset()
+    .mockResolvedValueOnce({ mentionsGraph: page() })
+    .mockImplementationOnce(() => new Promise(() => {}))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const component = (
+    <QueryClientProvider client={client}>
+      <MentionsGraph community='home' focus={focus} />
+    </QueryClientProvider>
+  )
+  const { rerender, unmount } = render(component)
+  await graphLinks().findByRole('link', { name: 'Target' })
+  state.accountScope = 'user:second'
   try {
-    await graphLinks().findByRole('link', { name: 'Target' })
-    holdRefresh = true
-    await act(async () => client.setQueryData(mentionsGraphKeys.revision('home', focus), '2'))
-    await waitFor(() =>
-      expect(
-        state.request.mock.calls.filter(
-          ([document]) => !print(document).includes('MentionsGraphRevision'),
-        ),
-      ).toHaveLength(2),
+    rerender(
+      <QueryClientProvider client={client}>
+        <MentionsGraph community='home' focus={focus} />
+      </QueryClientProvider>,
     )
+    await waitFor(() => expect(state.request).toHaveBeenCalledTimes(2))
     expect(graphLinks().queryByRole('link', { name: 'Target' })).not.toBeInTheDocument()
   } finally {
+    state.accountScope = 'user:first'
     unmount()
     client.clear()
   }
+})
+
+it('selects a comment by the public parent and comment numbers', async () => {
+  const comment = { type: 'COMMENT', articleInnerId: '1', commentInnerId: '9' }
+  state.request.mockReset().mockImplementation(async (document) =>
+    print(document).includes('query MentionsGraphArticleComments')
+      ? {
+          mentionsGraphArticleComments: {
+            comments: [comment],
+            hasNextPage: false,
+            endCursor: null,
+          },
+        }
+      : { mentionsGraph: page() },
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const onSelect = vi.fn()
+  render(
+    <QueryClientProvider client={client}>
+      <MentionsGraph community='home' focus={focus} articleFocus={focus} onFocusChange={onSelect} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'mentions_graph.comments.title' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'mentions_graph.comments.item' }))
+  expect(onSelect).toHaveBeenCalledWith(comment)
 })

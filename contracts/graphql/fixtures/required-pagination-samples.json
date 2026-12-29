@@ -3,10 +3,6 @@
     "size": 100,
     "operations": ["TicketAssigneeCandidates", "TicketTimelinePage"]
   },
-  "direct_offset": {
-    "sizes": [1, 20, 100],
-    "operations": ["PagedCredentials"]
-  },
   "zero_cost": {
     "sizes": [1, 20, 100],
     "operations": {

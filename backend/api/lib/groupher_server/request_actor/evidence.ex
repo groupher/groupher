@@ -36,6 +36,17 @@ defmodule GroupherServer.RequestActor.Evidence do
     @type t :: %__MODULE__{session: AnonymousSession.t()}
   end
 
+  defmodule AnonymousSubmission do
+    @moduledoc """
+    Posting identity verified by the installation-bound credential entrypoint.
+
+    已验证的投稿凭据 -> AnonymousSubmission -> RequestActor 分类
+    """
+    @enforce_keys [:author, :session, :installation]
+    defstruct [:author, :session, :installation]
+    @type t :: %__MODULE__{}
+  end
+
   defmodule ServiceCredential do
     @moduledoc """
     Carries one service credential already verified for its issuer and claims.
@@ -84,6 +95,7 @@ defmodule GroupherServer.RequestActor.Evidence do
   @type t ::
           AccountSession.t()
           | SignedAnonymousSession.t()
+          | AnonymousSubmission.t()
           | ServiceCredential.t()
           | Delegation.t()
           | VerifiedCrawler.t()
@@ -91,6 +103,7 @@ defmodule GroupherServer.RequestActor.Evidence do
 
   @trusted_keys [
     :account_session,
+    :anonymous_submission,
     :anonymous_session,
     :service_credential,
     :delegation,
@@ -123,6 +136,9 @@ defmodule GroupherServer.RequestActor.Evidence do
             {:ok, selected}
           end
 
+        [%SignedAnonymousSession{}, %AnonymousSubmission{} = submission] ->
+          {:ok, submission}
+
         [selected] ->
           {:ok, selected}
 
@@ -146,8 +162,24 @@ defmodule GroupherServer.RequestActor.Evidence do
 
   defp build(_key, nil), do: :missing
 
-  defp build(:account_session, %User{} = user) do
+  defp build(:account_session, %User{type: :registered} = user) do
     {:ok, %AccountSession{user: user}}
+  end
+
+  defp build(
+         :anonymous_submission,
+         %AnonymousSubmission{
+           author: %User{type: :anonymous, id: user_id},
+           session: %Accounts.Model.AnonymousSession{
+             user_id: user_id,
+             widget_id: widget_id,
+             revoked_at: nil
+           },
+           installation: %CMS.Model.CommunityWidget{id: widget_id, enabled: true}
+         } = submission
+       )
+       when is_integer(user_id) and is_integer(widget_id) do
+    {:ok, submission}
   end
 
   defp build(:anonymous_session, %AnonymousSession{} = session) do

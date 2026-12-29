@@ -12,7 +12,7 @@ import { AUTH_ERROR } from '../../../../packages/contracts/src/auth'
 import { openAccountMenu } from '../../fixtures/account-menu'
 
 const AUTH_ORIGIN = 'http://auth.groupher.localhost:3104'
-const DASH_ORIGIN = 'http://dash.groupher.localhost:3103'
+const WORKSPACE_ORIGIN = 'http://ws.groupher.localhost:3103'
 const COMMUNITY_ORIGIN = 'http://community.groupher.localhost:3107'
 const AUTH_LOOPBACK_ORIGIN = 'http://127.0.0.1:3104'
 const MOCK_ORIGIN = 'http://127.0.0.1:4104'
@@ -51,7 +51,11 @@ const readState = async (request: APIRequestContext): Promise<TAuthState> => {
   return (await response.json()) as TAuthState
 }
 
-const testLogin = async (page: Page, appOrigin = DASH_ORIGIN, login = 'e2e'): Promise<void> => {
+const testLogin = async (
+  page: Page,
+  appOrigin = WORKSPACE_ORIGIN,
+  login = 'e2e',
+): Promise<void> => {
   await page.goto(`${appOrigin}/health`)
   const result = await page.evaluate(
     async ({ authOrigin, headers, loginName }) => {
@@ -117,7 +121,7 @@ test.describe('Auth V1 browser protocol', () => {
   test.beforeEach(async ({ request }) => resetStack(request))
 
   for (const [app, destination] of [
-    ['Dash', `${DASH_ORIGIN}/home/overview`],
+    ['Workspace', `${WORKSPACE_ORIGIN}/home/overview`],
     ['Community', `${COMMUNITY_ORIGIN}/home/post`],
   ]) {
     test(`registration form completes and returns to ${app}`, async ({ context, page }) => {
@@ -193,8 +197,10 @@ test.describe('Auth V1 browser protocol', () => {
     await expect(page.getByRole('alert')).toContainText('Registration expired')
   })
 
-  test('P0 protects every Dash route through the shared account boundary', async ({ page }) => {
-    await page.goto(`${DASH_ORIGIN}/home/doc/editor?docId=e2e-doc`)
+  test('P0 protects every Workspace route through the shared account boundary', async ({
+    page,
+  }) => {
+    await page.goto(`${WORKSPACE_ORIGIN}/home/doc/editor?docId=e2e-doc`)
 
     await expect(page.getByRole('heading', { name: 'Sign in required' })).toBeVisible()
     await expect(page.getByPlaceholder('Title', { exact: true })).toHaveCount(0)
@@ -206,7 +212,7 @@ test.describe('Auth V1 browser protocol', () => {
     request,
   }) => {
     await testLogin(page)
-    await page.goto(`${DASH_ORIGIN}/home/overview`)
+    await page.goto(`${WORKSPACE_ORIGIN}/home/overview`)
     await expect(page.getByTestId('dashboard-overview-title')).toBeVisible()
     await clearAccessCookie(context)
 
@@ -228,7 +234,7 @@ test.describe('Auth V1 browser protocol', () => {
     request,
   }) => {
     await testLogin(page)
-    await page.goto(`${DASH_ORIGIN}/home/overview`)
+    await page.goto(`${WORKSPACE_ORIGIN}/home/overview`)
     await expect(page.getByTestId('dashboard-overview-title')).toBeVisible()
 
     const expireResponse = await request.post(`${MOCK_ORIGIN}/__e2e/auth/expire-access`)
@@ -260,8 +266,8 @@ test.describe('Auth V1 browser protocol', () => {
       await testLogin(pageA)
       await testLogin(pageB)
       await Promise.all([
-        pageA.goto(`${DASH_ORIGIN}/home/overview`),
-        pageB.goto(`${DASH_ORIGIN}/home/overview`),
+        pageA.goto(`${WORKSPACE_ORIGIN}/home/overview`),
+        pageB.goto(`${WORKSPACE_ORIGIN}/home/overview`),
       ])
       await Promise.all([
         expect(pageA.getByTestId('dashboard-overview-title')).toBeVisible(),
@@ -330,7 +336,7 @@ test.describe('Auth V1 browser protocol', () => {
     page.on('request', (req) => {
       if (req.url() === `${AUTH_ORIGIN}/api/auth/token/refresh`) refreshRequests.push(req.url())
     })
-    const response = await page.goto(`${DASH_ORIGIN}/home/overview`)
+    const response = await page.goto(`${WORKSPACE_ORIGIN}/home/overview`)
     expect(response?.status()).toBe(200)
 
     const result = await runProtectedOperation(page)
@@ -346,7 +352,7 @@ test.describe('Auth V1 browser protocol', () => {
     const expireResponse = await request.post(`${MOCK_ORIGIN}/__e2e/auth/expire-access`)
     expect(expireResponse.ok()).toBe(true)
 
-    const href = `${DASH_ORIGIN}/home/overview`
+    const href = `${WORKSPACE_ORIGIN}/home/overview`
     const refreshRequests: string[] = []
     page.on('request', (req) => {
       if (req.url() === `${AUTH_ORIGIN}/api/auth/token/refresh`) refreshRequests.push(req.url())
@@ -379,8 +385,8 @@ test.describe('Auth V1 browser protocol', () => {
     const browserSessionRequests: string[] = []
     page.on('request', (request) => {
       if (
-        request.url() === `${DASH_ORIGIN}/graphql` &&
-        request.postData()?.includes('SessionState')
+        request.url() === `${WORKSPACE_ORIGIN}/graphql` &&
+        /SessionState|WorkspaceAdmission|CurrentCommunityGateFacts/.test(request.postData() || '')
       ) {
         browserSessionRequests.push(request.url())
       }
@@ -391,7 +397,7 @@ test.describe('Auth V1 browser protocol', () => {
       expect.arrayContaining([ACCESS_COOKIE, HINT_COOKIE, SESSION_COOKIE]),
     )
 
-    await page.goto(`${DASH_ORIGIN}/home/overview`)
+    await page.goto(`${WORKSPACE_ORIGIN}/home/overview`)
     await expect(page.getByRole('button', { name: 'Open account menu' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0)
     expect(browserSessionRequests).toHaveLength(0)
@@ -435,8 +441,8 @@ test.describe('Auth V1 browser protocol', () => {
     await testLogin(page)
     const sibling = await context.newPage()
     await Promise.all([
-      page.goto(`${DASH_ORIGIN}/home/overview`),
-      sibling.goto(`${DASH_ORIGIN}/home/overview`),
+      page.goto(`${WORKSPACE_ORIGIN}/home/overview`),
+      sibling.goto(`${WORKSPACE_ORIGIN}/home/overview`),
     ])
     await Promise.all([
       expect(page.getByTestId('dashboard-overview-title')).toBeVisible(),
@@ -474,7 +480,7 @@ test.describe('Auth V1 browser protocol', () => {
       await testLogin(pageC)
       await Promise.all(
         [pageA, pageB, pageC].map((currentPage) =>
-          currentPage.goto(`${DASH_ORIGIN}/home/overview`),
+          currentPage.goto(`${WORKSPACE_ORIGIN}/home/overview`),
         ),
       )
       await Promise.all(

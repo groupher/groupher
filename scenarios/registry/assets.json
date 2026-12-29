@@ -1,0 +1,10 @@
+[
+  {
+    "id": "assets.reference",
+    "checks": {
+      "sql": {
+        "cases": ["paged"]
+      }
+    }
+  }
+]

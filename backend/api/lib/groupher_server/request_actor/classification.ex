@@ -16,7 +16,7 @@ defmodule GroupherServer.RequestActor.Classification do
           confidence: :verified | :probable | :unknown,
           classified_by:
             :account_session
-            | :signed_anonymous_session
+            | :anonymous_session
             | :agent_credential
             | :delegation_credential
             | :verified_crawler

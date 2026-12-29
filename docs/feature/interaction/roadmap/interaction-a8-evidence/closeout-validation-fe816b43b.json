@@ -1,0 +1,118 @@
+{
+  "scope": "isolated local test and source checks; raw logs retained locally, repository contains sanitized metrics and SHA-256",
+  "candidate_sha": "fe816b43b8d1e3752f83c694d3c5684fb7c2474e",
+  "final_command": "MIX_ENV=test TEST_REF_ISOLATED=1 INTERACTION_A8=1 INTERACTION_A8_TEST_POOL_SIZE=10 mix test --exclude skip_ci --max-cases 8 --seed 42504",
+  "final_fixture": {
+    "migrations": 899,
+    "users": 0,
+    "articles": 0,
+    "interaction_events": 0,
+    "original_test_database_restored_migrations": 907
+  },
+  "results": [
+    {
+      "label": "first_full",
+      "revision": "f9ef03d82",
+      "raw_log_filename": "interaction-closeout-complete-broad.log",
+      "raw_log_sha256": "5fd3ac7b31c4f758dac200a153bcb233f8b36716fd50ccdec8c0b4bcb1beb1c2",
+      "passed": 3471,
+      "failed": 35,
+      "skipped": 19,
+      "excluded": 75,
+      "elapsed_seconds": 720
+    },
+    {
+      "label": "ticket_and_regression_focus",
+      "revision": "uncommitted candidate preceding eefcdb835",
+      "raw_log_filename": "interaction-closeout-repro-focused.log",
+      "raw_log_sha256": "54ea0b0b60a49d0eba135fda2504189ee42c3749c046245cb83057b4cd122560",
+      "passed": 247,
+      "failed": 1,
+      "skipped": 0,
+      "excluded": 0,
+      "elapsed_seconds": 95.3
+    },
+    {
+      "label": "projection_revision_focus",
+      "revision": "uncommitted candidate preceding 6c0067ae0",
+      "raw_log_filename": "interaction-closeout-projection-focused.log",
+      "raw_log_sha256": "d77f310844b9c1f89aed91ff5d90a795e936b3b4538a804a16a62eedd8933f76",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "excluded": 0,
+      "elapsed_seconds": 2.6
+    },
+    {
+      "label": "mcp_quota_default_pool",
+      "revision": "before eefcdb835",
+      "raw_log_filename": "interaction-closeout-mcp-focused.log",
+      "raw_log_sha256": "e6a839d564f2f92c4486b9df64c8f3c7a6b7bdac9d0b452fb617cd60755a80fa",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "excluded": 0,
+      "elapsed_seconds": 5.1
+    },
+    {
+      "label": "mcp_quota_pool_10",
+      "revision": "before eefcdb835",
+      "raw_log_filename": "interaction-closeout-mcp-pool10.log",
+      "raw_log_sha256": "d805105d8e44b9243feccd18af09f26d43d77cc8e622d2ba8584fe62bdcea1cf",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "excluded": 0,
+      "elapsed_seconds": 0.2
+    },
+    {
+      "label": "second_full",
+      "revision": "6c0067ae0",
+      "raw_log_filename": "interaction-closeout-final-broad-pool10.log",
+      "raw_log_sha256": "0647a6a9343937638d35fd34b6e307bce6198ac88c763ba470b3494ddc8e8389",
+      "passed": 3504,
+      "failed": 2,
+      "skipped": 19,
+      "excluded": 75,
+      "elapsed_seconds": 673.5
+    },
+    {
+      "label": "alertwall_fixture_focus",
+      "revision": "before fe816b43b",
+      "raw_log_filename": "interaction-closeout-alertwall-contaminated-r3.log",
+      "raw_log_sha256": "b5cc7d90f87c3ea05a21ba74f1f6595b249508f39a19e923c693b7beb9ee74fd",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "excluded": 15,
+      "elapsed_seconds": 0.8
+    },
+    {
+      "label": "final_full",
+      "revision": "fe816b43b8d1e3752f83c694d3c5684fb7c2474e",
+      "raw_log_filename": "interaction-closeout-final-broad-r2.log",
+      "raw_log_sha256": "adeaef7c079701ac89cd1ca551467bce0bfdc4283e8a396b4b104998a6f328be",
+      "passed": 3506,
+      "failed": 0,
+      "skipped": 19,
+      "excluded": 75,
+      "elapsed_seconds": 652.8
+    }
+  ],
+  "mcp_quota_pool_10": {
+    "requests": 24,
+    "sql_count": 24,
+    "query_p50_us": 468,
+    "query_p95_us": 1468,
+    "query_max_us": 1641
+  },
+  "backends_checks": {
+    "lint_style": "passed",
+    "lint_context": "passed after restored isolated ownership marker",
+    "scenario_registry": "46/46"
+  },
+  "local_browser": {
+    "status": "blocked",
+    "reason": "secondary checkout Portless system DNS and TLS setup; no alias, noninteractive sudo unavailable"
+  }
+}

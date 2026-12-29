@@ -1,0 +1,280 @@
+{
+  "scope": "25 completed windows; distributed c12 dev r1 retained as unpaired diagnostic after supply revision; not all 36 cells complete",
+  "rows": [
+    {
+      "label": "g0-dev-hotspot-c4-r1",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 133.5,
+      "total_p95_ms": 74.273,
+      "total_p99_ms": 432.509,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c4-r1",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 162.96666666666667,
+      "total_p95_ms": 53.927,
+      "total_p99_ms": 358.905,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c4-r2",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 162.13333333333333,
+      "total_p95_ms": 63.09,
+      "total_p99_ms": 394.13,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c4-r2",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 140.96666666666667,
+      "total_p95_ms": 71.656,
+      "total_p99_ms": 317.516,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c4-r3",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 159.86666666666667,
+      "total_p95_ms": 59.908,
+      "total_p99_ms": 249.941,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c4-r3",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 219.93333333333334,
+      "total_p95_ms": 43.429,
+      "total_p99_ms": 158.468,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c12-r1",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 12,
+      "supply": 12000,
+      "changes_per_second": 176.16666666666666,
+      "total_p95_ms": 182.217,
+      "total_p99_ms": 463.596,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c12-r1",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 12,
+      "supply": 12000,
+      "changes_per_second": 243.16666666666666,
+      "total_p95_ms": 151.999,
+      "total_p99_ms": 370.152,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c12-r2",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 12,
+      "supply": 12000,
+      "changes_per_second": 253.56666666666666,
+      "total_p95_ms": 143.977,
+      "total_p99_ms": 364.761,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c12-r2",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 12,
+      "supply": 12000,
+      "changes_per_second": 194.1,
+      "total_p95_ms": 171.328,
+      "total_p99_ms": 409.434,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c12-r3",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 12,
+      "supply": 12000,
+      "changes_per_second": 262.06666666666666,
+      "total_p95_ms": 97.523,
+      "total_p99_ms": 417.976,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c12-r3",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 12,
+      "supply": 12000,
+      "changes_per_second": 257.26666666666665,
+      "total_p95_ms": 137.005,
+      "total_p99_ms": 382.23,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c24-r1",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 24,
+      "supply": 12000,
+      "changes_per_second": 192.66666666666666,
+      "total_p95_ms": 396.647,
+      "total_p99_ms": 598.403,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c24-r1",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 24,
+      "supply": 12000,
+      "changes_per_second": 237.16666666666666,
+      "total_p95_ms": 299.002,
+      "total_p99_ms": 477.544,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c24-r2",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 24,
+      "supply": 12000,
+      "changes_per_second": 247.66666666666666,
+      "total_p95_ms": 328.289,
+      "total_p99_ms": 540.501,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c24-r2",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 24,
+      "supply": 12000,
+      "changes_per_second": 202.9,
+      "total_p95_ms": 344.277,
+      "total_p99_ms": 543.734,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-hotspot-c24-r3",
+      "group": "g0-dev",
+      "case": "hotspot",
+      "concurrency": 24,
+      "supply": 12000,
+      "changes_per_second": 194.73333333333332,
+      "total_p95_ms": 376.184,
+      "total_p99_ms": 628.383,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-hotspot-c24-r3",
+      "group": "g0-sql",
+      "case": "hotspot",
+      "concurrency": 24,
+      "supply": 12000,
+      "changes_per_second": 243.73333333333332,
+      "total_p95_ms": 300.212,
+      "total_p99_ms": 525.992,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-distributed-c4-r1",
+      "group": "g0-dev",
+      "case": "distributed",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 181.7,
+      "total_p95_ms": 44.047,
+      "total_p99_ms": 202.508,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-distributed-c4-r1",
+      "group": "g0-sql",
+      "case": "distributed",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 245.2,
+      "total_p95_ms": 39.636,
+      "total_p99_ms": 136.668,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-distributed-c4-r2",
+      "group": "g0-sql",
+      "case": "distributed",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 230.33333333333334,
+      "total_p95_ms": 32.056,
+      "total_p99_ms": 159.259,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-distributed-c4-r2",
+      "group": "g0-dev",
+      "case": "distributed",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 182.2,
+      "total_p95_ms": 51.207,
+      "total_p99_ms": 208.238,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-distributed-c4-r3",
+      "group": "g0-dev",
+      "case": "distributed",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 268.1666666666667,
+      "total_p95_ms": 29.74,
+      "total_p99_ms": 116.061,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-sql-distributed-c4-r3",
+      "group": "g0-sql",
+      "case": "distributed",
+      "concurrency": 4,
+      "supply": 12000,
+      "changes_per_second": 370.6333333333333,
+      "total_p95_ms": 19.093,
+      "total_p99_ms": 77.446,
+      "unresolved_count": 0
+    },
+    {
+      "label": "g0-dev-distributed-c12-r1",
+      "group": "g0-dev",
+      "case": "distributed",
+      "concurrency": 12,
+      "supply": 12000,
+      "changes_per_second": 356.3666666666667,
+      "total_p95_ms": 68.342,
+      "total_p99_ms": 294.055,
+      "unresolved_count": 0
+    }
+  ]
+}

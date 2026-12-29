@@ -11,6 +11,7 @@ import { invalidate, invalidatePrefix, QueryInvalidation } from '~/query/invalid
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 import { createTicketFromPost, linkTicketSource } from '~/schemas/pages/ticket'
 import type { TArticle } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import Button from '~/ui/Buttons/Button'
 import Input from '~/ui/Input'
@@ -24,6 +25,7 @@ type TProps = {
 }
 
 export default function TicketActionsModal({ post, show, onClose }: TProps) {
+  const { accountScope } = useAccount()
   const { slug } = useCommunity()
   const { t } = useTrans()
   const queryClient = useQueryClient()
@@ -34,12 +36,12 @@ export default function TicketActionsModal({ post, show, onClose }: TProps) {
   const [pending, setPending] = useState(false)
   const deferredSearch = useDeferredValue(search)
   const linkedTicketsQuery = useQuery({
-    ...ticketQueries.postLinksInternal(slug, post.id ?? ''),
-    enabled: show && !!post.id,
+    ...ticketQueries.postLinksInternal(slug, post.id ?? '', accountScope),
+    enabled: !!accountScope && show && !!post.id,
   })
   const searchQuery = useQuery({
-    ...ticketQueries.searchInternal(slug, deferredSearch, 'USER'),
-    enabled: show && mode === 'link' && deferredSearch.trim().length > 0,
+    ...ticketQueries.searchInternal(slug, deferredSearch, 'USER', accountScope),
+    enabled: !!accountScope && show && mode === 'link' && deferredSearch.trim().length > 0,
   })
   const linkedTickets = linkedTicketsQuery.data || []
 

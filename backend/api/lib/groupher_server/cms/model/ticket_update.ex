@@ -19,6 +19,7 @@ defmodule GroupherServer.CMS.Model.TicketUpdate do
   @foreign_key_type Ecto.UUID
   @schema_prefix DBPrefix.cms()
   @visibilities [:public, :internal]
+  @body_limit 4000
 
   schema "ticket_updates" do
     belongs_to(:ticket, Article, type: Ecto.UUID)
@@ -41,6 +42,7 @@ defmodule GroupherServer.CMS.Model.TicketUpdate do
       :supersedes_id
     ])
     |> validate_required([:ticket_id, :body, :visibility, :author_id])
+    |> validate_length(:body, max: @body_limit, count: :bytes)
     |> check_constraint(:published_at, name: :ticket_updates_visibility_published_at_check)
     |> foreign_key_constraint(:ticket_id)
     |> foreign_key_constraint(:author_id)
@@ -49,4 +51,5 @@ defmodule GroupherServer.CMS.Model.TicketUpdate do
   end
 
   def visibilities, do: @visibilities
+  def body_limit, do: @body_limit
 end

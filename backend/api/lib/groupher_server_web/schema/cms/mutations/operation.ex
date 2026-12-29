@@ -20,6 +20,7 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
   alias Passport.GateAction, as: Action
 
   object :cms_operation_mutations do
+    import_fields(:topic_mutations)
     @desc "Create a stable Article and its default mutable WorkingCopy"
     field :create_article, :article_working_copy do
       arg(:command_id, non_null(:id))
@@ -62,6 +63,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
 
     @desc "Save one Article WorkingCopy patch at its current revision"
     field :save_working_copy, :article_working_copy do
+      arg(:item_edits, list_of(non_null(:widget_item_edit_input)))
+      arg(:annotation_notes, list_of(non_null(:annotation_note_edit_input)))
       arg(:command_id, non_null(:id))
       arg(:article_id, non_null(:id))
       arg(:working_copy_id, non_null(:id))
@@ -202,6 +205,44 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Communities.unset_category/3)
+    end
+
+    field :update_ticket_subscription, :community_subscription_update do
+      arg(:community, non_null(:string))
+      arg(:inner_id, non_null(:integer))
+      arg(:scope_ref, non_null(:id))
+      arg(:command_id, non_null(:id))
+      arg(:action, non_null(:community_subscription_action))
+      arg(:subscription_id, non_null(:id))
+      arg(:revision, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.update_ticket_subscription/3)
+    end
+
+    field :update_post_subscription, :community_subscription_update do
+      arg(:article, non_null(:article_path_input))
+      arg(:option, non_null(:post_subscription_option))
+      arg(:scope_ref, non_null(:id))
+      arg(:command_id, non_null(:id))
+      arg(:action, non_null(:community_subscription_action))
+      arg(:subscription_id, non_null(:id))
+      arg(:revision, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :article)
+      resolve(&R.CMS.Communities.update_post_subscription/3)
+    end
+
+    @desc "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"
+    field :update_community_subscription, :community_subscription_update do
+      arg(:community, non_null(:string))
+      arg(:command_id, non_null(:id))
+      arg(:action, non_null(:community_subscription_action))
+      arg(:subscription_id, non_null(:id))
+      arg(:revision, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.update_community_subscription/3)
     end
 
     @desc "subscribe a community so it can appear in sidebar"

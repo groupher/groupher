@@ -1,6 +1,6 @@
-import BadSVG from '@groupher/icons/artwork/EmojiBad'
-import GoodSVG from '@groupher/icons/artwork/EmojiGood'
-import SosoSVG from '@groupher/icons/artwork/EmojiSoSo'
+import BadSVG from '@groupher/icons/landing/EmojiBad'
+import GoodSVG from '@groupher/icons/landing/EmojiGood'
+import SosoSVG from '@groupher/icons/landing/EmojiSoSo'
 import * as Icon from '@groupher/icons/site'
 
 import useSalon, { cn } from '../../../salon/articles_intro_tabs/help_tab/help_demo/article'

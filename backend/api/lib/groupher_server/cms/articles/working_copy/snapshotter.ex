@@ -85,7 +85,14 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Snapshotter do
            %ArticleSnapshot{} |> ArticleSnapshot.changeset(params) |> Repo.insert(),
          {:ok, :pass} <- freeze_typed_fields(article.thread, work, snapshot),
          {:ok, :pass} <- freeze_tags(work, snapshot),
-         {:ok, _asset_refs} <- AssetRefs.copy_working_copy_refs_to_snapshot(work.id, snapshot.id) do
+         {:ok, _asset_refs} <- AssetRefs.copy_working_copy_refs_to_snapshot(work.id, snapshot.id),
+         {:ok, _} <-
+           GroupherServer.CMS.Widgets.Annotations.copy(
+             :working_copy_id,
+             work.id,
+             :snapshot_id,
+             snapshot.id
+           ) do
       {:ok, snapshot}
     end
   end
@@ -109,7 +116,14 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Snapshotter do
          {:ok, work} <- clone_work(snapshot, target_scope, cover_id, actor),
          {:ok, :pass} <- clone_typed_fields(article.thread, snapshot, work),
          {:ok, :pass} <- clone_tags(snapshot, work),
-         {:ok, _asset_refs} <- AssetRefs.copy_snapshot_refs_to_working_copy(snapshot.id, work.id) do
+         {:ok, _asset_refs} <- AssetRefs.copy_snapshot_refs_to_working_copy(snapshot.id, work.id),
+         {:ok, _} <-
+           GroupherServer.CMS.Widgets.Annotations.copy(
+             :snapshot_id,
+             snapshot.id,
+             :working_copy_id,
+             work.id
+           ) do
       {:ok, work}
     else
       nil -> {:error, :snapshot_not_found}

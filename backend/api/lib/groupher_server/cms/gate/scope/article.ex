@@ -71,6 +71,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
          {:ok, policy_mode} <- policy_mode(context, action),
          {:ok, stage} <- stage(context, action),
          %Ecto.Query{} = query <- base_scope(query, thread, policy_mode),
+         query = visibility_scope(query, thread, actor),
          {:ok, query} <- apply_stage(query, stage, actor, policy_mode, context),
          {:ok, query} <- apply_actor_policy(query, actor, policy_mode, context) do
       query
@@ -88,10 +89,31 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
 
     with %Ecto.Query{} = scoped <- base_scope(query, thread, :public),
          {:ok, scoped} <-
-           apply_stage(scoped, :public, nil, :public, context) do
+           apply_stage(visibility_scope(scoped, thread, nil), :public, nil, :public, context) do
       scoped
     end
   end
+
+  defp visibility_scope(query, :post, %User{type: :registered, id: user_id}) do
+    communities =
+      from(admin in CMS.Model.CommunityAdmin,
+        where: admin.user_id == ^user_id,
+        select: admin.community_id
+      )
+
+    from(article in query,
+      where:
+        article.visibility == :public or
+          (article.visibility_community_id == as(:gate_community).id and
+             article.visibility_community_id in subquery(communities))
+    )
+  end
+
+  defp visibility_scope(query, :post, _actor) do
+    where(query, [article], article.visibility == :public)
+  end
+
+  defp visibility_scope(query, _thread, _actor), do: query
 
   defp base_scope(query, :doc, policy_mode) do
     with %Ecto.Query{} = query <- CommunityChain.article(query, policy_mode) do
@@ -343,8 +365,9 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
     from(passport in GroupherServer.Passport.Model.GlobalPassport, where: false, select: 1)
   end
 
-  defp apply_actor_policy(query, :public, :public, _context), do: {:ok, query}
-  defp apply_actor_policy(query, _actor, :public, _context), do: {:ok, query}
+  defp apply_actor_policy(query, actor, :public, _context) do
+    {:ok, CommunityChain.community_actor(query, :public, actor)}
+  end
 
   defp apply_actor_policy(query, actor, :insights_management, %{
          passport_granted_community_slugs: slugs,

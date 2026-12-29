@@ -1,0 +1,33 @@
+{
+  "status": "failed_before_cost_window",
+  "manifest": {
+    "status": "failed_before_cost_window",
+    "group": "g0-sql",
+    "case": "distributed",
+    "valid_change_target": 1000,
+    "concurrency": 4,
+    "root": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher",
+    "sha": "b5735d3480f34c03f8edbb059f00a01a2c96c2e1",
+    "started_at": "2026-12-19T05:40:52.885760+00:00",
+    "sources": {
+      "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+      "scripts/experiments/interaction-a0/cost.exs": "a06bbd5b2cc9160b84c712f40de79f34084377304a8d14f1c8ddd04e9b4e35ce",
+      "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+      "scripts/experiments/interaction-a0/boundary-background.exs": "714c20576547f03bcc07e68880d95c9c8eb5a322f2275d5c5baec7adf28e6854",
+      "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+      "backend/api/test/performance/interaction_a0/full_cost_test.exs": "142116c1409bd655b100771d4f8a828f7459edb3e17da33f20175367a9941d68"
+    },
+    "request_documents": {
+      "UpvotePost.graphql": "45f5837d3dce9f54db1af8762b90a7f3dc365fe833250ce7c711db0cc2b89b74",
+      "UndoUpvotePost.graphql": "e39482a6eceecef9be12273c743f9296f75a45646ee0865bc7eb05820333e0c0"
+    },
+    "exit_code": 2,
+    "finished_at": "2026-12-19T05:45:34.999826+00:00",
+    "reason": "per-target preparation generated 2000 warm add/remove events; native notification consumers deadlocked before cost capture",
+    "cost_metrics": null
+  },
+  "own_server_log": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/full-cost-g0-sql-distributed-1000-r1/own-deadlock-excerpt.log",
+  "own_log_sha256": "b7465a5e11dd80e00daacba6b1ebf018c6d5e397b31bf625aa7604c084c6d3a8",
+  "cost_metrics": null,
+  "small_reproduction": "native-notification-lock-reproduction.json"
+}

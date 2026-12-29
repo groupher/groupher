@@ -1,0 +1,55 @@
+{
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "scope": "源码审计与实际 catalog 交叉核对；非这些业务链路的实测持锁区间",
+  "sources": [
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/effects.ex",
+      "sha256": "6518e9a7732b654c8e7eade720aeaa455203822d3a281a948ce8fa54807840d1"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/outbox/workflow/interaction.ex",
+      "sha256": "b951e72f27aa59e722d2689cde1d1bfdeef07e87961715e0fe191f8d7d35a911"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/post_upvote_delivery.ex",
+      "sha256": "3baae8b0fd1b9484445f7a106cb2d33eda669a07f9b2855d3464e401a638920b"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/outbox/worker_registry.ex",
+      "sha256": "9b725937037435785984bb88a05302ec95f8e18b61f5b528034b7faa175efdbd"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/events/notify.ex",
+      "sha256": "6d53694abcb4249711921954f588d393ee5e835f2c264a0b5310e1644a9adf03"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/seeds/full_community.ex",
+      "sha256": "7fbf5905a2b28b9a9f6adf22e528011c93b52b27a3749933b59c00dd19e9cf8f"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/comments/schema_generation.ex",
+      "sha256": "d799e1428eb192ce1b4797e44058e566112a2688e88b06555a5c9a7ec8dfa4ec"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/upvote.ts",
+      "sha256": "24a035d22b44d0a12aa89b3945625c936b154697e3eb79b35891b9eea26eae3d"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/collect.ts",
+      "sha256": "02da32b3da21bd7422c65c5dd7cf238ddad509d3f2b410b492b3caad8d4325aa"
+    },
+    {
+      "path": "frontend/core/query/mutation/article/result.ts",
+      "sha256": "7b6ebd395e5407b37608e71baf91821b69979c44d38508cb8b18859556dd62dc"
+    },
+    {
+      "path": "frontend/core/query/mutation/comment/reaction.ts",
+      "sha256": "a26ba3bebf4d91c790604de616f315e1ca2bff17be65e6478622efcbef38b5e5"
+    },
+    {
+      "path": "frontend/core/query/mutation/commentReactionReceipt.ts",
+      "sha256": "c988f87dd4af5d90b87bfdbb747b72cbcf4159e6c87518b47ff6a9da8e288e2c"
+    }
+  ],
+  "codegraph": "A0 worktree 无索引；已按 AGENTS.md 询问，未初始化；改为原生源码读取。"
+}

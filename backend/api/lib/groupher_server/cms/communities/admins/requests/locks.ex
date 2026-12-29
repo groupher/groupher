@@ -12,6 +12,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Locks do
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
+  alias CMS.Communities.Admins.Requests.InboxAccess
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
 
   @doc """
@@ -87,7 +88,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Locks do
            Enum.sort(
              Enum.uniq(
                [actor_id, member_id | lord_ids] ++
-                 Enum.flat_map(pending, &[&1.subject_user_id, &1.created_by_id])
+                 Enum.flat_map(pending, &[&1.subject_user_id, &1.created_by_id]) ++
+                 Enum.flat_map(pending, &InboxAccess.lock_ids/1)
              )
            ),
          users <-

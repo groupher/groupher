@@ -57,6 +57,8 @@ defmodule GroupherServerWeb.Endpoint do
     plug(Phoenix.CodeReloader)
   end
 
+  plug(GroupherServerWeb.Widget.PublicEndpoint)
+
   plug(
     Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -80,8 +82,7 @@ defmodule GroupherServerWeb.Endpoint do
       "http://localhost:3000",
       "http://localhost:3001",
       "http://localhost:3002",
-      ~r{^https://([a-z0-9-]+\.)?groupher\.localhost$},
-      ~r{^https://(.*\.?)groupher\.com$}
+      {GroupherServerWeb.Middleware.BrowserCsrf, :cors_origin?, []}
     ],
     # origins: "*",
     allow_headers: [
@@ -99,5 +100,9 @@ defmodule GroupherServerWeb.Endpoint do
     max_age: 600
   )
 
-  plug(GroupherServerWeb.Router)
+  if Application.compile_env(:groupher_server, :scenario_http_sql_trace, false) do
+    plug(GroupherServer.Performance.SqlTrace)
+  else
+    plug(GroupherServerWeb.Router)
+  end
 end

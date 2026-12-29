@@ -5,7 +5,9 @@ import Img from '~/Img'
 import type { TComment } from '~/spec'
 import ImgFallback from '~/ui/ImgFallback'
 import TimeAgo from '~/ui/TimeAgo'
+import WidgetSourceLabel from '~/unit/PostThread/WidgetSourceLabel'
 
+import { useCommentFeed } from '../../pagination/context'
 import useSalon from '../salon/header/article'
 
 type TProps = {
@@ -18,6 +20,9 @@ const CommentHeader: FC<TProps> = ({ data, showInnerRef, isReply }) => {
   const s = useSalon()
   const { t } = useTrans()
 
+  const {
+    collection: { article },
+  } = useCommentFeed()
   const author = data.author ?? {}
   const meta = data.meta ?? {}
 
@@ -30,13 +35,20 @@ const CommentHeader: FC<TProps> = ({ data, showInnerRef, isReply }) => {
       )}
       <Img
         className={s.avatar}
-        src={author.avatar ?? ''}
+        src={author.avatar ?? data.publicAuthor?.avatar ?? ''}
         fallback={<ImgFallback user={author} right={2.5} />}
       />
       <div className={s.headerInfo}>
         <div className={s.baseInfo}>
           <div className={s.user}>
-            <div className={s.nickname}>{author.nickname}</div>
+            <div className={s.nickname}>{author.nickname ?? data.publicAuthor?.nickname}</div>
+            {data.source === 'widget' && article.thread === 'POST' && (
+              <WidgetSourceLabel
+                community={article.community}
+                innerId={String(article.innerId)}
+                commentInnerId={data.innerId}
+              />
+            )}
             {data.isArticleAuthor && (
               <div className={s.authorTag}>{t('comment.header.post_author')}</div>
             )}
@@ -44,7 +56,9 @@ const CommentHeader: FC<TProps> = ({ data, showInnerRef, isReply }) => {
               <div className={s.refToOther}>
                 <div className={s.refLabel}>{t('comment.header.reply_to')}</div>
                 <div className={s.refUser}>
-                  {data.replyToComment?.author?.nickname || '原评论不可见'}
+                  {data.replyToComment?.author?.nickname ||
+                    data.replyToComment?.publicAuthor?.nickname ||
+                    '原评论不可见'}
                 </div>
               </div>
             )}

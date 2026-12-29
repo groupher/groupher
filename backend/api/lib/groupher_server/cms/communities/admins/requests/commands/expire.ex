@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Expire do
   import Ecto.Query
 
   alias GroupherServer.{Activity, CMS, Repo}
-  alias CMS.Communities.Admins.Requests.{Expiration, Locks, Rules}
+  alias CMS.Communities.Admins.Requests.{Expiration, InboxAccess, Locks, Rules}
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
 
   @doc """
@@ -44,7 +44,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Expire do
              )
            ),
          users = [candidate.subject_user_id, candidate.created_by_id | lords],
-         {:ok, locked} <- Locks.lock(community.id, users, [candidate.id]),
+         {:ok, locked} <-
+           Locks.lock(community.id, users ++ InboxAccess.lock_ids(candidate), [candidate.id]),
          [request] <- locked.requests,
          {:ok, expired?} <- Rules.expired?(request, now) do
       if expired? do

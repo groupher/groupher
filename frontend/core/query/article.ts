@@ -23,20 +23,38 @@ import type {
 
 import { articleStats, articleStatsBatch } from './articleStats'
 import { toArticlePageFilter } from './filter'
-import { articleQueryKeys } from './key'
+import { articleQueryKeys, viewerQueryKeys } from './key'
+
+// Only account-scoped keys may contain content visible to the current administrator.
+const postRead = (key: readonly unknown[], scope?: string | null) =>
+  scope
+    ? { queryKey: [...viewerQueryKeys.all, scope, ...key], meta: { hydration: 'private' as const } }
+    : { queryKey: key, meta: { hydration: 'public' as const } }
+
+const reader = (scope?: string | null) => (scope ? { accountScope: scope } : { publicOnly: true })
 
 /** Reads the shared Article page contract. */
-const posts = (filter: TPagedArticlesParams, config = DEFAULT_EFFECTIVE_PAGI_CONFIG) =>
+const posts = (
+  filter: TPagedArticlesParams,
+  config = DEFAULT_EFFECTIVE_PAGI_CONFIG,
+  scope?: string | null,
+) =>
   queryOptions({
-    queryKey: articleQueryKeys.pagiPosts(filter, config, articlePagiRequest(filter, config)),
-    meta: { hydration: 'public' },
+    ...postRead(
+      articleQueryKeys.pagiPosts(filter, config, articlePagiRequest(filter, config)),
+      scope,
+    ),
     queryFn: async () => {
       const request = articlePagiRequest(filter, config)
-      const data = await browserGraphQLRequest(postPage, {
-        pagi: toPagiGraphQLInput(request),
-        filter: toArticlePageFilter(filter),
-        thread: 'POST',
-      })
+      const data = await browserGraphQLRequest(
+        postPage,
+        {
+          pagi: toPagiGraphQLInput(request),
+          filter: toArticlePageFilter(filter),
+          thread: 'POST',
+        },
+        reader(scope),
+      )
       return data.postPage
     },
   })
@@ -58,17 +76,27 @@ const changelogs = (filter: TPagedArticlesParams, config = DEFAULT_EFFECTIVE_PAG
   })
 
 /** Builds the infinite-query contract for cursor/load-more Article surfaces. */
-const postsInfinite = (filter: TPagedArticlesParams, config: TEffectivePagiConfig) =>
+const postsInfinite = (
+  filter: TPagedArticlesParams,
+  config: TEffectivePagiConfig,
+  scope?: string | null,
+) =>
   infiniteQueryOptions({
-    queryKey: articleQueryKeys.pagiPosts(filter, config, articlePagiRequest(filter, config)),
+    ...postRead(
+      articleQueryKeys.pagiPosts(filter, config, articlePagiRequest(filter, config)),
+      scope,
+    ),
     initialPageParam: filter.after ?? (null as string | null),
-    meta: { hydration: 'public' },
     queryFn: async ({ pageParam }) => {
-      const data = await browserGraphQLRequest(postPage, {
-        pagi: toPagiGraphQLInput(articlePagiRequest(filter, config, pageParam)),
-        filter: toArticlePageFilter(filter),
-        thread: 'POST',
-      })
+      const data = await browserGraphQLRequest(
+        postPage,
+        {
+          pagi: toPagiGraphQLInput(articlePagiRequest(filter, config, pageParam)),
+          filter: toArticlePageFilter(filter),
+          thread: 'POST',
+        },
+        reader(scope),
+      )
       return data.postPage
     },
     getNextPageParam: (lastPage) => {
@@ -97,10 +125,14 @@ const changelogsInfinite = (filter: TPagedArticlesParams, config: TEffectivePagi
     },
   })
 
-const detail = (community: string, thread: TThread, innerId: string | number) =>
+const detail = (
+  community: string,
+  thread: TThread,
+  innerId: string | number,
+  scope?: string | null,
+) =>
   queryOptions({
-    queryKey: articleQueryKeys.detail(community, thread, innerId),
-    meta: { hydration: 'public' },
+    ...postRead(articleQueryKeys.detail(community, thread, innerId), scope),
     queryFn: async () => {
       const article = { community, thread, innerId: String(innerId) }
       if (thread === THREAD.CHANGELOG) {
@@ -119,9 +151,7 @@ const detail = (community: string, thread: TThread, innerId: string | number) =>
         })
         return data.doc as unknown as TPost
       }
-      const data = await browserGraphQLRequest(post, {
-        article,
-      })
+      const data = await browserGraphQLRequest(post, { article }, reader(scope))
       return data.post as unknown as TPost
     },
   })

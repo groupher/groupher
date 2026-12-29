@@ -125,8 +125,6 @@ defmodule GroupherServer.Accounts.Profiles.BrowserSessions do
       BrowserSessions.require_recent(session_ref, user.id)
   """
   def require_recent(ref, user_id) when is_binary(ref) do
-    now = DateTime.utc_now()
-
     session =
       BrowserSession
       |> where([session], session.ref == ^ref)
@@ -135,6 +133,8 @@ defmodule GroupherServer.Accounts.Profiles.BrowserSessions do
 
     case session do
       %BrowserSession{status: :active, user_id: ^user_id} = session ->
+        now = DateTime.utc_now()
+
         if DateTime.compare(session.absolute_expires_at, now) == :gt and
              DateTime.diff(now, session.inserted_at, :second) in 0..599 do
           {:ok, session}

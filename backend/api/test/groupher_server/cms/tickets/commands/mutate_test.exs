@@ -21,17 +21,56 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
   alias CMS.Model.TicketCaseWorker
   alias Activity.Model.TicketLog
   alias Activity.Model.PostLog
-  alias Messaging.Model.Notice
   alias Messaging.Notices.Dedup
   alias CMS.Outbox.Event
   alias PublicCache.Tags
 
   setup do
+    key = :ticket_notice_joint
+    previous = Application.fetch_env(:groupher_server, key)
+    Application.put_env(:groupher_server, key, true)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+    end)
+
     {community, post, _attrs, actor} = mock_article(:post)
     actor = grant_community_permissions(community, actor, ticket_permissions())
 
     ticket = create_and_publish_ticket(community, post, actor)
     {:ok, %{community: community, post: post, actor: actor, ticket: ticket}}
+  end
+
+  test "publishing without an active binding instance leaves a Ticket in draft", %{
+    community: community,
+    actor: actor
+  } do
+    reset_publish_throttle(actor)
+    {^community, post, _attrs, ^actor} = mock_article(:post, community, actor)
+    ticket = create_ticket(community, post, actor)
+    {:ok, internal} = CMS.Tickets.internal_ticket(community, ticket.id, actor)
+    preview = CMS.Tickets.Publication.preview_anchor(community, ticket.id)
+    Repo.delete!(Repo.get_by!(CMS.Model.BindingInstance, article_id: ticket.id))
+
+    assert {:error, :binding_instance_unverified} =
+             CMS.Tickets.publish(
+               community,
+               ticket.id,
+               "Reviewed initial publication",
+               internal.working_copy_revision,
+               internal.lifecycle_version,
+               internal.workflow_version,
+               actor,
+               Ecto.UUID.generate(),
+               preview
+             )
+
+    assert Repo.get_by!(ArticleLifecycle, article_id: ticket.id).state == :draft
+    assert is_nil(Repo.get_by!(CMS.Model.ArticleBinding, article_id: ticket.id).inner_id)
+    refute Repo.get_by(ArticlePublic, article_id: ticket.id)
   end
 
   test "a Ticket can publish with a single independently linked Doc comment; hiding it withdraws the card",
@@ -815,6 +854,11 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
     assert {:ok, replayed} =
              CMS.Tickets.create_from_post(community, post.id, attrs, actor, command_id)
 
+    instance = Repo.get_by!(CMS.Model.BindingInstance, article_id: first.id)
+    receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command_id)
+    assert instance.open_operation_ref == receipt.operation_ref
+    assert instance.community_ref == community.ref
+    assert is_nil(instance.closed_at)
     assert replayed.id == first.id
 
     assert Repo.aggregate(
@@ -876,14 +920,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
     refute Repo.get_by(Event, operation_ref: publish_operation_ref, event: "mention.notify")
 
-    source_endpoint_id =
-      Repo.get_by!(CMS.Model.Mentions.Endpoint, type: :ticket, article_id: draft.id).id
-
-    assert Repo.get!(
-             CMS.Model.Mentions.Endpoint,
-             source_endpoint_id
-           ).article_id ==
-             draft.id
+    refute Repo.get_by(CMS.Model.Mentions.Endpoint, article_id: draft.id)
+    refute Repo.get_by(CMS.Model.Mentions.Relation, source_article_id: draft.id)
   end
 
   test "public Ticket URLs resolve to a stable User Ticket target", %{
@@ -1017,7 +1055,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
           event.data["source_id"] == queued_update.id
       end)
 
-    assert notification_event
+    refute notification_event
 
     assert {:ok, restriction} =
              Repo.transaction(fn ->
@@ -1079,7 +1117,11 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
       )
     end
 
-    assert {:ok, :pass} = CMS.Tickets.Notifications.deliver(notification_event)
+    assert {:error, %{reason: :ticket_notice_original_audience_missing, retryable: false}} =
+             CMS.Tickets.Notifications.deliver(%{
+               event: "ticket.notification",
+               data: %{"source_type" => "ticket_update", "source_id" => queued_update.id}
+             })
 
     refute Repo.get_by(Dedup,
              delivery_key: "ticket:#{queued_update.id}:#{commenter.id}:notification"
@@ -1620,7 +1662,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
              :published
   end
 
-  test "ticket notifications deliver to linked Post participants and exclude unrelated subscribers",
+  test "Ticket update does not enqueue or replay legacy notifications",
        context do
     %{community: community, post: post, actor: actor, ticket: ticket} = context
     {:ok, commenter} = db_insert(:user)
@@ -1665,15 +1707,15 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
           event.data["source_id"] == update.id
       end)
 
-    assert event
+    refute event
 
-    assert {:ok, :pass} = CMS.Tickets.Notifications.deliver(event)
-    delivery_key = "ticket:#{update.id}:#{commenter.id}:notification"
+    assert {:error, %{reason: :ticket_notice_original_audience_missing, retryable: false}} =
+             CMS.Tickets.Notifications.deliver(%{
+               event: "ticket.notification",
+               data: %{"source_type" => "ticket_update", "source_id" => update.id}
+             })
 
-    assert %Dedup{notice_id: notice_id} =
-             Repo.get_by!(Dedup, delivery_key: delivery_key)
-
-    assert Repo.get!(Notice, notice_id).user_id == commenter.id
+    refute Repo.get_by(Dedup, delivery_key: "ticket:#{update.id}:#{commenter.id}:notification")
 
     refute Repo.get_by(Dedup,
              delivery_key: "ticket:#{update.id}:#{unrelated_subscriber.id}:notification"
@@ -1752,7 +1794,9 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
     assert {:ok, _} =
              Repo.transaction(fn ->
-               {:ok, binding} = CMS.Articles.BindingPersist.mirror(article, other)
+               {:ok, binding} =
+                 CMS.Articles.BindingPersist.mirror(article, other, Ecto.UUID.generate())
+
                binding
              end)
 
@@ -1846,8 +1890,8 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
            ) == snapshot_count + 1
   end
 
-  test "publication notification uses a Messaging-supported action", context do
-    %{community: community, actor: actor, post: post, ticket: ticket} = context
+  test "publication does not enqueue legacy notifications", context do
+    %{community: community, post: post, ticket: ticket} = context
     {:ok, commenter} = db_insert(:user)
 
     {:ok, _} =
@@ -1867,10 +1911,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
         )
       )
 
-    assert events != []
-    for event <- events, do: assert({:ok, :pass} = CMS.Tickets.Notifications.deliver(event))
-    assert Repo.get_by!(Notice, user_id: commenter.id).type == :ticket_visibility
-    assert actor.id != commenter.id
+    assert events == []
   end
 
   test "public Update Activity records publication and supersede once per command", context do
@@ -1958,7 +1999,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
                    event.operation_ref == ^operation_ref and event.event == "ticket.notification"
                ),
                :count
-             ) == 1
+             ) == 0
     end
 
     assert {:ok, history} = CMS.Tickets.activity_internal(community, ticket.id, actor)

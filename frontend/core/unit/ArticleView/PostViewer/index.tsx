@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { BROADCAST_ARTICLE_LAYOUT } from '~/const/layout'
 import useBroadcast from '~/hooks/useBroadcast'
 import { Q } from '~/query'
+import { articlePathOf } from '~/query/articlePath'
 import ArticleBody from '~/render/ArtimentBody'
 import useCommunity from '~/stores/community/hooks'
 import GotoTop from '~/ui/GotoTop'
@@ -15,6 +16,7 @@ import { ArticleContentLoading } from '~/ui/Loading'
 import ViewportTracker from '~/ui/ViewportTracker'
 import ReportAction from '~/unit/AlertWall/ReportAction'
 import ReviewNotice from '~/unit/AlertWall/ReviewNotice'
+import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import PostTicketProgress from '~/unit/PostTicketProgress'
 
 import ArticleBroadcast from '../ArticleBroadcast'
@@ -23,6 +25,7 @@ import useLogic from '../useLogic'
 import ArticleInfo from './ArticleInfo'
 import FixedHeader from './FixedHeader'
 import Header from './Header'
+import PageAnnotations from './PageAnnotations'
 import useSalon, { cn } from './salon'
 
 type TProps = {
@@ -86,12 +89,14 @@ export default function PostViewer({ isFullView = true }: TProps) {
         <div className={s.subTitle}>{article.innerId}</div>
       </div>
       <ArticleInfo article={article} stats={stats} viewerState={viewerState} />
+      {articlePathOf(article).thread === 'POST' && <PostSubscription innerId={postInnerId} />}
       <div className='mt-3'>
         <PostTicketProgress progress={ticketProgress} cat={article.cat} />
       </div>
       {article.thread && article.thread !== 'DOC' && article.innerId && (
         <>
           <ReviewNotice
+            authorLogin={article.author?.login}
             target={{
               type: 'ARTICLE',
               article: { community, thread: article.thread, innerId: article.innerId },
@@ -125,6 +130,10 @@ export default function PostViewer({ isFullView = true }: TProps) {
         <div className={s.bodyWrapper}>
           <ArticleBody document={article.body ?? {}} />
         </div>
+      )}
+
+      {!loading && community && postInnerId > 0 && (
+        <PageAnnotations community={community} innerId={String(postInnerId)} />
       )}
 
       {isFullView && broadcastConfig.broadcastArticleEnable && (

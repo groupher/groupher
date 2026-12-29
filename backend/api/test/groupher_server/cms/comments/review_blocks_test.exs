@@ -67,7 +67,7 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
     assert Map.delete(restricted, :total) == Map.delete(before, :total)
   end
 
-  test "a plain Post Comment needs no mention endpoint or notification" do
+  test "a plain Post Comment needs no mention edge or notification" do
     {community, article, _attrs, author} = mock_article(:post)
 
     assert {:ok, comment} =
@@ -80,9 +80,8 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
                Ecto.UUID.generate()
              )
 
-    refute Repo.get_by(CMS.Model.Mentions.Endpoint,
-             type: :comment,
-             comment_id: comment.id
+    refute Repo.get_by(CMS.Model.Mentions.Relation,
+             source_comment_id: comment.id
            )
 
     event = Repo.get_by!(OutboxEvent, event: "comment.post_created", resource_id: article.id)
@@ -96,7 +95,7 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
 
     assert {:ok, _binding} =
              Repo.transact_result(fn ->
-               CMS.Articles.BindingPersist.mirror(article, destination)
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
              end)
 
     command_id = Ecto.UUID.generate()
@@ -148,8 +147,19 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
       Req.Test.json(conn, %{"success" => true})
     end)
 
-    assert {:error, {:cloudflare_rejected, 503}} = CMS.Comments.PostCreated.deliver(event)
+    job = %Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 5}
+
+    assert {:error, {:cloudflare_rejected, 503}} =
+             GroupherServer.Jobs.CMSOutboxComment.perform(job)
+
+    assert Repo.reload!(event).status == :retrying
     assert Repo.reload!(event).projections_applied_at
+
+    refute Repo.get_by(CMS.Model.CommunitySubscriber,
+             community_id: community.id,
+             user_id: author.id
+           )
+
     assert Repo.get_by!(contribution, user_id: author.id, date: date).count == 1
 
     reviews =
@@ -162,8 +172,16 @@ defmodule GroupherServer.Test.CMS.Comments.ReviewBlocksTest do
     review_events = Repo.all(reviews)
     assert length(review_events) == 2
 
-    assert {:ok, :delivered} = CMS.Outbox.execute(event.id, &CMS.Comments.PostCreated.deliver/1)
+    assert {:ok, :pass} = GroupherServer.Jobs.CMSOutboxComment.perform(%{job | attempt: 2})
+    assert Repo.reload!(event).status == :done
+    assert {:ok, :pass} = GroupherServer.Jobs.CMSOutboxComment.perform(%{job | attempt: 3})
     assert Repo.all(reviews) == review_events
+
+    refute Repo.get_by(CMS.Model.CommunitySubscriber,
+             community_id: community.id,
+             user_id: author.id
+           )
+
     assert Repo.get_by!(contribution, user_id: author.id, date: date).count == 1
     assert_receive {:purged, tags}
 

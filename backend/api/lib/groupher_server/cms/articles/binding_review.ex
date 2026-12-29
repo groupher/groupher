@@ -17,12 +17,10 @@ defmodule GroupherServer.CMS.Articles.BindingReview do
 
   alias CMS.Model.{
     Article,
-    ArticleAssetRef,
     ArticleLifecycle,
     ArticleSnapshot,
     ArticlePublic,
-    Community,
-    CommunityAsset
+    Community
   }
 
   @doc "Applies one destination Community's review policy to an already-published Article binding."
@@ -112,7 +110,7 @@ defmodule GroupherServer.CMS.Articles.BindingReview do
            )
          ) do
       %ArticleSnapshot{} = snapshot ->
-        {:ok, build_review_content(snapshot)}
+        build_review_content(snapshot)
 
       nil ->
         {:error, ArticleErrorCat.article_not_found("public snapshot not found")}
@@ -120,12 +118,16 @@ defmodule GroupherServer.CMS.Articles.BindingReview do
   end
 
   defp build_review_content(%ArticleSnapshot{} = snapshot) do
-    %{
-      identity: "article-snapshot:#{snapshot.id}",
-      title: snapshot.title || "",
-      body: CMS.Articles.Body.document(snapshot).plain_text || "",
-      images: review_images(snapshot.id)
-    }
+    with {:ok, %{plain_text: text}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(snapshot), [:plain_text]) do
+      {:ok,
+       %{
+         identity: "article-snapshot:#{snapshot.id}",
+         title: snapshot.title || "",
+         body: text,
+         images: CMS.Review.Media.article_snapshot_images(snapshot.id, :all)
+       }}
+    end
   end
 
   defp lock_review_lifecycle(article_id) do
@@ -135,21 +137,5 @@ defmodule GroupherServer.CMS.Articles.BindingReview do
         lock: "FOR UPDATE"
       )
     )
-  end
-
-  defp review_images(snapshot_id) do
-    ArticleAssetRef
-    |> join(:inner, [ref], asset in CommunityAsset, on: asset.id == ref.asset_id)
-    |> where(
-      [ref, asset],
-      ref.snapshot_id == ^snapshot_id and ref.usage in [:inline, :cover, :cover_dark] and
-        asset.asset_type == :image
-    )
-    |> order_by([ref, _asset], asc: ref.position, asc: ref.id)
-    |> select([ref, asset], %{
-      asset_id: ref.asset_id,
-      immutable_version: fragment("COALESCE(?, ?)", asset.content_hash, asset.url_hash)
-    })
-    |> Repo.all()
   end
 end

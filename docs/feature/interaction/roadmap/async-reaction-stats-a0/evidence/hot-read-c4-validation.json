@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-12-19T16:18:05.206686+00:00",
+  "completed_windows": 127,
+  "required_windows": 162,
+  "hot_read_c4_three_rounds": true,
+  "g4_sql_ordinary_read_p99_budget_failed_all_three_pairs": true,
+  "frozen_hashes_matched": 23,
+  "local_links": "passed",
+  "diff_check_exit": 0,
+  "matrix_complete": false,
+  "review_notified": false
+}

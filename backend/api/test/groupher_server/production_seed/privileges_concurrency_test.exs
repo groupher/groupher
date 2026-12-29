@@ -214,8 +214,8 @@ defmodule GroupherServer.CMS.ProductionSeed.PrivilegesConcurrencyTest do
 
       ast = [
         %{
-          "type" => "mention",
-          "key" => "comment:#{comment.id}",
+          "type" => "a",
+          "url" => "/#{community.slug}/post/#{post.inner_id}#comment-#{comment.inner_id}",
           "children" => [%{"text" => "comment"}]
         },
         %{

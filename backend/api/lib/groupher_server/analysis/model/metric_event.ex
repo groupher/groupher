@@ -25,8 +25,6 @@ defmodule GroupherServer.Analysis.Model.MetricEvent do
     field(:participant_key, Ecto.UUID)
     field(:fact_id, :id)
     field(:emotion, :string)
-    field(:total_after, :integer)
-    field(:interaction_revision, :integer)
     field(:actor_type, Ecto.Enum, values: Const.actor_dimensions())
     field(:is_authenticated, :boolean, default: false)
     field(:policy_version, :integer, default: 0)

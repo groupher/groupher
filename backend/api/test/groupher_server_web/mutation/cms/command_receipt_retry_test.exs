@@ -5,7 +5,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Observer}
+  alias GroupherServer.{CMS, Monitor}
   alias CMS.Model.CommandReceipt
 
   @shadow_query S.Dsb.m(:update_dashboard_content_shadow)
@@ -47,12 +47,12 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
       assert dashboard_value(community) == true
 
       events =
-        Repo.all(from(e in Observer.Diagnostics.Model.Event, where: e.command_id == ^command_id))
+        Repo.all(from(e in Monitor.Logs.Model.Event, where: e.command_id == ^command_id))
 
       assert length(events) == 2
       assert Enum.sort(Enum.map(events, & &1.outcome)) == ["committed", "recovered"]
       assert Enum.uniq(Enum.map(events, & &1.operation_ref)) == [receipt.operation_ref]
-      assert length(Enum.uniq(Enum.map(events, & &1.http_request_id))) == 2
+      assert length(Enum.uniq(Enum.map(events, & &1.request_id))) == 2
     end
 
     test "a stale tab cannot save or create a receipt under the new browser account",
@@ -513,7 +513,7 @@ defmodule GroupherServer.Test.Mutation.CMS.CommandReceiptRetry do
     simu_conn(:guest)
     |> Plug.Test.put_req_cookie("groupher-auth.token", session.access_token)
     |> put_req_header("x-groupher-csrf", "1")
-    |> put_req_header("origin", "https://dash.groupher.com")
+    |> put_req_header("origin", "https://ws.groupher.com")
     |> put_req_header("content-type", "application/json")
   end
 

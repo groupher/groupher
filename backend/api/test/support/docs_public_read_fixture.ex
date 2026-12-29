@@ -9,7 +9,7 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
   """
 
   alias GroupherServer.{CMS, Repo, Support}
-  alias CMS.Articles.Numbering
+  alias CMS.Articles.{BindingInstances, Numbering}
   alias CMS.Model.{ArticleBinding, DocsTreeNode}
 
   @doc "Builds two published Docs in X and numbered peer bindings without public pages in Y."
@@ -35,14 +35,20 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
 
   @doc "Adds a numbered binding and reachable public page in a new peer fixture Community."
   def publish_peer(doc, community) do
-    binding =
-      Repo.insert!(
-        ArticleBinding.changeset(%ArticleBinding{}, %{
-          article_id: doc.id,
-          community_id: community.id,
-          inner_id: doc.inner_id + 9
-        })
-      )
+    {:ok, binding} =
+      Repo.transact(fn ->
+        with {:ok, binding} <-
+               Repo.insert(
+                 ArticleBinding.changeset(%ArticleBinding{}, %{
+                   article_id: doc.id,
+                   community_id: community.id,
+                   inner_id: doc.inner_id + 9
+                 })
+               ),
+             {:ok, _} <- BindingInstances.open_in_transaction(binding, Ecto.UUID.generate()) do
+          {:ok, binding}
+        end
+      end)
 
     Enum.reduce([:tab, :group, :page], nil, fn type, parent ->
       node =
@@ -66,20 +72,23 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
   end
 
   defp bind_all(docs, community) do
-    Enum.reduce_while(docs, {:ok, []}, fn doc, {:ok, bindings} ->
-      with {:ok, binding} <-
-             %ArticleBinding{}
-             |> ArticleBinding.changeset(%{
-               article_id: doc.id,
-               community_id: community.id,
-               thread: :doc
-             })
-             |> Repo.insert(),
-           {:ok, binding} <- Numbering.assign_binding_inner_id(binding) do
-        {:cont, {:ok, bindings ++ [binding]}}
-      else
-        {:error, _} = error -> {:halt, error}
-      end
+    Repo.transact(fn ->
+      Enum.reduce_while(docs, {:ok, []}, fn doc, {:ok, bindings} ->
+        with {:ok, binding} <-
+               %ArticleBinding{}
+               |> ArticleBinding.changeset(%{
+                 article_id: doc.id,
+                 community_id: community.id,
+                 thread: :doc
+               })
+               |> Repo.insert(),
+             {:ok, _} <- BindingInstances.open_in_transaction(binding, Ecto.UUID.generate()),
+             {:ok, binding} <- Numbering.assign_binding_inner_id(binding) do
+          {:cont, {:ok, bindings ++ [binding]}}
+        else
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
     end)
   end
 end

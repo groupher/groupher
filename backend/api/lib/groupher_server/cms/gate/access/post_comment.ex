@@ -51,7 +51,16 @@ defmodule GroupherServer.CMS.Gate.Access.PostComment do
         where: p.id == ^article_id,
         select: %{
           article:
-            struct(p, [:id, :thread, :author_id, :comments_locked, :active_at, :inserted_at]),
+            struct(p, [
+              :id,
+              :thread,
+              :author_id,
+              :visibility,
+              :visibility_community_id,
+              :comments_locked,
+              :active_at,
+              :inserted_at
+            ]),
           community: struct(c, [:id, :slug, :user_id]),
           binding: struct(b, [:id, :inner_id, :thread, :community_id, :article_id]),
           article_lifecycle: struct(al, [:id, :article_id, :state]),
@@ -124,10 +133,16 @@ defmodule GroupherServer.CMS.Gate.Access.PostComment do
   defp authorize(_actor, nil), do: {:error, ErrorCat.resource_not_found()}
   defp authorize(_actor, _facts), do: {:error, ErrorCat.gate_resource_mismatch()}
 
+  defp review_passport(actor, _owner, %{article: %{visibility: :admins_only}} = policy) do
+    load_passport(actor, policy)
+  end
+
   defp review_passport(%User{id: owner}, owner, policy), do: {:ok, policy}
   defp review_passport(_actor, _owner, %{review_restricted?: false} = policy), do: {:ok, policy}
 
-  defp review_passport(actor, _owner, policy) do
+  defp review_passport(actor, _owner, policy), do: load_passport(actor, policy)
+
+  defp load_passport(actor, policy) do
     case CMS.Gate.PassportAccess.access_scopes(actor, policy.community, policy.article) do
       {:ok, scopes} ->
         {:ok,

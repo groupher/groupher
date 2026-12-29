@@ -1,0 +1,60 @@
+{
+  "status": "focused_test_passed",
+  "seed": 367787,
+  "seconds": 16.1,
+  "tests_passed": 1,
+  "unrelated_previous_tests_excluded": 3,
+  "observations": {
+    "domain-hundred-r1.hundred-targets-recovered.json": {
+      "targets": 100,
+      "ordinary_published": 99,
+      "recovered_stats": 6,
+      "recovered_pending": 0,
+      "final_progress": {
+        "failed": false,
+        "attempts": 0,
+        "generation": 3,
+        "reason_code": null,
+        "total_failures": 1,
+        "available_at": "2026-12-19T09:07:50.000381Z"
+      },
+      "new_input_after_requeue": 0
+    },
+    "domain-hundred-r1.hundred-targets-before-requeue.json": {
+      "targets": 100,
+      "failed_progress": {
+        "failed": true,
+        "attempts": 1,
+        "generation": 1,
+        "reason_code": "check_violation",
+        "total_failures": 1,
+        "available_at": "2026-12-19T09:07:49.292901Z"
+      },
+      "ordinary_published": 99,
+      "ordinary_later_write_count": 2,
+      "append_after_failure": 5,
+      "failed_pending": 6,
+      "effective_graphql_changes": 106
+    }
+  },
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-hundred-r1.log",
+      "sha256": "c46fb90924a1d4c6374173546aa3f64f6058e4e9dcaf4858c1516e5f9d3aad68"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-hundred-r1.hundred-targets-recovered.json",
+      "sha256": "0bd95b2fff319dcb59fc911946a0e0b3c7c547bf110bf4cad0de68d451113e34"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-hundred-r1.hundred-targets-before-requeue.json",
+      "sha256": "c3c5c71cbf9c307f6f147bcd7834c8d13190a3b4c7ce896950b050ecc477e9d2"
+    }
+  ],
+  "source_manifest": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/domain-hundred-r1-sources.json",
+  "scope": "真实 GraphQL、Oban、Scanner、Stats/Preview，精确100目标；仅注入一个 Stats CHECK 永久错误",
+  "limitations": [
+    "本轮不是百万热点压力与失败组合",
+    "全部业务消费者隔离仍按后续领域批次验收"
+  ]
+}

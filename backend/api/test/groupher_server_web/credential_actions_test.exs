@@ -2,7 +2,7 @@ defmodule GroupherServerWeb.CredentialActionsTest do
   use GroupherServer.TestMate, async: false
 
   import Plug.Conn
-  alias GroupherServer.{Accounts, CMS}
+  alias GroupherServer.{Accounts, Auth}
   alias Accounts.Profiles.BrowserSessions
 
   @analysis "analysis.web.read"
@@ -35,7 +35,7 @@ defmodule GroupherServerWeb.CredentialActionsTest do
       |> put_req_cookie("groupher-auth.token", session.access_token)
       |> put_req_header("content-type", "application/json")
       |> put_req_header("x-groupher-csrf", "1")
-      |> put_req_header("origin", "https://dash.groupher.localhost")
+      |> put_req_header("origin", "https://ws.groupher.localhost")
 
     for mode <- ["API", "MCP"] do
       options =
@@ -44,12 +44,9 @@ defmodule GroupherServerWeb.CredentialActionsTest do
           variables: %{mode: mode, community: community.slug}
         })
 
-      assert %{
-               "data" => %{
-                 "credentialGrantOptions" => [%{"action" => @analysis, "requires" => []}]
-               }
-             } =
-               json_response(options, 200)
+      assert %{"data" => %{"credentialGrantOptions" => grants}} = json_response(options, 200)
+      assert %{"action" => @analysis, "requires" => []} in grants
+      refute Enum.any?(grants, &(&1["action"] == @unopened))
 
       for action <- [@unopened, "not.registered"] do
         response =
@@ -75,7 +72,7 @@ defmodule GroupherServerWeb.CredentialActionsTest do
     open_actions = ["admin.invite", "not.registered", "article.mirror", @analysis]
 
     assert {:ok, [%{action: @analysis, requires: []}]} =
-             CMS.credential_grant_options(community.slug, owner, open_actions)
+             Auth.credential_grant_options(community.slug, owner, open_actions)
 
     for action <- open_actions -- [@analysis] do
       args = %{
@@ -85,13 +82,13 @@ defmodule GroupherServerWeb.CredentialActionsTest do
         grants: [%{community: community.slug, permissions: %{action => true}}]
       }
 
-      assert {:error, _} = CMS.create_credential(owner, args, open_actions)
+      assert {:error, _} = Auth.create_credential(owner, args, open_actions)
     end
 
     {:ok, other} = db_insert(:user)
 
     assert {:error, %{reason: :permission_denied}} =
-             CMS.credential_grant_options(community.slug, other, open_actions)
+             Auth.credential_grant_options(community.slug, other, open_actions)
   end
 
   test "grant writes select the locked credential's channel without another lookup",
@@ -112,7 +109,7 @@ defmodule GroupherServerWeb.CredentialActionsTest do
 
       args = %{id: credential.id, community: community.slug, permissions: %{action => true}}
 
-      for mutation <- [&CMS.add_credential_grant/3, &CMS.update_credential_grant/3] do
+      for mutation <- [&Auth.add_credential_grant/3, &Auth.update_credential_grant/3] do
         observe_credential_reads(fn ->
           assert {:ok, %{grants: grants}} = mutation.(owner, args, actions)
 
@@ -125,7 +122,7 @@ defmodule GroupherServerWeb.CredentialActionsTest do
       [other] = Map.fetch!(actions, if(mode == :api, do: :mcp, else: :api))
 
       assert {:error, _} =
-               CMS.update_credential_grant(
+               Auth.update_credential_grant(
                  owner,
                  %{args | permissions: %{other => true}},
                  actions

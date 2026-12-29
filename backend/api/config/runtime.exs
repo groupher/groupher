@@ -43,6 +43,41 @@ mcp_enabled =
 
 config :groupher_server, :mcp_graphql_enabled, mcp_enabled
 
+mcp_manual_commands =
+  case {config_env(), System.get_env("MCP_MANUAL_COMMANDS_ENABLED", "false")} do
+    {:seed_prod, value} when value in ["true", "false"] -> false
+    {_, "false"} -> false
+    {_, "true"} -> true
+    _ -> raise "MCP_MANUAL_COMMANDS_ENABLED must be true or false"
+  end
+
+config :groupher_server, :mcp_manual_commands_enabled, mcp_manual_commands
+
+if config_env() in [:dev, :prod] do
+  if ids = System.get_env("EVENT_HUB_FOLLOW_RETRY_USER_IDS") do
+    users =
+      Enum.map(String.split(ids, ","), fn value ->
+        case Integer.parse(value) do
+          {id, ""} when id in 1..9_223_372_036_854_775_807 -> id
+          _ -> raise "invalid EVENT_HUB_FOLLOW_RETRY_USER_IDS"
+        end
+      end)
+
+    config :groupher_server, :event_hub_authority, GroupherServer.Accounts.Fans.Recovery
+    config :groupher_server, :event_hub_recovery_grants, %{accounts_follow_retry: users}
+  end
+end
+
+if value = System.get_env("INTERACTION_RETENTION_SECONDS") do
+  case Integer.parse(value) do
+    {seconds, ""} when seconds > 0 ->
+      config :groupher_server, :interaction_retention_seconds, seconds
+
+    _ ->
+      raise "INTERACTION_RETENTION_SECONDS must be a positive integer"
+  end
+end
+
 mcp_limit =
   case Integer.parse(System.get_env("MCP_REQUESTS_PER_MINUTE", "60")) do
     {limit, ""} when limit in 1..2_147_483_647 -> limit
@@ -104,6 +139,15 @@ config :groupher_server,
        :api_token_origin_secret,
        if(production, do: System.get_env("API_TOKEN_ORIGIN_SECRET"), else: :local)
 
+widget_site_origin =
+  if config_env() == :dev do
+    "https://community." <> System.get_env("DEV_HUB_PUBLIC_ROOT", "groupher.localhost")
+  else
+    "https://groupher.com"
+  end
+
+config :groupher_server, :widget_site_origin, widget_site_origin
+
 if production do
   for key <- ~w(SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL SERVICE_AUTH_TOKEN_ENDPOINT),
       value = System.get_env(key),
@@ -141,8 +185,30 @@ config :groupher_server, :ai,
   profiles: GroupherServer.AI.Config.profiles_from_env(System.get_env()),
   review_profile_id: System.get_env("REVIEW_BOT_PROFILE_ID")
 
-if environment = System.get_env("OBSERVER_ENVIRONMENT") do
-  config :groupher_server, :observer_environment, environment
+monitor_environment = System.get_env("MONITOR_ENVIRONMENT")
+
+if config_env() == :prod and
+     (is_nil(monitor_environment) or String.trim(monitor_environment) == "") do
+  raise "MONITOR_ENVIRONMENT is required in production"
+end
+
+if is_binary(monitor_environment) and String.trim(monitor_environment) != "" do
+  config :groupher_server, :monitor_environment, monitor_environment
+end
+
+# 数量声明只核验当前已连接且同环境的全部 Collector；缺节点时监控返回未知。
+case System.get_env("MONITOR_COLLECTION_EXPECTED_COUNT") do
+  nil ->
+    :ok
+
+  value ->
+    case Integer.parse(value) do
+      {count, ""} when count in 1..64 ->
+        config :groupher_server, :monitor_collection_expected_count, count
+
+      _ ->
+        raise "MONITOR_COLLECTION_EXPECTED_COUNT must be an integer from 1 to 64"
+    end
 end
 
 config :groupher_server, GroupherServerWeb.ServiceAuth.Verifier,
@@ -407,4 +473,67 @@ if config_env() in [:prod, :seed_prod] do
   #     env: "production"
   #   },
   #   included_environments: [:prod]
+end
+
+# 接管的写权身份须与持久代次共同核对。
+scopes =
+  System.get_env("EVENT_HUB_LIVE_SCOPES", "") |> String.split(",") |> Enum.map(&String.trim/1)
+
+if config_env() in [:prod, :dev] and "search" in scopes do
+  enabled =
+    System.get_env("SEARCH_ARTIMENTS_ENABLED", "true") |> String.trim() |> String.downcase()
+
+  unless enabled in ["false", "0", "no", "off"] do
+    raise "搜索接管前必须关闭旧供应商入口"
+  end
+
+  generation = System.fetch_env!("SEARCH_WRITER_GENERATION")
+
+  case Integer.parse(generation) do
+    {value, ""} when value > 0 ->
+      target = %{
+        provider: "algolia",
+        account: System.fetch_env!("ALGOLIA_APPLICATION_ID"),
+        environment: System.fetch_env!("SEARCH_WRITER_ENVIRONMENT"),
+        index: System.fetch_env!("ALGOLIA_INDEX_NAME"),
+        generation: value
+      }
+
+      unless Enum.all?(
+               [target.account, target.environment, target.index],
+               &(String.trim(&1) != "")
+             ) do
+        raise "搜索写权身份不能为空"
+      end
+
+      config :groupher_server, :search_writer_target, target
+
+      config :groupher_server, :search_artiments,
+        platform: GroupherServer.CMS.SearchArtiments.Disabled
+
+    _ ->
+      raise "SEARCH_WRITER_GENERATION 必须为正整数"
+  end
+end
+
+# 仅 Dev Hub 托管的单 Worker 可以声明本机完整覆盖；生产 isolate 不作此推断。
+if endpoint = System.get_env("MCP_PRODUCER_HEALTH_ENDPOINT") do
+  uri = URI.parse(endpoint)
+
+  unless is_binary(uri.host) and is_nil(uri.userinfo) and is_nil(uri.query) and
+           is_nil(uri.fragment) and
+           uri.scheme in if(production, do: ["https"], else: ["http", "https"]) do
+    raise "MCP_PRODUCER_HEALTH_ENDPOINT must be a valid service URL"
+  end
+
+  topology =
+    if config_env() == :dev and System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" do
+      :single_managed_worker
+    else
+      :unverified
+    end
+
+  config :groupher_server, GroupherServer.Monitor.Mcp.ProducerHealth,
+    endpoint: endpoint,
+    topology: topology
 end

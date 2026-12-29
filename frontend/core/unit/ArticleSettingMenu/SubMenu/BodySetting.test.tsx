@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ContentPublishError } from '~/lib/contentPublisher'
 
+import S from '../schema'
 import BodySetting from './BodySetting'
 
 const mocks = vi.hoisted(() => ({
@@ -13,7 +14,10 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
 }))
 
-vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.browserGraphQLRequest }))
+vi.mock('~/graphql/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/graphql/client')>()),
+  browserGraphQLRequest: mocks.browserGraphQLRequest,
+}))
 vi.mock('~/hooks/useViewingArticle', () => ({
   default: () => ({
     article: { id: 'article-id', title: 'Published title' },
@@ -75,6 +79,120 @@ beforeEach(() => {
 })
 
 describe('BodySetting', () => {
+  it('publishes only a saved revision with its observed public head and retries the same command after a lost response', async () => {
+    let revision = 2
+    const attempts: Array<Record<string, unknown>> = []
+    mocks.browserGraphQLRequest.mockImplementation(async (doc, input) => {
+      if (doc === S.publishArticle) {
+        attempts.push(input)
+        if (attempts.length === 1) throw new TypeError('网络连接中断')
+        revision = 3
+        return { publishArticle: { snapshotId: 'new-snapshot' } }
+      }
+      return {
+        articleWorkingCopies: [
+          {
+            ...workingCopy.articleWorkingCopies[0],
+            publishedSnapshot: {
+              id: 'old-snapshot',
+              sourceWorkingCopyId: 'copy-id',
+              sourceRevision: revision,
+            },
+          },
+        ],
+      }
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <BodySetting onBack={vi.fn()} canPublish />
+      </QueryClientProvider>,
+    )
+    const publish = await screen.findByRole('button', { name: '发布修改' })
+    fireEvent.click(publish)
+    await screen.findByText('网络连接中断')
+    await waitFor(() => expect(publish).toBeEnabled())
+    fireEvent.click(publish)
+    await waitFor(() => expect(attempts).toHaveLength(2))
+    expect(attempts[0]).toEqual({
+      articleId: 'article-id',
+      community: 'community',
+      commandId: expect.any(String),
+      source: { workingCopyId: 'copy-id', revision: 3 },
+      expectedPublicSnapshotId: 'old-snapshot',
+    })
+    expect(attempts[1]).toEqual(attempts[0])
+    await waitFor(() => expect(publish).toBeDisabled())
+  })
+
+  it('saves a changed note without editing the body and retries the same command', async () => {
+    const notes = [
+      { id: 'a', note: '甲' },
+      { id: 'b', note: '乙' },
+    ]
+    mocks.browserGraphQLRequest.mockResolvedValue({
+      articleWorkingCopies: [{ ...workingCopy.articleWorkingCopies[0], annotationNotes: notes }],
+    })
+    mocks.saveArticleBodyWorkingCopy.mockRejectedValueOnce(
+      new ContentPublishError('unknown', { code: 'transport_unknown', status: 0 }),
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BodySetting onBack={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    const fields = await screen.findAllByRole('textbox', { name: '标注短评' })
+    fireEvent.change(fields[1], { target: { value: '更新' } })
+    const save = screen.getByRole('button', { name: '保存正文' })
+    fireEvent.click(save)
+    await screen.findByRole('alert')
+    fireEvent.click(save)
+    await waitFor(() => expect(mocks.saveArticleBodyWorkingCopy).toHaveBeenCalledTimes(2))
+    const first = mocks.saveArticleBodyWorkingCopy.mock.calls[0][0]
+    expect(first.annotationNotes).toEqual([{ id: 'b', note: '更新' }])
+    expect(first.value).toEqual(JSON.parse(bodyJson))
+    expect(mocks.saveArticleBodyWorkingCopy.mock.calls[1][0]).toEqual(first)
+  })
+
+  it('saves the selected removal and leaves other annotations out of the patch', async () => {
+    const source = {
+      articleWorkingCopies: [
+        {
+          ...workingCopy.articleWorkingCopies[0],
+          annotationNotes: [{ id: 'a', note: 'Original' }],
+        },
+      ],
+    }
+    mocks.browserGraphQLRequest.mockImplementation((_doc, variables) =>
+      Promise.resolve(
+        variables.target
+          ? { widgetEditorItems: [{ id: 'a', label: 'Original', itemType: 'ANNOTATION' }] }
+          : source,
+      ),
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BodySetting onBack={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    fireEvent.change(await screen.findByRole('textbox', { name: '标注短评' }), {
+      target: { value: 'Discarded with item' },
+    })
+    const summary = await screen.findByText('编辑标注与附件')
+    fireEvent.click(summary)
+    await screen.findByRole('button', { name: '移除' })
+    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    expect(screen.queryByRole('textbox', { name: '标注短评' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '保存正文' }))
+    await waitFor(() => expect(mocks.saveArticleBodyWorkingCopy).toHaveBeenCalledOnce())
+    const [payload] = mocks.saveArticleBodyWorkingCopy.mock.calls[0]
+    expect(payload.itemEdits).toEqual([{ id: 'a', itemType: 'ANNOTATION', remove: true }])
+    expect(payload.annotationNotes).toBeUndefined()
+    expect(payload.value).toEqual(JSON.parse(bodyJson))
+  })
+
   it('saves only the changed body through the Article WorkingCopy publisher', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(

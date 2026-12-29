@@ -62,7 +62,7 @@ defmodule GroupherServer.CMS.Articles.Commands.Move do
     change(fn canonical, operation_ref ->
       with {:ok, source_binding} <- source_binding(source, canonical.id),
            {:ok, :pass} <- BindingReview.remove_binding_review(canonical, source, operation_ref),
-           {:ok, moved} <- BindingPersist.move(canonical, source, destination),
+           {:ok, moved} <- BindingPersist.move(canonical, source, destination, operation_ref),
            {:ok, destination_binding} <- Store.binding(moved.id, destination.id),
            {:ok, _binding} <- Tags.replace(destination_binding, tag_ids),
            {:ok, :pass} <-
@@ -84,7 +84,8 @@ defmodule GroupherServer.CMS.Articles.Commands.Move do
                canonical.thread,
                operation_ref
              ),
-           {:ok, :pass} <- CMS.SearchArtiments.Indexer.enqueue_upsert(moved) do
+           {:ok, :pass} <- CMS.SearchArtiments.Indexer.enqueue_upsert(moved),
+           {:ok, _} <- CMS.SearchArtiments.SourceJoint.binding(canonical, operation_ref) do
         {:ok, canonical}
       end
     end)

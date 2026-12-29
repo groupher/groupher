@@ -1,4 +1,3 @@
-import RestrictedCommentFromHash from '@community/components/RestrictedCommentFromHash'
 import RestrictedResource from '@community/components/RestrictedResource'
 import { communityQueries, docTreeClientQuery } from '@community/query/queries'
 import { loadResourceWithStatus } from '@community/query/restrictedResource'
@@ -8,6 +7,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { THREAD } from '~/const/thread'
 import ArticleQueryProvider from '~/query/ArticleQueryProvider'
 import ArticleFooter from '~/unit/ArticleView/ArticleFooter'
+import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import DocThread from '~/unit/DocThread'
 
 export const Route = createFileRoute('/$community/doc/$id/$slug')({
@@ -48,17 +48,13 @@ function DocArticle() {
   const { restricted } = Route.useLoaderData()
   const { community, id } = Route.useParams()
   if (restricted) {
-    return (
-      <>
-        <RestrictedResource node={restricted} />
-        <RestrictedCommentFromHash community={community} articleId={id} />
-      </>
-    )
+    return <RestrictedResource node={restricted} />
   }
   return (
     <ArticleQueryProvider community={community} innerId={id} thread={THREAD.DOC}>
       <>
         <DocThread article community={community} innerId={Number(id)} />
+        <PostSubscription thread='DOC' innerId={Number(id)} />
         <ArticleFooter />
       </>
     </ArticleQueryProvider>

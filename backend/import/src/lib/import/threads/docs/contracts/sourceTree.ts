@@ -14,6 +14,7 @@ import {
   optionalBoolean,
   optionalString,
   record,
+  repositoryRoot,
   string,
 } from './decoder'
 
@@ -150,7 +151,7 @@ export const decodeSourceTree = (value: unknown, limits: TSourceTreeLimits = {})
         string(item, `sourceTree.source.configPaths[${index}]`, 1_024),
       ),
       framework: string(source.framework, 'sourceTree.source.framework', 64),
-      root: string(source.root, 'sourceTree.source.root', 1_024),
+      root: repositoryRoot(source.root, 'sourceTree.source.root'),
     },
   }
 }

@@ -55,7 +55,7 @@ GitHub 的 Actions 失败通知取决于接收者 notification/watch 设置；�
 自动升级/付款逻辑。配置代码已提供不代表定时任务已生效；部署记录须保留实际 run 链接。
 
 ```sh
-node --test ops/press/free-guard.test.mjs
+bun test --timeout 120000 ops/press/free-guard.test.mjs
 node ops/press/free-guard.mjs
 # 每次修改 zone/route（包括重新部署 router/auth）后必须执行：
 node ops/press/free-guard.mjs --routes-only
@@ -73,8 +73,10 @@ node ops/press/free-guard.mjs --routes-only
 request 口径不同，此阈值只是保守预警，不能保证耗尽前一定触发，也不能当作精确余额。
 Hyperdrive SQL 额度与 Phoenix 回源专项告警仍待后续配置，本脚本不能替代它们。
 
-公共探针检查 edge-router/Auth/Press health、`home/llms.txt` 可读及 Press origin 同路径 no-store
-404；低流量时直接捕获失败，不依赖错误率的最小样本。平台拒绝可能发生在用户代码执行前，
+公共探针检查 edge-router/Auth/Press health，以及同一个社区的 `llms.txt` 在主站返回 200、
+在 Press origin 返回 no-store 404。在 GitHub Environment `press-production` 中设置
+`PRESS_PROBE_COMMUNITY` 为启用了 `llms.txt` 的公开社区 slug。缺省使用 `home`。
+探针失败直接告警，不依赖错误率的最小样本。平台拒绝可能发生在用户代码执行前，
 必须结合外部探针与 Cloudflare Metrics 的 `exceededCpu`/1027 查看，不能只统计应用日志。
 GitHub schedule 为 best-effort，可能延迟；半小时检查不构成可用性 SLA。
 

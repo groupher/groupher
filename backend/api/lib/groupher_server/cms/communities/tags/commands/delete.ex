@@ -48,7 +48,7 @@ defmodule GroupherServer.CMS.Communities.Tags.Commands.Delete do
     end)
 
     change(fn candidate, operation_ref ->
-      Mutation.delete(candidate.id, operation_ref: operation_ref)
+      Mutation.delete(candidate.id, operation_ref: operation_ref, actor_id: actor.id)
     end)
 
     confirm(fn deleted ->

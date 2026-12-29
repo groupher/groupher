@@ -163,7 +163,7 @@ access、identity 或执行协议。
 
 ## 9. 编译合同与门禁
 
-每个 pipeline 编译为 `__pipeline_contracts__/0` metadata。当前自动化只保留两层：
+每个 pipeline 编译为 `__pipeline_contracts__/0` 元数据。两项检查共用同一份编译合同，按 `CMS.CommandPipelineAdapter` 识别生产流水线。Accounts、Messaging 和 Subs 中使用该适配器的命令也纳入清单和调用图。当前自动化只保留两层：
 
 ```bash
 mix cms.pipeline.check --check

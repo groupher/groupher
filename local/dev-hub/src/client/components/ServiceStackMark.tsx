@@ -7,7 +7,7 @@ import {
   siFastapi,
   siGraphql,
   siLit,
-  siNodedotjs,
+  siBun,
   siOpenid,
   siPhoenixframework,
   siReact,
@@ -96,7 +96,7 @@ const TECHNOLOGY_ICONS: Record<Exclude<TTechnology, 'authjs' | 'uvicorn'>, TIcon
     color: '#ff4b1f',
     assetUrl: honoLogoUrl,
   },
-  nodejs: fromSimpleIcon(siNodedotjs),
+  bun: fromSimpleIcon(siBun),
   lit: fromSimpleIcon(siLit),
   oauth: {
     ...fromSimpleIcon(siOpenid),

@@ -1,16 +1,26 @@
+import { useEffect, useRef } from 'react'
+
 import useTrans from '~/hooks/useTrans'
 
 import useSalon from '../salon/dashboard_intros/section_nav'
-import INTROS, { SECTIONS } from './constant'
-import type { TIntroSection } from './spec'
+import { chapters } from './catalog'
 
-export default function SectionNav({ active }: { active: TIntroSection }) {
+export default function SectionNav({ active }: { active: string }) {
   const { t } = useTrans()
   const s = useSalon()
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const tree = nav.current
+    const link = tree?.querySelector<HTMLElement>('[aria-current="location"]')
+    if (!tree || !link) return
+    const delta = link.getBoundingClientRect().top - tree.getBoundingClientRect().top
+    if (delta < 0) tree.scrollTop += delta
+    else if (delta + link.offsetHeight > tree.clientHeight)
+      tree.scrollTop += delta + link.offsetHeight - tree.clientHeight
+  }, [active])
   return (
-    <nav className={s.wrapper} aria-labelledby='dashboard-title'>
-      {SECTIONS.map((id) => {
-        const { title, color, icon: Icon } = INTROS[id]
+    <nav ref={nav} className={s.wrapper} aria-labelledby='dashboard-title'>
+      {chapters.map(({ id, color, title, icon: Icon }) => {
         const current = active === id
         return (
           <a

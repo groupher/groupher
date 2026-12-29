@@ -7,12 +7,17 @@ import { viewerQueryKeys } from '~/query/key'
 import useAccount from '~/stores/account/hooks'
 import { artimentReviewNotice } from '~/unit/CMSReview/schema'
 
-type TProps = { target: ArtimentReviewTargetInput }
+type TProps = {
+  target: ArtimentReviewTargetInput
+  authorLogin: string | undefined
+}
 
-export default function ReviewNotice({ target }: TProps) {
+export default function ReviewNotice({ target, authorLogin }: TProps) {
   const { t } = useTrans()
-  const { accountScope } = useAccount()
+  const { accountScope, user } = useAccount()
+  const canReadNotice = Boolean(accountScope && authorLogin && user?.login === authorLogin)
   const query = useQuery({
+    enabled: canReadNotice,
     queryKey: viewerQueryKeys.artimentReview(accountScope || 'anonymous', target),
     queryFn: async () => {
       const response = await browserGraphQLRequest(artimentReviewNotice, { target })
@@ -21,7 +26,7 @@ export default function ReviewNotice({ target }: TProps) {
     staleTime: 10_000,
   })
 
-  if (!query.data) return null
+  if (!canReadNotice || !query.data) return null
 
   const message =
     query.data.status === 'checking'

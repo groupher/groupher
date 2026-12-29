@@ -1,6 +1,6 @@
 # 共享前端别名重命名
 
-> 历史实施记录：下文的 Dashboard type-check 名称来自旧 workspace，当前对应应用为 Dash。
+> 历史实施记录：下文的 Dashboard type-check 名称来自旧 workspace，当前对应应用为 Workspace（`frontend/workspace`）。下文保留原始迁移路径。
 
 > 状态：已实现。
 >
@@ -85,7 +85,6 @@ Switcher
 Toaster
 Tooltip
 UserList
-WordsCounter
 ```
 
 在这次迁移中，`ui`不需要成为一个严格的设计系统包。带有少量 Groupher 特定假设的组件，只要仍然是共享的展示或交互原语，也可以保留在这里。

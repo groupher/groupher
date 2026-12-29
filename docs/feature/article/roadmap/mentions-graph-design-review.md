@@ -1,5 +1,7 @@
 # MentionsGraph 全链路设计与实现评审
 
+> 本文保留前序设计与验收记录。后续目标由[内容引用与一跳图](mentions.md)取代，旧版本、权限及发布门槛不再沿用。
+
 > 本文记录该阶段的设计与验收范围。当前入口见[模块说明](../README.md)。
 
 > 状态：第 1–12 节保留阶段性设计与复核；当前工作区简化边界见第 13 节及[当前关系合同](../mentions-graph-sync-contract.md)。B4 空库切换已执行；本轮简化改造尚未部署。
@@ -79,7 +81,7 @@ GraphQL 图页 / 列表
 | `Commands.CaptureCurrentVersion.execute_in_transaction` 被 Article、Doc、Comment、Ticket 的其他写入流程调用 | 它不是独立的完整业务 Command；名称暴露了实现步骤，且六七个位置参数难辨                        | 由 `CMS.ArtimentMentions` 提供一个表达业务动作的内部入口，例如 `record_mentions(body, source)`；实际输入结构应按现有写入 Command 的正文和身份对象确定，不先引入万能参数包。独立初始化、重建仍保留各自授权入口。        |
 | `Parser.candidates`、`parse`、`validate_url_lengths`、`validate_identity_types`、`parse_for_initialization` | 多次遍历 AST；解析、数据库确认、初始化特例放在同一大文件内；`candidates` 不是调用方关心的概念 | `Parser.mentions(ast)` 一次取得结构化 `a/link` 与 `mention` 输入。Content Publisher 负责 Plate/Markdown 转换；Mentions 只读 canonical Plate，不扫描 text 节点中的裸 URL/HTML。                                         |
 | `Store` 保存事实、沿用旧关系、计算通知名单、更新当前边、负责多种事务入口                                    | 1158 行中混合规则、持久化和作业编排；`*_in_transaction` 与自开事务函数同时存在                | `Store` 只保留关系表的锁、读写和原子替换；旧引用资格属于记录正文提及的用例规则，通知对象由通知流程确定。发布 Command 拥有发布主事务；独立维护/作业拥有自己的事务。不要把 `Store` 简单改名成 `Persist` 而保留混杂职责。 |
-| `MentionsGraph.Query.one_hop(direction, ...)`                                                               | 对外业务语义被方向参数隐藏；同文件还有图分页、评论入口、pending、cursor 和 SQL 预算           | 对外用 `mentions`、`mentioned_by`；图展开保留 `MentionsGraph.Query.page`。列表按原[结构合同](mentions-graph-refactor.md)归 `ArtimentMentions.Query`，与图查询共用批量可读状态，避免复制 Gate 规则。                  |
+| `MentionsGraph.Query.one_hop(direction, ...)`                                                               | 对外业务语义被方向参数隐藏；同文件还有图分页、评论入口、pending、cursor 和 SQL 预算           | 对外用 `mentions`、`mentioned_by`；图展开保留 `MentionsGraph.Query.page`。列表按原[结构合同](mentions-graph-refactor.md)归 `ArtimentMentions.Query`，与图查询共用批量可读状态，避免复制 Gate 规则。                    |
 
 建议的**目标目录**只表达已有业务边界，不为每个处理阶段建模块：
 

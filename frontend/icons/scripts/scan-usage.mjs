@@ -335,7 +335,7 @@ export function scanModule(file, code, context = {}) {
       const pattern = code.slice(node.arguments[0]?.start, node.arguments[0]?.end)
       if (/(?:icon|glyph|svg|logo|provider)/i.test(pattern)) unknown(node, 'glob-import', pattern)
       if (
-        /@groupher\/icons|\/icons\/(?:logos|site|artwork)/.test(pattern) &&
+        /@groupher\/icons|\/icons\/(?:logos|site|artwork|landing)/.test(pattern) &&
         !file.startsWith('frontend/icons/') &&
         !(testFile.test(file) && /\/logos\/\*/.test(pattern))
       ) {

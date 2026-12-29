@@ -5,6 +5,8 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import type { ReviewBotSubjectType } from '~/graphql/generated/graphql'
 import useTrans from '~/hooks/useTrans'
 import { invalidatePrefix } from '~/query/invalidation'
+import { viewerQueryKeys } from '~/query/key'
+import useAccount from '~/stores/account/hooks'
 
 import { reviewBotConfig, updateReviewBotConfig } from './schema'
 
@@ -34,16 +36,28 @@ const reviewModeLabel = (mode: ReviewMode) => {
 /** Edits the selected community ReviewBot policy using its expected version. */
 export default function ReviewBotSettings({ community }: { community: string }) {
   const { t } = useTrans()
+  const { accountScope } = useAccount()
   const client = useQueryClient()
   const [subjectType, setSubjectType] = useState<ReviewBotSubjectType>('ARTICLE')
   const [draft, setDraft] = useState<TReviewBotDraft | null>(null)
   const commandId = useRef<string | null>(null)
   const scope = { type: 'COMMUNITY' as const, community }
-  const queryKey = ['review-bot-config', community, subjectType]
+  const queryKey = viewerQueryKeys.reviewBotConfig(
+    accountScope || 'anonymous',
+    community,
+    subjectType,
+  )
   const config = useQuery({
     queryKey,
-    queryFn: async () =>
-      (await browserGraphQLRequest(reviewBotConfig, { scope, subjectType })).reviewBotConfig,
+    queryFn: async ({ signal }) =>
+      (
+        await browserGraphQLRequest(
+          reviewBotConfig,
+          { scope, subjectType },
+          { signal, accountScope: accountScope ?? undefined },
+        )
+      ).reviewBotConfig,
+    enabled: !!accountScope,
   })
 
   const currentDraft =
@@ -62,20 +76,24 @@ export default function ReviewBotSettings({ community }: { community: string }) 
   const save = useMutation({
     mutationFn: () => {
       if (!config.data || !currentDraft) throw new Error('ReviewBot configuration is not loaded.')
-      return browserGraphQLRequest(updateReviewBotConfig, {
-        commandId: (commandId.current ??= crypto.randomUUID()),
-        input: {
-          scope,
-          subjectType,
-          expectedVersion: config.data.version,
-          reviewMode: currentDraft.reviewMode,
-          reviewBanWords: currentDraft.reviewBanWords
-            .split('\n')
-            .map((word) => word.trim())
-            .filter(Boolean),
-          reviewPrompt: currentDraft.reviewPrompt,
+      return browserGraphQLRequest(
+        updateReviewBotConfig,
+        {
+          commandId: (commandId.current ??= crypto.randomUUID()),
+          input: {
+            scope,
+            subjectType,
+            expectedVersion: config.data.version,
+            reviewMode: currentDraft.reviewMode,
+            reviewBanWords: currentDraft.reviewBanWords
+              .split('\n')
+              .map((word) => word.trim())
+              .filter(Boolean),
+            reviewPrompt: currentDraft.reviewPrompt,
+          },
         },
-      })
+        { accountScope: accountScope ?? undefined },
+      )
     },
     onSuccess: async () => {
       commandId.current = null

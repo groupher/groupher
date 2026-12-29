@@ -1,4 +1,4 @@
-import FingerPrintSVG from '@groupher/icons/artwork/FingerPrintDuo'
+import FingerPrintSVG from '@groupher/icons/landing/FingerPrintDuo'
 import type { FC } from 'react'
 
 import useSalon from '../../salon/dashboard_intros/admins_tab/content_card'

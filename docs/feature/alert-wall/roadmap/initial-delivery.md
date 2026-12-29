@@ -109,7 +109,7 @@ D5 后旧举报 GraphQL、facade、query/report 模块、阈值 fold 调用点�
 
 ### N2 权限与资源限制
 
-- 修改 `packages/contracts/gate.contract.json`，运行 action generator；Passport Registry parity 验证新 action。
+- 修改 `packages/contracts/permissions/actions.contract.json`，运行 action generator；Passport Registry parity 验证新 action。
 - 新增 `CMS.{Articles,Comments,Docs}.Commands.ApplyReviewDecision` 及对应 Lifecycle apply/end/recompute 接口。
 - typed Access Context 装载 restrictions/epoch；Scope Article/Comment/Doc 增加组合限制 SQL，所有读取入口共用。
 - Public/Binding/DocPublic 统一派生；包括 `articles/draft/store.ex:812` 的 binding 创建初始化，draft_only 初始投影不可公开。

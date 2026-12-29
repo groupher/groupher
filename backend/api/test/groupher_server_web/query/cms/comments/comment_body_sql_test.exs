@@ -337,9 +337,9 @@ defmodule GroupherServer.Test.Query.CMS.Comments.CommentBodySqlTest do
     refute Enum.any?(
              sql,
              &String.contains?(&1, [
-               "comment_reaction_infos",
+               "interaction_reaction_stats",
                "comments_upvotes",
-               "comment_emotion_infos",
+               "interaction_member_previews",
                "post_solutions",
                "interaction_reactions",
                ~s("users")
@@ -356,7 +356,7 @@ defmodule GroupherServer.Test.Query.CMS.Comments.CommentBodySqlTest do
 
     refute Map.has_key?(full, :errors)
     assert full.data["oneComment"]["bodyVersion"] == content["bodyVersion"]
-    assert Enum.any?(full_sql, &String.contains?(&1, "comment_reaction_infos"))
+    assert Enum.any?(full_sql, &String.contains?(&1, "interaction_reaction_stats"))
 
     Repo.insert!(%CMS.Model.ArticleReviewBlock{
       article_id: post.id,

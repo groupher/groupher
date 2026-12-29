@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { attributeSystemRequests, compareRoutes, inspectApproach } from './bundle-compare.mjs'
-import { bytesByEncoding, getAssetFile, getStaticRouteFiles, sumSizes } from './bundle-evidence.mjs'
+import {
+  bytesByEncoding,
+  firstViewScriptIdentity,
+  getAssetFile,
+  getStaticRouteFiles,
+  normalizeBuildAssetNames,
+  sumSizes,
+} from './bundle-evidence.mjs'
 import {
   bundleReportInputHash,
   bundleRouteInputHash,
@@ -60,7 +67,7 @@ function chunk(sha256, modules) {
 }
 
 const glyph = module('frontend/icons/generated/react/site/geometry/glyph-a.tsx')
-const business = module('frontend/dash/src/routes/home.tsx')
+const business = module('frontend/workspace/src/routes/home.tsx')
 const trace = [
   {
     url: 'https://assets.invalid/assets/shared.js',
@@ -122,10 +129,10 @@ test('Widget graph rejects React and Gallery and audits rendered geometry only',
 function route(id, gzipBytes, brotliBytes, conditions = { compression: 1 }) {
   return {
     id,
-    host: 'dash',
+    host: 'workspace',
     path: '/' + id,
     inputs: { zero: stableHash('zero-build'), expectedGlyphs: [] },
-    conditions: { ...conditions, host: 'dash', route: '/' + id },
+    conditions: { ...conditions, host: 'workspace', route: '/' + id },
     browser: {
       status: 'measured',
       first: {
@@ -158,7 +165,10 @@ const report = (routes, revision) => {
     snapshotId,
     upstream,
     builds: Object.fromEntries(
-      routes.map(({ host }) => [host, { hashes: { clientGraph: stableHash(revision + '-build') } }]),
+      routes.map(({ host }) => [
+        host,
+        { hashes: { clientGraph: stableHash(revision + '-build') } },
+      ]),
     ),
     routes: routes.map((row) => ({
       ...row,
@@ -188,6 +198,87 @@ test('gzip and Brotli are enforced independently on each route', () => {
     ['failed', 'passed'],
   )
   assert.match(result[0].reasons.join(), /Brotli/)
+})
+
+test('only unambiguous emitted asset filenames are normalized', () => {
+  const baseline = normalizeBuildAssetNames([{ file: 'assets/vendor-1abCD_ef.js' }])
+  const candidate = normalizeBuildAssetNames([{ file: 'assets/vendor-2abCD_ef.js' }])
+  assert.equal(
+    baseline('import "./vendor-1abCD_ef.js";'),
+    candidate('import "./vendor-2abCD_ef.js";'),
+  )
+  assert.notEqual(
+    baseline('import "./vendor-1abCD_ef.js";foo(1);'),
+    candidate('import "./vendor-2abCD_ef.js";foo(2);'),
+  )
+  const distinct = normalizeBuildAssetNames([
+    { file: 'assets/vendor-1abCD_ef.js' },
+    { file: 'assets/vendor-2abCD_ef.js' },
+  ])
+  assert.equal(distinct('import "./vendor-1abCD_ef.js";'), 'import "./vendor-1abCD_ef.js";')
+  assert.equal(baseline('import "./other-1abCD_ef.js";'), 'import "./other-1abCD_ef.js";')
+})
+
+test('chunks sharing a filename stem retain their distinct Vite entry identities', () => {
+  const baseline = normalizeBuildAssetNames([
+    { file: 'assets/dashboard-En123456.js', facade: 'en/dashboard.ts' },
+    { file: 'assets/dashboard-Zh123456.js', facade: 'zh/dashboard.ts' },
+  ])
+  const candidate = normalizeBuildAssetNames([
+    { file: 'assets/dashboard-Zh234567.js', facade: 'zh/dashboard.ts' },
+    { file: 'assets/dashboard-En234567.js', facade: 'en/dashboard.ts' },
+  ])
+  assert.equal(
+    baseline('import(`./dashboard-En123456.js`)'),
+    candidate('import(`./dashboard-En234567.js`)'),
+  )
+  assert.notEqual(
+    baseline('import(`./dashboard-En123456.js`)'),
+    candidate('import(`./dashboard-Zh234567.js`)'),
+  )
+})
+
+test('first-view identity requires the exact emitted script for every captured response', async () => {
+  const entry = {
+    url: 'https://example.com/landing/assets/vendor-1abCD_ef.js',
+    phase: 'first',
+    resource: 'js',
+    status: 200,
+    sha256: 'served-hash',
+  }
+  const asset = (file) =>
+    file === 'assets/vendor-1abCD_ef.js'
+      ? { sha256: 'served-hash', identity: 'script-identity' }
+      : null
+  const identity = await firstViewScriptIdentity([entry], 'landing', asset)
+  assert.match(identity, /^[a-f0-9]{64}$/)
+  assert.equal(await firstViewScriptIdentity([entry, entry], 'landing', asset), identity)
+  assert.equal(
+    await firstViewScriptIdentity(
+      [entry, { ...entry, url: 'https://other.com/other.js' }],
+      'landing',
+      asset,
+    ),
+    null,
+  )
+  assert.equal(
+    await firstViewScriptIdentity([{ ...entry, sha256: 'different' }], 'landing', asset),
+    null,
+  )
+})
+
+test('compressed growth is only waived for equal raw sizes and matching script identity', () => {
+  const before = route('a', 300, 200)
+  const after = route('a', 308, 202)
+  const identity = stableHash('identical normalized JavaScript')
+  before.browser.firstViewScriptIdentity = identity
+  after.browser.firstViewScriptIdentity = identity
+  assert.equal(compare([before], [after])[0].status, 'passed')
+  after.browser.first.resources.js.bytes.bytes += 1
+  assert.equal(compare([before], [after])[0].status, 'failed')
+  after.browser.first.resources.js.bytes.bytes -= 1
+  after.browser.firstViewScriptIdentity = stableHash('changed script')
+  assert.equal(compare([before], [after])[0].status, 'failed')
 })
 
 test('Landing allows up to 128 bytes of Brotli growth per route', () => {
@@ -344,7 +435,7 @@ test('only unchanged, Rich Editor-owned Lucide modules are excluded from the sys
   const editor = 'node_modules/@groupher/rich-editor/dist/editor.js'
   const inherited = inspectApproach({
     files,
-    host: 'dash',
+    host: 'workspace',
     baselineGraph,
     providerProvenance: { [iconId]: [editor] },
   })
@@ -356,14 +447,14 @@ test('only unchanged, Rich Editor-owned Lucide modules are excluded from the sys
     { [iconId]: [editor, 'frontend/icons/site/provider.ts'] },
   ]) {
     assert.deepEqual(
-      inspectApproach({ files, host: 'dash', baselineGraph, providerProvenance }).forbidden,
+      inspectApproach({ files, host: 'workspace', baselineGraph, providerProvenance }).forbidden,
       [iconId],
     )
   }
   assert.deepEqual(
     inspectApproach({
       files,
-      host: 'dash',
+      host: 'workspace',
       baselineGraph: { files: [chunk('before', [{ ...dependency, bytes: 16 }])] },
       providerProvenance: { [iconId]: [editor] },
     }).forbidden,
@@ -373,10 +464,10 @@ test('only unchanged, Rich Editor-owned Lucide modules are excluded from the sys
 
 test('the same application entry remains attributable when the zero build repartitions modules', () => {
   const entry = { entry: true, facade: 'node_modules/@tanstack/react-start/client.tsx' }
-  const initial = chunk('shared', [business, glyph, module('frontend/dash/src/settings.ts')])
+  const initial = chunk('shared', [business, glyph, module('frontend/workspace/src/settings.ts')])
   const noIcons = chunk('zero', [business])
   const result = attributeSystemRequests({
-    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    route: { host: 'workspace', browser: { trace: [trace[0]] } },
     files: [{ ...initial, ...entry }],
     zeroFiles: [{ ...noIcons, ...entry }],
   })
@@ -384,7 +475,7 @@ test('the same application entry remains attributable when the zero build repart
   assert.equal(result.requests[0].role, 'shared')
 
   const newMixed = attributeSystemRequests({
-    route: { host: 'dash', browser: { trace: [trace[0]] } },
+    route: { host: 'workspace', browser: { trace: [trace[0]] } },
     files: [initial],
     zeroFiles: [noIcons],
   })

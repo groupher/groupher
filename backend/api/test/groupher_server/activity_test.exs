@@ -372,7 +372,9 @@ defmodule GroupherServer.Test.ActivityTest do
     article = Repo.get!(CMS.Model.Article, post.id)
 
     assert {:ok, _binding} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(article, destination) end)
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
+             end)
 
     assert {:ok, source_event} =
              Activity.log(Map.put(post, :community_id, community.id), :restored, actor: user)

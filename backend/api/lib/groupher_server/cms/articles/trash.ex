@@ -13,7 +13,8 @@ defmodule GroupherServer.CMS.Articles.Trash do
 
   alias GroupherServer.{Activity, AlertWall, CMS, Repo, Pagi}
   alias CMS.Articles.ErrorCat, as: ArticleErrorCat
-  alias CMS.Articles.{Effects, Lifecycle, Bindings}
+  alias CMS.Articles.{BindingInstances, Effects, Lifecycle, Bindings}
+  alias CMS.Articles.CoAuthors.Effects, as: CoAuthorEffects
   alias CMS.Communities.Tags.Stats
 
   alias CMS.Model.{
@@ -159,6 +160,11 @@ defmodule GroupherServer.CMS.Articles.Trash do
          %Community{} = community <- Repo.get(Community, item.community_id) do
       CMS.Gate.with_community_check(actor, :restore, community, article, fn canonical ->
         with {:ok, lifecycle} <- Lifecycle.lock(canonical),
+             {:ok, :verified} <-
+               BindingInstances.verify_community_bindings_in_transaction(community.id, [
+                 canonical.id
+               ]),
+             {:ok, _} <- CoAuthorEffects.article_visibility_changed(canonical, [community.id]),
              {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, item.restore_state),
              {:ok, _deleted} <- Repo.delete(item),
              {:ok, _ticket_effect} <-
@@ -173,7 +179,19 @@ defmodule GroupherServer.CMS.Articles.Trash do
              {:ok, _} <- update_community_count(canonical, community),
              {:ok, _} <- delete_empty_action(item.trash_action_id),
              {:ok, %{inner_id: inner_id}} <-
-               Bindings.get(%{article_id: canonical.id}, community) do
+               Bindings.get(%{article_id: canonical.id}, community),
+             {:ok, _} <-
+               CMS.SearchArtiments.SourceJoint.article(
+                 canonical,
+                 Keyword.fetch!(opts, :operation_ref),
+                 :restore
+               ),
+             {:ok, _} <-
+               CMS.Articles.Effects.recheck_comment_notices(
+                 canonical,
+                 :platform,
+                 Keyword.fetch!(opts, :operation_ref)
+               ) do
           _ = CMS.SearchArtiments.Indexer.enqueue_upsert(canonical)
           {:ok, Map.put(canonical, :inner_id, inner_id)}
         end
@@ -191,7 +209,10 @@ defmodule GroupherServer.CMS.Articles.Trash do
     with {:ok, opts} <- validate_operation_ref_opts(opts),
          %Community{} = community <- Repo.get(Community, item.community_id),
          {:ok, lifecycle} <- Lifecycle.lock(canonical),
-         {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, item.restore_state),
+         {:ok, :verified} <-
+           BindingInstances.verify_community_bindings_in_transaction(community.id, [canonical.id]),
+         {:ok, _} <- CoAuthorEffects.article_visibility_changed(canonical, [community.id]),
+         {:ok, restored} <- Lifecycle.transition(lifecycle, item.restore_state),
          {:ok, _deleted} <- Repo.delete(item),
          {:ok, _ticket_effect} <-
            reconcile_linked_tickets(
@@ -201,67 +222,31 @@ defmodule GroupherServer.CMS.Articles.Trash do
              Keyword.fetch!(opts, :operation_ref),
              :post_restore
            ),
+         {:ok, _} <-
+           CMS.Articles.PostRecovery.register(
+             canonical,
+             community.id,
+             restored,
+             Keyword.fetch!(opts, :operation_ref)
+           ),
          {:ok, _} <- update_tag_stats(canonical, 1),
          {:ok, _} <- update_community_count(canonical, community),
          {:ok, _} <- delete_empty_action(item.trash_action_id),
-         {:ok, %{inner_id: inner_id}} <- Bindings.get(%{article_id: canonical.id}, community) do
+         {:ok, %{inner_id: inner_id}} <- Bindings.get(%{article_id: canonical.id}, community),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.article(
+             canonical,
+             Keyword.fetch!(opts, :operation_ref),
+             :restore
+           ),
+         {:ok, _} <-
+           CMS.Articles.Effects.recheck_comment_notices(
+             canonical,
+             :platform,
+             Keyword.fetch!(opts, :operation_ref)
+           ) do
       _ = CMS.SearchArtiments.Indexer.enqueue_upsert(canonical)
       {:ok, Map.put(canonical, :inner_id, inner_id)}
-    else
-      nil -> {:error, CMS.Articles.ErrorCat.article_not_found("article not found")}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  @doc "Permanently deletes one trashed aggregate or delegates a Doc branch deletion."
-  @spec permanently_delete(
-          Ecto.UUID.t() | TrashedArticle.t(),
-          term(),
-          keyword()
-        ) ::
-          {:ok, map() | :done} | {:error, term()}
-  def permanently_delete(item_or_id, actor, opts \\ [])
-
-  def permanently_delete(item_or_id, actor, opts) do
-    with {:ok, opts} <- validate_operation_ref_opts(opts),
-         {:ok, %TrashedArticle{} = item} <- resolve_item(item_or_id),
-         %Article{} = article <- Repo.get(Article, item.article_id),
-         %Community{} = community <- Repo.get(Community, item.community_id) do
-      CMS.Gate.with_community_check(
-        actor,
-        :permanently_delete,
-        community,
-        article,
-        fn canonical ->
-          action_id = item.trash_action_id
-
-          with {:ok, :pass} <-
-                 unlink_ticket_sources_before_delete(
-                   canonical,
-                   community,
-                   actor,
-                   Keyword.fetch!(opts, :operation_ref)
-                 ),
-               {:ok, lifecycle} <- Lifecycle.lock(canonical),
-               {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, :destroy),
-               {:ok, _event} <-
-                 activity(canonical, :permanently_deleted, actor, item.trash_action,
-                   source: activity_source(opts),
-                   operation_ref: Keyword.fetch!(opts, :operation_ref)
-                 ),
-               {:ok, _mention_endpoints} <-
-                 CMS.ArtimentMentions.mark_deleted(%{
-                   type: canonical.thread,
-                   article_id: canonical.id
-                 }),
-               {:ok, _history} <-
-                 CMS.Articles.RetainedHistory.remove_workspace(canonical, item.community_id),
-               {:ok, _} <- delete_empty_action(action_id) do
-            _ = CMS.SearchArtiments.Indexer.enqueue_delete(canonical)
-            {:ok, %{done: true, article_id: canonical.id}}
-          end
-        end
-      )
     else
       nil -> {:error, CMS.Articles.ErrorCat.article_not_found("article not found")}
       {:error, reason} -> {:error, reason}
@@ -289,6 +274,9 @@ defmodule GroupherServer.CMS.Articles.Trash do
            ),
          {:ok, lifecycle} <- Lifecycle.lock(canonical),
          {:ok, _lifecycle} <- Lifecycle.transition(lifecycle, :destroy),
+         {:ok, _} <- CoAuthorEffects.article_visibility_changed(canonical, [item.community_id]),
+         {:ok, :terminated} <- CMS.Interactions.terminate("article", [canonical.id]),
+         {:ok, :terminated} <- CMS.Interactions.terminate("comment", comment_ids),
          {:ok, :pass} <-
            AlertWall.mark_target_deleted_in_transaction(
              :article,
@@ -303,20 +291,31 @@ defmodule GroupherServer.CMS.Articles.Trash do
              operation_ref: Keyword.fetch!(opts, :operation_ref)
            ),
          {:ok, _mention_endpoints} <-
-           CMS.ArtimentMentions.mark_deleted(%{
-             type: canonical.thread,
-             article_id: canonical.id
-           }),
+           CMS.Mentions.remove_in_transaction({:article, canonical.id}),
          {:ok, :pass} <-
            CMS.Articles.RetainedHistory.ensure_unprotected(canonical, item.community_id),
+         {:ok, disposition} when disposition in [:registered, :suppressed] <-
+           CMS.SearchArtiments.Indexer.register_permanent_deletion(
+             canonical,
+             Keyword.fetch!(opts, :operation_ref)
+           ),
          {:ok, _references} <- CMS.Articles.PermanentArticle.prepare_delete(canonical),
          {:ok, _history} <-
-           CMS.Articles.RetainedHistory.remove_workspace(canonical, item.community_id),
+           CMS.Articles.RetainedHistory.remove_workspace(
+             canonical,
+             item.community_id,
+             Keyword.fetch!(opts, :operation_ref)
+           ),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.binding(
+             canonical,
+             Keyword.fetch!(opts, :operation_ref),
+             :destroy
+           ),
          {:ok, _versions} <-
            CMS.Articles.PermanentVersions.purge_in_transaction(canonical, item.community_id),
          {:ok, _deleted_article} <- Repo.delete(canonical),
          {:ok, _} <- delete_empty_action(action_id) do
-      _ = CMS.SearchArtiments.Indexer.enqueue_delete(canonical)
       {:ok, %{done: true, article_id: canonical.id}}
     end
   end
@@ -525,6 +524,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
     with {:ok, opts} <- validate_operation_ref_opts(opts),
          {:ok, %{community: %Community{}}} <- Bindings.get(article, community),
          {:ok, lifecycle} <- Lifecycle.lock(article),
+         {:ok, _} <- CoAuthorEffects.article_visibility_changed(article, [community.id]),
          {:ok, action} <-
            create_action(community, actor, %{
              root_type: :article,
@@ -544,7 +544,19 @@ defmodule GroupherServer.CMS.Articles.Trash do
              :post_trash
            ),
          {:ok, _} <- update_community_count(article, community),
-         {:ok, _event} <- activity(canonical, :trashed, actor, action, opts) do
+         {:ok, _event} <- activity(canonical, :trashed, actor, action, opts),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.article(
+             article,
+             Keyword.fetch!(opts, :operation_ref),
+             :withdraw
+           ),
+         {:ok, _} <-
+           CMS.Articles.Effects.recheck_comment_notices(
+             article,
+             :platform,
+             Keyword.fetch!(opts, :operation_ref)
+           ) do
       _ = CMS.SearchArtiments.Indexer.enqueue_delete(article)
       {:ok, item}
     else

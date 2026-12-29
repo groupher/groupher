@@ -1,0 +1,1799 @@
+schema {
+  mutation: RootMutationType
+  query: RootQueryType
+}
+
+type RootQueryType {
+  "Return the request's authentication state and the signed-in user, if any."
+  sessionState: SessionState
+
+  "Communities available to the current MCP credential."
+  authorizedCommunities: [AuthorizedCommunity!]!
+
+  "Current public Article headline stats for one Community/thread batch"
+  articleStats(community: String!, thread: Thread!, innerIds: [ID!]!): [ArticleStats!]!
+
+  "Built-in community Web Analysis summary"
+  analysisWebSummary(community: String!, days: Int = 7): AnalysisWebSummary
+
+  "Built-in community Analysis Trends summary and chart"
+  analysisTrendsOverview(community: String!, days: Int = 7): AnalysisTrendsOverview
+
+  "Current active visitors for the built-in community Analysis"
+  analysisActiveVisitors(community: String!): AnalysisWebActive
+
+  "One built-in community Analysis page dimension"
+  analysisTrendPages(community: String!, days: Int = 7, dimension: AnalysisTrendPagesDimension!): AnalysisTrendPagesSection
+
+  "One built-in community Analysis source dimension"
+  analysisTrendSources(community: String!, days: Int = 7, dimension: AnalysisTrendSourcesDimension!): AnalysisTrendSourcesSection
+
+  "One built-in community Analysis environment dimension"
+  analysisTrendEnvironment(community: String!, days: Int = 7, dimension: AnalysisTrendEnvironmentDimension!): AnalysisTrendEnvironmentSection
+
+  "One built-in community Analysis location dimension"
+  analysisTrendLocation(community: String!, days: Int = 7, dimension: AnalysisTrendLocationDimension!): AnalysisTrendLocationSection
+
+  "UTC weekly traffic cells for built-in community Analysis"
+  analysisTrendTraffic(community: String!, days: Int = 7): AnalysisTrendTrafficSection
+
+  "public community docs side tree"
+  docPublicTree(community: String!): DocPublicTree
+
+  "public community docs cover"
+  docCover(community: String!, view: DocCoverView = PUBLIC): DocCover
+
+  "Look up a community by slug."
+  community(slug: String!, incViews: Boolean = true): Community
+
+  "get community tag groups"
+  communityTagGroups(community: String!, thread: Thread = POST): [CommunityTagGroup]
+
+  "get community tag stats by community, thread and slug"
+  communityTagStats(community: String!, thread: Thread!, slug: String!): CommunityTagStat
+
+  "Reads only the Comment number, body and body revision for editing"
+  commentBody(comment: CommentPathInput!): CommentEditorContent
+
+  "Comment Lite page using the shared offset/cursor pagination contract"
+  commentPage(article: ArticlePathInput!, mode: CommentsMode = REPLIES, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
+
+  "A root comment's flat descendants through the shared Pagi contract"
+  commentReplyPage(comment: CommentPathInput!, filter: CommentPageFilter, pagi: PagiInput): CommentReplyPage!
+
+  "Scheduled rows overlapping a UTC window, or a separate page of unscheduled Tickets."
+  ticketTimeline(
+    community: String!, windowStart: DateTime!, windowEnd: DateTime!, unscheduled: Boolean = false, filter: TicketFilter, pagi: PagiInput
+  ): TicketTimelinePage!
+
+  "Incoming and outgoing edges visible in the Ticket workbench."
+  ticketDependenciesInternal(community: String!, id: UUID!): [TicketDependency!]!
+
+  "The complete public board and its distinct feedback participants."
+  ticketBoardFeedback(community: String!): TicketBoardFeedback!
+
+  "Public feedback sources in the requested scope."
+  ticketFeedbackSources(community: String!, ticketNumber: Int, pagi: PagiInput): FeedbackSourcePage!
+
+  "Public feedback source tickets in the requested scope."
+  ticketFeedbackSourceTickets(community: String!, source: FeedbackSourceInput!, pagi: PagiInput): FeedbackTicketPage!
+
+  "Public User Ticket Kanban columns"
+  ticketKanban(community: String!, pagi: PagiInput): TicketKanbanColumns!
+
+  "Internal User Ticket Kanban columns"
+  ticketKanbanInternal(community: String!, filter: TicketFilter, pagi: PagiInput): TicketKanbanColumns!
+
+  "One public User Ticket page"
+  ticketPage(community: String!, filter: TicketFilter, pagi: PagiInput): TicketPage!
+
+  "One internal User Ticket page"
+  ticketPageInternal(community: String!, filter: TicketFilter, pagi: PagiInput): TicketPage!
+
+  "One public User Ticket by Community-shared number"
+  ticket(community: String!, innerId: Int!): Ticket
+
+  "One internal User, Worker or Case Ticket"
+  ticketInternal(community: String!, id: UUID!): Ticket
+
+  "Internally visible User Tickets linked to one Post"
+  postTicketLinksInternal(community: String!, postId: UUID!): [Ticket!]!
+
+  "Internal Ticket title prefix search"
+  ticketSearch(community: String!, query: String!, type: TicketTypeEnum, pagi: PagiInput): TicketPage!
+
+  "Article Lite page using the shared offset/cursor pagination contract"
+  postPage(pagi: PagiInput, filter: PostFilter, thread: PostThread = POST): PostPage!
+
+  "Changelog Lite page using the shared offset/cursor pagination contract"
+  changelogPage(pagi: PagiInput, filter: ChangelogFilter, thread: ChangelogThread = CHANGELOG): ChangelogPage!
+
+  "Blog Lite page using the shared pagination contract"
+  blogPage(pagi: PagiInput, filter: ArticlePageFilter, thread: BlogThread = BLOG): BlogPage!
+
+  "Doc Lite page using the shared pagination contract"
+  docPage(pagi: PagiInput, filter: ArticlePageFilter, thread: DocThread = DOC): DocPage!
+
+  "Read a post by its community, thread and local ID."
+  post(
+    "Community, thread and local ID of the article."
+    article: ArticlePathInput!
+  ): Post!
+
+  "Read a blog by its community, thread and local ID."
+  blog(
+    "Community, thread and local ID of the article."
+    article: ArticlePathInput!
+  ): Blog!
+
+  "Read a changelog by its community, thread and local ID."
+  changelog(
+    "Community, thread and local ID of the article."
+    article: ArticlePathInput!
+  ): Changelog!
+
+  "Read a doc by its community, thread and local ID."
+  doc(
+    "Community, thread and local ID of the article."
+    article: ArticlePathInput!
+  ): Doc!
+
+  communityLogsSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  communityMcpSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  communityApiSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+}
+
+type RootMutationType {
+  "Create a User Ticket Draft from a public Post"
+  createTicketFromPost(commandId: UUID!, community: String!, postId: UUID!, title: String, digest: String): Ticket
+
+  "Create a private Worker Ticket under a User Ticket"
+  createWorkerTicket(
+    commandId: UUID!, community: String!, parentId: UUID!, expectedWorkflowVersion: Int!, title: String, digest: String
+  ): Ticket
+
+  "Transition Ticket work status with an expected version"
+  transitionTicket(
+    commandId: UUID!, community: String!, id: UUID!, status: TicketStatusEnum!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Move a Ticket within or between work columns"
+  moveTicket(
+    commandId: UUID!, community: String!, id: UUID!, status: TicketStatusEnum, rank: Int!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Add or remove an advisory dependency on the successor Ticket."
+  setTicketDependency(
+    community: String!, commandId: UUID!, id: UUID!, predecessorId: UUID!, predecessorEndpoint: TicketEndpoint!, successorEndpoint: TicketEndpoint!, present: Boolean!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Update Ticket priority or planned dates"
+  updateTicket(
+    commandId: UUID!, community: String!, id: UUID!, priority: Int, plannedStartAt: DateTime, plannedEndAt: DateTime, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Create a content Draft workspace for an already published Ticket"
+  ensureTicketDraft(commandId: UUID!, community: String!, id: UUID!, expectedLifecycleVersion: Int!): Ticket
+
+  "Append an internal or public Ticket progress update"
+  addTicketUpdate(
+    commandId: UUID!, community: String!, id: UUID!, body: String!, visibility: TicketUpdateVisibilityEnum!, supersedesId: UUID, expectedLifecycleVersion: Int, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Link a visible article or comment to a User Ticket"
+  linkTicketSource(
+    commandId: UUID!, community: String!, ticketId: UUID!, type: TicketSourceTypeEnum!, sourceId: ID, sourcePath: TicketSourcePathInput, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Unlink a TicketSource relation by its relation ID"
+  unlinkTicketSource(
+    commandId: UUID!, community: String!, ticketId: UUID!, sourceId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Add a User Ticket to a Case"
+  addTicketCaseMember(
+    commandId: UUID!, community: String!, caseId: UUID!, ticketId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Remove a User Ticket from a Case"
+  removeTicketCaseMember(
+    commandId: UUID!, community: String!, caseId: UUID!, ticketId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Reference a member-owned Worker as a shared Case fix"
+  addTicketCaseWorker(
+    commandId: UUID!, community: String!, caseId: UUID!, workerId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Replace assigned Community Admins on a Ticket"
+  setTicketAssignees(
+    commandId: UUID!, community: String!, ticketId: UUID!, assigneeLogins: [String!]!, expectedWorkflowVersion: Int!
+  ): Ticket
+
+  "Replace internal Post tags on a Ticket"
+  setTicketTags(commandId: UUID!, community: String!, ticketId: UUID!, tagIds: [Int!]!, expectedWorkflowVersion: Int!): Ticket
+
+  "Replace normalized internal Ticket facets"
+  setTicketFacets(
+    commandId: UUID!, community: String!, ticketId: UUID!, facets: [TicketFacetInput!]!, expectedWorkflowVersion: Int!
+  ): Ticket
+}
+
+enum AnalysisTrendPagesDimension {
+  "Group by the URL path of the viewed page."
+  PATH
+
+  "Group by the first page of a visit."
+  ENTRY
+
+  "Group by the last page of a visit."
+  EXIT
+
+  "Group by the recorded page title."
+  TITLE
+
+  "Group by the URL query string."
+  QUERY
+}
+
+enum AnalysisTrendSourcesDimension {
+  "Group by referrer; traffic without a referrer appears as Direct."
+  REFERRER
+
+  "Group by acquisition channel."
+  CHANNEL
+
+  "Group by the provider's domain dimension."
+  DOMAIN
+}
+
+enum AnalysisTrendEnvironmentDimension {
+  "Group by the visitor's browser."
+  BROWSER
+
+  "Group by the visitor's operating system."
+  OS
+
+  "Group by device type."
+  DEVICE
+
+  "Group by the visitor's browser language."
+  LANGUAGE
+
+  "Group by screen resolution."
+  SCREEN
+}
+
+enum AnalysisTrendLocationDimension {
+  "Group by visitor country."
+  COUNTRY
+
+  "Group by region within a country."
+  REGION
+
+  "Group by visitor city."
+  CITY
+}
+
+type AnalysisWebRange {
+  "Length of the rolling reporting window in 24-hour days."
+  days: Int
+
+  "Start of the reporting window in Unix milliseconds, serialized as a string."
+  startAt: BigInt
+
+  "End of the reporting window in Unix milliseconds, serialized as a string."
+  endAt: BigInt
+
+  "Chart interval: hour for windows of up to two days, otherwise day."
+  bucket: String
+}
+
+type AnalysisWebMetric {
+  "Metric for the current window, in the units of the selected summary field."
+  value: Float
+
+  "Provider comparison value in the same units as the current value."
+  previousValue: Float
+
+  "Relative change from the previous value, in percent (10 means a 10% increase); null when the previous value is zero."
+  changeRate: Float
+}
+
+type AnalysisWebActive {
+  "Visitors currently active on this community's tracked website; the count is cached for 30 seconds."
+  visitors: Int!
+}
+
+type AnalysisWebOverviewSummary {
+  "Number of page views, including repeat views."
+  pageviews: AnalysisWebMetric
+
+  "Visitor count reported for the website."
+  visitors: AnalysisWebMetric
+
+  "Number of visits (sessions) to the website."
+  visits: AnalysisWebMetric
+
+  "Bounces divided by visits, as a fraction from 0 to 1; zero when there are no visits."
+  bounceRate: AnalysisWebMetric
+
+  "Average seconds per visit (total visit time divided by visits); zero when there are no visits."
+  visitDuration: AnalysisWebMetric
+}
+
+type AnalysisWebMetricValues {
+  "Visitor count for this page dimension value."
+  visitors: Int
+
+  "Visit count for this page dimension value."
+  visits: Int
+
+  "Page views for this page dimension value."
+  views: Int
+
+  "Bounces divided by visits (0 to 1) for path and title rows; null for other page dimensions."
+  bounceRate: Float
+
+  "Average seconds per visit for path and title rows; null for other page dimensions."
+  visitDuration: Float
+}
+
+type AnalysisWebCountMetricValues {
+  "Visitors attributed to this traffic source."
+  visitors: Int
+
+  "Visits attributed to this traffic source."
+  visits: Int
+
+  "Page views attributed to this traffic source."
+  views: Int
+}
+
+type AnalysisWebDimensionMetricValues {
+  "Visitors in this dimension row."
+  visitors: Int
+
+  "Visits in this dimension row."
+  visits: Int
+
+  "Page views in this dimension row."
+  views: Int
+
+  "Row visitors divided by the sum of visitors across provider rows, as a fraction from 0 to 1."
+  percentage: Float
+}
+
+type AnalysisWebPageDimensionMetric {
+  "Provider value for the selected page dimension, such as a path or page title."
+  value: String
+
+  "Display text for this page dimension value."
+  label: String
+
+  "Traffic counts and available engagement metrics for this page group."
+  metrics: AnalysisWebMetricValues
+}
+
+type AnalysisWebSourceDimensionMetric {
+  "Traffic source key; direct denotes traffic with no referrer in the referrer breakdown."
+  value: String
+
+  "Display text for the source, including Direct for a missing referrer."
+  label: String
+
+  "Visitor, visit and page view counts for this source."
+  metrics: AnalysisWebCountMetricValues
+}
+
+type AnalysisWebDimensionMetric {
+  "Provider value for the selected environment dimension, such as a browser name."
+  value: String
+
+  "Display text for this environment group."
+  label: String
+
+  "Traffic counts and share of visitors for this environment group."
+  metrics: AnalysisWebDimensionMetricValues
+}
+
+type AnalysisWebLocationMetric {
+  "Provider value for the selected country, region or city."
+  value: String
+
+  "Display text for this location group."
+  label: String
+
+  "Country code for country rows; null for region and city rows."
+  code: String
+
+  "Traffic counts and share of visitors for this location group."
+  metrics: AnalysisWebDimensionMetricValues
+}
+
+type AnalysisWebError {
+  "Machine-readable reason for the analytics failure, such as provider_timeout."
+  code: String
+
+  "Explanation of the analytics failure."
+  message: String
+
+  "Name of the affected part of the report, such as summary or chart."
+  section: String
+
+  "Provider HTTP status as a string when available; otherwise null."
+  providerStatus: String
+}
+
+type AnalysisTrendChartPoint {
+  "Start of the UTC chart bucket in Unix milliseconds, serialized as a string."
+  timestamp: BigInt
+
+  "Page views in this chart bucket."
+  views: Int
+
+  "Visits in this chart bucket."
+  visits: Int
+}
+
+type AnalysisTrendChart {
+  "UTC interval shared by the chart points: hour or day."
+  bucket: String
+
+  "Reported buckets in chronological order; empty when chart data is unavailable."
+  points: [AnalysisTrendChartPoint]
+}
+
+type AnalysisWebTrafficCell {
+  "UTC weekday index, from 0 (Sunday) to 6 (Saturday)."
+  weekday: Int
+
+  "UTC hour of day, from 0 to 23."
+  hour: Int
+
+  "Visitors for this weekday and hour across the reporting window."
+  visitors: Int
+
+  "Visits for this weekday and hour; equals visitors when the provider supplies only one count."
+  visits: Int
+
+  "Page views for this weekday and hour; zero when the provider supplies only a session count."
+  views: Int
+}
+
+type AnalysisTrendsOverview {
+  "Availability of the summary and chart: ok, partial or unavailable."
+  status: String
+
+  "Analytics provider identifier, currently umami."
+  provider: String
+
+  "Reporting window used for both the summary and the chart."
+  range: AnalysisWebRange
+
+  "Current and comparison metrics; counts default to zero when the summary is unavailable."
+  summary: AnalysisWebOverviewSummary
+
+  "Page views and visits grouped by hour or day."
+  chart: AnalysisTrendChart
+
+  "Failures affecting the overview or its sections; empty when both sections succeeded."
+  errors: [AnalysisWebError]
+}
+
+type AnalysisTrendPagesSection {
+  "Availability of the page breakdown: ok or unavailable."
+  status: String
+
+  "Rows for the selected page dimension; empty when unavailable."
+  items: [AnalysisWebPageDimensionMetric]
+
+  "Reason the page breakdown is unavailable; null on success."
+  error: AnalysisWebError
+}
+
+type AnalysisTrendSourcesSection {
+  "Availability of the traffic source breakdown: ok or unavailable."
+  status: String
+
+  "Rows for the selected source dimension; empty when unavailable."
+  items: [AnalysisWebSourceDimensionMetric]
+
+  "Reason the source breakdown is unavailable; null on success."
+  error: AnalysisWebError
+}
+
+type AnalysisTrendEnvironmentSection {
+  "Availability of the visitor environment breakdown: ok or unavailable."
+  status: String
+
+  "Rows for the selected environment dimension; empty when unavailable."
+  items: [AnalysisWebDimensionMetric]
+
+  "Reason the environment breakdown is unavailable; null on success."
+  error: AnalysisWebError
+}
+
+type AnalysisTrendLocationSection {
+  "Availability of the location breakdown: ok or unavailable."
+  status: String
+
+  "Rows for the selected location dimension; empty when unavailable."
+  items: [AnalysisWebLocationMetric]
+
+  "Reason the location breakdown is unavailable; null on success."
+  error: AnalysisWebError
+}
+
+type AnalysisTrendTrafficSection {
+  "Availability of the weekly heatmap: ok or unavailable."
+  status: String
+
+  "Time zone for the weekday and hour coordinates, currently UTC."
+  timezone: String
+
+  "Traffic grouped by weekday and hour across the window; empty when unavailable."
+  cells: [AnalysisWebTrafficCell]
+
+  "Reason the heatmap is unavailable; null on success."
+  error: AnalysisWebError
+}
+
+type AnalysisWebCountSummary {
+  "Sum of page views across the reported paths."
+  pageviews: Int
+
+  "Sum of per-path visitor counts; a visitor can contribute to more than one path."
+  visitors: Int
+
+  "Sum of per-path visit counts; a visit can contribute to more than one path."
+  visits: Int
+
+  "Sum of bounce counts across the reported paths."
+  bounces: Int
+
+  "Sum of visit time across the reported paths, in seconds."
+  totalTime: Int
+}
+
+type AnalysisWebTimeseriesPoint {
+  "Date label for a legacy time bucket."
+  date: String
+
+  "Page views in the legacy time bucket."
+  pageviews: Int
+
+  "Visits in the legacy time bucket."
+  visits: Int
+}
+
+type AnalysisWebPageMetric {
+  "URL path reported for this page."
+  path: String
+
+  "Page title if supplied by the provider."
+  title: String
+
+  "Number of views of this path, including repeat views."
+  pageviews: Int
+
+  "Visitor count reported for this path."
+  visitors: Int
+
+  "Visit count reported for this path."
+  visits: Int
+
+  "Bounce count reported for this path."
+  bounces: Int
+
+  "Total visit time reported for this path, in seconds."
+  totalTime: Int
+}
+
+type AnalysisWebReferrerMetric {
+  "Referring source in the legacy breakdown."
+  referrer: String
+
+  "Visitors attributed to this referrer."
+  visitors: Int
+}
+
+type AnalysisWebSummary {
+  "Legacy summary availability: ready or unavailable."
+  status: String
+
+  "Analytics provider identifier, currently umami."
+  provider: String
+
+  "Community path prefix reported for legacy clients; the provider request is scoped by website ID."
+  pathScope: String
+
+  "Reporting window used for the legacy summary."
+  range: AnalysisWebRange
+
+  "Counts summed across reported page paths; all zero when unavailable."
+  summary: AnalysisWebCountSummary
+
+  "Legacy series of time buckets; the current adapter returns an empty list."
+  timeseries: [AnalysisWebTimeseriesPoint]
+
+  "Up to ten reported paths ranked by descending page views."
+  topPages: [AnalysisWebPageMetric]
+
+  "Legacy visitor breakdown by referrer; the current adapter returns an empty list."
+  topReferrers: [AnalysisWebReferrerMetric]
+
+  "Reason the summary is unavailable; null when ready."
+  error: String
+}
+
+enum MonitorSourceHealthState {
+  OBSERVED
+  NOT_OBSERVED
+  UNAVAILABLE
+}
+
+type MonitorSourceHealth {
+  state: MonitorSourceHealthState!
+  verified: Boolean!
+  reportScope: MonitorCoverageScope!
+}
+
+type MonitorSourceSummary {
+  source: String!
+  sourceHealth: MonitorSourceHealth!
+  activeTotal: Int!
+}
+
+enum MonitorCoverageScope {
+  NODE
+  CLUSTER
+}
+
+type ArticleStats {
+  "Community-local article number."
+  innerId: ID!
+
+  "Recorded article views."
+  views: Int!
+
+  "Recorded upvotes."
+  upvotesCount: Int!
+
+  "Recorded comments."
+  commentsCount: Int!
+
+  "Number of collections of this article."
+  collectsCount: Int!
+}
+
+enum TicketTypeEnum {
+  "User-facing ticket that can be published."
+  USER
+
+  "Internal work item under a user ticket."
+  WORKER
+
+  "Internal case grouping related tickets."
+  CASE
+}
+
+enum TicketStatusEnum {
+  "Work has not yet started."
+  TODO
+
+  "Work is in progress."
+  WIP
+
+  "Work is complete."
+  DONE
+
+  "The case is open."
+  OPEN
+
+  "The case is resolved."
+  RESOLVED
+}
+
+enum TicketPublicationState {
+  "Ticket content is in draft."
+  DRAFT
+
+  "Ticket content has a public version."
+  PUBLISHED
+}
+
+enum TicketSourceTypeEnum {
+  POST
+  BLOG
+  CHANGELOG
+  DOC
+  TICKET
+  COMMENT
+}
+
+enum TicketSourceArticleThread {
+  POST
+  BLOG
+  CHANGELOG
+  DOC
+  TICKET
+}
+
+input TicketSourcePathInput {
+  parentThread: TicketSourceArticleThread!
+  parentNumber: Int!
+  commentNumber: Int
+}
+
+enum TicketUpdateVisibilityEnum {
+  "Update intended for the public ticket timeline."
+  PUBLIC
+
+  "Update restricted to internal readers."
+  INTERNAL
+}
+
+enum TicketEndpoint {
+  START
+  FINISH
+}
+
+enum FeedbackState {
+  READY
+  PENDING
+  UNAVAILABLE
+}
+
+input FeedbackSourceInput {
+  sourceType: TicketSourceTypeEnum!
+  sourceRef: ID!
+}
+
+type FeedbackParticipation {
+  state: FeedbackState!
+  participantsCount: Int
+}
+
+type TicketBoardFeedback {
+  ticketsCount: Int!
+  sourceCount: Int!
+  participation: FeedbackParticipation!
+}
+
+type FeedbackSource {
+  parentThread: TicketSourceArticleThread!
+  parentNumber: Int!
+  parentSlug: String
+  commentNumber: Int
+  sourceType: TicketSourceTypeEnum!
+  sourceRef: ID!
+  title: String!
+  upvotesCount: Int
+  commentsCount: Int
+  views: Int
+}
+
+type FeedbackTicket {
+  innerId: Int!
+  title: String!
+}
+
+type FeedbackSourcePage {
+  state: FeedbackState!
+  entries: [FeedbackSource!]
+  pageInfo: PageInfo
+  totalCount: Int
+}
+
+type FeedbackTicketPage {
+  state: FeedbackState!
+  entries: [FeedbackTicket!]
+  pageInfo: PageInfo
+  totalCount: Int
+}
+
+type TicketDependency {
+  predecessorId: ID!
+  predecessorEndpoint: TicketEndpoint!
+  predecessorTitle: String!
+  successorId: ID!
+  successorEndpoint: TicketEndpoint!
+  successorTitle: String!
+  waiting: Boolean!
+}
+
+type TicketTimelineRow {
+  id: ID!
+  title: String!
+  status: TicketStatusEnum!
+  plannedStartAt: DateTime
+  plannedEndAt: DateTime
+}
+
+type TicketTimelinePage {
+  entries: [TicketTimelineRow!]!
+  hasNextPage: Boolean!
+}
+
+input TicketFilter {
+  "Match tickets of this type."
+  type: TicketTypeEnum
+
+  "Match this workflow state."
+  status: TicketStatusEnum
+
+  assigneeLogin: String
+
+  priority: Int
+
+  "Match the specified ticket tags."
+  tagIds: [Int]
+
+  "Filter by version facet values."
+  versions: [String]
+
+  "Filter by operating-system facet values."
+  operatingSystems: [String]
+
+  "Filter by module facet values."
+  modules: [String]
+
+  "Include tickets created at or after this time."
+  createdAfter: DateTime
+
+  "Include tickets created at or before this time."
+  createdBefore: DateTime
+
+  "Include tickets updated at or after this time."
+  updatedAfter: DateTime
+
+  "Include tickets updated at or before this time."
+  updatedBefore: DateTime
+
+  "Include tickets whose planned end is at or after this time."
+  plannedAfter: DateTime
+
+  "Include tickets whose planned start is at or before this time."
+  plannedBefore: DateTime
+}
+
+input TicketFacetInput {
+  "Facet dimension, such as version or operating system."
+  key: String!
+
+  "Value within the selected dimension."
+  value: String!
+}
+
+type TicketAssignee {
+  user: CommonUser!
+}
+
+type TicketTagRef {
+  "ID of the linked tag."
+  id: Int!
+
+  "Display label for the tag."
+  title: String!
+
+  "Tag identifier used in routes."
+  slug: String!
+
+  "Display color assigned to the tag."
+  color: String
+}
+
+type TicketFacet {
+  "Facet dimension, such as version or operating system."
+  key: String!
+
+  "Value within the selected dimension."
+  value: String!
+}
+
+type TicketSourceRef {
+  "ID of the source relation, used to unlink it."
+  id: ID!
+
+  "Kind of content linked as a source."
+  type: TicketSourceTypeEnum!
+
+  parentNumber: Int
+
+  commentNumber: Int
+}
+
+type Ticket {
+  "Ticket identifier for this projection; public reads use the community ticket number."
+  id: ID!
+
+  "Community-local number, when assigned."
+  innerId: Int
+
+  "User ticket, worker or case."
+  type: TicketTypeEnum!
+
+  "Current work or case status."
+  status: TicketStatusEnum!
+
+  "Publication state, separate from work status."
+  publicationState: TicketPublicationState!
+
+  "Priority assigned to the ticket."
+  priority: Int!
+
+  "Expected version for publication changes on internal reads."
+  lifecycleVersion: Int
+
+  "Expected version for workflow changes on internal reads."
+  workflowVersion: Int
+
+  "Revision of the editable draft on internal reads."
+  workingCopyRevision: Int
+
+  "Sort position in the work column."
+  rank: Int!
+
+  "Headline of the selected ticket content."
+  title: String!
+
+  "Summary of the selected content."
+  digest: String!
+
+  "Ticket body without rich-text formatting."
+  plainText: String!
+
+  "Preview anchor used by the internal ticket publication workflow."
+  publicationPreview: String
+
+  "Editable ticket content on internal reads."
+  draftContent: TicketContent
+
+  "Scheduled start of work."
+  plannedStartAt: DateTime
+
+  "Scheduled end of work."
+  plannedEndAt: DateTime
+
+  "Accounts assigned to the ticket."
+  assignees: [TicketAssignee!]!
+
+  "Tags linked to the ticket."
+  tags: [TicketTagRef!]!
+
+  "Normalized classification dimensions and values."
+  facets: [TicketFacet!]!
+
+  sources: [TicketSourceRef!]!
+
+  "Progress updates visible in this projection."
+  updates: [TicketUpdate!]!
+}
+
+type TicketContent {
+  "Ticket headline."
+  title: String!
+
+  "Short summary of the content."
+  digest: String!
+
+  "Rich-text document serialized as JSON."
+  body: String!
+}
+
+type TicketPage {
+  "Tickets matching the query on this page."
+  entries: [Ticket!]!
+
+  "Pagination boundaries for the current result set."
+  pageInfo: PageInfo!
+}
+
+type TicketKanbanColumns {
+  "Tickets awaiting work."
+  todo: TicketPage!
+
+  "Tickets with work in progress."
+  wip: TicketPage!
+
+  "Tickets whose work is complete."
+  done: TicketPage!
+}
+
+type TicketUpdate {
+  "ID of the progress update."
+  id: ID!
+
+  "Content of the progress update."
+  body: String!
+
+  "Whether this update is public or internal."
+  visibility: TicketUpdateVisibilityEnum!
+
+  "ID of the earlier update replaced by this one."
+  supersedesId: ID
+}
+
+enum DocTreeNodeType {
+  "Top-level navigation tab."
+  TAB
+
+  "Group of navigation entries."
+  GROUP
+
+  "Page linked to a Doc."
+  PAGE
+
+  "Navigation link."
+  LINK
+
+  "Pinned navigation entry."
+  PIN
+}
+
+enum DocCoverView {
+  "Cover as seen by public readers."
+  PUBLIC
+
+  "Cover as seen from the dashboard."
+  DASHBOARD
+}
+
+type DocPublicTreeNode {
+  "Stable logical `node_id`; the physical database row id is not exposed."
+  id: ID
+
+  "Direct parent's logical `node_id`; null only for root Tabs."
+  parentNodeId: ID
+
+  "Navigation node type."
+  type: DocTreeNodeType
+
+  "Published navigation label."
+  title: String
+
+  "Navigation destination."
+  href: String
+
+  "Child groups under this node."
+  groups: [DocPublicTreeNode]
+
+  "Page entries under this node."
+  pages: [DocPublicTreeNode]
+
+  "Pinned entries under this node."
+  pins: [DocPublicTreeNode]
+}
+
+type DocPublicTree {
+  "Top-level tabs in the published navigation tree."
+  tabs: [DocPublicTreeNode]
+}
+
+type DocCover {
+  "Navigation cards displayed on the Docs cover."
+  cards: [DocCoverCard!]!
+
+  "Published Docs pinned to the cover."
+  pinnedDocs: [DocCoverPinnedDoc!]!
+}
+
+type DocCoverCard {
+  "Card's navigation heading."
+  title: String!
+
+  "Navigation items shown in the card."
+  items: [DocCoverCardItem!]!
+}
+
+type DocCoverCardItem {
+  "Label displayed on the card."
+  title: String!
+
+  "Destination opened by the entry."
+  href: String!
+}
+
+type DocCoverPinnedDoc {
+  "Destination opened by the pin."
+  href: String!
+
+  "Published Doc shown in the pin."
+  doc: Doc!
+}
+
+type CommonUser {
+  "Account login used in profile routes."
+  login: String!
+}
+
+type ArtimentBody {
+  "Markdown representation of the document."
+  markdown: String!
+
+  truncated: Boolean!
+
+  "Short content summary."
+  digest: String!
+}
+
+type Post implements Article {
+  "Stable article ID, distinct from its community-local ID."
+  id: ID!
+
+  "Article ID within this community and thread."
+  innerId: ID
+
+  "Title of the article."
+  title: String
+
+  "Canonical rich-content document for this article."
+  body: ArtimentBody!
+
+  "Short preview of the article body."
+  digest: String
+
+  "Interaction and readership statistics for the article."
+  articleStats: ArticleStats
+
+  "URL of the default article cover."
+  coverUrl: String
+
+  "URL of the dark-mode article cover."
+  coverUrlDark: String
+
+  "Article metadata, including edit and comment-lock state."
+  meta: ArticleMeta
+}
+
+type Changelog implements Article {
+  "Stable article ID, distinct from its community-local ID."
+  id: ID!
+
+  "Article ID within this community and thread."
+  innerId: ID
+
+  "Title of the article."
+  title: String
+
+  "Canonical rich-content document for this article."
+  body: ArtimentBody!
+
+  "Short preview of the article body."
+  digest: String
+
+  "Interaction and readership statistics for the article."
+  articleStats: ArticleStats
+
+  "URL of the default article cover."
+  coverUrl: String
+
+  "URL of the dark-mode article cover."
+  coverUrlDark: String
+
+  "Article metadata, including edit and comment-lock state."
+  meta: ArticleMeta
+}
+
+type Doc implements Article {
+  "Stable article ID, distinct from its community-local ID."
+  id: ID!
+
+  "Article ID within this community and thread."
+  innerId: ID
+
+  "Title of the article."
+  title: String
+
+  "Canonical rich-content document for this article."
+  body: ArtimentBody!
+
+  "Short preview of the article body."
+  digest: String
+
+  "Interaction and readership statistics for the article."
+  articleStats: ArticleStats
+
+  "URL of the default article cover."
+  coverUrl: String
+
+  "URL of the dark-mode article cover."
+  coverUrlDark: String
+
+  "Article metadata, including edit and comment-lock state."
+  meta: ArticleMeta
+}
+
+type Blog implements Article {
+  "Stable article ID, distinct from its community-local ID."
+  id: ID!
+
+  "Article ID within this community and thread."
+  innerId: ID
+
+  "Title of the article."
+  title: String
+
+  "Canonical rich-content document for this article."
+  body: ArtimentBody!
+
+  "Short preview of the article body."
+  digest: String
+
+  "Interaction and readership statistics for the article."
+  articleStats: ArticleStats
+
+  "URL of the default article cover."
+  coverUrl: String
+
+  "URL of the dark-mode article cover."
+  coverUrlDark: String
+
+  "Article metadata, including edit and comment-lock state."
+  meta: ArticleMeta
+}
+
+type Community {
+  threads: [ArticleThread!]!
+
+  "Community display title."
+  title: String!
+
+  "Community introduction text."
+  desc: String
+
+  "Community slug used in API routes."
+  slug: String!
+}
+
+enum ArticleThread {
+  "Identifies the post article thread."
+  POST
+
+  "Identifies the blog article thread."
+  BLOG
+
+  "Identifies the changelog article thread."
+  CHANGELOG
+
+  "Identifies the doc article thread."
+  DOC
+}
+
+type CommunityTag {
+  "Display name of the tag."
+  title: String!
+
+  "Tag identifier used in routes and filters."
+  slug: String!
+}
+
+type CommunityTagGroup {
+  "Heading displayed for this tag group."
+  title: String
+
+  "Community tags belonging to this group."
+  tags: [CommunityTag]
+}
+
+type CommunityTagStat {
+  "Number of content items carrying this tag."
+  contentsCount: Int
+
+  "Number of items counted for this tag today."
+  todayContentsCount: Int
+}
+
+type CommentReply {
+  "Comment ID within its article."
+  innerId: ID
+
+  "Canonical rich-content document for the comment."
+  body: ArtimentBody!
+}
+
+type CommentEditorBody {
+  markdown: String
+  truncated: Boolean!
+  digest: String
+}
+
+type CommentEditorContent {
+  innerId: ID
+  body: CommentEditorBody!
+  bodyVersion: Int!
+}
+
+type Comment {
+  "Comment ID within its article."
+  innerId: ID
+
+  "Canonical rich-content document for the comment."
+  body: ArtimentBody!
+}
+
+type PostLite {
+  "Stable article ID, shared across community listings."
+  id: ID!
+
+  "Content thread this article belongs to."
+  thread: PostThread!
+
+  "Article ID within the listed community and thread."
+  innerId: ID!
+
+  "Published article title."
+  title: String!
+
+  "Short preview of the article body."
+  digest: String
+}
+
+type PostPage {
+  "Article summaries in the requested page."
+  entries: [PostLite!]!
+
+  "Pagination metadata for the requested page."
+  pageInfo: PageInfo!
+}
+
+type BlogLite {
+  "Stable article ID, shared across community listings."
+  id: ID!
+
+  "Content thread this article belongs to."
+  thread: BlogThread!
+
+  "Article ID within the listed community and thread."
+  innerId: ID!
+
+  "Published article title."
+  title: String!
+
+  "Short preview of the article body."
+  digest: String
+}
+
+type BlogPage {
+  "Article summaries in the requested page."
+  entries: [BlogLite!]!
+
+  "Pagination metadata for the requested page."
+  pageInfo: PageInfo!
+}
+
+type ChangelogLite {
+  "Stable article ID, shared across community listings."
+  id: ID!
+
+  "Content thread this article belongs to."
+  thread: ChangelogThread!
+
+  "Article ID within the listed community and thread."
+  innerId: ID!
+
+  "Published article title."
+  title: String!
+
+  "Short preview of the article body."
+  digest: String
+}
+
+type ChangelogPage {
+  "Article summaries in the requested page."
+  entries: [ChangelogLite!]!
+
+  "Pagination metadata for the requested page."
+  pageInfo: PageInfo!
+}
+
+type DocLite {
+  "Stable article ID, shared across community listings."
+  id: ID!
+
+  "Content thread this article belongs to."
+  thread: DocThread!
+
+  "Article ID within the listed community and thread."
+  innerId: ID!
+
+  "Published article title."
+  title: String!
+
+  "Short preview of the article body."
+  digest: String
+}
+
+type DocPage {
+  "Article summaries in the requested page."
+  entries: [DocLite!]!
+
+  "Pagination metadata for the requested page."
+  pageInfo: PageInfo!
+}
+
+"Stable public offset/cursor page metadata."
+interface PageInfo {
+  "Whether results precede this page."
+  hasPreviousPage: Boolean!
+
+  "Whether more results follow this page."
+  hasNextPage: Boolean!
+}
+
+type OffsetPageInfo implements PageInfo {
+  "Current page number, starting at one."
+  page: Int!
+
+  "Maximum entries per page."
+  size: Int!
+
+  "Total number of matching entries."
+  totalCount: Int!
+
+  "Number of pages at this page size."
+  totalPages: Int!
+
+  "Whether results precede this page."
+  hasPreviousPage: Boolean!
+
+  "Whether more results follow this page."
+  hasNextPage: Boolean!
+}
+
+type CursorPageInfo implements PageInfo {
+  "Cursor identifying the start of this page."
+  startCursor: String
+
+  "Continuation cursor for fetching the next page."
+  endCursor: String
+
+  "Whether results precede this page."
+  hasPreviousPage: Boolean!
+
+  "Whether more results follow this page."
+  hasNextPage: Boolean!
+}
+
+type CommentPage {
+  "Pinned comments returned separately from the regular page."
+  pinnedEntries: [Comment!]!
+
+  "Regular comments on this page."
+  entries: [Comment!]!
+
+  "Pagination boundaries for the current result set."
+  pageInfo: PageInfo!
+}
+
+type CommentReplyPage {
+  "Replies to the selected root comment on this page."
+  entries: [CommentReply!]!
+
+  "Pagination boundaries for the current result set."
+  pageInfo: PageInfo!
+}
+
+"article meta info"
+type ArticleMeta {
+  "Thread to which the article belongs."
+  thread: Thread
+}
+
+"Fields shared by posts, blog articles, changelogs and Docs."
+interface Article {
+  "Stable article ID, independent of its community route."
+  id: ID!
+
+  "Article number within the community."
+  innerId: ID
+
+  "Article headline."
+  title: String
+
+  "Current counts and their revisions."
+  articleStats: ArticleStats
+
+  "Thread and interaction metadata."
+  meta: ArticleMeta
+
+  "Cover image URL."
+  coverUrl: String
+
+  "Alternate cover image URL for dark mode."
+  coverUrlDark: String
+}
+
+enum PostThread {
+  "Identifies the post article thread."
+  POST
+}
+
+enum BlogThread {
+  "Identifies the blog article thread."
+  BLOG
+}
+
+enum ChangelogThread {
+  "Identifies the changelog article thread."
+  CHANGELOG
+}
+
+enum DocThread {
+  "Identifies the doc article thread."
+  DOC
+}
+
+enum Thread {
+  "Community posts."
+  POST
+
+  "Blog articles."
+  BLOG
+
+  "Changelog entries."
+  CHANGELOG
+
+  "Documentation articles."
+  DOC
+
+  "Community kanban board."
+  KANBAN
+
+  "Account section."
+  ACCOUNT
+
+  "Community About section."
+  ABOUT
+
+  "Community dashboard."
+  DASHBOARD
+
+  "User section."
+  USER
+}
+
+enum WhenEnum {
+  "Current calendar day."
+  TODAY
+
+  "Current calendar week."
+  THIS_WEEK
+
+  "Current calendar month."
+  THIS_MONTH
+
+  "Current calendar year."
+  THIS_YEAR
+}
+
+enum ArticleOrderEnum {
+  "Newest publication first."
+  PUBLISH
+
+  "Most upvotes first."
+  UPVOTES
+
+  "Most comments first."
+  COMMENTS
+
+  "Most views first."
+  VIEWS
+}
+
+enum ArticleSortEnum {
+  "Highest view count first."
+  MOST_VIEWS
+
+  "Lowest view count first."
+  LEAST_VIEWS
+
+  "Oldest creation time first."
+  ASC_INSERTED
+
+  "Newest creation time first."
+  DESC_INSERTED
+
+  "Least recently active first."
+  ASC_ACTIVE
+
+  "Most recently active first."
+  DESC_ACTIVE
+}
+
+enum ArticleCatEnum {
+  "An idea or feature suggestion."
+  IDEA
+
+  "A bug report."
+  BUG
+
+  "A question for the community."
+  QA
+
+  "An open discussion."
+  DISCUSSION
+}
+
+"the filter mode for list comments"
+enum CommentsMode {
+  "Group comments by conversation."
+  REPLIES
+
+  "Show comments in a single timeline."
+  TIMELINE
+}
+
+enum CommentPageSortEnum {
+  "Oldest creation time first."
+  ASC_INSERTED
+
+  "Newest creation time first."
+  DESC_INSERTED
+}
+
+input ArticlePathInput {
+  "Article number within the community."
+  innerId: ID!
+
+  "Community slug in the article route."
+  community: String!
+
+  "Article thread in the route."
+  thread: Thread!
+}
+
+input CommentPathInput {
+  "Path to the containing article."
+  article: ArticlePathInput!
+
+  "Comment number within the article."
+  innerId: ID!
+}
+
+"Offset page parameters for the new paged resource contract."
+input OffsetPagiInput {
+  "Requested page number, starting at one."
+  page: Int
+
+  "Maximum entries per page."
+  size: Int
+
+  "Pagination settings revision used by the client."
+  configRevision: Int
+}
+
+"Forward cursor parameters for the new paged resource contract."
+input ForwardCursorPagiInput {
+  "Maximum entries to return after the cursor."
+  first: Int
+
+  "Opaque cursor from the preceding page."
+  after: String
+
+  "Pagination settings revision used by the client."
+  configRevision: Int
+}
+
+"Exactly one offset or forward-cursor pagination input."
+input PagiInput @oneOf {
+  "Select a numbered page."
+  offset: OffsetPagiInput
+
+  "Continue forward from a cursor."
+  cursor: ForwardCursorPagiInput
+}
+
+input ArticlePageFilter {
+  "Time window for the article list."
+  when: WhenEnum
+
+  "Match one community tag by slug; omit communityTags when using this filter."
+  communityTag: String
+
+  "Limit results to this article category."
+  cat: ArticleCatEnum
+
+  "Ranking to apply to the article list."
+  order: ArticleOrderEnum
+
+  "Match any of these community tag slugs."
+  communityTags: [String]
+
+  "Limit results to the community with this slug."
+  community: String
+
+  "Ordering to apply to matching articles."
+  sort: ArticleSortEnum
+}
+
+input PostFilter {
+  "Time window for the article list."
+  when: WhenEnum
+
+  "Match one community tag by slug; omit communityTags when using this filter."
+  communityTag: String
+
+  "Limit results to this article category."
+  cat: ArticleCatEnum
+
+  "Ranking to apply to the article list."
+  order: ArticleOrderEnum
+
+  "Match any of these community tag slugs."
+  communityTags: [String]
+
+  "Limit results to the community with this slug."
+  community: String
+
+  "Ordering to apply to matching articles."
+  sort: ArticleSortEnum
+}
+
+input ChangelogFilter {
+  "Time window for the article list."
+  when: WhenEnum
+
+  "Match one community tag by slug; omit communityTags when using this filter."
+  communityTag: String
+
+  "Limit results to this article category."
+  cat: ArticleCatEnum
+
+  "Ranking to apply to the article list."
+  order: ArticleOrderEnum
+
+  "Match any of these community tag slugs."
+  communityTags: [String]
+
+  "Limit results to the community with this slug."
+  community: String
+
+  "Ordering to apply to matching articles."
+  sort: ArticleSortEnum
+}
+
+input CommentPageFilter {
+  "Ordering to apply to matching comments."
+  sort: CommentPageSortEnum
+}
+
+type SessionState {
+  "Account authenticated for this request, if any."
+  user: User
+
+  "Whether the request has an authenticated user."
+  isValid: Boolean
+}
+
+type AuthorizedCommunity {
+  slug: String!
+  title: String!
+  capabilities: [String!]!
+}
+
+type User {
+  "Account handle used to look up this profile."
+  login: String!
+}
+
+"标准 UUID 字符串。"
+scalar UUID
+
+"""
+The `BigInt` scalar represents integer values outside GraphQL Int's safe
+transport range. Responses are serialized as strings to avoid precision loss
+in JavaScript clients.
+"""
+scalar BigInt
+
+"""
+The `DateTime` scalar type represents a date and time in the UTC
+timezone. The DateTime appears in a JSON response as an ISO8601 formatted
+string, including UTC timezone ("Z"). The parsed date and time string will
+be converted to UTC if there is an offset.
+"""
+scalar DateTime

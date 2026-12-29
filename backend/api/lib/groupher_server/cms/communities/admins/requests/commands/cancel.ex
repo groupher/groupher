@@ -15,7 +15,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Communities.Admins.{Effects, Requests}
-  alias Requests.{Expiration, Locks, Rules}
+  alias Requests.{Expiration, InboxAccess, Locks, Rules}
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
 
   defmodule Confirmation do
@@ -85,8 +85,9 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
                select: a.user_id
              )
            ),
-         users = Enum.uniq([actor.id, candidate.subject_user_id, candidate.created_by_id | lords]),
-         {:ok, locked} <- Locks.lock(community.id, users, [candidate.id]),
+         users = [actor.id, candidate.subject_user_id, candidate.created_by_id | lords],
+         {:ok, locked} <-
+           Locks.lock(community.id, users ++ InboxAccess.lock_ids(candidate), [candidate.id]),
          [request] <- locked.requests,
          {:ok, result} <- cancel_or_expire(locked, request, revision, actor, operation_ref) do
       {:ok, result}
@@ -117,6 +118,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Cancel do
              revision: request.revision + 1
            })
            |> Repo.update(),
+         {:ok, _} <- InboxAccess.invalidate(request, now),
          member = Enum.find(locked.admins, &(&1.user_id == request.subject_user_id)),
          permissions = if(member, do: member.permissions, else: %{}),
          metadata = %{

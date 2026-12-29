@@ -57,6 +57,23 @@ describe('api sdk graphql calls', () => {
     expect(calls[0]?.body.query).toContain('query CurrentUser')
   })
 
+  test.each([
+    [401, 'SERVICE_TOKEN_INVALID'],
+    [403, 'API_ORIGIN_INVALID'],
+    [503, 'SERVICE_JWKS_UNAVAILABLE'],
+  ])('preserves HTTP %i with the upstream GraphQL code', async (status, code) => {
+    const sdk = createApiSdk({
+      endpoint: 'https://api.example.test/graphql',
+      graphqlTransport: async () =>
+        Response.json(
+          { errors: [{ message: 'GraphQL request failed', extensions: { code } }] },
+          { status },
+        ),
+    })
+
+    await expect(sdk.viewer({ token: 'token' })).rejects.toMatchObject({ code, status })
+  })
+
   test('surfaces the backend business code and message', async () => {
     const sdk = createApiSdk({
       endpoint: 'https://api.example.test/graphql',

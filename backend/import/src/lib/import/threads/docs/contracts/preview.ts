@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dash proxy / Phoenix import job
+ *   Workspace proxy / Phoenix import job
  *     -> Import module
  *     -> canonical source tree / apply batch
  *     -> Phoenix persistence boundary
@@ -15,7 +15,7 @@ import type { TBadSmell } from '../../../core/contracts'
  *
  * @see docs/import/bulk-import.md
  */
-import { array, integer, literal, record, string } from './decoder'
+import { array, integer, literal, record, repositoryRoot, string } from './decoder'
 import { decodeBadSmells } from './diagnostic'
 import type { TDocImportSourceInfo } from './sourceInfo'
 import { decodeSourceTree, type TSourceTree } from './sourceTree'
@@ -73,7 +73,7 @@ export const decodeDocImportPreview = (value: unknown): TDocImportPreview => {
       configPaths: configPaths.map((item, index) =>
         string(item, `preview.sourceInfo.configPaths[${index}]`, 1_024),
       ),
-      contentRoot: string(sourceInfo.contentRoot, 'preview.sourceInfo.contentRoot', 1_024),
+      contentRoot: repositoryRoot(sourceInfo.contentRoot, 'preview.sourceInfo.contentRoot'),
       framework: string(sourceInfo.framework, 'preview.sourceInfo.framework', 64),
       repo: string(sourceInfo.repo, 'preview.sourceInfo.repo', 512),
       repoUrl: string(sourceInfo.repoUrl, 'preview.sourceInfo.repoUrl', 2_048),

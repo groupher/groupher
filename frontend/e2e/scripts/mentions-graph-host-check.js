@@ -73,7 +73,6 @@ async function checkMentionsGraphHost(page) {
           json: {
             data: {
               mentionsGraph: {
-                revision: 'host-revision-1',
                 nodes: [node],
                 edges: [],
                 hasNextPage: false,
@@ -85,10 +84,6 @@ async function checkMentionsGraphHost(page) {
       } catch {
         /* An aborted browser request has no response receiver. */
       }
-      return
-    }
-    if (operation === 'MentionsGraphRevision') {
-      await route.fulfill({ json: { data: { mentionsGraphRevision: 'host-revision-1' } } })
       return
     }
     if (operation === 'PagedArticleLogs') {

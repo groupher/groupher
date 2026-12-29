@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/authoring'
+import { graphql } from '~/graphql/monitor-authoring'
 
 export const pagedCommunityLogs = graphql(`
   query PagedCommunityLogs($community: String!, $filter: CommunityLogFilter, $cursor: String) {
@@ -10,7 +10,7 @@ export const pagedCommunityLogs = graphql(`
         event
         level
         outcome
-        httpRequestId
+        requestId
         operationRef
         jobId
         attempt
@@ -19,6 +19,10 @@ export const pagedCommunityLogs = graphql(`
         errorCode
       }
       retainedAfter
+      groups {
+        period
+        count
+      }
       hasNextPage
       endCursor
     }
@@ -62,7 +66,7 @@ export const communityLog = graphql(`
       event
       level
       outcome
-      httpRequestId
+      requestId
       operationRef
       jobId
       attempt
@@ -81,15 +85,12 @@ export const pagedCommunityFindings = graphql(`
   ) {
     pagedCommunityFindings(community: $community, filter: $filter, cursor: $cursor) {
       entries {
-        findingId
-        component
-        reason
-        title
-        active
-        occurrences
-        ratioPpm
-        metrics
-        lastSeenAt
+        ...MonitorFindingFields
+      }
+      total
+      groups {
+        period
+        count
       }
       hasNextPage
       endCursor
@@ -100,17 +101,7 @@ export const pagedCommunityFindings = graphql(`
 export const communityFinding = graphql(`
   query CommunityFinding($community: String!, $findingId: ID!) {
     communityFinding(community: $community, findingId: $findingId) {
-      findingId
-      snapshotToken
-      component
-      reason
-      title
-      occurrences
-      metrics
-      firstSeenAt
-      lastSeenAt
-      windowFrom
-      windowUntil
+      ...MonitorFindingFields
     }
   }
 `)
@@ -130,6 +121,7 @@ export const communityFindingEvidence = graphql(`
       filter: $filter
       cursor: $cursor
     ) {
+      evidenceComplete
       evidenceExpired
       hasNextPage
       endCursor
@@ -143,7 +135,7 @@ export const communityFindingEvidence = graphql(`
         phase
         errorCode
         operationRef
-        httpRequestId
+        requestId
         jobId
         attempt
         detectedStatus

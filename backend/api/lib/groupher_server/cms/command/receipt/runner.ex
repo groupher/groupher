@@ -16,7 +16,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   require GroupherServer.CMS.ErrorCat
 
   alias GroupherServer.CMS
-  alias GroupherServer.{Accounts, CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, EventHub, Jobs, Repo}
   alias Helper.T
   alias Helper.ORM.TransactionSettings
   alias CMS.{ErrorCat, Command, Command.IntentCodec}
@@ -158,7 +158,7 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
                        System.monotonic_time(:millisecond) - started
                      )
 
-                     {state, result}
+                     {state, result, operation_ref}
 
                    :error ->
                      Repo.rollback(ErrorCat.command_result_unavailable())
@@ -168,10 +168,19 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
                  Repo.rollback(reason)
              end
            end) do
-        {:ok, {_state, result}} ->
+        {:ok, {:executed, result, operation_ref}} ->
+          GroupherServer.CommandPipeline.Outcome.record(:committed)
+          wake_notices(command, operation_ref)
+          {:ok, result}
+
+        {:ok, {:recovered, result}} ->
+          GroupherServer.CommandPipeline.Outcome.record(:committed)
           {:ok, result}
 
         {:error, reason} ->
+          outcome = if failure_outcome(reason) == "unknown", do: :unknown, else: :failed
+          GroupherServer.CommandPipeline.Outcome.record(outcome)
+
           CMS.Logs.CommandEvents.record(
             initiator_key,
             command_id,
@@ -197,6 +206,22 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
         reraise exception, __STACKTRACE__
     end
   end
+
+  # 只在首次成功提交后提示公共补扫。外层事务、重放及关闭装配均不发提示。
+  defp wake_notices(command, operation_ref)
+       when command in [
+              "comment.create",
+              "comment.reply",
+              "article.create_and_publish_article",
+              "article.publish_article"
+            ] do
+    if not Repo.in_transaction?() and not Jobs.config_skip_enqueue?() and
+         match?({:ok, _}, EventHub.live_registry(:direct_mentions)) do
+      Jobs.enqueue_best_effort(:event_hub_wake, nil, fn -> Jobs.event_hub_wake(operation_ref) end)
+    end
+  end
+
+  defp wake_notices(_, _), do: {:ok, :skipped}
 
   # A retryable receipt-resolution error does not establish whether commit happened.
   defp failure_outcome(ErrorCat.error_pattern(reason: :command_resolution_pending)) do
@@ -381,7 +406,12 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   end
 
   defp normalize_transaction_error(%Postgrex.Error{postgres: %{code: code}})
-       when code in [:lock_not_available, :query_canceled] do
+       when code in [
+              :lock_not_available,
+              :query_canceled,
+              :deadlock_detected,
+              :serialization_failure
+            ] do
     ErrorCat.command_resolution_pending()
   end
 

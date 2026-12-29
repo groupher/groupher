@@ -210,7 +210,7 @@ defmodule GroupherServerWeb.Schema.Account.Mutations do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.FrontDesk, :article)
+      middleware(M.FrontDesk, {:article, view: :identity})
 
       resolve(&R.Accounts.Relationships.add_to_collect/3)
     end
@@ -222,24 +222,31 @@ defmodule GroupherServerWeb.Schema.Account.Mutations do
       arg(:command_id, non_null(:id))
 
       middleware(M.Authorize, :login)
-      middleware(M.FrontDesk, :article)
+      middleware(M.FrontDesk, {:article, view: :identity})
 
       resolve(&R.Accounts.Relationships.remove_from_collect/3)
     end
 
-    @desc "Mark the selected mentions or notifications in the viewer's mailbox as read."
-    field :mark_read, :done do
-      arg(:ids, list_of(:id))
-      arg(:type, :mailbox_type, default_value: :mention)
+    @desc "Update the viewer’s in-app settings using the last observed generation."
+    field :update_direct_preferences, :direct_preferences do
+      arg(:enabled, non_null(:boolean))
+      arg(:generation, non_null(:integer))
+      arg(:command_id, non_null(:id))
+      middleware(M.Authorize, :login)
+      resolve(&R.Accounts.Mailbox.update_direct_preferences/3)
+    end
 
+    @desc "Confirm only the display and reading boundary in the viewer’s signed reference."
+    field :mark_read, :mailbox_read_result do
+      arg(:reference, non_null(:string))
       middleware(M.Authorize, :login)
       resolve(&R.Accounts.Mailbox.mark_read/3)
     end
 
-    @desc "Mark all messages of the selected type in the viewer's mailbox as read."
-    field :mark_read_all, :done do
-      arg(:type, :mailbox_type, default_value: :mention)
-
+    @desc "Confirm one mailbox stream, resuming with the same operation until complete."
+    field :mark_read_all, :mailbox_read_result do
+      arg(:type, non_null(:mailbox_type))
+      arg(:operation_ref, non_null(:string))
       middleware(M.Authorize, :login)
       resolve(&R.Accounts.Mailbox.mark_read_all/3)
     end

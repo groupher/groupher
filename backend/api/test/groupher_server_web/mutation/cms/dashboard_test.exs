@@ -344,6 +344,42 @@ defmodule GroupherServer.Test.Mutation.CMS.Dashboard do
       assert found.dashboard.layout.overlay_dark == false
     end
 
+    test "post-only administrator cannot update dashboard layout while owner can",
+         ~m(community user)a do
+      post_admin =
+        simu_conn(:user,
+          passport: %{
+            global: %{is_root: false, permissions: %{}},
+            communities: %{community.slug => %{permissions: %{"post.pin" => true}}},
+            community_permissions: %{}
+          }
+        )
+
+      variables = %{
+        community: community.slug,
+        postLayout: "COVER",
+        commandId: Ecto.UUID.generate()
+      }
+
+      result =
+        post_admin
+        |> post("/graphql", query: @update_layout_query, variables: variables)
+        |> json_response(200)
+
+      assert %{"errors" => [%{"message" => _message, "extensions" => %{"code" => code}} | _]} =
+               result
+
+      refute is_nil(code)
+
+      owner_variables = Map.put(variables, :commandId, Ecto.UUID.generate())
+
+      assert %{"layout" => %{}} =
+               gq_mutation(simu_conn(:user, user), @update_layout_query, owner_variables)
+
+      {:ok, saved} = Community |> ORM.find(community.id, preload: :dashboard)
+      assert saved.dashboard.layout.post_layout == :cover
+    end
+
     test "update community dashboard layout should not overwrite existing settings",
          ~m(community)a do
       rule_conn =

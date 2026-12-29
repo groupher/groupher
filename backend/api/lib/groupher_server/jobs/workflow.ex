@@ -21,6 +21,7 @@ defmodule GroupherServer.Jobs.Workflow do
   import Ecto.Query, only: [from: 2, lock: 2]
 
   alias GroupherServer.{Jobs, Repo}
+  alias Helper.ORM.AdvisoryLock
   alias Jobs.Config
 
   @pending_search_states [:scheduled, :available]
@@ -28,14 +29,79 @@ defmodule GroupherServer.Jobs.Workflow do
   @type safe_resource_ref :: integer() | String.t() | atom() | nil
 
   @doc """
+  登记有界普通工作补扫，返回入队结果供事务所有者检查。
+
+  ## Examples
+
+      Jobs.Workflow.event_hub_wake(operation_ref)
+  """
+  def event_hub_wake(operation_ref) do
+    case Oban.whereis(Oban) do
+      nil ->
+        {:error, :wakeup_unavailable}
+
+      _ ->
+        Repo.transact_result(fn ->
+          # Basic 的 try-lock 冲突可能没有持久任务。串行登记后仍须校验真实 ID。
+          with {:ok, :acquired} <- AdvisoryLock.acquire!("event-hub:wake") do
+            case Oban.insert(Jobs.EventHubWake.new(%{operation_ref: operation_ref})) do
+              {:ok, %Oban.Job{id: nil}} -> {:error, :wakeup_in_progress}
+              result -> result
+            end
+          end
+        end)
+    end
+  end
+
+  @doc """
+  按固定队列唤醒互动消费者。
+
+  ## Examples
+
+      Jobs.Workflow.interaction_consume(:preview)
+  """
+  def interaction_consume(:stats) do
+    Oban.insert(Jobs.InteractionConsume.new(%{role: "stats"}, queue: :interaction_stats))
+  end
+
+  def interaction_consume(:preview) do
+    Oban.insert(Jobs.InteractionConsume.new(%{role: "preview"}, queue: :interaction_preview))
+  end
+
+  def interaction_consume(role)
+      when role in [
+             :analysis,
+             :ticket,
+             :achievement,
+             :notification,
+             :search,
+             :cache,
+             :ticket_repair,
+             :retention
+           ] do
+    Oban.insert(
+      Jobs.InteractionConsume.new(%{role: Atom.to_string(role)}, queue: :interaction_effects)
+    )
+  end
+
+  @doc """
+  登记互动源事件派发任务。
+
+  ## Examples
+
+      Jobs.Workflow.interaction_dispatch()
+  """
+  def interaction_dispatch, do: Oban.insert(Jobs.InteractionDispatch.new(%{}))
+
+  @doc """
   按用户 ID 登记可独立重试的资料投影任务。
 
   ## Examples
 
-      Jobs.Workflow.refresh_profile_projection(user.id, :member_preview)
+      Jobs.Workflow.refresh_profile_projection(user.id, :ticket_feedback)
   """
   def refresh_profile_projection(user_id, projection)
-      when is_integer(user_id) and projection in [:ticket_feedback, :member_preview] do
+      when is_integer(user_id) and projection == :ticket_feedback do
     args = %{user_id: user_id, projection: Atom.to_string(projection)}
     prefix = Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
 
@@ -81,38 +147,6 @@ defmodule GroupherServer.Jobs.Workflow do
       GroupherServer.Repo.insert(job, prefix: prefix)
     else
       Oban.insert(job)
-    end
-  end
-
-  @doc """
-  Adds a durable scheduled job, including in test/seed environments without queue consumers.
-
-  ## Examples
-
-      Workflow.schedule_member_preview(multi, batch_id, available_at)
-  """
-  def schedule_member_preview(multi, batch_id, available_at) do
-    changeset = Jobs.MemberPreview.new(%{batch_id: batch_id}, scheduled_at: available_at)
-
-    if Config.skip_enqueue?() do
-      Ecto.Multi.insert(multi, :job, changeset, prefix: member_preview_job_prefix())
-    else
-      Oban.insert(multi, :job, changeset)
-    end
-  end
-
-  @doc """
-  Resolves the configured schema for the preview recovery scanner.
-
-  ## Examples
-
-      Workflow.member_preview_job_prefix()
-  """
-  def member_preview_job_prefix do
-    if Config.skip_enqueue?() do
-      Application.fetch_env!(:groupher_server, Oban) |> Keyword.get(:prefix, "public")
-    else
-      Oban.config().prefix
     end
   end
 
@@ -168,6 +202,112 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
+  使用原领域 Worker 登记必须可发现的唤醒。
+
+  ## Examples
+
+      Jobs.Workflow.require_directed_delivery(Jobs.CMSOutboxAsset, event_id)
+  """
+  def require_directed_delivery(worker, event_id)
+      when worker in [Jobs.CMSOutboxAsset, Jobs.CMSArtimentReview] do
+    case Oban.whereis(Oban) do
+      nil ->
+        {:error, :wakeup_unavailable}
+
+      _ ->
+        with {:ok, changeset} <- outbox_new(worker, %{event_id: event_id}) do
+          Oban.insert(changeset)
+        end
+    end
+  end
+
+  @doc """
+  核对原队列中尚可执行的任务。
+
+  ## Examples
+
+      Jobs.Workflow.directed_registered?(Jobs.CMSArtimentReview, event_id)
+  """
+  def directed_registered?(worker, event_id)
+      when worker in [Jobs.CMSOutboxAsset, Jobs.CMSArtimentReview] do
+    queue = if worker == Jobs.CMSOutboxAsset, do: :cms_outbox, else: :cms_review
+
+    Repo.exists?(
+      Oban.Job.query(
+        args: %{event_id: event_id},
+        worker: worker,
+        queue: queue,
+        state: [:available, :scheduled, :retryable, :executing]
+      )
+    )
+  end
+
+  @doc """
+  登记同一 Press 失效意图的不可跳过唤醒。
+
+  ## Examples
+
+      Jobs.Workflow.require_press_invalidation(event_id)
+  """
+  def require_press_invalidation(event_id) do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(Jobs.CMSOutboxPress.new(%{event_id: event_id}))
+    end
+  end
+
+  @doc """
+  检查当前 Press 意图的在途任务。
+
+  ## Examples
+
+      Jobs.Workflow.press_invalidation_registered?(event_id)
+  """
+  def press_invalidation_registered?(event_id) do
+    Repo.exists?(
+      Oban.Job.query(
+        args: %{event_id: event_id},
+        worker: Jobs.CMSOutboxPress,
+        queue: :press,
+        state: [:available, :scheduled, :retryable, :executing]
+      )
+    )
+  end
+
+  @doc """
+  可靠交接必须登记真实任务，不能使用可跳过入队的路径。
+
+  ## Examples
+
+      Jobs.Workflow.require_public_cache_purge(id)
+  """
+  def require_public_cache_purge(id) do
+    case Oban.whereis(Oban) do
+      nil -> {:error, :wakeup_unavailable}
+      _ -> Oban.insert(public_cache_purge_job(id))
+    end
+  end
+
+  @doc """
+  仅承认原 Worker、队列和失效身份的在途任务。
+
+  ## Examples
+
+      Jobs.Workflow.public_cache_purge_registered?(id)
+  """
+  def public_cache_purge_registered?(id) do
+    query =
+      Oban.Job.query(
+        args: %{invalidation_id: id},
+        worker: Jobs.PublicCachePurge,
+        queue: :cloudflare_purge,
+        state: [:available, :scheduled, :retryable, :executing]
+      )
+
+    Repo.exists?(query)
+  end
+
+  @doc """
   Enqueues an optional job without allowing enqueue failure to fail the
   completed business operation.
 
@@ -210,19 +350,6 @@ defmodule GroupherServer.Jobs.Workflow do
   end
 
   @doc """
-  Enqueues community subscription after a successful comment mutation.
-
-  ## Examples
-
-      Jobs.subscribe_community(community, actor)
-  """
-  @spec subscribe_community(struct(), struct()) ::
-          {:ok, Oban.Job.t() | :pass} | {:error, term()}
-  def subscribe_community(target, actor) do
-    comments_job(:subscribe_community, %{community_id: target.id, actor_id: actor.id})
-  end
-
-  @doc """
   Enqueues an artiment search-index update unless job insertion is disabled.
 
   ## Examples
@@ -231,6 +358,13 @@ defmodule GroupherServer.Jobs.Workflow do
   """
   @spec search_index(atom(), atom(), term()) :: {:ok, Oban.Job.t() | :pass} | {:error, term()}
   def search_index(action, thread, ref) when is_atom(action) and is_atom(thread) do
+    case GroupherServer.Search.legacy_intent(fn -> enqueue_search(action, thread, ref) end) do
+      {:ok, :suppressed} -> {:ok, :pass}
+      result -> result
+    end
+  end
+
+  defp enqueue_search(action, thread, ref) do
     if Config.skip_enqueue?() do
       {:ok, :pass}
     else
@@ -330,16 +464,6 @@ defmodule GroupherServer.Jobs.Workflow do
       |> Jobs.TicketFeedback.new(
         scheduled_at: DateTime.add(DateTime.utc_now(), 250, :millisecond)
       )
-      |> Oban.insert()
-    end
-  end
-
-  defp comments_job(type, payload) do
-    if Config.skip_enqueue?() do
-      {:ok, :pass}
-    else
-      %{type: Atom.to_string(type), version: 1, payload: payload}
-      |> Jobs.Comments.new()
       |> Oban.insert()
     end
   end
@@ -464,9 +588,6 @@ defmodule GroupherServer.Jobs.Workflow do
 
       GroupherServer.Jobs.CMSOutboxDocs ->
         {:ok, GroupherServer.Jobs.CMSOutboxDocs.new(args)}
-
-      GroupherServer.Jobs.CMSOutboxInteraction ->
-        {:ok, GroupherServer.Jobs.CMSOutboxInteraction.new(args)}
 
       GroupherServer.Jobs.CMSOutboxPress ->
         {:ok, GroupherServer.Jobs.CMSOutboxPress.new(args)}

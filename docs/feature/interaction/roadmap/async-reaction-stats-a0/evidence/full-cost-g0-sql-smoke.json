@@ -1,0 +1,29 @@
+{
+  "scope": "finite 8 requests; selected real G0-sql Post fixture incl original consumers, not production total cost or comparative conclusion",
+  "passed": 1,
+  "failed": 0,
+  "seed": 365058,
+  "elapsed_seconds": 10.2,
+  "changes": 8,
+  "sql_count": 610,
+  "modified_rows_known": 217,
+  "matched_backend_cpu_us": 360000,
+  "background_drain_us": 939154,
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "2075ecf9107cde6f74b2e043e3e78ac9ed793cfc5666622cca250dd501d281ba",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "scripts/experiments/interaction-a0/cost.exs": "a06bbd5b2cc9160b84c712f40de79f34084377304a8d14f1c8ddd04e9b4e35ce",
+    "backend/api/test/performance/interaction_a0/full_cost_test.exs": "c3524d1c64f39f9187eb862543582ecc9300d810262f3d6f7048e7bda553cb3a"
+  },
+  "raw": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/full-cost-smoke-g0-sql-r5.json",
+  "raw_sha256": "e81b80543a8ec7b00fd08fd67b1c2bedbd77cdca0d838bcbee9884f4da2594a5",
+  "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/full-cost-smoke-g0-sql-r5.log",
+  "limitations": [
+    "Search platform and queue use test fakes, no remote provider cost",
+    "no linked Ticket fixture",
+    "test environment suppresses optional enqueue paths",
+    "retention cleanup not yet included",
+    "finite total-work test, not sustainable throughput"
+  ]
+}

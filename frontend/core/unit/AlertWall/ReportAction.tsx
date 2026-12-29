@@ -2,14 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
-import type { AlertReportTargetInput } from '~/graphql/generated/graphql'
+import { SubmitReportDocument, type AlertReportTargetInput } from '~/graphql/generated/graphql'
 import useTrans from '~/hooks/useTrans'
 import { invalidatePrefix } from '~/query/invalidation/executor'
 import { viewerQueryKeys } from '~/query/key'
 import { authWarn } from '~/signal'
 import useAccount from '~/stores/account/hooks'
-
-import { submitReport } from './schema'
 
 const reportTypes = ['SPAM', 'HARASSMENT', 'ILLEGAL_CONTENT', 'IMPERSONATION', 'OTHER'] as const
 const reasonLabels = {
@@ -44,7 +42,7 @@ export default function ReportAction({ target }: TProps) {
   const commandId = useRef<string | null>(null)
   const report = useMutation({
     mutationFn: () =>
-      browserGraphQLRequest(submitReport, {
+      browserGraphQLRequest(SubmitReportDocument, {
         commandId: (commandId.current ??= crypto.randomUUID()),
         input: { target, reportType, details: details.trim() || null },
       }),

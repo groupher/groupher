@@ -1,0 +1,53 @@
+{
+  "scope": "historical original endpoint, background paused; not six-group common-endpoint results",
+  "rows": [
+    {
+      "group": "g0-dev",
+      "repeat": 1,
+      "changes_per_second": 133.5,
+      "total_p95_ms": 74.273,
+      "total_p99_ms": 432.509,
+      "unresolved_count": 0
+    },
+    {
+      "group": "g0-sql",
+      "repeat": 1,
+      "changes_per_second": 162.96666666666667,
+      "total_p95_ms": 53.927,
+      "total_p99_ms": 358.905,
+      "unresolved_count": 0
+    },
+    {
+      "group": "g0-dev",
+      "repeat": 2,
+      "changes_per_second": 140.96666666666667,
+      "total_p95_ms": 71.656,
+      "total_p99_ms": 317.516,
+      "unresolved_count": 0
+    },
+    {
+      "group": "g0-sql",
+      "repeat": 2,
+      "changes_per_second": 162.13333333333333,
+      "total_p95_ms": 63.09,
+      "total_p99_ms": 394.13,
+      "unresolved_count": 0
+    },
+    {
+      "group": "g0-dev",
+      "repeat": 3,
+      "changes_per_second": 159.86666666666667,
+      "total_p95_ms": 59.908,
+      "total_p99_ms": 249.941,
+      "unresolved_count": 0
+    },
+    {
+      "group": "g0-sql",
+      "repeat": 3,
+      "changes_per_second": 219.93333333333334,
+      "total_p95_ms": 43.429,
+      "total_p99_ms": 158.468,
+      "unresolved_count": 0
+    }
+  ]
+}

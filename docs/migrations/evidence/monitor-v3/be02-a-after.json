@@ -1,0 +1,795 @@
+{
+  "database": "groupher_groupher_f9fb3a1b_f9fb3a1bf91ac25b_dev",
+  "user": "postgres",
+  "version": "14.23 (Homebrew)",
+  "schema": "monitor",
+  "migrations": [
+    20171217042549, 20171217131428, 20171223101554, 20171223110631, 20171223111152, 20180115075252,
+    20180116060746, 20180122062720, 20180122084610, 20180122235911, 20180123000925, 20180123002525,
+    20180123011214, 20180123031129, 20180203053909, 20180203064057, 20180203091520, 20180203091848,
+    20180324130829, 20180325091016, 20180327150232, 20180403012915, 20180404040216, 20180404091422,
+    20180410075032, 20180411032348, 20180412125329, 20180416115537, 20180416121000, 20180416122540,
+    20180416135419, 20180417073924, 20180417080555, 20180417085106, 20180417131427, 20180423061803,
+    20180424143036, 20180427115725, 20180427125929, 20180428034143, 20180428034521, 20180428132739,
+    20180429092654, 20180505014411, 20180505032006, 20180522013006, 20180522014431, 20180522015232,
+    20180522043027, 20180522080514, 20180523013618, 20180523022132, 20180524030533, 20180524032915,
+    20180524034625, 20180524062103, 20180524063128, 20180524070826, 20180609033255, 20180609034229,
+    20180609035726, 20180610014507, 20180610024432, 20180621085257, 20180630050542, 20180630061546,
+    20180630075133, 20180701020456, 20180701092106, 20180702095103, 20180703020018, 20180703101615,
+    20180704083236, 20180704084815, 20180704095905, 20180705031115, 20180705032455, 20180705034105,
+    20180705054701, 20180705055436, 20180705090111, 20180706025137, 20180706030516, 20180706032235,
+    20180706054326, 20180706114458, 20180711075041, 20180711140519, 20180711145040, 20180711151703,
+    20180711152817, 20180712072621, 20180712091240, 20180712094921, 20180712100020, 20180712100410,
+    20180712100738, 20180712101400, 20180712102348, 20180713064720, 20180717020041, 20180717091927,
+    20180718024913, 20180822093044, 20180822111739, 20180822112055, 20180824050226, 20180824060333,
+    20180824235029, 20180825024247, 20180825043644, 20180825060140, 20180825094837, 20180825231845,
+    20180826082635, 20180830034134, 20180911034258, 20180911092436, 20180911092437, 20180912094948,
+    20180912152235, 20180913014941, 20180913035118, 20180913050800, 20180913052723, 20180921132944,
+    20180925231814, 20180926065313, 20180926070915, 20180928135647, 20180928141144, 20180929044158,
+    20180930005859, 20180930010331, 20180930011202, 20180930012820, 20180930014611, 20180930021237,
+    20180930021707, 20180930021722, 20180930023126, 20180930023322, 20180930030608, 20180930031135,
+    20180930041418, 20180930041550, 20180930054149, 20180930131449, 20180930151113, 20181007124749,
+    20181007125858, 20181008062314, 20181008062922, 20181011131417, 20181011133216, 20181011133312,
+    20181011152513, 20181012014834, 20181020014210, 20181022060833, 20181023004300, 20181023112702,
+    20181023142819, 20181023153633, 20181023154929, 20181023160033, 20181024075229, 20181025060156,
+    20181025064950, 20181025130936, 20181025131259, 20181028010610, 20181028015325, 20181028050903,
+    20181102103138, 20181102103942, 20181102152301, 20181102164008, 20181102165813, 20181102174534,
+    20181103023157, 20181103031609, 20181114065157, 20181116145709, 20181122122402, 20181203051334,
+    20181203055656, 20181206072233, 20181206085502, 20181208035936, 20181212020415, 20181212024133,
+    20190106064921, 20190107055357, 20190107065846, 20190116145140, 20190118035531, 20190121044712,
+    20190123134729, 20190123135704, 20190210053420, 20190210065806, 20190210070234, 20190210070555,
+    20190303102430, 20190322233442, 20190322234236, 20190710090445, 20210324064013, 20210407015331,
+    20210407043645, 20210408020142, 20210409043049, 20210412023051, 20210412032707, 20210412070456,
+    20210413040429, 20210413062841, 20210413234215, 20210415010056, 20210415022102, 20210415025445,
+    20210415042324, 20210415053021, 20210415060232, 20210415062503, 20210415063508, 20210415084353,
+    20210415085842, 20210415091518, 20210418041849, 20210419020056, 20210422010836, 20210422033146,
+    20210422034830, 20210422045815, 20210426082529, 20210429014800, 20210429065645, 20210429083236,
+    20210430021726, 20210430041030, 20210430070102, 20210430095524, 20210501070920, 20210501143223,
+    20210502100107, 20210502132427, 20210503080631, 20210504042708, 20210507051338, 20210507063145,
+    20210508072209, 20210510005623, 20210510020858, 20210510060205, 20210510090556, 20210511052156,
+    20210511134719, 20210512041939, 20210512072528, 20210512110812, 20210514092312, 20210515011230,
+    20210515014737, 20210516033634, 20210516052616, 20210516055842, 20210516144011, 20210517131838,
+    20210517134611, 20210519055419, 20210519094205, 20210519142252, 20210520084350, 20210520090847,
+    20210523230813, 20210525031630, 20210525044015, 20210529032442, 20210529093621, 20210530060122,
+    20210531024825, 20210531072723, 20210602090617, 20210602111315, 20210602135346, 20210602144450,
+    20210603085958, 20210607020645, 20210607021558, 20210607022840, 20210607023900, 20210607042800,
+    20210607065610, 20210607071205, 20210609043242, 20210609050608, 20210613092643, 20210613143500,
+    20210613151714, 20210613151943, 20210613153539, 20210613154831, 20210613155102, 20210613160342,
+    20210614000006, 20210614003035, 20210614010611, 20210614145939, 20210616112945, 20210617014552,
+    20210618160827, 20210619021543, 20210620091612, 20210620131328, 20210621041646, 20210621100858,
+    20210621101125, 20210622042857, 20210623054015, 20210623093412, 20210623094741, 20210623123527,
+    20210625095226, 20210625100126, 20210625100519, 20210625101018, 20210625101144, 20210625134335,
+    20210626021053, 20210626021921, 20210626022215, 20210626022430, 20210626054252, 20210626054616,
+    20210626054717, 20210626054903, 20210626081546, 20210626081857, 20210626082045, 20210626082257,
+    20210626100316, 20210626101523, 20210626101620, 20210626124149, 20210814103656, 20210815040915,
+    20210816040543, 20210819055512, 20210826042959, 20210829061837, 20210901075602, 20210901075922,
+    20210901080438, 20210901080751, 20210907084024, 20210924023609, 20210926015205, 20210930071135,
+    20210930083012, 20211001022903, 20211001111732, 20211001112647, 20211001115257, 20211007062947,
+    20211023062941, 20211027134153, 20211029133301, 20211101033116, 20211105054243, 20211105055009,
+    20211109034133, 20211109080329, 20211109144210, 20211110153325, 20211111093518, 20211114024657,
+    20211114085157, 20230305094659, 20230306063950, 20230306073305, 20230306080443, 20230306083242,
+    20230306084753, 20230307054747, 20230313041003, 20230313064107, 20230313064323, 20230313065615,
+    20230313071653, 20230313090325, 20230313092825, 20230314070638, 20230314071245, 20230314071529,
+    20230315022927, 20230315030131, 20230315031116, 20230315123812, 20230315130222, 20230315130354,
+    20230315130634, 20230315132505, 20230316021705, 20230319035409, 20230319064217, 20230319071525,
+    20230320060922, 20230320073207, 20230320121454, 20230321060411, 20230321063915, 20230323111945,
+    20230324174801, 20230325142625, 20230530073326, 20230601051559, 20230604051439, 20230617105617,
+    20230627104449, 20230627121454, 20230802135742, 20230805050439, 20230820043303, 20230820081929,
+    20230821064925, 20230822054554, 20230822060456, 20230825013710, 20230908144853, 20230916060210,
+    20231014133350, 20240329090034, 20240329120833, 20240401081253, 20240401111242, 20240401122731,
+    20240401123428, 20240401132225, 20240402081502, 20240402084619, 20240402123224, 20240402124929,
+    20240402141029, 20240402142641, 20240403100557, 20240403114105, 20240403121723, 20240403122317,
+    20240403124315, 20240405150535, 20240411065623, 20240416141453, 20240417122402, 20240502110245,
+    20240503045538, 20250410081335, 20250410122606, 20260124090000, 20260127120000, 20260127121000,
+    20260215090000, 20260218000000, 20260218154914, 20260226093000, 20260307101000, 20260308112000,
+    20260309120000, 20260316000000, 20260328010000, 20260329000000, 20260329100000, 20260329120000,
+    20260413000100, 20260414120000, 20260415100000, 20260416120000, 20260416123000, 20260420120000,
+    20260422120000, 20260424120000, 20260424120500, 20260424123000, 20260424123500, 20260424130000,
+    20260507090000, 20260509090000, 20260509120000, 20260509123000, 20260509124000, 20260510103000,
+    20260512000000, 20260513000000, 20260514090000, 20260520133000, 20260523160000, 20260528093000,
+    20260528104500, 20260528120000, 20260602090000, 20260602093000, 20260602143000, 20260609090000,
+    20260610090000, 20260611100000, 20260611103000, 20260612090000, 20260613090000, 20260618120000,
+    20260618121000, 20260619090000, 20260619103000, 20260620090000, 20260621090000, 20260623120303,
+    20260624132000, 20260625090000, 20260625153000, 20260626010000, 20260626090000, 20260626120000,
+    20260628160000, 20260629150000, 20260629170000, 20260629180000, 20260629190000, 20260629191000,
+    20260629192000, 20260629193000, 20260629200000, 20260629201000, 20260630090000, 20260630091000,
+    20260630092000, 20260630093000, 20260630094000, 20260701163000, 20260702090000, 20260703110000,
+    20260703113000, 20260704100000, 20260704103000, 20260707090000, 20260707120000, 20260707130000,
+    20260710120000, 20260710123000, 20260711100000, 20260714100000, 20260714120000, 20260715120000,
+    20260715130000, 20260715140000, 20260716100000, 20260722120000, 20260722123000, 20260724100000,
+    20260724110000, 20260724120000, 20260727150000, 20260730093000, 20260803090000, 20260804120000,
+    20260805120000, 20260807000000, 20260808000000, 20260808120000, 20260810100000, 20260810143000,
+    20260811100000, 20260811120000, 20260811123000, 20260813100000, 20260813110000, 20260813120000,
+    20260813130000, 20260813163000, 20260814120000, 20260814130000, 20260814150000, 20260814160000,
+    20260814161000, 20260814170000, 20260815121000, 20260816100000, 20260816110000, 20260816120000,
+    20260819090000, 20260819091000, 20260819092000, 20260819093000, 20260823020000, 20260902100000,
+    20260902110000, 20260905180000, 20260907120000, 20260908140000, 20260908170000, 20260909120000,
+    20260914170000, 20260915100000, 20260915110000, 20260915120000, 20260915130000, 20260915140000,
+    20260916100000, 20260917120000, 20260919120000, 20260919130000, 20260925100000, 20260925101000,
+    20260926100000, 20260926110000, 20260928120000, 20260929100000, 20260930090000, 20260930100000,
+    20260930110000, 20260930120000, 20260930130000, 20260930140000, 20260930150000, 20260930160000,
+    20260930170000, 20260930180000, 20260930190000, 20260930200000, 20260930210000, 20260930220000,
+    20260930230000, 20260930240000, 20260930250000, 20260930260000, 20260930270000, 20260930280000,
+    20260930290000, 20260930300000, 20260930310000, 20260930320000, 20261001090000, 20261001100000,
+    20261001110000, 20261001120000, 20261001130000, 20261001140000, 20261001150000, 20261001160000,
+    20261001170000, 20261003100000, 20261004100000, 20261004110000, 20261004120000, 20261004130000,
+    20261006090000, 20261006091000, 20261006100000, 20261007100000, 20261007110000, 20261008100000,
+    20261008110000, 20261008120000, 20261008120500, 20261008123000, 20261008124000, 20261009150000,
+    20261010100000, 20261011100000, 20261011101000, 20261012100000, 20261012101000, 20261012102000,
+    20261012103000, 20261012104000, 20261012105000, 20261012106000, 20261012107000, 20261012108000,
+    20261013133000, 20261016130000, 20261018090000, 20261019190000, 20261019193000, 20261019200000,
+    20261021100000, 20261022100000, 20261022110000, 20261022130000, 20261022140000, 20261022150000,
+    20261022160000, 20261022170000, 20261022180000, 20261023100000, 20261023110000, 20261023120000,
+    20261023130000, 20261023131000, 20261023132000, 20261023133000, 20261023134000, 20261023135000,
+    20261023136000, 20261023137000, 20261024100000, 20261024110000, 20261024120000, 20261024130000,
+    20261025000000, 20261026000000, 20261026010000, 20261031100000, 20261101090000, 20261101100000,
+    20261101110000, 20261101120000, 20261101130000, 20261101140000, 20261101141000, 20261101142000,
+    20261101143000, 20261101144000, 20261101150000, 20261101151000, 20261101152000, 20261101160000,
+    20261101161000, 20261101162000, 20261102090000, 20261102100000, 20261102101000, 20261102102000,
+    20261102103000, 20261102104000, 20261102105000, 20261102110000, 20261102111000, 20261102112000,
+    20261103100000, 20261104100000, 20261104110000, 20261104120000, 20261104130000, 20261104131000,
+    20261104132000, 20261104133000, 20261104134000, 20261104135000, 20261105100000, 20261105110000,
+    20261105120000, 20261105130000, 20261105190000, 20261105200000, 20261105210000, 20261105220000,
+    20261105230000, 20261105233000, 20261105234500, 20261106100000, 20261107100000, 20261110100000,
+    20261110110000, 20261110120000, 20261110130000, 20261110140000, 20261110150000, 20261111100000,
+    20261111110000, 20261111120000, 20261112000000, 20261112100000, 20261112110000, 20261112120000,
+    20261112130000, 20261112140000, 20261112150000, 20261112160000, 20261112170000, 20261112180000,
+    20261112190000, 20261112200000, 20261112210000, 20261112220000, 20261112230000, 20261112233000,
+    20261112234000, 20261115090000, 20261115091000, 20261115092000, 20261115093000, 20261115094000,
+    20261117090000, 20261117091000, 20261117092000, 20261117093000, 20261118010000, 20261118011000,
+    20261118012000, 20261118013000, 20261118014000, 20261118015000, 20261118016000, 20261118017000,
+    20261118023000, 20261118024000, 20261118025000, 20261118100000, 20261118110000, 20261118120000,
+    20261119090000, 20261119100000, 20261119110000, 20261120100000, 20261122120000, 20261123102000,
+    20261125100000, 20261202000000, 20261202010000, 20261202020000, 20261202030000, 20261202050000,
+    20261202090000, 20261202100000, 20261202110000, 20261202120000, 20261202130000, 20261202140000,
+    20261203000000, 20261203090000, 20261203100000, 20261203110000, 20261203120000, 20261204090000,
+    20261205000001, 20261205000002, 20261205000003, 20261205000004, 20261205000005, 20261205000006,
+    20261205000007, 20261205000008, 20261205000009, 20261205000010, 20261205000011, 20261206000000,
+    20261206000001, 20261208000000, 20261208000001, 20261208000002, 20261208000003, 20261208182000,
+    20261211000000, 20261211010000, 20261211020000, 20261211030000, 20261211040000, 20261212000000,
+    20261212010000, 20261212020000, 20261214000000, 20261214000100, 20261214000200, 20261214000300,
+    20261214000400, 20261214000500, 20261214000600, 20261214000700, 20261214000800, 20261214000900,
+    20261214001000, 20261214001100, 20261214001200, 20261217000100, 20261217000200, 20261217000300,
+    20261217000400, 20261217000500, 20261217000600, 20261217000700, 20261218000100, 20261218000200
+  ],
+  "tables": {
+    "api_requests": {
+      "count": 0,
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e",
+      "columns": [
+        "id",
+        "request_id",
+        "environment",
+        "occurred_at",
+        "duration_ms",
+        "status",
+        "community_id",
+        "credential_id",
+        "community_ids"
+      ],
+      "actual_table": "api_requests"
+    },
+    "credential_access_events": {
+      "count": 20,
+      "fingerprint": "44d781039eeffa3f5d0ed97638cf0385",
+      "columns": [
+        "id",
+        "credential_id",
+        "grant_id",
+        "community_id",
+        "mode",
+        "type",
+        "transport",
+        "client",
+        "client_version",
+        "action",
+        "result",
+        "reason",
+        "request_id",
+        "inserted_at"
+      ],
+      "actual_table": "credential_access_events"
+    },
+    "detector_states": {
+      "count": 6,
+      "fingerprint": "8a7e2869bb5e3eec7d9a43c76a2dbfe2",
+      "columns": [
+        "id",
+        "environment",
+        "scope_key",
+        "detector",
+        "detector_version",
+        "completed_until",
+        "succeeded_at",
+        "community_id"
+      ],
+      "actual_table": "detector_states"
+    },
+    "finding_dispositions": {
+      "count": 3,
+      "fingerprint": "0da4051c9816e1165c3b5ca0b3c9eb5e",
+      "columns": [
+        "finding_id",
+        "status_version",
+        "status",
+        "actor_id",
+        "release",
+        "occurred_at",
+        "evidence_snapshot"
+      ],
+      "actual_table": "finding_dispositions"
+    },
+    "findings": {
+      "count": 4,
+      "fingerprint": "5e5babd389aa711e0b9f52aefc6bcfaf",
+      "columns": [
+        "finding_id",
+        "environment",
+        "scope_key",
+        "community_id",
+        "source",
+        "component",
+        "detector",
+        "detector_version",
+        "reason",
+        "title",
+        "active",
+        "occurrences",
+        "ratio_ppm",
+        "metrics",
+        "evidence_refs",
+        "evidence_metadata",
+        "first_seen_at",
+        "last_seen_at",
+        "computed_at",
+        "window_from",
+        "window_until",
+        "ingested_before",
+        "status",
+        "status_version",
+        "disposition_at",
+        "disposition_release",
+        "recurrence_at",
+        "recurrence_release",
+        "recurrence_from",
+        "recurrence_until",
+        "recurrence_ingested_before",
+        "recurrence_snapshot",
+        "history_until",
+        "history_ingested_before"
+      ],
+      "actual_table": "findings"
+    },
+    "diagnostic_events": {
+      "count": 12,
+      "fingerprint": "bef1811fad5e5addf66ee28483bec7da",
+      "columns": [
+        "event_id",
+        "community_id",
+        "occurred_at",
+        "component",
+        "event",
+        "level",
+        "outcome",
+        "http_request_id",
+        "initiator_key",
+        "command_id",
+        "operation_ref",
+        "job_id",
+        "attempt",
+        "phase",
+        "duration_ms",
+        "error_code",
+        "inserted_at",
+        "updated_at",
+        "initiator_type"
+      ],
+      "actual_table": "log_events"
+    },
+    "diagnostic_read_audits": {
+      "count": 32,
+      "fingerprint": "9312e5aaf4c538a69875aa500ce27491",
+      "columns": [
+        "event_id",
+        "community_id",
+        "actor_id",
+        "action",
+        "outcome",
+        "filter",
+        "occurred_at"
+      ],
+      "actual_table": "log_read_audits"
+    },
+    "mcp_calls": {
+      "count": 82,
+      "fingerprint": "e10293eb1750e9d0a9f9c0daad9d4e27",
+      "columns": [
+        "call_id",
+        "request_id",
+        "tool",
+        "occurred_at",
+        "duration_ms",
+        "result",
+        "failure_stage",
+        "failure_field",
+        "error_code",
+        "upstream_result",
+        "login",
+        "community_slug",
+        "client",
+        "client_version",
+        "transport",
+        "summary",
+        "mcp_release",
+        "api_release",
+        "inserted_at",
+        "intent",
+        "feedback_subject"
+      ],
+      "actual_table": "mcp_calls"
+    },
+    "mcp_feedback_quotas": {
+      "count": 0,
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e",
+      "columns": ["subject", "window_start", "used"],
+      "actual_table": "mcp_feedback_quotas"
+    },
+    "mcp_feedbacks": {
+      "count": 1,
+      "fingerprint": "574b8a8c8678a70a40ade68ae5b369de",
+      "columns": ["call_id", "category", "inserted_at"],
+      "actual_table": "mcp_feedbacks"
+    },
+    "mcp_product_links": {
+      "count": 1,
+      "fingerprint": "9e37607393ce17483c1e59b3ce608d74",
+      "columns": [
+        "id",
+        "finding_id",
+        "community_id",
+        "target_ref",
+        "community_slug",
+        "product_type",
+        "target_inner_id",
+        "inserted_at"
+      ],
+      "actual_table": "mcp_product_links"
+    },
+    "ticket_projection_inputs": {
+      "count": 7,
+      "fingerprint": "7bcdcc12182d982969f52c377cddc2ce",
+      "columns": [
+        "id",
+        "event_id",
+        "community_id",
+        "change_id",
+        "ticket_id",
+        "operation_ref",
+        "initiator_key"
+      ],
+      "actual_table": "ticket_projection_inputs"
+    }
+  },
+  "historical_value_transform": "findings.source: community -> logs (20261217000100)",
+  "objects": [
+    {
+      "name": "api_requests",
+      "type": "r"
+    },
+    {
+      "name": "api_requests_community_ids_index",
+      "type": "i"
+    },
+    {
+      "name": "api_requests_credential_id_occurred_at_index",
+      "type": "i"
+    },
+    {
+      "name": "api_requests_environment_community_id_occurred_at_id_index",
+      "type": "i"
+    },
+    {
+      "name": "api_requests_occurred_at_id_index",
+      "type": "i"
+    },
+    {
+      "name": "api_requests_pkey",
+      "type": "i"
+    },
+    {
+      "name": "api_requests_request_id_index",
+      "type": "i"
+    },
+    {
+      "name": "credential_access_events",
+      "type": "r"
+    },
+    {
+      "name": "credential_access_events_community_id_inserted_at_index",
+      "type": "i"
+    },
+    {
+      "name": "credential_access_events_credential_id_inserted_at_index",
+      "type": "i"
+    },
+    {
+      "name": "credential_access_events_id_seq",
+      "type": "S"
+    },
+    {
+      "name": "credential_access_events_mode_inserted_at_id_index",
+      "type": "i"
+    },
+    {
+      "name": "credential_access_events_mode_inserted_at_index",
+      "type": "i"
+    },
+    {
+      "name": "credential_access_events_pkey",
+      "type": "i"
+    },
+    {
+      "name": "credential_access_events_request_id_index",
+      "type": "i"
+    },
+    {
+      "name": "detector_states",
+      "type": "r"
+    },
+    {
+      "name": "detector_states_community_id_index",
+      "type": "i"
+    },
+    {
+      "name": "detector_states_environment_scope_key_detector_index",
+      "type": "i"
+    },
+    {
+      "name": "detector_states_id_seq",
+      "type": "S"
+    },
+    {
+      "name": "detector_states_pkey",
+      "type": "i"
+    },
+    {
+      "name": "finding_dispositions",
+      "type": "r"
+    },
+    {
+      "name": "finding_dispositions_pkey",
+      "type": "i"
+    },
+    {
+      "name": "findings",
+      "type": "r"
+    },
+    {
+      "name": "findings_community_id_index",
+      "type": "i"
+    },
+    {
+      "name": "findings_environment_scope_key_source_created_at_finding_id_ind",
+      "type": "i"
+    },
+    {
+      "name": "findings_group_index",
+      "type": "i"
+    },
+    {
+      "name": "findings_pkey",
+      "type": "i"
+    },
+    {
+      "name": "findings_scope_recent_index",
+      "type": "i"
+    },
+    {
+      "name": "log_events",
+      "type": "r"
+    },
+    {
+      "name": "log_events_community_id_job_id_attempt_index",
+      "type": "i"
+    },
+    {
+      "name": "log_events_community_id_occurred_at_event_id_index",
+      "type": "i"
+    },
+    {
+      "name": "log_events_community_initiator_time_index",
+      "type": "i"
+    },
+    {
+      "name": "log_events_community_operation_time_index",
+      "type": "i"
+    },
+    {
+      "name": "log_events_community_request_time_index",
+      "type": "i"
+    },
+    {
+      "name": "log_events_occurred_at_event_id_index",
+      "type": "i"
+    },
+    {
+      "name": "log_events_pkey",
+      "type": "i"
+    },
+    {
+      "name": "log_read_audits",
+      "type": "r"
+    },
+    {
+      "name": "log_read_audits_community_id_occurred_at_event_id_index",
+      "type": "i"
+    },
+    {
+      "name": "log_read_audits_occurred_at_event_id_index",
+      "type": "i"
+    },
+    {
+      "name": "log_read_audits_pkey",
+      "type": "i"
+    },
+    {
+      "name": "logger_inputs_community_id_initiator_key_event_id_index",
+      "type": "i"
+    },
+    {
+      "name": "logger_inputs_community_id_operation_ref_event_id_index",
+      "type": "i"
+    },
+    {
+      "name": "logger_inputs_community_id_ticket_id_event_id_index",
+      "type": "i"
+    },
+    {
+      "name": "logger_inputs_event_id_change_id_ticket_id_index",
+      "type": "i"
+    },
+    {
+      "name": "logger_inputs_id_seq",
+      "type": "S"
+    },
+    {
+      "name": "logger_inputs_pkey",
+      "type": "i"
+    },
+    {
+      "name": "mcp_calls",
+      "type": "r"
+    },
+    {
+      "name": "mcp_calls_community_id_occurred_at_call_id_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_calls_inserted_at_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_calls_occurred_at_call_id_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_calls_pkey",
+      "type": "i"
+    },
+    {
+      "name": "mcp_calls_request_id_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_calls_tool_occurred_at_call_id_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_feedback_quotas",
+      "type": "r"
+    },
+    {
+      "name": "mcp_feedback_quotas_pkey",
+      "type": "i"
+    },
+    {
+      "name": "mcp_feedback_quotas_window_start_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_feedbacks",
+      "type": "r"
+    },
+    {
+      "name": "mcp_feedbacks_inserted_at_call_id_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_feedbacks_pkey",
+      "type": "i"
+    },
+    {
+      "name": "mcp_product_links",
+      "type": "r"
+    },
+    {
+      "name": "mcp_product_links_community_id_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_product_links_one_post",
+      "type": "i"
+    },
+    {
+      "name": "mcp_product_links_pkey",
+      "type": "i"
+    },
+    {
+      "name": "mcp_product_links_target_ref_index",
+      "type": "i"
+    },
+    {
+      "name": "mcp_product_links_unique_target",
+      "type": "i"
+    },
+    {
+      "name": "ticket_projection_inputs",
+      "type": "r"
+    }
+  ],
+  "legacy_objects": null,
+  "constraints": [
+    {
+      "name": "api_requests_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "api_requests_environment_required",
+      "definition": "CHECK (((environment IS NOT NULL) AND ((environment)::text <> ''::text))) NOT VALID"
+    },
+    {
+      "name": "api_requests_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "credential_access_events_environment_required",
+      "definition": "CHECK (((environment IS NOT NULL) AND ((environment)::text <> ''::text))) NOT VALID"
+    },
+    {
+      "name": "credential_access_events_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "credential_access_mode_type_check",
+      "definition": "CHECK ((((mode)::text = ANY (ARRAY[('api'::character varying)::text, ('mcp'::character varying)::text])) AND (((credential_id IS NULL) AND (type IS NULL) AND ((result)::text = 'deny'::text)) OR ((credential_id IS NOT NULL) AND (type IS NOT NULL) AND (((type)::text = 'manual'::text) OR (((type)::text = 'oauth'::text) AND ((mode)::text = 'mcp'::text)))))))"
+    },
+    {
+      "name": "credential_access_transport_check",
+      "definition": "CHECK (((transport)::text = ANY (ARRAY[('http'::character varying)::text, ('stdio'::character varying)::text])))"
+    },
+    {
+      "name": "detector_states_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "detector_states_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "feedback_quota_environment_required",
+      "definition": "CHECK (((environment)::text <> ''::text)) NOT VALID"
+    },
+    {
+      "name": "finding_dispositions_finding_id_fkey",
+      "definition": "FOREIGN KEY (finding_id) REFERENCES monitor.findings(finding_id) ON DELETE CASCADE"
+    },
+    {
+      "name": "finding_dispositions_pkey",
+      "definition": "PRIMARY KEY (finding_id, status_version)"
+    },
+    {
+      "name": "findings_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "findings_pkey",
+      "definition": "PRIMARY KEY (finding_id)"
+    },
+    {
+      "name": "findings_valid_disposition",
+      "definition": "CHECK ((((status)::text = ANY (ARRAY[('open'::character varying)::text, ('resolved'::character varying)::text, ('ignored'::character varying)::text])) AND (status_version >= 0) AND ((disposition_at IS NULL) = (disposition_release IS NULL)) AND ((recurrence_at IS NULL) = (recurrence_release IS NULL)) AND ((recurrence_from IS NULL) = (recurrence_release IS NULL)) AND ((recurrence_until IS NULL) = (recurrence_release IS NULL)) AND ((recurrence_ingested_before IS NULL) = (recurrence_release IS NULL))))"
+    },
+    {
+      "name": "log_events_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "log_events_environment_required",
+      "definition": "CHECK (((environment IS NOT NULL) AND ((environment)::text <> ''::text))) NOT VALID"
+    },
+    {
+      "name": "log_events_pkey",
+      "definition": "PRIMARY KEY (event_id)"
+    },
+    {
+      "name": "log_read_audits_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "log_read_audits_environment_required",
+      "definition": "CHECK (((environment IS NOT NULL) AND ((environment)::text <> ''::text))) NOT VALID"
+    },
+    {
+      "name": "log_read_audits_pkey",
+      "definition": "PRIMARY KEY (event_id)"
+    },
+    {
+      "name": "logger_inputs_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "logger_inputs_event_id_fkey",
+      "definition": "FOREIGN KEY (event_id) REFERENCES monitor.log_events(event_id) ON DELETE CASCADE"
+    },
+    {
+      "name": "logger_inputs_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "mcp_calls_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "mcp_calls_duration_ms_nonnegative",
+      "definition": "CHECK ((duration_ms >= 0))"
+    },
+    {
+      "name": "mcp_calls_environment_required",
+      "definition": "CHECK (((environment IS NOT NULL) AND ((environment)::text <> ''::text))) NOT VALID"
+    },
+    {
+      "name": "mcp_calls_hosted_transport",
+      "definition": "CHECK (((transport)::text = 'http'::text))"
+    },
+    {
+      "name": "mcp_calls_pkey",
+      "definition": "PRIMARY KEY (call_id)"
+    },
+    {
+      "name": "mcp_feedback_quotas_pkey",
+      "definition": "PRIMARY KEY (environment, subject)"
+    },
+    {
+      "name": "mcp_feedbacks_call_id_fkey",
+      "definition": "FOREIGN KEY (call_id) REFERENCES monitor.mcp_calls(call_id) ON DELETE CASCADE"
+    },
+    {
+      "name": "mcp_feedbacks_pkey",
+      "definition": "PRIMARY KEY (call_id, category)"
+    },
+    {
+      "name": "mcp_product_links_community_id_fkey",
+      "definition": "FOREIGN KEY (community_id) REFERENCES cms.communities(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "mcp_product_links_finding_id_fkey",
+      "definition": "FOREIGN KEY (finding_id) REFERENCES monitor.findings(finding_id) ON DELETE CASCADE"
+    },
+    {
+      "name": "mcp_product_links_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "mcp_product_links_target_identifier",
+      "definition": "CHECK ((((product_type)::text = 'roadmap'::text) OR (target_inner_id IS NOT NULL)))"
+    },
+    {
+      "name": "mcp_product_links_target_ref_fkey",
+      "definition": "FOREIGN KEY (target_ref) REFERENCES cms.articles(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "mcp_product_links_type",
+      "definition": "CHECK (((product_type)::text = ANY (ARRAY[('feedback_post'::character varying)::text, ('roadmap'::character varying)::text, ('changelog'::character varying)::text])))"
+    }
+  ]
+}

@@ -37,11 +37,10 @@ test('a reserved control-only child serves its identity and shuts down without t
       script,
       `import { startControlOnly } from ${JSON.stringify(moduleUrl)};\nawait startControlOnly(process.argv[2], process.argv[3], process.argv[4], Number(process.argv[5]));\n`,
     )
-    child = spawn(
-      process.execPath,
-      ['--import', 'tsx', script, root, registry, run.instanceId, String(port)],
-      { cwd: process.cwd(), stdio: ['ignore', 'ignore', 'pipe'] },
-    )
+    child = spawn(process.execPath, [script, root, registry, run.instanceId, String(port)], {
+      cwd: process.cwd(),
+      stdio: ['ignore', 'ignore', 'pipe'],
+    })
     let stderr = ''
     child.stderr?.on('data', (chunk) => {
       stderr += String(chunk)
@@ -68,7 +67,10 @@ test('a reserved control-only child serves its identity and shuts down without t
       child.pid,
       await processStartTime(child.pid),
     )
-    assert.equal((await fetch(`${origin}/api/services/dash/start`, { method: 'POST' })).status, 403)
+    assert.equal(
+      (await fetch(`${origin}/api/services/workspace/start`, { method: 'POST' })).status,
+      403,
+    )
     assert.equal(
       (
         await fetch(`${origin}/api/shutdown`, {
@@ -89,7 +91,7 @@ test('a reserved control-only child serves its identity and shuts down without t
       200,
     )
     await exited
-    assert.equal(await readRegisteredRun(registry, identity), null)
+    assert.equal(await readRegisteredRun(registry, identity), null, stderr)
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
       const exited = once(child, 'exit')

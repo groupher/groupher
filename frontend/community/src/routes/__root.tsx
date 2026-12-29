@@ -6,11 +6,13 @@ import {
   Scripts,
   createRootRouteWithContext,
   notFound,
+  useRouter,
 } from '@tanstack/react-router'
 
 import '../../../core/tailwind/global.css'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 
+import { AUTH_DOM_EVENT, AUTH_EVENT, sessionChannel } from '~/auth'
 import { prePaintRuntimeSeedScript, prePaintThemeDetectScript } from '~/lib/ssr/script'
 
 import type { TRouterContext } from '../router-context'
@@ -36,11 +38,37 @@ export const Route = createRootRouteWithContext<TRouterContext>()({
 
 function RootComponent() {
   const { directOriginPage } = Route.useLoaderData()
+  const { queryClient } = Route.useRouteContext()
+  const router = useRouter()
+  useEffect(() => {
+    const reset = () => {
+      queryClient.clear()
+      router.clearCache()
+      void router.invalidate()
+    }
+    const channel = sessionChannel()
+    if (channel) {
+      channel.onmessage = ({ data }) => {
+        if (data?.type === AUTH_EVENT.LOGIN || data?.type === AUTH_EVENT.LOGOUT) reset()
+      }
+    }
+    window.addEventListener(AUTH_DOM_EVENT.LOGOUT, reset)
+    return () => {
+      channel?.close()
+      window.removeEventListener(AUTH_DOM_EVENT.LOGOUT, reset)
+    }
+  }, [queryClient, router])
   if (directOriginPage) throw notFound()
   return <Outlet />
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = 'true'
+    return () => {
+      delete document.documentElement.dataset.hydrated
+    }
+  }, [])
   const { theme, renderedAt } = Route.useLoaderData()
   return (
     <html

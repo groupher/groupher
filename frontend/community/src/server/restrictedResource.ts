@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 
-import type { MentionsGraphFocus } from '~/query/mentionsGraph'
+import type { ArtimentType } from '~/lib/graphql/generated/graphql'
 
 import { fetchGraphQL, setPrivateCacheHeader } from './graphql'
 
@@ -13,8 +13,15 @@ const artimentStatusQuery = `
   }
 `
 
+export type ArtimentStatusInput = {
+  type: ArtimentType
+  articleId?: string
+  articleInnerId?: string
+  commentInnerId?: string
+}
+
 type ArtimentStatus = {
-  type: MentionsGraphFocus['type']
+  type: ArtimentStatusInput['type']
   status: 'READABLE' | 'UNAVAILABLE' | 'DELETED'
   title: string | null
   url: string | null
@@ -22,7 +29,7 @@ type ArtimentStatus = {
 
 /** Reads a resource status without depending on MentionsGraph relationships. */
 export const loadRestrictedResource = createServerFn({ method: 'GET', strict: false })
-  .validator((data: { community: string; focus: MentionsGraphFocus }) => data)
+  .validator((data: { community: string; focus: ArtimentStatusInput }) => data)
   .handler(async ({ data }) => {
     setPrivateCacheHeader()
     const result = await fetchGraphQL<{ artimentStatus: ArtimentStatus | null }>(

@@ -17,25 +17,25 @@ test('mutations bind to the identity observed immediately before the request', a
     const url = String(input)
     calls.push({ url, headers: new Headers(init?.headers) })
     if (url === '/api/identity') return Response.json(identity)
-    return Response.json({ service: { id: 'dash' }, changes: {} })
+    return Response.json({ service: { id: 'workspace' }, changes: {} })
   }
   try {
-    await controlService('dash', 'restart')
-    await saveServiceEnvironment('dash', { PORT: '3100' })
+    await controlService('workspace', 'restart')
+    await saveServiceEnvironment('workspace', { PORT: '3100' })
     assert.deepEqual(
       calls.map((call) => call.url),
       [
         '/api/identity',
         '/api/identity',
-        '/api/services/dash/restart',
+        '/api/services/workspace/restart',
         '/api/identity',
-        '/api/services/dash/environment',
+        '/api/services/workspace/environment',
       ],
     )
     assert.equal(calls[2].headers.get('X-Groupher-Instance-Id'), 'instance-a')
     assert.equal(calls[4].headers.get('X-Groupher-Instance-Id'), 'instance-a')
     identity = { instanceId: 'instance-b', apiVersion: 1, repoRoot: '/checkout/b' }
-    await assert.rejects(controlService('dash', 'stop'), /instance changed/)
+    await assert.rejects(controlService('workspace', 'stop'), /instance changed/)
     assert.equal(calls.at(-1)?.url, '/api/identity')
   } finally {
     globalThis.fetch = original
@@ -103,7 +103,7 @@ test('incomplete new-protocol identity blocks mutation', async () => {
     return Response.json({ apiVersion: 1 })
   }
   try {
-    await assert.rejects(controlService('dash', 'stop'), /invalid instance identity/)
+    await assert.rejects(controlService('workspace', 'stop'), /invalid instance identity/)
     assert.equal(calls, 1)
   } finally {
     globalThis.fetch = original
@@ -151,4 +151,19 @@ test('reconnecting to a different instance leaves service controls disconnected'
     globalThis.fetch = originalFetch
     globalThis.EventSource = originalEventSource
   }
+})
+
+test('transient identity failure does not cache a rejected initialization', async () => {
+  const identity = { instanceId: 'current', repoRoot: '/checkout/current', apiVersion: 1 }
+  let calls = 0
+  const guard = createHubIdentityGuard(
+    async () => {
+      if (++calls === 1) return new Response(null, { status: 503 })
+      return Response.json(identity)
+    },
+    () => identity,
+  )
+  await assert.rejects(guard.mutationHeaders(), /verify/)
+  assert.deepEqual(await guard.mutationHeaders(), { 'X-Groupher-Instance-Id': 'current' })
+  assert.equal(calls, 3)
 })

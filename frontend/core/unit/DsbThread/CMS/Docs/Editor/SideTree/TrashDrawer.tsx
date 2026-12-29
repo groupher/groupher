@@ -9,6 +9,7 @@ import useTrans from '~/hooks/useTrans'
 import { graphqlQueryOptions } from '~/query'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 import type { TPagiRequest } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import BaseDrawer from '~/ui/Drawer'
 import Pagi from '~/ui/Pagi'
 import { toast } from '~/ui/Toaster'
@@ -141,6 +142,7 @@ const TrashDrawer: FC<TProps> = ({
 }) => {
   const s = useSalon()
   const { t } = useTrans()
+  const { accountScope } = useAccount()
   const [restoringId, setRestoringId] = useState<string | null>(null)
   const [purgingId, setPurgingId] = useState<string | null>(null)
   const [purgeCandidate, setPurgeCandidate] = useState<{
@@ -160,14 +162,18 @@ const TrashDrawer: FC<TProps> = ({
     memberRecordRevision,
   )
   const membersQuery = useQuery({
-    ...graphqlQueryOptions<TDocTreeTrashMembersData>(S.communityDocTrashMembers, {
-      communityRef: community,
-      thread: 'DOC',
-      id: expandedTrashId ?? '',
-      pagi: memberPosition.input,
-      recordRevision: memberRevisionForRequest,
-    }),
-    enabled: show && expandedTrashId !== null,
+    ...graphqlQueryOptions<TDocTreeTrashMembersData>(
+      S.communityDocTrashMembers,
+      {
+        communityRef: community,
+        thread: 'DOC',
+        id: expandedTrashId ?? '',
+        pagi: memberPosition.input,
+        recordRevision: memberRevisionForRequest,
+      },
+      { accountScope },
+    ),
+    enabled: !!accountScope && show && expandedTrashId !== null,
   })
   const memberDetail = membersQuery.data?.communityArticleTrash
   const pagedMembers = memberDetail?.pagedMembers

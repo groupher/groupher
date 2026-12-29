@@ -11,7 +11,7 @@ export type ProbeBindings = {
   EDGE_ROUTER: Fetcher
   LANDING: Fetcher
   COMMUNITY: Fetcher
-  DASH: Fetcher
+  WORKSPACE: Fetcher
   APPLY: Fetcher
   INSPIRE_ME: Fetcher
 }
@@ -42,12 +42,12 @@ export const PROBES: readonly Probe[] = [
     service: 'community',
   },
   {
-    id: 'dash',
-    label: 'Dash',
+    id: 'workspace',
+    label: 'Workspace',
     group: 'Applications',
-    binding: 'DASH',
-    url: 'https://dash.groupher.com/health',
-    service: 'dash',
+    binding: 'WORKSPACE',
+    url: 'https://ws.groupher.com/health',
+    service: 'workspace',
   },
   {
     id: 'apply',

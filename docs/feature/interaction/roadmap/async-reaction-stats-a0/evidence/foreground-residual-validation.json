@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-12-19T13:36:40.224385+00:00",
+  "current_cost_result_hashes_matched": 3,
+  "sql_count_each": 34000,
+  "changes_each": 1000,
+  "method": "existing raw SQL aggregates, no additional pressure or database queries",
+  "links": "passed",
+  "diff_check_exit": 0,
+  "matrix_complete": false,
+  "review_notified": false
+}

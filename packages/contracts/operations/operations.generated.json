@@ -1,0 +1,1522 @@
+{
+  "Mutation.addTicketCaseMember": {
+    "action": "ticket.manage_case",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.addTicketCaseWorker": {
+    "action": "ticket.manage_case",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.addTicketUpdate": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "body": {
+        "max": 4000,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedLifecycleVersion": {
+        "forbidden": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "visibility": {
+        "only": ["internal"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.createTicketFromPost": {
+    "action": "ticket.create",
+    "effect": "write",
+    "limits": {
+      "digest": {
+        "max": 2000
+      },
+      "title": {
+        "max": 200
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.createWorkerTicket": {
+    "action": "ticket.create",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "digest": {
+        "max": 2000
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "title": {
+        "max": 200
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.ensureTicketDraft": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedLifecycleVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.linkTicketSource": {
+    "action": "ticket.link_source",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "sourceId": {
+        "forbidden": true
+      },
+      "sourcePath": {
+        "commentNumber": {
+          "min": 1
+        },
+        "parentNumber": {
+          "min": 1
+        },
+        "required": true
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "sources",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.moveTicket": {
+    "action": "ticket.transition",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "rank": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.removeTicketCaseMember": {
+    "action": "ticket.manage_case",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.setTicketAssignees": {
+    "action": "ticket.assign",
+    "effect": "write",
+    "limits": {
+      "assigneeLogins": {
+        "item": {
+          "max": 100,
+          "min": 1,
+          "nonblank": true
+        },
+        "max": 50
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "assignees",
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.setTicketDependency": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.setTicketFacets": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "facets": {
+        "item": {
+          "key": {
+            "max": 100,
+            "min": 1,
+            "nonblank": true
+          },
+          "value": {
+            "max": 200,
+            "min": 1,
+            "nonblank": true
+          }
+        },
+        "max": 50
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.setTicketTags": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "tagIds": {
+        "item": {
+          "min": 1
+        },
+        "max": 50
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.transitionTicket": {
+    "action": "ticket.transition",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.unlinkTicketSource": {
+    "action": "ticket.link_source",
+    "effect": "write",
+    "limits": {
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "sources",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Mutation.updateTicket": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "any": ["priority", "plannedStartAt", "plannedEndAt"],
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "plannedEndAt": {
+        "nullable": true
+      },
+      "plannedStartAt": {
+        "nullable": true
+      },
+      "priority": {
+        "max": 3,
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    }
+  },
+  "Query.analysisActiveVisitors": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.analysisTrendEnvironment": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.analysisTrendLocation": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.analysisTrendPages": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": true,
+      "summary": {
+        "days": [1, 90],
+        "dimension": ["ENTRY", "EXIT", "PATH", "QUERY", "TITLE"]
+      }
+    },
+    "scope": "community"
+  },
+  "Query.analysisTrendSources": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": false,
+      "summary": {
+        "days": [1, 90],
+        "dimension": ["CHANNEL", "DOMAIN", "REFERRER"]
+      }
+    },
+    "scope": "community"
+  },
+  "Query.analysisTrendTraffic": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": false,
+      "summary": {
+        "days": [1, 90]
+      }
+    },
+    "scope": "community"
+  },
+  "Query.analysisTrendsOverview": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": true,
+      "summary": {
+        "days": [1, 90]
+      }
+    },
+    "scope": "community"
+  },
+  "Query.analysisWebSummary": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.articleStats": {
+    "action": "article.stats.read",
+    "effect": "read",
+    "limits": {
+      "innerIds": {
+        "item": {
+          "localId": true
+        },
+        "max": 20,
+        "min": 1
+      },
+      "thread": {
+        "only": ["post", "blog", "changelog", "doc"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.authorizedCommunities": {
+    "action": "identity.read",
+    "effect": "read",
+    "limits": {},
+    "locator": [],
+    "scope": "identity"
+  },
+  "Query.blog": {
+    "action": "blog.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["blog"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "scope": "public"
+  },
+  "Query.blogPage": {
+    "action": "blog.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["blog"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "scope": "public"
+  },
+  "Query.changelog": {
+    "action": "changelog.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["changelog"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "scope": "public"
+  },
+  "Query.changelogPage": {
+    "action": "changelog.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["changelog"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "scope": "public"
+  },
+  "Query.commentBody": {
+    "action": "comment.read",
+    "effect": "read",
+    "limits": {
+      "comment": {
+        "article": {
+          "innerId": {
+            "localId": true
+          },
+          "thread": {
+            "only": ["post", "blog", "changelog", "doc"]
+          }
+        },
+        "innerId": {
+          "localId": true
+        }
+      }
+    },
+    "locator": ["comment", "article", "community"],
+    "scope": "public"
+  },
+  "Query.commentPage": {
+    "action": "comment.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["post", "blog", "changelog", "doc"]
+        }
+      },
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      }
+    },
+    "locator": ["article", "community"],
+    "scope": "public"
+  },
+  "Query.commentReplyPage": {
+    "action": "comment.read",
+    "effect": "read",
+    "limits": {
+      "comment": {
+        "article": {
+          "innerId": {
+            "localId": true
+          },
+          "thread": {
+            "only": ["post", "blog", "changelog", "doc"]
+          }
+        },
+        "innerId": {
+          "localId": true
+        }
+      },
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      }
+    },
+    "locator": ["comment", "article", "community"],
+    "scope": "public"
+  },
+  "Query.community": {
+    "action": "community.read",
+    "effect": "read",
+    "limits": {
+      "incViews": {
+        "only": [false]
+      }
+    },
+    "locator": ["slug"],
+    "scope": "public"
+  },
+  "Query.communityApiSummary": {
+    "action": "api.monitor.read",
+    "effect": "read",
+    "limits": {
+      "window": {
+        "days": 30,
+        "start": "from",
+        "stop": "until"
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.communityLogsSummary": {
+    "action": "logger.read",
+    "effect": "read",
+    "limits": {
+      "window": {
+        "days": 30,
+        "start": "from",
+        "stop": "until"
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.communityMcpSummary": {
+    "action": "mcp.community.read",
+    "effect": "read",
+    "limits": {
+      "window": {
+        "days": 30,
+        "start": "from",
+        "stop": "until"
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.communityTagGroups": {
+    "action": "community.read",
+    "effect": "read",
+    "limits": {
+      "thread": {
+        "only": ["post", "blog", "changelog", "doc"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.communityTagStats": {
+    "action": "community_tag.stats.read",
+    "effect": "read",
+    "limits": {
+      "slug": {
+        "max": 100,
+        "min": 1
+      },
+      "thread": {
+        "only": ["post", "blog", "changelog", "doc"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.doc": {
+    "action": "doc.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["doc"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "scope": "public"
+  },
+  "Query.docCover": {
+    "action": "doc.read",
+    "effect": "read",
+    "limits": {
+      "view": {
+        "only": ["public"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.docPage": {
+    "action": "doc.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["doc"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "scope": "public"
+  },
+  "Query.docPublicTree": {
+    "action": "doc.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.post": {
+    "action": "post.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["post"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "scope": "public"
+  },
+  "Query.postPage": {
+    "action": "post.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["post"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "scope": "public"
+  },
+  "Query.postTicketLinksInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.sessionState": {
+    "action": "identity.read",
+    "effect": "read",
+    "limits": {},
+    "locator": [],
+    "scope": "identity"
+  },
+  "Query.ticket": {
+    "action": "ticket.read",
+    "effect": "read",
+    "limits": {
+      "innerId": {
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "scope": "public",
+    "views": {
+      "Ticket": ["digest", "innerId", "plainText", "status", "title"]
+    }
+  },
+  "Query.ticketBoardFeedback": {
+    "action": "ticket.feedback.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.ticketDependenciesInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.ticketFeedbackSourceTickets": {
+    "action": "ticket.feedback.read",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "source": {
+        "sourceRef": {
+          "max": 128,
+          "min": 1
+        }
+      }
+    },
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.ticketFeedbackSources": {
+    "action": "ticket.feedback.read",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "ticketNumber": {
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "scope": "public"
+  },
+  "Query.ticketInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.ticketKanban": {
+    "action": "ticket.read",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "public",
+    "views": {
+      "Ticket": ["digest", "innerId", "plainText", "status", "title"]
+    }
+  },
+  "Query.ticketKanbanInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "only": ["type", "status"]
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.ticketPage": {
+    "action": "ticket.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "public",
+    "views": {
+      "Ticket": ["digest", "innerId", "plainText", "status", "title"]
+    }
+  },
+  "Query.ticketPageInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "only": ["type", "status"]
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.ticketSearch": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "query": {
+        "max": 120,
+        "min": 1,
+        "nonblank": true
+      }
+    },
+    "locator": ["community"],
+    "scope": "community"
+  },
+  "Query.ticketTimeline": {
+    "action": "ticket.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "window": {
+        "days": 90,
+        "start": "windowStart",
+        "stop": "windowEnd"
+      }
+    },
+    "locator": ["community"],
+    "scope": "public"
+  }
+}

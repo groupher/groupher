@@ -50,12 +50,12 @@ const ico = favicon(
 for (const app of [
   'frontend/landing',
   'frontend/community',
-  'frontend/dash',
+  'frontend/workspace',
   'frontend/apply',
   'infra/dev-gateway',
 ]) {
   await publish(`${app}/public/favicon.ico`, ico)
 }
 await publish('frontend/landing/public/groupher.png', brand)
-await publish('frontend/dash/public/groupher.png', brand)
+await publish('frontend/workspace/public/groupher.png', brand)
 await publish('frontend/landing/public/landing/products/groupher.png', lite)

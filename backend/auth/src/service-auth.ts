@@ -124,6 +124,9 @@ export const readServiceAuthConfig = (
   const ttlSeconds = Number.parseInt(environment.SERVICE_AUTH_TOKEN_TTL_SECONDS || '', 10)
   return {
     clients: [
+      ...(environment.SERVICE_AUTH_CLIENTS_JSON_WORKERS?.trim()
+        ? (JSON.parse(environment.SERVICE_AUTH_CLIENTS_JSON_WORKERS) as TServiceClient[])
+        : []),
       // The coordinated Import registry supersedes only its explicitly named clients.
       ...(environment.SERVICE_AUTH_CLIENTS_JSON_IMPORT?.trim()
         ? (JSON.parse(environment.SERVICE_AUTH_CLIENTS_JSON_IMPORT) as TServiceClient[])

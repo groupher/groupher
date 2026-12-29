@@ -32,11 +32,7 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Commands.Unsubscribe do
 
   receipt_pipeline execute_pipeline(community, community_id, actor, command_id) do
     gate(fn candidate ->
-      if candidate.slug == "home" do
-        {:error, ErrorCat.custom("can not unsubscribe home community")}
-      else
-        Gate.check_in_transaction(actor, :read, candidate)
-      end
+      Gate.check_in_transaction(actor, :read, candidate)
     end)
 
     change(fn canonical, _operation_ref ->

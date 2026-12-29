@@ -1,0 +1,121 @@
+{
+  "status": "passed",
+  "seed": 129004,
+  "tests_passed": 7,
+  "elapsed_seconds": 11.3,
+  "focused_case": {
+    "scope": "real automatic recovery with controlled pre-publication generation conflicts; not a production conflict rate",
+    "events": 7,
+    "final_total": 7,
+    "attempts": [
+      {
+        "result": "stale_generation",
+        "backoff_ms": 20,
+        "started_at_ms": -576460735398,
+        "finished_at_ms": -576460735365
+      },
+      {
+        "result": "stale_generation",
+        "backoff_ms": 40,
+        "started_at_ms": -576460735343,
+        "finished_at_ms": -576460735341
+      },
+      {
+        "result": "stale_generation",
+        "backoff_ms": 80,
+        "started_at_ms": -576460735299,
+        "finished_at_ms": -576460735297
+      },
+      {
+        "result": "stale_generation",
+        "backoff_ms": 160,
+        "started_at_ms": -576460734874,
+        "finished_at_ms": -576460734861
+      },
+      {
+        "result": "stale_generation",
+        "backoff_ms": 200,
+        "started_at_ms": -576460734696,
+        "finished_at_ms": -576460734694
+      },
+      {
+        "result": "stale_generation",
+        "backoff_ms": 200,
+        "started_at_ms": -576460734487,
+        "finished_at_ms": -576460734484
+      },
+      {
+        "result": "published",
+        "started_at_ms": -576460734281,
+        "finished_at_ms": -576460734278
+      }
+    ],
+    "waits": [
+      {
+        "requested_ms": 20,
+        "observed_ms": 22
+      },
+      {
+        "requested_ms": 40,
+        "observed_ms": 42
+      },
+      {
+        "requested_ms": 80,
+        "observed_ms": 423
+      },
+      {
+        "requested_ms": 160,
+        "observed_ms": 165
+      },
+      {
+        "requested_ms": 200,
+        "observed_ms": 207
+      },
+      {
+        "requested_ms": 200,
+        "observed_ms": 203
+      }
+    ]
+  },
+  "fix": "retry_at is failed-publication finish time plus bounded delay, rather than tick start time plus delay",
+  "sources": {
+    "scripts/experiments/interaction-a0/fairness.exs": "dfc8cf71dce6ccbf6223c2f974542debeceea4f621b180a453190162c2a7bf94",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "193a3d761cb13a2f67a71d6e378d7769bbe5b55d2af78f5b83938b13cef6b7e5",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+    "backend/api/test/performance/interaction_a0/fairness_recovery_test.exs": "8239bb009c130ec7a72d63cce29d0758bfdef3c7931fd08c820afc4645e5c62e",
+    "scripts/experiments/interaction-a0/analysis.exs": "53d58c04e37a2ea136dd49a30cf2822f34202ec42cad9e9f076b1d0e521faf4e",
+    "backend/api/test/performance/interaction_a0/analysis_test.exs": "cf02819772fc7b6d4ba36653fb109242e471ab5b0963fa69984f0be2a697cb64"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/analysis-backoff-r1.json",
+      "sha256": "f92a19bf9b089c79fe6391e68034bcfc4fcceadc79f227e35936497111e2a5c0"
+    },
+    {
+      "path": ".playwright/interaction-a0/analysis-backoff-r1.log",
+      "sha256": "697c7936f3fe7ef362cea23ea15c9ba0ff6a05122465043056f11ba572e1bbaf"
+    },
+    {
+      "path": ".playwright/interaction-a0/analysis-backoff-r1-protocol.json",
+      "sha256": "b16525bd5321bc865a996e7aa339b974dc52f34d0ad459d2322a8f7413006e91"
+    },
+    {
+      "path": ".playwright/interaction-a0/analysis-backoff-r1-auto.json",
+      "sha256": "a466f0ac012a8f885319cdf04db72573947d7d6da69f057eced515b631a2ad18"
+    },
+    {
+      "path": ".playwright/interaction-a0/analysis-backoff-r1-archive.json",
+      "sha256": "b55edfdf28f51177abd55c260211a959d748b851bedbf6306d2bf262a8ce2874"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-recovery-and-analysis-backoff-sources.json",
+      "sha256": "e51d666868db2fc37e163a99b4110a099a823155ca0290183ec0380baedb7cd8"
+    }
+  ],
+  "limitations": [
+    "仅隔离 Analysis 自动恢复器，冲突由发布前屏障定向注入，不代表生产冲突频率。",
+    "200ms 是配置退避上限，不是实际再次执行延迟上限；实际还包含调度、查询和连接等待。",
+    "本轮最少只用7条事件证明冲突、退避与正确发布。"
+  ]
+}

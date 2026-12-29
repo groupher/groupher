@@ -1,6 +1,6 @@
 import * as Icon from '@groupher/icons/site'
 
-import { DASH_SITE_URL } from '~/config'
+import { WORKSPACE_SITE_URL } from '~/config'
 import useTrans from '~/hooks/useTrans'
 import { Link } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
@@ -16,12 +16,12 @@ export default function MorePanel() {
 
   return (
     <div className={s.wrapper}>
-      <Link href={`${DASH_SITE_URL}/${slug}`} navigation='document' className={s.linkable}>
+      <Link href={`${WORKSPACE_SITE_URL}/${slug}`} navigation='document' className={s.linkable}>
         <MenuBar>
           <div className={s.iconBox}>
             <Icon.Settings className={s.dashboardIcon} />
           </div>
-          {t('dashboard')}
+          {t('workspace')}
           <div className='grow' />
           <Icon.ArrowUpRight className={s.linkIcon} />
         </MenuBar>

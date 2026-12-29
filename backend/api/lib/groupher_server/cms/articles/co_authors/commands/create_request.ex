@@ -15,8 +15,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CreateRequest do
 
   alias CMS.Model.{
     Article,
-    ArticleCoAuthorRequest,
-    Author
+    ArticleCoAuthorRequest
   }
 
   defmodule Confirmation do
@@ -79,8 +78,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CreateRequest do
 
   defp create_locked(article, subject_id, type, permissions, actor, operation_ref) do
     with {:ok, proposal} <- Rules.proposal(permissions),
-         {:ok, locked} <- Locks.lock(article.id, [actor.id, subject_id]),
-         {:ok, owner} <- owner_user(locked.article),
+         {:ok, %{owner: owner} = locked} <- Locks.lock(article.id, [actor.id, subject_id]),
          {:ok, :pass} <- validate_subject(locked, subject_id, actor, type, owner),
          pending <- Enum.find(locked.requests, &(&1.subject_user_id == subject_id)),
          {:ok, {current, next_event_index}} <-
@@ -96,19 +94,6 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CreateRequest do
              next_event_index
            ) do
       {:ok, request}
-    end
-  end
-
-  defp owner_user(%Article{author_id: author_id}) do
-    case Repo.get(Author, author_id) do
-      %Author{user_id: id} when is_integer(id) ->
-        case Repo.get(User, id) do
-          %User{} = user -> {:ok, user}
-          nil -> {:error, :article_owner_not_found}
-        end
-
-      _ ->
-        {:error, :article_owner_not_found}
     end
   end
 
@@ -202,11 +187,11 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CreateRequest do
                  operation_index: 0
                }),
              {:ok, _} <-
-               Effects.request_notice(
+               Effects.request_closed(
                  expired,
-                 :expired,
                  :system,
                  Enum.uniq([expired.subject_user_id, owner.id]),
+                 owner,
                  operation
                ) do
           {:ok, {nil, 1}}
@@ -255,7 +240,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.CreateRequest do
   end
 
   defp maybe_enqueue_created(request, nil, owner, actor, operation, event_index) do
-    recipient = if request.type == :invite, do: request.subject_user_id, else: owner.id
+    recipient = Effects.original_recipient(request, owner)
 
     with {:ok, _event} <-
            Effects.record_event(%{

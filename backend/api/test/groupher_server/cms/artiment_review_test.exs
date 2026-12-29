@@ -626,7 +626,9 @@ defmodule GroupherServer.Test.CMS.ArtimentReviewTest do
     article = Repo.get!(CMS.Model.Article, article_view.id)
 
     assert {:ok, {:ok, _binding}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(article, destination) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
+             end)
 
     {:ok, comment} =
       CMS.Comments.create_comment(

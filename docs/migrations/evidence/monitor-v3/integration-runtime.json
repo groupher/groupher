@@ -1,0 +1,8 @@
+{
+  "owned_run_absent": true,
+  "other_runs_unchanged": true,
+  "environment_registrations_unchanged": true,
+  "config_env_bytes_unchanged": true,
+  "owned_ports_listening": [],
+  "registry_bytes_unchanged": true
+}

@@ -19,7 +19,7 @@ defmodule GroupherServerWeb.ContextRequestActorTest do
              type: :human,
              is_authenticated: false,
              confidence: :probable,
-             classified_by: :signed_anonymous_session
+             classified_by: :anonymous_session
            } = context.request_actor
   end
 
@@ -55,7 +55,7 @@ defmodule GroupherServerWeb.ContextRequestActorTest do
     assert %Classification{
              type: :human,
              confidence: :probable,
-             classified_by: :signed_anonymous_session
+             classified_by: :anonymous_session
            } = context.request_actor
   end
 

@@ -1,0 +1,36 @@
+{
+  "community.post.read-distributed": {
+    "distribution": 5,
+    "profiles": [
+      {
+        "concurrency": 1,
+        "seconds": 20,
+        "warmup": 5,
+        "minSamples": 100
+      },
+      {
+        "concurrency": 4,
+        "seconds": 20,
+        "warmup": 5,
+        "minSamples": 100
+      }
+    ]
+  },
+  "community.post.read-hotspot": {
+    "distribution": 1,
+    "profiles": [
+      {
+        "concurrency": 1,
+        "seconds": 20,
+        "warmup": 5,
+        "minSamples": 100
+      },
+      {
+        "concurrency": 4,
+        "seconds": 20,
+        "warmup": 5,
+        "minSamples": 100
+      }
+    ]
+  }
+}

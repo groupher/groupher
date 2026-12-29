@@ -1,0 +1,995 @@
+{
+  "permissions": [
+    {
+      "action": "admin.apply",
+      "scope": "community",
+      "grantable": false,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "admin.invite",
+      "scope": "community",
+      "grantable": false,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "admin.permissions.update",
+      "scope": "community",
+      "grantable": false,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "admin.remove",
+      "scope": "community",
+      "grantable": false,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "admin.request.decide",
+      "scope": "community",
+      "grantable": false,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "analysis.web.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "api.monitor.platform.read",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "api.monitor.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.author.manage",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.history.read",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.history.restore",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": ["article.history.read", "article.update", "article.read_draft"],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.insights.delegated_read",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.insights.participants.read",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": ["article.insights.delegated_read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.insights.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.mirror",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {
+        "doc": ["doc.queue.write"]
+      }
+    },
+    {
+      "action": "article.move",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["article.unmirror"],
+      "requires_thread": {
+        "doc": ["doc.queue.write"]
+      }
+    },
+    {
+      "action": "article.permanent_delete",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": ["article.trash.read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.publish",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": ["article.read_draft"],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.read_draft",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.restore",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": ["article.trash.read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.stats.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {
+        "post": ["post.read"],
+        "blog": ["blog.read"],
+        "changelog": ["changelog.read"],
+        "doc": ["doc.read"]
+      }
+    },
+    {
+      "action": "article.trash",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": ["article.trash.read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.trash.read",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "article.unmirror",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {
+        "doc": ["doc.queue.write"]
+      }
+    },
+    {
+      "action": "article.update",
+      "scope": "article",
+      "grantable": true,
+      "owner_only": true,
+      "requires": ["article.read_draft"],
+      "requires_thread": {}
+    },
+    {
+      "action": "asset.upload",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "audit.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.undo_lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.undo_pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.undo_sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "category.create",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "category.delete",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "category.set",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "category.unset",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "category.update",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "changelog.lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "changelog.pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "changelog.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "changelog.sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "changelog.undo_lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "changelog.undo_pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "changelog.undo_sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "comment.delete",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "comment.pin",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "comment.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "comment.undo_pin",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "comment.update",
+      "scope": "article",
+      "grantable": false,
+      "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.application.approve",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.application.reject",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.application.retry_creation",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.application.retry_setup",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.application.review",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.article.hide",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["community.article.trash.read"],
+      "requires_thread": {
+        "doc": ["doc.queue.write"]
+      }
+    },
+    {
+      "action": "community.article.restore",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["community.article.trash.read"],
+      "requires_thread": {
+        "doc": ["doc.queue.write"]
+      }
+    },
+    {
+      "action": "community.article.trash.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.create",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.request_destroy",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community.update",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.create",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.delete",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.reindex",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.set",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.stats.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.unset",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.update",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "dashboard.rss.update",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "dashboard.theme.update",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.history.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.import",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.permanent_delete",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.queue.approve",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.queue.configure",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.queue.preview",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.queue.publish",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.queue.write",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.restore",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.undo_lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.undo_pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "doc.undo_sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "logger.platform.read",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "logger.platform.user.read",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["logger.platform.read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "logger.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "logger.user.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["logger.read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "mcp.community.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "mcp.insights.manage",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": ["mcp.insights.read"],
+      "requires_thread": {}
+    },
+    {
+      "action": "mcp.insights.read",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.set_category",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.undo_lock_comment",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.undo_pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.undo_sink",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "review.configure",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "review.decide",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "review.platform.configure",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "review.platform.decide",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "review.platform.read",
+      "scope": "global",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "review.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "thread.create",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "thread.set",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "thread.unset",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.assign",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.create",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.feedback.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.link_source",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.manage_case",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.manage_visibility",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.read_internal",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.transition",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.update",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    }
+  ]
+}

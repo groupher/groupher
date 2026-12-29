@@ -165,6 +165,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.OutboxTest do
     assert {:ok, :pass} = Indexer.reindex_articles()
     assert [%{upvotes_count: 0}] = entries(article)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    GroupherServer.Test.PostUpvoteFixture.project!(article)
     assert {:ok, :pass} = Indexer.sync_article_metrics(:post, article.id)
     assert [%{upvotes_count: 1}] = entries(article)
   end
@@ -193,6 +194,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.OutboxTest do
     )
 
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    GroupherServer.Test.PostUpvoteFixture.project!(article)
     assert {:ok, :pass} = Indexer.sync_article_metrics(:post, article.id)
 
     assert Enum.sort_by(entries(article), & &1.community_ref) ==

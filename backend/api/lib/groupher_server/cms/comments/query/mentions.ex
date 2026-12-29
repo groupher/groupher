@@ -58,8 +58,8 @@ defmodule GroupherServer.CMS.Comments.Query.Mentions do
     {:ok, Enum.flat_map(locators, &List.wrap(Map.get(found, &1)))}
   end
 
-  @doc "Loads candidate Comments together with only their publicly readable parent Article bindings."
-  def load(candidates) do
+  @doc "稳定评论 ID 只在捕获社区内核验，显式路径按自身社区核验。"
+  def load(candidates, community_id) do
     ids =
       candidates
       |> Enum.filter(&(&1.type == :comment))
@@ -67,7 +67,7 @@ defmodule GroupherServer.CMS.Comments.Query.Mentions do
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
-    readable_pairs = load_comment_pairs(ids)
+    readable_pairs = load_comment_pairs(ids, community_id)
     comments = Enum.map(readable_pairs, &elem(&1, 0))
 
     comments_by_id = Map.new(comments, &{&1.id, &1})
@@ -130,16 +130,15 @@ defmodule GroupherServer.CMS.Comments.Query.Mentions do
     Map.merge(id_comments, load_path_comments(candidates))
   end
 
-  defp load_comment_pairs([]), do: []
-
-  defp load_comment_pairs(ids) do
+  defp load_comment_pairs(ids, community_id)
+       when ids != [] and is_integer(community_id) and community_id > 0 do
     Comment
     |> CMS.Gate.scope(nil, :list, CommentContext.all_public())
     |> case do
       %Ecto.Query{} = query ->
         query
         |> where([comment], comment.id in ^ids and as(:gate_comment_lifecycle).state == :visible)
-        |> order_by([comment, gate_comment_binding: binding], [comment.id, binding.community_id])
+        |> where([gate_comment_binding: binding], binding.community_id == ^community_id)
         |> select([comment, gate_comment_binding: binding], {comment, binding.community_id})
         |> Repo.all()
 
@@ -147,6 +146,8 @@ defmodule GroupherServer.CMS.Comments.Query.Mentions do
         []
     end
   end
+
+  defp load_comment_pairs(_, _), do: []
 
   defp load_path_comments(candidates) do
     locators =

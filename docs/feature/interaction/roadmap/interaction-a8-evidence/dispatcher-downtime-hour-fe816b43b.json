@@ -1,0 +1,517 @@
+{
+  "history_after_recovery": null,
+  "before_restart": {
+    "source": 12875,
+    "ticket_feedback": 0
+  },
+  "within_recovery_budget": true,
+  "history_before_restart": null,
+  "sustained": false,
+  "pairs": 3,
+  "recovered": true,
+  "paused_queue": "interaction_dispatch",
+  "analysis_pending_before_restart": 0,
+  "duration_seconds": 3600,
+  "mismatches": 0,
+  "background_pool": 2,
+  "samples": [
+    {
+      "roles": {
+        "source": 0,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 151
+    },
+    {
+      "roles": {
+        "source": 214,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 60162
+    },
+    {
+      "roles": {
+        "source": 436,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 120215
+    },
+    {
+      "roles": {
+        "source": 652,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 180307
+    },
+    {
+      "roles": {
+        "source": 868,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 240662
+    },
+    {
+      "roles": {
+        "source": 1088,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 300909
+    },
+    {
+      "roles": {
+        "source": 1304,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 361066
+    },
+    {
+      "roles": {
+        "source": 1516,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 421131
+    },
+    {
+      "roles": {
+        "source": 1724,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 481360
+    },
+    {
+      "roles": {
+        "source": 1944,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 541627
+    },
+    {
+      "roles": {
+        "source": 2160,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 601688
+    },
+    {
+      "roles": {
+        "source": 2376,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 661732
+    },
+    {
+      "roles": {
+        "source": 2591,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 721983
+    },
+    {
+      "roles": {
+        "source": 2809,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 782060
+    },
+    {
+      "roles": {
+        "source": 3025,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 842147
+    },
+    {
+      "roles": {
+        "source": 3241,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 902194
+    },
+    {
+      "roles": {
+        "source": 3449,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 962318
+    },
+    {
+      "roles": {
+        "source": 3665,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1022684
+    },
+    {
+      "roles": {
+        "source": 3877,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1082732
+    },
+    {
+      "roles": {
+        "source": 4097,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1142951
+    },
+    {
+      "roles": {
+        "source": 4315,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1203282
+    },
+    {
+      "roles": {
+        "source": 4525,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1263322
+    },
+    {
+      "roles": {
+        "source": 4739,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1323375
+    },
+    {
+      "roles": {
+        "source": 4955,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1383425
+    },
+    {
+      "roles": {
+        "source": 5167,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1443486
+    },
+    {
+      "roles": {
+        "source": 5379,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1503564
+    },
+    {
+      "roles": {
+        "source": 5587,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1564909
+    },
+    {
+      "roles": {
+        "source": 5803,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1624972
+    },
+    {
+      "roles": {
+        "source": 6016,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1685028
+    },
+    {
+      "roles": {
+        "source": 6235,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1745068
+    },
+    {
+      "roles": {
+        "source": 6451,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1805120
+    },
+    {
+      "roles": {
+        "source": 6663,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1865162
+    },
+    {
+      "roles": {
+        "source": 6879,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1925392
+    },
+    {
+      "roles": {
+        "source": 7093,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 1985450
+    },
+    {
+      "roles": {
+        "source": 7305,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2045502
+    },
+    {
+      "roles": {
+        "source": 7525,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2105653
+    },
+    {
+      "roles": {
+        "source": 7737,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2165711
+    },
+    {
+      "roles": {
+        "source": 7953,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2225780
+    },
+    {
+      "roles": {
+        "source": 8177,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2285881
+    },
+    {
+      "roles": {
+        "source": 8393,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2345932
+    },
+    {
+      "roles": {
+        "source": 8605,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2405971
+    },
+    {
+      "roles": {
+        "source": 8817,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2466065
+    },
+    {
+      "roles": {
+        "source": 9033,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2526388
+    },
+    {
+      "roles": {
+        "source": 9249,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2586452
+    },
+    {
+      "roles": {
+        "source": 9465,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2646490
+    },
+    {
+      "roles": {
+        "source": 9677,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2706553
+    },
+    {
+      "roles": {
+        "source": 9893,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2766632
+    },
+    {
+      "roles": {
+        "source": 10113,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2826771
+    },
+    {
+      "roles": {
+        "source": 10329,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2886823
+    },
+    {
+      "roles": {
+        "source": 10541,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 2946875
+    },
+    {
+      "roles": {
+        "source": 10753,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3006931
+    },
+    {
+      "roles": {
+        "source": 10969,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3067017
+    },
+    {
+      "roles": {
+        "source": 11185,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3127169
+    },
+    {
+      "roles": {
+        "source": 11401,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3187264
+    },
+    {
+      "roles": {
+        "source": 11617,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3247308
+    },
+    {
+      "roles": {
+        "source": 11833,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3307365
+    },
+    {
+      "roles": {
+        "source": 12048,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3367511
+    },
+    {
+      "roles": {
+        "source": 12260,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3427603
+    },
+    {
+      "roles": {
+        "source": 12472,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3487635
+    },
+    {
+      "roles": {
+        "source": 12685,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3547683
+    },
+    {
+      "roles": {
+        "source": 12875,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 3600043
+    }
+  ],
+  "workload": "mixed_dispatcher_downtime",
+  "prior_pending_roles": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "visibility_samples": [
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 84731,
+      "stats_lower_us": 4917538,
+      "stats_upper_us": null,
+      "preview_lower_us": 4924087,
+      "preview_upper_us": null,
+      "probe_errors": 0
+    }
+  ],
+  "recovery_ms": 18211,
+  "confirmed": 12875,
+  "errors": 0,
+  "stopped_ms": 3600740,
+  "recovery_waits": [],
+  "diagnostic_fast_outage": false,
+  "windows": [],
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "prior_pending": 0,
+  "prior_source_count": 817481,
+  "history_older_source_confirmed": null,
+  "modes": ["hotspot", "distributed"],
+  "lanes": 4,
+  "analysis_missing_after_recovery": 0,
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "recovery_resources": {
+    "database": {
+      "inserted": 55438,
+      "commits": 4713,
+      "rollbacks": 0,
+      "blocks_read": 33287,
+      "blocks_hit": 5257776,
+      "updated": 99656,
+      "deleted": 88,
+      "deadlocks": 0,
+      "temp_bytes": 0,
+      "block_read_ms": 0,
+      "block_write_ms": 0
+    },
+    "sql": {
+      "background": {
+        "count": 43229,
+        "query_us": 27545142,
+        "queue_us": 21178148,
+        "decode_us": 7132
+      },
+      "foreground": {
+        "count": 874,
+        "query_us": 2701850,
+        "queue_us": 1043637,
+        "decode_us": 634
+      }
+    },
+    "role_metrics": {},
+    "statement_metrics": null,
+    "storage_bytes": 15613952,
+    "beam_runtime_ms": 4560
+  },
+  "lane_interval_ms": 1000,
+  "foreground_pool": 12,
+  "mixed_article_targets": 11
+}

@@ -1,0 +1,120 @@
+{
+  "status": "three_current_guard_cases_recorded",
+  "rows": [
+    {
+      "case": "hotspot",
+      "foreground_sql": 34000,
+      "background_sql": 1265,
+      "core_sql": 35265,
+      "consumer_progress_by_verb": {
+        "INSERT": 23,
+        "SELECT": 23,
+        "UPDATE": 23
+      },
+      "consumer_publications": {
+        "a0_boundary_publication_events": 17,
+        "a0_boundary_preview_publication_events": 6
+      },
+      "guard_sql_per_publication": 3,
+      "core_modified_rows": 9244,
+      "modified_row_samples": 6392,
+      "query_samples": 35265,
+      "queue_samples": 26516,
+      "connection_occupancy_us": null,
+      "precise_lock_hold_us": null,
+      "wal_attributable_bytes": null,
+      "physical_storage_delta_bytes": 4112384,
+      "cleanup_scope": "actual Receipt compaction/prune; bounded experimental GC of acknowledged source/todos and completed Oban jobs; simulated retention cutoff, not fixture teardown",
+      "missing": [
+        "precise lock acquisition and hold duration",
+        "total server CPU",
+        "production retention/cleanup cost",
+        "long-term storage after cleanup",
+        "connection occupancy outside query telemetry"
+      ],
+      "raw": {
+        "path": ".playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/result.json",
+        "sha256": "b2ab8706390532e0817d577cb9e7ed91ed7b6cda32ee51180c62d889b8aa29a1"
+      }
+    },
+    {
+      "case": "distributed",
+      "foreground_sql": 34000,
+      "background_sql": 29008,
+      "core_sql": 63008,
+      "consumer_progress_by_verb": {
+        "INSERT": 2000,
+        "SELECT": 2000,
+        "UPDATE": 2000
+      },
+      "consumer_publications": {
+        "a0_boundary_publication_events": 1000,
+        "a0_boundary_preview_publication_events": 1000
+      },
+      "guard_sql_per_publication": 3,
+      "core_modified_rows": 22300,
+      "modified_row_samples": 20430,
+      "query_samples": 63008,
+      "queue_samples": 28938,
+      "connection_occupancy_us": null,
+      "precise_lock_hold_us": null,
+      "wal_attributable_bytes": null,
+      "physical_storage_delta_bytes": 4939776,
+      "cleanup_scope": "actual Receipt compaction/prune; bounded experimental GC of acknowledged source/todos and completed Oban jobs; simulated retention cutoff, not fixture teardown",
+      "missing": [
+        "precise lock acquisition and hold duration",
+        "total server CPU",
+        "production retention/cleanup cost",
+        "long-term storage after cleanup",
+        "connection occupancy outside query telemetry"
+      ],
+      "raw": {
+        "path": ".playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/result.json",
+        "sha256": "4c56496b0bd09b62ee54a18fe9124ba6f3bdd7ddfb53d5965dc4e377641c5e9b"
+      }
+    },
+    {
+      "case": "mixed",
+      "foreground_sql": 34000,
+      "background_sql": 4006,
+      "core_sql": 38006,
+      "consumer_progress_by_verb": {
+        "INSERT": 221,
+        "SELECT": 221,
+        "UPDATE": 221
+      },
+      "consumer_publications": {
+        "a0_boundary_publication_events": 115,
+        "a0_boundary_preview_publication_events": 106
+      },
+      "guard_sql_per_publication": 3,
+      "core_modified_rows": 10547,
+      "modified_row_samples": 7790,
+      "query_samples": 38006,
+      "queue_samples": 26749,
+      "connection_occupancy_us": null,
+      "precise_lock_hold_us": null,
+      "wal_attributable_bytes": null,
+      "physical_storage_delta_bytes": 4235264,
+      "cleanup_scope": "actual Receipt compaction/prune; bounded experimental GC of acknowledged source/todos and completed Oban jobs; simulated retention cutoff, not fixture teardown",
+      "missing": [
+        "precise lock acquisition and hold duration",
+        "total server CPU",
+        "production retention/cleanup cost",
+        "long-term storage after cleanup",
+        "connection occupancy outside query telemetry"
+      ],
+      "raw": {
+        "path": ".playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/result.json",
+        "sha256": "70046e009f07854b94050e64be6d0b8054aa33faa29162cec3cf105ae46a531e"
+      }
+    }
+  ],
+  "method": "按aggregate_cost.sql的source/verb/repo求和；发布事件INSERT实际modified_rows计发布数，每次成功发布的ConsumerProgress INSERT+SELECT+UPDATE各一次。phase不用于单独归因。SQL总数包含事务语句；修改行数是实际DML语句反馈之和，不是不同记录数。",
+  "limits": [
+    "每种仅一轮；不把与旧千次样本的整体差值都归因于失败凭证。",
+    "源测试及运行配置与正式P3的冻结公共实现一致；精细成本采集在独立窗口，不能与正式窗口直接当同一吞吐样本。",
+    "未覆盖全部正式消费者；缺失连接持有时间、精确锁时长与可归因WAL均为null，不填零。",
+    "CPU稳定匹配23个本测试库backend，10ms精度；不含全服务器、autovacuum或其他应用。"
+  ]
+}

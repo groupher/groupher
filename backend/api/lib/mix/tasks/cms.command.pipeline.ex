@@ -18,7 +18,6 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
   alias GroupherServer.CMS
 
   alias CommandPipeline.{
-    CompiledModules,
     GraphAnalyzer,
     ProjectPaths,
     RejectionPurity
@@ -26,9 +25,9 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
 
   @switches [check: :boolean, output: :string]
   @manifest "priv/pipeline_graph.json"
-  @cms_adapter CMS.CommandPipelineAdapter
 
   @facades MapSet.new([
+             GroupherServer.Accounts.CollectFolders,
              GroupherServer.CMS.Articles,
              GroupherServer.CMS.Assets,
              GroupherServer.CMS.Comments,
@@ -286,28 +285,9 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     |> Enum.sort()
   end
 
-  defp cms_module?(module) do
-    inspect(module)
-    |> then(
-      &(String.starts_with?(&1, "GroupherServer.CMS.") or
-          String.starts_with?(&1, "GroupherServer.AlertWall.") or
-          String.starts_with?(&1, "GroupherServer.ReviewBot."))
-    )
-  end
-
   defp pipeline_contracts do
-    CompiledModules.production()
-    |> Enum.filter(fn module ->
-      Code.ensure_loaded?(module) and function_exported?(module, :__pipeline_contracts__, 0)
-    end)
-    |> Map.new(fn module ->
-      contracts =
-        module.__pipeline_contracts__()
-        |> Enum.map(&Map.put(&1, :module, module))
-        |> Enum.filter(&(&1[:adapter] == @cms_adapter and cms_module?(module)))
-
-      {module, contracts}
-    end)
+    Mix.Tasks.Cms.Pipeline.Check.contracts()
+    |> Enum.group_by(& &1.module)
   end
 
   defp parse_file(file) do
@@ -574,6 +554,8 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
       |> Enum.filter(&(&1.type == :receipt_pipeline))
       |> MapSet.new(&function_key/1)
 
+    adjacency = GraphAnalyzer.static_adjacency(graph.edges)
+
     stage_scopes
     |> Enum.flat_map(fn %{pipeline: pipeline, stage: stage, edges: stage_edges} ->
       roots =
@@ -582,7 +564,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
         |> Enum.map(& &1.to)
         |> MapSet.new()
 
-      reachable = reachable_keys(roots, graph.edges, graph.function_keys)
+      reachable = GraphAnalyzer.reachable_keys(roots, adjacency, graph.function_keys)
 
       gate_targets
       |> MapSet.intersection(reachable)

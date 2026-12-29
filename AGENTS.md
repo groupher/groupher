@@ -10,9 +10,16 @@
 - When module ownership, public usage, behavior or its documentation changes, use [module-docs](.agents/skills/module-docs/SKILL.md) to maintain the current guide.
 - 项目自有文档、协作规则、skill 描述和配套操作说明统一使用简体中文。命令、路径、代码标识符和项目术语沿用原名，第三方 skill 保留上游原文。
 - Follow [docs/rules/naming.md](docs/rules/naming.md) for cross-project naming, including GraphQL operation and frontend Query names.
+- 涉及用户入口或性能预算时，按[业务场景验收指南](docs/infra/tooling/acceptance/scenarios.md)选择原生用例并登记新增场景。先报告并核对可比性，再启用严格预算。
 - Select checks and report evidence using the [validation guide](docs/infra/tooling/validation.md).
 - 后端改动验收使用 [后端 SQL 与性能 skill](.agents/skills/backend-sql-performance/SKILL.md)，核对受影响入口的实际数据库访问及耗时。
 - Local Git hooks are focused checks, not a substitute for relevant tests or CI. Inspect the staged diff before committing, especially after hooks that modify files.
+
+## 产品设计与决策
+
+- 讨论定位、功能取舍、用户体验、信息架构或新业务能力前，先读[产品总览](docs/product/README.md)和对应专题。常规实现问题直接查所属模块。
+- 产品方向按已确认的决策判断。说明当前行为前核对分支、工作树、模块合同和实际实现，区分待验证假设、提案、本地实施、已合入和生产可用。不要从旧目录名、文案、迁移草案或占位菜单推断产品定位或交付情况。
+- 产品原则或跨模块体验发生变化时，同步维护产品专题，保留原始讨论及其与现行合同的双向链接。
 
 ## Scope and Delivery
 
@@ -34,6 +41,8 @@
 - Treat [PR integration](.agents/skills/grstack/references/pr-integration.md) and [shared runtime handoff](.agents/skills/dev-hub/references/shared-runtime-handoff.md) as procedures for an explicitly authorized exception, not default development steps. Follow any agreed restoration plan after temporary acceptance.
 
 ## Backend Test Failure Triage
+
+涉及全局数据、后台任务或测试顺序时，按[后端测试隔离](.agents/skills/grstack/references/backend-test-isolation.md)核对夹具归属和清理范围。
 
 - When a broad backend suite reports failures, first rerun each failure as a focused test against a fresh, isolated test database. Separate a production regression from stale rows, test ordering, and shared-database contamination before changing production code.
 - Tests that inspect a whole-database report or aggregate must assert only on rows owned by their fixtures. Do not require global reports to be empty when other tests can leave valid rows behind.

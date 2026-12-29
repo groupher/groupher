@@ -1,0 +1,244 @@
+{
+  "status": "four_tests_passed",
+  "seed": 112700,
+  "seconds": 8.5,
+  "source_manifest": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2-sources.json",
+  "artifacts": [
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.log",
+      "sha256": "46bed11bc504ba13f0c5ee7865a06eb699b875b88f4423fccb8749f3823ef9f6"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.continuous-repair.json",
+      "sha256": "feac5be2a31dfef3facfe96e4cf8ad115fdac35d7f3b0aaed59ab4cd973a173b"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.content-conflict.json",
+      "sha256": "674e12fce1457d701c4e5c056b273886c46abb6d6320025779a40cca29562605"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.add-remove.json",
+      "sha256": "f0c746864d2476b43048b6327dbc7a44b4b6e9be13deb3faf6096d337c8da999"
+    },
+    {
+      "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-source-r2.cutoff-scope.json",
+      "sha256": "09c9d7524a9a8872e7b5593b41f73c9f5b4e84389c1e7fa4bcffe10639b1230a"
+    }
+  ],
+  "observations": {
+    "analysis-source-r2.continuous-repair.json": {
+      "writes": [
+        {
+          "round": 1,
+          "requests": [
+            {
+              "started_us": -576460738005361,
+              "committed_response_us": -576460737951662
+            },
+            {
+              "started_us": -576460738005333,
+              "committed_response_us": -576460737951615
+            },
+            {
+              "started_us": -576460738005321,
+              "committed_response_us": -576460737975773
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "requests": [
+            {
+              "started_us": -576460737948014,
+              "committed_response_us": -576460737922992
+            },
+            {
+              "started_us": -576460737947989,
+              "committed_response_us": -576460737922152
+            },
+            {
+              "started_us": -576460737947971,
+              "committed_response_us": -576460737922612
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "requests": [
+            {
+              "started_us": -576460737919969,
+              "committed_response_us": -576460737895474
+            },
+            {
+              "started_us": -576460737919942,
+              "committed_response_us": -576460737893500
+            },
+            {
+              "started_us": -576460737919937,
+              "committed_response_us": -576460737895921
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "requests": [
+            {
+              "started_us": -576460737891355,
+              "committed_response_us": -576460737870573
+            },
+            {
+              "started_us": -576460737891326,
+              "committed_response_us": -576460737871362
+            },
+            {
+              "started_us": -576460737891315,
+              "committed_response_us": -576460737871338
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "requests": [
+            {
+              "started_us": -576460737868281,
+              "committed_response_us": -576460737850399
+            },
+            {
+              "started_us": -576460737868244,
+              "committed_response_us": -576460737848110
+            },
+            {
+              "started_us": -576460737868234,
+              "committed_response_us": -576460737852668
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "requests": [
+            {
+              "started_us": -576460737780153,
+              "committed_response_us": -576460737651980
+            },
+            {
+              "started_us": -576460737780126,
+              "committed_response_us": -576460737655767
+            },
+            {
+              "started_us": -576460737780117,
+              "committed_response_us": -576460737656615
+            }
+          ]
+        }
+      ],
+      "repairs": [
+        {
+          "round": 1,
+          "snapshot": {
+            "count": 3,
+            "revision": 1,
+            "cardinality": 3
+          },
+          "started_us": -576460738005894,
+          "finished_us": -576460737948420
+        },
+        {
+          "round": 2,
+          "snapshot": {
+            "count": 0,
+            "revision": 2,
+            "cardinality": 0
+          },
+          "started_us": -576460737948420,
+          "finished_us": -576460737920377
+        },
+        {
+          "round": 3,
+          "snapshot": {
+            "count": 3,
+            "revision": 3,
+            "cardinality": 3
+          },
+          "started_us": -576460737920373,
+          "finished_us": -576460737891775
+        },
+        {
+          "round": 4,
+          "snapshot": {
+            "count": 0,
+            "revision": 4,
+            "cardinality": 0
+          },
+          "started_us": -576460737891775,
+          "finished_us": -576460737868642
+        },
+        {
+          "round": 5,
+          "snapshot": {
+            "count": 3,
+            "revision": 5,
+            "cardinality": 3
+          },
+          "started_us": -576460737868642,
+          "finished_us": -576460737780593
+        },
+        {
+          "round": 6,
+          "snapshot": {
+            "count": 0,
+            "revision": 6,
+            "cardinality": 0
+          },
+          "started_us": -576460737780593,
+          "finished_us": -576460737650047
+        }
+      ],
+      "effective_events": 18,
+      "rebuilds": 6,
+      "final_facts": 0,
+      "final_stats": {
+        "count": 0,
+        "revision": 7,
+        "cardinality": 0
+      }
+    },
+    "analysis-source-r2.content-conflict.json": {
+      "conflict": "event_conflict",
+      "source_pending": 1,
+      "note": "直接污染 Analysis 入账内容为故障注入；正常源载荷没有被更改",
+      "public_value": null
+    },
+    "analysis-source-r2.add-remove.json": {
+      "stats": {
+        "count": 0,
+        "revision": 1,
+        "cardinality": 0
+      },
+      "analysis": {
+        "net": 0,
+        "adds": 1,
+        "removes": 1
+      },
+      "preview": {
+        "members": [],
+        "requested": 1,
+        "applied": 1
+      },
+      "source_events": 2,
+      "note": "Achievement/Notification 不在 G4，本测试不声称这些效果已交付"
+    },
+    "analysis-source-r2.cutoff-scope.json": {
+      "pending_today": 1,
+      "yesterday_complete": true,
+      "today_before_handoff": "partial",
+      "today_after_handoff_before_aggregation": "partial"
+    }
+  },
+  "reason_for_repeat": "新加入来源读取截止范围：今天待交接来源不得把昨天查询错误标为 partial；同时结清本测试 Stats/Preview 自有待办",
+  "limitations": [
+    "来源是实验真实 GraphQL G4 事件；不是正式产品 Outbox 订阅实现",
+    "仅在来源仍完整保留的覆盖范围内检查；源载荷 GC 仍须所有订阅者可靠交接",
+    "不包含 Achievement/Notification 或正式账号匿名化",
+    "旧实验 migration 版本小于当前实验最新版本，warning 已记录；无产品迁移/回滚"
+  ]
+}

@@ -132,13 +132,13 @@ test('desktop opens allowed URLs only for the active verified frame', async () =
           data: { type: 'groupher-devhub-open-url', url },
         }),
       )
-    send('http://127.0.0.1:4313', 'https://dash.groupher-b.localhost/')
-    send('http://127.0.0.1:4312', 'https://dash.groupher-b.localhost/')
+    send('http://127.0.0.1:4313', 'https://ws.groupher-b.localhost/')
+    send('http://127.0.0.1:4312', 'https://ws.groupher-b.localhost/')
     send('http://127.0.0.1:4313', 'https://evil.example/')
-    send('http://127.0.0.1:4313', 'https://dash.groupher-b.localhost/', null)
+    send('http://127.0.0.1:4313', 'https://ws.groupher-b.localhost/', null)
     assert.equal(
       JSON.stringify(calls),
-      JSON.stringify([['plugin:opener|open_url', { url: 'https://dash.groupher-b.localhost/' }]]),
+      JSON.stringify([['plugin:opener|open_url', { url: 'https://ws.groupher-b.localhost/' }]]),
     )
   } finally {
     dom.window.close()

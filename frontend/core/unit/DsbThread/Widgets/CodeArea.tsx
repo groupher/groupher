@@ -1,23 +1,26 @@
-import type { FC } from 'react'
+import useClipboard from '~/hooks/useClipboard'
+import useTrans from '~/hooks/useTrans'
+import Button from '~/ui/Buttons/Button'
 
-import CopyButton from '~/ui/Buttons/CopyButton'
+import useSalon from './salon'
 
-import useSalon from './salon/code_area'
-
-const CodeArea: FC = () => {
-  const id = 'your-id'
-  const value = `<script async src="https://groupher.com/xxx" id="${id}" data-token="yyy" data-width="normal" />`
-
+export default function CodeArea({ publicId, loaderUrl }: { publicId: string; loaderUrl: string }) {
   const s = useSalon()
+  const { t } = useTrans()
+  const [clipboard, copy] = useClipboard()
+  const snippet = `<script defer src="${loaderUrl}" data-widget-id="${publicId}"></script>`
 
   return (
-    <div className={s.wrapper}>
-      {value}
-      <div className={s.copyBtn}>
-        <CopyButton value={value} />
-      </div>
-    </div>
+    <section className={s.form}>
+      <h3>{t('dsb.widget.install.code')}</h3>
+      <p className={s.hint}>{t('dsb.widget.install.code_hint')}</p>
+      <pre className={s.code}>
+        <code>{snippet}</code>
+      </pre>
+      <Button ghost size='small' onClick={() => void copy(snippet)}>
+        {t(clipboard.value === snippet ? 'dsb.widget.install.copied' : 'dsb.widget.install.copy')}
+      </Button>
+      {clipboard.error && <p role='alert'>{clipboard.error.message}</p>}
+    </section>
   )
 }
-
-export default CodeArea

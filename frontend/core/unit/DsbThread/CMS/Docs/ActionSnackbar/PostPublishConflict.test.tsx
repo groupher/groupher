@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   articleId: 'doc',
   conflict: { publicSnapshotId: 'public', workingCopyId: 'copy', defaultRevision: 3 },
 }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: { docsPostPublishConflict: mocks.conflict }, refetch: mocks.refetch }),
 }))

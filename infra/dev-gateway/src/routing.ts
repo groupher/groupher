@@ -10,8 +10,11 @@
  */
 
 import {
+  BROWSER_GRAPHQL_ROUTE,
+  isWidgetAssetPath,
   isAuthRoute as isPublicAuthRoute,
   isGraphqlRoute as isPublicGraphqlRoute,
+  isLandingPath,
   isPressRoute as isPublicPressRoute,
   PLATFORM_ROOT_HOSTS,
   resolvePublicRoute,
@@ -20,7 +23,7 @@ import {
 } from '@groupher/route-contract'
 
 export type GatewayTargetType =
-  | 'dash'
+  | 'workspace'
   | 'apply'
   | 'landing'
   | 'community'
@@ -54,16 +57,13 @@ type TResolveGatewayTargetInput = {
 
 const APP = {
   LANDING: 'landing',
-  DASH: 'dash',
   APPLY: 'apply',
   COMMUNITY: 'community',
 } as const
 
-export const STATIC_PATHS = ['/', '/pricing', '/book-demo']
-
 export const SITE = {
   LANDING: process.env.LANDING_SITE || `https://${APP.LANDING}.groupher.com`,
-  DASH: process.env.DASH_SITE || `https://${APP.DASH}.groupher.com`,
+  WORKSPACE: process.env.WORKSPACE_SITE || 'https://ws.groupher.com',
   APPLY: process.env.APPLY_SITE || `https://${APP.APPLY}.groupher.com`,
   COMMUNITY: process.env.COMMUNITY_SITE || `https://${APP.COMMUNITY}.groupher.com`,
   AUTH: process.env.AUTH_SITE || 'https://auth.groupher.com',
@@ -77,8 +77,11 @@ export const SITE = {
 export const isAuthRoute = (pathname: string): boolean => isPublicAuthRoute(pathname)
 /** Reports whether graphql route at the gateway boundary. */
 export const isGraphqlRoute = (pathname: string): boolean => isPublicGraphqlRoute(pathname)
-const isDashViteAssetRoute = (pathname: string): boolean => pathname.startsWith('/__dash_hmr')
-const isLandingViteAssetRoute = (pathname: string): boolean => pathname.startsWith('/__landing_hmr')
+const isWorkspaceViteAssetRoute = (pathname: string): boolean =>
+  pathname.startsWith('/__workspace_hmr')
+const isLandingViteAssetRoute = (pathname: string): boolean =>
+  pathname.startsWith('/__landing_hmr') ||
+  (process.env.NODE_ENV !== 'production' && pathname.startsWith('/__landing_dev/'))
 const isSharedViteAssetRoute = (pathname: string): boolean =>
   pathname.startsWith('/@fs/') ||
   pathname.startsWith('/@id/') ||
@@ -88,13 +91,13 @@ const isSharedViteAssetRoute = (pathname: string): boolean =>
   pathname.startsWith('/node_modules/.vite/') ||
   pathname.startsWith('/src/') ||
   pathname.startsWith('/_vite/')
-const isDashVirtualDevClientReferer = (refererUrl: URL | null): boolean =>
+const isWorkspaceVirtualDevClientReferer = (refererUrl: URL | null): boolean =>
   Boolean(
     refererUrl &&
     isPlatformRootHost(refererUrl.host) &&
     refererUrl.pathname === '/@id/virtual:tanstack-start-dev-client-entry',
   )
-const isDashViteModuleReferer = (refererUrl: URL | null): boolean =>
+const isWorkspaceViteModuleReferer = (refererUrl: URL | null): boolean =>
   Boolean(
     refererUrl &&
     isPlatformRootHost(refererUrl.host) &&
@@ -123,8 +126,13 @@ const isAppHost = (host: string, app: string): boolean => {
 /** Reports whether landing host at the gateway boundary. */
 export const isLandingHost = (host: string): boolean => isAppHost(host, APP.LANDING)
 
-/** Reports whether dash host at the gateway boundary. */
-export const isDashHost = (host: string): boolean => isAppHost(host, APP.DASH)
+/** Reports whether workspace host at the gateway boundary. */
+export const isWorkspaceHost = (host: string): boolean => {
+  const hostname = host.split(':')[0].toLowerCase()
+  const localRoot = managedLocalRoot()
+  const roots = localRoot ? [localRoot] : ['groupher.com', 'groupher.localhost']
+  return roots.some((root) => hostname === `ws.${root}` || hostname === `workspace.${root}`)
+}
 
 /** Reports whether apply host at the gateway boundary. */
 export const isApplyHost = (host: string): boolean => isAppHost(host, APP.APPLY)
@@ -168,15 +176,15 @@ const LANDING_STATIC_SIGN = `/${APP.LANDING}/assets/`
 export const isLandingStaticRoute = (pathname: string): boolean =>
   pathname.startsWith(LANDING_STATIC_SIGN)
 
-/** Reports whether dash route at the gateway boundary. */
-export const isDashRoute = (_pathname: string, host: string): boolean => isDashHost(host)
+/** Reports whether workspace route at the gateway boundary. */
+export const isWorkspaceRoute = (_pathname: string, host: string): boolean => isWorkspaceHost(host)
 
 /** Reports whether apply route at the gateway boundary. */
 export const isApplyRoute = (_pathname: string, host: string): boolean => isApplyHost(host)
 
-/** Returns dash url for the gateway workflow. */
-export const getDashUrl = (pathname: string, _host: string, search = ''): URL =>
-  new URL(pathname + search, SITE.DASH)
+/** Returns workspace url for the gateway workflow. */
+export const getWorkspaceUrl = (pathname: string, _host: string, search = ''): URL =>
+  new URL(pathname + search, SITE.WORKSPACE)
 
 const firstForwardedHost = (forwardedHost?: string | null): string | null =>
   forwardedHost?.split(',')[0]?.trim() || null
@@ -269,11 +277,14 @@ export const resolveGatewayTarget = ({
   const refererUrl = getRefererUrl(referer)
 
   if (isLandingHost(routingHost)) {
+    if (pathname === BROWSER_GRAPHQL_ROUTE) {
+      return target('phoenix', new URL(fullPath, SITE.API), method, 'graphql-browser-clean')
+    }
     return target('landing', new URL(fullPath, SITE.LANDING), method)
   }
 
-  if (isDashHost(routingHost)) {
-    return target('dash', getDashUrl(pathname, routingHost, search), method)
+  if (isWorkspaceHost(routingHost)) {
+    return target('workspace', getWorkspaceUrl(pathname, routingHost, search), method)
   }
 
   if (isApplyHost(routingHost)) {
@@ -282,6 +293,10 @@ export const resolveGatewayTarget = ({
 
   if (isCommunityHost(routingHost)) {
     return target('community', new URL(fullPath, SITE.COMMUNITY), method)
+  }
+
+  if (isPlatformRootHost(routingHost) && isWidgetAssetPath(pathname)) {
+    return publicTarget(pathname, search, method, routingHost)
   }
 
   if (isApplyViteAssetRoute(pathname)) {
@@ -293,8 +308,8 @@ export const resolveGatewayTarget = ({
   }
 
   // App-specific HMR sockets don't carry a reliable Referer during upgrade.
-  if (isDashViteAssetRoute(pathname)) {
-    return target('dash', new URL(fullPath, SITE.DASH), method)
+  if (isWorkspaceViteAssetRoute(pathname)) {
+    return target('workspace', new URL(fullPath, SITE.WORKSPACE), method)
   }
 
   if (
@@ -304,25 +319,28 @@ export const resolveGatewayTarget = ({
       isTanStackServerFnRoute(pathname)) &&
     refererUrl
   ) {
-    if (isDashVirtualDevClientReferer(refererUrl) || isDashViteModuleReferer(refererUrl)) {
-      return target('dash', new URL(fullPath, SITE.DASH), method)
+    if (
+      isWorkspaceVirtualDevClientReferer(refererUrl) ||
+      isWorkspaceViteModuleReferer(refererUrl)
+    ) {
+      return target('workspace', new URL(fullPath, SITE.WORKSPACE), method)
     }
 
-    if (isDashRoute(refererUrl.pathname, refererUrl.host)) {
-      return target('dash', new URL(fullPath, SITE.DASH), method)
+    if (isWorkspaceRoute(refererUrl.pathname, refererUrl.host)) {
+      return target('workspace', new URL(fullPath, SITE.WORKSPACE), method)
     }
 
     if (isApplyRoute(refererUrl.pathname, refererUrl.host)) {
       return target('apply', new URL(fullPath, SITE.APPLY), method)
     }
 
-    if (STATIC_PATHS.includes(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
+    if (isLandingPath(refererUrl.pathname) || isLandingHost(refererUrl.host)) {
       return target('landing', new URL(fullPath, SITE.LANDING), method)
     }
   }
 
-  if (isDashRoute(pathname, routingHost)) {
-    return target('dash', getDashUrl(pathname, routingHost, search), method)
+  if (isWorkspaceRoute(pathname, routingHost)) {
+    return target('workspace', getWorkspaceUrl(pathname, routingHost, search), method)
   }
 
   return publicTarget(pathname, search, method, routingHost)

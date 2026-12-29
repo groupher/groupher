@@ -1,0 +1,1465 @@
+{
+  "windows": [
+    {
+      "index": 1,
+      "case": "hotspot",
+      "round": 1,
+      "group": "S",
+      "label": "core-round2-20261220-01-01-hotspot-s",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-01-hotspot-s",
+      "status": "recorded",
+      "exit_code": 2,
+      "formal_started": true,
+      "throughput": 148.96666666666667,
+      "request_throughput": 148.96666666666667,
+      "p50_ms": 111.34,
+      "p95_ms": 454.136,
+      "p99_ms": 670.762,
+      "sent": 4493,
+      "completed": 4493,
+      "completed_after": 24,
+      "changed_total": 4493,
+      "changed_in_window": 4469,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        145.4,
+        132.4,
+        145.8,
+        163.4,
+        179.2,
+        127.6
+      ],
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "background_drain_s": null,
+      "background_observed_s": 60.001245,
+      "final_backlog": {
+        "source_events": 1101,
+        "preview_targets": 1,
+        "pending_units": 1102
+      },
+      "end_backlog": {
+        "source_events": 3553,
+        "preview_targets": 1,
+        "pending_units": 3554
+      },
+      "sampled_end_oldest_s": {},
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": {
+        "statuses": {
+          "running": 4,
+          "waiting": 1008,
+          "done": 3481
+        },
+        "all_acknowledged": false,
+        "changed_commands": 4493,
+        "confirmed_events": 4493
+      },
+      "async_events": null,
+      "event_identity_valid": null,
+      "preview_valid": null,
+      "publications": {},
+      "workers_attempts_and_retries": {
+        "member_preview": {
+          "attempts": 98,
+          "retries": 0
+        },
+        "cms_outbox": {
+          "attempts": 3423,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": true,
+      "attempts_sha256": "13656af6f42cadd2bdf4082c78ec59365c6827c651a6d0632da1c029df3308bd",
+      "report_sha256": "08e668c000d9edee9a26295cd064f810685587c585f1d4f1f3b51092facbfc8e",
+      "manifest_sha256": "33eab904cad2204d3101c5dac1a0abcf005e4c2a367f76e37587dc086aa02a42"
+    },
+    {
+      "index": 2,
+      "case": "hotspot",
+      "round": 1,
+      "group": "A",
+      "label": "core-round2-20261220-01-02-hotspot-a",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-02-hotspot-a",
+      "status": "recorded",
+      "exit_code": 0,
+      "formal_started": true,
+      "throughput": 501.26666666666665,
+      "request_throughput": 501.26666666666665,
+      "p50_ms": 30.635,
+      "p95_ms": 125.501,
+      "p99_ms": 339.176,
+      "sent": 15061,
+      "completed": 15061,
+      "completed_after": 23,
+      "changed_total": 15061,
+      "changed_in_window": 15038,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        475.6,
+        468.2,
+        524.2,
+        544.8,
+        477.4,
+        517.4
+      ],
+      "background_validation": {
+        "status": "passed"
+      },
+      "background_drain_s": 0.002385,
+      "background_observed_s": 0.002385,
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T06:31:33.077215Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T06:31:33.073841Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "sampled_end_oldest_s": {
+        "oldest_dispatch_at": 0,
+        "oldest_stats_at": 0,
+        "oldest_preview_at": 0
+      },
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": null,
+      "async_events": 15061,
+      "event_identity_valid": true,
+      "preview_valid": true,
+      "publications": {
+        "stats": 102,
+        "preview": 38
+      },
+      "workers_attempts_and_retries": {
+        "a0_boundary_stats": {
+          "attempts": 105,
+          "retries": 0
+        },
+        "a0_boundary_preview": {
+          "attempts": 38,
+          "retries": 0
+        },
+        "a0_boundary_dispatch": {
+          "attempts": 107,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": null,
+      "attempts_sha256": "c6ea53282d4d0fc9b61128735428e96db2cc979f346927eefbea71136d547ccd",
+      "drain_upper_s": 5.7833029999999965,
+      "report_sha256": "48d2990ed1e57d4813cea96cea8b00cc5db0ea4972f8954abcd9fade325eaedc",
+      "manifest_sha256": "e6438b80449b5022f714fcfbbd95467f2c5527ec5b749475b4f08ea03daeac66"
+    },
+    {
+      "index": 3,
+      "case": "distributed",
+      "round": 1,
+      "group": "A",
+      "label": "core-round2-20261220-01-03-distributed-a",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-03-distributed-a",
+      "status": "recorded",
+      "exit_code": 0,
+      "formal_started": true,
+      "throughput": 456.76666666666665,
+      "request_throughput": 456.76666666666665,
+      "p50_ms": 32.863,
+      "p95_ms": 146.914,
+      "p99_ms": 357.731,
+      "sent": 13721,
+      "completed": 13721,
+      "completed_after": 18,
+      "changed_total": 13721,
+      "changed_in_window": 13703,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        421.2,
+        460.8,
+        496.6,
+        484.4,
+        413.4,
+        464.2
+      ],
+      "background_validation": {
+        "status": "passed"
+      },
+      "background_drain_s": 0.002134,
+      "background_observed_s": 0.002134,
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T06:38:05.242066Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T06:38:05.237367Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "sampled_end_oldest_s": {
+        "oldest_dispatch_at": 0,
+        "oldest_stats_at": 0,
+        "oldest_preview_at": 0
+      },
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": null,
+      "async_events": 13721,
+      "event_identity_valid": true,
+      "preview_valid": true,
+      "publications": {
+        "stats": 716,
+        "preview": 939
+      },
+      "workers_attempts_and_retries": {
+        "a0_boundary_dispatch": {
+          "attempts": 77,
+          "retries": 0
+        },
+        "a0_boundary_preview": {
+          "attempts": 38,
+          "retries": 0
+        },
+        "a0_boundary_stats": {
+          "attempts": 29,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": null,
+      "attempts_sha256": "ae5cc1110942053a73310c5e0991f821921cb319c6878d860636c938c7192318",
+      "drain_upper_s": 6.994317000000002,
+      "report_sha256": "186b9e21a039a1fcb73b6fba8b5cc0969408f06fa76da60491873e6b7925ef56",
+      "manifest_sha256": "74c1742cb90cca9da5eae8f9bdc5b043947b206ae6273413222a750011fcb874"
+    },
+    {
+      "index": 4,
+      "case": "distributed",
+      "round": 1,
+      "group": "S",
+      "label": "core-round2-20261220-01-04-distributed-s",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-04-distributed-s",
+      "status": "recorded",
+      "exit_code": 2,
+      "formal_started": true,
+      "throughput": 234.66666666666666,
+      "request_throughput": 234.66666666666666,
+      "p50_ms": 73.724,
+      "p95_ms": 278.993,
+      "p99_ms": 434.376,
+      "sent": 7062,
+      "completed": 7062,
+      "completed_after": 22,
+      "changed_total": 7062,
+      "changed_in_window": 7040,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        233.2,
+        239.0,
+        228.2,
+        251.0,
+        219.6,
+        237.0
+      ],
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "background_drain_s": null,
+      "background_observed_s": 60.16849,
+      "final_backlog": {
+        "source_events": 3101,
+        "preview_targets": 27,
+        "pending_units": 3128
+      },
+      "end_backlog": {
+        "source_events": 6068,
+        "preview_targets": 25,
+        "pending_units": 6093
+      },
+      "sampled_end_oldest_s": {},
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": {
+        "statuses": {
+          "running": 5,
+          "waiting": 2994,
+          "done": 4063
+        },
+        "all_acknowledged": false,
+        "changed_commands": 7062,
+        "confirmed_events": 7062
+      },
+      "async_events": null,
+      "event_identity_valid": null,
+      "preview_valid": null,
+      "publications": {},
+      "workers_attempts_and_retries": {
+        "cms_outbox": {
+          "attempts": 4026,
+          "retries": 0
+        },
+        "member_preview": {
+          "attempts": 2826,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": true,
+      "attempts_sha256": "df852068c96090b5a178aa6db0ca8d936cd31001cd08b2c3679aebac1b8b3f97",
+      "report_sha256": "18e1cc2e3e31097261880943c7ca30c3c9df85cb08da996c5ec4592457d0ed9c",
+      "manifest_sha256": "09eee54f2026cedc51e495d8a71fde091a25fc5063a63c28cc7c376fb7c7a2a0"
+    },
+    {
+      "index": 5,
+      "case": "hotspot",
+      "round": 2,
+      "group": "A",
+      "label": "core-round2-20261220-01-05-hotspot-a",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-05-hotspot-a",
+      "status": "recorded",
+      "exit_code": 0,
+      "formal_started": true,
+      "throughput": 459.76666666666665,
+      "request_throughput": 459.76666666666665,
+      "p50_ms": 32.858,
+      "p95_ms": 142.693,
+      "p99_ms": 363.122,
+      "sent": 13817,
+      "completed": 13817,
+      "completed_after": 24,
+      "changed_total": 13817,
+      "changed_in_window": 13793,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        454.4,
+        431.4,
+        488.0,
+        471.6,
+        472.4,
+        440.8
+      ],
+      "background_validation": {
+        "status": "passed"
+      },
+      "background_drain_s": 0.008567,
+      "background_observed_s": 0.008567,
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T06:56:07.020047Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T06:56:07.003770Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "sampled_end_oldest_s": {
+        "oldest_dispatch_at": 0,
+        "oldest_stats_at": 0,
+        "oldest_preview_at": 0
+      },
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": null,
+      "async_events": 13817,
+      "event_identity_valid": true,
+      "preview_valid": true,
+      "publications": {
+        "stats": 100,
+        "preview": 38
+      },
+      "workers_attempts_and_retries": {
+        "a0_boundary_preview": {
+          "attempts": 38,
+          "retries": 0
+        },
+        "a0_boundary_dispatch": {
+          "attempts": 104,
+          "retries": 0
+        },
+        "a0_boundary_stats": {
+          "attempts": 103,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": null,
+      "attempts_sha256": "39053da77c7d40427cc1d35d27bde7a4f5e47e82690bf7e97ce6074e10af6faa",
+      "drain_upper_s": 6.307848999999997,
+      "report_sha256": "f3dd9c019f68d115ef0e5650f8a5d1fd47035b418b07c13767b847ac2898b836",
+      "manifest_sha256": "70ef28e9f21287f27fa0bfe82076aaf8680294054fab03c3494074529c74dddd"
+    },
+    {
+      "index": 6,
+      "case": "hotspot",
+      "round": 2,
+      "group": "S",
+      "label": "core-round2-20261220-01-06-hotspot-s",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-06-hotspot-s",
+      "status": "recorded",
+      "exit_code": 2,
+      "formal_started": true,
+      "throughput": 165.83333333333334,
+      "request_throughput": 165.83333333333334,
+      "p50_ms": 101.229,
+      "p95_ms": 421.323,
+      "p99_ms": 592.355,
+      "sent": 4998,
+      "completed": 4998,
+      "completed_after": 23,
+      "changed_total": 4998,
+      "changed_in_window": 4975,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        146.8,
+        162.8,
+        170.4,
+        159.8,
+        171.2,
+        184.0
+      ],
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "background_drain_s": null,
+      "background_observed_s": 60.011009,
+      "final_backlog": {
+        "source_events": 1530,
+        "preview_targets": 1,
+        "pending_units": 1531
+      },
+      "end_backlog": {
+        "source_events": 4010,
+        "preview_targets": 1,
+        "pending_units": 4011
+      },
+      "sampled_end_oldest_s": {},
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": {
+        "statuses": {
+          "running": 4,
+          "waiting": 1428,
+          "done": 3566
+        },
+        "all_acknowledged": false,
+        "changed_commands": 4998,
+        "confirmed_events": 4998
+      },
+      "async_events": null,
+      "event_identity_valid": null,
+      "preview_valid": null,
+      "publications": {},
+      "workers_attempts_and_retries": {
+        "cms_outbox": {
+          "attempts": 3505,
+          "retries": 0
+        },
+        "member_preview": {
+          "attempts": 98,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": true,
+      "attempts_sha256": "c0a1c96fe5c6915a6fea73bed527c7643eade8fbe3433e4184ba959bf7bdd18d",
+      "report_sha256": "31efe1b899d93932eae472e2e1e5955a4d87512ef0d9a7ebe33c6ac060e2c24d",
+      "manifest_sha256": "6208610108d870b96b3c15844c229ce6f3e58683b2a303b79623dbc1ab4ea3ff"
+    },
+    {
+      "index": 7,
+      "case": "distributed",
+      "round": 2,
+      "group": "S",
+      "label": "core-round2-20261220-01-07-distributed-s",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-07-distributed-s",
+      "status": "recorded",
+      "exit_code": 2,
+      "formal_started": true,
+      "throughput": 250.96666666666667,
+      "request_throughput": 250.96666666666667,
+      "p50_ms": 66.881,
+      "p95_ms": 279.178,
+      "p99_ms": 406.223,
+      "sent": 7551,
+      "completed": 7551,
+      "completed_after": 22,
+      "changed_total": 7551,
+      "changed_in_window": 7529,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        253.8,
+        259.4,
+        229.2,
+        253.8,
+        265.2,
+        244.4
+      ],
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "background_drain_s": null,
+      "background_observed_s": 60.063123,
+      "final_backlog": {
+        "source_events": 3420,
+        "preview_targets": 38,
+        "pending_units": 3458
+      },
+      "end_backlog": {
+        "source_events": 6560,
+        "preview_targets": 35,
+        "pending_units": 6595
+      },
+      "sampled_end_oldest_s": {},
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": {
+        "statuses": {
+          "running": 4,
+          "waiting": 3295,
+          "done": 4252
+        },
+        "all_acknowledged": false,
+        "changed_commands": 7551,
+        "confirmed_events": 7551
+      },
+      "async_events": null,
+      "event_identity_valid": null,
+      "preview_valid": null,
+      "publications": {},
+      "workers_attempts_and_retries": {
+        "member_preview": {
+          "attempts": 2892,
+          "retries": 0
+        },
+        "cms_outbox": {
+          "attempts": 4180,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": true,
+      "attempts_sha256": "54466e97888c177741ba8e44e14a45734f97e3f30b513d7458b4bed48ecbb50c",
+      "report_sha256": "41592d31e22ffa039a6d83765870a78dd8c7713ce6594a0b4688631e9d1cae44",
+      "manifest_sha256": "44d300a84f6925789b143d89ef9b1338cc2e54225c15e6ada0639a93dc8e4e70"
+    },
+    {
+      "index": 8,
+      "case": "distributed",
+      "round": 2,
+      "group": "A",
+      "label": "core-round2-20261220-01-08-distributed-a",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-08-distributed-a",
+      "status": "recorded",
+      "exit_code": 0,
+      "formal_started": true,
+      "throughput": 451.96666666666664,
+      "request_throughput": 451.96666666666664,
+      "p50_ms": 34.237,
+      "p95_ms": 146.303,
+      "p99_ms": 298.112,
+      "sent": 13583,
+      "completed": 13583,
+      "completed_after": 24,
+      "changed_total": 13583,
+      "changed_in_window": 13559,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        408.2,
+        405.8,
+        473.8,
+        460.4,
+        461.8,
+        501.8
+      ],
+      "background_validation": {
+        "status": "passed"
+      },
+      "background_drain_s": 0.00223,
+      "background_observed_s": 0.00223,
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T07:24:36.490641Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T07:24:36.486472Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "sampled_end_oldest_s": {
+        "oldest_dispatch_at": 0,
+        "oldest_stats_at": 0,
+        "oldest_preview_at": 0
+      },
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": null,
+      "async_events": 13583,
+      "event_identity_valid": true,
+      "preview_valid": true,
+      "publications": {
+        "stats": 661,
+        "preview": 864
+      },
+      "workers_attempts_and_retries": {
+        "a0_boundary_preview": {
+          "attempts": 35,
+          "retries": 0
+        },
+        "a0_boundary_dispatch": {
+          "attempts": 76,
+          "retries": 0
+        },
+        "a0_boundary_stats": {
+          "attempts": 27,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": null,
+      "attempts_sha256": "f49cdc17ac96e597cd87aff127915e277dbc961e35291627e11fa73ad52d1fcc",
+      "drain_upper_s": 7.178916000000001,
+      "report_sha256": "ab5c701d5164ed7f332f946289b585a947125828c2c4f9a434d76a18afdd35d7",
+      "manifest_sha256": "d2c62109c64d657b69c7108fe037611fcaaeb20f6299c4d043aca64aa55583d3"
+    },
+    {
+      "index": 9,
+      "case": "hotspot",
+      "round": 3,
+      "group": "S",
+      "label": "core-round2-20261220-01-09-hotspot-s",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-09-hotspot-s",
+      "status": "recorded",
+      "exit_code": 2,
+      "formal_started": true,
+      "throughput": 149.9,
+      "request_throughput": 149.9,
+      "p50_ms": 121.627,
+      "p95_ms": 429.708,
+      "p99_ms": 607.508,
+      "sent": 4520,
+      "completed": 4520,
+      "completed_after": 23,
+      "changed_total": 4520,
+      "changed_in_window": 4497,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        136.0,
+        152.4,
+        176.8,
+        144.6,
+        140.2,
+        149.4
+      ],
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "background_drain_s": null,
+      "background_observed_s": 60.04361,
+      "final_backlog": {
+        "source_events": 1122,
+        "preview_targets": 1,
+        "pending_units": 1123
+      },
+      "end_backlog": {
+        "source_events": 3579,
+        "preview_targets": 1,
+        "pending_units": 3580
+      },
+      "sampled_end_oldest_s": {},
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": {
+        "statuses": {
+          "running": 4,
+          "waiting": 1013,
+          "done": 3503
+        },
+        "all_acknowledged": false,
+        "changed_commands": 4520,
+        "confirmed_events": 4520
+      },
+      "async_events": null,
+      "event_identity_valid": null,
+      "preview_valid": null,
+      "publications": {},
+      "workers_attempts_and_retries": {
+        "member_preview": {
+          "attempts": 97,
+          "retries": 0
+        },
+        "cms_outbox": {
+          "attempts": 3447,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": true,
+      "attempts_sha256": "50e717542729daf89853ea42863804741a09bf8cf491b3ac2da1eda1e534237f",
+      "report_sha256": "cd1ecc5699c56cbcc4cad0c742e0cc0ad8532ccce5bcc51aab177b6852aa185e",
+      "manifest_sha256": "2c636b0a998c4e36d21421cdf12b5564b0cce0558ce005ba89f9a2b768681108"
+    },
+    {
+      "index": 10,
+      "case": "hotspot",
+      "round": 3,
+      "group": "A",
+      "label": "core-round2-20261220-01-10-hotspot-a",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-10-hotspot-a",
+      "status": "recorded",
+      "exit_code": 0,
+      "formal_started": true,
+      "throughput": 489.76666666666665,
+      "request_throughput": 489.76666666666665,
+      "p50_ms": 30.441,
+      "p95_ms": 139.185,
+      "p99_ms": 341.425,
+      "sent": 14716,
+      "completed": 14716,
+      "completed_after": 23,
+      "changed_total": 14716,
+      "changed_in_window": 14693,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        445.8,
+        466.4,
+        496.8,
+        483.6,
+        520.4,
+        525.6
+      ],
+      "background_validation": {
+        "status": "passed"
+      },
+      "background_drain_s": 0.004015,
+      "background_observed_s": 0.004015,
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T07:42:04.842864Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T07:42:04.832148Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "sampled_end_oldest_s": {
+        "oldest_dispatch_at": 0,
+        "oldest_stats_at": 0,
+        "oldest_preview_at": 0
+      },
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": null,
+      "async_events": 14716,
+      "event_identity_valid": true,
+      "preview_valid": true,
+      "publications": {
+        "stats": 99,
+        "preview": 38
+      },
+      "workers_attempts_and_retries": {
+        "a0_boundary_stats": {
+          "attempts": 101,
+          "retries": 0
+        },
+        "a0_boundary_dispatch": {
+          "attempts": 102,
+          "retries": 0
+        },
+        "a0_boundary_preview": {
+          "attempts": 38,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": null,
+      "attempts_sha256": "84f79cf002878fc5d7927c3b8be4f8bbb848eb9bfc0b4aaf998a80953bccd33b",
+      "drain_upper_s": 6.271697000000003,
+      "report_sha256": "b0522264683b2a17254af4f2a6133efe9ef636be171d4b6b5d2d9fa43dcd7190",
+      "manifest_sha256": "d5b3c5925e7e610ccdecce89b9e9ecde89e48d8743a4f86d0ba6bdf71422b645"
+    },
+    {
+      "index": 11,
+      "case": "distributed",
+      "round": 3,
+      "group": "A",
+      "label": "core-round2-20261220-01-11-distributed-a",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-11-distributed-a",
+      "status": "recorded",
+      "exit_code": 0,
+      "formal_started": true,
+      "throughput": 444.76666666666665,
+      "request_throughput": 444.76666666666665,
+      "p50_ms": 34.141,
+      "p95_ms": 149.089,
+      "p99_ms": 330.861,
+      "sent": 13366,
+      "completed": 13366,
+      "completed_after": 23,
+      "changed_total": 13366,
+      "changed_in_window": 13343,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        344.8,
+        427.6,
+        469.6,
+        523.6,
+        496.6,
+        406.4
+      ],
+      "background_validation": {
+        "status": "passed"
+      },
+      "background_drain_s": 0.00325,
+      "background_observed_s": 0.00325,
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T07:48:23.674093Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "oldest_dispatch_at": null,
+        "oldest_stats_at": null,
+        "oldest_preview_at": null,
+        "sampled_at": "2026-12-20T07:48:23.668003Z",
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 64,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "sampled_end_oldest_s": {
+        "oldest_dispatch_at": 0,
+        "oldest_stats_at": 0,
+        "oldest_preview_at": 0
+      },
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": null,
+      "async_events": 13366,
+      "event_identity_valid": true,
+      "preview_valid": true,
+      "publications": {
+        "stats": 702,
+        "preview": 954
+      },
+      "workers_attempts_and_retries": {
+        "a0_boundary_stats": {
+          "attempts": 29,
+          "retries": 0
+        },
+        "a0_boundary_dispatch": {
+          "attempts": 81,
+          "retries": 0
+        },
+        "a0_boundary_preview": {
+          "attempts": 39,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": null,
+      "attempts_sha256": "3f31916a117751525fe8416f36cf4d2a895e2de1fb13f8d8378037705d674157",
+      "drain_upper_s": 7.023761999999998,
+      "report_sha256": "b33796c9b3dc05c9a05045fbfd31d6dfed18022e7b1ee27589e51d13309dc967",
+      "manifest_sha256": "ace06d1758c1aec3e274734b356f3adc8bd0b0588cfe2f4615d1c772cfc9261b"
+    },
+    {
+      "index": 12,
+      "case": "distributed",
+      "round": 3,
+      "group": "S",
+      "label": "core-round2-20261220-01-12-distributed-s",
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/core-architecture/core-round2-20261220-01-12-distributed-s",
+      "status": "recorded",
+      "exit_code": 2,
+      "formal_started": true,
+      "throughput": 259.73333333333335,
+      "request_throughput": 259.73333333333335,
+      "p50_ms": 65.528,
+      "p95_ms": 252.042,
+      "p99_ms": 390.893,
+      "sent": 7815,
+      "completed": 7815,
+      "completed_after": 23,
+      "changed_total": 7815,
+      "changed_in_window": 7792,
+      "errors": 0,
+      "unresolved": 0,
+      "timeouts": 0,
+      "supply_exhausted": false,
+      "five_sec_changes_per_second": [
+        244.0,
+        265.0,
+        258.6,
+        267.8,
+        265.8,
+        257.2
+      ],
+      "background_validation": {
+        "error": "ExUnit.AssertionError",
+        "status": "failed"
+      },
+      "background_drain_s": null,
+      "background_observed_s": 60.024767,
+      "final_backlog": {
+        "source_events": 3652,
+        "preview_targets": 46,
+        "pending_units": 3698
+      },
+      "end_backlog": {
+        "source_events": 6821,
+        "preview_targets": 34,
+        "pending_units": 6855
+      },
+      "sampled_end_oldest_s": {},
+      "foreground_validation": {
+        "status": "passed"
+      },
+      "stats_validation": "passed",
+      "native_events": {
+        "statuses": {
+          "running": 5,
+          "waiting": 3554,
+          "done": 4256
+        },
+        "all_acknowledged": false,
+        "changed_commands": 7815,
+        "confirmed_events": 7815
+      },
+      "async_events": null,
+      "event_identity_valid": null,
+      "preview_valid": null,
+      "publications": {},
+      "workers_attempts_and_retries": {
+        "cms_outbox": {
+          "attempts": 4211,
+          "retries": 0
+        },
+        "member_preview": {
+          "attempts": 2872,
+          "retries": 0
+        }
+      },
+      "stats_visible_p95_p99": null,
+      "preview_visible_p95_p99": null,
+      "native_preview_valid": true,
+      "attempts_sha256": "2e989ba7ebcfb47dc83ef619916ea961980457e544c766a47a589180b397160a",
+      "report_sha256": "3b060db6a98a9790c8de019a7060c059b6adcbd601b102126f728bded9730a56",
+      "manifest_sha256": "641c8667b697ee26316d1a9b933a341b53a9fefc1657ec8e7f447628b9952fe6"
+    }
+  ],
+  "pairs": [
+    {
+      "case": "hotspot",
+      "round": 1,
+      "ratios": {
+        "throughput": 3.364958603714477,
+        "p95_ms": 0.27635113710430353,
+        "p99_ms": 0.5056577444756859
+      },
+      "passed": true
+    },
+    {
+      "case": "hotspot",
+      "round": 2,
+      "ratios": {
+        "throughput": 2.772462311557789,
+        "p95_ms": 0.33867840113167336,
+        "p99_ms": 0.6130141553629158
+      },
+      "passed": true
+    },
+    {
+      "case": "hotspot",
+      "round": 3,
+      "ratios": {
+        "throughput": 3.2672893039804314,
+        "p95_ms": 0.32390600128459324,
+        "p99_ms": 0.5620090599629963
+      },
+      "passed": true
+    },
+    {
+      "case": "distributed",
+      "round": 1,
+      "ratios": {
+        "throughput": 1.9464488636363637,
+        "p95_ms": 0.52658668855491,
+        "p99_ms": 0.8235514853490985
+      },
+      "passed": true
+    },
+    {
+      "case": "distributed",
+      "round": 2,
+      "ratios": {
+        "throughput": 1.8009031743923494,
+        "p95_ms": 0.524049172929099,
+        "p99_ms": 0.7338629275053358
+      },
+      "passed": true
+    },
+    {
+      "case": "distributed",
+      "round": 3,
+      "ratios": {
+        "throughput": 1.7123973305954825,
+        "p95_ms": 0.5915244284682711,
+        "p99_ms": 0.846423445802304
+      },
+      "passed": true
+    }
+  ],
+  "medians": {
+    "hotspot": {
+      "S": {
+        "throughput": 149.9,
+        "p50_ms": 111.34,
+        "p95_ms": 429.708,
+        "p99_ms": 607.508
+      },
+      "A": {
+        "throughput": 489.76666666666665,
+        "p50_ms": 30.635,
+        "p95_ms": 139.185,
+        "p99_ms": 341.425
+      },
+      "ratio": {
+        "throughput": 3.2672893039804314,
+        "p50_ms": 0.27514819471887914,
+        "p95_ms": 0.32390600128459324,
+        "p99_ms": 0.5620090599629963
+      }
+    },
+    "distributed": {
+      "S": {
+        "throughput": 250.96666666666667,
+        "p50_ms": 66.881,
+        "p95_ms": 278.993,
+        "p99_ms": 406.223
+      },
+      "A": {
+        "throughput": 451.96666666666664,
+        "p50_ms": 34.141,
+        "p95_ms": 146.914,
+        "p99_ms": 330.861
+      },
+      "ratio": {
+        "throughput": 1.8009031743923494,
+        "p50_ms": 0.5104738266473288,
+        "p95_ms": 0.52658668855491,
+        "p99_ms": 0.8144812085972483
+      }
+    }
+  },
+  "passed": true
+}

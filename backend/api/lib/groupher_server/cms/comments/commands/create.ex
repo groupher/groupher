@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         -> runner transaction + CMS.Gate.check_*_in_transaction
         -> canonical aggregate transaction + durable Comment effects
         -> commit
-        -> best-effort mention / notification / subscription jobs
+        -> best-effort mention / notification jobs
   """
 
   use GroupherServer.CommandPipeline,
@@ -26,7 +26,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   alias CMS.Comments.Commands.CommentConfirmation, as: Confirmation
   alias CMS.Articles.Query, as: ArticleQuery
   alias CMS.Comments.{Effects, Mentions, Persist, Query, Summary}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Gate.ErrorCat, as: GateErrorCat
   alias CMS.Gate.Context.Access.PostComment
   alias CMS.ErrorCat, as: CmsErrorCat
@@ -47,7 +46,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   @pipeline operation: :comment_create,
             confirmation: Confirmation,
             target: :command_target,
-            params: :body
+            params: :command_params
   receipt_pipeline run_create(
                      thread,
                      article,
@@ -57,23 +56,58 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
                      community,
                      info,
                      command_target,
-                     record_contribution?
+                     record_contribution?,
+                     submission,
+                     command_params
                    ) do
     gate(fn _target -> authorize_create(thread, article, user, community, info) end)
 
     change(fn context, operation_ref ->
-      create_new(thread, context, body, user, command_id, operation_ref, record_contribution?)
+      with {:ok, result} <-
+             create_new(
+               thread,
+               context,
+               body,
+               user,
+               command_id,
+               operation_ref,
+               record_contribution?
+             ),
+           {:ok, _} <-
+             CMS.Widgets.Submissions.record_comment(
+               submission,
+               community,
+               result.comment,
+               command_id,
+               user
+             ),
+           {:ok, _contribution} <-
+             record_inline_contribution(result, user, record_contribution? and thread != :post) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result -> created_confirmation(result, article) end)
-    present(fn confirmation -> created_result(confirmation, article, command_id, community) end)
+
+    present(fn confirmation ->
+      created_result(confirmation, article, command_id, community, user)
+    end)
   end
 
   @pipeline operation: :comment_reply,
             confirmation: Confirmation,
             target: :target_comment,
-            params: :body
-  receipt_pipeline run_reply(target_comment, body, user, command_id, community) do
+            params: :command_params
+  receipt_pipeline run_reply(
+                     target_comment,
+                     body,
+                     user,
+                     command_id,
+                     community,
+                     record_contribution?,
+                     submission,
+                     command_params
+                   ) do
     gate(fn _target ->
       with {:ok, {canonical, article}} <-
              CMS.Gate.check_comment_in_transaction(
@@ -87,7 +121,19 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end)
 
     change(fn %{comment: canonical, article: article}, operation_ref ->
-      reply_new_from_canonical(canonical, article, body, user, command_id, operation_ref)
+      with {:ok, result} <-
+             reply_new_from_canonical(canonical, article, body, user, command_id, operation_ref),
+           {:ok, _} <-
+             CMS.Widgets.Submissions.record_comment(
+               submission,
+               community,
+               result.comment,
+               command_id,
+               user
+             ),
+           {:ok, _contribution} <- record_inline_contribution(result, user, record_contribution?) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result ->
@@ -101,7 +147,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
        }}
     end)
 
-    present(fn confirmation -> reply_result(confirmation, target_comment, community) end)
+    present(fn confirmation ->
+      replay_created(confirmation, target_comment, command_id, community, user)
+    end)
   end
 
   @doc "Executes the top-level Comment `receipt_pipeline`."
@@ -122,7 +170,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
   """
   @spec create(T.thread(), T.article(), String.t(), User.t(), String.t() | nil) ::
           T.domain_res(map())
-  def create(thread, %Article{} = article, body, %User{} = user, command_id) do
+  def create(thread, article, body, user, command_id, record_contribution? \\ false)
+
+  def create(thread, %Article{} = article, body, %User{} = user, command_id, record_contribution?) do
     with {:ok, info} <- CMS.Artiment.Matcher.match_interaction(article) do
       community =
         case Map.get(article, :community) do
@@ -137,12 +187,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         user,
         info,
         command_id,
-        community
+        community,
+        record_contribution? and thread != :post
       )
     end
   end
 
-  def create(:post, projection, body, %User{} = user, command_id) when is_map(projection) do
+  def create(:post, projection, body, %User{} = user, command_id, _record_contribution?)
+      when is_map(projection) do
     with {:ok, article_id} <- projection_article_id(projection) do
       article = %Article{id: article_id, thread: :post}
 
@@ -152,7 +204,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
-  def create(thread, projection, body, %User{} = user, command_id) when is_map(projection) do
+  def create(thread, projection, body, %User{} = user, command_id, record_contribution?)
+      when is_map(projection) do
     with {:ok, article_id} <- projection_article_id(projection),
          {:ok, %Article{thread: ^thread} = article} <-
            FrontDesk.article(article_id, mode: :internal),
@@ -164,7 +217,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         user,
         info,
         command_id,
-        Map.get(projection, :community)
+        Map.get(projection, :community),
+        record_contribution?
       )
     else
       {:error, _reason} = error -> error
@@ -179,6 +233,27 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         command_id
       ) do
     do_create(:post, post, body, user, nil, command_id, community, true)
+  end
+
+  @doc "Posts a Widget comment with its source in the receipt transaction."
+  def widget_comment(
+        %Article{thread: :post, community: %Community{} = community} = article,
+        body,
+        %User{} = user,
+        command_id,
+        submission
+      )
+      when is_map(submission) do
+    do_create(:post, article, body, user, nil, command_id, community, true, submission)
+  end
+
+  defp submission_intent(body, nil), do: body
+
+  defp submission_intent(body, submission) do
+    %{
+      body: CMS.Widgets.Submissions.body_intent(body),
+      widget_submission: Map.delete(submission, :environment)
+    }
   end
 
   defp projection_article_id(%{id: article_id}) when is_binary(article_id) do
@@ -199,7 +274,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          info,
          command_id,
          community,
-         record_contribution? \\ false
+         record_contribution? \\ false,
+         submission \\ nil
        ) do
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
@@ -213,11 +289,19 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         community,
         info,
         {:comment, article.id},
-        record_contribution?
+        record_contribution?,
+        submission,
+        submission_intent(body, submission)
       )
       |> normalize_comments_locked()
     end
   end
+
+  defp record_inline_contribution(%{comment: %Comment{inserted_at: occurred_at}}, user, true) do
+    Analysis.record_comment_in_transaction(user.id, DateTime.to_date(occurred_at))
+  end
+
+  defp record_inline_contribution(_result, _user, false), do: {:ok, :skipped}
 
   defp created_confirmation(
          %{comment: %Comment{id: comment_id}, command_id: command_id},
@@ -244,7 +328,9 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          %Community{} = community,
          _info
        ) do
-    CMS.Gate.post_comment(user, id, community)
+    with {:ok, _} <- CMS.Comments.ResourceSubscription.prepare(id, community.id) do
+      CMS.Gate.post_comment(user, id, community)
+    end
   end
 
   defp authorize_create(_thread, article, user, community, info) do
@@ -270,11 +356,13 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          record_contribution?
        ) do
     with {:ok, policy} <- ReviewBot.configs_for_target(community.id, :comment),
-         {:ok, comment} <- insert_head_record(context, thread, body, user) do
+         {:ok, comment} <- insert_head_record(context, thread, body, user),
+         {:ok, prepared} <- Mentions.created(comment, article, operation_ref, community.id) do
       finish_creation(thread, article, comment, user, community, %{
         command_id: command_id,
         operation_ref: operation_ref,
         policy: policy,
+        prepared: prepared,
         record_contribution?: record_contribution?,
         binding: Map.get(context, :binding)
       })
@@ -286,7 +374,11 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
     with {:ok, lifecycle} <- Lifecycle.ensure_created(comment.id),
          {:ok, review} <-
-           CMS.Review.RequestSubmission.freeze_post_comment(comment, community.id, context.policy),
+           CMS.Review.RequestSubmission.freeze_post_comment(
+             comment,
+             context.prepared.review,
+             context.policy
+           ),
          {:ok, {result, summary}} <-
            Summary.with_post_creation(article, comment, user, op, fn ->
              complete_create_new(:post, article, comment, community, context, lifecycle)
@@ -298,21 +390,17 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
              op,
              review,
              summary,
-             result.mention_notification,
+             result.notice,
              context.record_contribution?
            ) do
       {:ok, result}
     end
   end
 
-  defp finish_creation(thread, article, comment, user, community, context) do
-    with {:ok, result} <-
-           Summary.with_creation(article, comment, context.operation_ref, fn ->
-             finish_create_new(thread, article, comment, community, context)
-           end),
-         {:ok, _event} <- Effects.created(comment, user, community, context.operation_ref) do
-      {:ok, result}
-    end
+  defp finish_creation(thread, article, comment, _user, community, context) do
+    Summary.with_creation(article, comment, context.operation_ref, fn ->
+      finish_create_new(thread, article, comment, community, context)
+    end)
   end
 
   defp finish_create_new(thread, article, comment, community, context) do
@@ -321,7 +409,7 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
            register_comment_review(
              comment,
              lifecycle,
-             community,
+             context.prepared.review,
              context.operation_ref,
              context.policy
            ) do
@@ -331,56 +419,58 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
   defp complete_create_new(thread, article, comment, community, context, lifecycle) do
     %{command_id: command_id, operation_ref: operation_ref} = context
+    capture_mode = CMS.Comments.NoticeFact.capture_mode(comment, :direct)
 
     with {:ok, _active_article} <- update_active_timestamp(thread, article, comment),
          {:ok, _} <-
            record_created_metric(thread, article, community, comment, operation_ref),
-         {:ok, mentions} <- Mentions.created(comment, article, operation_ref, community.id),
-         {:ok, :pass} <- new_comment_graph_revision(thread) do
+         {:ok, captured} <-
+           CMS.Mentions.capture_in_transaction(context.prepared.selection, capture_mode),
+         {:ok, _} <-
+           CMS.Comments.NoticeFact.register_in_transaction(
+             comment,
+             context.prepared.selection,
+             operation_ref,
+             :comment
+           ),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, comment, operation_ref, :create) do
       {:ok,
        %{
          comment: comment,
          comment_lifecycle: lifecycle,
+         notice: if(CMS.Comments.NoticeFact.enabled?(comment), do: nil, else: captured.notice),
          article: article,
          community: community,
-         command_id: command_id,
-         mention_notification: mention_notification(mentions)
+         command_id: command_id
        }}
     end
   end
-
-  defp new_comment_graph_revision(:post), do: {:ok, :pass}
-  defp new_comment_graph_revision(_thread), do: Revision.bump()
-
-  defp mention_notification(%{dispatch_result: %{notify_user_ids: _} = notification}) do
-    notification
-  end
-
-  defp mention_notification(_mentions), do: nil
 
   defp created_result(
          %Confirmation{data: %{"comment_id" => result_key}},
          %Article{id: article_id, thread: :post},
          command_id,
-         %Community{} = community
+         %Community{} = community,
+         actor
        ) do
     with {comment_id, ""} when comment_id > 0 <- Integer.parse(result_key),
          {:ok, {comment, canonical_article}} <-
-           FrontDesk.post_comment_result(article_id, community, comment_id) do
+           FrontDesk.post_comment_result(article_id, community, comment_id, actor) do
       {:ok, comment_result(comment, canonical_article, command_id, canonical_article.community)}
     else
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
     end
   end
 
-  defp created_result(receipt, article, command_id, community) do
-    replay_created(receipt, article, command_id, community)
+  defp created_result(receipt, article, command_id, community, actor) do
+    replay_created(receipt, article, command_id, community, actor)
   end
 
-  defp replay_created(receipt, article, command_id, request_community) do
+  defp replay_created(receipt, article, command_id, request_community, actor) do
     with {:ok, comment} <- confirmed_comment(receipt),
          {:ok, %Community{} = community} <- replay_community(comment, request_community),
-         {:ok, canonical_article} <- replay_article(article, community) do
+         {:ok, canonical_article} <- replay_article(article, community, actor) do
       {:ok, comment_result(comment, canonical_article, command_id, community)}
     else
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
@@ -417,17 +507,30 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     CMS.Comments.RequestCommunity.resolve(comment)
   end
 
-  defp replay_article(%Article{id: article_id, thread: thread}, %Community{} = community) do
-    with {:ok, binding} <- FrontDesk.resolve_binding(article_id, community.id) do
-      FrontDesk.article(%{
-        community: community.slug,
-        thread: thread,
-        inner_id: binding.inner_id
-      })
+  defp replay_article(%Comment{} = target, %Community{} = community, actor) do
+    with {:ok, thread} <- FrontDesk.thread_of(target) do
+      replay_bound_article(target.article_id, thread, community, actor)
     end
   end
 
-  defp replay_article(article, _community), do: replay_article(article)
+  defp replay_article(%Article{id: article_id, thread: thread}, %Community{} = community, actor) do
+    replay_bound_article(article_id, thread, community, actor)
+  end
+
+  defp replay_article(article, _community, _actor), do: replay_article(article)
+
+  defp replay_bound_article(article_id, thread, community, actor) do
+    with {:ok, binding} <- FrontDesk.resolve_binding(article_id, community.id) do
+      FrontDesk.article(
+        %{
+          community: community.slug,
+          thread: thread,
+          inner_id: binding.inner_id
+        },
+        actor
+      )
+    end
+  end
 
   defp replay_article(%Article{id: article_id}) do
     FrontDesk.article(article_id, mode: :internal, preload: [author: :user])
@@ -468,31 +571,24 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
         body,
         %User{} = user,
         command_id,
-        %Community{} = community
+        %Community{} = community,
+        record_contribution? \\ false,
+        submission \\ nil
       ) do
     if is_nil(command_id) do
       {:error, CmsErrorCat.command_id_required()}
     else
-      run_reply(target_comment, body, user, command_id, community)
-      |> normalize_comments_locked()
-    end
-  end
-
-  defp reply_result(%Confirmation{data: data}, target_comment, community) do
-    with {:ok, binding} <- FrontDesk.resolve_binding(target_comment.article_id, community.id),
-         {:ok, thread} <- FrontDesk.thread_of(target_comment),
-         {:ok, article} <-
-           FrontDesk.article(%{
-             community: community.slug,
-             thread: thread,
-             inner_id: binding.inner_id
-           }) do
-      replay_created(
-        %Confirmation{data: data},
-        article,
-        data["command_id"],
-        community
+      run_reply(
+        target_comment,
+        body,
+        user,
+        command_id,
+        community,
+        record_contribution?,
+        submission,
+        submission_intent(body, submission)
       )
+      |> normalize_comments_locked()
     end
   end
 
@@ -573,8 +669,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
 
     with {:ok, lifecycle} <- Lifecycle.ensure_created(replied_comment.id),
          {:ok, policy} <- ReviewBot.configs_for_target(community.id, :comment),
+         {:ok, prepared} <-
+           Mentions.created(replied_comment, article, operation_ref, community.id),
          {:ok, _review} <-
-           register_comment_review(replied_comment, lifecycle, community, operation_ref, policy),
+           register_comment_review(
+             replied_comment,
+             lifecycle,
+             prepared.review,
+             operation_ref,
+             policy
+           ),
          {:ok, _reply_binding} <- Persist.insert_reply_binding(replied_comment, replying_comment),
          {:ok, reply_with_meta} <-
            Persist.update_reply_to_others_state(parent_comment, replying_comment, replied_comment),
@@ -583,9 +687,23 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
          {:ok, _activity_time} <- update_active_timestamp(thread, article, associated_reply),
          {:ok, _} <-
            record_comment_metric(article, community, replied_comment, operation_ref),
-         {:ok, _} <- Mentions.created(replied_comment, article, operation_ref, community.id),
-         {:ok, :pass} <- Revision.bump(),
-         {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref) do
+         mode = CMS.Comments.NoticeFact.capture_mode(associated_reply, :direct),
+         {:ok, _} <- CMS.Mentions.capture_in_transaction(prepared.selection, mode),
+         {:ok, _} <-
+           CMS.Comments.NoticeFact.register_in_transaction(
+             associated_reply,
+             prepared.selection,
+             operation_ref,
+             :comment
+           ),
+         {:ok, _} <- Effects.replied(associated_reply, user, community, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(
+             article,
+             associated_reply,
+             operation_ref,
+             :create
+           ) do
       {:ok,
        %{
          comment: associated_reply,
@@ -625,18 +743,8 @@ defmodule GroupherServer.CMS.Comments.Commands.Create do
     end
   end
 
-  defp register_comment_review(
-         %Comment{} = comment,
-         lifecycle,
-         %Community{id: community_id},
-         operation_ref,
-         configs
-       ) do
-    content = %{
-      title: "",
-      body: comment.body.plain_text,
-      images: CMS.Review.Media.comment_images(comment.body.json, community_id)
-    }
+  defp register_comment_review(%Comment{} = comment, lifecycle, evidence, operation_ref, configs) do
+    content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
     target = %{
       type: :comment,

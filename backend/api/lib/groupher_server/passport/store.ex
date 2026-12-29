@@ -7,7 +7,7 @@ defmodule GroupherServer.Passport.Store do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, Passport, Repo}
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
   alias Accounts.Model.User
   alias Passport.Catalog
   alias Passport.Model.GlobalPassport
@@ -38,6 +38,18 @@ defmodule GroupherServer.Passport.Store do
     end
   end
 
+  @doc "在调用方事务内锁定当前全局权限并复核 root。"
+  def require_root_in_transaction(user_id) when is_integer(user_id) do
+    with true <- Repo.in_transaction?(),
+         row <-
+           Repo.one(from(p in GlobalPassport, where: p.user_id == ^user_id, lock: "FOR UPDATE")),
+         {:ok, %{is_root: true}} <- global_row_facts(row) do
+      {:ok, :authorized}
+    else
+      _ -> {:error, :unauthorized}
+    end
+  end
+
   @doc "Reads the current system-root fact for a stable user identity."
   def system_root?(user_id) do
     case global_facts(user_id) do
@@ -57,7 +69,9 @@ defmodule GroupherServer.Passport.Store do
              if value == false, do: old, else: value
            end),
          {:ok, normalized} <- Catalog.validate_permissions(:global, combined) do
-      persist_global(user_id, current, normalized)
+      CMS.change_co_author_review_permission(user_id, :global, existing, normalized, fn ->
+        persist_global(user_id, current, normalized)
+      end)
     end
   end
 
@@ -70,7 +84,9 @@ defmodule GroupherServer.Passport.Store do
          {:ok, :pass} <- validate_removals(removals, :global),
          remaining <- cascade_removals(existing, removals),
          {:ok, normalized} <- Catalog.validate_permissions(:global, remaining) do
-      persist_global(user_id, current, normalized)
+      CMS.change_co_author_review_permission(user_id, :global, existing, normalized, fn ->
+        persist_global(user_id, current, normalized)
+      end)
     end
   end
 

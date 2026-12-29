@@ -1,0 +1,9 @@
+{
+  "seed": 439562,
+  "passed": 5,
+  "failed": 0,
+  "elapsed_seconds": 9.9,
+  "scope": "includes supervised recovery restart, 1200 historical events across 720 UTC hours, late correction during 50 new events, segments <=168h",
+  "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/analysis-auto.log",
+  "source_manifest": "prior-state-and-analysis-auto-source.json"
+}

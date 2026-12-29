@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouterState } from '@tanstack/react-router'
 import { type FC, type ReactNode, useEffect } from 'react'
 
 import { cn } from '~/css'
@@ -26,6 +27,7 @@ type TProps = {
 
 const Main: FC<TProps> = ({ children }) => {
   const s = useSalon()
+  const isHome = useRouterState({ select: (state) => state.location.pathname === '/' })
   const { locale } = useTrans()
 
   useEffect(() => {
@@ -73,7 +75,7 @@ const Main: FC<TProps> = ({ children }) => {
   return (
     <div className='relative w-full overflow-x-clip'>
       <main key={locale} className={cn(LANDING_WRAPPER_CLASS, 'landing-scene-page')}>
-        <HomeHeader />
+        <HomeHeader isHome={isHome} />
         <div className={s.body}>{children}</div>
         <StaticFooter />
       </main>

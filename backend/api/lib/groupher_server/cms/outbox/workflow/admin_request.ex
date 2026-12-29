@@ -1,11 +1,11 @@
 defmodule GroupherServer.CMS.Outbox.Workflow.AdminRequest do
   @moduledoc """
-  Delivers durable Admin request notices and invalidates recipient mailboxes.
+  Delivers durable Admin request notices.
 
-      Oban job -> CMS -> Outbox.Workflow -> Messaging -> mailbox cache
+      Oban job -> CMS -> Outbox.Workflow -> Messaging -> current inbox
   """
 
-  alias GroupherServer.{Accounts, CMS, ErrorCat, Messaging}
+  alias GroupherServer.{CMS, ErrorCat, Messaging}
   alias CMS.Outbox
 
   @doc "Executes one Admin request notice under Outbox delivery fencing."
@@ -13,17 +13,7 @@ defmodule GroupherServer.CMS.Outbox.Workflow.AdminRequest do
     case Outbox.execute(event_id, &Messaging.notify(:community_admin_request, &1),
            on_error: if(job.attempt >= job.max_attempts, do: :fail, else: :classify)
          ) do
-      {:ok, {_notice, users}} ->
-        _ = Accounts.mailbox_invalidate_users(users)
-        {:ok, :pass}
-
-      {:ok, :done} ->
-        {:ok, :pass}
-
-      {:ok, :already_delivered} ->
-        {:ok, :pass}
-
-      {:ok, :pass} ->
+      {:ok, _result} ->
         {:ok, :pass}
 
       {:busy, seconds} ->

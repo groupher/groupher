@@ -11,6 +11,12 @@ defmodule GroupherServerWeb.Schema.Helper.Metrics do
   """
   use Absinthe.Schema.Notation
 
+  scalar :uuid, name: "UUID" do
+    description("标准 UUID 字符串。")
+    serialize(&Function.identity/1)
+    parse(&parse_uuid/1)
+  end
+
   scalar :big_int, name: "BigInt" do
     description("""
     The `BigInt` scalar represents integer values outside GraphQL Int's safe
@@ -37,6 +43,17 @@ defmodule GroupherServerWeb.Schema.Helper.Metrics do
     @desc "Latitude of the city."
     field(:lant, :float)
   end
+
+  defp parse_uuid(%Absinthe.Blueprint.Input.Null{}), do: {:ok, nil}
+
+  defp parse_uuid(%Absinthe.Blueprint.Input.String{value: value}) when byte_size(value) == 36 do
+    case GroupherServer.CMS.validate_command_id(value) do
+      {:ok, uuid} -> {:ok, uuid}
+      {:error, _} -> :error
+    end
+  end
+
+  defp parse_uuid(_), do: :error
 
   defp serialize_big_int(nil), do: nil
 

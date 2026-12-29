@@ -1,0 +1,189 @@
+{
+  "schema": "monitor-mcp-delivery-replay.v1",
+  "result": "passed",
+  "phases": [
+    {
+      "phase": "delivery_acknowledged",
+      "sampling_wait_ms": 0,
+      "selected_from": "2026-12-18T15:31:45.000Z",
+      "tool_status": 200,
+      "tool_is_error": false,
+      "tool_business_result": "unavailable",
+      "console_failure_observed": false,
+      "before": {
+        "protocol_version": 1,
+        "producer_id": "389e0856-6534-438e-9b66-b66561fe30a7",
+        "started_at": "2026-12-18T15:31:44.456Z",
+        "observed_at": "2026-12-18T15:31:44.456Z",
+        "confirmed_until": "2026-12-18T15:31:44.456Z",
+        "state": "healthy",
+        "pending_count": 0,
+        "failed_count": 0,
+        "started_count": 0,
+        "acknowledged_count": 0
+      },
+      "after": {
+        "protocol_version": 1,
+        "producer_id": "389e0856-6534-438e-9b66-b66561fe30a7",
+        "started_at": "2026-12-18T15:31:44.456Z",
+        "observed_at": "2026-12-18T15:32:31.529Z",
+        "confirmed_until": "2026-12-18T15:32:31.529Z",
+        "state": "healthy",
+        "pending_count": 0,
+        "failed_count": 0,
+        "started_count": 1,
+        "acknowledged_count": 1
+      },
+      "summary": {
+        "runtime": {
+          "total": 1,
+          "succeeded": 0,
+          "rejected": 0,
+          "failed": 0,
+          "unavailable": 1,
+          "unknown": 0,
+          "successSamples": 0,
+          "successRatioPpm": null,
+          "coverage": {
+            "state": "PARTIAL",
+            "supported": true,
+            "reasons": []
+          }
+        },
+        "sourceHealth": {
+          "state": "OBSERVED",
+          "verified": true,
+          "reason": null
+        }
+      }
+    },
+    {
+      "phase": "failure",
+      "sampling_wait_ms": 437,
+      "selected_from": "2026-12-18T15:33:07.000Z",
+      "tool_status": 200,
+      "tool_is_error": false,
+      "tool_business_result": "unavailable",
+      "console_failure_observed": true,
+      "before": {
+        "protocol_version": 1,
+        "producer_id": "1a03c103-842a-40ae-ade7-fdc5f72e6495",
+        "started_at": "2026-12-18T15:33:06.608Z",
+        "observed_at": "2026-12-18T15:33:06.608Z",
+        "confirmed_until": "2026-12-18T15:33:06.608Z",
+        "state": "healthy",
+        "pending_count": 0,
+        "failed_count": 0,
+        "started_count": 0,
+        "acknowledged_count": 0
+      },
+      "after": {
+        "protocol_version": 1,
+        "producer_id": "1a03c103-842a-40ae-ade7-fdc5f72e6495",
+        "started_at": "2026-12-18T15:33:06.608Z",
+        "observed_at": "2026-12-18T15:33:07.688Z",
+        "confirmed_until": "2026-12-18T15:33:07.210Z",
+        "state": "failed",
+        "pending_count": 0,
+        "failed_count": 1,
+        "started_count": 1,
+        "acknowledged_count": 0
+      },
+      "summary": {
+        "runtime": {
+          "total": 0,
+          "succeeded": 0,
+          "rejected": 0,
+          "failed": 0,
+          "unavailable": 0,
+          "unknown": 0,
+          "successSamples": 0,
+          "successRatioPpm": null,
+          "coverage": {
+            "state": "UNAVAILABLE",
+            "supported": false,
+            "reasons": ["NOT_OBSERVED", "PRODUCER_DELIVERY_FAILED"]
+          }
+        },
+        "sourceHealth": {
+          "state": "UNAVAILABLE",
+          "verified": true,
+          "reason": "producer_delivery_failed"
+        }
+      }
+    },
+    {
+      "phase": "restored",
+      "sampling_wait_ms": 833,
+      "selected_from": "2026-12-18T15:33:49.000Z",
+      "tool_status": 200,
+      "tool_is_error": false,
+      "tool_business_result": "unavailable",
+      "console_failure_observed": false,
+      "before": {
+        "protocol_version": 1,
+        "producer_id": "7d26a756-c444-4c98-9700-dc2625f94d63",
+        "started_at": "2026-12-18T15:33:48.214Z",
+        "observed_at": "2026-12-18T15:33:48.214Z",
+        "confirmed_until": "2026-12-18T15:33:48.214Z",
+        "state": "healthy",
+        "pending_count": 0,
+        "failed_count": 0,
+        "started_count": 0,
+        "acknowledged_count": 0
+      },
+      "after": {
+        "protocol_version": 1,
+        "producer_id": "7d26a756-c444-4c98-9700-dc2625f94d63",
+        "started_at": "2026-12-18T15:33:48.214Z",
+        "observed_at": "2026-12-18T15:33:50.062Z",
+        "confirmed_until": "2026-12-18T15:33:50.062Z",
+        "state": "healthy",
+        "pending_count": 0,
+        "failed_count": 0,
+        "started_count": 1,
+        "acknowledged_count": 1
+      },
+      "summary": {
+        "runtime": {
+          "total": 1,
+          "succeeded": 0,
+          "rejected": 0,
+          "failed": 0,
+          "unavailable": 1,
+          "unknown": 0,
+          "successSamples": 0,
+          "successRatioPpm": null,
+          "coverage": {
+            "state": "PARTIAL",
+            "supported": true,
+            "reasons": []
+          }
+        },
+        "sourceHealth": {
+          "state": "OBSERVED",
+          "verified": true,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "original_existed": false,
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "restored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "byte_exact": true,
+    "restored_existed": false
+  },
+  "cleanup": {
+    "access_rejected_status": 401,
+    "refresh_rejected_status": 400,
+    "backend_revocation_verified": true,
+    "owned_credentials": [
+      {
+        "id": "16",
+        "status": "REVOKED"
+      }
+    ]
+  }
+}

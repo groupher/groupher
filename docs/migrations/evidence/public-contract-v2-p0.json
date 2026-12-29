@@ -1,0 +1,5130 @@
+{
+  "operations": [
+    {
+      "tool": "current_user",
+      "root": "sessionState",
+      "args": [],
+      "action": "",
+      "type": "SessionState",
+      "fields": ["user", "isValid", "delegationSubject"],
+      "selection": "{\n  isValid\n  user {\n    login\n  }\n}",
+      "input": {
+        "fields": {},
+        "kind": "object",
+        "rule": null
+      },
+      "target": "sessionState",
+      "scope": "凭据本人",
+      "community": "本人凭据",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:2471",
+      "disposition": "复用",
+      "targetArgs": [[]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 identity.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["user", "isValid", "delegationSubject"]]
+    },
+    {
+      "tool": "add_ticket_update",
+      "root": "addTicketUpdate",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["id", "$id"],
+        ["body", "$body"],
+        ["visibility", "INTERNAL"],
+        ["supersedesId", "$supersedesId"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.update",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  updates {\n    id\n    body\n    visibility\n    supersedesId\n  }\n}",
+      "input": {
+        "fields": {
+          "body": {
+            "max": 4000,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "supersedesId": {
+            "format": "uuid",
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "addTicketUpdate",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "id:ID!",
+          "body:String!",
+          "visibility:TicketUpdateVisibilityEnum!",
+          "supersedesId:ID",
+          "expectedLifecycleVersion:Int",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [["visibility", "INTERNAL"]],
+      "restriction": "保留 ticket.update，限制迁入服务端准入，字段按资源视图过滤，visibility 仅 INTERNAL，拒绝 expectedLifecycleVersion",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "add_ticket_case_member",
+      "root": "addTicketCaseMember",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["caseId", "$caseId"],
+        ["ticketId", "$ticketId"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.manage_case",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "caseId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "ticketId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "addTicketCaseMember",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "caseId:ID!",
+          "ticketId:ID!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.manage_case，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "add_ticket_case_worker",
+      "root": "addTicketCaseWorker",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["caseId", "$caseId"],
+        ["workerId", "$workerId"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.manage_case",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "caseId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "workerId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "addTicketCaseWorker",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "caseId:ID!",
+          "workerId:ID!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.manage_case，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "community_analysis_active",
+      "root": "analysisActiveVisitors",
+      "args": [["community", "$community"]],
+      "action": "analysis.web.read",
+      "type": "AnalysisWebActive",
+      "fields": ["visitors"],
+      "selection": "{\n  visitors\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisActiveVisitors",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1258",
+      "disposition": "复用",
+      "targetArgs": [["community:String!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["visitors"]]
+    },
+    {
+      "tool": "community_analysis_environment",
+      "root": "analysisTrendEnvironment",
+      "args": [
+        ["community", "$community"],
+        ["days", "$days"],
+        ["dimension", "$dimension"]
+      ],
+      "action": "analysis.web.read",
+      "type": "AnalysisTrendEnvironmentSection",
+      "fields": ["status", "items", "error"],
+      "selection": "{\n  status\n  items {\n    value\n    label\n    metrics {\n      visitors\n      visits\n      views\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "days": {
+            "max": 90,
+            "min": 1,
+            "description": "Window size in days (1–90, default 7)",
+            "kind": "integer"
+          },
+          "dimension": {
+            "values": ["BROWSER", "DEVICE", "LANGUAGE", "OS", "SCREEN"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisTrendEnvironment",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1258",
+      "disposition": "复用",
+      "targetArgs": [
+        ["community:String!", "days:Int", "dimension:AnalysisTrendEnvironmentDimension!"]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["status", "items", "error"]]
+    },
+    {
+      "tool": "community_analysis_location",
+      "root": "analysisTrendLocation",
+      "args": [
+        ["community", "$community"],
+        ["days", "$days"],
+        ["dimension", "$dimension"]
+      ],
+      "action": "analysis.web.read",
+      "type": "AnalysisTrendLocationSection",
+      "fields": ["status", "items", "error"],
+      "selection": "{\n  status\n  items {\n    value\n    label\n    metrics {\n      visitors\n      visits\n      views\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "days": {
+            "max": 90,
+            "min": 1,
+            "description": "Window size in days (1–90, default 7)",
+            "kind": "integer"
+          },
+          "dimension": {
+            "values": ["CITY", "COUNTRY", "REGION"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisTrendLocation",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1258",
+      "disposition": "复用",
+      "targetArgs": [
+        ["community:String!", "days:Int", "dimension:AnalysisTrendLocationDimension!"]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["status", "items", "error"]]
+    },
+    {
+      "tool": "community_analysis_pages",
+      "root": "analysisTrendPages",
+      "args": [
+        ["community", "$community"],
+        ["days", "$days"],
+        ["dimension", "$dimension"]
+      ],
+      "action": "analysis.web.read",
+      "type": "AnalysisTrendPagesSection",
+      "fields": ["status", "items", "error"],
+      "selection": "{\n  status\n  items {\n    value\n    label\n    metrics {\n      visitors\n      visits\n      views\n      bounceRate\n      visitDuration\n    }\n  }\n  error {\n    code\n    message\n    section\n    providerStatus\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "days": {
+            "max": 90,
+            "min": 1,
+            "description": "Window size in days (1–90, default 7)",
+            "kind": "integer"
+          },
+          "dimension": {
+            "values": ["ENTRY", "EXIT", "PATH", "QUERY", "TITLE"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisTrendPages",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1258",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "days:Int", "dimension:AnalysisTrendPagesDimension!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["status", "items", "error"]]
+    },
+    {
+      "tool": "community_analysis_sources",
+      "root": "analysisTrendSources",
+      "args": [
+        ["community", "$community"],
+        ["days", "$days"],
+        ["dimension", "$dimension"]
+      ],
+      "action": "analysis.web.read",
+      "type": "AnalysisTrendSourcesSection",
+      "fields": ["status", "items", "error"],
+      "selection": "{\n  status\n  items {\n    value\n    label\n    metrics {\n      visitors\n      visits\n      views\n    }\n  }\n  error {\n    code\n    message\n    section\n    providerStatus\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "days": {
+            "max": 90,
+            "min": 1,
+            "description": "Window size in days (1–90, default 7)",
+            "kind": "integer"
+          },
+          "dimension": {
+            "values": ["CHANNEL", "DOMAIN", "REFERRER"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisTrendSources",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1258",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "days:Int", "dimension:AnalysisTrendSourcesDimension!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["status", "items", "error"]]
+    },
+    {
+      "tool": "community_analysis_traffic",
+      "root": "analysisTrendTraffic",
+      "args": [
+        ["community", "$community"],
+        ["days", "$days"]
+      ],
+      "action": "analysis.web.read",
+      "type": "AnalysisTrendTrafficSection",
+      "fields": ["status", "timezone", "cells", "error"],
+      "selection": "{\n  status\n  timezone\n  cells {\n    weekday\n    hour\n    visitors\n    visits\n    views\n  }\n  error {\n    code\n    message\n    section\n    providerStatus\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "days": {
+            "max": 90,
+            "min": 1,
+            "description": "Window size in days (1–90, default 7)",
+            "kind": "integer"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisTrendTraffic",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1258",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "days:Int"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["status", "timezone", "cells", "error"]]
+    },
+    {
+      "tool": "community_analysis_overview",
+      "root": "analysisTrendsOverview",
+      "args": [
+        ["community", "$community"],
+        ["days", "$days"]
+      ],
+      "action": "analysis.web.read",
+      "type": "AnalysisTrendsOverview",
+      "fields": ["status", "provider", "range", "summary", "chart", "errors"],
+      "selection": "{\n  status\n  range {\n    days\n    startAt\n    endAt\n  }\n  summary {\n    pageviews {\n      value\n    }\n    visitors {\n      value\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "days": {
+            "max": 90,
+            "min": 1,
+            "description": "Window size in days (1–90, default 7)",
+            "kind": "integer"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisTrendsOverview",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:2471",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "days:Int"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["status", "provider", "range", "summary", "chart", "errors"]]
+    },
+    {
+      "tool": "community_analysis_summary",
+      "root": "analysisWebSummary",
+      "args": [
+        ["community", "$community"],
+        ["days", "$days"]
+      ],
+      "action": "analysis.web.read",
+      "type": "AnalysisWebSummary",
+      "fields": [
+        "status",
+        "provider",
+        "pathScope",
+        "range",
+        "summary",
+        "timeseries",
+        "topPages",
+        "topReferrers",
+        "error"
+      ],
+      "selection": "{\n  status\n  summary {\n    visits\n    bounces\n    totalTime\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "days": {
+            "max": 90,
+            "min": 1,
+            "description": "Window size in days (1–90, default 7)",
+            "kind": "integer"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "analysisWebSummary",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1258",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "days:Int"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 analysis.web.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "status",
+          "provider",
+          "pathScope",
+          "range",
+          "summary",
+          "timeseries",
+          "topPages",
+          "topReferrers",
+          "error"
+        ]
+      ]
+    },
+    {
+      "tool": "list_authorized_communities",
+      "root": "mcpAuthorizedCommunities",
+      "args": [],
+      "action": "",
+      "type": "[McpAuthorizedCommunity!]!",
+      "fields": ["slug", "title", "capabilities"],
+      "selection": "{\n  slug\n  title\n  capabilities\n}",
+      "input": {
+        "fields": {},
+        "kind": "object",
+        "rule": null
+      },
+      "target": "authorizedCommunities",
+      "scope": "凭据本人",
+      "community": "本人凭据",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:870",
+      "disposition": "切换共享入口",
+      "targetArgs": [null],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 identity.read，限制迁入服务端准入，字段按资源视图过滤，仅凭据与实时权限交集",
+      "targetFields": [[]]
+    },
+    {
+      "tool": "get_community_api_overview",
+      "root": "communityApiSummary",
+      "args": [
+        ["community", "$community"],
+        ["from", "$from"],
+        ["until", "$until"]
+      ],
+      "action": "api.monitor.read",
+      "type": "MonitorSourceSummary",
+      "fields": [
+        "source",
+        "sourceHealth",
+        "activeTotal",
+        "recentFindings",
+        "detectorRuns",
+        "runtime"
+      ],
+      "selection": "{\n  source\n  activeTotal\n  sourceHealth {\n    state\n    verified\n    reportScope\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "from": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          },
+          "until": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": {
+          "days": 30,
+          "window": ["from", "until"]
+        }
+      },
+      "target": "communityApiSummary",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1877",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "from:DateTime!", "until:DateTime!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 api.monitor.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        ["source", "sourceHealth", "activeTotal", "recentFindings", "detectorRuns", "runtime"]
+      ]
+    },
+    {
+      "tool": "get_community",
+      "root": "mcpCommunityInfo",
+      "args": [["community", "$community"]],
+      "action": "mcp.content.read",
+      "type": "McpCommunityInfo",
+      "fields": ["slug", "title", "description", "threads"],
+      "selection": "{\n  slug\n  title\n  description\n  threads\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "community",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:946",
+      "disposition": "切换共享入口",
+      "targetArgs": [["slug:String!", "incViews:Boolean"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤，slug 定位，incViews 必须为 false",
+      "targetFields": [
+        [
+          "ref",
+          "title",
+          "desc",
+          "slug",
+          "favicon",
+          "homepage",
+          "index",
+          "logo",
+          "author",
+          "locale",
+          "categories",
+          "dashboard",
+          "meta",
+          "views",
+          "contributesDigest",
+          "articlesCount",
+          "subscribersCount",
+          "subscriptionChoicesEnabled",
+          "adminsCount",
+          "communityTagsCount",
+          "viewerHasSubscribed",
+          "viewerIsAdmin",
+          "lifecycleState",
+          "pending",
+          "commandId",
+          "insertedAt",
+          "updatedAt"
+        ]
+      ]
+    },
+    {
+      "tool": "get_community_logs_summary",
+      "root": "communityLogsSummary",
+      "args": [
+        ["community", "$community"],
+        ["from", "$from"],
+        ["until", "$until"]
+      ],
+      "action": "logger.read",
+      "type": "MonitorSourceSummary",
+      "fields": [
+        "source",
+        "sourceHealth",
+        "activeTotal",
+        "recentFindings",
+        "detectorRuns",
+        "runtime"
+      ],
+      "selection": "{\n  source\n  activeTotal\n  sourceHealth {\n    state\n    verified\n    reportScope\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "from": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          },
+          "until": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": {
+          "days": 30,
+          "window": ["from", "until"]
+        }
+      },
+      "target": "communityLogsSummary",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1877",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "from:DateTime!", "until:DateTime!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 logger.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        ["source", "sourceHealth", "activeTotal", "recentFindings", "detectorRuns", "runtime"]
+      ]
+    },
+    {
+      "tool": "get_community_mcp_overview",
+      "root": "communityMcpSummary",
+      "args": [
+        ["community", "$community"],
+        ["from", "$from"],
+        ["until", "$until"]
+      ],
+      "action": "mcp.community.read",
+      "type": "MonitorSourceSummary",
+      "fields": [
+        "source",
+        "sourceHealth",
+        "activeTotal",
+        "recentFindings",
+        "detectorRuns",
+        "runtime"
+      ],
+      "selection": "{\n  source\n  activeTotal\n  sourceHealth {\n    state\n    verified\n    reportScope\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "from": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          },
+          "until": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": {
+          "days": 30,
+          "window": ["from", "until"]
+        }
+      },
+      "target": "communityMcpSummary",
+      "scope": "社区聚合",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1877",
+      "disposition": "复用",
+      "targetArgs": [["community:String!", "from:DateTime!", "until:DateTime!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.community.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        ["source", "sourceHealth", "activeTotal", "recentFindings", "detectorRuns", "runtime"]
+      ]
+    },
+    {
+      "tool": "get_community_tag_stats",
+      "root": "mcpCommunityTagStats",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"],
+        ["slug", "$slug"]
+      ],
+      "action": "mcp.content.read",
+      "type": "CommunityTagStat",
+      "fields": ["contentsCount", "todayContentsCount"],
+      "selection": "{\n  contentsCount\n  todayContentsCount\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "slug": {
+            "max": 100,
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "communityTagStats",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:946",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "thread:Thread!", "slug:String!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["contentsCount", "todayContentsCount"]]
+    },
+    {
+      "tool": "list_community_tags",
+      "root": "mcpCommunityTags",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"]
+      ],
+      "action": "mcp.content.read",
+      "type": "McpCommunityTags",
+      "fields": ["groups", "truncated"],
+      "selection": "{\n  groups {\n    title\n    tags {\n      slug\n      title\n    }\n  }\n  truncated\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "communityTagGroups",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:946",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "thread:Thread"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        ["id", "title", "thread", "index", "tags", "community", "insertedAt", "updatedAt"]
+      ]
+    },
+    {
+      "tool": "create_ticket_from_post",
+      "root": "mcpCreateTicketFromPost",
+      "args": [
+        ["community", "$community"],
+        ["postNumber", "$postNumber"],
+        ["commandId", "$commandId"],
+        ["title", "$title"],
+        ["digest", "$digest"]
+      ],
+      "action": "ticket.create",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "digest": {
+            "max": 2000,
+            "kind": "string"
+          },
+          "postNumber": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          },
+          "title": {
+            "max": 200,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "createTicketFromPost",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "切换共享入口",
+      "targetArgs": [
+        ["commandId:ID!", "community:String!", "postId:ID!", "title:String", "digest:String"]
+      ],
+      "alias": ["postNumber → postId，改用共享 Post.id", "响应别名 createTicketFromPost 删除"],
+      "fixed": [],
+      "restriction": "保留 ticket.create，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "create_worker_ticket",
+      "root": "createWorkerTicket",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["parentId", "$parentId"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"],
+        ["title", "$title"],
+        ["digest", "$digest"]
+      ],
+      "action": "ticket.create",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "digest": {
+            "max": 2000,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "parentId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "title": {
+            "max": 200,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "createWorkerTicket",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "parentId:ID!",
+          "expectedWorkflowVersion:Int!",
+          "title:String",
+          "digest:String"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.create，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "get_docs_cover",
+      "root": "mcpDocsCover",
+      "args": [["community", "$community"]],
+      "action": "mcp.content.read",
+      "type": "McpDocsCover",
+      "fields": ["cards", "pinnedDocs", "truncated"],
+      "selection": "{\n  cards {\n    title\n    items {\n      title\n      href\n    }\n  }\n  pinnedDocs {\n    title\n    href\n  }\n  truncated\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "docCover",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1292",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "view:DocCoverView"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["cards", "pinnedDocs"]]
+    },
+    {
+      "tool": "get_docs_tree",
+      "root": "mcpDocsTree",
+      "args": [["community", "$community"]],
+      "action": "mcp.content.read",
+      "type": "McpDocsTree",
+      "fields": ["nodes", "truncated"],
+      "selection": "{\n  nodes {\n    id\n    parentNodeId\n    type\n    title\n    href\n  }\n  truncated\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "docPublicTree",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1292",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["tabs"]]
+    },
+    {
+      "tool": "ensure_ticket_draft",
+      "root": "ensureTicketDraft",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["id", "$id"],
+        ["expectedLifecycleVersion", "$expectedLifecycleVersion"]
+      ],
+      "action": "ticket.update",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedLifecycleVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ensureTicketDraft",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        ["commandId:ID!", "community:String!", "id:ID!", "expectedLifecycleVersion:Int!"]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.update，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "list_post_ticket_links",
+      "root": "mcpInternalPostTicketLinks",
+      "args": [
+        ["community", "$community"],
+        ["postNumber", "$postNumber"]
+      ],
+      "action": "ticket.read_internal",
+      "type": "McpLinkedTickets",
+      "fields": ["entries", "truncated"],
+      "selection": "{\n  entries {\n    id\n    innerId\n    type\n    status\n    publicationState\n    workflowVersion\n    lifecycleVersion\n    workingCopyRevision\n    title\n    digest\n  }\n  truncated\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "postNumber": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "postTicketLinksInternal",
+      "scope": "内部资源与实时权限",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1408",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "postId:ID!"]],
+      "alias": ["postNumber → postId，改用共享 Post.id"],
+      "fixed": [],
+      "restriction": "保留 ticket.read_internal，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [[]]
+    },
+    {
+      "tool": "get_internal_ticket",
+      "root": "mcpInternalTicket",
+      "args": [
+        ["community", "$community"],
+        ["id", "$id"]
+      ],
+      "action": "ticket.read_internal",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  innerId\n  type\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  assignees {\n    user {\n      login\n    }\n  }\n  tags {\n    id\n    slug\n  }\n  facets {\n    key\n    value\n  }\n  updates {\n    id\n    body\n    visibility\n    supersedesId\n  }\n  sources {\n    id\n    type\n    parentNumber\n    commentNumber\n  }\n  title\n  digest\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketInternal",
+      "scope": "内部资源与实时权限",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1408",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "id:ID!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.read_internal，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "get_internal_ticket_board",
+      "root": "mcpInternalTicketBoard",
+      "args": [
+        ["community", "$community"],
+        ["filter", "$filter"],
+        ["pagi", "$pagi"]
+      ],
+      "action": "ticket.read_internal",
+      "type": "TicketKanbanColumns",
+      "fields": ["todo", "wip", "done"],
+      "selection": "{\n  todo {\n    entries {\n      id\n      innerId\n      type\n      status\n      publicationState\n      workflowVersion\n      lifecycleVersion\n      workingCopyRevision\n      title\n      digest\n    }\n    pageInfo {\n      hasPreviousPage\n      hasNextPage\n      ... on OffsetPageInfo {\n        page\n        size\n        totalCount\n        totalPages\n      }\n    }\n  }\n  wip {\n    entries {\n      id\n      innerId\n      type\n      status\n      publicationState\n      workflowVersion\n      lifecycleVersion\n      workingCopyRevision\n      title\n      digest\n    }\n    pageInfo {\n      hasPreviousPage\n      hasNextPage\n      ... on OffsetPageInfo {\n        page\n        size\n        totalCount\n        totalPages\n      }\n    }\n  }\n  done {\n    entries {\n      id\n      innerId\n      type\n      status\n      publicationState\n      workflowVersion\n      lifecycleVersion\n      workingCopyRevision\n      title\n      digest\n    }\n    pageInfo {\n      hasPreviousPage\n      hasNextPage\n      ... on OffsetPageInfo {\n        page\n        size\n        totalCount\n        totalPages\n      }\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "filter": {
+            "fields": {
+              "status": {
+                "values": ["DONE", "OPEN", "RESOLVED", "TODO", "WIP"],
+                "kind": "enum"
+              },
+              "type": {
+                "values": ["CASE", "USER", "WORKER"],
+                "kind": "enum"
+              }
+            },
+            "kind": "object"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketKanbanInternal",
+      "scope": "内部资源与实时权限",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1408",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "filter:TicketFilter", "pagi:PagiInput"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.read_internal，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["todo", "wip", "done"]]
+    },
+    {
+      "tool": "list_ticket_dependencies",
+      "root": "mcpInternalTicketDependencies",
+      "args": [
+        ["community", "$community"],
+        ["id", "$id"]
+      ],
+      "action": "ticket.read_internal",
+      "type": "McpTicketDependencies",
+      "fields": ["entries", "truncated"],
+      "selection": "{\n  entries {\n    predecessorId\n    predecessorEndpoint\n    predecessorTitle\n    successorId\n    successorEndpoint\n    successorTitle\n    waiting\n  }\n  truncated\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketDependenciesInternal",
+      "scope": "内部资源与实时权限",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1408",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "id:ID!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.read_internal，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [[]]
+    },
+    {
+      "tool": "list_internal_tickets",
+      "root": "mcpInternalTicketPage",
+      "args": [
+        ["community", "$community"],
+        ["filter", "$filter"],
+        ["pagi", "$pagi"]
+      ],
+      "action": "ticket.read_internal",
+      "type": "TicketPage",
+      "fields": ["entries", "pageInfo"],
+      "selection": "{\n  entries {\n    id\n    innerId\n    type\n    status\n    publicationState\n    workflowVersion\n    lifecycleVersion\n    workingCopyRevision\n    title\n    digest\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "filter": {
+            "fields": {
+              "status": {
+                "values": ["DONE", "OPEN", "RESOLVED", "TODO", "WIP"],
+                "kind": "enum"
+              },
+              "type": {
+                "values": ["CASE", "USER", "WORKER"],
+                "kind": "enum"
+              }
+            },
+            "kind": "object"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketPageInternal",
+      "scope": "内部资源与实时权限",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1408",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "filter:TicketFilter", "pagi:PagiInput"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.read_internal，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["entries", "pageInfo"]]
+    },
+    {
+      "tool": "search_internal_tickets",
+      "root": "mcpInternalTicketSearch",
+      "args": [
+        ["community", "$community"],
+        ["query", "$query"],
+        ["type", "$type"],
+        ["pagi", "$pagi"]
+      ],
+      "action": "ticket.read_internal",
+      "type": "TicketPage",
+      "fields": ["entries", "pageInfo"],
+      "selection": "{\n  entries {\n    id\n    innerId\n    type\n    status\n    publicationState\n    workflowVersion\n    lifecycleVersion\n    workingCopyRevision\n    title\n    digest\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          },
+          "query": {
+            "max": 120,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "type": {
+            "values": ["CASE", "USER", "WORKER"],
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketSearch",
+      "scope": "内部资源与实时权限",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1408",
+      "disposition": "切换共享入口",
+      "targetArgs": [
+        ["community:String!", "query:String!", "type:TicketTypeEnum", "pagi:PagiInput"]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.read_internal，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["entries", "pageInfo"]]
+    },
+    {
+      "tool": "link_ticket_source",
+      "root": "linkTicketSource",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["ticketId", "$ticketId"],
+        ["type", "$type"],
+        ["sourcePath", "$sourcePath"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.link_source",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  sources {\n    id\n    type\n    parentNumber\n    commentNumber\n  }\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "sourcePath": {
+            "fields": {
+              "commentNumber": {
+                "max": 2147483647,
+                "min": 1,
+                "kind": "integer"
+              },
+              "parentNumber": {
+                "max": 2147483647,
+                "min": 1,
+                "required": true,
+                "kind": "integer"
+              },
+              "parentThread": {
+                "values": ["BLOG", "CHANGELOG", "DOC", "POST", "TICKET"],
+                "required": true,
+                "kind": "enum"
+              }
+            },
+            "required": true,
+            "kind": "object"
+          },
+          "ticketId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "type": {
+            "values": ["BLOG", "CHANGELOG", "COMMENT", "DOC", "POST", "TICKET"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "linkTicketSource",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "ticketId:ID!",
+          "type:TicketSourceTypeEnum!",
+          "sourceId:ID",
+          "sourcePath:TicketSourcePathInput",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.link_source，限制迁入服务端准入，字段按资源视图过滤，只允许 sourcePath，拒绝 sourceId",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "move_ticket",
+      "root": "moveTicket",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["id", "$id"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"],
+        ["status", "$status"],
+        ["rank", "$rank"]
+      ],
+      "action": "ticket.transition",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  rank\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "rank": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "status": {
+            "values": ["DONE", "OPEN", "RESOLVED", "TODO", "WIP"],
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "moveTicket",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "id:ID!",
+          "status:TicketStatusEnum",
+          "rank:Int!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.transition，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "get_article",
+      "root": "mcpPublicArticle",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"],
+        ["innerId", "$innerId"]
+      ],
+      "action": "mcp.content.read",
+      "type": "McpPublicArticle",
+      "fields": ["innerId", "thread", "title", "digest", "url", "markdown", "truncated"],
+      "selection": "{\n  innerId\n  thread\n  title\n  digest\n  url\n  markdown\n  truncated\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "innerId": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "post/blog/changelog/doc",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:946",
+      "disposition": "切换共享入口",
+      "targetArgs": [
+        ["article:ArticlePathInput!"],
+        ["article:ArticlePathInput!"],
+        ["article:ArticlePathInput!"],
+        ["article:ArticlePathInput!"]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤，稳定 ID 仅用于共享建单链，保留公开版本与正文限制",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "version",
+          "title",
+          "body",
+          "thumbnail",
+          "assetRefs",
+          "digest",
+          "articleStats",
+          "isPinned",
+          "coverUrl",
+          "coverUrlDark",
+          "coverEditInfo",
+          "communityTags",
+          "articleTags",
+          "author",
+          "community",
+          "communities",
+          "meta",
+          "commandId",
+          "lifecycle",
+          "copyRight",
+          "linkAddr",
+          "commentsParticipants",
+          "cat",
+          "isSolved",
+          "solutionCommentId",
+          "solutionDigest",
+          "insertedAt",
+          "updatedAt",
+          "activeAt"
+        ],
+        [
+          "id",
+          "innerId",
+          "version",
+          "title",
+          "body",
+          "thumbnail",
+          "assetRefs",
+          "digest",
+          "articleStats",
+          "isPinned",
+          "coverUrl",
+          "coverUrlDark",
+          "coverEditInfo",
+          "communityTags",
+          "articleTags",
+          "author",
+          "community",
+          "communities",
+          "meta",
+          "commandId",
+          "lifecycle",
+          "copyRight",
+          "linkAddr",
+          "commentsParticipants",
+          "insertedAt",
+          "updatedAt",
+          "activeAt"
+        ],
+        [
+          "id",
+          "innerId",
+          "version",
+          "title",
+          "body",
+          "thumbnail",
+          "assetRefs",
+          "digest",
+          "articleStats",
+          "isPinned",
+          "coverUrl",
+          "coverUrlDark",
+          "coverEditInfo",
+          "communityTags",
+          "articleTags",
+          "author",
+          "community",
+          "communities",
+          "meta",
+          "commandId",
+          "lifecycle",
+          "copyRight",
+          "linkAddr",
+          "commentsParticipants",
+          "insertedAt",
+          "updatedAt",
+          "activeAt"
+        ],
+        [
+          "id",
+          "innerId",
+          "version",
+          "title",
+          "body",
+          "thumbnail",
+          "assetRefs",
+          "digest",
+          "articleStats",
+          "isPinned",
+          "coverUrl",
+          "coverUrlDark",
+          "coverEditInfo",
+          "communityTags",
+          "articleTags",
+          "author",
+          "community",
+          "communities",
+          "meta",
+          "commandId",
+          "lifecycle",
+          "copyRight",
+          "linkAddr",
+          "subtitle",
+          "commentsParticipants",
+          "insertedAt",
+          "updatedAt",
+          "activeAt"
+        ]
+      ]
+    },
+    {
+      "tool": "list_articles",
+      "root": "mcpPublicArticlePage",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"],
+        ["pagi", "$pagi"],
+        ["tag", "$tag"],
+        ["when", "$when"],
+        ["order", "$order"]
+      ],
+      "action": "mcp.content.read",
+      "type": "McpPublicArticlePage",
+      "fields": ["entries", "pageInfo"],
+      "selection": "{\n  entries {\n    innerId\n    thread\n    title\n    digest\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n    ... on CursorPageInfo {\n      endCursor\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "order": {
+            "values": ["COMMENTS", "PUBLISH", "UPVOTES", "VIEWS"],
+            "kind": "enum"
+          },
+          "pagi": {
+            "fields": {
+              "cursor": {
+                "fields": {
+                  "after": {
+                    "max": 2048,
+                    "kind": "string"
+                  },
+                  "configRevision": {
+                    "max": 2147483647,
+                    "min": 0,
+                    "kind": "integer"
+                  },
+                  "first": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              },
+              "offset": {
+                "fields": {
+                  "configRevision": {
+                    "max": 2147483647,
+                    "min": 0,
+                    "kind": "integer"
+                  },
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset", "cursor"]
+            }
+          },
+          "tag": {
+            "max": 100,
+            "min": 1,
+            "kind": "string"
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          },
+          "when": {
+            "values": ["THIS_MONTH", "THIS_WEEK", "THIS_YEAR", "TODAY"],
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "postPage/blogPage/changelogPage/docPage",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:946",
+      "disposition": "切换共享入口",
+      "targetArgs": [
+        ["pagi:PagiInput", "filter:PostFilter", "thread:PostThread"],
+        ["pagi:PagiInput", "filter:ArticlePageFilter", "thread:BlogThread"],
+        ["pagi:PagiInput", "filter:ChangelogFilter", "thread:ChangelogThread"],
+        ["pagi:PagiInput", "filter:ArticlePageFilter", "thread:DocThread"]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤，限定社区、标签、排序与分页",
+      "targetFields": [
+        ["entries", "pinnedEntries", "pageInfo"],
+        ["entries", "pinnedEntries", "pageInfo"],
+        ["entries", "pinnedEntries", "pageInfo"],
+        ["entries", "pinnedEntries", "pageInfo"]
+      ]
+    },
+    {
+      "tool": "get_article_stats",
+      "root": "mcpPublicArticleStats",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"],
+        ["innerIds", "$innerIds"]
+      ],
+      "action": "mcp.content.read",
+      "type": "[ArticleStats!]!",
+      "fields": [
+        "participation",
+        "community",
+        "thread",
+        "innerId",
+        "views",
+        "viewsRevision",
+        "upvotesCount",
+        "commentsCount",
+        "collectsCount",
+        "commentsParticipantsCount",
+        "commentsParticipants",
+        "interactionRevision",
+        "commentsRevision",
+        "emotionCounts",
+        "snapshotAt"
+      ],
+      "selection": "{\n  innerId\n  views\n  upvotesCount\n  commentsCount\n  collectsCount\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "innerIds": {
+            "max": 20,
+            "min": 1,
+            "item": {
+              "format": "localId",
+              "required": true,
+              "kind": "string"
+            },
+            "required": true,
+            "kind": "array"
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "articleStats",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:946",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "thread:Thread!", "innerIds:[ID!]!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [[]]
+    },
+    {
+      "tool": "get_comment",
+      "root": "mcpPublicComment",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"],
+        ["innerId", "$innerId"],
+        ["commentId", "$commentId"]
+      ],
+      "action": "mcp.content.read",
+      "type": "McpPublicComment",
+      "fields": ["innerId", "digest", "bodyVersion", "markdown", "truncated"],
+      "selection": "{\n  innerId\n  digest\n  bodyVersion\n  markdown\n  truncated\n}",
+      "input": {
+        "fields": {
+          "commentId": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "innerId": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "commentBody",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["comment:CommentPathInput!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤，公开父路径与正文，移除编辑权限语义",
+      "targetFields": [["innerId", "body", "bodyVersion"]]
+    },
+    {
+      "tool": "list_comments",
+      "root": "mcpPublicCommentPage",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"],
+        ["innerId", "$innerId"],
+        ["mode", "$mode"],
+        ["pagi", "$pagi"]
+      ],
+      "action": "mcp.content.read",
+      "type": "CommentPage",
+      "fields": ["pinnedEntries", "entries", "pageInfo"],
+      "selection": "{\n  entries {\n    innerId\n    body {\n      digest\n    }\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n    ... on CursorPageInfo {\n      endCursor\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "innerId": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          },
+          "mode": {
+            "values": ["REPLIES", "TIMELINE"],
+            "required": true,
+            "kind": "enum",
+            "toolDefault": "REPLIES"
+          },
+          "pagi": {
+            "fields": {
+              "cursor": {
+                "fields": {
+                  "after": {
+                    "max": 2048,
+                    "kind": "string"
+                  },
+                  "configRevision": {
+                    "max": 2147483647,
+                    "min": 0,
+                    "kind": "integer"
+                  },
+                  "first": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              },
+              "offset": {
+                "fields": {
+                  "configRevision": {
+                    "max": 2147483647,
+                    "min": 0,
+                    "kind": "integer"
+                  },
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset", "cursor"]
+            }
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "commentPage",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [
+        [
+          "article:ArticlePathInput!",
+          "mode:CommentsMode",
+          "filter:CommentPageFilter",
+          "pagi:PagiInput"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤，mode 默认 REPLIES",
+      "targetFields": [["pinnedEntries", "entries", "pageInfo"]]
+    },
+    {
+      "tool": "list_comment_replies",
+      "root": "mcpPublicCommentReplies",
+      "args": [
+        ["community", "$community"],
+        ["thread", "$thread"],
+        ["innerId", "$innerId"],
+        ["commentId", "$commentId"],
+        ["pagi", "$pagi"]
+      ],
+      "action": "mcp.content.read",
+      "type": "CommentReplyPage",
+      "fields": ["entries", "pageInfo"],
+      "selection": "{\n  entries {\n    innerId\n    body {\n      digest\n    }\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n    ... on CursorPageInfo {\n      endCursor\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "commentId": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "innerId": {
+            "format": "localId",
+            "required": true,
+            "kind": "string"
+          },
+          "pagi": {
+            "fields": {
+              "cursor": {
+                "fields": {
+                  "after": {
+                    "max": 2048,
+                    "kind": "string"
+                  },
+                  "configRevision": {
+                    "max": 2147483647,
+                    "min": 0,
+                    "kind": "integer"
+                  },
+                  "first": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              },
+              "offset": {
+                "fields": {
+                  "configRevision": {
+                    "max": 2147483647,
+                    "min": 0,
+                    "kind": "integer"
+                  },
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset", "cursor"]
+            }
+          },
+          "thread": {
+            "values": ["BLOG", "CHANGELOG", "DOC", "POST"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "commentReplyPage",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["comment:CommentPathInput!", "filter:CommentPageFilter", "pagi:PagiInput"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["entries", "pageInfo"]]
+    },
+    {
+      "tool": "list_feedback_source_tickets",
+      "root": "mcpPublicFeedbackSourceTickets",
+      "args": [
+        ["community", "$community"],
+        ["pagi", "$pagi"],
+        ["source", "$source"]
+      ],
+      "action": "mcp.content.read",
+      "type": "FeedbackTicketPage",
+      "fields": ["revision", "state", "entries", "pageInfo", "totalCount"],
+      "selection": "{\n  state\n  totalCount\n  entries {\n    innerId\n    title\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          },
+          "source": {
+            "fields": {
+              "sourceRef": {
+                "max": 128,
+                "min": 1,
+                "required": true,
+                "kind": "string"
+              },
+              "sourceType": {
+                "values": ["BLOG", "CHANGELOG", "COMMENT", "DOC", "POST", "TICKET"],
+                "required": true,
+                "kind": "enum"
+              }
+            },
+            "required": true,
+            "kind": "object"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketFeedbackSourceTickets",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "source:FeedbackSourceInput!", "pagi:PagiInput"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["revision", "state", "entries", "pageInfo", "totalCount"]]
+    },
+    {
+      "tool": "get_ticket",
+      "root": "mcpPublicTicket",
+      "args": [
+        ["community", "$community"],
+        ["innerId", "$innerId"]
+      ],
+      "action": "mcp.content.read",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  innerId\n  title\n  digest\n  status\n  plainText\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "innerId": {
+            "max": 2147483647,
+            "min": 1,
+            "required": true,
+            "kind": "integer"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticket",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "innerId:Int!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "get_ticket_board",
+      "root": "mcpPublicTicketBoard",
+      "args": [
+        ["community", "$community"],
+        ["pagi", "$pagi"]
+      ],
+      "action": "mcp.content.read",
+      "type": "TicketKanbanColumns",
+      "fields": ["todo", "wip", "done"],
+      "selection": "{\n  todo {\n    entries {\n      innerId\n      title\n      digest\n      status\n    }\n    pageInfo {\n      hasPreviousPage\n      hasNextPage\n      ... on OffsetPageInfo {\n        page\n        size\n        totalCount\n        totalPages\n      }\n    }\n  }\n  wip {\n    entries {\n      innerId\n      title\n      digest\n      status\n    }\n    pageInfo {\n      hasPreviousPage\n      hasNextPage\n      ... on OffsetPageInfo {\n        page\n        size\n        totalCount\n        totalPages\n      }\n    }\n  }\n  done {\n    entries {\n      innerId\n      title\n      digest\n      status\n    }\n    pageInfo {\n      hasPreviousPage\n      hasNextPage\n      ... on OffsetPageInfo {\n        page\n        size\n        totalCount\n        totalPages\n      }\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketKanban",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "pagi:PagiInput"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["todo", "wip", "done"]]
+    },
+    {
+      "tool": "get_ticket_board_feedback",
+      "root": "mcpPublicTicketBoardFeedback",
+      "args": [["community", "$community"]],
+      "action": "mcp.content.read",
+      "type": "TicketBoardFeedback",
+      "fields": ["ticketsCount", "sourceCount", "participation"],
+      "selection": "{\n  ticketsCount\n  sourceCount\n  participation {\n    state\n    participantsCount\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketBoardFeedback",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["ticketsCount", "sourceCount", "participation"]]
+    },
+    {
+      "tool": "list_ticket_feedback_sources",
+      "root": "mcpPublicTicketFeedbackSources",
+      "args": [
+        ["community", "$community"],
+        ["pagi", "$pagi"],
+        ["ticketNumber", "$ticketNumber"]
+      ],
+      "action": "mcp.content.read",
+      "type": "FeedbackSourcePage",
+      "fields": ["revision", "scopeParticipation", "state", "entries", "pageInfo", "totalCount"],
+      "selection": "{\n  state\n  totalCount\n  entries {\n    sourceType\n    sourceRef\n    title\n    parentThread\n    parentNumber\n    parentSlug\n    commentNumber\n    upvotesCount\n    commentsCount\n    views\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          },
+          "ticketNumber": {
+            "max": 2147483647,
+            "min": 1,
+            "kind": "integer"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketFeedbackSources",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "ticketNumber:Int", "pagi:PagiInput"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        ["revision", "scopeParticipation", "state", "entries", "pageInfo", "totalCount"]
+      ]
+    },
+    {
+      "tool": "list_tickets",
+      "root": "mcpPublicTicketPage",
+      "args": [
+        ["community", "$community"],
+        ["pagi", "$pagi"]
+      ],
+      "action": "mcp.content.read",
+      "type": "TicketPage",
+      "fields": ["entries", "pageInfo"],
+      "selection": "{\n  entries {\n    innerId\n    title\n    digest\n    status\n  }\n  pageInfo {\n    hasPreviousPage\n    hasNextPage\n    ... on OffsetPageInfo {\n      page\n      size\n      totalCount\n      totalPages\n    }\n    ... on CursorPageInfo {\n      endCursor\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "ticketPage",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [["community:String!", "filter:TicketFilter", "pagi:PagiInput"]],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤，禁止新增 filter",
+      "targetFields": [["entries", "pageInfo"]]
+    },
+    {
+      "tool": "get_ticket_timeline",
+      "root": "mcpPublicTicketTimeline",
+      "args": [
+        ["community", "$community"],
+        ["pagi", "$pagi"],
+        ["windowStart", "$windowStart"],
+        ["windowEnd", "$windowEnd"],
+        ["unscheduled", "$unscheduled"]
+      ],
+      "action": "mcp.content.read",
+      "type": "TicketTimelinePage",
+      "fields": ["entries", "dependencies", "hasNextPage"],
+      "selection": "{\n  entries {\n    id\n    title\n    status\n    plannedStartAt\n    plannedEndAt\n  }\n  hasNextPage\n}",
+      "input": {
+        "fields": {
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "pagi": {
+            "fields": {
+              "offset": {
+                "fields": {
+                  "page": {
+                    "max": 50,
+                    "min": 1,
+                    "kind": "integer"
+                  },
+                  "size": {
+                    "max": 20,
+                    "min": 1,
+                    "required": true,
+                    "kind": "integer"
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "kind": "object",
+            "rule": {
+              "one": ["offset"]
+            }
+          },
+          "unscheduled": {
+            "kind": "boolean"
+          },
+          "windowEnd": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          },
+          "windowStart": {
+            "format": "utc",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": {
+          "days": 90,
+          "window": ["windowStart", "windowEnd"]
+        }
+      },
+      "target": "ticketTimeline",
+      "scope": "匿名已发布视图",
+      "community": "community",
+      "sideEffect": "读取，凭据审计",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1090",
+      "disposition": "切换共享入口",
+      "targetArgs": [
+        [
+          "community:String!",
+          "windowStart:DateTime!",
+          "windowEnd:DateTime!",
+          "unscheduled:Boolean",
+          "filter:TicketFilter",
+          "pagi:PagiInput"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 mcp.content.read，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [["entries", "dependencies", "hasNextPage"]]
+    },
+    {
+      "tool": "remove_ticket_case_member",
+      "root": "removeTicketCaseMember",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["caseId", "$caseId"],
+        ["ticketId", "$ticketId"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.manage_case",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "caseId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "ticketId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "removeTicketCaseMember",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "caseId:ID!",
+          "ticketId:ID!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.manage_case，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "set_ticket_assignees",
+      "root": "setTicketAssignees",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["ticketId", "$ticketId"],
+        ["assigneeLogins", "$assigneeLogins"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.assign",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  assignees {\n    user {\n      login\n    }\n  }\n}",
+      "input": {
+        "fields": {
+          "assigneeLogins": {
+            "max": 50,
+            "item": {
+              "max": 100,
+              "min": 1,
+              "format": "nonblank",
+              "required": true,
+              "kind": "string"
+            },
+            "required": true,
+            "kind": "array"
+          },
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "ticketId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "setTicketAssignees",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "ticketId:ID!",
+          "assigneeLogins:[String!]!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.assign，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "set_ticket_dependency",
+      "root": "setTicketDependency",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["id", "$id"],
+        ["predecessorId", "$predecessorId"],
+        ["predecessorEndpoint", "$predecessorEndpoint"],
+        ["successorEndpoint", "$successorEndpoint"],
+        ["present", "$present"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.update",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "predecessorEndpoint": {
+            "values": ["FINISH", "START"],
+            "required": true,
+            "kind": "enum"
+          },
+          "predecessorId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "present": {
+            "required": true,
+            "kind": "boolean"
+          },
+          "successorEndpoint": {
+            "values": ["FINISH", "START"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "setTicketDependency",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "community:String!",
+          "commandId:ID!",
+          "id:ID!",
+          "predecessorId:ID!",
+          "predecessorEndpoint:TicketEndpoint!",
+          "successorEndpoint:TicketEndpoint!",
+          "present:Boolean!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.update，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "set_ticket_facets",
+      "root": "setTicketFacets",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["ticketId", "$ticketId"],
+        ["facets", "$facets"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.update",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  facets {\n    key\n    value\n  }\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "facets": {
+            "max": 50,
+            "item": {
+              "fields": {
+                "key": {
+                  "max": 100,
+                  "min": 1,
+                  "format": "nonblank",
+                  "required": true,
+                  "kind": "string"
+                },
+                "value": {
+                  "max": 200,
+                  "min": 1,
+                  "format": "nonblank",
+                  "required": true,
+                  "kind": "string"
+                }
+              },
+              "required": true,
+              "kind": "object"
+            },
+            "required": true,
+            "kind": "array"
+          },
+          "ticketId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "setTicketFacets",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "ticketId:ID!",
+          "facets:[TicketFacetInput!]!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.update，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "set_ticket_tags",
+      "root": "setTicketTags",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["ticketId", "$ticketId"],
+        ["tagIds", "$tagIds"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.update",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  tags {\n    id\n    slug\n  }\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "tagIds": {
+            "max": 50,
+            "item": {
+              "max": 2147483647,
+              "min": 1,
+              "required": true,
+              "kind": "integer"
+            },
+            "required": true,
+            "kind": "array"
+          },
+          "ticketId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "setTicketTags",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "ticketId:ID!",
+          "tagIds:[Int!]!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.update，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "transition_ticket",
+      "root": "transitionTicket",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["id", "$id"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"],
+        ["status", "$status"]
+      ],
+      "action": "ticket.transition",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "status": {
+            "values": ["DONE", "OPEN", "RESOLVED", "TODO", "WIP"],
+            "required": true,
+            "kind": "enum"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "transitionTicket",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "id:ID!",
+          "status:TicketStatusEnum!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.transition，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "unlink_ticket_source",
+      "root": "unlinkTicketSource",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["ticketId", "$ticketId"],
+        ["sourceId", "$sourceId"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"]
+      ],
+      "action": "ticket.link_source",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "max": 128,
+            "min": 1,
+            "format": "nonblank",
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "sourceId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "ticketId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          }
+        },
+        "kind": "object",
+        "rule": null
+      },
+      "target": "unlinkTicketSource",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "ticketId:ID!",
+          "sourceId:ID!",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.link_source，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    },
+    {
+      "tool": "update_ticket",
+      "root": "updateTicket",
+      "args": [
+        ["community", "$community"],
+        ["commandId", "$commandId"],
+        ["id", "$id"],
+        ["expectedWorkflowVersion", "$expectedWorkflowVersion"],
+        ["priority", "$priority"],
+        ["plannedStartAt", "$plannedStartAt"],
+        ["plannedEndAt", "$plannedEndAt"]
+      ],
+      "action": "ticket.update",
+      "type": "Ticket",
+      "fields": [
+        "id",
+        "innerId",
+        "type",
+        "status",
+        "publicationState",
+        "canPublishPublicUpdates",
+        "priority",
+        "lifecycleVersion",
+        "workflowVersion",
+        "workingCopyRevision",
+        "rank",
+        "title",
+        "digest",
+        "body",
+        "plainText",
+        "publicationPreview",
+        "draftContent",
+        "publishedContent",
+        "hasUnpublishedChanges",
+        "plannedStartAt",
+        "plannedEndAt",
+        "startedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt",
+        "assignees",
+        "tags",
+        "facets",
+        "feedbackSummary",
+        "sources",
+        "workers",
+        "members",
+        "cases",
+        "sharedWorkers",
+        "parent",
+        "activity",
+        "updates"
+      ],
+      "selection": "{\n  id\n  type\n  title\n  digest\n  status\n  publicationState\n  workflowVersion\n  lifecycleVersion\n  workingCopyRevision\n  priority\n  plannedStartAt\n  plannedEndAt\n}",
+      "input": {
+        "fields": {
+          "commandId": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "community": {
+            "min": 1,
+            "required": true,
+            "kind": "string"
+          },
+          "expectedWorkflowVersion": {
+            "max": 2147483647,
+            "min": 0,
+            "required": true,
+            "kind": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "required": true,
+            "kind": "string"
+          },
+          "plannedEndAt": {
+            "format": "utc",
+            "kind": "string",
+            "nullable": true
+          },
+          "plannedStartAt": {
+            "format": "utc",
+            "kind": "string",
+            "nullable": true
+          },
+          "priority": {
+            "max": 3,
+            "min": 0,
+            "kind": "integer"
+          }
+        },
+        "kind": "object",
+        "rule": {
+          "any": ["priority", "plannedStartAt", "plannedEndAt"]
+        }
+      },
+      "target": "updateTicket",
+      "scope": "命令与回执",
+      "community": "community",
+      "sideEffect": "命令事务与回执",
+      "consumer": "MCP tools/list、tools/call、Workspace",
+      "test": "P0 credentials_test.exs:1536",
+      "disposition": "复用",
+      "targetArgs": [
+        [
+          "commandId:ID!",
+          "community:String!",
+          "id:ID!",
+          "priority:Int",
+          "plannedStartAt:DateTime",
+          "plannedEndAt:DateTime",
+          "expectedWorkflowVersion:Int!"
+        ]
+      ],
+      "alias": [],
+      "fixed": [],
+      "restriction": "保留 ticket.update，限制迁入服务端准入，字段按资源视图过滤",
+      "targetFields": [
+        [
+          "id",
+          "innerId",
+          "type",
+          "status",
+          "publicationState",
+          "canPublishPublicUpdates",
+          "priority",
+          "lifecycleVersion",
+          "workflowVersion",
+          "workingCopyRevision",
+          "rank",
+          "title",
+          "digest",
+          "body",
+          "plainText",
+          "publicationPreview",
+          "draftContent",
+          "publishedContent",
+          "hasUnpublishedChanges",
+          "plannedStartAt",
+          "plannedEndAt",
+          "startedAt",
+          "completedAt",
+          "createdAt",
+          "updatedAt",
+          "assignees",
+          "tags",
+          "facets",
+          "feedbackSummary",
+          "sources",
+          "workers",
+          "members",
+          "cases",
+          "sharedWorkers",
+          "parent",
+          "activity",
+          "updates"
+        ]
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "name": "mcp_ticket_dependencies",
+      "fields": ["entries", "truncated"],
+      "disposition": "移除渠道类型，改用共享视图，核查上限和截断"
+    },
+    {
+      "name": "mcp_linked_tickets",
+      "fields": ["entries", "truncated"],
+      "disposition": "移除渠道类型，改用共享视图，核查上限和截断"
+    },
+    {
+      "name": "mcp_community_info",
+      "fields": ["slug", "title", "description", "threads"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_community_tags",
+      "fields": ["groups", "truncated"],
+      "disposition": "移除渠道类型，改用共享视图，核查上限和截断"
+    },
+    {
+      "name": "mcp_community_tag_group",
+      "fields": ["title", "tags"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_docs_tree",
+      "fields": ["nodes", "truncated"],
+      "disposition": "移除渠道类型，改用共享视图，核查上限和截断"
+    },
+    {
+      "name": "mcp_docs_node",
+      "fields": ["id", "parent_node_id", "type", "title", "href"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_docs_cover",
+      "fields": ["cards", "pinned_docs", "truncated"],
+      "disposition": "移除渠道类型，改用共享视图，核查上限和截断"
+    },
+    {
+      "name": "mcp_docs_cover_card",
+      "fields": ["title", "items"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_docs_cover_link",
+      "fields": ["href", "title"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_public_article_lite",
+      "fields": ["inner_id", "thread", "title", "digest"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_public_article_page",
+      "fields": ["entries", "page_info"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_public_article",
+      "fields": ["inner_id", "thread", "title", "digest", "url", "markdown", "truncated"],
+      "disposition": "移除渠道类型，改用共享视图"
+    },
+    {
+      "name": "mcp_public_comment",
+      "fields": ["inner_id", "digest", "body_version", "markdown", "truncated"],
+      "disposition": "移除渠道类型，改用共享视图"
+    }
+  ],
+  "baseline": {
+    "head": "911e70c76638e7bfbb1d8d71970ea75c3ff367bf",
+    "worktree": "docs/mcp-capability-design + 未提交变更",
+    "budget": {
+      "api": 3000,
+      "mcp": 3000,
+      "ordinary": 36000
+    },
+    "bytes": {
+      "bindings": 103136,
+      "catalog": 118931,
+      "monitor": 5046
+    },
+    "sql": {
+      "McpPublicArticleStats": [
+        {
+          "request_us": 33519,
+          "sql_count": 11,
+          "sql_us": 17032
+        }
+      ],
+      "McpPublicCommentPage": [
+        {
+          "request_us": 237102,
+          "sql_count": 26,
+          "sql_us": 88045
+        }
+      ],
+      "McpPublicComment": [
+        {
+          "request_us": 31140,
+          "sql_count": 10,
+          "sql_us": 26858
+        }
+      ],
+      "McpPublicCommentReplies": [
+        {
+          "request_us": 73863,
+          "sql_count": 20,
+          "sql_us": 52807
+        }
+      ],
+      "McpPublicTicketPage": [
+        {
+          "request_us": 19221,
+          "sql_count": 10,
+          "sql_us": 15313
+        },
+        {
+          "request_us": 24158,
+          "sql_count": 18,
+          "sql_us": 19696
+        }
+      ],
+      "McpPublicTicket": [
+        {
+          "request_us": 21676,
+          "sql_count": 17,
+          "sql_us": 13353
+        }
+      ],
+      "McpPublicTicketBoard": [
+        {
+          "request_us": 158236,
+          "sql_count": 22,
+          "sql_us": 152572
+        }
+      ],
+      "McpPublicTicketBoardFeedback": [
+        {
+          "request_us": 60021,
+          "sql_count": 13,
+          "sql_us": 42827
+        }
+      ],
+      "McpPublicTicketTimeline": [
+        {
+          "request_us": 30577,
+          "sql_count": 10,
+          "sql_us": 24436
+        }
+      ],
+      "McpPublicTicketFeedbackSources": [
+        {
+          "request_us": 46307,
+          "sql_count": 17,
+          "sql_us": 26868
+        }
+      ],
+      "McpPublicFeedbackSourceTickets": [
+        {
+          "request_us": 53560,
+          "sql_count": 13,
+          "sql_us": 47488
+        }
+      ],
+      "McpInternalTicketPage": [
+        {
+          "request_us": 36831,
+          "sql_count": 36,
+          "sql_us": 23637
+        }
+      ],
+      "McpInternalTicket": [
+        {
+          "request_us": 24445,
+          "sql_count": 34,
+          "sql_us": 19697
+        }
+      ],
+      "McpInternalTicketSearch": [
+        {
+          "request_us": 26250,
+          "sql_count": 35,
+          "sql_us": 21725
+        }
+      ],
+      "McpInternalTicketBoard": [
+        {
+          "request_us": 29419,
+          "sql_count": 39,
+          "sql_us": 23957
+        }
+      ],
+      "McpInternalTicketDependencies": [
+        {
+          "request_us": 8982,
+          "sql_count": 9,
+          "sql_us": 5381
+        }
+      ],
+      "McpInternalPostTicketLinks": [
+        {
+          "request_us": 49964,
+          "sql_count": 39,
+          "sql_us": 43584
+        }
+      ],
+      ":mcp_ticket_draft": [
+        {
+          "request_us": 147982,
+          "sql_count": 95,
+          "sql_us": 125366
+        }
+      ],
+      ":mcp_ticket_draft_replay": [
+        {
+          "request_us": 44866,
+          "sql_count": 44,
+          "sql_us": 39440
+        }
+      ],
+      "McpCreateWorkerTicket": [
+        {
+          "request_us": 44772,
+          "sql_count": 80,
+          "sql_us": 35809
+        }
+      ],
+      "McpTransitionTicket": [
+        {
+          "request_us": 14902,
+          "sql_count": 55,
+          "sql_us": 8784
+        }
+      ],
+      "McpMoveTicket": [
+        {
+          "request_us": 14192,
+          "sql_count": 50,
+          "sql_us": 8459
+        }
+      ],
+      "McpUpdateTicket": [
+        {
+          "request_us": 20953,
+          "sql_count": 50,
+          "sql_us": 14343
+        },
+        {
+          "request_us": 19827,
+          "sql_count": 50,
+          "sql_us": 13536
+        },
+        {
+          "request_us": 17516,
+          "sql_count": 50,
+          "sql_us": 11705
+        }
+      ],
+      "McpSetTicketAssignees": [
+        {
+          "request_us": 20357,
+          "sql_count": 55,
+          "sql_us": 13201
+        }
+      ],
+      "McpSetTicketTags": [
+        {
+          "request_us": 22356,
+          "sql_count": 54,
+          "sql_us": 15858
+        }
+      ],
+      "McpSetTicketFacets": [
+        {
+          "request_us": 26336,
+          "sql_count": 53,
+          "sql_us": 17538
+        }
+      ],
+      "McpAddInternalTicketUpdate": [
+        {
+          "request_us": 16089,
+          "sql_count": 51,
+          "sql_us": 7511
+        }
+      ],
+      ":mcp_ticket_link": [
+        {
+          "request_us": 25962,
+          "sql_count": 67,
+          "sql_us": 16386
+        }
+      ],
+      ":mcp_ticket_unlink": [
+        {
+          "request_us": 15369,
+          "sql_count": 66,
+          "sql_us": 7002
+        }
+      ],
+      "McpAnalysisWebSummary": [
+        {
+          "request_us": 7085,
+          "sql_count": 9,
+          "sql_us": 2538
+        }
+      ],
+      "McpAnalysisActiveVisitors": [
+        {
+          "request_us": 2582,
+          "sql_count": 8,
+          "sql_us": 930
+        }
+      ],
+      "McpAnalysisTrendEnvironment": [
+        {
+          "request_us": 3261,
+          "sql_count": 8,
+          "sql_us": 1196
+        }
+      ],
+      "McpAnalysisTrendLocation": [
+        {
+          "request_us": 3612,
+          "sql_count": 8,
+          "sql_us": 1188
+        }
+      ]
+    }
+  },
+  "channels": {
+    "API": "仅 analysisTrendsOverview，手动凭据，Grant 与实时权限",
+    "MCP": "手动凭据可仅身份，社区读取及双开关写入",
+    "OAuth": "仅身份或指定社区 analysis.web.read，禁止写入"
+  }
+}

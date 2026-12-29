@@ -68,7 +68,7 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
   end
 
   defp check_update(actor, key, community) do
-    action = if key == :rss, do: :dashboard_rss_update, else: :update
+    action = if key == :rss, do: :dashboard_rss_update, else: :dashboard_update
     CMS.Gate.check_in_transaction(actor, action, community)
   end
 
@@ -77,15 +77,34 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
       with {:ok, dashboard} <- dashboard_for_update(community, key),
            {:ok, community} <- maybe_update_identity(community, key, params.value),
            {:ok, updated} <- update_dashboard(dashboard, key, params.value),
-           {:ok, _event} <- enqueue_effect(community, key, operation_ref) do
+           {:ok, _event} <- enqueue_effect(community, key, operation_ref),
+           {:ok, _} <-
+             CMS.SearchArtiments.SourceJoint.module_change(
+               key,
+               community,
+               dashboard,
+               updated,
+               operation_ref
+             ) do
         {:ok, updated}
       end
     end
 
-    if key in [:doc_faq, :layout, :enable] do
-      CMS.DocTree.Publication.Presentation.write(community, operation_ref, write)
-    else
-      write.()
+    cond do
+      key == :enable and GroupherServer.Subs.enabled?() ->
+        GroupherServer.Subs.update_post_module_in_transaction(community.ref, operation_ref, fn ->
+          with {:ok, updated} <-
+                 CMS.DocTree.Publication.Presentation.write(community, operation_ref, write) do
+            enabled = CMS.Communities.Enable.thread?(%{dashboard: updated}, :post) == {:ok, :post}
+            {:ok, updated, enabled}
+          end
+        end)
+
+      key in [:doc_faq, :layout, :enable] ->
+        CMS.DocTree.Publication.Presentation.write(community, operation_ref, write)
+
+      true ->
+        write.()
     end
   end
 

@@ -285,7 +285,7 @@ export const findExportedCallableDocumentationIssues = (source, options) => {
 
 const checkExportedCallables = () => {
   const sourceRoots = [
-    ...['core', 'community', 'dash', 'apply', 'widget', 'landing', 'inspire-me', 'mock-server'].map(
+    ...['core', 'community', 'workspace', 'apply', 'widget', 'landing', 'inspire-me', 'mock-server'].map(
       (app) => path.join(root, 'frontend', app),
     ),
     ...backendApps.map((app) => path.join(root, 'backend', app)),
@@ -329,7 +329,7 @@ const checkElixirSharedFunctions = () => {
       'achievements',
       'collect_folders',
       'config',
-      'events',
+      'inbox',
       'fans',
       'front_desk',
       'mailbox',
@@ -354,7 +354,6 @@ const checkElixirSharedFunctions = () => {
       'request_actor.ex',
     ].map((file) => `backend/api/lib/groupher_server/${file}`),
     ...[
-      'accounts/mailbox/query.ex',
       'accounts/mailbox/projection.ex',
       'accounts/mailbox/effects.ex',
       'accounts/mailbox/workflow.ex',
@@ -394,7 +393,9 @@ const checkElixirSharedFunctions = () => {
       'accounts/publish/comments.ex',
       'accounts/search/user.ex',
       'accounts/collect_folders/articles.ex',
-      'accounts/events/notify.ex',
+      'accounts/fans/delivery.ex',
+      'accounts/fans/mailbox_access.ex',
+      'accounts/fans/recovery.ex',
       'analysis/contribution/persist.ex',
       'analysis/contribution/query.ex',
       'analysis/contribution/effects.ex',
@@ -728,7 +729,7 @@ const documentationAppDirectories = [
   'auth',
   'community',
   'import',
-  'dash',
+  'workspace',
   'converter',
   'gateway',
   'posthouse',

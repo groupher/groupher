@@ -11,7 +11,6 @@ export default function ThreadMenuFrame({
   onCollapse,
   onExpand,
   returnTo,
-  view,
 }: TThreadMenuFrameProps) {
   if (collapsed) {
     return (
@@ -19,7 +18,6 @@ export default function ThreadMenuFrame({
         activeSlug={activeSlug}
         className={collapsedClassName}
         onExpand={onExpand}
-        view={view}
         {...config}
       />
     )

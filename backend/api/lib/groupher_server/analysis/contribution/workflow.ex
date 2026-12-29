@@ -79,15 +79,20 @@ defmodule GroupherServer.Analysis.Contribution.Workflow do
 
   @doc """
   Refreshes the user cache after the event transaction commits.
+  Callers that still own an open transaction defer cache refresh.
 
   ## Examples
 
       Analysis.Contribution.Workflow.revalidate_comment_user(actor_id)
   """
   def revalidate_comment_user(user_id) do
-    case Repo.one(from(u in User, where: u.id == ^user_id, select: u.login)) do
-      nil -> {:ok, :user_removed}
-      login -> Effects.revalidate_user(%User{login: login})
+    if Repo.in_transaction?() do
+      {:ok, :deferred}
+    else
+      case Repo.one(from(u in User, where: u.id == ^user_id, select: u.login)) do
+        nil -> {:ok, :user_removed}
+        login -> Effects.revalidate_user(%User{login: login})
+      end
     end
   end
 

@@ -14,7 +14,7 @@ const authHandler = createAuthRequestHandler({
   resolveRedirect: ({ url, baseUrl }) => {
     const target = new URL(url, baseUrl)
     return [
-      'http://dash.groupher.localhost:3103',
+      'http://ws.groupher.localhost:3103',
       'http://community.groupher.localhost:3107',
       'http://auth.groupher.localhost:3104',
     ].includes(target.origin)

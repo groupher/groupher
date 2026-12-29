@@ -16,6 +16,7 @@ import type {
   TPostTicketProgress,
   TResState,
 } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 
 import type { TPagedPostsResult } from './context'
@@ -23,10 +24,14 @@ import type { TPagedPostsResult } from './context'
 /** Reads the stable community/filter input shared by both pagination surfaces. */
 export const usePagedPostsInput = (
   config: TEffectivePagiConfig,
-): { pagedParams: TPagedArticlesParams } => {
+): { pagedParams: TPagedArticlesParams; accountScope: string | null } => {
+  const { accountScope } = useAccount()
   const { slug } = useCommunity()
   const searchParams = useArticleListSearch()
-  return { pagedParams: getPagedArticlesParams(slug, searchParams, config.defaultSize) }
+  return {
+    accountScope,
+    pagedParams: getPagedArticlesParams(slug, searchParams, config.defaultSize),
+  }
 }
 
 type TComposeOptions = {

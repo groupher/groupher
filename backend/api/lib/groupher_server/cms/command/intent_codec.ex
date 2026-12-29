@@ -173,6 +173,29 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
     community_article_hide: {:fields, %{"community_id" => :raw}},
     community_article_restore:
       {:fields, %{"community_id" => :raw, "trash_id" => :raw, "revision" => :raw}},
+    messaging_direct_preferences_update: {:fields, %{"enabled" => :raw, "generation" => :raw}},
+    subs_topic_update:
+      {:fields,
+       %{
+         "action" => :raw,
+         "subscription_id" => :raw,
+         "condition_id" => :raw,
+         "revision" => :raw,
+         "query" => :digest
+       }},
+    subs_post_update:
+      {:fields,
+       %{
+         "action" => :raw,
+         "subscription_id" => :raw,
+         "revision" => :raw,
+         "scope_ref" => :raw,
+         "option" => :raw
+       }},
+    subs_community_update:
+      {:fields, %{"action" => :raw, "subscription_id" => :raw, "revision" => :raw}},
+    community_private_membership:
+      {:fields, %{"action" => :raw, "user_id" => :raw, "member_id" => :raw, "boundary" => :raw}},
     community_subscribe: {:fields, %{"community_id" => :raw}},
     community_unsubscribe: {:fields, %{"community_id" => :raw}},
     community_application_submit: :digest,
@@ -194,6 +217,7 @@ defmodule GroupherServer.CMS.Command.IntentCodec do
     comment_reply: :digest,
     comment_update: :digest,
     comment_delete: :empty,
+    comment_restore: :empty,
     comment_accept_solution: :empty,
     comment_revoke_solution: :empty,
     comment_pin: :empty,

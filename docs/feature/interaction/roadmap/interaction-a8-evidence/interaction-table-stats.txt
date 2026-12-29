@@ -1,0 +1,5 @@
+interaction_consumer_progress|531|0|2026-12-21 03:12:33.794188+00|160|928 kB|424 kB
+interaction_events|514728|89676|2026-12-21 02:36:05.282142+00|16|177 MB|216 MB
+interaction_publication_fences|115|65|2026-12-21 03:08:35.552862+00|120|56 kB|48 kB
+interaction_publications|64621|0|2026-12-21 03:05:32.628782+00|11|15 MB|12 MB
+interaction_todos|1761595|349017|2026-12-21 02:46:42.016574+00|21|372 MB|312 MB

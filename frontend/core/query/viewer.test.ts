@@ -94,6 +94,37 @@ describe('viewer query factories', () => {
     expect(browserGraphQLRequest.mock.calls[1][1].commentInnerIds).toHaveLength(1)
   })
 
+  it.each([
+    [99, 1],
+    [100, 1],
+    [101, 2],
+  ])(
+    'uses the minimum number of cold batches for %i unique comment IDs',
+    async (size, batchCount) => {
+      browserGraphQLRequest.mockResolvedValue({ commentViewerStates: [] })
+      const client = new QueryClient()
+      const article = { community: 'home', thread: THREAD.POST, innerId: '42' }
+      const ids = Array.from({ length: size }, (_, index) => String(index + 1))
+      const options = viewerQueries.commentStates('alice', article, [...ids, '1'])
+      await client.fetchQuery(options)
+      await client.fetchQuery(viewerQueries.commentStates('alice', article, ids.toReversed()))
+      expect(browserGraphQLRequest).toHaveBeenCalledTimes(batchCount)
+      const requested = browserGraphQLRequest.mock.calls.flatMap(([, variables]) => {
+        expect(variables.commentInnerIds.length).toBeLessThanOrEqual(100)
+        return variables.commentInnerIds
+      })
+      expect(requested.toSorted()).toEqual(ids.toSorted())
+      client.clear()
+    },
+  )
+
+  it('disables comment state requests for guests and empty sets', () => {
+    const article = { community: 'home', thread: THREAD.POST, innerId: '42' }
+    expect(viewerQueries.commentStates('', article, ['1']).enabled).toBe(false)
+    expect(viewerQueries.commentStates('alice', article, []).enabled).toBe(false)
+    expect(browserGraphQLRequest).not.toHaveBeenCalled()
+  })
+
   it('functionally applies only newer interaction state without refreshing dataUpdatedAt', () => {
     const queryClient = new QueryClient()
     const key = viewerQueryKeys.articleInteractionStates('alice', ['home:POST:42'])
@@ -103,6 +134,9 @@ describe('viewer query factories', () => {
       thread: THREAD.POST,
       innerId: '42',
       interactionRevision: 2,
+      publishedUpvotesCount: 100,
+      publishedViewerHasUpvoted: false,
+      observedAt: 1,
       viewerHasUpvoted: false,
       viewerHasCollected: false,
       viewerEmotion: null,
@@ -111,16 +145,90 @@ describe('viewer query factories', () => {
 
     cacheArticleInteractionState(queryClient, 'alice', {
       ...current,
-      interactionRevision: 3,
+      interactionRevision: 2,
+      observedAt: 2,
       viewerHasUpvoted: true,
     })
 
     expect(
       queryClient.getQueryData<Record<string, typeof current>>(key)?.['home:POST:42'],
     ).toMatchObject({
-      interactionRevision: 3,
+      interactionRevision: 2,
       viewerHasUpvoted: true,
     })
+    cacheArticleInteractionState(queryClient, 'alice', { ...current, observedAt: 1 })
+    expect(
+      queryClient.getQueryData<Record<string, typeof current>>(key)?.['home:POST:42']
+        .viewerHasUpvoted,
+    ).toBe(true)
+    cacheArticleInteractionState(queryClient, 'alice', { ...current, observedAt: 3 })
+    expect(
+      queryClient.getQueryData<Record<string, typeof current>>(key)?.['home:POST:42']
+        .viewerHasUpvoted,
+    ).toBe(false)
     expect(queryClient.getQueryState(key)?.dataUpdatedAt).toBe(123)
+  })
+
+  it('merges collection and each emotion published pair independently of the current Fact', () => {
+    const client = new QueryClient()
+    const key = viewerQueryKeys.articleInteractionStates('alice', ['home:POST:42'])
+    const base = {
+      articleKey: 'home:POST:42',
+      community: 'home',
+      thread: THREAD.POST,
+      innerId: '42',
+      interactionRevision: 2,
+      publishedUpvotesCount: 4,
+      publishedViewerHasUpvoted: false,
+      viewerHasUpvoted: true,
+      viewerHasCollected: false,
+      observedAt: 1,
+      collectRevision: 5,
+      publishedCollectsCount: 8,
+      publishedViewerHasCollected: true,
+      emotionStates: [
+        {
+          type: 'HEART' as const,
+          revision: 4,
+          publishedCount: 5,
+          viewerHasReacted: true,
+          publishedViewerHasReacted: true,
+        },
+        {
+          type: 'BEER' as const,
+          revision: 2,
+          publishedCount: 3,
+          viewerHasReacted: false,
+          publishedViewerHasReacted: false,
+        },
+      ],
+    }
+    client.setQueryData(key, { [base.articleKey]: base })
+    cacheArticleInteractionState(client, 'alice', {
+      ...base,
+      observedAt: 2,
+      viewerHasCollected: true,
+      collectRevision: 4,
+      publishedCollectsCount: 7,
+      emotionStates: [
+        { ...base.emotionStates[0], revision: 3, publishedCount: 4, viewerHasReacted: false },
+        {
+          ...base.emotionStates[1],
+          revision: 3,
+          publishedCount: 4,
+          viewerHasReacted: true,
+          publishedViewerHasReacted: true,
+        },
+      ],
+    })
+    expect(client.getQueryData<Record<string, typeof base>>(key)?.[base.articleKey]).toMatchObject({
+      viewerHasCollected: true,
+      collectRevision: 5,
+      publishedCollectsCount: 8,
+      emotionStates: [
+        { type: 'HEART', revision: 4, publishedCount: 5, viewerHasReacted: false },
+        { type: 'BEER', revision: 3, publishedCount: 4, viewerHasReacted: true },
+      ],
+    })
   })
 })

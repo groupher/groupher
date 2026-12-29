@@ -7,12 +7,11 @@ import { fileURLToPath } from 'node:url'
 import { isGetName, isKindName, wordsOf } from './oxlint-plugin-naming.mjs'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const oxlint = path.join(repoRoot, 'node_modules', '.bin', 'oxlint')
 const fixtureRoot = path.join(repoRoot, 'scripts', 'fixtures', 'oxlint-naming')
 
 const lint = (...files) =>
   JSON.parse(
-    execFileSync(oxlint, ['-c', 'scripts/fixtures/oxlint-naming/fixture.oxlintrc.json', '-f', 'json', ...files], {
+    execFileSync(process.execPath, ['x', '--bun', '--no-install', 'oxlint', '-c', 'scripts/fixtures/oxlint-naming/fixture.oxlintrc.json', '-f', 'json', ...files], {
       cwd: repoRoot,
       encoding: 'utf8',
     }),

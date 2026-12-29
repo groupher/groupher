@@ -19,7 +19,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
   alias GroupherServer.{Accounts, CMS, ReviewBot}
   alias Accounts.Model.User
   alias CMS.{FrontDesk, Comments}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Comments.Commands.CommentConfirmation, as: Confirmation
   alias CMS.Comments.{Effects, Mentions}
   alias Comments.Persist
@@ -44,15 +43,26 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
         expected_version,
         %User{} = actor,
         command_id,
-        %Community{} = community
+        %Community{} = community,
+        annotation_notes \\ [],
+        item_edits \\ []
       ) do
-    execute_pipeline(comment, body_bag, expected_version, actor, command_id, community)
+    execute_pipeline(
+      comment,
+      body_bag,
+      expected_version,
+      actor,
+      command_id,
+      community,
+      annotation_notes,
+      item_edits
+    )
   end
 
   @pipeline operation: :comment_update,
             confirmation: Confirmation,
             target: :comment,
-            params: [:body_bag, :expected_version]
+            params: [:body_bag, :expected_version, :annotation_notes, :item_edits]
 
   receipt_pipeline execute_pipeline(
                      comment,
@@ -60,46 +70,68 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
                      expected_version,
                      actor,
                      command_id,
-                     community
+                     community,
+                     annotation_notes,
+                     item_edits
                    ) do
     gate(fn candidate ->
       CMS.Gate.check_comment_in_transaction(actor, :edit, candidate, community)
     end)
 
     change(fn {canonical, article}, operation_ref ->
-      update_new(
-        canonical,
-        article,
-        body_bag,
-        expected_version,
-        actor,
-        command_id,
-        community.id,
-        operation_ref
-      )
+      with {:ok, _} <-
+             CMS.Widgets.ItemEdits.apply_changes(
+               canonical,
+               actor,
+               community.id,
+               command_id,
+               item_edits
+             ),
+           {:ok, _} <-
+             CMS.Widgets.Annotations.update_comment_notes(
+               canonical,
+               actor,
+               community.id,
+               annotation_notes
+             ) do
+        update_new(
+          canonical,
+          article,
+          body_bag,
+          expected_version,
+          actor,
+          command_id,
+          community.id,
+          operation_ref
+        )
+      end
     end)
 
     confirm(fn result -> {:ok, confirmation(result)} end)
-    present(fn confirmation -> update_result(confirmation, comment.id, community) end)
+    present(fn confirmation -> update_result(confirmation, comment.id, community, actor) end)
   end
 
-  defp update_result(%Confirmation{data: data}, comment_id, community) do
-    update_result(%{command_id: data["command_id"]}, comment_id, community)
+  defp update_result(%Confirmation{data: data}, comment_id, community, actor) do
+    update_result(%{command_id: data["command_id"]}, comment_id, community, actor)
   end
 
-  defp update_result(receipt, comment_id, community) do
+  defp update_result(receipt, comment_id, community, actor) do
     with {:ok, current} <- ORM.find(Comment, comment_id),
          {:ok, binding} <- FrontDesk.resolve_binding(current.article_id, community.id),
          {:ok, thread} <- FrontDesk.thread_of(current),
          {:ok, article} <-
-           FrontDesk.article(%{
-             community: community.slug,
-             thread: thread,
-             inner_id: binding.inner_id
-           }) do
+           FrontDesk.article(
+             %{
+               community: community.slug,
+               thread: thread,
+               inner_id: binding.inner_id
+             },
+             actor
+           ),
+         {:ok, loaded} <- Persist.preload_full_body(current) do
       {:ok,
        %{
-         comment: GroupherServer.Repo.preload(current, :body),
+         comment: loaded,
          article: article,
          command_id: receipt.command_id
        }}
@@ -142,23 +174,48 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
        ) do
     with {:ok, lifecycle} <- Comments.Lifecycle.lock(canonical.id),
          {:ok, updated} <- Persist.update_content(canonical, body_bag, expected_version),
+         {:ok, prepared} <- Mentions.update(updated, operation_ref, community_id),
          {:ok, _review} <-
-           register_comment_review(updated, lifecycle, community_id, operation_ref),
-         {:ok, _} <- Mentions.update(updated, operation_ref, community_id),
-         {:ok, :pass} <- Revision.bump(),
+           register_comment_review(
+             updated,
+             lifecycle,
+             community_id,
+             operation_ref,
+             prepared.review
+           ),
+         mode = Comments.NoticeFact.capture_mode(updated, :direct),
+         {:ok, captured} <- CMS.Mentions.capture_in_transaction(prepared.selection, mode),
+         {:ok, removed} <- Comments.NoticeFact.refresh_origin_in_transaction(updated, captured),
          {:ok, _} <-
-           enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref) do
+           Comments.NoticeFact.register_in_transaction(
+             updated,
+             prepared.selection,
+             operation_ref,
+             :edit
+           ),
+         {:ok, _} <-
+           Comments.NoticeFact.recheck_in_transaction(
+             updated,
+             operation_ref,
+             captured.removed ++ removed
+           ),
+         {:ok, _} <-
+           enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, updated, operation_ref, :edit) do
       {:ok, %{comment: updated, article: article, command_id: command_id}}
     end
   end
 
-  defp register_comment_review(%Comment{} = comment, lifecycle, community_id, operation_ref) do
+  defp register_comment_review(
+         %Comment{} = comment,
+         lifecycle,
+         community_id,
+         operation_ref,
+         evidence
+       ) do
     with {:ok, configs} <- ReviewBot.configs_for_target(community_id, :comment) do
-      content = %{
-        title: "",
-        body: comment.body.plain_text,
-        images: CMS.Review.Media.comment_images(comment.body.json, community_id)
-      }
+      content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
       target = %{
         type: :comment,

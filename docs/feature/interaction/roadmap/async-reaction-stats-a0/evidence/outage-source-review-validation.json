@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-19T11:16:51.170647+00:00",
+  "previous_turn": "progress: corrected300s and current guard 3x1000 whole cost complete",
+  "this_turn": "progress: logical hour negative recovery measured; r1 compilation failure retained and repaired; 169 candidate file ownership classification; concrete jobs/report/cache/delete-key source review and contract update",
+  "outage": "seed70277 0/1passed160.9s,120s catchup failed,80000source+500Todo pending;原预算保留；fixture清理完成",
+  "compile_check": "no-start passed after fixing user helper",
+  "candidate_files": 169,
+  "candidate_file_hashes": "all current matched",
+  "decision_budget_v1": "unchanged",
+  "formal_source_hashes": "all three roots unchanged",
+  "matrix_status": "running",
+  "matrix_completed": 46,
+  "matrix_active": "p3-g0-sql-hotspot-c24-r2",
+  "documentation_check": "passed",
+  "git_diff_check": "passed",
+  "owned_pause_flag": "released",
+  "goal_complete": false,
+  "review_notified": false
+}

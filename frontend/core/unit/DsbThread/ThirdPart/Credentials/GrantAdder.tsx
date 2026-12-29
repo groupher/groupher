@@ -81,9 +81,6 @@ export default function GrantAdder({
       {community && options.data && (
         <>
           <PermissionChecklist
-            labels={
-              mode === 'MCP' ? { 'analysis.web.read': t('dsb.mcp.read_analytics') } : undefined
-            }
             grantablePermissions={options.data.map((option) => option.action)}
             permissions={permissions}
             requirements={Object.fromEntries(

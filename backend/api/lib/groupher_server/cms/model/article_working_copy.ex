@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Model.ArticleWorkingCopy do
 
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
-  alias CMS.Model.{Article, ArticleBody, CoverEditWorkingCopy}
+  alias CMS.Model.{Article, ArticleBody, ArticlePublic, CoverEditWorkingCopy}
   alias Helper.Constant.DBPrefix
 
   @primary_key {:id, Ecto.UUID, autogenerate: true}
@@ -21,6 +21,8 @@ defmodule GroupherServer.CMS.Model.ArticleWorkingCopy do
 
   schema "article_working_copies" do
     belongs_to(:article, Article)
+    has_one(:public_version, ArticlePublic, foreign_key: :article_id, references: :article_id)
+    has_one(:published_snapshot, through: [:public_version, :snapshot])
     belongs_to(:body, ArticleBody, on_replace: :update)
     field(:scope_type, Ecto.Enum, values: [:default, :workspace])
     field(:scope_id, Ecto.UUID)

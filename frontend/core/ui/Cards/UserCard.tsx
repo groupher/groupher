@@ -2,7 +2,7 @@
  * cards for user
  */
 
-import type { FC } from 'react'
+import { lazy, Suspense, type FC } from 'react'
 
 import SIZE from '~/const/size'
 import { cutRest } from '~/fmt'
@@ -11,9 +11,10 @@ import { Link } from '~/platform'
 import type { TAccount, TUser } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 import ImgFallback from '~/ui/ImgFallback'
-import ReportAction from '~/unit/AlertWall/ReportAction'
 
 import useSalon from './salon/user_card'
+
+const ReportAction = lazy(() => import('~/unit/AlertWall/ReportAction'))
 
 type TProps = {
   user: TUser | TAccount
@@ -44,7 +45,9 @@ const UserCard: FC<TProps> = ({ user }) => {
       </div>
       <div className={s.desc}>{cutRest(bio ?? '', 50)}</div>
       {user.login && user.login !== currentUser?.login && (
-        <ReportAction target={{ type: 'USER', userLogin: user.login }} />
+        <Suspense fallback={null}>
+          <ReportAction target={{ type: 'USER', userLogin: user.login }} />
+        </Suspense>
       )}
     </div>
   )

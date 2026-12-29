@@ -1,0 +1,240 @@
+{
+  "checked_at": "2026-12-20T05:32:11.430431+00:00",
+  "files": [
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/summarize-paired.py",
+      "bytes": 14786,
+      "sha256": "7dd32479a3adf24770c0dc6ed8164636e5d93da6110cefd966dda8e09e3bca5b"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/run-paired.py",
+      "bytes": 6286,
+      "sha256": "86ad61002ddfaa39106b4b76fdf583f4d92bde379534ec59784fffa86e572f64"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/paths.exs",
+      "bytes": 6079,
+      "sha256": "2747949d0307e2bdd9cf8473e9a70550d4f6393b28dfaedd5c6b0499d571bbe3"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/analyze-timeline.py",
+      "bytes": 13798,
+      "sha256": "0d76f0905139ca048329f868d039c91bc277795f177f6fd243e61064e5f757c3"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/run-audit.py",
+      "bytes": 4465,
+      "sha256": "bc3832c84147ae5ce4d27257a713aaf0038e5fccd50ed9f654bbccbb0ffac0cc"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/article-stats-sql.exs",
+      "bytes": 16040,
+      "sha256": "c4803434496a6f6a35cce00711290eb7ce40bc7468e5ecd11854d00923d0c1c0"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/boundary.exs",
+      "bytes": 5522,
+      "sha256": "8c6d85b05fad0af124fdb6e82b057f81698534953153aca8fc9991ec7a4f1ced"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/bulk-readback.exs",
+      "bytes": 4066,
+      "sha256": "f2497788dc8b8f12f656a679bc79f34faddf396d7da4bd012ac038adf137dc06"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/verify-closeout.py",
+      "bytes": 2918,
+      "sha256": "6cd9c42f47c5a40492058856188423857d71a06d32a95d321c0d86f1325ffc99"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/test-support.exs",
+      "bytes": 3817,
+      "sha256": "ba6136b2d780591d2ecadee6525a4035af940240c2fb7ed804a4498ad941a509"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/state.exs",
+      "bytes": 2433,
+      "sha256": "c3183e0d3ca7fe5975aaba1b6ca9f5fe71248a674fe96e156df47ec4eec88643"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/source-provenance.json",
+      "bytes": 539,
+      "sha256": "fa8f1a52ba972223539fb9159f524114749cc358a2d3a0fb592a3e9e7b71f581"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/analyze-sql.py",
+      "bytes": 9426,
+      "sha256": "b8bd4a0a1e634fdd23570896e6cf91bef6af7f6c9ff5b70154f5b843c9374967"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/projection-sql.exs",
+      "bytes": 3518,
+      "sha256": "23b3fdf84120c03ee22042bfc64ebcfac04dddd3c19b40cb96475d65c595b142"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/capture.exs",
+      "bytes": 9798,
+      "sha256": "3b2bf90bfe6fb4727095fe283d1900e35c1868fc79e93a4be95c01f112d0b5f6"
+    },
+    {
+      "path": "scripts/experiments/interaction-a0/diagnostics/run-window.py",
+      "bytes": 12289,
+      "sha256": "cc0e9711bffaf18439a4e54c102b03f7610e3fa633811bd6ded766766db892a5"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/candidate_isolation_test.exs",
+      "bytes": 5209,
+      "sha256": "5a8ee76864e1d1b6279e30cb4cfb96adc041a115067cb2c24de4f5e7dc9c59a0"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/read_contract_test.exs",
+      "bytes": 6477,
+      "sha256": "a15b741debcd6c1e7026f230263106688dcd102510c0a020296a0eb5fff98361"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/bulk_comparison_load_test.exs",
+      "bytes": 44210,
+      "sha256": "d9d7c152a49df06a5c4fc45d495bb0b01bddc9d3241700ce1382930449d552ab"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/locks_test.exs",
+      "bytes": 10509,
+      "sha256": "9c36f22321723829db80a5694f10553f74411c7cfb121f9a72d4432da0d00f57"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/correctness_test.exs",
+      "bytes": 10891,
+      "sha256": "8ee67060ae664ddf17a78539b38ac74b9096df32ef228a221c668e22a19cb73f"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/candidate_audit_test.exs",
+      "bytes": 5807,
+      "sha256": "9ca111e51b3265fe55ffe93ee49c46b2898db96191034cae0d04fe66403fd695"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/sql_audit_test.exs",
+      "bytes": 4997,
+      "sha256": "ed46de9808716b73b97ad0363b0aebd047d3c300cb9f0223a54b822c432cf80f"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/comparison_load_test.exs",
+      "bytes": 42793,
+      "sha256": "2e42921fec460eae435870e1815fc1489112e8de3bbe6e48a759ae4dc72eb0b6"
+    },
+    {
+      "path": "backend/api/test/performance/interaction_a0/diagnostics/timeline_test.exs",
+      "bytes": 3359,
+      "sha256": "cbae4e3178158693792eb4c2980d7c9cce406abf32e628ca9f9a0c352b2a36f1"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/D2-sql-audit.md",
+      "bytes": 21225,
+      "sha256": "1b23b7d2096d3d460ab33d598b4c8f3e0892a5352ddae8b5c63eca0f9a2944c4"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/comparison.md",
+      "bytes": 10441,
+      "sha256": "0dc23c9f085153a410b06f21e0fbc38e35eff1125bf1d33d1f084e5a1802fe8e"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/minimal-sync-path.md",
+      "bytes": 3879,
+      "sha256": "5409533fd9fc840079df33f20727cd1ca99146411675f9c52b7f99eeda690af0"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/comparison-plan.md",
+      "bytes": 4033,
+      "sha256": "0d783da6fc6493334f5d7631c3e01491ba14fedf3ceb499cb9bb62fe81276b6b"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/comparison-tables.md",
+      "bytes": 8150,
+      "sha256": "7ba7e5264df9913620b26000e4c509b800b156c5127906b3179818c42099760e"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/D1-path-comparison.md",
+      "bytes": 3981,
+      "sha256": "d628ae07c55d55ad8f5fce7a3ad055cc46ffc08ce2d169e138f4fafda9a7356b"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/README.md",
+      "bytes": 923,
+      "sha256": "31f342e13f1068acf1f516699adb1411551c29304613793b47207d01263a984d"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/D2-request-timeline.md",
+      "bytes": 25353,
+      "sha256": "ade9f569fb6eb7df454f0851733d9178eb047432b67fb88688a9e2ff0ee22fbb"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/reproduction.md",
+      "bytes": 4455,
+      "sha256": "28b05e33867a0a646a1b8964a9d973d630b67ae354732634466f95a861e60066"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/D2-transaction-and-locks.md",
+      "bytes": 3931,
+      "sha256": "e22b3c146ba142cb0384bff642761869722a05700e69af033b247c9ea46b5632"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/sql-plans.json",
+      "bytes": 1839759,
+      "sha256": "651d00e683d2b16f25b094ffd3ce23793247226f900f0bd66eb129050fe8ff76"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/independent-closeout-verification.json",
+      "bytes": 4906,
+      "sha256": "2737da3f7babe251114bb3079ab151c9fe567f4a3e514ecafc22b6a2b9dafd9f"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/runtime-freeze-v1.json",
+      "bytes": 1752,
+      "sha256": "ad34ac0a7cac95039641d54db5f34e86a2ddf47082578b08f1aed27de6655749"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/starting-tracked.patch",
+      "bytes": 2153,
+      "sha256": "8814bf43e814f5389ba44b8303a6132033de7e6e7e926bd7c06bc1b517e5c670"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/request-timeline.json",
+      "bytes": 1878562,
+      "sha256": "20e4b13021857b340df45ff1a2ed9e7d4b3127d101d81ac677298d2fa5fe3a95"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/final-verification.json",
+      "bytes": 773,
+      "sha256": "57ea86ef10bdc8a504725aeb5660da6d127b8a5ecfca6fcb7f8a4bd6f29e4913"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/correctness-r1.json",
+      "bytes": 12952,
+      "sha256": "77b0e2e0baf392893ca72727bdfca5a21fb9c03be0e8febe0fa121e8820abeed"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/paired-matrix-current.json",
+      "bytes": 259793,
+      "sha256": "d7a602785bba040b2757b2ccdf3fe209d9bdc90f1b2558f9f462e910f5918e37"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/runtime-freeze-v2.json",
+      "bytes": 2039,
+      "sha256": "cb61f72c3571bd4bf65888eba81cd09169fedd9a3a40c337b447e226bea370a1"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/candidate-correctness-verification.json",
+      "bytes": 5654,
+      "sha256": "bdf2d5f372ec8791abd47c61d13dbf8876846c1d6a418504f23b28973f50ee05"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/sql-ledger.json",
+      "bytes": 206190,
+      "sha256": "6d19b05d75d502a8689312af95e8202629c740335e882c64f6bb50aaeb09d345"
+    },
+    {
+      "path": "docs/feature/interaction/roadmap/async-reaction-stats-a0/diagnostics/evidence/preflight.json",
+      "bytes": 41962,
+      "sha256": "9574a8a5b660069c1d1d4d944db71b1e191cf7bcfc1acff9bd85c66080f9ef3e"
+    }
+  ]
+}

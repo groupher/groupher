@@ -12,9 +12,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   import Ecto.Query
   alias GroupherServer.{Accounts, AlertWall, CMS, Repo, ReviewBot}
   alias Accounts.Model.User
-  alias CMS.Articles.{Numbering, Publishable, WorkingCopy.Snapshotter}
-  alias CMS.Artiment.PlateJSON
-  alias CMS.ArtimentMentions
+  alias CMS.Articles.{BindingInstances, Numbering, Publishable, WorkingCopy.Snapshotter}
+  alias CMS.Mentions
 
   alias CMS.DocTree.Publish.{
     AlignDefault,
@@ -103,6 +102,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          {:ok, :pass} <-
            remove_publications(community, deleted, lifecycles, now, operation_ref, actor),
          {:ok, _} <- PublicTree.apply(community, queue, revision, plan),
+         {:ok, _} <- capture_public_mentions(community, published, actor, operation_ref),
          {:ok, :pass} <-
            CMS.Tickets.SourceVisibility.update_docs_in_transaction(
              community,
@@ -123,6 +123,13 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              actor,
              now
            ),
+         {:ok, _} <-
+           CMS.DocTree.Publish.SubscriptionSource.capture(
+             community,
+             recorded.release,
+             published,
+             operation_ref
+           ),
          {:ok, :pass} <-
            enqueue_release_events(community, published, deleted, recorded.release, operation_ref),
          {:ok, :pass} <- enqueue_tree_change(community, changes, operation_ref),
@@ -133,6 +140,19 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              revision,
              recorded.release.id,
              published,
+             operation_ref
+           ),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.doc_release(
+             recorded.release,
+             published,
+             deleted,
+             operation_ref
+           ),
+         {:ok, _} <-
+           CMS.DocTree.Effects.recheck_comment_notices(
+             community,
+             Enum.map(published, & &1.article_id) ++ deleted,
              operation_ref
            ) do
       {:ok,
@@ -232,6 +252,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
         Repo.get_by!(ArticleBinding, article_id: row.article.id, community_id: community.id)
 
       with first_publish? <- is_nil(lifecycles[row.article.id].first_published_at),
+           {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
            {:ok, binding} <- Numbering.assign_binding_inner_id(binding),
            {:ok, selected} <-
              SelectPublic.select(
@@ -260,8 +281,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              Lifecycle.published(lifecycles[row.article.id], first_publish?, now),
            {:ok, _} <- update_article_state(row.article, current, selected.snapshot, now),
            {:ok, _} <-
-             capture_mentions(row.article, community, selected.snapshot, now, operation_ref),
-           {:ok, _} <-
              register_review(
                row.article,
                selected.snapshot,
@@ -283,9 +302,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                operation_ref: operation_ref,
                operation_index: index,
                metadata: %{snapshot_id: selected.snapshot.id}
-             ),
-           {:ok, _} <-
-             {:ok, :pass} do
+             ) do
         publication = %{
           article_id: row.article.id,
           snapshot_id: selected.snapshot.id,
@@ -302,6 +319,34 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
       {:ok, items} -> {:ok, Enum.reverse(items)}
       error -> error
     end
+  end
+
+  defp capture_public_mentions(community, publications, actor, operation) do
+    Enum.reduce_while(publications, {:ok, :captured}, fn publication, result ->
+      public = Repo.get!(ArticlePublic, publication.article_id)
+
+      snapshot =
+        Repo.get!(CMS.Model.ArticleSnapshot, publication.snapshot_id) |> Repo.preload(:body)
+
+      binding =
+        Repo.get_by!(ArticleBinding,
+          article_id: publication.article_id,
+          community_id: community.id
+        )
+
+      type = if publication.first_publish?, do: :publication, else: :edit
+
+      case Mentions.capture_article_in_transaction(
+             public,
+             snapshot,
+             binding,
+             operation,
+             {type, actor.id}
+           ) do
+        {:ok, _} -> {:cont, result}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   defp update_publication_counts(community, article_ids) do
@@ -353,7 +398,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   end
 
   defp register_review(article, snapshot, lifecycle, first_publish?, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs_for_target(nil, :article) do
+    with {:ok, configs} <- ReviewBot.configs_for_target(nil, :article),
+         {:ok, %{plain_text: text}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(snapshot), [:plain_text]) do
       CMS.Review.RequestSubmission.register_in_transaction(
         %{
           type: :article,
@@ -363,7 +410,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
         },
         %{
           title: snapshot.title || "",
-          body: CMS.Articles.Body.document(snapshot).plain_text || "",
+          body: text,
           images: CMS.Review.Media.article_snapshot_images(snapshot.id)
         },
         configs,
@@ -389,21 +436,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     end
   end
 
-  defp capture_mentions(article, community, snapshot, now, operation_ref) do
-    with {:ok, ast} <- PlateJSON.decode(CMS.Articles.Body.document(snapshot).json) do
-      ArtimentMentions.update(
-        %{type: :doc, article_id: article.id},
-        %{
-          published_revision_identity: "article-snapshot:#{snapshot.id}",
-          ast: ast,
-          community_id: community.id,
-          mentioned_at: now
-        },
-        operation_ref
-      )
-    end
-  end
-
   defp remove_publications(community, ids, lifecycles, now, operation_ref, actor) do
     Enum.reduce_while(ids, {:ok, :pass}, fn id, _ ->
       binding =
@@ -417,7 +449,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                  CMS.DocTree.DefaultCopy.ensure(community, id, public.snapshot_id, actor),
                {:ok, _} <- Repo.delete(public),
                {:ok, _} <- Lifecycle.deleted(lifecycles[id], now),
-               {:ok, _} <- ArtimentMentions.hide_source(%{type: :doc, article_id: id}),
+               {:ok, _} <- Mentions.remove_source_in_transaction({:article, id}),
                {:ok, :pass} <-
                  CMS.Review.Requests.mark_content_changed_in_transaction(%{
                    type: :article,
@@ -481,6 +513,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                       community,
                       snapshot,
                       release.published_by_id,
+                      release.published_at,
                       operation_ref
                     ) do
                {:cont, {:ok, :pass}}
@@ -509,6 +542,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          community,
          snapshot,
          actor_id,
+         occurred_at,
          operation_ref
        ) do
     CMS.Articles.Effects.enqueue_first_publish_notification(
@@ -516,6 +550,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
       community,
       snapshot,
       actor_id,
+      occurred_at,
       operation_ref
     )
   end
@@ -526,6 +561,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          _community,
          _snapshot,
          _actor_id,
+         _occurred_at,
          _operation_ref
        ) do
     {:ok, :unchanged}

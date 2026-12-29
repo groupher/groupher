@@ -80,7 +80,18 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
 
     @desc "Return the request's authentication state and the signed-in user, if any."
     field :session_state, :session_state do
+      meta(:open, true)
+      meta(:visibility, :identity)
+      middleware(M.Passport, :identity)
       resolve(&R.Accounts.Sessions.session_state/3)
+    end
+
+    @desc "Communities available to the current MCP credential."
+    field :authorized_communities, non_null(list_of(non_null(:authorized_community))) do
+      meta(:open, true)
+      meta(:visibility, :identity)
+      middleware(M.Passport, :identity)
+      resolve(&R.Accounts.Sessions.authorized_communities/3)
     end
 
     @desc "List communities the specified user subscribes to."
@@ -98,20 +109,29 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
       resolve(&R.Accounts.Profiles.default_community_suggestions/3)
     end
 
-    @desc "List the viewer's mailbox mentions by read state; defaults to unread."
-    field :paged_mentions, :paged_mailbox_mentions do
-      pagi()
-      arg(:filter, :mailbox_mentions_filter)
+    @desc "Read the viewer’s in-app settings for direct mentions and comment replies."
+    field :direct_preferences, :direct_preferences do
+      middleware(M.Authorize, :login)
+      resolve(&R.Accounts.Mailbox.direct_preferences/3)
+    end
 
+    @desc "Recheck the signed-in viewer’s access to a mailbox display by its list ID."
+    field :mailbox_detail, :mailbox_detail do
+      arg(:id, non_null(:id))
+      middleware(M.Authorize, :login)
+      resolve(&R.Accounts.Mailbox.mailbox_detail/3)
+    end
+
+    @desc "Read the signed-in viewer’s mentions. Continue a pending scan with the returned cursor."
+    field :paged_mentions, :mailbox_page do
+      pagi()
       middleware(M.Authorize, :login)
       resolve(&R.Accounts.Mailbox.paged_mailbox_mentions/3)
     end
 
-    @desc "List the viewer's mailbox notifications by read state; defaults to unread."
-    field :paged_notifications, :paged_mailbox_notifications do
+    @desc "Read the signed-in viewer’s notifications. Continue a pending scan with the returned cursor."
+    field :paged_notifications, :mailbox_page do
       pagi()
-      arg(:filter, :mailbox_notifications_filter)
-
       middleware(M.Authorize, :login)
       resolve(&R.Accounts.Mailbox.paged_mailbox_notifications/3)
     end

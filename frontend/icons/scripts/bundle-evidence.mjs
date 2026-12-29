@@ -124,6 +124,43 @@ export function getAssetFile(url, host) {
   return host === 'landing' ? file.replace(/^landing\/assets\//, 'assets/') : file
 }
 
+export function normalizeBuildAssetNames(files) {
+  const byName = new Map()
+  const byIdentity = new Map()
+  for (const { file, facade } of files) {
+    const name = path.posix.basename(file)
+    const match = /^(.+)-[\w-]{8}(\.(?:[cm]?js|css))$/.exec(name)
+    if (!match) continue
+    const identity = `${match[1]}-${facade ? sha256(facade) : ''}${match[2]}`
+    byName.set(name, byName.has(name) ? null : identity)
+    byIdentity.set(identity, byIdentity.has(identity) ? null : name)
+  }
+  const names = new Map([...byName].filter(([name, identity]) => byIdentity.get(identity) === name))
+
+  return (source) =>
+    source.replace(
+      /(?<=["'`/])[\w.@-]+\.(?:[cm]?js|css)(?=["'`?#]|$)/g,
+      (name) => names.get(name) ?? name,
+    )
+}
+
+export async function firstViewScriptIdentity(trace, host, getAsset) {
+  const responses = [
+    ...new Map(
+      trace.filter((entry) => entry.phase === 'first').map((entry) => [entry.url, entry]),
+    ).values(),
+  ].filter((entry) => entry.resource === 'js' && entry.status >= 200 && entry.status < 300)
+  if (!responses.length) return null
+
+  const assets = await Promise.all(
+    responses.map(async ({ url, sha256: responseHash }) => {
+      const asset = await getAsset(getAssetFile(url, host))
+      return asset && asset.sha256 === responseHash ? asset.identity : null
+    }),
+  )
+  return assets.every(Boolean) ? sha256(JSON.stringify(assets.sort())) : null
+}
+
 export function getStaticRouteFiles(routeManifest, clientIndex, routeId, host) {
   if (!routeManifest[routeId]) {
     throw new Error(`Route ${routeId} is absent from ${host}'s build manifest`)

@@ -21,8 +21,7 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
   alias CMS.Comments.ErrorCat, as: CommentErrorCat
   alias CMS.Comments.InteractionResponse
   alias CMS.Articles.Bindings
-  alias CMS.FrontDesk
-  alias CMS.{ArticlePath, EmotionFormatter}
+  alias CMS.{FrontDesk, ArticlePath}
   alias CMS.Model.Comment
   alias Helper.{ORM, T}
 
@@ -59,6 +58,7 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
   Reads up to one bounded Article-scoped set of Comments in one database query
   and hydrates their current interaction projection for an optional viewer.
 
+  Visible comments follow the first occurrence of each requested id.
   Missing inner ids are intentionally omitted. The GraphQL reconciliation
   boundary restores them as explicit `nil` entries so delete receipts can
   converge without turning a missing Comment into a query error.
@@ -80,7 +80,10 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
         |> preload(:author)
         |> Repo.all()
 
-      InteractionResponse.many(comments, viewer)
+      by_id = Map.new(comments, &{&1.inner_id, &1})
+      ordered = for id <- Enum.uniq(inner_ids), comment = Map.get(by_id, id), do: comment
+
+      InteractionResponse.many(ordered, viewer)
     end
   end
 
@@ -95,13 +98,15 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
           T.domain_res([map()])
   def viewer_states(article_path, inner_ids, %User{} = viewer) when is_list(inner_ids) do
     with {:ok, _} <- validate_batch(inner_ids),
-         {:ok, {thread, article}} <- resolve_article(article_path),
+         {:ok, {thread, article}} <- resolve_article(article_path, viewer),
          {:ok, comments} <- reconcile_comments(thread, article, inner_ids, viewer) do
       {:ok,
        Enum.map(comments, fn comment ->
          %{
            inner_id: comment.inner_id,
            viewer_has_upvoted: comment.viewer_has_upvoted,
+           published_upvotes_count: comment.upvotes_count,
+           published_viewer_has_upvoted: Map.get(comment, :published_viewer_has_upvoted, false),
            emotions: viewer_emotions(comment)
          }
        end)}
@@ -120,7 +125,7 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
           T.domain_res(map())
   def reconcile_states(article_path, inner_ids, viewer) when is_list(inner_ids) do
     with {:ok, _} <- validate_batch(inner_ids),
-         {:ok, {thread, article}} <- resolve_article(article_path),
+         {:ok, {thread, article}} <- resolve_article(article_path, viewer),
          {:ok, comments} <- reconcile_comments(thread, article, inner_ids, viewer) do
       stats =
         CMS.ArticleStats.for_articles(thread, [article])
@@ -179,18 +184,22 @@ defmodule GroupherServer.CMS.Comments.Query.Reconcile do
     CMS.Comments.RequestCommunity.scope_context(thread, article.community.slug)
   end
 
-  defp resolve_article(article_path) do
+  defp resolve_article(article_path, viewer) do
     with {:ok, %{thread: thread} = article_path} <- ArticlePath.parse(article_path),
-         {:ok, article} <- FrontDesk.article(article_path) do
+         {:ok, article} <- FrontDesk.article(article_path, viewer) do
       {:ok, {thread, article}}
     end
   end
 
   defp viewer_emotions(comment) do
-    comment
-    |> EmotionFormatter.format(:comment)
-    |> Enum.map(fn emotion ->
-      %{type: emotion.type, viewer_has_reacted: emotion.viewer_has_reacted}
+    Enum.map(CMS.Interactions.Config.comment_emotions(), fn emotion ->
+      %{
+        type: emotion,
+        viewer_has_reacted: Map.get(comment.emotions, :"viewer_has_#{emotion}ed", false),
+        published_count: Map.get(comment.emotions, :"#{emotion}_count", 0),
+        published_viewer_has_reacted:
+          Map.get(comment.emotions, :"published_viewer_has_#{emotion}ed", false)
+      }
     end)
   end
 

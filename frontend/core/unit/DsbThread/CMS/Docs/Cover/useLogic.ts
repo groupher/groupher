@@ -5,6 +5,7 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import { graphqlQueryOptions } from '~/query'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 import type { TDocCoverLayout } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import useDsbShell from '~/stores/dsbShell/hooks'
 import { DOC_COVER_VIEW } from '~/unit/DocCovers/constant'
@@ -66,12 +67,17 @@ const collectPages = (
  */
 export default function useLogic(): TRet {
   const { slug: community } = useCommunity()
+  const { accountScope } = useAccount()
   const dashboard = useDsbShell()
   const { data, refetch: reloadCover } = useQuery(
-    graphqlQueryOptions<{ docCover?: TDocCovers }>(S.docCover, {
-      community,
-      view: DOC_COVER_VIEW.DASHBOARD,
-    }),
+    graphqlQueryOptions<{ docCover?: TDocCovers }>(
+      S.docCover,
+      {
+        community,
+        view: DOC_COVER_VIEW.DASHBOARD,
+      },
+      { accountScope },
+    ),
   )
   const { data: treeData, refetch: reloadTree } = useQuery(
     graphqlQueryOptions<{ docsWorkspaceTree?: { nodes?: TWorkspaceNode[] } }>(
@@ -79,6 +85,7 @@ export default function useLogic(): TRet {
       {
         community,
       },
+      { accountScope },
     ),
   )
   const coverData = data?.docCover ?? EMPTY_DOC_COVERS

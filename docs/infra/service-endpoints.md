@@ -2,7 +2,7 @@
 
 > 状态：架构约定
 >
-> 适用范围：Dashboard、Gateway、Node 子应用、Python 子应用和 Phoenix internal API
+> 适用范围：Workspace、Gateway、Node 子应用、Python 子应用和 Phoenix internal API
 
 ## 原则
 
@@ -16,8 +16,8 @@
 
 | 变量                                                                       | 含义                                         | 示例                               |
 | -------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------- |
-| `CONTENT_IMPORT_APP_ENDPOINT`                                              | Dashboard 调用 Import 的服务根地址           | `https://import.groupher.com`      |
-| `NEXT_PUBLIC_ASSETS_HUB_ENDPOINT`                                          | Dashboard 浏览器调用 assets-hub 的服务根地址 | `https://assets-hub.groupher.com`  |
+| `CONTENT_IMPORT_APP_ENDPOINT`                                              | Workspace 调用 Import 的服务根地址           | `https://import.groupher.com`      |
+| `NEXT_PUBLIC_ASSETS_HUB_ENDPOINT`                                          | Workspace 浏览器调用 assets-hub 的服务根地址 | `https://assets-hub.groupher.com`  |
 | `DOCUMENT_CONVERTER_APP_ENDPOINT`                                          | 调用 Converter 的服务根地址                  | `https://converter.groupher.com`   |
 | `PHOENIX_GRAPHQL_ENDPOINT`                                                 | 子应用调用 Phoenix GraphQL 的内部地址        | `https://api.groupher.com/graphql` |
 | `LANDING_SITE` / `MAIN_SITE` / `DASHBOARD_SITE` / `AUTH_SITE` / `API_SITE` | Gateway 后端路由目标                         | 部署平台注入的服务 URL             |

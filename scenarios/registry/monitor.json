@@ -1,0 +1,98 @@
+[
+  {
+    "id": "monitor.overview",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.overview"]
+      }
+    }
+  },
+  {
+    "id": "monitor.api-record",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.api-record"]
+      }
+    }
+  },
+  {
+    "id": "monitor.finding-record",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.finding-record"]
+      }
+    }
+  },
+  {
+    "id": "monitor.permissions",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.permissions"]
+      }
+    }
+  },
+  {
+    "id": "monitor.narrow-locale",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.narrow-locale"]
+      }
+    }
+  },
+  {
+    "id": "monitor.mcp-record",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.mcp-record"]
+      }
+    }
+  },
+  {
+    "id": "monitor.platform-mcp",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.platform-mcp"]
+      }
+    }
+  },
+  {
+    "id": "monitor.source-retry",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.source-retry"]
+      }
+    }
+  },
+  {
+    "id": "monitor.runtime-status",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.runtime-status"]
+      }
+    }
+  },
+  {
+    "id": "monitor.settings-return",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.settings-return"]
+      }
+    }
+  },
+  {
+    "id": "monitor.credential-options",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.credential-options"]
+      }
+    }
+  },
+  {
+    "id": "monitor.credential-lifecycle",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.credential-lifecycle"]
+      }
+    }
+  }
+]

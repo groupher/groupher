@@ -13,6 +13,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
   alias CMS.Model.{Community, CommunityAdmin, CommunityAdminRequest}
   alias Helper.ORM
   alias Helper.ORM.Pagi.Order
+  alias Helper.QueryBuilder.Text
 
   @doc "Returns a paged, permission-free Admin membership projection for a readable Community."
   def page(%Community{id: community_id}, filter, pagi) when is_integer(community_id) do
@@ -61,15 +62,19 @@ defmodule GroupherServer.CMS.Communities.Admins.Query do
         select: request.subject_user_id
       )
 
-    {:ok,
-     Repo.all(
-       from(user in User,
-         where: user.id not in subquery(members) and user.id not in subquery(pending),
-         where: ilike(user.login, ^"%#{name}%") or ilike(user.nickname, ^"%#{name}%"),
-         order_by: [desc: user.id],
-         limit: 15
-       )
-     )}
+    eligible =
+      from(user in User,
+        where: user.id not in subquery(members) and user.id not in subquery(pending)
+      )
+
+    case Text.contains_any(eligible, [:login, :nickname], name) do
+      {:ok, query} ->
+        users = query |> order_by([user], desc: user.id) |> limit(15) |> Repo.all()
+        {:ok, users}
+
+      {:error, _} = error ->
+        error
+    end
   end
 
   def candidates(_, _), do: {:error, :invalid_community}

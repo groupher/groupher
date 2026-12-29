@@ -1,7 +1,7 @@
 defmodule ResolverBoundaryReport do
   @moduledoc false
 
-  @grant_constants "../packages/contracts/gate.contract.json"
+  @grant_constants "../packages/contracts/permissions/actions.contract.json"
                    |> Path.expand(__DIR__)
                    |> File.read!()
                    |> JSON.decode!()

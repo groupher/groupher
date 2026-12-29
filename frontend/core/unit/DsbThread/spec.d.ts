@@ -1,12 +1,10 @@
-import type { TColorName, TConstValues, TDsbPath, TTransKey } from '~/spec'
+import type { TColorName, TConstValues, TTransKey } from '~/spec'
 import type { TDsbFieldMap } from '~/spec'
 
 import type { DSB_MENU_ICON, FIELD } from './constant'
 import type { TDsbMenuIcon } from './SideMenu/icons'
 
 export { TNameAlias } from '~/spec'
-
-type TMenuGroupName = 'BASIC' | 'ANALYSIS' | 'CMS' | 'INTEGRATE'
 
 export type TDsbMenuGroup = {
   title: TTransKey
@@ -18,13 +16,14 @@ export type TDsbMenuGroup = {
 
 type TDsbMenuItem = {
   title: TTransKey
-  slug: TDsbPath
+  slug: string
   icon: TDsbMenuIcon
   alias?: string
+  exact?: boolean
 }
 
 export type TDsbMenu = {
-  [k: TMenuGroupName]: TDsbMenuGroup
+  [k: string]: TDsbMenuGroup
 }
 
 export type TDsbEditableFieldKey = keyof TDsbFieldMap

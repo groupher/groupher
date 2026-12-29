@@ -17,7 +17,7 @@ defmodule GroupherServer.CMS.Press do
 
   alias Accounts.Model.User
   alias CMS.Model.{Community, PressConfig}
-  alias CMS.Press.{Commands, Invalidation, Query}
+  alias CMS.Press.{Commands, Effects, Invalidation, Query}
 
   @doc "Reads persisted or legacy Press configuration."
   @spec config(Community.t() | String.t()) :: {:ok, PressConfig.t() | map()} | {:error, term()}
@@ -29,6 +29,12 @@ defmodule GroupherServer.CMS.Press do
   def update_config(community, attrs, %User{} = actor, command_id) do
     Commands.UpdateConfig.execute(community, attrs, actor, command_id)
   end
+
+  @doc "在消费事务中登记原社区失效意图。"
+  defdelegate handoff_invalidation(community, ref), to: Effects, as: :handoff
+
+  @doc "确认前核对失效意图和对应唤醒。"
+  defdelegate verify_invalidation(community, ref), to: Effects, as: :verify_handoff
 
   @doc "Delivers Press cache invalidation for an already-committed effect."
   @spec invalidate(Community.t() | String.t() | integer()) ::

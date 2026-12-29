@@ -1,0 +1,560 @@
+{
+  "source_and_restored_equal": true,
+  "effective_privileges": {
+    "tables": [
+      {
+        "table": "credential_access_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "credential_access_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "credential_access_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "credential_access_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "credential_access_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "credential_access_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "credential_access_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "detector_states",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "detector_states",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "detector_states",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "detector_states",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "detector_states",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "detector_states",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "detector_states",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_events",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_read_audits",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_read_audits",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_read_audits",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_read_audits",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_read_audits",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_read_audits",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "diagnostic_read_audits",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "finding_dispositions",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "finding_dispositions",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "finding_dispositions",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "finding_dispositions",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "finding_dispositions",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "finding_dispositions",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "finding_dispositions",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "findings",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "findings",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "findings",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "findings",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "findings",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "findings",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "findings",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_calls",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_calls",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_calls",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_calls",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_calls",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_calls",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_calls",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedback_quotas",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedback_quotas",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedback_quotas",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedback_quotas",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedback_quotas",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedback_quotas",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedback_quotas",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedbacks",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedbacks",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedbacks",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedbacks",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedbacks",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedbacks",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_feedbacks",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_product_links",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_product_links",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_product_links",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_product_links",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_product_links",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_product_links",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "mcp_product_links",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "ticket_projection_inputs",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "DELETE",
+        "grantable": "YES"
+      },
+      {
+        "table": "ticket_projection_inputs",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "INSERT",
+        "grantable": "YES"
+      },
+      {
+        "table": "ticket_projection_inputs",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "REFERENCES",
+        "grantable": "YES"
+      },
+      {
+        "table": "ticket_projection_inputs",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "SELECT",
+        "grantable": "YES"
+      },
+      {
+        "table": "ticket_projection_inputs",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRIGGER",
+        "grantable": "YES"
+      },
+      {
+        "table": "ticket_projection_inputs",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "TRUNCATE",
+        "grantable": "YES"
+      },
+      {
+        "table": "ticket_projection_inputs",
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "UPDATE",
+        "grantable": "YES"
+      }
+    ],
+    "schema": [
+      {
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "CREATE",
+        "grantable": false
+      },
+      {
+        "grantor": "postgres",
+        "grantee": "postgres",
+        "privilege": "USAGE",
+        "grantable": false
+      }
+    ]
+  }
+}

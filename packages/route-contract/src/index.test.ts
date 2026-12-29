@@ -18,15 +18,20 @@ describe('community slug contract', () => {
 })
 
 describe('platform root routes', () => {
-  it.each(['/', '/pricing', '/pricing/', '/book-demo'])('routes Landing page %s', (pathname) => {
-    expect(resolveRoot(pathname).targetType).toBe('landing')
-  })
+  it.each(['/', '/pricing', '/pricing/', '/oss', '/oss/', '/book-demo', '/brand', '/brand/'])(
+    'routes Landing page %s',
+    (pathname) => {
+      expect(resolveRoot(pathname).targetType).toBe('landing')
+    },
+  )
 
   it.each([
     '/sitemap.xml',
     '/llms.txt',
     '/robots.txt',
     '/favicon.ico',
+    '/widget/v1.js',
+    '/widget/assets/widget-runtime.12345678.js',
     '/landing/assets/app.js',
     '/landing/wallpaper/amber-mauve-wide.webp',
     '/icons/logo.svg',
@@ -41,6 +46,50 @@ describe('platform root routes', () => {
     })
   })
 
+  it.each(['original', 'thumbnail'])(
+    'routes protected %s reads with browser credentials',
+    (variant) => {
+      const path = '/api/annotation-images/7/99261ab9-c250-4dfc-a664-f1df1b0267ca/3/' + variant
+      expect(resolveRoot(path)).toMatchObject({
+        targetType: 'phoenix',
+        requestHeaderPolicy: 'graphql-browser-clean',
+        pathname: path,
+      })
+    },
+  )
+
+  it.each(['post', 'comment'])('routes protected %s attachments to Phoenix', (owner) => {
+    const path = `/api/submission-attachments/7/99261ab9-c250-4dfc-a664-f1df1b0267ca/${owner}/3`
+    expect(resolveRoot(path)).toMatchObject({
+      targetType: 'phoenix',
+      requestHeaderPolicy: 'graphql-browser-clean',
+      pathname: path,
+    })
+    expect(resolveRoot(path + '/extra').targetType).toBe('not-found')
+  })
+
+  it.each(['session', 'locator'])(
+    'accepts Widget %s account requests only by POST on the platform origin',
+    (resource) => {
+      const pathname = `/api/widgets/w_9zaWb1VCUXWQjrDxTpPx5g/${resource}/account`
+      expect(
+        resolvePublicRoute({ hostname: 'groupher.com', pathname, method: 'POST' }),
+      ).toMatchObject({
+        targetType: 'phoenix',
+        requestHeaderPolicy: 'graphql-browser-clean',
+      })
+      expect(resolveRoot(pathname).targetType).toBe('not-found')
+      expect(
+        resolvePublicRoute({
+          hostname: 'talk.example.com',
+          customDomainCommunities: { 'talk.example.com': 'home' },
+          pathname,
+          method: 'POST',
+        }).targetType,
+      ).not.toBe('phoenix')
+    },
+  )
+
   it('keeps health isolated to the router', () => {
     expect(resolveRoot('/health').targetType).toBe('health')
     expect(resolveRoot('/health/dash').targetType).toBe('not-found')
@@ -54,19 +103,23 @@ describe('platform root routes', () => {
     expect(resolveRoot(pathname).targetType).toBe('auth')
   })
 
-  it('routes browser and token requests to their respective Phoenix pipelines', () => {
-    expect(resolveRoot('/api/graphql')).toEqual({
-      routeClass: 'phoenix',
-      targetType: 'phoenix',
-      pathname: '/api/graphql',
-      requestHeaderPolicy: 'graphql-token',
-    })
+  it('routes the browser endpoint and rejects the retired API path', () => {
+    expect(resolveRoot('/api/graphql').targetType).toBe('not-found')
     expect(resolveRoot('/graphql')).toEqual({
       routeClass: 'phoenix',
       targetType: 'phoenix',
       pathname: '/graphql',
       requestHeaderPolicy: 'graphql-browser-clean',
     })
+  })
+
+  it('routes the public Widget path before any token header cleanup', () => {
+    const route = resolvePublicRoute({
+      hostname: 'groupher.com',
+      pathname: '/api/widget/graphql',
+    })
+    expect(route.requestHeaderPolicy).toBe('widget-public')
+    expect(resolveRoot('/widget/post/1').targetType).toBe('community')
   })
 
   it('keeps slugify in Community', () => {
@@ -244,6 +297,7 @@ describe('dedicated MCP host', () => {
     '/_local/mcp/clients',
     '/fixture/register',
     '/api/graphql',
+    '/api/widget/graphql',
     '/api/auth/session',
     '/home',
     '/mcp/',

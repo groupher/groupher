@@ -19,7 +19,7 @@ local development
   https://groupher.localhost
     -> infra/dev-gateway on port 3003
        -> Landing on port 3002
-       -> Dash on port 3005
+       -> Workspace on port 3005
        -> Apply on port 3006
        -> Community on port 3007
        -> Auth on port 3004
@@ -54,7 +54,7 @@ make dev
 
 ```bash
 make be.dev-gateway.start
-make fe.dev.dash
+make fe.dev.workspace
 make fe.dev.apply
 make fe.dev.landing
 make be.auth.start
@@ -83,7 +83,8 @@ pnpm run portless:setup
 
 ```text
 groupher.localhost             -> Dev Gateway, port 3003
-dash.groupher.localhost        -> Dash, port 3005
+ws.groupher.localhost        -> Workspace, port 3005
+workspace.groupher.localhost -> Workspace, port 3005（长名称入口规范至 ws）
 apply.groupher.localhost       -> Apply, port 3006
 community.groupher.localhost   -> Community, port 3007
 landing.groupher.localhost     -> Dev Gateway, port 3003
@@ -113,11 +114,12 @@ Dev Gateway 接收浏览器请求，并按 host/path 路由：
 /:community/dash/*      -> 404
 /apply, /apply/*        -> 404
 
-dash.groupher.localhost/*      -> Dash
+ws.groupher.localhost/*      -> Workspace
+workspace.groupher.localhost/* -> 规范化页面入口至 ws；写请求不跨域重放
 apply.groupher.localhost/*     -> Apply
 ```
 
-Dash 和 Apply 是独立产品入口，不通过 `groupher.localhost/:community/...` 路由。
+Workspace 和 Apply 是独立产品入口，不通过 `groupher.localhost/:community/...` 路由。
 Dev Gateway 不包含旧产品 fallback 或 `/apply` 兼容产品路由，只保留真正的 dev-only 规则。
 
 对于浏览器 GraphQL，Dev Gateway 保持与生产路由器相同的安全边界：浏览器请求使用同源 `/graphql`，并且只将 HttpOnly 的 `groupher-auth.token` 转发给 Phoenix。
@@ -160,7 +162,7 @@ pnpm devhub start edge-router
 该 workspace package 只包含 hostname/path 分类和内部 pathname transform，不依赖 Node、Hono
 或 Cloudflare runtime；Dev Gateway 与 edge-router 各自实现运行时 adapter。
 
-Dev Gateway 的 `/@fs/*`、`/@id/*`、`/@vite/*`、`/__dash_hmr`、`/__apply_hmr`、开发专用
+Dev Gateway 的 `/@fs/*`、`/@id/*`、`/@vite/*`、`/__workspace_hmr`、`/__apply_hmr`、开发专用
 `_serverFn` 和 HMR WebSocket 规则不进入生产 Router。
 
 ## 分析服务

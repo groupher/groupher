@@ -14,6 +14,7 @@ import {
   GROUPHER_AUTH_CSRF_HEADER,
   GROUPHER_AUTH_CSRF_VALUE,
 } from '@groupher/contracts/auth'
+import { hasCommunityBearer, rejectProductCommunityBearer } from '@groupher/contracts/graphql-auth'
 import { Hono } from 'hono'
 
 import { buildHealthResponse } from './health.js'
@@ -37,8 +38,11 @@ const validateBrowserGraphQLRequest = (
   request: Request,
   target: ReturnType<typeof resolveGatewayTarget>,
 ) => {
-  if (target.requestHeaderPolicy !== 'graphql-browser-clean' || request.method !== 'POST')
-    return null
+  if (target.requestHeaderPolicy !== 'graphql-browser-clean') return null
+  if (hasCommunityBearer(request.headers.get('authorization'))) {
+    return rejectProductCommunityBearer()
+  }
+  if (request.method !== 'POST') return null
   if (!request.headers.get('content-type')?.startsWith('application/json')) {
     return invalidGraphQLRequest('JSON is required.')
   }

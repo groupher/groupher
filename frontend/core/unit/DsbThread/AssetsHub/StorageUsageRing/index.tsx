@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { graphqlQueryOptions } from '~/query'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import S from '~/unit/DsbThread/schema/assets'
 
@@ -16,10 +17,15 @@ export default function StorageUsageRing() {
   const s = useSalon()
   const [showDetail, setShowDetail] = useState(false)
   const { slug: community } = useCommunity()
+  const { accountScope } = useAccount()
   const { data } = useQuery(
-    graphqlQueryOptions<{ communityAssetStats: TAssetStats }>(S.communityAssetStats, {
-      community,
-    }),
+    graphqlQueryOptions<{ communityAssetStats: TAssetStats }>(
+      S.communityAssetStats,
+      {
+        community,
+      },
+      { accountScope },
+    ),
   )
   const stats = data?.communityAssetStats
   const used = stats?.storageBytes ?? 0

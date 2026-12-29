@@ -1,3 +1,10 @@
+import { WIDGET_GRAPHQL_ROUTE } from '@groupher/contracts/widget'
+
+import { widgetSubmissionRoute } from '#widget'
+import { isWidgetAssetPath } from '#widget'
+
+export { isWidgetAssetPath, isWidgetPublicId, validateWidgetRequest } from '#widget'
+
 export type RouteTargetType =
   | 'health'
   | 'landing'
@@ -11,7 +18,7 @@ export type RouteTargetType =
 export type RequestHeaderPolicy =
   | 'pass-through'
   | 'graphql-browser-clean'
-  | 'graphql-token'
+  | 'widget-public'
   | 'public-output'
   | 'mcp'
 
@@ -57,7 +64,6 @@ export const BROWSER_GRAPHQL_ROUTE = '/graphql'
 
 export const API_ROUTE = {
   AUTH: '/api/auth',
-  GRAPHQL: '/api/graphql',
   ARTIMENT_IMPORT: '/api/artiment/import',
   CONTENT_PUBLISH: '/api/content/publish',
   SLUGIFY: '/api/utils/slugify',
@@ -93,7 +99,7 @@ export const DOCS_IMPORT_ROUTE = {
 
 export const COMMUNITY_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
-const LANDING_PATHS = new Set(['/', '/pricing', '/book-demo'])
+const LANDING_PATHS = new Set(['/', '/pricing', '/oss', '/book-demo', '/brand'])
 const LANDING_STATIC_ASSET_PREFIXES = [
   '/landing/assets/',
   '/landing/apply/',
@@ -131,6 +137,7 @@ export const isLandingPath = (pathname: string): boolean =>
 
 /** Identifies landing static assets before a path can be interpreted as a slug. */
 export const isLandingStaticAssetPath = (pathname: string): boolean =>
+  isWidgetAssetPath(pathname) ||
   LANDING_STATIC_ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
   LANDING_ROOT_STATIC_ASSET_RE.test(pathname)
 
@@ -138,9 +145,9 @@ export const isLandingStaticAssetPath = (pathname: string): boolean =>
 export const isAuthRoute = (pathname: string): boolean =>
   pathname === API_ROUTE.AUTH || pathname.startsWith(`${API_ROUTE.AUTH}/`)
 
-/** Identifies the browser and API token GraphQL paths handled by Phoenix. */
+/** Identifies GraphQL execution and public Widget paths handled by Phoenix. */
 export const isGraphqlRoute = (pathname: string): boolean =>
-  pathname === BROWSER_GRAPHQL_ROUTE || pathname === API_ROUTE.GRAPHQL
+  pathname === BROWSER_GRAPHQL_ROUTE || pathname === WIDGET_GRAPHQL_ROUTE
 
 /** Identifies public Press output paths for platform-host routing. */
 export const isPressRoute = (pathname: string): boolean =>
@@ -185,6 +192,15 @@ const route = (
   ...(communitySlug ? { communitySlug } : {}),
 })
 
+/** 判断路径是否属于按发言权限交付的附件。 */
+export const isSubmissionAsset = (pathname: string) =>
+  /^\/api\/annotation-images\/[1-9]\d*\/[0-9a-f-]{36}\/[1-9]\d*\/(original|thumbnail)$/.test(
+    pathname,
+  ) ||
+  /^\/api\/submission-attachments\/[1-9]\d*\/[0-9a-f-]{36}\/(post|comment)\/[1-9]\d*$/.test(
+    pathname,
+  )
+
 const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => {
   if (pathname === '/health' && method === 'GET') return route('health', pathname)
   if (pathname === '/health') {
@@ -204,11 +220,17 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
     )
   }
   if (isAuthRoute(pathname)) return route('auth', pathname)
-  if (pathname === BROWSER_GRAPHQL_ROUTE) {
+  if (widgetSubmissionRoute(pathname)) return route('phoenix', pathname, 'widget-public')
+  if (/^\/api\/widgets\/w_[A-Za-z0-9_-]{22}\/(?:session|locator)\/account$/.test(pathname)) {
+    return method === 'POST'
+      ? route('phoenix', pathname, 'graphql-browser-clean')
+      : route('not-found', pathname)
+  }
+  if (pathname === BROWSER_GRAPHQL_ROUTE || isSubmissionAsset(pathname)) {
     return route('phoenix', pathname, 'graphql-browser-clean')
   }
-  if (pathname === API_ROUTE.GRAPHQL) {
-    return route('phoenix', pathname, 'graphql-token')
+  if (pathname === WIDGET_GRAPHQL_ROUTE) {
+    return route('phoenix', pathname, 'widget-public')
   }
   if (pathname === API_ROUTE.SLUGIFY) {
     return route('community', pathname, 'pass-through', undefined, 'community-tool')
@@ -230,7 +252,9 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
 }
 
 const resolveCustomDomainRoute = (pathname: string, communitySlug: string): PublicRoute => {
-  if (pathname === BROWSER_GRAPHQL_ROUTE) {
+  if (widgetSubmissionRoute(pathname))
+    return route('phoenix', pathname, 'widget-public', communitySlug)
+  if (pathname === BROWSER_GRAPHQL_ROUTE || isSubmissionAsset(pathname)) {
     return route('phoenix', pathname, 'graphql-browser-clean', communitySlug)
   }
   if (pathname === API_ROUTE.CONTENT_PUBLISH) {

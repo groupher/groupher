@@ -1,0 +1,15 @@
+{
+  "outage_source_commit": "1831d2a60",
+  "observation_time": "2026-12-20T19:39:05Z",
+  "pending_source_after_resume_observation": 13204,
+  "dispatch_jobs": {
+    "state": "retryable",
+    "count_observed": 3
+  },
+  "last_errors": {
+    "exception": "ArgumentError",
+    "message": "unknown field `:source_revision` in schema GroupherServer.CMS.Interactions.Model.ConsumerProgress given to insert_all. Unwritable fields, such as virtual and read only fields are not supported. Associations are also not supported",
+    "observed_attempts": [1, 4, 5, 6]
+  },
+  "interpretation": "During the outage, backend tests compiled later source changes in the same worktree build path. The resumed process loaded a newer dependency module on demand while retaining a previously loaded schema. Resume timing is contaminated by the inconsistent build, so retain the outage samples and failed recovery separately from a clean-version recovery."
+}

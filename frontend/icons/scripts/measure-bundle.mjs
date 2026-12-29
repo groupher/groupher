@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -11,7 +11,9 @@ import {
   collectArtifacts,
   compression,
   findHostArtifacts,
+  firstViewScriptIdentity,
   getStaticRouteFiles,
+  normalizeBuildAssetNames,
   readJson,
   readStartManifest,
   sha256,
@@ -28,6 +30,20 @@ import {
 import { captureSnapshot, isSnapshotSource, reportMetadata, stableHash } from './snapshot.mjs'
 
 const root = path.resolve(import.meta.dirname, '../../..')
+
+async function landingTextFontHashes() {
+  const landing = path.join(root, 'frontend/landing')
+  const subsets = path.join(landing, 'node_modules/misans/lib/Normal')
+  const files = [
+    path.join(landing, 'src/fonts/CalSansVF.woff2'),
+    path.join(landing, 'src/fonts/GeistMono.woff2'),
+    ...(await readdir(subsets))
+      .filter((name) => name.startsWith('MiSansVF.') && name.endsWith('.woff2'))
+      .map((name) => path.join(subsets, name)),
+  ]
+  return new Set(await Promise.all(files.map(async (file) => sha256(await readFile(file)))))
+}
+
 const options = parseArgs({
   options: {
     capture: { type: 'string' },
@@ -107,13 +123,15 @@ async function capture() {
   }
 
   const artifactDirectory = path.resolve(options.artifacts)
-  const iconInventory = await readJson(path.join(artifactDirectory, 'icons-distribution.json')).catch(
-    (error) => {
-      if (error.code === 'ENOENT') return null
-      throw error
-    },
-  )
-  const iconDirectory = iconInventory ? path.join(artifactDirectory, 'icons-distribution') : undefined
+  const iconInventory = await readJson(
+    path.join(artifactDirectory, 'icons-distribution.json'),
+  ).catch((error) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  const iconDirectory = iconInventory
+    ? path.join(artifactDirectory, 'icons-distribution')
+    : undefined
   const routes = []
   const builds = {}
   const screenshotRoot = path.dirname(path.resolve(options.out))
@@ -128,6 +146,7 @@ async function capture() {
         host === 'community'
           ? (await findHostArtifacts(path.resolve(options.artifacts), 'landing')).client
           : undefined
+      const textFontHashes = host === 'landing' ? await landingTextFontHashes() : undefined
       const clientGraph = await readJson(path.join(options.graphs, host, `${host}-client.json`))
       if (clientGraph.zeroReference)
         throw new Error(`A zero-reference build cannot be measured as ${host} product output`)
@@ -155,6 +174,10 @@ async function capture() {
         serverGraph: serverGraph ? stableHash(serverGraph.files) : null,
       }
       const assetCache = new Map()
+      const builtChunks = new Set(
+        clientGraph.files.filter(({ type }) => type === 'chunk').map(({ file }) => file),
+      )
+      const normalizeAssetNames = normalizeBuildAssetNames(clientGraph.files)
       const getAsset = (file) => {
         if (!assetCache.has(file)) {
           assetCache.set(
@@ -162,6 +185,12 @@ async function capture() {
             readFile(path.join(roots.client, file)).then(async (bytes) => ({
               file,
               sha256: sha256(bytes),
+              identity: builtChunks.has(file)
+                ? JSON.stringify([
+                    normalizeAssetNames(file),
+                    sha256(normalizeAssetNames(bytes.toString('utf8'))),
+                  ])
+                : null,
               ...(await bytesByEncoding(bytes)),
             })),
           )
@@ -280,11 +309,17 @@ async function capture() {
             result.buildVerified =
               verifyAssetProvenance(result.browser, clientGraph, host) &&
               ['production', 'artifact', 'ssr-replay'].includes(captureMode)
+            result.browser.firstViewScriptIdentity = await firstViewScriptIdentity(
+              result.browser.trace,
+              host,
+              (file) => (builtChunks.has(file) ? getAsset(file) : null),
+            )
             result.attribution = attributeSystemRequests({
               route: result,
               files: clientGraph.files,
               zeroFiles: zeroGraph?.files,
               resourceRoles: profile.resourceRoles,
+              textFontHashes,
               iconInventory,
             })
           }

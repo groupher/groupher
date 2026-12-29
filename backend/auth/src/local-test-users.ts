@@ -52,7 +52,7 @@ export const localTestUserLogin =
     if (
       !localTestUsersEnabled(env) ||
       new URL(request.url).hostname !== `auth.${root}` ||
-      ![`https://dash.${root}`, `https://community.${root}`, `https://${root}`].includes(
+      ![`https://ws.${root}`, `https://community.${root}`, `https://${root}`].includes(
         request.headers.get('origin') || '',
       )
     ) {
@@ -73,7 +73,7 @@ export const localTestUserLogin =
           run: user.run,
           alias: user.alias,
           community: user.community,
-          app: user.app || 'dash',
+          app: user.app || 'workspace',
           command,
           ...extra,
         }),

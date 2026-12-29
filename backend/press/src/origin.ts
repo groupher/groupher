@@ -54,6 +54,8 @@ export class OriginError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code?: string,
+    readonly upstreamStatus?: number,
   ) {
     super(message)
   }
@@ -140,17 +142,32 @@ export const createPhoenixOrigin = (
       throw new OriginError(error instanceof Error ? error.message : 'Phoenix unavailable', 503)
     }
 
-    if (!response.ok) throw new OriginError(`Phoenix returned ${response.status}`, 502)
-    const payload = (await response.json()) as GraphQLResponse<T>
-    if (payload.errors?.length) {
+    const payload = (await response.json().catch(() => null)) as GraphQLResponse<T> | null
+    const error = payload?.errors?.[0]
+    const rawCode = error?.extensions?.code ?? error?.code
+    const code = rawCode == null ? undefined : String(rawCode)
+    if (!response.ok) {
+      throw new OriginError(
+        error?.message || `Phoenix returned ${response.status}`,
+        response.status,
+        code,
+        response.status,
+      )
+    }
+    if (payload?.errors?.length) {
       const message = payload.errors.map((error) => error.message).join('; ')
       const isNotFound = payload.errors.some((error) =>
         NOT_EXIST_CODES.has(String(error.extensions?.code ?? error.code)),
       )
-      const status = isNotFound || /not exist|disabled|not found/i.test(message) ? 404 : 502
-      throw new OriginError(message, status)
+      const status =
+        code === '4031' || code === 'SERVICE_SCOPE_FORBIDDEN'
+          ? 403
+          : isNotFound || /not exist|disabled|not found/i.test(message)
+            ? 404
+            : 502
+      throw new OriginError(message, status, code, response.status)
     }
-    if (!payload.data) throw new OriginError('Phoenix returned no data', 502)
+    if (!payload?.data) throw new OriginError('Phoenix returned no data', 502)
     return payload.data
   }
 

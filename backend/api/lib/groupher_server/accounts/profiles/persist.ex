@@ -49,7 +49,9 @@ defmodule GroupherServer.Accounts.Profiles.Persist do
     canonical_user =
       User
       |> where([candidate], candidate.id == ^user.id)
-      |> lock("FOR UPDATE")
+      # Projection writes change only non-key fields. Keep identity readers compatible
+      # while still serializing profile updates and excluding identity detachment.
+      |> lock("FOR NO KEY UPDATE")
       |> Repo.one()
 
     case canonical_user do

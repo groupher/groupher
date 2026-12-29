@@ -80,6 +80,7 @@ const PHOENIX_SERVICE_ERROR_CODES = new Map<number, string>([
   [4020, AUTH_ERROR.SERVICE_TOKEN_INVALID],
   [4021, AUTH_ERROR.SERVICE_JWKS_UNAVAILABLE],
   [4022, AUTH_ERROR.SERVICE_TOKEN_INVALID],
+  [4031, AUTH_ERROR.SERVICE_SCOPE_FORBIDDEN],
 ])
 
 /** Normalizes only Phoenix codes whose public Auth meaning is unambiguous. */
@@ -94,18 +95,12 @@ type TBrowserSessionMetadata = {
   userAgentSummary?: string
 }
 
-type TSigninOauthResponse = {
-  data?: {
-    signinOauth?: {
-      status?: string
-      session?: Partial<TBrowserSigninResult> | null
-      registration?: { suggestedLogin?: string | null } | null
-    } | null
-  }
-  errors?: Array<{
-    extensions?: { code?: unknown }
-    message?: string
-  }>
+type TSigninOauthData = {
+  signinOauth?: {
+    status?: string
+    session?: Partial<TBrowserSigninResult> | null
+    registration?: { suggestedLogin?: string | null } | null
+  } | null
 }
 
 export class PhoenixBrowserSessionError extends Error {
@@ -190,31 +185,11 @@ export const signinOauth = async (
   returnTo?: string,
 ): Promise<TBrowserSigninResult> => {
   const flowRef = randomBytes(32).toString('base64url')
-  const serviceToken = await authServiceToken('auth:session:signin')
-
-  const response = await fetch(PHOENIX_GRAPHQL_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${serviceToken}`,
-    },
-    body: JSON.stringify({
-      query: SIGNIN_OAUTH_MUTATION,
-      variables: { browserSession, provider, flowRef, returnTo },
-    }),
-    cache: 'no-store',
-  })
-
-  if (!response.ok) {
-    throw new Error(`Phoenix OAuth request failed with status ${response.status}.`)
-  }
-
-  const payload = (await response.json()) as TSigninOauthResponse
-  if (payload.errors?.length) {
-    throw new Error(payload.errors[0]?.message || 'Phoenix OAuth request failed.')
-  }
-
-  const signin = payload.data?.signinOauth
+  const { signinOauth: signin } = await callPhoenix<TSigninOauthData>(
+    SIGNIN_OAUTH_MUTATION,
+    { browserSession, provider, flowRef, returnTo },
+    'auth:session:signin',
+  )
   if (signin?.status === 'REGISTRATION_REQUIRED') {
     throw new OauthRegistrationRequired(flowRef, signin.registration?.suggestedLogin ?? null)
   }
@@ -592,20 +567,15 @@ const callPhoenix = async <TData>(
       upstreamStatus: undefined,
     })
   }
-  if (!response.ok) {
-    throw new PhoenixBrowserSessionError(`Phoenix request failed with status ${response.status}.`, {
-      upstreamStatus: response.status,
-    })
-  }
-
-  const payload = (await response.json()) as {
+  const payload = (await response.json().catch(() => null)) as {
     data?: TData
     errors?: Array<{ extensions?: { code?: unknown }; message?: string }>
-  }
-  if (payload.errors?.length || !payload.data) {
-    const error = payload.errors?.[0]
+  } | null
+  if (!response.ok || payload?.errors?.length || !payload?.data) {
+    const error = payload?.errors?.[0]
     throw new PhoenixBrowserSessionError(error?.message || 'Phoenix request failed.', {
       code: normalizePhoenixErrorCode(error?.extensions?.code),
+      upstreamStatus: response.status,
     })
   }
 

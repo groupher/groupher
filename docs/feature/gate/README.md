@@ -44,3 +44,9 @@ mix test test/groupher_server/cms/gate/scope/community_test.exs test/groupher_se
 分类写入有两层验证。分类命令测试断言获准后创建分类及社区绑定，Passport 测试分别断言缺少授权时拒绝、持有对应授权时允许。[分类命令测试](../../../backend/api/test/groupher_server/cms/communities/categories_test.exs) · [社区准入测试](../../../backend/api/test/groupher_server/cms/passport/community_admission_review_test.exs)
 
 其他资源可从 [Gate 测试目录](../../../backend/api/test/groupher_server/cms/gate)选择。[演进设计与验收记录](roadmap/README.md)记录各阶段范围和剩余工作。
+
+## Workspace 配置准入
+
+Workspace 路由以同一套 Passport 事实过滤业务入口及配置叶子。Dashboard 通用配置与 Wallpaper 发布、恢复使用明确的内部配置更新动作，由 CMS Gate 识别社区 Lord、平台 root 或有效的 community.update 授权。单一内容或导入权限不会因已有普通 Admin 成员身份而获得通用配置写入能力。已有独立配置动作继续按其既有权限要求校验。
+
+参见 [Workspace 模块](../../workspace/README.md) 与 [导航合同](../../migrations/dash-to-workspace/navigation-and-access.md)。

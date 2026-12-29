@@ -41,7 +41,7 @@ export const moreTabTitle = (
 /** Runs the more tab link title operation at the frontend shared boundary. */
 export const moreTabLinkTitle = (link: TLinkChild, t: (key: TTransKey) => string): string => {
   if (link.id === MORE_TAB.ABOUT_ID) return t(MORE_TAB.ABOUT_TITLE_KEY)
-  if (link.id === MORE_TAB.DASHBOARD_ID) return t(MORE_TAB.DASHBOARD_TITLE_KEY)
+  if (link.id === MORE_TAB.WORKSPACE_ID) return t(MORE_TAB.WORKSPACE_TITLE_KEY)
 
   return link.title
 }

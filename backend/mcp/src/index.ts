@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
 import { createGraphqlClient } from './client.ts'
@@ -9,7 +9,9 @@ import { createToolHandlers } from './tools.ts'
 async function main() {
   const config = loadConfig()
   const client = createGraphqlClient(config)
-  const server = createServer(createToolHandlers(client))
+  const server = createServer(
+    createToolHandlers(client, { channel: 'manual_stdio', environment: process.env }),
+  )
 
   await server.connect(new StdioServerTransport())
 }

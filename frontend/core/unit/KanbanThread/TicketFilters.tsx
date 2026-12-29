@@ -6,6 +6,7 @@ import type { ChangeEvent } from 'react'
 import useTrans from '~/hooks/useTrans'
 import { ticketQueries } from '~/query/ticket'
 import type { TTicketFilter } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 
 import useSalon from './salon/ticket_filters'
@@ -33,9 +34,10 @@ const toBoundary = (value: string, endOfDay = false): string | undefined =>
 export default function TicketFilters({ value, onChange }: TProps) {
   const s = useSalon()
   const { t } = useTrans()
+  const { accountScope } = useAccount()
   const { slug, ref: communityRef = '' } = useCommunity()
-  const assignees = useQuery(ticketQueries.assigneeCandidates(communityRef))
-  const tagGroups = useQuery(ticketQueries.tagGroups(slug))
+  const assignees = useQuery(ticketQueries.assigneeCandidates(communityRef, accountScope))
+  const tagGroups = useQuery(ticketQueries.tagGroups(slug, accountScope))
   const tags = (tagGroups.data || [])
     .flatMap((group) => group?.tags || [])
     .filter((tag): tag is NonNullable<typeof tag> => Boolean(tag))

@@ -1,30 +1,18 @@
 # Groupher Widget
 
-`frontend/widget` builds the framework-neutral embeddable Groupher Widget. A
-small classic-script loader boots a hashed ES-module runtime, registers the
-`<groupher-widget>` custom element, and renders an isolated Lit UI inside Shadow
-DOM.
+The Widget runs inside a customer page. Dash supplies the public installation ID and the fixed script URL. 每页粘贴一次脚本，Widget 会自行显示悬浮球。
 
-## Position in the system
-
-```text
-External host page -> stable /widget/v1.js loader
-                              |
-                              v
-                     hashed Widget runtime
-                              |
-                              v
-                 <groupher-widget> ShadowRoot
-                              |
-                              +-> Widget API/DTO boundary
+```html
+<script
+  defer
+  src="https://groupher.com/widget/v1.js"
+  data-widget-id="w_AAECAwQFBgcICQoLDA0ODw"
+></script>
 ```
 
-Widget owns its loader/runtime protocol, custom element, Shadow DOM lifecycle,
-styles, compact content views, and installation demo. It must not import Main or
-Dashboard route trees, stores, page layouts, or host CSS. Production API and
-persistent feedback work remain separate milestones where the design says so.
+The floating button loads the hashed module on first use. The runtime mounts a Shadow DOM panel under the Widget host, fetches WidgetBootstrap from the loader origin and reads enabled views on demand. API requests use the installation ID, omit credentials and execute registered GraphQL operations. Links open community details in a new tab. For SPA teardown, dispose the installation using `window.__groupherWidgetLoaderState?.dispose()`.
 
-## Local development and validation
+The Dev Hub widget sandbox demonstration accepts a real installation ID and loader URL. Register the page origin in Dash before testing. E2E evidence requires a browser outside the Groupher origin.
 
 ```sh
 pnpm --filter @groupher/widget run dev
@@ -32,10 +20,12 @@ pnpm --filter @groupher/widget run test
 pnpm --filter @groupher/widget run type-check
 pnpm --filter @groupher/widget run format:check
 pnpm --filter @groupher/widget run build
+pnpm --filter @groupher/widget accept:external <https-platform-origin> <public-widget-id>
 ```
 
-Runtime CSS is loaded only with the Widget route/runtime and is injected into
-the ShadowRoot. The stable loader must remain classic-script compatible.
+[Integration and acceptance](../../docs/widget/roadmap/landing-integration.md)
+
+For the external acceptance command, register `https://customer.localhost:44483` on an installation with four enabled views and a published Post. The harness serves one temporary TLS customer page, loads the platform assets and makes real GraphQL requests. It checks preflight, mixed credentials and an unregistered second origin. Set WIDGET_TEST_PORT for a different registered port or PLAYWRIGHT_USE_SYSTEM_CHROME=1 to use installed Chrome.
 
 ## Related documentation
 
@@ -45,6 +35,6 @@ the ShadowRoot. The stable loader must remain classic-script compatible.
 
 ## 图标
 
-Lit 将已校验的生成 SVG 内联到组件。使用 `@groupher/icons/svg/site/Close.svg?raw` 等路径读取 SVG 文本，参见 [Launcher 示例](src/components/Launcher.ts)。运行 `pnpm --filter @groupher/widget run test` 和 `pnpm --filter @groupher/widget run build`。构建会验证本次产物，图标随 Widget 运行时一同发布。
+Lit 将已校验的生成 SVG 内联到组件。使用 `@groupher/icons/svg/site/Close.svg?raw` 等路径读取 SVG 文本，参见 [悬浮入口](src/loader/launcher.ts)。运行 `pnpm --filter @groupher/widget run test` 和 `pnpm --filter @groupher/widget run build`。构建会验证本次产物，图标随 Widget 运行时一同发布。
 
 [图标维护与发布指南](../../docs/icon/README.md)

@@ -23,6 +23,16 @@ defmodule GroupherServer.Accounts.Profiles.List do
   alias GroupherServer.{Pagi}
   alias Pagi.Params
 
+  @doc """
+  公开账户目录、账号查找和提及候选使用的注册用户查询范围。
+
+  ## Examples
+
+      Accounts.Profiles.List.registered() |> Repo.all()
+
+  """
+  def registered, do: from(user in User, where: user.type == :registered)
+
   @default_subscribed_communities GroupherServer.Accounts.Config.default_subscribed_communities()
 
   @doc """
@@ -45,7 +55,7 @@ defmodule GroupherServer.Accounts.Profiles.List do
       }
 
       with {:ok, page} <-
-             ORM.pagi(User, pagi,
+             ORM.pagi(registered(), pagi,
                for: User,
                order: order,
                surface: "accounts.users",
@@ -69,9 +79,15 @@ defmodule GroupherServer.Accounts.Profiles.List do
       Accounts.Profiles.List.default_community_suggestions()
   """
   def default_community_suggestions do
+    case CMS.query_builder_filter_pack(CMS.communities_public_query(), %{category: "pl"}) do
+      {:ok, query} -> default_suggestions(query)
+      {:error, _} = error -> error
+    end
+  end
+
+  defp default_suggestions(query) do
     query =
-      CMS.communities_public_query()
-      |> GroupherServer.CMS.query_builder_filter_pack(%{category: "pl"})
+      query
       |> where([community], community.slug != "home")
       |> distinct(true)
       |> order_by([community], desc: community.inserted_at, desc: community.id)

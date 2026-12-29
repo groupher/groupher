@@ -17,7 +17,6 @@ export type TActions = {
   closeEditor: () => void
   openReplyEditor: (comment: TComment) => void
   closeUpdateEditor: () => void
-  setWordsCountState: (wordsCountReady: boolean) => void
   clearDraft: () => void
   onReplyEditorClose: () => void
   saveDraftIfNeed: (content: string) => void
@@ -43,7 +42,9 @@ export default function useActions(): TActions {
   }
 
   const commentOnChange = (v: string): void => {
-    commentsStore.commit({ commentBody: v })
+    if (commentsStore.showUpdateEditor) commentsStore.commit({ updateBody: v })
+    else if (commentsStore.showReplyEditor) commentsStore.commit({ replyBody: v })
+    else commentsStore.commit({ commentBody: v })
   }
 
   const openEditor = (): void => {
@@ -65,10 +66,6 @@ export default function useActions(): TActions {
       updateBodyVersion: null,
       updateInnerId: null,
     })
-  }
-
-  const setWordsCountState = (wordsCountReady: boolean): void => {
-    commentsStore.commit({ wordsCountReady })
   }
 
   const onReplyEditorClose = (): void => {
@@ -133,7 +130,6 @@ export default function useActions(): TActions {
     closeEditor,
     openReplyEditor,
     closeUpdateEditor,
-    setWordsCountState,
     clearDraft,
     onReplyEditorClose,
     saveDraftIfNeed,

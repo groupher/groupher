@@ -3,6 +3,8 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
 
   use GroupherServer.TestMate
 
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
   alias GroupherServer.CMS
   alias Test.CommentTimeFixture
   alias CMS.Comments.InteractionResponse
@@ -162,7 +164,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert exist_in?(post_comment_2, comments.entries)
     end
 
-    test "a plain create persists no Mention endpoint or notification",
+    test "a plain create persists no Mention edge or notification",
          ~m(user community post)a do
       assert {:ok, comment} =
                CMS.Comments.create_comment(
@@ -174,7 +176,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
                  Ecto.UUID.generate()
                )
 
-      refute Repo.get_by(CMS.Model.Mentions.Endpoint, type: :comment, comment_id: comment.id)
+      refute Repo.get_by(CMS.Model.Mentions.Relation, source_comment_id: comment.id)
       event = Repo.get_by!(CMS.Outbox.Event, event: "comment.post_created", resource_id: post.id)
       assert event.data["mention_notification"] == nil
     end
@@ -193,7 +195,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert comment.meta |> Map.from_struct() |> Map.delete(:id) == @default_comment_meta
     end
 
-    test "soft delete does not create a missing Comment endpoint",
+    test "deletion does not create a missing Comment edge",
          ~m(user community post)a do
       assert {:ok, comment} =
                CMS.Comments.create_comment(
@@ -210,7 +212,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert {:ok, %{comment: deleted}} =
                CMS.Comments.delete_comment(comment, user, delete_command_id)
 
-      refute Repo.get_by(CMS.Model.Mentions.Endpoint, type: :comment, comment_id: comment.id)
+      refute Repo.get_by(CMS.Model.Mentions.Relation, source_comment_id: comment.id)
       body = Repo.get_by!(CMS.Model.CommentBody, comment_id: comment.id)
       assert deleted.body.body_hash == body.body_hash
     end
@@ -517,6 +519,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       author_user = post.author.user
 
       CMS.Interactions.upvote(comment, author_user, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       {:ok, comment} = ORM.find(Comment, comment.id, preload: :upvotes)
 
@@ -540,6 +543,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       author_user = post.author.user
 
       {:ok, comment} = CMS.Interactions.upvote(comment, author_user, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
       {:ok, comment} = InteractionResponse.one(comment, author_user)
       assert comment.meta.is_article_author_upvoted
 
@@ -634,6 +638,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       {:ok, comment} = ORM.find(Comment, comment.id)
 
       comment = %{comment | request_community_slug: community.slug}
+      PostUpvoteFixture.project!(community)
       {:ok, comment} = InteractionResponse.one(comment, nil)
       assert comment.upvotes_count == 2
     end
@@ -700,6 +705,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user2, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user3, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       filter = %{page: 1, size: 20}
       {:ok, paged_comments} = comment_page(:post, post.id, filter, :replies)
@@ -710,6 +716,7 @@ defmodule GroupherServer.Test.CMS.Comments.PostComment do
       assert reply.upvotes_count == 3
 
       {:ok, _} = CMS.Interactions.undo_upvote(replied_comment, user2, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
       {:ok, paged_comments} = comment_page(:post, post.id, filter, :replies)
 
       parent = paged_comments.entries |> List.first()

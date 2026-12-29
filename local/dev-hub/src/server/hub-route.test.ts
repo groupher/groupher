@@ -12,6 +12,7 @@ import {
   registerCheckout,
   reserveRun,
 } from './environment-registry.ts'
+import { processStartTime } from './hub-process.ts'
 import { assertPortlessPreparation, resolveHubRoute } from './hub-route.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
@@ -53,9 +54,7 @@ test('registered checkout routes only to its own instance and rejects conflictin
     })
     await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
     runningServer = server
-    const startedAt = new Date(
-      execFileSync('ps', ['-o', 'lstart=', '-p', String(process.pid)], { encoding: 'utf8' }).trim(),
-    ).toISOString()
+    const startedAt = await processStartTime(process.pid)
     await markRunReady(registry, secondary, run.instanceId, process.pid, startedAt)
     const route = await resolveHubRoute(secondaryRoot, registry)
     assert.deepEqual(route, {

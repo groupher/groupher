@@ -73,6 +73,8 @@ defmodule GroupherServer.CMS.Model.Article do
 
   schema "articles" do
     belongs_to(:author, Author, type: :id)
+    field(:visibility, Ecto.Enum, values: [:public, :admins_only], default: :public)
+    belongs_to(:visibility_community, CMS.Model.Community, type: :id)
     field(:thread, Ecto.Enum, values: @threads)
     field(:active_at, :utc_datetime)
     field(:is_sunk, :boolean, default: false)

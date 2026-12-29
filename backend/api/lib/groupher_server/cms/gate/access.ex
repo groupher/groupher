@@ -8,11 +8,11 @@ defmodule GroupherServer.CMS.Gate.Access do
   @doc "Admits a top-level Post comment on its request community binding."
   defdelegate post_comment(actor, article_id, community), to: GroupherServer.CMS.Gate.Access.Query
 
-  @doc "Builds the public, writable binding query used to insert a Post upvote."
-  defdelegate post_upvote_query(actor, target), to: GroupherServer.CMS.Gate.Access.Query
+  @doc "Builds the public, writable binding query used to insert a ordinary Article upvote."
+  defdelegate article_upvote_query(actor, target), to: GroupherServer.CMS.Gate.Access.Query
 
-  @doc "Explains a Post upvote that inserted no row in the caller's transaction."
-  defdelegate post_upvote_denial(actor, target), to: GroupherServer.CMS.Gate.Access.Query
+  @doc "Explains a ordinary Article upvote that inserted no row in the caller's transaction."
+  defdelegate article_upvote_denial(actor, target), to: GroupherServer.CMS.Gate.Access.Query
 
   @doc "Authorizes a WorkingCopy-only save under shared Article admission in the Gate stage."
   defdelegate check_working_copy_save_in_transaction(actor, action, article, community),

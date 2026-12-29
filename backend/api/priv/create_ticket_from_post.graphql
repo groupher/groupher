@@ -1,0 +1,18 @@
+  "Create a User Ticket Draft from a public Post"
+  mutation CreateTicketFromPost(
+    $commandId: UUID!
+    $community: String!
+    $postId: UUID!
+    $title: String
+    $digest: String
+  ) {
+    createTicketFromPost(
+      commandId: $commandId
+      community: $community
+      postId: $postId
+      title: $title
+      digest: $digest
+    ) {
+      ...TicketFields
+    }
+  }

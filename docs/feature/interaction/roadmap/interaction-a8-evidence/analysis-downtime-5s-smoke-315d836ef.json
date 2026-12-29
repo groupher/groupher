@@ -1,0 +1,186 @@
+{
+  "windows": [],
+  "errors": 0,
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "pairs": 3,
+  "background_pool": 2,
+  "recovery_ms": 10847,
+  "foreground_pool": 12,
+  "duration_seconds": 5,
+  "workload": "mixed_analysis_downtime",
+  "prior_source_count": 372003,
+  "prior_pending": 0,
+  "prior_pending_roles": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "recovered": true,
+  "mismatches": 0,
+  "within_recovery_budget": true,
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "lanes": 4,
+  "samples": [
+    {
+      "elapsed_ms": 33,
+      "roles": {
+        "source": 1,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 5147,
+      "roles": {
+        "achievement": 6,
+        "analysis": 10,
+        "cache": 16,
+        "notification": 8,
+        "search": 3,
+        "source": 0,
+        "ticket": 13,
+        "ticket_feedback": 0
+      }
+    }
+  ],
+  "stopped_ms": 5444,
+  "confirmed": 16,
+  "paused_queue": "interaction_effects",
+  "analysis_pending_before_restart": 9,
+  "analysis_missing_after_recovery": 0,
+  "history_before_restart": {
+    "status": "partial",
+    "value": null,
+    "as_of": "2026-12-20T20:01:21Z"
+  },
+  "history_after_recovery": {
+    "status": "complete",
+    "value": 2,
+    "as_of": "2026-12-20T20:01:32Z"
+  },
+  "history_older_source_confirmed": true,
+  "lane_interval_ms": 1000,
+  "before_restart": {
+    "achievement": 6,
+    "analysis": 10,
+    "cache": 16,
+    "notification": 8,
+    "search": 3,
+    "source": 0,
+    "ticket": 13,
+    "ticket_feedback": 0
+  },
+  "visibility_samples": [
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 35971,
+      "stats_lower_us": 391916,
+      "stats_upper_us": 559870,
+      "preview_lower_us": 423007,
+      "preview_upper_us": 572919,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 28702,
+      "stats_lower_us": 171408,
+      "stats_upper_us": 526882,
+      "preview_lower_us": 379460,
+      "preview_upper_us": 536067,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 43718,
+      "stats_lower_us": 140182,
+      "stats_upper_us": 351529,
+      "preview_lower_us": 226657,
+      "preview_upper_us": 360919,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 45418,
+      "stats_lower_us": 291854,
+      "stats_upper_us": 468455,
+      "preview_lower_us": 163792,
+      "preview_upper_us": 351988,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 122365,
+      "stats_lower_us": 250181,
+      "stats_upper_us": 439564,
+      "preview_lower_us": 278018,
+      "preview_upper_us": 448189,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 35785,
+      "stats_lower_us": 287419,
+      "stats_upper_us": 522657,
+      "preview_lower_us": 336756,
+      "preview_upper_us": 551514,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 25662,
+      "stats_lower_us": 278197,
+      "stats_upper_us": 462163,
+      "preview_lower_us": 323408,
+      "preview_upper_us": 474344,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 58710,
+      "stats_lower_us": 268740,
+      "stats_upper_us": 413669,
+      "preview_lower_us": 18072,
+      "preview_upper_us": 301044,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 151551,
+      "stats_lower_us": 385048,
+      "stats_upper_us": 539191,
+      "preview_lower_us": 270364,
+      "preview_upper_us": 429755,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 36836,
+      "stats_lower_us": 118107,
+      "stats_upper_us": 247052,
+      "preview_lower_us": 125474,
+      "preview_upper_us": 259028,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 31785,
+      "stats_lower_us": 367530,
+      "stats_upper_us": 637775,
+      "preview_lower_us": 373997,
+      "preview_upper_us": 655484,
+      "probe_errors": 0
+    }
+  ]
+}

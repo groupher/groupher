@@ -1,3 +1,4 @@
+import type { TWidgetItemEdit } from '@groupher/contracts/content-publish'
 import { useContext } from 'react'
 
 import { ANCHOR } from '~/const/dom'
@@ -16,9 +17,9 @@ import type { TComment, TID } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 import { StoreContext as CommentsStoreContext } from '~/stores/comments/context'
 import type { TStore as TCommentsStore } from '~/stores/comments/spec'
-import { isWordsCountValid } from '~/ui/WordsCounter/helper'
 
 import { API_MODE, EDIT_MODE } from '../constant'
+import { isCommentBodyValid } from '../Editor/validateBody'
 import { useCommentFeed } from '../pagination/context'
 import S from '../schema'
 import useHelper from './useHelper'
@@ -31,7 +32,13 @@ export type TRet = {
   onPageChange: (page: number) => void
   onMentionSearch: (name: string) => void
   replyComment: () => void
-  updateComment: () => void
+  updateComment: (
+    notes?: Array<{ id: string; note: string }>,
+    itemEdits?: TWidgetItemEdit[],
+    commandId?: string,
+    body?: string,
+    keepPublishedBody?: boolean,
+  ) => Promise<void>
 }
 
 /** Exposes query state and actions through the shared React hook boundary. */
@@ -157,7 +164,6 @@ export default function useQuery(): TRet {
   }
 
   const createComment = (): void => {
-    if (!isWordsCountValid(commentsStore.commentBody, 10, 1000)) return
     commentsStore.commit({ publishing: true })
     void createAction
       .submit(commentsStore.commentBody)
@@ -170,20 +176,27 @@ export default function useQuery(): TRet {
       })
   }
 
-  const updateComment = (): void => {
-    if (!isWordsCountValid(commentsStore.updateBody, 10, 1000)) return
-    if (!commentsStore.updateInnerId) return
-
+  const updateComment = async (
+    notes: Array<{ id: string; note: string }> = [],
+    itemEdits: TWidgetItemEdit[] = [],
+    commandId?: string,
+    body = commentsStore.updateBody,
+    keepPublishedBody = false,
+  ): Promise<void> => {
+    if (!commentsStore.updateInnerId) throw new Error('回复尚未加载')
+    if (!keepPublishedBody && !isCommentBodyValid(body)) throw new Error('回复长度不符合要求')
     commentsStore.commit({ publishing: true })
-    void updateAction
-      .submit(commentsStore.updateBody)
-      .then(() => {
-        published()
-        setTimeout(() => resetPublish(EDIT_MODE.UPDATE), 500)
-      })
-      .catch(() => {
-        commentsStore.commit({ publishing: false })
-      })
+    try {
+      await updateAction.submit(
+        notes.length || itemEdits.length ? { body, annotationNotes: notes, itemEdits } : body,
+        commandId,
+      )
+      published()
+      setTimeout(() => resetPublish(EDIT_MODE.UPDATE), 500)
+    } catch (error) {
+      commentsStore.commit({ publishing: false })
+      throw error
+    }
   }
 
   return {

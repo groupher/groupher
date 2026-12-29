@@ -14,12 +14,20 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
 
+  workflow_dispatch:
+    inputs:
+      confirm_production_release:
+        description: Confirm production release after checking the GraphQL API rollout order
+        required: true
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
 concurrency:
   group: deploy-assets-hub-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 jobs:
   validate:
@@ -32,11 +40,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -60,7 +64,7 @@ jobs:
     name: Deploy Assets Hub Worker
     needs: validate
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' && ((github.event_name == 'push' && vars.WORKSPACE_PRODUCTION_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
 
     steps:
       - uses: actions/checkout@v7
@@ -68,11 +72,7 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           install: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install deps
         run: pnpm install --frozen-lockfile

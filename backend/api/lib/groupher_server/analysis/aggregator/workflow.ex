@@ -48,18 +48,10 @@ defmodule GroupherServer.Analysis.Aggregator.Workflow do
       )
       when is_integer(limit) and limit > 0 and is_integer(max_batches_per_queue) and
              max_batches_per_queue > 0 do
-    with {:ok, baseline_count} <-
-           Repo.transact(fn -> Analysis.HourlySnapshots.observe_baselines!(limit) end),
-         {:ok, emotion_count} <-
-           Repo.transact(fn -> Analysis.EmotionBaselines.observe!(limit) end),
-         {:ok, detached_count} <-
-           Repo.transact(fn -> Analysis.HourlySnapshots.publish_detached!(limit) end),
-         {:ok, event_count, event_pending?} <- do_drain(&run/1, limit, max_batches_per_queue, 0),
+    with {:ok, event_count, event_pending?} <- do_drain(&run/1, limit, max_batches_per_queue, 0),
          {:ok, comment_count, comment_pending?} <-
            do_drain(&run_post_comments/1, limit, max_batches_per_queue, 0) do
-      {:ok, event_count + comment_count,
-       event_pending? or comment_pending? or baseline_count == limit or detached_count == limit or
-         emotion_count == limit}
+      {:ok, event_count + comment_count, event_pending? or comment_pending?}
     end
   end
 

@@ -12,12 +12,24 @@ import { Readable } from 'node:stream'
 import { build } from 'esbuild'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 
+const fixtureTools = ['session_state', 'authorized_communities', 'analysis_trends_overview', 'analysis_trend_pages', 'analysis_trend_sources', 'analysis_trend_traffic']
+
+function fixtureInput(name) {
+  if (name === 'session_state') return { selection: 'user { login }' }
+  if (name === 'authorized_communities') return { selection: 'slug' }
+  const args = { community: 'home', selection: 'status' }
+  if (name.endsWith('_pages')) args.dimension = 'PATH'
+  if (name.endsWith('_sources')) args.dimension = 'DOMAIN'
+  return args
+}
+
 const codex = process.env.MCP_CODEX_BINARY || 'codex'
 console.log(execFileSync(codex, ['--version'], { encoding: 'utf8' }).trim())
 
 const bundle = await build({
   entryPoints: ['test/cli-worker.ts'],
   bundle: true,
+  loader: { ".graphql": "text" },
   write: false,
   format: 'esm',
   external: ['cloudflare:workers'],
@@ -193,18 +205,18 @@ async function verifySdkClient(base) {
   await client.connect(new StreamableHTTPClientTransport(resource, { authProvider }))
   try {
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 5)
+    assert.equal(tools.length, 10)
     for (const { name } of tools) {
-      const args = name === 'current_user' ? {} : { community: 'home' }
-      if (name.endsWith('_pages')) args.dimension = 'PATH'
-      if (name.endsWith('_sources')) args.dimension = 'DOMAIN'
+      if (!fixtureTools.includes(name)) continue
+      const args = fixtureInput(name)
       const result = await client.callTool({ name, arguments: args })
       assert.notEqual(result.isError, true, name)
       const data = JSON.parse(result.content[0].text)
-      if (name === 'current_user') assert.equal(data.login, 'cli-fixture')
+      if (name === 'session_state') assert.equal(data.sessionState.user.login, 'cli-fixture')
+      else if (name === 'authorized_communities') assert(Array.isArray(data.authorizedCommunities))
       else assert.equal(Object.values(data)[0].status, 'ok')
     }
-    console.log('Official MCP JS SDK client: pre-registered OAuth, five tools passed.')
+    console.log('Official MCP JS SDK client: pre-registered OAuth, six baseline tools passed.')
   } finally {
     await client.close()
   }
@@ -325,12 +337,11 @@ callback_url = "${callback}/${suffix}"
   const { data } = await rpc('mcpServerStatus/list', {})
   const server = data.find((entry) => entry.name === 'groupher-fixture')
   assert.ok(server)
-  assert.equal(Object.keys(server.tools).length, 5)
+  assert.equal(Object.keys(server.tools).length, 10)
   const { thread } = await rpc('thread/start', { cwd: folder, ephemeral: true })
   for (const tool of Object.keys(server.tools)) {
-    const input = tool === 'current_user' ? {} : { community: 'home' }
-    if (tool.endsWith('_pages')) input.dimension = 'PATH'
-    if (tool.endsWith('_sources')) input.dimension = 'DOMAIN'
+    if (!fixtureTools.includes(tool)) continue
+    const input = fixtureInput(tool)
     const result = await rpc('mcpServer/tool/call', {
       threadId: thread.id,
       server: server.name,
@@ -339,11 +350,12 @@ callback_url = "${callback}/${suffix}"
     })
     assert.notEqual(result.isError, true, tool)
     const payload = JSON.parse(result.content[0].text)
-    if (tool === 'current_user') assert.equal(payload.login, 'cli-fixture')
+    if (tool === 'session_state') assert.equal(payload.sessionState.user.login, 'cli-fixture')
+    else if (tool === 'authorized_communities') assert(Array.isArray(payload.authorizedCommunities))
     else assert.equal(Object.values(payload)[0].status, 'ok')
   }
   console.log(
-    'Codex CLI pre-registered OAuth login and all five tools passed against the local fixture.',
+    'Codex CLI pre-registered OAuth login and all six baseline tools passed against the local fixture.',
   )
 } finally {
   for (const child of [app, login]) {

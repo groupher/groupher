@@ -1,5 +1,5 @@
 export default function useSalon() {
   return {
-    wrapper: 'row s-full relative mb-20',
+    wrapper: 'relative dashboard-import-widget',
   }
 }

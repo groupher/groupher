@@ -1,4 +1,4 @@
-import PointSVG from '@groupher/icons/artwork/PointDuo'
+import PointSVG from '@groupher/icons/landing/PointDuo'
 import * as Icon from '@groupher/icons/site'
 
 import useTrans from '~/hooks/useTrans'

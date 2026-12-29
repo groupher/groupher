@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dashboard / Phoenix capability
+ *   Workspace / Phoenix capability
  *     -> Assets Hub module
  *     -> R2 / measured result
  *     -> Phoenix asset state

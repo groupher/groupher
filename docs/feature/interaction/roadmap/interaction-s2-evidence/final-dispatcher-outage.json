@@ -1,0 +1,605 @@
+{
+  "recovery_ms": 10537,
+  "windows": [],
+  "lane_interval_ms": 1000,
+  "within_recovery_budget": true,
+  "revision": null,
+  "workload": "mixed_dispatcher_downtime",
+  "duration_seconds": 5,
+  "pairs": 1,
+  "after_recovery": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "confirmed": 20,
+  "history_older_source_confirmed": null,
+  "prior_pending": 0,
+  "diagnostic_fast_outage": false,
+  "recovery_waits": [],
+  "analysis_missing_after_recovery": 0,
+  "errors": 0,
+  "paused_queue": "interaction_dispatch",
+  "prior_source_count": 0,
+  "visibility_samples": [
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 135134,
+      "stats_lower_us": 118515,
+      "stats_upper_us": 258519,
+      "preview_lower_us": 123643,
+      "preview_upper_us": 264151,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 77005,
+      "stats_lower_us": 4,
+      "stats_upper_us": 208075,
+      "preview_lower_us": 4082,
+      "preview_upper_us": 217947,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 99525,
+      "stats_lower_us": 5,
+      "stats_upper_us": 324709,
+      "preview_lower_us": 5335,
+      "preview_upper_us": 334057,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 27882,
+      "stats_lower_us": 4,
+      "stats_upper_us": 129145,
+      "preview_lower_us": 10878,
+      "preview_upper_us": 140453,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 261390,
+      "stats_lower_us": 130812,
+      "stats_upper_us": 369528,
+      "preview_lower_us": 241415,
+      "preview_upper_us": 373480,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 48829,
+      "stats_lower_us": 4,
+      "stats_upper_us": 165423,
+      "preview_lower_us": 4920,
+      "preview_upper_us": 174282,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 29442,
+      "stats_lower_us": 109932,
+      "stats_upper_us": 242796,
+      "preview_lower_us": 114840,
+      "preview_upper_us": 248921,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 33391,
+      "stats_lower_us": 115625,
+      "stats_upper_us": 326253,
+      "preview_lower_us": 159431,
+      "preview_upper_us": 609255,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 28245,
+      "stats_lower_us": 200353,
+      "stats_upper_us": 556215,
+      "preview_lower_us": 322888,
+      "preview_upper_us": 564977,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 24911,
+      "stats_lower_us": 125589,
+      "stats_upper_us": 285457,
+      "preview_lower_us": 162342,
+      "preview_upper_us": 293520,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 31681,
+      "stats_lower_us": 5,
+      "stats_upper_us": 162555,
+      "preview_lower_us": 4885,
+      "preview_upper_us": 176944,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 98535,
+      "stats_lower_us": 161623,
+      "stats_upper_us": 468964,
+      "preview_lower_us": 324279,
+      "preview_upper_us": 477112,
+      "probe_errors": 0
+    },
+    {
+      "ok": true,
+      "action": "upvotePost",
+      "request_us": 24599,
+      "stats_lower_us": 4,
+      "stats_upper_us": 226272,
+      "preview_lower_us": 109473,
+      "preview_upper_us": 234221,
+      "probe_errors": 0
+    }
+  ],
+  "stopped_ms": 5918,
+  "lanes": 4,
+  "history_after_recovery": null,
+  "modes": ["distributed"],
+  "recovery_resources": {
+    "database": {
+      "inserted": 514,
+      "commits": 2319,
+      "rollbacks": 0,
+      "blocks_read": 252,
+      "blocks_hit": 48159,
+      "updated": 903,
+      "deleted": 10,
+      "deadlocks": 0,
+      "temp_bytes": 0,
+      "block_read_ms": 0,
+      "block_write_ms": 0
+    },
+    "sql": {
+      "background": {
+        "count": 3753,
+        "query_us": 4549392,
+        "queue_us": 657864,
+        "decode_us": 928
+      },
+      "foreground": {
+        "count": 938,
+        "query_us": 3306422,
+        "queue_us": 27822,
+        "decode_us": 2078
+      }
+    },
+    "storage_bytes": 557056,
+    "role_metrics": {
+      "scheduler/sql:oban_jobs:SELECT": {
+        "count": 140,
+        "queue_us": 0,
+        "duration_us": 1313853
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:none:begin": {
+        "count": 1,
+        "queue_us": 21,
+        "duration_us": 2883
+      },
+      "scheduler/sql:ticket_feedback_wakeups:SELECT": {
+        "count": 3,
+        "queue_us": 8719,
+        "duration_us": 2282
+      },
+      "scheduler/sql:oban_jobs:UPDATE": {
+        "count": 10,
+        "queue_us": 0,
+        "duration_us": 14100
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_publication_fences:SELECT": {
+        "count": 49,
+        "queue_us": 0,
+        "duration_us": 26462
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:none:SELECT": {
+        "count": 10,
+        "queue_us": 0,
+        "duration_us": 6559
+      },
+      "scheduler/sql:interaction_publication_fences:SELECT": {
+        "count": 49,
+        "queue_us": 0,
+        "duration_us": 26462
+      },
+      "scheduler/sql:oban_jobs:INSERT": {
+        "count": 79,
+        "queue_us": 0,
+        "duration_us": 83329
+      },
+      "scheduler/owner:{Oban.Sonar, :init, [:Argument__1]}:none:SELECT": {
+        "count": 1,
+        "queue_us": 93432,
+        "duration_us": 2217
+      },
+      "scheduler/sql:none:begin": {
+        "count": 232,
+        "queue_us": 282774,
+        "duration_us": 226218
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:oban_jobs:SELECT": {
+        "count": 130,
+        "queue_us": 0,
+        "duration_us": 1300488
+      },
+      "ticket_feedback/sql": {
+        "count": 38,
+        "queue_us": 60,
+        "duration_us": 70426
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_events:SELECT": {
+        "count": 47,
+        "queue_us": 0,
+        "duration_us": 105092
+      },
+      "scheduler/sql:oban_peers:DELETE": {
+        "count": 1,
+        "queue_us": 0,
+        "duration_us": 930
+      },
+      "achievement/sql": {
+        "count": 170,
+        "queue_us": 1314,
+        "duration_us": 290150
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:oban_jobs:UPDATE": {
+        "count": 10,
+        "queue_us": 0,
+        "duration_us": 14100
+      },
+      "scheduler/sql:none:SELECT": {
+        "count": 274,
+        "queue_us": 172779,
+        "duration_us": 338121
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:oban_peers:INSERT": {
+        "count": 1,
+        "queue_us": 0,
+        "duration_us": 191
+      },
+      "interaction_dispatch/sql": {
+        "count": 334,
+        "queue_us": 14380,
+        "duration_us": 239962
+      },
+      "scheduler/sql:interaction_consumer_progress:SELECT": {
+        "count": 100,
+        "queue_us": 0,
+        "duration_us": 114217
+      },
+      "scheduler/owner:{Oban.Queues.Producer, :init, [:Argument__1]}:oban_jobs:WITH": {
+        "count": 140,
+        "queue_us": 0,
+        "duration_us": 119111
+      },
+      "preview/job": {
+        "count": 13,
+        "queue_us": 168605,
+        "duration_us": 161358
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:none:begin": {
+        "count": 81,
+        "queue_us": 41337,
+        "duration_us": 20512
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:none:commit": {
+        "count": 1,
+        "queue_us": 0,
+        "duration_us": 124
+      },
+      "scheduler/sql": {
+        "count": 1344,
+        "queue_us": 464272,
+        "duration_us": 2547279
+      },
+      "scheduler/sql:none:commit": {
+        "count": 232,
+        "queue_us": 0,
+        "duration_us": 187969
+      },
+      "scheduler/sql:oban_peers:INSERT": {
+        "count": 1,
+        "queue_us": 0,
+        "duration_us": 191
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:none:begin": {
+        "count": 10,
+        "queue_us": 1523,
+        "duration_us": 55815
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:none:commit": {
+        "count": 10,
+        "queue_us": 0,
+        "duration_us": 28379
+      },
+      "notification/sql": {
+        "count": 260,
+        "queue_us": 35856,
+        "duration_us": 250487
+      },
+      "notification/job": {
+        "count": 7,
+        "queue_us": 200250,
+        "duration_us": 444917
+      },
+      "ticket_feedback/job": {
+        "count": 1,
+        "queue_us": 600015,
+        "duration_us": 76513
+      },
+      "interaction_dispatch/job": {
+        "count": 13,
+        "queue_us": 182393,
+        "duration_us": 297692
+      },
+      "ticket/sql": {
+        "count": 192,
+        "queue_us": 77597,
+        "duration_us": 102845
+      },
+      "analysis/sql": {
+        "count": 429,
+        "queue_us": 17348,
+        "duration_us": 338764
+      },
+      "scheduler/owner:{Oban.Queues.Producer, :init, [:Argument__1]}:none:begin": {
+        "count": 140,
+        "queue_us": 239893,
+        "duration_us": 147008
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:analysis_interaction_progress:SELECT": {
+        "count": 36,
+        "queue_us": 0,
+        "duration_us": 15404
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:interaction_consumer_progress:SELECT": {
+        "count": 100,
+        "queue_us": 0,
+        "duration_us": 114217
+      },
+      "scheduler/owner:{Oban.Stager, :init, [:Argument__1]}:oban_jobs:SELECT": {
+        "count": 10,
+        "queue_us": 0,
+        "duration_us": 13365
+      },
+      "cache/sql": {
+        "count": 155,
+        "queue_us": 4758,
+        "duration_us": 131468
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:ticket_feedback_wakeups:SELECT": {
+        "count": 3,
+        "queue_us": 8719,
+        "duration_us": 2282
+      },
+      "scheduler/sql:analysis_interaction_progress:SELECT": {
+        "count": 36,
+        "queue_us": 0,
+        "duration_us": 15404
+      },
+      "stats/job": {
+        "count": 13,
+        "queue_us": 113058,
+        "duration_us": 402272
+      },
+      "scheduler/sql:oban_jobs:WITH": {
+        "count": 140,
+        "queue_us": 0,
+        "duration_us": 119111
+      },
+      "ticket/job": {
+        "count": 13,
+        "queue_us": 194554,
+        "duration_us": 189569
+      },
+      "scheduler/owner:{Oban.Queues.Producer, :init, [:Argument__1]}:none:commit": {
+        "count": 140,
+        "queue_us": 0,
+        "duration_us": 84668
+      },
+      "stats/sql": {
+        "count": 370,
+        "queue_us": 18641,
+        "duration_us": 269102
+      },
+      "preview/sql": {
+        "count": 201,
+        "queue_us": 22615,
+        "duration_us": 133024
+      },
+      "scheduler/owner:{Oban.Peers.Database, :init, [:Argument__1]}:oban_peers:DELETE": {
+        "count": 1,
+        "queue_us": 0,
+        "duration_us": 930
+      },
+      "search/job": {
+        "count": 13,
+        "queue_us": 622814,
+        "duration_us": 194697
+      },
+      "scheduler/owner:false:none:SELECT": {
+        "count": 1,
+        "queue_us": 337,
+        "duration_us": 189
+      },
+      "analysis/job": {
+        "count": 13,
+        "queue_us": 131576,
+        "duration_us": 425391
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:oban_jobs:INSERT": {
+        "count": 79,
+        "queue_us": 0,
+        "duration_us": 83329
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:none:SELECT": {
+        "count": 262,
+        "queue_us": 79010,
+        "duration_us": 329156
+      },
+      "search/sql": {
+        "count": 260,
+        "queue_us": 1023,
+        "duration_us": 175885
+      },
+      "scheduler/owner:{GroupherServer.CMS.Outbox.InteractionDispatcher, :init, [:Argument__1]}:none:commit": {
+        "count": 81,
+        "queue_us": 0,
+        "duration_us": 74798
+      },
+      "achievement/job": {
+        "count": 7,
+        "queue_us": 277343,
+        "duration_us": 308514
+      },
+      "scheduler/sql:interaction_events:SELECT": {
+        "count": 47,
+        "queue_us": 0,
+        "duration_us": 105092
+      },
+      "cache/job": {
+        "count": 13,
+        "queue_us": 611963,
+        "duration_us": 197161
+      }
+    },
+    "statement_metrics": null,
+    "beam_runtime_ms": 755
+  },
+  "mixed_article_targets": 11,
+  "analysis_pending_before_restart": 0,
+  "mismatches": 0,
+  "background_pool": 2,
+  "foreground_pool": 12,
+  "samples": [
+    {
+      "roles": {
+        "source": 0,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 101
+    },
+    {
+      "roles": {
+        "source": 20,
+        "ticket_feedback": 0
+      },
+      "elapsed_ms": 5008
+    }
+  ],
+  "s2_source": {
+    "sha": "987075057617b20208370a6d7b9d2f5782b5b8ab",
+    "checkout_sha": "987075057617b20208370a6d7b9d2f5782b5b8ab",
+    "loaded_modules": [
+      {
+        "module": "Elixir.GroupherServer.Accounts.Profiles.Persist",
+        "source": "backend/api/lib/groupher_server/accounts/profiles/persist.ex",
+        "source_sha256": "cc73633de647f8397fcd3e2e05b7fef462a6870afcbe1efeb24fb1e689593197",
+        "beam_sha256": "0e050f8f1c3e73898655fb3fbbda89b46dfd7c6e60dcb62ce4beac12fad2eeca"
+      },
+      {
+        "module": "Elixir.GroupherServer.Analysis.Participation.Persist",
+        "source": "backend/api/lib/groupher_server/analysis/participation/persist.ex",
+        "source_sha256": "a0cd09fdf435d4f3dfad4106fdf46181b7a7c61ca25b441391b66665f7172cb6",
+        "beam_sha256": "5086dc64b33b17f0cce8985891b914a001909942aa6e890380c723f9a04be333"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Communities.Subscriptions.Persist",
+        "source": "backend/api/lib/groupher_server/cms/communities/subscriptions/persist.ex",
+        "source_sha256": "71773c02e75f0e73a031f5831efa0a8c62e58e8518c3220e4e6cf0f2e40bbfe2",
+        "beam_sha256": "5dbbe05aa978d76789e97b1e39f9bdec9c8aa3889e3428c3164d5805c6315305"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Communities.Subscriptions.Setup",
+        "source": "backend/api/lib/groupher_server/cms/communities/subscriptions/setup.ex",
+        "source_sha256": "0493b75901091937074d20d4bf6740a1ea357e89d3d1981881c7f0b46099d764",
+        "beam_sha256": "ed2eaa9e433cd7ae71e081724aac84fc4359c75964865e2bc099ebb65c64df6c"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Communities",
+        "source": "backend/api/lib/groupher_server/cms/communities.ex",
+        "source_sha256": "e683d8063de5b5df9b4d0c28e82a55205722d1abab4c56ba63ac4eb453728967",
+        "beam_sha256": "cf1e4e2857f4700b5d9d06b0981314fb0c06783a0326ee6a29becdad20bdaa62"
+      },
+      {
+        "module": "Elixir.GroupherServer.Messaging.Notices.Persist",
+        "source": "backend/api/lib/groupher_server/messaging/notices/persist.ex",
+        "source_sha256": "b20d7d31faa61d3f4bbf75b1919a0f4475f61100034ba4bb29bacf4688c09422",
+        "beam_sha256": "cd234f55ed6a65c4d9e079a753c433a9e6535fd99f383087e9e950586186707a"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionDispatcher",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex",
+        "source_sha256": "27586b9919b7942be504ed115b15d8a6306475e6f0be7b31af95be73f7102199",
+        "beam_sha256": "6d5e6cbf1ac4e4c36c46375428c604af8b43f1dd5d18e3667b1a0f2976f33bf7"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionConsumer",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_consumer.ex",
+        "source_sha256": "ad5f1ce8f884458199dfd3dedd48a411bd9464c8a38eaaaff3107500e7873bd2",
+        "beam_sha256": "c6e91825eb95adce844760d3559e36c31e596761b6aaa47568832ad0241b46b6"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionProgress",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_progress.ex",
+        "source_sha256": "b041f30cb60e1e7cbd3c8c384093530351cb3496bf37ff58f92860218b45e2a8",
+        "beam_sha256": "463075b9f6d86fe51d84b0aec45c79a133d571cf1526b0d5414909917bc5d210"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Outbox.InteractionQueue",
+        "source": "backend/api/lib/groupher_server/cms/outbox/interaction_queue.ex",
+        "source_sha256": "87ab65b48772ee19107f81c5787e6988f2520e4d664cb0e356bc1093b4bb0186",
+        "beam_sha256": "b5189e801b78b66f6af5512db90094d8e5fe6268bd2538a5e385886b2303a5ee"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Interactions.Consumers.Analysis",
+        "source": "backend/api/lib/groupher_server/cms/interactions/consumers/analysis.ex",
+        "source_sha256": "b2ed2319f470848f950f0479daf49a2d73d6306d3b048005d51a38ca88e38867",
+        "beam_sha256": "b9491dc38b180861de1b0e925124746384428ef255ae79c7bd9f63399b433057"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Interactions.Consumers.Effects",
+        "source": "backend/api/lib/groupher_server/cms/interactions/consumers/effects.ex",
+        "source_sha256": "b68685decd11ab79564216f20c5a9bf1b5d7ae2e7601946bca248a557934d26c",
+        "beam_sha256": "e7421e98ae6e40226f37a95090765dbf08400f243654e0170d8f5ced3d0825e5"
+      },
+      {
+        "module": "Elixir.GroupherServer.CMS.Interactions.Consumers.Publications",
+        "source": "backend/api/lib/groupher_server/cms/interactions/consumers/publications.ex",
+        "source_sha256": "356aa1787b1fefc9c60512fe27c073e25ef563dae700917dbc5ce2136594dada",
+        "beam_sha256": "9faf64b82e91876781ce768521cc549583bf68a3f34b8a7013f2426d931e9705"
+      }
+    ]
+  },
+  "recovered": true,
+  "database": "groupher_groupher_7019c473_7019c473959008f5_dev",
+  "prior_pending_roles": {
+    "source": 0,
+    "ticket_feedback": 0
+  },
+  "sustained": false,
+  "before_restart": {
+    "source": 20,
+    "ticket_feedback": 0
+  },
+  "history_before_restart": null
+}

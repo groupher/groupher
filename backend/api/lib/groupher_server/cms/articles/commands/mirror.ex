@@ -57,7 +57,7 @@ defmodule GroupherServer.CMS.Articles.Commands.Mirror do
     end)
 
     change(fn canonical, operation_ref ->
-      with {:ok, binding} <- BindingPersist.mirror(canonical, destination),
+      with {:ok, binding} <- BindingPersist.mirror(canonical, destination, operation_ref),
            {:ok, binding} <- Tags.replace(binding, tag_ids),
            {:ok, :pass} <-
              BindingReview.register_binding_review(canonical, destination, operation_ref),
@@ -69,7 +69,8 @@ defmodule GroupherServer.CMS.Articles.Commands.Mirror do
                operation_ref
              ),
            {:ok, _destination} <-
-             CMS.Communities.update_count_field(destination, canonical.thread) do
+             CMS.Communities.update_count_field(destination, canonical.thread),
+           {:ok, _} <- CMS.SearchArtiments.SourceJoint.binding(canonical, operation_ref) do
         {:ok, canonical}
       end
     end)

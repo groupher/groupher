@@ -17,7 +17,7 @@ defmodule GroupherServerWeb.Middleware.ConditionalServiceScopeTest do
             type: :human,
             confidence: :probable,
             is_authenticated: false,
-            classified_by: :signed_anonymous_session
+            classified_by: :anonymous_session
           }
         }
       }

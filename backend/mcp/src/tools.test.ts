@@ -1,182 +1,75 @@
 import { describe, expect, it, vi } from 'vitest'
-
-import { createGraphqlClient } from './client.ts'
-import { TOOL_MANIFEST } from './manifest.ts'
+import { createGraphqlClient, McpGraphqlError } from './client.ts'
 import { createToolHandlers } from './tools.ts'
 
-function response(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  })
+const input = {
+  community: 'home', commandId: '00000000-0000-4000-8000-000000000001',
+  postId: '00000000-0000-4000-8000-000000000002', selection: 'title',
 }
 
-function clientFor(fetchImpl: typeof fetch) {
-  return createGraphqlClient({
-    endpoint: 'http://127.0.0.1:4000/mcp/graphql',
-    token: 'mcp_secret',
-    fetchImpl,
-  })
+function handlers(fetchImpl: typeof fetch, enabled = true) {
+  return createToolHandlers(createGraphqlClient({
+    endpoint: 'https://phoenix.invalid/mcp/graphql', token: 'test', fetchImpl,
+  }), {channel:'manual_stdio', environment:{GROUPHER_MCP_MANUAL_COMMANDS_ENABLED:String(enabled)}})
 }
 
-describe('MCP tool manifest', () => {
-  it('validates the same optional 1–90 day window for every analysis tool', () => {
-    for (const tool of TOOL_MANIFEST.filter((tool) =>
-      tool.name.startsWith('community_analysis_'),
-    )) {
-      const days = tool.inputSchema.days
-      for (const value of [undefined, 1, 90]) expect(days.safeParse(value).success).toBe(true)
-      for (const value of [null, -1, 0, 91, 365, 1.5])
-        expect(days.safeParse(value).success).toBe(false)
-    }
-  })
-
-  it('defines unique, non-get tool names', () => {
-    const names = TOOL_MANIFEST.map((tool) => tool.name)
-
-    expect(names).toEqual([
-      'current_user',
-      'community_analysis_overview',
-      'community_analysis_pages',
-      'community_analysis_sources',
-      'community_analysis_traffic',
-    ])
-    expect(new Set(names).size).toBe(names.length)
-    expect(names.every((name) => !name.startsWith('get_'))).toBe(true)
-  })
-})
-
-describe('MCP tools', () => {
-  it('uses the configured endpoint and credential for current user', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(
-      response({
-        data: { sessionState: { isValid: true, user: { login: 'alice' } } },
-      }),
-    )
-
-    await expect(
-      createToolHandlers(clientFor(fetchImpl)).execute('current_user', {}),
-    ).resolves.toEqual({ login: 'alice' })
-
-    const [url, init] = fetchImpl.mock.calls[0]
-    expect(url).toBe('http://127.0.0.1:4000/mcp/graphql')
-    expect(init.headers.authorization).toBe('Bearer mcp_secret')
-    expect(init.headers.cookie).toBeUndefined()
-    expect(JSON.parse(init.body).query).toContain('query CurrentUser')
-  })
-
-  it('passes only the fixed overview variables', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(response({ data: { analysisTrendsOverview: { status: 'unavailable' } } }))
-    const handlers = createToolHandlers(clientFor(fetchImpl))
-
-    await handlers.execute('community_analysis_overview', { community: 'acme', days: 7 })
-
-    const body = JSON.parse(fetchImpl.mock.calls[0][1].body)
-    expect(body.variables).toEqual({ community: 'acme', days: 7 })
-    expect(body.query).toContain('query McpAnalysisTrendsOverview')
-  })
-
-  it('keeps the canonical overview projection order', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(response({ data: { analysisTrendsOverview: { status: 'unavailable' } } }))
-    const handlers = createToolHandlers(clientFor(fetchImpl))
-
-    await handlers.execute('community_analysis_overview', { community: 'acme', days: 7 })
-
-    const query = JSON.parse(fetchImpl.mock.calls[0][1].body).query as string
-    expect(query).toMatch(/range\s*\{\s*days\s+startAt\s+endAt\s*\}/)
-  })
-
-  it('passes the page dimension with the fixed variables', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(response({ data: { analysisTrendPages: { status: 'unavailable' } } }))
-    const handlers = createToolHandlers(clientFor(fetchImpl))
-
-    await handlers.execute('community_analysis_pages', {
-      community: 'acme',
-      days: 14,
-      dimension: 'TITLE',
-    })
-
-    const body = JSON.parse(fetchImpl.mock.calls[0][1].body)
-    expect(body.variables).toEqual({ community: 'acme', days: 14, dimension: 'TITLE' })
-    expect(body.query).toContain('query McpAnalysisTrendPages')
-  })
-
-  it('passes the source dimension with the fixed variables', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(response({ data: { analysisTrendSources: { status: 'unavailable' } } }))
-    const handlers = createToolHandlers(clientFor(fetchImpl))
-
-    await handlers.execute('community_analysis_sources', {
-      community: 'acme',
-      dimension: 'CHANNEL',
-    })
-
-    const body = JSON.parse(fetchImpl.mock.calls[0][1].body)
-    expect(body.variables).toEqual({ community: 'acme', dimension: 'CHANNEL' })
-    expect(body.query).toContain('query McpAnalysisTrendSources')
-  })
-
-  it('does not send days when it is omitted', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(response({ data: { analysisTrendTraffic: { status: 'unavailable' } } }))
-    const handlers = createToolHandlers(clientFor(fetchImpl))
-
-    await handlers.execute('community_analysis_traffic', { community: 'acme' })
-
-    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).variables).toEqual({ community: 'acme' })
-  })
-
-  it('rejects unknown tools before sending a request', async () => {
+describe('dynamic operations', () => {
+  it('fails before transport when disabled or the public view is exceeded', async () => {
     const fetchImpl = vi.fn()
-    const handlers = createToolHandlers(clientFor(fetchImpl))
-
-    await expect(handlers.execute('community_profile', { community: 'acme' })).rejects.toThrow(
-      'Unknown MCP tool: community_profile',
-    )
+    await expect(handlers(fetchImpl, false).execute('create_ticket_from_post', input)).rejects.toThrow()
+    await expect(handlers(fetchImpl).execute('ticket', {community:'home',innerId:1,selection:'draftContent { title }'})).rejects.toThrow()
+    await expect(handlers(fetchImpl).execute('ticket_page_internal', {community:'home',pagi:{offset:{size:21}}})).rejects.toThrow()
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
-  it('maps GraphQL errors to typed failures', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(
-        response({ errors: [{ message: 'forbidden', extensions: { code: 4353 } }] }, 403),
-      )
-    const client = clientFor(fetchImpl)
+  it('uses the same command ID after a lost response and preserves committed partial results', async () => {
+    const fetchImpl = vi.fn()
+      .mockRejectedValueOnce(new Error('lost response'))
+      .mockResolvedValueOnce(Response.json({data:{createTicketFromPost:null},errors:[{message:'field failed'}],extensions:{command:'committed'}}))
+      .mockResolvedValueOnce(Response.json({data:{createTicketFromPost:{title:'Draft'}},extensions:{command:'committed'}}))
+    const client = handlers(fetchImpl)
+    await expect(client.execute('create_ticket_from_post', input)).rejects.toThrow()
+    expect(await client.execute('create_ticket_from_post', input)).toEqual({
+      command:'committed', data:{createTicketFromPost:null}, errors:[{message:'field failed'}],
+    })
+    expect(await client.execute('create_ticket_from_post', input)).toEqual({command:'committed',data:{createTicketFromPost:{title:'Draft'}}})
+    for (const [,init] of fetchImpl.mock.calls) {
+      expect(JSON.parse(init.body).variables).toEqual({community:input.community,commandId:input.commandId,postId:input.postId})
+    }
+  })
 
-    await expect(client.query('query X { x }')).rejects.toMatchObject({
-      name: 'McpGraphqlError',
-      status: 403,
-      code: '4353',
-      message: 'forbidden',
+  it('filters unselected fields even when a write has committed with errors', async () => {
+    const client = handlers(async () => Response.json({
+      data: { createTicketFromPost: { title: 'Draft', publicationPreview: 'hidden' } },
+      errors: [{ message: 'Failed to resolve a field' }],
+      extensions: { command: 'committed' },
+    }))
+    expect(await client.execute('create_ticket_from_post', input)).toEqual({
+      data: { createTicketFromPost: { title: 'Draft' } },
+      errors: [{ message: 'Failed to resolve a field' }],
+      command: 'committed',
     })
   })
-})
 
-it('preserves Phoenix quota guidance without exposing upstream failures', async () => {
-  const send = vi
-    .fn()
-    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '12' } }))
-    .mockResolvedValueOnce(response({ errors: [{ message: 'internal details' }] }, 503))
-    .mockResolvedValueOnce(new Response('not JSON'))
-    .mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
-  const client = clientFor(send)
-  await expect(client.query('x')).rejects.toMatchObject({
-    status: 429,
-    message: expect.stringContaining('Retry after 12s'),
+  it('distinguishes rejection, business failure and missing evidence', async () => {
+    for (const [state,code] of [['rejected','COMMAND_REJECTED'], ['failed','COMMAND_FAILED'], [undefined,'COMMAND_UNKNOWN']]) {
+      const client = handlers(async () => Response.json({errors:[{message:'invalid'}],extensions:{command:state}}))
+      await expect(client.execute('create_ticket_from_post', input)).rejects.toMatchObject({code})
+    }
   })
-  for (let i = 0; i < 3; i++)
-    await expect(client.query('x')).rejects.toMatchObject({
-      status: 503,
-      message: expect.stringContaining('temporarily unavailable'),
-    })
-  expect(send.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+
+  it('bounds UTF-8, windows, input shape and internal updates', async () => {
+    const fetchImpl = vi.fn()
+    const client = handlers(fetchImpl)
+    await expect(client.execute('create_ticket_from_post', {...input,title:'文'.repeat(68)})).rejects.toThrow()
+    await expect(client.execute('add_ticket_update', {community:'home',commandId:input.commandId,id:input.postId,body:'x',visibility:'PUBLIC',expectedWorkflowVersion:1})).rejects.toThrow()
+    await expect(client.execute('ticket_timeline', {community:'home',windowStart:'2026-01-01T00:00:00Z',windowEnd:'2026-06-01T00:00:00Z'})).rejects.toThrow()
+    await expect(client.execute('update_ticket', {community:'home',commandId:input.commandId,id:input.postId,expectedWorkflowVersion:1})).rejects.toThrow()
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('retains quota guidance and typed errors', async () => {
+    const client = handlers(async () => new Response(null,{status:429,headers:{'Retry-After':'2'}}))
+    await expect(client.execute('session_state', {})).rejects.toThrow(McpGraphqlError)
+  })
 })

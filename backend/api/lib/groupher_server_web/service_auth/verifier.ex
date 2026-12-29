@@ -59,11 +59,11 @@ defmodule GroupherServerWeb.ServiceAuth.Verifier do
   def verify_mcp_issue(token), do: verify_bound_mcp_token(token, "mcp:issue")
 
   @doc "Verifies the separate MCP Worker service identity for diagnostic ingestion."
-  def verify_mcp_observer(token) when is_binary(token) do
-    with {:ok, claims} <- verified_claims(token, ["phoenix:mcp-observer"]),
+  def verify_mcp_monitor(token) when is_binary(token) do
+    with {:ok, claims} <- verified_claims(token, ["phoenix:mcp-monitor"]),
          %{"sub" => "service:mcp", "scope" => "mcp:observe"} <- claims,
          false <- Map.has_key?(claims, "mcp_delegation") do
-      {:ok, :mcp_observer}
+      {:ok, :mcp_monitor}
     else
       _ -> {:error, ErrorCat.invalid_service_token()}
     end

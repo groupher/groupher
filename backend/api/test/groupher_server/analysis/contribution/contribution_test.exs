@@ -17,6 +17,36 @@ defmodule GroupherServer.Test.Analysis.Contribution do
     {:ok, ~m(user community)a}
   end
 
+  test "UTC 贡献窗口保留月末、闰日和自然日边界", ~m(user)a do
+    anchor = ~D[2024-03-31]
+
+    for {window, start} <- [
+          {[months: 1], ~U[2024-02-29 00:00:00Z]},
+          {[days: 30], ~U[2024-03-01 00:00:00Z]}
+        ] do
+      stop = ~U[2024-04-01 00:00:00Z]
+
+      records =
+        [DateTime.add(start, -1), start, ~U[2024-03-31 12:00:00Z], DateTime.add(stop, -1), stop]
+        |> Enum.with_index()
+        |> Enum.map(fn {time, index} ->
+          %{
+            user_id: user.id,
+            date: Date.add(anchor, index - 10),
+            count: index,
+            inserted_at: time,
+            updated_at: time
+          }
+        end)
+
+      Repo.insert_all(UserContribute, records)
+      scope = from(c in UserContribute, where: c.user_id == ^user.id)
+      query = Helper.QueryBuilder.recent_inserted(scope, window, anchor)
+      assert Repo.all(from(c in query, order_by: c.count, select: c.count)) == [1, 2, 3]
+      Repo.delete_all(scope)
+    end
+  end
+
   describe "[analysis contribution user] " do
     test "recording a missing user contribution returns the standard lookup error" do
       assert {:error, reason} = Helper.ORM.find(User, -1)

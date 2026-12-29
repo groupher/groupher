@@ -12,8 +12,11 @@ export const ISOLATED_CORE_SERVICE_IDS = new Set([
   'auth',
   'phoenix',
   'community',
-  'dash',
+  'landing',
+  'workspace',
   'assets-hub',
+  'import',
+  'converter',
   'mcp',
   'status',
 ])
@@ -116,7 +119,7 @@ export function isolatedServiceDefinitions(
       service.localEnvironment.env.AUTH_TEST_ALLOWED_ORIGINS = [
         `https://groupher-${slug}.localhost`,
         `https://community.groupher-${slug}.localhost`,
-        `https://dash.groupher-${slug}.localhost`,
+        `https://ws.groupher-${slug}.localhost`,
       ].join(',')
     }
     if (service.id === 'assets-hub') {

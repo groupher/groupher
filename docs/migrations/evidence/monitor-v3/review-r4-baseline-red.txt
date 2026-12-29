@@ -1,0 +1,169 @@
+Compiling 198 files (.ex)
+Compiling lib/groupher_server_web/schema/cms/spec.ex (it's taking more than 10s)
+Verifying GroupherServerWeb.Schema.CMS.Spec (it's taking more than 10s)
+Running ExUnit with seed: 748480, max_cases: 2
+Excluding tags: [:later, :performance]
+
+
+
+  1) test P1-02 failed前沿距末端-1秒，真实Job独立核验当前和基线窗 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:132
+     Assertion with == failed
+     code:  assert proof.supported == @offset >= delta
+     left:  false
+     right: true
+     stacktrace:
+       (elixir 1.20.5) lib/enum.ex:1725: Enum."-map/2-lists^map/1-1-"/2
+       (elixir 1.20.5) lib/enum.ex:1725: Enum."-map/2-lists^map/1-1-"/2
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:153: anonymous fn/3 in GroupherServer.Test.Monitor.McpFrontierRound4Test."test P1-02 failed前沿距末端-1秒，真实Job独立核验当前和基线窗"/1
+       (elixir 1.20.5) lib/enum.ex:2622: Enum."-reduce/3-lists^foldl/2-0-"/3
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:149: (test)
+
+
+
+  2) test P1-02 连续三轮Cron均有当前新请求pending，完整旧窗仍推进且不恢复未知窗 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:179
+     Assertion with == failed
+     code:  assert state(community.id).scheduler_until == until
+     left:  ~U[2026-12-20 04:30:00Z]
+     right: ~U[2026-12-20 04:45:00Z]
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:199: anonymous fn/5 in GroupherServer.Test.Monitor.McpFrontierRound4Test."test P1-02 连续三轮Cron均有当前新请求pending，完整旧窗仍推进且不恢复未知窗"/1
+       (elixir 1.20.5) lib/enum.ex:4659: Enum.reduce/3
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:190: (test)
+
+.
+
+  3) test P1-02 failed前沿距末端4秒，真实Job独立核验当前和基线窗 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:132
+     Assertion with == failed
+     code:  assert length(findings) ==
+              if @offset >= 0 do
+                4
+              else
+                0
+              end
+     left:  0
+     right: 4
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:147: (test)
+
+.
+
+  4) test P1-02 pending前沿距末端-1秒，真实Job独立核验当前和基线窗 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:132
+     Assertion with == failed
+     code:  assert proof.supported == @offset >= delta
+     left:  false
+     right: true
+     stacktrace:
+       (elixir 1.20.5) lib/enum.ex:1725: Enum."-map/2-lists^map/1-1-"/2
+       (elixir 1.20.5) lib/enum.ex:1725: Enum."-map/2-lists^map/1-1-"/2
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:153: anonymous fn/3 in GroupherServer.Test.Monitor.McpFrontierRound4Test."test P1-02 pending前沿距末端-1秒，真实Job独立核验当前和基线窗"/1
+       (elixir 1.20.5) lib/enum.ex:2622: Enum."-reduce/3-lists^foldl/2-0-"/3
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:149: (test)
+
+
+
+  5) test 完整旧窗可用时来源摘要仍真实显示当前pending，而非冒充healthy (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:214
+     Expected truthy, got false
+     code: assert summary.runtime.coverage.supported
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:235: (test)
+
+
+
+  6) test 可信前沿不能放宽baseline_failure保护 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:251
+     Assertion with == failed
+     code:  assert length(findings) ==
+              if @fault == :baseline_failure do
+                2
+              else
+                0
+              end
+     left:  0
+     right: 2
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:309: (test)
+
+.
+
+  7) test P1-02 pending前沿距末端4秒，真实Job独立核验当前和基线窗 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:132
+     Assertion with == failed
+     code:  assert length(findings) ==
+              if @offset >= 0 do
+                4
+              else
+                0
+              end
+     left:  0
+     right: 4
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:147: (test)
+
+.
+
+  8) test P1-02 failed前沿距末端0秒，真实Job独立核验当前和基线窗 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:132
+     Assertion with == failed
+     code:  assert length(findings) ==
+              if @offset >= 0 do
+                4
+              else
+                0
+              end
+     left:  0
+     right: 4
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:147: (test)
+
+.
+
+  9) test P1-02 pending前沿距末端0秒，真实Job独立核验当前和基线窗 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:132
+     Assertion with == failed
+     code:  assert length(findings) ==
+              if @offset >= 0 do
+                4
+              else
+                0
+              end
+     left:  0
+     right: 4
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:147: (test)
+
+R4_MCP_JOB_SQL {"operations":{"BEGIN":8,"COMMIT":8,"INSERT":8,"SELECT":32,"UPDATE":16},"scenario":"initial_out_of_order_3600","job_total_us":15291,"sql_count":72,"sql_query_us":9282,"sql_total_us":9695,"sql_queue_us":378}
+R4_MCP_JOB_SQL {"operations":{"BEGIN":8,"COMMIT":8,"INSERT":8,"SELECT":28,"UPDATE":16},"scenario":"confirmed_catchup_3600","job_total_us":40403,"sql_count":68,"sql_query_us":28704,"sql_total_us":29248,"sql_queue_us":499}
+
+
+ 10) test P1-01 初次可见W2不能越过仍在途的W1，乱序跨度3600秒 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:54
+     Assertion with <= failed
+     code:  assert DateTime.diff(state(community.id).completed_until, w1) <= 2700
+     left:  3600
+     right: 2700
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:88: (test)
+
+..R4_MCP_JOB_SQL {"operations":{"BEGIN":8,"COMMIT":8,"INSERT":8,"SELECT":32,"UPDATE":16},"scenario":"initial_out_of_order_900","job_total_us":87939,"sql_count":72,"sql_query_us":25027,"sql_total_us":25437,"sql_queue_us":367}
+R4_MCP_JOB_SQL {"operations":{"BEGIN":8,"COMMIT":8,"INSERT":8,"SELECT":28,"UPDATE":16},"scenario":"confirmed_catchup_900","job_total_us":11120,"sql_count":68,"sql_query_us":6606,"sql_total_us":6927,"sql_queue_us":285}
+
+
+ 11) test P1-01 初次可见W2不能越过仍在途的W1，乱序跨度900秒 (GroupherServer.Test.Monitor.McpFrontierRound4Test)
+     test/groupher_server/monitor/mcp_frontier_round4_test.exs:54
+     正常Cron追平后必须存在原W1 Finding
+     code: for scope <- [:global, {:community, community.id}] do
+     stacktrace:
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:102: anonymous fn/6 in GroupherServer.Test.Monitor.McpFrontierRound4Test."test P1-01 初次可见W2不能越过仍在途的W1，乱序跨度900秒"/1
+       (elixir 1.20.5) lib/enum.ex:2622: Enum."-reduce/3-lists^foldl/2-0-"/3
+       test/groupher_server/monitor/mcp_frontier_round4_test.exs:92: (test)
+
+
+Finished in 3.9 seconds (0.00s async, 3.9s sync)
+
+Result: 7/18 passed
+Failed: 11 tests

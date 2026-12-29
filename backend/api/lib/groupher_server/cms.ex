@@ -17,6 +17,257 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.Import.ServicePrincipal
 
   @doc """
+  在原实例事务中读取已核验的连续标签修订。
+
+  ## Examples
+
+      CMS.post_topic_tag_history_in_transaction(publication_ref)
+  """
+  defdelegate post_topic_tag_history_in_transaction(ref),
+    to: __MODULE__.Articles.Tags.MatchFacts,
+    as: :history
+
+  @doc "读取并核对指向原 Post 首发的恢复证据。"
+  defdelegate recover_post_subscription_source(registry, event),
+    to: __MODULE__.Articles.PostRecovery,
+    as: :recover_source
+
+  @doc "核验话题恢复的原首发、恢复版本与截止，选版链由话题模块复核。"
+  defdelegate recover_post_topic_source(registry, event),
+    to: __MODULE__.Articles.PostRecovery,
+    as: :recover_topic_source
+
+  @doc "核验原 Post 首发的恢复截止。"
+  defdelegate verify_post_subscription_recovery_deadline(root),
+    to: __MODULE__.Articles.PostRecovery,
+    as: :within_deadline
+
+  @doc "核验 Post 订阅首次交付的连续资格。"
+  defdelegate post_subscription_first_delivery_boundary(evidence),
+    to: __MODULE__.Articles.PostPublicationScan,
+    as: :first_delivery_boundary
+
+  @doc "在邮件授权复核后核对单条直接来源及收件人的当前权限。"
+  def verify_direct_email_source(recipient, row) do
+    __MODULE__.DirectEmailAccess.verify(recipient, row)
+  end
+
+  @doc "在收件人锁内按评论原发生、角色和提及凭据复核当前权限。"
+  defdelegate comment_inbox_proofs(recipient, rows),
+    to: __MODULE__.Comments.NoticeAccess,
+    as: :visible
+
+  @doc "按原 P1、R 和 Match 核对同一收件人的站内资格与定位。"
+  defdelegate post_inbox_proofs(recipient, rows),
+    to: __MODULE__.Articles.PostInboxAccess,
+    as: :proofs
+
+  @doc "按原编辑 R 的持久事件确定文章编辑候选。"
+  defdelegate article_edit_inbox_notice_ids(recipient, rows),
+    to: __MODULE__.Articles.EditMention,
+    as: :inbox_notice_ids
+
+  @doc "按首发原社区边界冻结提及收件人。"
+  defdelegate capture_mention_audience(site_id, boundary, recipients),
+    to: __MODULE__.Articles.MentionAudience,
+    as: :publication
+
+  @doc "复核同一首发原成员实例。"
+  defdelegate verify_mention_audience(fact, proof),
+    to: __MODULE__.Articles.MentionAudience,
+    as: :verify
+
+  @doc "按发起 Post 的原选版合并引用、话题和提及。"
+  defdelegate reconcile_reference_subscription_in_transaction(source, recipient),
+    to: __MODULE__.Mentions.SubscriptionInbox,
+    as: :reconcile
+
+  @doc "核对原引用是否仍在同一实例内，避免复用撤销前的列表。"
+  defdelegate verify_reference_inbox_versions(versions),
+    to: __MODULE__.Mentions.SubscriptionInbox,
+    as: :verify_versions
+
+  @doc "按本人原引用 Match 区分独立订阅理由。"
+  defdelegate reference_inbox_reasons(recipient, rows),
+    to: __MODULE__.Mentions.SubscriptionInbox,
+    as: :reasons
+
+  @doc "按原发起 Post 的选版及两端连续范围复核引用订阅。"
+  defdelegate reference_inbox_proofs(recipient, rows),
+    to: __MODULE__.Articles.EditTopicAccess,
+    as: :reference_proofs
+
+  @doc "按原 Ticket 活动和收件人合并角色与订阅。"
+  defdelegate reconcile_ticket_subscription_in_transaction(source, recipient),
+    to: __MODULE__.Tickets.NoticeDelivery,
+    as: :reconcile_subscription
+
+  @doc "按封存 Doc 原选版合并订阅与直接提及。"
+  defdelegate reconcile_doc_subscription_in_transaction(source, recipient),
+    to: __MODULE__.DocTree.Publish.SubscriptionInbox,
+    as: :reconcile
+
+  @doc "按封存成员与连续绑定区分 Doc 订阅候选。"
+  defdelegate doc_subscription_notice_ids(rows),
+    to: __MODULE__.DocTree.Publish.SubscriptionInbox,
+    as: :notice_ids
+
+  @doc "复核 Doc 原选版订阅理由和当前读取范围。"
+  defdelegate doc_subscription_inbox_proofs(recipient, rows),
+    to: __MODULE__.DocTree.Publish.SubscriptionInbox,
+    as: :proofs
+
+  @doc "核验本人编辑话题原 Match、连续授权与当前文章位置。"
+  defdelegate article_edit_topic_proofs(recipient, rows),
+    to: __MODULE__.Articles.EditTopicAccess,
+    as: :proofs
+
+  @doc "在收件人锁内复核原编辑证据和所在范围。"
+  def article_edit_inbox_proofs(recipient, rows) do
+    if __MODULE__.Articles.EditMention.enabled?() do
+      __MODULE__.Articles.EditMention.proofs(recipient, rows, nil)
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  @doc "在收件人锁内核对原解答范围的社区版本。"
+  defdelegate solution_inbox_scope_versions(candidates),
+    to: __MODULE__.Comments.SolutionInboxAccess,
+    as: :scope_versions
+
+  @doc "按收件人当前 Gate 核准原解答来源。"
+  defdelegate solution_inbox_viewer_proofs(recipient, proofs),
+    to: __MODULE__.Comments.SolutionInboxAccess,
+    as: :visible
+
+  @doc """
+  在隔离请求装配内校验持久原发生和原收件人。
+
+  ## Examples
+
+      CMS.verify_request_inbox_sources(recipient_id, candidates)
+  """
+  def verify_request_inbox_sources(recipient, rows) do
+    if __MODULE__.RequestFacts.enabled?() do
+      __MODULE__.RequestFacts.verify_inbox(recipient, rows)
+    else
+      {:ok, :outside}
+    end
+  end
+
+  @doc "收件人锁内按原 Ticket 发生和本人原角色核对当前授权。"
+  defdelegate ticket_inbox_proofs(recipient, rows),
+    to: __MODULE__.Tickets.NoticeAccess,
+    as: :visible
+
+  @doc "收件人锁内核实原互动与当前可读范围。"
+  defdelegate interaction_inbox_proofs(recipient, rows),
+    to: __MODULE__.Interactions.InboxAccess,
+    as: :visible
+
+  @doc "按本人关闭操作复核原评论及回复来源。"
+  defdelegate direct_comment_preference_closed_in_transaction(
+                recipient,
+                operation,
+                previous_generation
+              ),
+              to: __MODULE__.Comments.NoticeFact,
+              as: :preference_closed_in_transaction
+
+  @doc "批量读取原 Post 首发与当前公开状态，不取得文章写锁。"
+  defdelegate read_post_publication_proofs(occurrence_refs),
+    to: __MODULE__.Articles.PostPublications,
+    as: :verify
+
+  @doc "按原首发及受信收件人批量读取提及实例和终局。"
+  defdelegate publication_mention_receipts(pairs), to: __MODULE__.Mentions
+
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc "仅在隔离事务中按发生边界发现原成员实例。"
+    defdelegate discover_isolated_memberships(community, occurrence_ref, user_ids),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :discover_in_transaction
+
+    @doc "隔离待发确认前核对原实例。expected 为用户 ID 到原成员实例 ID 的映射。"
+    defdelegate verify_isolated_memberships(community, occurrence_ref, expected),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :verify_in_transaction
+
+    @doc "仅核对隔离已交付历史的当前成员条件。"
+    defdelegate current_isolated_memberships(community, user_ids),
+      to: __MODULE__.Communities.MembershipProof,
+      as: :current_in_transaction
+  end
+
+  @doc "从已授权的选定版本提取指定字段。"
+  defdelegate project(source, fields), to: __MODULE__.FrontDesk
+
+  @doc "按可信逻辑实例枚举文章及评论完整键。"
+  defdelegate scan_keys(page, ctx), to: __MODULE__.SearchArtiments.Documents
+
+  @doc "批量读取公开选版及明确的撤回、删除状态。"
+  defdelegate documents(keys, ctx), to: __MODULE__.SearchArtiments.Documents
+
+  @doc "批量确认隔离索引的文章候选，复用结构查询的公开 Gate 与显式筛选。"
+  defdelegate confirm_search_articles(query, ctx, candidates),
+    to: __MODULE__.SearchArtiments.Structured
+
+  @doc "批量确认隔离索引的评论候选和当前正文版本。"
+  defdelegate confirm_search_comments(query, ctx, candidates),
+    to: __MODULE__.SearchArtiments.CommentCandidates,
+    as: :confirm
+
+  @doc "声明当前已验证的 Post 直接匹配字段。"
+  defdelegate direct_match_fields(), to: __MODULE__.SearchArtiments.Structured
+
+  @doc "读取 Post 直接匹配的显式字段状态。"
+  defdelegate direct_match_statuses(), to: __MODULE__.SearchArtiments.Structured
+
+  @doc "在同一公开 Post 绑定上核对条件和实际输入。"
+  defdelegate match_post_conditions(resource, conditions, ctx),
+    to: __MODULE__.SearchArtiments.Structured
+
+  @doc false
+  defdelegate search_rebuild_scopes(after_id, size), to: __MODULE__.SearchArtiments.RebuildSource
+
+  @doc false
+  defdelegate search_rebuild_batch(scope, after_key, size),
+    to: __MODULE__.SearchArtiments.RebuildSource
+
+  @doc "声明社区目录检索能力。"
+  defdelegate search_resources(), to: __MODULE__.Communities.Search
+
+  @doc "按当前社区可见性发现检索范围。"
+  defdelegate search_capabilities(ctx), to: __MODULE__.Communities.Search
+
+  @doc "执行社区目录分页。"
+  defdelegate search(query, ctx, pagi), to: __MODULE__.Communities.Search
+
+  @doc "返回已授权社区建议。"
+  defdelegate suggest(query, ctx), to: __MODULE__.Communities.Search
+
+  @doc "读取 Analysis 尚未交接或入账的最早互动时间查询。"
+  defdelegate interaction_analysis_pending_query(article_id, type, emotion),
+    to: GroupherServer.CMS.Outbox.InteractionQueue,
+    as: :analysis_pending_query
+
+  @doc "供 Analysis 确认可靠来源是否仍在留存窗口中。"
+  defdelegate interaction_source_identity_query(),
+    to: GroupherServer.CMS.Outbox.InteractionQueue,
+    as: :source_identity_query
+
+  @doc "执行一个登记的互动消费角色。"
+  defdelegate consume_interaction(role),
+    to: GroupherServer.CMS.Outbox.InteractionConsumer,
+    as: :run
+
+  @doc "后台运行一次可靠互动源事件批量派发。"
+  defdelegate dispatch_interaction_events(),
+    to: GroupherServer.CMS.Outbox.InteractionDispatcher,
+    as: :run_background
+
+  @doc """
   Builds the public interaction fact query for an article or an individual comment.
 
   ## Examples
@@ -27,25 +278,10 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Insights.InteractionFacts,
     as: :facts
 
-  @doc "Schedules initial reaction member previews from effective facts at cutover."
-  defdelegate generate_member_previews(),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :generate
-
-  @doc "Publishes the current top five users for one due reaction preview batch."
-  defdelegate refresh_member_preview(batch_id),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :refresh
-
-  @doc "Replaces abandoned terminal reaction preview jobs."
-  defdelegate recover_member_previews(),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :recover
-
-  @doc "Refreshes reaction previews currently displaying a changed user profile."
-  defdelegate refresh_member_preview_profile(user),
-    to: GroupherServer.CMS.Interactions.MemberPreviews,
-    as: :profile_changed
+  @doc "清除账号脱离时的互动 Fact 与可擦除源身份。"
+  defdelegate detach_interaction_identity(user_id),
+    to: GroupherServer.CMS.Interactions,
+    as: :detach_identity
 
   @doc """
   按社区授权读取日志列表、统计或详情。
@@ -58,6 +294,9 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Logs.Workflow,
     as: :read
 
+  @doc "按稳定社区引用重新校验可读身份，载入当前日志权限事实。"
+  defdelegate log_search_scope(actor, ref), to: __MODULE__.Logs.Workflow, as: :search_scope
+
   @doc "按当前社区以及日志权限读取发现或证据。"
   defdelegate logs_findings(community, actor, action, options, scope),
     to: GroupherServer.CMS.Logs.Workflow,
@@ -68,64 +307,191 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Command.Receipt.Outcomes,
     as: :read
 
-  @doc "Communities where the browser user is Lord."
-  defdelegate credential_communities(user),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :communities
+  @doc "读取用户当前担任 Lord 的社区。"
+  def lord_communities(user_id) do
+    {:ok, __MODULE__.Communities.Admins.Lords.communities(user_id)}
+  end
 
-  @doc "Passport actions currently open to MCP credentials."
-  defdelegate mcp_open_actions,
-    to: GroupherServer.CMS.Gate.PassportAccess.Mcp,
-    as: :open_actions
+  @doc "读取用户当前担任 Lord 的社区 ID。"
+  def lord_community_ids(user_id) do
+    {:ok, __MODULE__.Communities.Admins.Lords.community_ids(user_id)}
+  end
 
-  @doc "Credential grant options for one community."
-  defdelegate credential_grant_options(community, user, open_actions),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :options
+  @doc "检查用户是否为指定社区的 Lord。"
+  def community_lord?(user_id, community_id) do
+    {:ok, __MODULE__.Communities.Admins.Lords.member?(user_id, community_id)}
+  end
 
-  @doc "Pages credentials visible to the browser user."
-  defdelegate page_credentials(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :page
+  @doc "Consumes one Widget read from a shared request quota."
+  defdelegate consume_widget_quota(type, key), to: __MODULE__.Widgets.Quota, as: :consume
 
-  @doc "返回凭据列表实际使用的 Offset 页大小。"
-  defdelegate credential_page_size(pagi),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :page_size
+  @doc "Expires completed Widget uploads abandoned for seven days and queues object cleanup."
+  defdelegate expire_widget_uploads(now), to: __MODULE__.Assets.WidgetUploads, as: :expire
 
-  @doc "Creates a credential for the browser user."
-  defdelegate create_credential(user, args, open_actions),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :create
+  @doc "Removes expired Widget quota counters."
+  defdelegate cleanup_widget_quota(), to: __MODULE__.Widgets.Quota, as: :cleanup
 
-  @doc "Issues the MCP credential approved by the signed-in browser user."
-  defdelegate issue_mcp_credential(user, binding, request_id),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials
+  @doc "Reads the default public Widget view and its community presentation."
+  defdelegate widget_bootstrap(community), to: __MODULE__.Widgets.Content, as: :bootstrap
 
-  @doc "Adds a grant to a credential."
-  defdelegate add_credential_grant(user, args, actions_by_type),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :add_grant
+  @doc "Reads one enabled public Widget view."
+  defdelegate widget_content(community, view), to: __MODULE__.Widgets.Content, as: :view
 
-  @doc "Updates a grant on a credential."
-  defdelegate update_credential_grant(user, args, actions_by_type),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :update_grant
+  @doc "Resolves an enabled installation for a registered origin."
+  defdelegate resolve_widget_installation(id, origin), to: __MODULE__.Widgets, as: :resolve
 
-  @doc "Revokes a grant from a credential."
-  defdelegate revoke_credential_grant(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :revoke_grant
+  @doc "读取讨论中当前读者可见的附件引用。"
+  defdelegate submission_attachments(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :attachments
 
-  @doc "Rotates a credential secret."
-  defdelegate rotate_credential(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :rotate
+  @doc "读取发言的管理员环境信息。"
+  defdelegate widget_environment(root, comment, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :environment
 
-  @doc "Revokes a credential."
-  defdelegate revoke_credential(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :revoke
+  @doc "读取主帖首条可见短评。"
+  defdelegate widget_annotation_summary(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :post_summary
+
+  @doc "列出有审核权限的管理员可处置的条目。"
+  defdelegate widget_management_items(root, community, user),
+    to: __MODULE__.Widgets.Discussion,
+    as: :management_items
+
+  @doc "记录一次条目移除或恢复。"
+  defdelegate moderate_widget_item(root, community, user, args),
+    to: __MODULE__.Widgets.Discussion,
+    as: :moderate_item
+
+  @doc "列出允许恢复的 Widget 回复。"
+  defdelegate recoverable_widget_replies(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :recoverable_replies
+
+  @doc "读取整帖可见标注。"
+  defdelegate page_annotations(root, community, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :annotations
+
+  @doc "读取宿主定位及筛选需要的讨论条目。"
+  defdelegate widget_locator_items(target, reader, installation, origin, slug),
+    to: __MODULE__.Widgets.Discussion,
+    as: :locator_items
+
+  @doc "兑换定位引用并按当前读者重新验证。"
+  defdelegate resolve_widget_locator(reference, installation, origin, reader),
+    to: __MODULE__.Widgets.Discussion,
+    as: :resolve_locator
+
+  @doc "按发言与读者查找单份附件。"
+  defdelegate submission_attachment(root, community, reader, owner, reference),
+    to: __MODULE__.Widgets.Discussion,
+    as: :attachment
+
+  @doc "读取已授权的原图或缩略图。"
+  defdelegate annotation_image(root, community, reader, annotation, variant),
+    to: __MODULE__.Widgets.Discussion,
+    as: :image
+
+  @doc "列出作者在所属发言中可编辑的条目。"
+  defdelegate widget_editor_items(user, community, target),
+    to: __MODULE__.Widgets.ItemEdits,
+    as: :list
+
+  @doc "为已获授权的条目替换签发上传许可。"
+  defdelegate prepare_widget_item_upload(user, community, target, type, id, command_id, file),
+    to: __MODULE__.Widgets.ItemEdits,
+    as: :upload
+
+  @doc "计算编辑器中可调整的截图选区。"
+  defdelegate widget_editor_region(anchor), to: __MODULE__.Widgets.ItemEdits, as: :editor_region
+
+  @doc "验证同源注册账号并按需签发投稿凭据。"
+  defdelegate widget_posting_account(installation, origin, cookie, issue?),
+    to: __MODULE__.Widgets.PostingCredentials,
+    as: :account
+
+  @doc "验证宿主同源账号的阅读身份。"
+  defdelegate widget_browser_reader(cookie),
+    to: __MODULE__.Widgets.PostingCredentials,
+    as: :browser_reader
+
+  @doc "为已授权的附件生成短期交付链接。"
+  defdelegate asset_attachment_read_url(asset),
+    to: __MODULE__.Assets.Capability,
+    as: :attachment_read_url
+
+  @doc "为已授权的图像版本生成短期交付链接。"
+  defdelegate asset_image_read_url(asset, version, ttl),
+    to: __MODULE__.Assets.Capability,
+    as: :image_read_url
+
+  @doc "创建属于发言命令及投稿作者的临时上传。"
+  defdelegate create_widget_upload_intent(installation, origin, token, command_id, file),
+    to: __MODULE__.Assets.Upload,
+    as: :create_widget_intent
+
+  @doc "在安装所属社区发布已验证的 Post。"
+  defdelegate publish_widget_post(
+                id,
+                origin,
+                token,
+                path,
+                category,
+                body,
+                command,
+                annotations,
+                attachments,
+                environment,
+                visibility
+              ), to: __MODULE__.Widgets.Submissions, as: :publish_widget_post
+
+  @doc "在安装内的 Post 或 Comment 上发布回复。"
+  defdelegate publish_widget_reply(id, origin, token, params),
+    to: __MODULE__.Widgets.Submissions,
+    as: :publish_widget_reply
+
+  @doc "批量读取 Widget 作者署名。"
+  defdelegate widget_content_authors(owner, ids),
+    to: __MODULE__.Widgets.Submissions,
+    as: :content_authors
+
+  @doc "读取编辑者可见的主帖副本短评。"
+  defdelegate widget_working_copy_notes(scope, ids),
+    to: __MODULE__.Widgets.Query,
+    as: :working_copy_notes
+
+  @doc "批量读取发言来源站点名称。"
+  defdelegate widget_site_names(owner, ids), to: __MODULE__.Widgets.Query, as: :site_names
+
+  @doc "返回 Widget 投稿正文的社区长度限制。"
+  def widget_body_limits do
+    %{min: __MODULE__.Artiment.Config.min_length(), max: __MODULE__.Artiment.Config.max_length()}
+  end
+
+  @doc "Batch-loads Widget creation provenance without exposing submission details."
+  defdelegate widget_submission_sources(owner, ids),
+    to: __MODULE__.Widgets.Query,
+    as: :submission_sources
+
+  @doc "Projects the saved Widget appearance and the community theme colors."
+  defdelegate widget_appearance(installation, community),
+    to: __MODULE__.Widgets.Appearance,
+    as: :project
+
+  @doc "Checks the Widget public identifier wire format."
+  defdelegate valid_widget_public_id?(id), to: __MODULE__.Widgets, as: :valid_public_id?
+
+  @doc "Reads the installation settings as the current community Lord."
+  defdelegate widget_installation(community, user), to: __MODULE__.Widgets, as: :settings
+
+  @doc "Creates or updates this community's installation and records the management change."
+  defdelegate save_widget_installation(community, user, args), to: __MODULE__.Widgets, as: :save
+
+  @doc "Replaces the specified installation ID and invalidates the previous one."
+  defdelegate rotate_widget_installation(community, user, id), to: __MODULE__.Widgets, as: :rotate
 
   @doc "Redeems one bounded acceptance credential for the trusted Auth service."
   defdelegate redeem_production_seed_login(credential, metadata),
@@ -156,6 +522,32 @@ defmodule GroupherServer.CMS do
   defdelegate page_community_admin_requests(community_ref, pagi, actor),
     to: GroupherServer.CMS.Communities.Admins,
     as: :page_requests
+
+  @doc "按原社区范围和当前权限读取单个管理员请求。"
+  defdelegate community_admin_request_detail(request_id, community_id, actor),
+    to: GroupherServer.CMS.Communities.Admins,
+    as: :request_detail
+
+  @doc "核对管理员请求事件与原社区的归属，返回稳定社区标识。"
+  defdelegate community_admin_request_scope(request_id, community_slug),
+    to: GroupherServer.CMS.Communities.Admins,
+    as: :request_scope
+
+  @doc "在收件人锁内验证管理员请求创建通知的持久证明。"
+  defdelegate verify_community_admin_request_creation(
+                id,
+                community_id,
+                revision,
+                recipient,
+                action
+              ),
+              to: GroupherServer.CMS.Communities.Admins.Requests.InboxAccess,
+              as: :verify_creation
+
+  @doc "在隔离收件箱中批量复核管理员请求的原始事实及当前准入。"
+  defdelegate community_admin_inbox_proofs(viewer, occurrences),
+    to: GroupherServer.CMS.Communities.Admins.Requests.InboxAccess,
+    as: :proofs
 
   @doc "Creates a Community Admin invite or application."
   defdelegate create_community_admin_request(
@@ -243,6 +635,49 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Articles.CoAuthors,
     as: :requests
 
+  @doc "按当前文章访问与请求身份读取共同作者请求。"
+  defdelegate article_co_author_request_detail(request_id, actor),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :request_detail
+
+  @doc "核对共同作者请求事件与原文章的归属。"
+  defdelegate article_co_author_request_scope(request_id, article_id),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :request_scope
+
+  @doc """
+  为隔离收件箱复核原请求并取社区修订。
+
+  ## Examples
+
+      CMS.article_co_author_inbox_proofs(viewer, [{request_id, revision, :created}])
+  """
+  defdelegate article_co_author_inbox_proofs(viewer, occurrences),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :inbox_request_proofs
+
+  @doc """
+  在原读取事务中复核已签发的社区修订。
+
+  ## Examples
+
+      CMS.verify_article_inbox_community_versions(%{community_id => version})
+  """
+  defdelegate verify_article_inbox_community_versions(versions),
+    to: GroupherServer.CMS.Articles.CoAuthors,
+    as: :verify_community_versions
+
+  @doc "在全局权限写事务中复核审核读取权对共同作者请求的影响。"
+  defdelegate change_co_author_review_permission(
+                user_id,
+                scope,
+                before,
+                after_permissions,
+                change
+              ),
+              to: GroupherServer.CMS.Articles.CoAuthors.ReviewAccess,
+              as: :change_permission
+
   @doc "Lists the authenticated actor's own Article co-author memberships."
   defdelegate list_own_article_co_author_memberships(actor),
     to: GroupherServer.CMS.Articles.CoAuthors,
@@ -323,6 +758,11 @@ defmodule GroupherServer.CMS do
   @doc "Builds the public Community query used by relation-backed collections."
   defdelegate communities_public_query(), to: GroupherServer.CMS.Communities, as: :public_query
 
+  @doc "按当前查看者的成员资格和社区生命周期生成列表范围。"
+  defdelegate communities_public_query(viewer),
+    to: GroupherServer.CMS.Communities,
+    as: :public_query
+
   @doc "Defines a typed CMS command Confirmation through the public CMS contract."
   defmacro command_confirmation(opts) do
     quote do
@@ -349,6 +789,141 @@ defmodule GroupherServer.CMS do
   defdelegate check_resource_access(actor, action, resource),
     to: GroupherServer.CMS.Gate,
     as: :access_check
+
+  @doc "核对同次 Post 编辑的全部直接提及。"
+  defdelegate post_edit_mention_evidence(operation, scope, recipient),
+    to: __MODULE__.Articles.EditMention,
+    as: :topic_evidence
+
+  @doc "由社区所有者管理私有成员实例。"
+  defdelegate update_private_membership(site, actor, command_id, params),
+    to: __MODULE__.Communities.PrivateMembership,
+    as: :execute
+
+  @doc "读取当前成员实例或公开范围。"
+  defdelegate private_membership_context(site_id, user_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :context
+
+  @doc "按稳定社区引用读取当前成员身份。"
+  defdelegate private_membership_context_by_ref(ref, user_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :context_by_ref
+
+  @doc "读取当前私有边界。"
+  defdelegate private_membership_boundary(site_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :boundary
+
+  @doc "在原发生事务中冻结私有边界。"
+  defdelegate private_membership_boundary_in_transaction(site_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :boundary_in_transaction
+
+  @doc "使用原私有边界筛选仍连续的成员。"
+  defdelegate private_membership_candidates(site_id, boundary),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :candidates
+
+  @doc "核验原发生时有效且连续的成员实例。"
+  defdelegate verify_private_membership(site_id, user_id, boundary, member_id),
+    to: __MODULE__.Communities.PrivateMembers,
+    as: :verify
+
+  @doc "在本人订阅命令内锁定社区并核验当前读权限。"
+  defdelegate authorize_community_subscription_in_transaction(actor, community),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :authorize
+
+  @doc "锁定原 Post 绑定并核验本人订阅的读权限。"
+  defdelegate authorize_post_subscription_in_transaction(article, actor, scope),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :authorize_post
+
+  @doc "核验请求社区的当前 Post 绑定和本人读权限。"
+  defdelegate post_subscription_scope(article, actor),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :post_scope
+
+  @doc "按社区编号定位 Ticket 订阅候选，后续由本人选择命令授权。"
+  defdelegate ticket_subscription_article(site, inner_id, actor),
+    to: __MODULE__.Tickets.NoticeAuthority,
+    as: :subscription_article
+
+  @doc "将本人 Ticket 订阅失败映射为稳定的领域错误。"
+  def ticket_subscription_error(:resource_unverified) do
+    {:error, __MODULE__.Tickets.ErrorCat.not_found()}
+  end
+
+  def ticket_subscription_error(:invalid_subscription_request) do
+    {:error, __MODULE__.Tickets.ErrorCat.invalid_ticket_content()}
+  end
+
+  def ticket_subscription_error(:stale_subscription) do
+    {:error, __MODULE__.Tickets.ErrorCat.version_conflict()}
+  end
+
+  def ticket_subscription_error(reason), do: {:error, reason}
+
+  @doc "回执读回时复核原 Post 公开范围及本人权限。"
+  defdelegate read_post_subscription_scope(article, actor, scope),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :read_post
+
+  @doc "在本人站内读事务内核对两端绑定和当前访问。"
+  defdelegate read_reference_subscription_proof(source, recipient),
+    to: __MODULE__.Mentions.SubscriptionSource,
+    as: :read_proof
+
+  @doc "核对引用两端连续绑定及原实例。"
+  defdelegate verify_reference_subscription_in_transaction(event),
+    to: __MODULE__.Mentions.SubscriptionSource,
+    as: :verify
+
+  @doc "按原封存发布读取当前 Doc 可见性。"
+  defdelegate read_doc_subscription_proof(source, match),
+    to: __MODULE__.DocTree.Publish.SubscriptionSource,
+    as: :read_proof
+
+  @doc "复核封存发布的原文章、选版及连续绑定。"
+  defdelegate verify_doc_subscription_in_transaction(source),
+    to: __MODULE__.DocTree.Publish.SubscriptionSource,
+    as: :verify
+
+  @doc "读取原 Ticket 活动与当前可见性。"
+  defdelegate read_ticket_subscription_proof(source, match),
+    to: __MODULE__.Tickets.NoticeAuthority,
+    as: :subscription_proof
+
+  @doc "在原 Ticket 订阅扫描事务中核对活动与连续绑定。"
+  defdelegate verify_ticket_subscription_in_transaction(source),
+    to: __MODULE__.Tickets.NoticeAuthority,
+    as: :verify_subscription
+
+  @doc "按原资源发生锁定域和原绑定，核对当前公开状态。"
+  defdelegate locked_post_resource_subscription(source),
+    to: __MODULE__.Comments.ResourceSubscription,
+    as: :locked
+
+  @doc "复用原资源的站内发生和授权证据。"
+  defdelegate reconcile_post_resource_subscription(fact, match, state, eligibility),
+    to: __MODULE__.Comments.ResourceSubscription,
+    as: :reconcile
+
+  @doc "在收件人读锁内批量核对原解答范围和当前可见性。"
+  defdelegate read_post_solution_proofs(matches),
+    to: __MODULE__.Comments.ResourceSolution,
+    as: :read_proofs
+
+  @doc "在收件人事务中批量复核顶层评论的原来源和当前连续范围。"
+  defdelegate read_post_comment_proofs(matches),
+    to: __MODULE__.Comments.ResourceCommentProof,
+    as: :read
+
+  @doc "在本人订阅命令中同步社区人数。"
+  defdelegate project_community_subscribers_in_transaction(community, count),
+    to: __MODULE__.Communities.Subscriptions.Policy,
+    as: :project_count
 
   @doc "检查由调用方事务持有的社区工作流准入。"
   defdelegate authorize_community_workflow_in_transaction(actor, action, community),
@@ -749,6 +1324,21 @@ defmodule GroupherServer.CMS do
     to: Insights,
     as: :resolve
 
+  @doc "在管理事务内复核定向工作的受控操作者。"
+  defdelegate authorize_directed_management(owner, action, principal),
+    to: __MODULE__.Outbox.DirectedAuthority,
+    as: :authorize
+
+  @doc "在调用方事务中查询原领域的脱敏失败状态。"
+  defdelegate directed_recovery_state(owner, event_id, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :directed_state
+
+  @doc "隔离管理入口只重投可确认的失败代次，冻结结果保留原尝试。"
+  defdelegate retry_directed_event(request, principal),
+    to: __MODULE__.Outbox.Recovery,
+    as: :retry_directed
+
   @doc "Delivers one committed CMS outbox event through its owning workflow."
   @spec deliver_outbox(atom(), Oban.Job.t()) :: Oban.Worker.result()
   def deliver_outbox(type, job), do: GroupherServer.CMS.Outbox.Workflow.perform(type, job)
@@ -764,6 +1354,16 @@ defmodule GroupherServer.CMS do
   def diagnose_outbox_failures(actor, limit \\ 50) do
     GroupherServer.CMS.Outbox.diagnose_failures(actor, limit)
   end
+
+  @doc "按配置的恢复窗口清理已经完成交付的互动载荷。"
+  defdelegate prune_interaction_sources(now, limit),
+    to: GroupherServer.CMS.Outbox.InteractionRetention,
+    as: :prune
+
+  @doc "经当前系统管理员授权，定向重新开放失败的互动待办或合并进度。"
+  defdelegate retry_interaction_work(kind, id, expected_generation, actor, reason),
+    to: GroupherServer.CMS.Outbox.InteractionRecovery,
+    as: :retry
 
   @doc "Retries one dead Outbox event after checking the current system-root Passport."
   @spec retry_outbox_event(
@@ -786,11 +1386,6 @@ defmodule GroupherServer.CMS do
   @spec articles_effect(map()) :: {:ok, term()} | {:error, term()}
   defdelegate articles_effect(effect), to: GroupherServer.CMS.Articles.Effects, as: :run
 
-  @doc "Delivers one typed Comment effect for the Jobs boundary."
-  defdelegate comments_deliver_effect(type, payload),
-    to: GroupherServer.CMS.Comments.Effects,
-    as: :deliver
-
   @doc "Resolves the canonical ArticleBinding for an Article and Community reference."
   @spec resolve_article_binding(term(), term()) ::
           {:ok, GroupherServer.CMS.Model.ArticleBinding.t()} | {:error, term()}
@@ -810,6 +1405,16 @@ defmodule GroupherServer.CMS do
 
   @doc "Delegates GroupherServer.CMS.Articles.Bindings.all/1 through the CMS Context boundary."
   defdelegate articles_bindings_all(arg1), to: GroupherServer.CMS.Articles.Bindings, as: :all
+
+  @doc "按当前读取者的社区和文章访问范围批量取统计。"
+  defdelegate article_stats_for_viewer(community, thread, inner_ids, viewer),
+    to: GroupherServer.CMS.ArticleStats,
+    as: :read_for_viewer
+
+  @doc "Reads one binding by stable Article and Community identities."
+  defdelegate article_binding(article_id, community_id),
+    to: GroupherServer.CMS.Articles.Bindings,
+    as: :fetch_binding
 
   @doc "Delegates GroupherServer.CMS.Articles.Bindings.get/2 through the CMS Context boundary."
   defdelegate articles_bindings_get(arg1, arg2),
@@ -994,6 +1599,11 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Tickets.InteractionIntents,
     as: :consume
 
+  @doc "执行 Ticket 反馈任务及其可靠失败处理。"
+  defdelegate deliver_ticket_feedback(job),
+    to: GroupherServer.CMS.Tickets.FeedbackDelivery,
+    as: :deliver
+
   @doc "Marks a feedback projection unavailable after the last job attempt."
   defdelegate mark_ticket_feedback_failed(change_id),
     to: GroupherServer.CMS.Tickets.InteractionIntents,
@@ -1013,6 +1623,18 @@ defmodule GroupherServer.CMS do
   defdelegate page_ticket_feedback(type, community, args, actor \\ nil),
     to: GroupherServer.CMS.Tickets,
     as: :feedback_page
+
+  @doc "校验建单时显式传入的标题和摘要。"
+  defdelegate validate_ticket_creation(attrs), to: __MODULE__.Tickets, as: :validate_creation
+
+  @doc "返回建单标题与摘要的 UTF-8 字节限制。"
+  defdelegate ticket_creation_limits(), to: __MODULE__.Tickets, as: :creation_limits
+
+  @doc "返回工单进度更新正文的字节上限。"
+  defdelegate ticket_update_body_limit(), to: __MODULE__.Model.TicketUpdate, as: :body_limit
+
+  @doc "按收据的 UUID 语义核验命令标识。"
+  defdelegate validate_command_id(value), to: __MODULE__.Command.Receipt
 
   @doc "Returns the static page size for Ticket offset reads."
   defdelegate ticket_default_page_size(),
@@ -1038,7 +1660,7 @@ defmodule GroupherServer.CMS do
     as: :page_internal
 
   @doc "Loads a public User Ticket by its Community-shared number."
-  defdelegate public_ticket(community, inner_id),
+  defdelegate public_ticket(community, inner_id, viewer \\ nil),
     to: GroupherServer.CMS.Tickets,
     as: :public_ticket
 
@@ -1083,7 +1705,7 @@ defmodule GroupherServer.CMS do
     as: :search_internal
 
   @doc "Computes current public User Ticket progress for a batch of Post ids."
-  defdelegate post_ticket_progress(community, post_ids),
+  defdelegate post_ticket_progress(community, post_ids, viewer \\ nil),
     to: GroupherServer.CMS.Tickets,
     as: :post_progress
 
@@ -1475,35 +2097,15 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Artiment.Config,
     as: :threads
 
-  @doc "Projects a bounded, anonymous public MentionsGraph page."
-  defdelegate page_mention_graph(community, focus, after_cursor, first),
-    to: GroupherServer.CMS.ArtimentMentions.MentionsGraph,
+  @doc "按公开定位读取请求社区中的关系和评论。"
+  defdelegate mention_page(community, direction, locator, after_cursor, first),
+    to: GroupherServer.CMS.Mentions.Public,
     as: :page
 
   @doc "Reads Artiment status independently of graph relationships."
   defdelegate artiment_status(community, locator),
     to: GroupherServer.CMS.FrontDesk,
     as: :artiment_status
-
-  @doc "Reads the opaque MentionsGraph revision after validating its focus."
-  defdelegate mention_graph_revision(community, focus),
-    to: GroupherServer.CMS.ArtimentMentions.MentionsGraph,
-    as: :revision
-
-  @doc "Lists public Comment seeds for one readable Article focus."
-  defdelegate page_mention_graph_article_comments(community, focus, after_cursor, first),
-    to: GroupherServer.CMS.ArtimentMentions.MentionsGraph,
-    as: :article_comments
-
-  @doc "Lists current Mentions written by one public source."
-  defdelegate page_outgoing_mentions(community, source, pagi),
-    to: GroupherServer.CMS.ArtimentMentions.Query,
-    as: :mentions
-
-  @doc "Lists public sources that currently mention a target."
-  defdelegate page_incoming_mentions(community, target, pagi),
-    to: GroupherServer.CMS.ArtimentMentions.Query,
-    as: :mentioned_by
 
   @doc "Delegates GroupherServer.CMS.Artiment.Threads.article_enums/0 through the CMS Context boundary."
   defdelegate artiment_threads_article_enums(),
@@ -1580,6 +2182,14 @@ defmodule GroupherServer.CMS do
     to: Comments,
     as: :paged_comments_participants
 
+  @doc "Creates a comment with its non-Post contribution."
+  defdelegate create_contributing_comment(thread, article, body_bag, user, command_id),
+    to: Comments
+
+  @doc "Replies to a comment with its contribution."
+  defdelegate reply_with_contribution(comment, body_bag, user, command_id, community_slug),
+    to: Comments
+
   @doc "Delegates GroupherServer.CMS.Comments.create_comment_result/5 through the CMS Context boundary."
   defdelegate create_comment(thread, article, body_bag, user, command_id),
     to: GroupherServer.CMS.Comments,
@@ -1605,16 +2215,15 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Comments,
     as: :delete_comment_result
 
+  defdelegate restore_comment(comment, user, command_id, community),
+    to: GroupherServer.CMS.Comments,
+    as: :restore_comment_result
+
   @doc "Delegates GroupherServer.CMS.Comments.comment_view/1 through the CMS Context boundary."
   defdelegate comment_view(arg1), to: GroupherServer.CMS.Comments, as: :comment_view
 
   @doc "Delegates GroupherServer.CMS.Comments.comment_view/2 through the CMS Context boundary."
   defdelegate comment_view(arg1, arg2), to: GroupherServer.CMS.Comments, as: :comment_view
-
-  @doc "Reads one graph-confirmed Comment independently of its parent body."
-  defdelegate mentioned_comment(community, locator, viewer),
-    to: GroupherServer.CMS.Comments,
-    as: :mentioned_comment
 
   @doc "Builds the typed error for a Comment whose body row is missing."
   def comment_body_not_found_error do
@@ -1675,6 +2284,17 @@ defmodule GroupherServer.CMS do
   defdelegate update_comment(arg1, arg2, arg3, arg4, command_id, arg6),
     to: GroupherServer.CMS.Comments,
     as: :update_comment_result
+
+  defdelegate update_comment(
+                comment,
+                body,
+                version,
+                actor,
+                command_id,
+                community,
+                annotation_notes,
+                item_edits \\ []
+              ), to: GroupherServer.CMS.Comments, as: :update_comment_result
 
   @doc "Delegates GroupherServer.CMS.Comments.viewer_states/3 through the CMS Context boundary."
   defdelegate comment_viewer_states(arg1, arg2, arg3),
@@ -1835,11 +2455,6 @@ defmodule GroupherServer.CMS do
   defdelegate tag_article(article, tag_id, actor, command_id),
     to: GroupherServer.CMS.Communities,
     as: :set_tag
-
-  @doc "Delegates GroupherServer.CMS.Communities.subscribe_default_ifnot/1 through the CMS Context boundary."
-  defdelegate communities_subscribe_default_ifnot(arg1),
-    to: GroupherServer.CMS.Communities,
-    as: :subscribe_default_ifnot
 
   @doc "Delegates GroupherServer.CMS.Communities.subscribe/3 through the CMS Context boundary."
   defdelegate subscribe_to_community(arg1, arg2, command_id),
@@ -2294,6 +2909,19 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.DocTree.Commands.ReleaseQueue,
     as: :execute
 
+  @doc "判断社区是否启用了给定文章板块。"
+  defdelegate community_thread_enabled?(community, thread),
+    to: GroupherServer.CMS.Communities.Enable,
+    as: :thread?
+
+  @doc "读取社区当前生效的分页配置。"
+  defdelegate community_pagination_mode(slug),
+    to: GroupherServer.CMS.Dashboard.PagiMode,
+    as: :for_community
+
+  @doc "生成文章的公开路径。"
+  defdelegate article_url(target), to: GroupherServer.CMS.FrontDesk
+
   @doc "Delegates GroupherServer.CMS.FrontDesk.community/1 through the CMS Context boundary."
   defdelegate resolve_community_ref(arg1), to: GroupherServer.CMS.FrontDesk, as: :community
 
@@ -2372,6 +3000,11 @@ defmodule GroupherServer.CMS do
   defdelegate page_upvoters(arg1, arg2),
     to: GroupherServer.CMS.Interactions,
     as: :upvoted_users
+
+  @doc "Reads Article command state through the Interaction owner."
+  defdelegate interactions_article_command_state(article, viewer),
+    to: GroupherServer.CMS.Interactions,
+    as: :article_command_state
 
   @doc "Delegates GroupherServer.CMS.Interactions.viewer_state/2 through the CMS Context boundary."
   defdelegate interactions_viewer_state(arg1, arg2),
@@ -2527,6 +3160,16 @@ defmodule GroupherServer.CMS do
   defdelegate wallpaper_settings(arg1),
     to: GroupherServer.CMS.Wallpaper,
     as: :wallpaper_settings
+
+  @doc "Reads authorized Wallpaper editor settings."
+  defdelegate wallpaper_editor_settings(community_id, actor),
+    to: GroupherServer.CMS.Wallpaper,
+    as: :editor_settings
+
+  @doc "Reads authorized Wallpaper editor history."
+  defdelegate wallpaper_editor_history(community_id, theme, actor),
+    to: GroupherServer.CMS.Wallpaper,
+    as: :editor_history
 
   @doc "Delegates GroupherServer.CMS.Wallpaper.wallpaper/1 through the CMS Context boundary."
   defdelegate wallpaper(arg1), to: GroupherServer.CMS.Wallpaper, as: :wallpaper
@@ -2766,6 +3409,12 @@ defmodule GroupherServer.CMS do
   defdelegate front_desk_comment(arg1, arg2, arg3),
     to: GroupherServer.CMS.FrontDesk,
     as: :comment
+
+  @doc "复核已获站内授权的原发生，返回当前公开定位。"
+  defdelegate inbox_target(viewer, fact), to: __MODULE__.InboxTarget, as: :read
+
+  @doc "从已经授权的文章和社区定位生成前台链接。"
+  defdelegate front_desk_article_url(target), to: __MODULE__.FrontDesk, as: :article_url
 
   @doc "读取与 ArticleLite 列表一致的发布摘要。"
   defdelegate front_desk_article_lite(ref), to: GroupherServer.CMS.FrontDesk, as: :article_lite
@@ -3162,6 +3811,11 @@ defmodule GroupherServer.CMS do
   defdelegate community_passport_scope(actor, community),
     to: __MODULE__.Gate.PassportAccess,
     as: :community_scope
+
+  @doc "列出当前凭据仍可访问的社区和能力。"
+  defdelegate authorized_communities(actor, actions),
+    to: __MODULE__.Gate.PassportAccess.CredentialScope,
+    as: :authorized_communities
 
   @doc "Pages Community Article Trash through the CMS Context boundary."
   defdelegate page_community_trash(community_ref, actor, thread, pagi),

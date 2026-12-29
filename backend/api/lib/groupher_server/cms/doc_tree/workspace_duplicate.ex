@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDuplicate do
          %{type: type} = source <- Enum.find(rows, &(&1.node_id == node_id)),
          true <- type in [:page, :link],
          title <- copy_title(source, rows),
-         {:ok, content} <- copy_content(site, source, title, actor),
+         {:ok, content} <- copy_content(site, source, title, actor, operation_ref),
          node <-
            source
            |> Map.take(@fields)
@@ -52,11 +52,11 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDuplicate do
     end
   end
 
-  defp copy_content(_site, %{type: :link}, _title, _actor) do
+  defp copy_content(_site, %{type: :link}, _title, _actor, _operation_ref) do
     {:ok, %{article_id: nil, working_copy_id: nil}}
   end
 
-  defp copy_content(site, %{doc_id: id}, title, actor) do
+  defp copy_content(site, %{doc_id: id}, title, actor, operation_ref) do
     with {:ok, :pass} <- CMS.DocTree.Commands.QueueAccess.authorize(site, id, actor),
          {:ok, state} <- DefaultCopy.load(site, id),
          true <- state.lifecycle.state in [:draft, :published],
@@ -69,7 +69,13 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDuplicate do
            )
            |> Map.merge(%{title: title, tag_ids: content.tags, asset_refs: content.asset_refs}),
          {:ok, created} <-
-           CMS.Docs.Content.create_workspace(site, attrs, actor, {source, content.cover_refs}) do
+           CMS.Docs.Content.create_workspace(
+             site,
+             attrs,
+             actor,
+             operation_ref,
+             {source, content.cover_refs}
+           ) do
       {:ok, %{article_id: created.article.id, working_copy_id: created.working_copy.id}}
     else
       false -> {:error, :invalid_doc_lifecycle}

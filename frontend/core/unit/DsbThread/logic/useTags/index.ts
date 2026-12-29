@@ -13,6 +13,8 @@ import useTagsEditor from '~/unit/DsbThread/Tags/store/hooks'
 import useDerived, { type TRet as TDerived } from './useDerived'
 import useUtils from './useUtils'
 
+const EMPTY_TAG_GROUPS: TTagGroup[] = []
+
 type TUpdateSession = { source: 'inline' | 'form'; id: number }
 
 type TRet = TDerived & {
@@ -53,7 +55,7 @@ export default function useTags(): TRet {
         }
       : {}),
   } as UseQueryOptions<TTagGroup[]>)
-  const confirmedTagGroups = tagGroupsQuery.data ?? []
+  const confirmedTagGroups = tagGroupsQuery.data ?? EMPTY_TAG_GROUPS
   const sortState = tagsEditor.sorting[activeTagThread]
   const tagGroups = useMemo(
     () => applyTagSortOrder(confirmedTagGroups, sortState?.draft ?? null),

@@ -1,0 +1,607 @@
+{
+  "status": "passed",
+  "test_count": 7,
+  "test_failures": 0,
+  "test_duration_seconds": 24.5,
+  "seed": 363144,
+  "root": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher",
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test",
+  "database_reused": "owned test database from d12-v1-original-distributed-c24-r1; all fixtures newly scoped",
+  "expected_warning_count": 5,
+  "expected_warning_reason": "one deliberate rollback injection for each of five variants",
+  "sources": {
+    "scripts/experiments/interaction-a0/diagnostics/capture.exs": "e8a09dcf2623fee20ea3862828c85af9e0785f413d564fd333f7ad4e192d2045",
+    "scripts/experiments/interaction-a0/diagnostics/paths.exs": "2747949d0307e2bdd9cf8473e9a70550d4f6393b28dfaedd5c6b0499d571bbe3",
+    "scripts/experiments/interaction-a0/diagnostics/boundary.exs": "8c6d85b05fad0af124fdb6e82b057f81698534953153aca8fc9991ec7a4f1ced",
+    "scripts/experiments/interaction-a0/diagnostics/article-stats-sql.exs": "c4803434496a6f6a35cce00711290eb7ce40bc7468e5ecd11854d00923d0c1c0",
+    "scripts/experiments/interaction-a0/diagnostics/projection-sql.exs": "23b3fdf84120c03ee22042bfc64ebcfac04dddd3c19b40cb96475d65c595b142",
+    "backend/api/test/performance/interaction_a0/diagnostics/correctness_test.exs": "8ee67060ae664ddf17a78539b38ac74b9096df32ef228a221c668e22a19cb73f"
+  },
+  "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/diagnostics/d12-correctness-r1/branches.ndjson",
+  "raw_sha256": "dec89d50f402b33755273c197763621003cf1cee59b26c7bbf7f9607c438f0aa",
+  "branch_samples": 56,
+  "rows": [
+    {
+      "variant": "original",
+      "branch": "first_add",
+      "all_statements": 32,
+      "verbs": {
+        "SELECT": 25,
+        "UPDATE": 2,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "replay",
+      "all_statements": 29,
+      "verbs": {
+        "SELECT": 25,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "unchanged",
+      "all_statements": 32,
+      "verbs": {
+        "SELECT": 26,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "first_remove",
+      "all_statements": 31,
+      "verbs": {
+        "SELECT": 25,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "DELETE": 1,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "old_add_replay_after_remove",
+      "all_statements": 29,
+      "verbs": {
+        "SELECT": 25,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "anonymous_rejection",
+      "all_statements": 0,
+      "verbs": {}
+    },
+    {
+      "variant": "original",
+      "branch": "missing_target",
+      "all_statements": 6,
+      "verbs": {
+        "SELECT": 6
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "rollback_after_fact",
+      "all_statements": 24,
+      "verbs": {
+        "SELECT": 19,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "community_became_read_only",
+      "all_statements": 28,
+      "verbs": {
+        "SELECT": 23,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "article_archived",
+      "all_statements": 28,
+      "verbs": {
+        "SELECT": 23,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "original",
+      "branch": "binding_hidden",
+      "all_statements": 6,
+      "verbs": {
+        "SELECT": 6
+      }
+    },
+    {
+      "variant": "thin_result",
+      "branch": "minimum_fields_diagnostic_only",
+      "all_statements": 13,
+      "verbs": {
+        "SELECT": 6,
+        "UPDATE": 2,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "first_add",
+      "all_statements": 19,
+      "verbs": {
+        "SELECT": 12,
+        "UPDATE": 2,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "replay",
+      "all_statements": 16,
+      "verbs": {
+        "SELECT": 12,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "unchanged",
+      "all_statements": 19,
+      "verbs": {
+        "SELECT": 13,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "first_remove",
+      "all_statements": 18,
+      "verbs": {
+        "SELECT": 12,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "DELETE": 1,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "old_add_replay_after_remove",
+      "all_statements": 16,
+      "verbs": {
+        "SELECT": 12,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "anonymous_rejection",
+      "all_statements": 0,
+      "verbs": {}
+    },
+    {
+      "variant": "identity",
+      "branch": "missing_target",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "rollback_after_fact",
+      "all_statements": 11,
+      "verbs": {
+        "SELECT": 6,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "community_became_read_only",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "article_archived",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "identity",
+      "branch": "binding_hidden",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "first_add",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 8,
+        "UPDATE": 2,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "replay",
+      "all_statements": 12,
+      "verbs": {
+        "SELECT": 8,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "unchanged",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 9,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "first_remove",
+      "all_statements": 14,
+      "verbs": {
+        "SELECT": 8,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "DELETE": 1,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "old_add_replay_after_remove",
+      "all_statements": 12,
+      "verbs": {
+        "SELECT": 8,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "anonymous_rejection",
+      "all_statements": 0,
+      "verbs": {}
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "missing_target",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "rollback_after_fact",
+      "all_statements": 11,
+      "verbs": {
+        "SELECT": 6,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "community_became_read_only",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "article_archived",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "fact_fused",
+      "branch": "binding_hidden",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "first_add",
+      "all_statements": 17,
+      "verbs": {
+        "SELECT": 10,
+        "UPDATE": 2,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "replay",
+      "all_statements": 14,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "unchanged",
+      "all_statements": 17,
+      "verbs": {
+        "SELECT": 11,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "first_remove",
+      "all_statements": 16,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "DELETE": 1,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "old_add_replay_after_remove",
+      "all_statements": 14,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "anonymous_rejection",
+      "all_statements": 0,
+      "verbs": {}
+    },
+    {
+      "variant": "stats",
+      "branch": "missing_target",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "rollback_after_fact",
+      "all_statements": 11,
+      "verbs": {
+        "SELECT": 6,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "community_became_read_only",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "article_archived",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "stats",
+      "branch": "binding_hidden",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "first_add",
+      "all_statements": 16,
+      "verbs": {
+        "SELECT": 9,
+        "UPDATE": 2,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "replay",
+      "all_statements": 13,
+      "verbs": {
+        "SELECT": 9,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "unchanged",
+      "all_statements": 16,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "first_remove",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 9,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "DELETE": 1,
+        "UPDATE": 1,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "old_add_replay_after_remove",
+      "all_statements": 13,
+      "verbs": {
+        "SELECT": 9,
+        "BEGIN": 1,
+        "INSERT": 2,
+        "COMMIT": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "anonymous_rejection",
+      "all_statements": 0,
+      "verbs": {}
+    },
+    {
+      "variant": "combined",
+      "branch": "missing_target",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "rollback_after_fact",
+      "all_statements": 11,
+      "verbs": {
+        "SELECT": 6,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "community_became_read_only",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "article_archived",
+      "all_statements": 15,
+      "verbs": {
+        "SELECT": 10,
+        "BEGIN": 1,
+        "INSERT": 3,
+        "ROLLBACK": 1
+      }
+    },
+    {
+      "variant": "combined",
+      "branch": "binding_hidden",
+      "all_statements": 4,
+      "verbs": {
+        "SELECT": 4
+      }
+    }
+  ]
+}

@@ -123,11 +123,14 @@ test('partial updates retain secrets, resets remove overrides, and concurrent pa
     store.update('phoenix', { DB_NAME: 'groupher_patch_test' }),
     store.update('phoenix', { DB_POOL_SIZE: '12' }),
   ])
-  assert.deepEqual({ ...(await readServiceLocalEnvironment(phoenix, root)) }, {
-    DB_PASSWORD: 'keep-secret',
-    DB_NAME: 'groupher_patch_test',
-    DB_POOL_SIZE: '12',
-  })
+  assert.deepEqual(
+    { ...(await readServiceLocalEnvironment(phoenix, root)) },
+    {
+      DB_PASSWORD: 'keep-secret',
+      DB_NAME: 'groupher_patch_test',
+      DB_POOL_SIZE: '12',
+    },
+  )
   const result = await store.update('phoenix', { DB_NAME: null, DB_POOL_SIZE: null })
   assert.equal(result.entries.find((item) => item.key === 'DB_NAME')?.value, 'groupher_server_dev')
   assert.equal((await readServiceLocalEnvironment(phoenix, root)).DB_PASSWORD, 'keep-secret')
@@ -141,7 +144,7 @@ test('managed identity, cross-service settings and malformed values fail without
   for (const changes of [
     { PHX_JWT_SECRET: 'override' },
     { SERVICE_AUTH_CLIENT_SECRET: null },
-    { DASH_DEFAULT_COMMUNITY: 'home' },
+    { WORKSPACE_DEFAULT_COMMUNITY: 'home' },
     { DB_PORT: 'bad' },
     { DB_NAME: 'first\nSECOND=value' },
     { DB_NAME: 2 },

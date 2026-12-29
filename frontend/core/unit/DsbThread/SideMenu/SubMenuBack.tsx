@@ -1,77 +1,56 @@
 import * as Icon from '@groupher/icons/site'
-import { useLocation, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { type MouseEvent, useRef } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import { dsbRoutes, parseDsbPathname, resolveDsbRoute, toDsbTargetFromPath } from '~/platform'
+import { parseDsbPathname } from '~/platform'
 
-import { MENU_VIEW } from '../constant'
-import { runBeforeDashboardBack } from './beforeBack'
-import { dispatchMenuView, resolveMainTab } from './events'
+import { menuViewForPath, resolveReturnPath, workspaceFallbackHref } from './navigation'
 import useSalon from './salon/sub_menu_back'
+import useConfirmedWorkspaceLocation from './useConfirmedWorkspaceLocation'
+import useWorkspaceMenuAccess from './useWorkspaceMenuAccess'
 
 type TProps = {
-  currentBase: string
-  dashboardBase: string
   fallbackHref: string
   returnTo: string | null
   title?: Parameters<ReturnType<typeof useTrans>['t']>[0]
 }
 
 export default function SubMenuBack({
-  currentBase,
-  dashboardBase,
   fallbackHref,
   returnTo,
   title = 'dsb.menu.doc.back',
 }: TProps) {
   const { t } = useTrans()
-  const { pathname, searchStr } = useLocation()
+  const { pathname, searchStr } = useConfirmedWorkspaceLocation()
   const navigate = useNavigate()
   const meta = parseDsbPathname(pathname)
   const community = meta?.community ?? ''
   const s = useSalon()
   const navigating = useRef(false)
-  const isValidReturn = Boolean(
-    returnTo?.startsWith(dashboardBase) && !returnTo.startsWith(currentBase),
+  const { canAccess, defaultPath } = useWorkspaceMenuAccess()
+  const currentView = menuViewForPath(pathname)
+  const defaultHref = defaultPath ? workspaceFallbackHref(community, defaultPath, searchStr) : null
+  const backHref = resolveReturnPath(
+    [returnTo, fallbackHref, defaultHref],
+    community,
+    currentView,
+    canAccess,
   )
-  const backHref = isValidReturn ? (returnTo ?? fallbackHref) : fallbackHref
-
-  const switchToMainMenu = (): void => {
-    dispatchMenuView({
-      mainTab: resolveMainTab(backHref, dashboardBase),
-      view: MENU_VIEW.MAIN,
-    })
-  }
 
   const handleBack = async (event: MouseEvent<HTMLButtonElement>): Promise<void> => {
     event.preventDefault()
-    if (navigating.current) return
+    if (navigating.current || !backHref) return
 
     navigating.current = true
-    const canLeave = await runBeforeDashboardBack()
-    if (!canLeave) {
+    try {
+      await navigate({ to: backHref as never })
+    } finally {
       navigating.current = false
-      return
     }
-
-    switchToMainMenu()
-    const target = toDsbTargetFromPath(backHref)
-    if (target) {
-      void navigate({
-        to: resolveDsbRoute(target, {
-          currentSearch: new URLSearchParams(searchStr),
-        }) as never,
-      })
-    } else if (community) {
-      void navigate({
-        to: resolveDsbRoute(dsbRoutes.overview({ community }), {
-          currentSearch: new URLSearchParams(searchStr),
-        }) as never,
-      })
-    }
-    navigating.current = false
   }
+
+  if (!backHref) return null
 
   return (
     <button type='button' className={s.wrapper} onClick={handleBack} aria-label={t(title)}>

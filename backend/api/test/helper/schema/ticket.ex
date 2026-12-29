@@ -34,7 +34,7 @@ defmodule GroupherServer.Test.Helper.Schema.Ticket do
 
   def q(:ticket_internal) do
     """
-    query($community: String!, $id: ID!) {
+    query($community: String!, $id: UUID!) {
       ticketInternal(community: $community, id: $id) {
         id
         innerId

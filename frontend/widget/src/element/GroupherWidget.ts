@@ -1,584 +1,873 @@
-import { LitElement, html, type PropertyValues } from 'lit'
+import { LitElement, html, nothing, unsafeCSS } from 'lit'
 
-import { fetchContentData, fetchHomeData, submitFeedback } from '../api/client'
-import {
-  createDefaultWidgetState,
-  type WidgetBootConfig,
-  type WidgetContentView,
-  type WidgetContentState,
-  type WidgetContentItem,
-  type WidgetPageContext,
-  type WidgetState,
-  type WidgetView,
-  WidgetListStatus,
-  resolveCommunityFromWidgetKey,
-} from '../app/state'
-import { renderLauncher } from '../components/Launcher'
-import { renderPanel } from '../components/Panel'
+import { DraftStore } from '../annotations/storage'
+import { annotationLabels } from '../annotations/types'
+import type { Annotation, DraftAttachment, DraftTarget } from '../annotations/types'
+import { bootstrap, readView } from '../api/client'
+import { VIEWS, type WidgetBootstrap, type WidgetContent, type WidgetView } from '../api/contract'
+import { publicLink, renderContent } from '../components/ContentList'
+import { widgetCopy } from '../components/copy'
+import { icon } from '../components/icons'
+import { renderPostComposerOptions } from '../components/PostComposerOptions'
+import { renderScreenshot } from '../components/Screenshot'
+import type { WidgetPageContext } from '../loader/install'
 
-import widgetStyles from '../styles.css?inline'
-
-const FALLBACK_COMMUNITY = 'groupher'
-const DEFAULT_MOCK_DELAY_MS = 700
-
-const initialRequestState = (): WidgetContentState => ({ status: 'idle', items: [] })
-
-const getMockDelay = (): number =>
-  DEFAULT_MOCK_DELAY_MS + Math.floor(Math.random() * DEFAULT_MOCK_DELAY_MS * 0.4)
-
-const createMockItems = (prefix: string): WidgetContentItem[] => [
-  {
-    id: `${prefix}-1`,
-    title: `${prefix} item A`,
-    digest: '模拟条目：展示真实加载后的内容形态。',
-    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 8).toISOString(),
-  },
-  {
-    id: `${prefix}-2`,
-    title: `${prefix} item B`,
-    digest: '这是给 v1 体验准备的 mock 数据，不接入真实 API。',
-    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-  },
-  {
-    id: `${prefix}-3`,
-    title: `${prefix} item C`,
-    digest: '用于确认切换 Tab/重试等交互行为。',
-    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 26).toISOString(),
-  },
-]
+import widgetStyles from '../salon/panel.css?inline'
 
 export const GROUPHER_WIDGET_TAG = 'groupher-widget'
 
-/**
- * Own the Widget Shadow DOM, state machine, and public runtime lifecycle.
- */
+type Controller = import('../annotations/controller').AnnotationController
+
+function isAnnotation(value: unknown): value is Annotation {
+  if (!value || typeof value !== 'object') return false
+  const item = value as Partial<Annotation>
+  return (
+    typeof item.id === 'string' &&
+    (item.type === 'point' ||
+      item.type === 'element' ||
+      item.type === 'region' ||
+      item.type === 'text') &&
+    !!item.identity &&
+    typeof item.identity.pageKey === 'string' &&
+    typeof item.identity.origin === 'string'
+  )
+}
+
+function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
+  return `${(size / 1024 / 1024).toFixed(1)} MB`
+}
+
 export class GroupherWidgetElement extends LitElement {
-  static properties = {
-    widgetState: { attribute: false, state: true },
+  static styles = unsafeCSS(widgetStyles)
+
+  endpoint!: URL
+  wallpaper = 'amber-mauve'
+  private current?: WidgetView
+  private installation?: WidgetBootstrap
+  private cache = new Map<WidgetView, WidgetContent>()
+  private loading = new Set<WidgetView | 'bootstrap'>()
+  private failed = new Set<WidgetView | 'bootstrap'>()
+  private position = new Map<WidgetView, number>()
+  private requests = new AbortController()
+  private failedLogo?: string
+  private expanded = false
+  private opened = false
+  private panelAnimation?: Animation
+  private trigger?: HTMLElement
+  private viewport = window.matchMedia('(max-width: 520px)')
+  private overflow?: string
+
+  private pageContext: WidgetPageContext | null = null
+  private restoringDraft?: Promise<void>
+  private draftReady = false
+  private store?: DraftStore
+  private unsubscribe?: () => void
+  private annotations?: Controller
+  private annotationLoading = false
+  private samples: Annotation[] = []
+  private screenshotId?: string
+  private screenshotEditor?: import('../components/ScreenshotEditor').ScreenshotEditor
+  private body = ''
+  private attachments: DraftAttachment[] = []
+  private previewRenderer?: typeof import('../components/PostPreview').renderPostPreview
+  private previewing = false
+  private publishing = false
+  private publishStatus = ''
+  private validationError = ''
+
+  private get dialog() {
+    return this.renderRoot.querySelector('dialog')!
+  }
+  private get scroller() {
+    return this.renderRoot.querySelector<HTMLElement>('[role="tabpanel"]')
   }
 
-  declare private widgetState: WidgetState
-
-  private homeRequestId = 0
-  private homeAbortController: AbortController | null = null
-  private feedbackRequestId = 0
-  private feedbackAbortController: AbortController | null = null
-  private contentRequestIds = {
-    posts: 0,
-    changelog: 0,
-    docs: 0,
-  }
-  private contentAbortControllers: Record<WidgetContentView, AbortController | null> = {
-    posts: null,
-    changelog: null,
-    docs: null,
+  connectedCallback() {
+    super.connectedCallback()
+    this.viewport.addEventListener('change', this.resize)
+    window.addEventListener('pagehide', this.flushDraft)
+    const widgetId = this.endpoint?.searchParams.get('widgetId') ?? 'w_unknown'
+    this.draftReady = false
+    this.store = new DraftStore(widgetId)
+    this.unsubscribe = this.store.subscribe(this.syncDraft)
+    const samples = window.__GROUPHER_ANNOTATION_SAMPLES__
+    if (Array.isArray(samples)) this.samples = samples.filter(isAnnotation)
+    this.restoringDraft = this.restoreDraft()
   }
 
-  constructor() {
-    super()
-    this.widgetState = createDefaultWidgetState()
-  }
-
-  protected createRenderRoot(): ShadowRoot {
-    const root = super.createRenderRoot() as ShadowRoot
-    const style = document.createElement('style')
-    style.dataset.groupherWidgetStyles = ''
-    style.textContent = widgetStyles
-    root.append(style)
-    return root
-  }
-
-  protected updated(changed: PropertyValues): void {
-    if (!changed.has('widgetState')) return
-    this.dataset.open = String(this.widgetState.open)
-    this.dataset.view = this.widgetState.view
-  }
-
-  private get runtimeBaseUrl(): string {
-    return window.__groupherWidgetLoaderState?.runtimeBaseUrl || `${window.location.origin}/`
-  }
-
-  private cleanupRequests(): void {
-    this.homeRequestId += 1
-    this.feedbackRequestId += 1
-    this.homeAbortController?.abort()
-    this.homeAbortController = null
-    this.feedbackAbortController?.abort()
-    this.feedbackAbortController = null
-    ;(Object.keys(this.contentAbortControllers) as WidgetContentView[]).forEach((view) => {
-      this.contentRequestIds[view] += 1
-      this.contentAbortControllers[view]?.abort()
-      this.contentAbortControllers[view] = null
-    })
-  }
-
-  private resolveCommunity(): string {
-    return resolveCommunityFromWidgetKey(this.widgetState.config.widgetKey) || FALLBACK_COMMUNITY
-  }
-
-  private getMockHomeData(): { posts: number; changelog: number; docs: number } {
-    return {
-      posts: 14,
-      changelog: 6,
-      docs: 9,
-    }
-  }
-
-  private getMockContent(view: WidgetContentView): WidgetContentItem[] {
-    if (view === 'posts') return createMockItems('Posts')
-    if (view === 'changelog') return createMockItems('Changelog')
-    return createMockItems('Docs')
-  }
-
-  private get isMock(): boolean {
-    return this.widgetState.config.mock === true
-  }
-
-  private waitForMock(ms: number, signal?: AbortSignal): Promise<boolean> {
-    return new Promise((resolve) => {
-      if (!signal) {
-        window.setTimeout(() => resolve(true), ms)
-        return
-      }
-
-      if (signal.aborted) {
-        resolve(false)
-        return
-      }
-
-      const timeout = window.setTimeout(() => {
-        cleanup()
-        resolve(true)
-      }, ms)
-
-      const cleanup = (): void => {
-        window.clearTimeout(timeout)
-        signal.removeEventListener('abort', onAbort)
-      }
-
-      const onAbort = (): void => {
-        cleanup()
-        resolve(false)
-      }
-
-      signal.addEventListener('abort', onAbort, { once: true })
-    })
-  }
-
-  private updateContentState(view: WidgetContentView, updates: Partial<WidgetContentState>): void {
-    if (view === 'posts') {
-      this.widgetState = {
-        ...this.widgetState,
-        posts: {
-          ...this.widgetState.posts,
-          ...updates,
-          items: updates.items ?? this.widgetState.posts.items,
-        },
-      }
-      return
-    }
-
-    if (view === 'changelog') {
-      this.widgetState = {
-        ...this.widgetState,
-        changelog: {
-          ...this.widgetState.changelog,
-          ...updates,
-          items: updates.items ?? this.widgetState.changelog.items,
-        },
-      }
-      return
-    }
-
-    this.widgetState = {
-      ...this.widgetState,
-      docs: {
-        ...this.widgetState.docs,
-        ...updates,
-        items: updates.items ?? this.widgetState.docs.items,
-      },
-    }
-  }
-
-  private setStatus(view: WidgetContentView, status: WidgetListStatus): void {
-    this.updateContentState(view, {
-      status,
-      error: undefined,
-      items: status === 'loading' ? [] : undefined,
-    })
-  }
-
-  private async loadHome(force = false): Promise<void> {
-    if (
-      !force &&
-      (this.widgetState.home.status === 'loading' || this.widgetState.home.status === 'ready')
-    ) {
-      return
-    }
-
-    const requestId = ++this.homeRequestId
-    const community = this.resolveCommunity()
-    this.homeAbortController?.abort()
-    this.homeAbortController = new AbortController()
-    this.widgetState = {
-      ...this.widgetState,
-      home: {
-        ...this.widgetState.home,
-        status: 'loading',
-        error: undefined,
-      },
-    }
-
-    if (this.isMock) {
-      const shouldContinue = await this.waitForMock(getMockDelay(), this.homeAbortController.signal)
-
-      if (!shouldContinue || requestId !== this.homeRequestId || !this.isConnected) return
-
-      const mock = this.getMockHomeData()
-      this.widgetState = {
-        ...this.widgetState,
-        community,
-        home: {
-          status: 'ready',
-          posts: mock.posts,
-          changelog: mock.changelog,
-          docs: mock.docs,
-        },
-        posts:
-          this.widgetState.posts.status === 'idle' ? initialRequestState() : this.widgetState.posts,
-        changelog:
-          this.widgetState.changelog.status === 'idle'
-            ? initialRequestState()
-            : this.widgetState.changelog,
-        docs:
-          this.widgetState.docs.status === 'idle' ? initialRequestState() : this.widgetState.docs,
-      }
-      return
-    }
-
-    const response = await fetchHomeData({
-      baseUrl: this.runtimeBaseUrl,
-      widgetKey: this.widgetState.config.widgetKey,
-      community,
-      signal: this.homeAbortController.signal,
-    })
-
-    if (requestId !== this.homeRequestId || !this.isConnected) return
-
-    if (!response.ok) {
-      this.widgetState = {
-        ...this.widgetState,
-        home: {
-          status: 'error',
-          posts: 0,
-          changelog: 0,
-          docs: 0,
-          error: response.error,
-        },
-      }
-      return
-    }
-
-    this.widgetState = {
-      ...this.widgetState,
-      community,
-      home: {
-        status: 'ready',
-        posts: response.data.counts.posts,
-        changelog: response.data.counts.changelog,
-        docs: response.data.counts.docs,
-      },
-      posts:
-        this.widgetState.posts.status === 'idle' ? initialRequestState() : this.widgetState.posts,
-      changelog:
-        this.widgetState.changelog.status === 'idle'
-          ? initialRequestState()
-          : this.widgetState.changelog,
-      docs: this.widgetState.docs.status === 'idle' ? initialRequestState() : this.widgetState.docs,
-    }
-  }
-
-  private async loadContent(view: WidgetContentView, force = false): Promise<void> {
-    const currentState =
-      view === 'posts'
-        ? this.widgetState.posts
-        : view === 'changelog'
-          ? this.widgetState.changelog
-          : this.widgetState.docs
-
-    if (!force && (currentState.status === 'loading' || currentState.status === 'ready')) return
-
-    const requestId = ++this.contentRequestIds[view]
-    this.contentAbortControllers[view]?.abort()
-    this.contentAbortControllers[view] = new AbortController()
-    this.setStatus(view, 'loading')
-
-    if (this.isMock) {
-      const shouldContinue = await this.waitForMock(
-        getMockDelay(),
-        this.contentAbortControllers[view]!.signal,
-      )
-
-      if (!shouldContinue || requestId !== this.contentRequestIds[view] || !this.isConnected) return
-
-      const mockItems = this.getMockContent(view)
-      this.updateContentState(view, {
-        status: mockItems.length === 0 ? 'empty' : 'ready',
-        items: mockItems,
-        error: undefined,
-      })
-      return
-    }
-
-    const response = await fetchContentData({
-      baseUrl: this.runtimeBaseUrl,
-      widgetKey: this.widgetState.config.widgetKey,
-      community: this.resolveCommunity(),
-      view,
-      limit: 5,
-      signal: this.contentAbortControllers[view]!.signal,
-    })
-
-    if (requestId !== this.contentRequestIds[view] || !this.isConnected) return
-
-    if (!response.ok) {
-      this.updateContentState(view, { status: 'error', error: response.error })
-      return
-    }
-
-    this.updateContentState(view, {
-      status: response.data.items.length === 0 ? 'empty' : 'ready',
-      items: response.data.items,
-      error: undefined,
-    })
-  }
-
-  private async loadByView(view: WidgetView): Promise<void> {
-    if (view === 'home') {
-      await this.loadHome()
-      return
-    }
-
-    if (view === 'feedback') {
-      return
-    }
-
-    await this.loadContent(view)
-  }
-
-  private async onSubmitFeedback(): Promise<void> {
-    if (this.widgetState.feedback.status === 'submitting') return
-
-    const title = this.widgetState.feedback.title.trim()
-    const body = this.widgetState.feedback.body.trim()
-
-    if (!title || !body) {
-      this.widgetState = {
-        ...this.widgetState,
-        feedback: {
-          ...this.widgetState.feedback,
-          status: 'error',
-          error: '请先填写标题和内容。',
-        },
-      }
-      return
-    }
-
-    this.widgetState = {
-      ...this.widgetState,
-      feedback: {
-        ...this.widgetState.feedback,
-        status: 'submitting',
-        error: undefined,
-      },
-    }
-
-    const requestId = ++this.feedbackRequestId
-    this.feedbackAbortController?.abort()
-    this.feedbackAbortController = new AbortController()
-
-    if (this.isMock) {
-      const shouldContinue = await this.waitForMock(
-        800 + Math.random() * 500,
-        this.feedbackAbortController.signal,
-      )
-      if (!shouldContinue || requestId !== this.feedbackRequestId || !this.isConnected) return
-
-      this.widgetState = {
-        ...this.widgetState,
-        feedback: {
-          ...this.widgetState.feedback,
-          status: 'success',
-          title: '',
-          body: '',
-          resultUrl: undefined,
-        },
-      }
-      return
-    }
-
-    const response = await submitFeedback({
-      baseUrl: this.runtimeBaseUrl,
-      widgetKey: this.widgetState.config.widgetKey,
-      community: this.resolveCommunity(),
-      title,
-      body,
-      context: this.widgetState.context,
-      signal: this.feedbackAbortController.signal,
-    })
-
-    if (requestId !== this.feedbackRequestId || !this.isConnected) return
-
-    if (!response.ok) {
-      this.widgetState = {
-        ...this.widgetState,
-        feedback: {
-          ...this.widgetState.feedback,
-          status: 'error',
-          error: response.error,
-        },
-      }
-      return
-    }
-
-    this.widgetState = {
-      ...this.widgetState,
-      feedback: {
-        ...this.widgetState.feedback,
-        status: 'success',
-        title: '',
-        body: '',
-        resultUrl: response.data.result.link,
-      },
-    }
-  }
-
-  boot(config: WidgetBootConfig): void {
-    const community = resolveCommunityFromWidgetKey(config.widgetKey) || FALLBACK_COMMUNITY
-    const shouldResetData =
-      this.widgetState.config.widgetKey !== config.widgetKey ||
-      this.widgetState.config.mock !== config.mock
-
-    if (shouldResetData) {
-      const { context, open, view } = this.widgetState
-      this.cleanupRequests()
-      this.widgetState = {
-        ...createDefaultWidgetState(config),
-        community,
-        context,
-        open,
-        view,
-      }
-
-      if (open) {
-        void this.loadByView(view)
-      }
-      return
-    }
-
-    this.widgetState = {
-      ...this.widgetState,
-      config,
-      community,
-    }
-  }
-
-  open(view?: WidgetView): void {
-    const targetView = view ?? this.widgetState.view
-
-    this.widgetState = {
-      ...this.widgetState,
-      open: true,
-      view: targetView,
-    }
-
-    void this.loadByView(targetView)
-  }
-
-  close(): void {
-    this.widgetState = { ...this.widgetState, open: false }
-  }
-
-  toggle(): void {
-    const next = !this.widgetState.open
-    this.widgetState = { ...this.widgetState, open: next }
-
-    if (next) {
-      void this.loadByView(this.widgetState.view)
-    }
-  }
-
-  dispose(): void {
-    this.cleanupRequests()
-    this.remove()
-  }
-
-  updateContext(context: WidgetPageContext): void {
-    this.widgetState = {
-      ...this.widgetState,
-      context: { ...this.widgetState.context, ...context },
-    }
-  }
-
-  disconnectedCallback(): void {
-    this.cleanupRequests()
+  disconnectedCallback() {
+    this.viewport.removeEventListener('change', this.resize)
+    window.removeEventListener('pagehide', this.flushDraft)
+    this.requests.abort()
+    this.panelAnimation?.cancel()
+    for (const url of this.imageUrls.values()) URL.revokeObjectURL(url)
+    this.imageUrls.clear()
+    this.unsubscribe?.()
+    this.unsubscribe = undefined
+    void this.annotations?.destroy()
+    this.annotations = undefined
+    void this.store?.flush()
+    this.finishClose()
     super.disconnectedCallback()
   }
 
-  protected render() {
-    const positionClass = this.widgetState.config.position === 'bottom-left' ? 'widget-left' : ''
-
-    return html`
-      <div class=${positionClass}>
-        ${renderPanel({
-          onViewChange: (view) => this.open(view),
-          open: this.widgetState.open,
-          view: this.widgetState.view,
-          home: this.widgetState.home,
-          posts: this.widgetState.posts,
-          changelog: this.widgetState.changelog,
-          docs: this.widgetState.docs,
-          feedback: this.widgetState.feedback,
-          onTitleChange: (title: string) => {
-            if (this.widgetState.feedback.status === 'submitting') return
-            this.widgetState = {
-              ...this.widgetState,
-              feedback: {
-                ...this.widgetState.feedback,
-                title,
-                status: 'idle',
-                error: undefined,
-                resultUrl: undefined,
-              },
-            }
-          },
-          onBodyChange: (body: string) => {
-            if (this.widgetState.feedback.status === 'submitting') return
-            this.widgetState = {
-              ...this.widgetState,
-              feedback: {
-                ...this.widgetState.feedback,
-                body,
-                status: 'idle',
-                error: undefined,
-                resultUrl: undefined,
-              },
-            }
-          },
-          onSubmitFeedback: () => void this.onSubmitFeedback(),
-          onRetry: (view) => void this.loadContent(view, true),
-        })}
-        ${renderLauncher({ open: this.widgetState.open, onToggle: () => this.toggle() })}
-      </div>
-    `
+  /** Called by the loader, both at first click and on every host update. */
+  setPageContext(context: WidgetPageContext | null): void {
+    this.pageContext = context
+    this.annotations?.setPageContext(context)
+    this.requestUpdate()
   }
-}
 
-/**
- * Register the custom element once for idempotent loader execution.
- */
-export const defineGroupherWidget = (): void => {
-  if (!customElements.get(GROUPHER_WIDGET_TAG)) {
-    customElements.define(GROUPHER_WIDGET_TAG, GroupherWidgetElement)
+  private flushDraft = (): void => {
+    this.store?.flushOnPageHide()
+  }
+
+  private syncDraft = (): void => {
+    const draft = this.store?.draft
+    if (!draft) return
+    this.body = draft.body
+    this.attachments = draft.attachments
+    this.requestUpdate()
+  }
+
+  private async restoreDraft(): Promise<void> {
+    const store = this.store
+    if (!store) return
+    const { postingPartition } = await import('../api/posting-session')
+    const partition = await postingPartition(this.endpoint).catch(() => undefined)
+    if (!this.isConnected || store !== this.store) return
+    await store.restore({ type: 'post', key: 'post:new', label: '新帖' }, partition)
+    if (!this.isConnected || store !== this.store) return
+    this.draftReady = true
+    this.syncDraft()
+  }
+
+  private resize = () => {
+    if (this.opened) this.present()
+    this.requestUpdate()
+  }
+
+  private present() {
+    const dialog = this.dialog
+    if (dialog.open) dialog.close()
+    if (this.viewport.matches) {
+      dialog.showModal()
+      this.overflow ??= document.documentElement.style.overflow
+      document.documentElement.style.overflow = 'hidden'
+    } else {
+      this.unlockScroll()
+      dialog.show()
+    }
+    dialog.querySelector<HTMLElement>('[data-close]')?.focus({ preventScroll: true })
+  }
+
+  private unlockScroll() {
+    if (this.overflow === undefined) return
+    document.documentElement.style.overflow = this.overflow
+    this.overflow = undefined
+  }
+
+  async togglePanel(trigger: HTMLElement) {
+    if (this.opened) {
+      this.closePanel()
+      return
+    }
+    this.opened = true
+    this.trigger = trigger
+    this.trigger.setAttribute('aria-expanded', 'true')
+    this.requestUpdate()
+    await this.updateComplete
+    if (!this.isConnected || !this.opened) return
+    if (!this.dialog.open) this.present()
+    this.animatePanel(true)
+    if (!this.installation) void this.load()
+  }
+
+  private closePanel = () => {
+    if (!this.opened) return
+    this.opened = false
+    const animation = this.animatePanel(false)
+    if (animation) {
+      void animation.finished.then(
+        () => this.finishClose(),
+        () => {},
+      )
+    } else {
+      this.finishClose()
+    }
+  }
+
+  private animatePanel(open: boolean) {
+    this.panelAnimation?.cancel()
+    if (
+      !this.dialog.open ||
+      !this.dialog.animate ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    const rest = { opacity: 1, transform: 'none' }
+    const off = { opacity: 0, transform: 'translateY(10px) scale(.98)' }
+    this.panelAnimation = this.dialog.animate(open ? [off, rest] : [rest, off], {
+      duration: open ? 200 : 140,
+      easing: open ? 'cubic-bezier(.2,.75,.25,1)' : 'ease-in',
+      fill: open ? 'none' : 'forwards',
+    })
+    return this.panelAnimation
+  }
+
+  private finishClose() {
+    this.opened = false
+    this.renderRoot.querySelector('dialog')?.close()
+    this.unlockScroll()
+    this.trigger?.setAttribute('aria-expanded', 'false')
+    this.trigger?.focus({ preventScroll: true })
+  }
+
+  private async load(view?: WidgetView) {
+    const key = view ?? 'bootstrap'
+    if (this.loading.has(key) || (view && this.cache.has(view))) return
+    this.loading.add(key)
+    this.failed.delete(key)
+    this.requestUpdate()
+    const signal = this.requests.signal
+    try {
+      if (view) {
+        const data = await readView(this.endpoint, view, signal)
+        if (!signal.aborted) this.cache.set(view, data)
+      } else {
+        const data = await bootstrap(this.endpoint, signal)
+        if (signal.aborted) return
+        this.installation = data
+        this.current = data.content?.view ?? VIEWS.find((view) => data.views.includes(view))
+        if (data.content) this.cache.set(data.content.view, data.content)
+      }
+    } catch {
+      if (!signal.aborted) this.failed.add(key)
+    } finally {
+      this.loading.delete(key)
+      if (!signal.aborted) this.requestUpdate()
+    }
+  }
+
+  private async select(view: WidgetView) {
+    if (this.current === view) return
+    if (this.current) this.position.set(this.current, this.scroller?.scrollTop ?? 0)
+    this.current = view
+    this.requestUpdate()
+    void this.load(view)
+    await this.updateComplete
+    if (this.current === view && this.scroller)
+      this.scroller.scrollTop = this.position.get(view) ?? 0
+  }
+
+  private navigateTabs(event: KeyboardEvent, view: WidgetView, views: WidgetView[]) {
+    const index = views.indexOf(view)
+    let next: WidgetView
+    switch (event.key) {
+      case 'ArrowLeft':
+        next = views[(index + views.length - 1) % views.length]
+        break
+      case 'ArrowRight':
+        next = views[(index + 1) % views.length]
+        break
+      case 'Home':
+        next = views[0]
+        break
+      case 'End':
+        next = views[views.length - 1]
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    this.renderRoot.querySelector<HTMLElement>(`#tab-${next}`)?.focus()
+    void this.select(next)
+  }
+
+  private renderContent() {
+    const copy = widgetCopy()
+    const key = this.current ?? 'bootstrap'
+    if (this.failed.has(key))
+      return html`<div role="alert" class="notice">
+        ${copy.unavailable}<button class="retry" @click=${() => this.load(this.current)}>
+          ${copy.retry}
+        </button>
+      </div>`
+    if (!this.installation || this.loading.has(key))
+      return html`<p role="status" class="notice">${copy.loading}</p>`
+    const content = this.current && this.cache.get(this.current)
+    return content
+      ? renderContent(content, (item) => {
+          if (item.innerId)
+            void this.openComposer({
+              type: 'comment',
+              key: `comment:${item.innerId}`,
+              label: item.title,
+            })
+        })
+      : html`<p class="notice">${copy.noViews}</p>`
+  }
+
+  private async openComposer(target: DraftTarget) {
+    if (!this.store || this.publishing) return
+    await this.store.flush()
+    if (this.store.target.key !== target.key && this.samples.some((item) => item.speechUrl))
+      this.samples = []
+    await this.store.open(target)
+    this.previewing = false
+    this.screenshotId = ''
+    this.publishStatus = ''
+    this.validationError = ''
+    this.requestUpdate()
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLTextAreaElement>('[data-body]')?.focus()
+  }
+
+  private clearPostingIdentity = async (): Promise<void> => {
+    if (!this.store?.postingPartition || this.publishing) return
+    const partition = this.store.postingPartition
+    this.publishing = true
+    this.requestUpdate()
+    try {
+      await this.store.flush()
+      const { revokePostingAccess } = await import('../api/posting-session')
+      await revokePostingAccess(this.endpoint, partition)
+      await this.store.restore({ type: 'post', key: 'post:new', label: '新帖' })
+      this.screenshotId = undefined
+      this.previewing = false
+      this.validationError = ''
+      this.publishStatus = '匿名投稿身份已清除。'
+    } catch {
+      this.publishStatus = '清除未确认，请重试。'
+    } finally {
+      this.publishing = false
+      this.requestUpdate()
+    }
+  }
+
+  private async ensureController(): Promise<Controller | null> {
+    if (this.annotations) return this.annotations
+    if (!this.pageContext?.pageKey) {
+      this.validationError = '当前页面缺少 pageKey，暂时不能建立页面身份。'
+      this.requestUpdate()
+      return null
+    }
+    const { AnnotationController } = await import('../annotations/controller')
+    this.annotations = new AnnotationController({
+      store: this.store!,
+      getContext: () => this.pageContext,
+      getPublished: () => this.samples,
+      loadScreenshot: async (ref) => {
+        const { resolveScreenshot } = await import('../api/resolve-annotation')
+        return resolveScreenshot(this.endpoint, ref, this.requests.signal)
+      },
+      collapse: () => {
+        if (this.opened) this.finishClose()
+      },
+      reopen: async () => {
+        if (!this.trigger) return
+        await this.togglePanel(this.trigger)
+        this.renderRoot
+          .querySelector<HTMLButtonElement>('[data-annotate]')
+          ?.focus({ preventScroll: true })
+      },
+      onChange: this.syncDraft,
+      onDelete: this.removeAnnotation,
+    })
+    this.annotations.setPageContext(this.pageContext)
+    return this.annotations
+  }
+
+  async locate(trigger: HTMLElement, ref: string | number): Promise<void> {
+    if (!this.opened) this.trigger = trigger
+    try {
+      const { resolveAnnotation } = await import('../api/resolve-annotation')
+      const [discussion] = await Promise.all([
+        resolveAnnotation(this.endpoint, ref, this.requests.signal),
+        this.restoringDraft,
+      ])
+      if (!this.isConnected) return
+      const controller = await this.ensureController()
+      if (!controller) throw new Error()
+      if (Number(this.store?.target.key.split(':')[1]) !== discussion.root) {
+        await this.openComposer({
+          type: 'comment',
+          key: `comment:${discussion.root}`,
+          label: '回复帖子',
+        })
+      }
+      this.samples = discussion.annotations
+      if (discussion.selected) controller.locate(discussion.selected)
+      else controller.showList()
+    } catch {
+      if (!this.isConnected) return
+      this.samples = []
+      this.annotations?.close()
+      this.validationError = '无法在当前页面定位标注，请返回社区查看。'
+      if (!this.opened) await this.togglePanel(trigger)
+      this.requestUpdate()
+    }
+  }
+
+  private startAnnotating = async (): Promise<void> => {
+    if (this.annotationLoading) return
+    this.annotationLoading = true
+    this.validationError = ''
+    this.requestUpdate()
+    try {
+      const controller = await this.ensureController()
+      controller?.startMarking()
+    } catch (error) {
+      this.validationError = error instanceof Error ? error.message : '标注工具加载失败，请重试。'
+    } finally {
+      this.annotationLoading = false
+      this.requestUpdate()
+    }
+  }
+
+  private async showScreenshot(id?: string): Promise<void> {
+    if (id && this.store?.draft.pendingPost) return
+    const previous = this.screenshotId
+    this.screenshotId = id
+    this.screenshotEditor = undefined
+    if (id && this.store) {
+      try {
+        const { ScreenshotEditor } = await import('../components/ScreenshotEditor')
+        if (this.screenshotId !== id || !this.isConnected) return
+        this.screenshotEditor = new ScreenshotEditor(this.store, () => this.requestUpdate())
+      } catch {
+        this.screenshotId = undefined
+        this.validationError = '截图编辑器未能加载，请重试。'
+      }
+    }
+    this.requestUpdate()
+    void this.updateComplete.then(() => {
+      const selector = id
+        ? '[data-close-shot]'
+        : `[data-annotation-id="${CSS.escape(previous ?? '')}"] .draft-open`
+      this.renderRoot.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true })
+    })
+  }
+
+  private removeAnnotation = (id: string): void => {
+    const draft = this.store?.draft
+    if (!draft) return
+    draft.annotations = draft.annotations.filter((annotation) => annotation.id !== id)
+    this.store?.touch()
+    this.syncDraft()
+  }
+
+  private postTitle(body: string): string {
+    if (this.store?.target.type === 'comment') return ''
+    const text = body.trim().replace(/\s+/gu, ' ')
+    let title = ''
+    let count = 0
+    for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(
+      text,
+    )) {
+      title += segment
+      if (++count === 15) break
+    }
+    return title
+  }
+
+  private onBodyInput = (event: Event): void => {
+    const input = event.target as HTMLTextAreaElement
+    const value = input.value
+    const title = this.postTitle(value)
+    if (this.store && !this.store.fitsDraft({ body: value, title })) {
+      input.value = this.body
+      this.validationError = '草稿容量上限为 30 MiB，请移除附件后继续编辑。'
+      this.requestUpdate()
+      return
+    }
+    this.body = value
+    if (this.store) {
+      this.store.draft.body = value
+      this.store.draft.title = title
+      this.store.touch()
+    }
+    if (this.validationError) this.validationError = ''
+  }
+
+  private pickFiles = (): void => {
+    this.renderRoot.querySelector<HTMLInputElement>('[data-files]')?.click()
+  }
+
+  private onFiles = (event: Event): void => {
+    const input = event.target as HTMLInputElement
+    try {
+      if (input.files?.length) this.store?.addAttachments(input.files)
+      this.validationError = ''
+    } catch (error) {
+      this.validationError = error instanceof Error ? error.message : '无法添加附件。'
+    }
+    input.value = ''
+    this.syncDraft()
+  }
+
+  private removeAttachment = (id: string): void => {
+    this.store?.removeAttachment(id)
+    this.syncDraft()
+  }
+
+  private validate(): string | null {
+    const draft = this.store?.draft
+    if (!draft) return '草稿尚未就绪。'
+    if (!draft.body.trim()) {
+      return draft.target.type === 'post' ? '请填写帖子正文。' : '请填写回复正文。'
+    }
+    return null
+  }
+
+  private preview = (): void => {
+    const error = this.validate()
+    if (error) {
+      this.validationError = error
+      this.store?.touch()
+      this.requestUpdate()
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector<HTMLTextAreaElement>('[data-body]')?.focus(),
+      )
+      return
+    }
+    this.validationError = ''
+    this.publishStatus = ''
+    this.setPreview(true)
+  }
+
+  private async setPreview(open: boolean): Promise<void> {
+    this.previewing = open
+    if (open && !this.previewRenderer) {
+      try {
+        this.previewRenderer = (await import('../components/PostPreview')).renderPostPreview
+      } catch {
+        this.previewing = false
+        this.validationError = '预览加载失败，请重试。'
+      }
+    }
+    this.requestUpdate()
+    await this.updateComplete
+    this.renderRoot
+      .querySelector<HTMLButtonElement>(open ? '.preview-back' : '.preview.send')
+      ?.focus({ preventScroll: true })
+  }
+
+  private publish = async (): Promise<void> => {
+    const store = this.store
+    if (this.publishing || !store) return
+    this.publishing = true
+    this.publishStatus = ''
+    this.requestUpdate()
+    try {
+      const { sendPost } = await import('../api/send-post')
+      await sendPost(this.endpoint, store)
+      this.previewing = false
+      this.publishStatus = store.target.type === 'comment' ? '回复已提交。' : '帖子已提交。'
+    } catch (error) {
+      this.publishStatus = error instanceof Error ? error.message : '发送失败，请重试。'
+    } finally {
+      this.publishing = false
+      this.requestUpdate()
+    }
+  }
+
+  private imageUrls = new Map<string, string>()
+
+  private renderDraftCards(editable: boolean) {
+    const draft = this.store?.draft
+    for (const [id, url] of this.imageUrls) {
+      if (!draft?.attachments.some((file) => file.id === id)) {
+        URL.revokeObjectURL(url)
+        this.imageUrls.delete(id)
+      }
+    }
+    if (!draft || !(draft.annotations.length || draft.attachments.length)) return nothing
+    return html`<div class="draft-items gap-1" aria-label="标注和附件">
+      ${draft.annotations.map(
+        (item, index) =>
+          html`<div
+            class="draft-item h-16 w-20 flex-none rounded-md p-0.5"
+            data-annotation-id=${item.id}
+          >
+            <div class="draft-thumb rounded-sm">${renderScreenshot(item, index)}</div>
+            <button
+              class="draft-open"
+              ?disabled=${this.publishing || !!draft.pendingPost}
+              aria-label=${'查看截图：' + (item.note || annotationLabels[item.type])}
+              @click=${() => this.showScreenshot(item.id)}
+            ></button>
+            ${
+              editable
+                ? html`<button
+                    class="draft-remove top-0 right-0 grid size-3.5 translate-x-1/3 -translate-y-1/3 place-items-center"
+                    aria-label="移除"
+                    title="移除标注"
+                    @click=${() => this.removeAnnotation(item.id)}
+                  >
+                    ${icon('close')}
+                  </button>`
+                : nothing
+            }
+          </div>`,
+      )}
+      ${draft.attachments.map((file) => {
+        let url = this.imageUrls.get(file.id)
+        if (!url && file.type.startsWith('image/') && file.blob) {
+          url = URL.createObjectURL(file.blob)
+          this.imageUrls.set(file.id, url)
+        }
+        return html`<div class="draft-item h-16 w-20 flex-none rounded-md p-0.5" title=${file.name}>
+          ${
+            url
+              ? html`<div class="draft-thumb rounded-sm"><img src=${url} alt="" /></div>
+                  <span class="draft-caption">${file.name}</span>`
+              : html`<strong class="file-name">${file.name}</strong
+                  ><small>${formatBytes(file.size)}</small
+                  ><span class="draft-caption">${file.name.split('.').pop()?.toUpperCase()}</span>`
+          }
+          ${editable ? html`<button class="draft-remove top-0 right-0 grid size-3.5 translate-x-1/3 -translate-y-1/3 place-items-center" aria-label="移除" title="移除附件" @click=${() => this.removeAttachment(file.id)}>${icon('close')}</button>` : nothing}
+        </div>`
+      })}
+    </div>`
+  }
+
+  private renderComposer() {
+    const locked = this.publishing || !!this.store?.draft.pendingPost
+    if (!this.draftReady) return html`<p role="status">正在恢复草稿…</p>`
+    const items = this.store?.draft.annotations ?? []
+    const index = items.findIndex((item) => item.id === this.screenshotId)
+    if (index >= 0 && this.screenshotEditor) {
+      return this.screenshotEditor.render(items[index], index, () => this.showScreenshot())
+    }
+    if (this.previewing && this.previewRenderer && this.store) {
+      return this.previewRenderer(
+        this.store,
+        this.renderDraftCards(false),
+        this.publishing,
+        this.publishStatus,
+        () => this.setPreview(false),
+        this.publish,
+      )
+    }
+
+    const target = this.store?.target
+    return html` ${
+        target?.type === 'comment'
+          ? html`<div>
+              回复：${target.label}
+              <button
+                @click=${(event: Event) => this.locate(event.currentTarget as HTMLElement, Number(target.key.split(':')[1]))}
+              >
+                查看页面标注
+              </button>
+              <button
+                @click=${() => this.openComposer({ type: 'post', key: 'post:new', label: '新帖' })}
+              >
+                返回发帖
+              </button>
+            </div>`
+          : nothing
+      }
+      <div class="composer">
+        ${this.store?.target.type === 'post' ? renderPostComposerOptions(this.store) : nothing}
+        <div class="composer-input">
+          ${this.publishStatus ? html`<p role="status">${this.publishStatus}</p>` : nothing}
+          ${this.store?.postingPartition && !this.store.postingPartition.startsWith('user:') ? html`<button ?disabled=${this.publishing} @click=${this.clearPostingIdentity}>清除匿名投稿身份</button>` : nothing}
+          ${locked ? html`<p role="status">待确认，重试将发送原内容。</p>` : nothing}
+          <textarea
+            data-body
+            ?readonly=${locked}
+            aria-label="反馈内容"
+            placeholder=${this.store?.target.type === 'comment' ? '填写回复正文' : '你希望这里增加什么功能？'}
+            aria-invalid=${String(Boolean(this.validationError))}
+            .value=${this.body}
+            @input=${this.onBodyInput}
+          ></textarea>
+          ${
+            this.validationError
+              ? html`<p class="composer-error" role="alert">${this.validationError}</p>`
+              : nothing
+          }
+          ${
+            this.store?.storageStatus === 'temporary'
+              ? html`<p class="storage-note" role="status">
+                  仅本页暂存：当前浏览器无法写入本地存储，刷新会丢失草稿。
+                </p>`
+              : nothing
+          }
+          <div class="composer-toolbar">
+            <button
+              ?disabled=${locked}
+              title="添加附件"
+              aria-label="添加附件"
+              @click=${this.pickFiles}
+            >
+              ${icon('attach')}
+            </button>
+            <button
+              data-annotate
+              title="标注页面"
+              aria-label="标注页面"
+              ?disabled=${locked || this.annotationLoading}
+              @click=${() => void this.startAnnotating()}
+            >
+              ${icon('annotate')}
+            </button>
+            <button
+              class="preview send"
+              aria-label="预览反馈"
+              title="预览反馈"
+              @click=${this.preview}
+            >
+              ${icon('send')}
+            </button>
+          </div>
+          <input
+            data-files
+            ?disabled=${locked}
+            class="visually-hidden"
+            type="file"
+            multiple
+            aria-label="选择附件"
+            @change=${this.onFiles}
+          />
+        </div>
+        ${this.renderDraftCards(!locked)}
+      </div>`
+  }
+
+  protected render() {
+    const copy = widgetCopy()
+    const title = this.installation?.community.title || copy.open
+    const logo = publicLink(this.installation?.community.logo ?? null)
+    const asset =
+      this.wallpaper === 'amber-mauve' ? 'amber-mauve-phone.webp' : `${this.wallpaper}.svg`
+    const wallpaper =
+      this.wallpaper === 'none'
+        ? 'none'
+        : `url("${new URL('/landing/wallpaper/' + asset, this.endpoint)}")`
+    const composingPost =
+      this.current === 'post' &&
+      this.store?.target.type === 'post' &&
+      !this.previewing &&
+      !this.screenshotId
+    const views = VIEWS.filter((view) => this.installation?.views.includes(view))
+    return html`
+      <dialog
+        class=${this.expanded ? 'wide' : ''}
+        style=${`--widget-wallpaper: ${wallpaper}`}
+        aria-labelledby="community-name"
+        aria-modal=${String(this.viewport.matches)}
+        @cancel=${(event: Event) => {
+          event.preventDefault()
+          if (this.screenshotId) this.showScreenshot()
+          else this.closePanel()
+        }}
+        @keydown=${(event: KeyboardEvent) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            if (this.screenshotId) this.showScreenshot()
+            else this.closePanel()
+          }
+        }}
+      >
+        <header>
+          <div class="header-tools">
+            ${
+              composingPost && this.viewport.matches
+                ? html`<button
+                    class="tool"
+                    data-close
+                    aria-label=${copy.close}
+                    @click=${this.closePanel}
+                  >
+                    ${icon('back')}
+                  </button>`
+                : nothing
+            }
+            <span class="brand" aria-hidden="true">
+              ${
+                logo && logo !== this.failedLogo
+                  ? html`<img
+                      src=${logo}
+                      referrerpolicy="no-referrer"
+                      alt=""
+                      @error=${() => {
+                        this.failedLogo = logo
+                        this.requestUpdate()
+                      }}
+                    />`
+                  : title.slice(0, 1)
+              }
+            </span>
+            ${
+              composingPost
+                ? nothing
+                : html`<span class="header-spacer"></span>
+                    <button
+                      class="tool resize"
+                      aria-label=${this.expanded ? copy.reduce : copy.expand}
+                      aria-pressed=${String(this.expanded)}
+                      @click=${() => {
+                        const scrollTop = this.scroller?.scrollTop
+                        this.expanded = !this.expanded
+                        this.requestUpdate()
+                        void this.updateComplete.then(() => {
+                          if (this.scroller && scrollTop !== undefined)
+                            this.scroller.scrollTop = scrollTop
+                        })
+                      }}
+                    >
+                      ${icon(this.expanded ? 'reduce' : 'expand')}
+                    </button>
+                    <button
+                      class="tool"
+                      data-close
+                      aria-label=${copy.close}
+                      @click=${this.closePanel}
+                    >
+                      ${icon('close')}
+                    </button>`
+            }
+          </div>
+          <h2 id="community-name" dir="auto">${title}</h2>
+        </header>
+        <section
+          id="content"
+          role="tabpanel"
+          tabindex="0"
+          aria-labelledby=${this.current ? `tab-${this.current}` : 'community-name'}
+        >
+          ${this.current === 'post' ? this.renderComposer() : nothing}
+          ${this.current && this.current !== 'post' ? html`<h3 class="section-title">${copy[this.current]}</h3>` : nothing}
+          ${this.renderContent()}
+        </section>
+        ${
+          views.length
+            ? html`<nav role="tablist" aria-label=${copy.open}>
+                ${views.map(
+                  (view) => html`
+                    <button
+                      id=${`tab-${view}`}
+                      role="tab"
+                      aria-controls="content"
+                      aria-selected=${String(view === this.current)}
+                      tabindex=${view === this.current ? 0 : -1}
+                      @click=${() => this.select(view)}
+                      @keydown=${(event: KeyboardEvent) => this.navigateTabs(event, view, views)}
+                    >
+                      ${icon(view)}${copy[view]}
+                    </button>
+                  `,
+                )}
+              </nav>`
+            : nothing
+        }
+      </dialog>
+    `
   }
 }

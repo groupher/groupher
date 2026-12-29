@@ -5,6 +5,8 @@ import { browserGraphQLRequest } from '~/graphql/client'
 import type { ArtimentReviewTargetInput, ReviewAction } from '~/graphql/generated/graphql'
 import useTrans from '~/hooks/useTrans'
 import { invalidatePrefix } from '~/query/invalidation'
+import { viewerQueryKeys } from '~/query/key'
+import useAccount from '~/stores/account/hooks'
 
 import History from './History'
 import {
@@ -25,23 +27,33 @@ const DECISION_ACTIONS = [
 /** Shows CMS-owned review work and submits the resource decision once. */
 export default function PendingQueue({ community }: { community?: string }) {
   const { t } = useTrans()
+  const { accountScope } = useAccount()
   const client = useQueryClient()
   const commandIds = useRef(new Map<string, string>())
   const [page, setPage] = useState(1)
   const scope = community
     ? { type: 'COMMUNITY' as const, community }
     : { type: 'PLATFORM' as const }
-  const queryKey = ['cms-content-review', community || 'platform', page]
+  const queryKey = viewerQueryKeys.reviewQueue(
+    accountScope || 'anonymous',
+    community || 'platform',
+    page,
+  )
   const pending = useQuery({
     queryKey,
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       (
-        await browserGraphQLRequest(pendingArtimentReviews, {
-          scope,
-          limit: 50,
-          offset: (page - 1) * 50,
-        })
+        await browserGraphQLRequest(
+          pendingArtimentReviews,
+          {
+            scope,
+            limit: 50,
+            offset: (page - 1) * 50,
+          },
+          { signal, accountScope: accountScope ?? undefined },
+        )
       ).pendingArtimentReviews,
+    enabled: !!accountScope,
   })
   const decide = useMutation({
     mutationFn: async ({
@@ -61,17 +73,33 @@ export default function PendingQueue({ community }: { community?: string }) {
       if (type === 'ARTICLE') {
         switch (action) {
           case 'APPROVE':
-            return browserGraphQLRequest(approveArticleReview, { target, commandId })
+            return browserGraphQLRequest(
+              approveArticleReview,
+              { target, commandId },
+              { accountScope: accountScope ?? undefined },
+            )
           case 'REJECT':
-            return browserGraphQLRequest(rejectArticleReview, { target, commandId })
+            return browserGraphQLRequest(
+              rejectArticleReview,
+              { target, commandId },
+              { accountScope: accountScope ?? undefined },
+            )
         }
       }
 
       switch (action) {
         case 'APPROVE':
-          return browserGraphQLRequest(approveCommentReview, { target, commandId })
+          return browserGraphQLRequest(
+            approveCommentReview,
+            { target, commandId },
+            { accountScope: accountScope ?? undefined },
+          )
         case 'REJECT':
-          return browserGraphQLRequest(rejectCommentReview, { target, commandId })
+          return browserGraphQLRequest(
+            rejectCommentReview,
+            { target, commandId },
+            { accountScope: accountScope ?? undefined },
+          )
       }
     },
     onSuccess: async (_result, variables) => {
@@ -87,18 +115,26 @@ export default function PendingQueue({ community }: { community?: string }) {
       const commandId = commandIds.current.get(key) || crypto.randomUUID()
       commandIds.current.set(key, commandId)
       if (target.type === 'ARTICLE') {
-        return browserGraphQLRequest(recheckArticleReview, {
-          target,
-          scope,
-          commandId,
-        })
+        return browserGraphQLRequest(
+          recheckArticleReview,
+          {
+            target,
+            scope,
+            commandId,
+          },
+          { accountScope: accountScope ?? undefined },
+        )
       }
       if (target.type === 'COMMENT') {
-        return browserGraphQLRequest(recheckCommentReview, {
-          target,
-          scope,
-          commandId,
-        })
+        return browserGraphQLRequest(
+          recheckCommentReview,
+          {
+            target,
+            scope,
+            commandId,
+          },
+          { accountScope: accountScope ?? undefined },
+        )
       }
       throw new Error('Unsupported review target.')
     },

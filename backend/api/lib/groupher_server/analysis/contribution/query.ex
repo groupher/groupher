@@ -33,10 +33,10 @@ defmodule GroupherServer.Analysis.Contribution.Query do
     UserContribute
     |> where([c], c.user_id == ^id)
     |> where([c], c.date <= ^today)
-    |> QueryBuilder.recent_inserted(months: @user_contribute_months)
+    |> QueryBuilder.recent_inserted([months: @user_contribute_months], today)
     |> select([c], %{date: c.date, count: c.count})
     |> Repo.all()
-    |> to_user_digest()
+    |> to_user_digest(today)
     |> done()
   end
 
@@ -61,9 +61,11 @@ defmodule GroupherServer.Analysis.Contribution.Query do
   def contributes_then_cache(%Community{id: id}) do
     scope = Cache.scope(:community_contributes, id)
 
+    today = Datetime.today()
+
     %Community{id: id}
-    |> community_records()
-    |> to_counts_digest(days: @community_contribute_days)
+    |> community_records(today)
+    |> to_counts_digest(today)
     |> done_and_cache(:common, scope, expire_min: 10)
   end
 
@@ -75,10 +77,14 @@ defmodule GroupherServer.Analysis.Contribution.Query do
       Analysis.Contribution.Query.community_records(community)
   """
   @spec community_records(Community.t()) :: list()
-  def community_records(%Community{id: id}) do
+  def community_records(%Community{} = community) do
+    community_records(community, Datetime.today())
+  end
+
+  defp community_records(%Community{id: id}, today) do
     CommunityContribute
     |> where([c], c.community_id == ^id)
-    |> QueryBuilder.recent_inserted(days: @community_contribute_days)
+    |> QueryBuilder.recent_inserted([days: @community_contribute_days], today)
     |> select([c], %{date: c.date, count: c.count})
     |> Repo.all()
   end
@@ -92,17 +98,16 @@ defmodule GroupherServer.Analysis.Contribution.Query do
   """
   @spec digest_from_records(list()) :: list()
   def digest_from_records(records) do
-    to_counts_digest(records, days: @community_contribute_days)
+    to_counts_digest(records, Datetime.today())
   end
 
-  defp to_user_digest(data) do
-    end_date = Datetime.today()
-    start_date = Datetime.today() |> Datetime.shift(months: -6)
+  defp to_user_digest(data, end_date) do
+    start_date = Datetime.shift(end_date, months: -@user_contribute_months)
     total_count = Enum.reduce(data, 0, &(&1.count + &2))
     %{start_date: start_date, end_date: end_date, total_count: total_count, records: data}
   end
 
-  defp to_counts_digest(record, days: count) do
+  defp to_counts_digest(record, today) do
     case length(record) == @community_contribute_days + 1 do
       true ->
         record
@@ -110,13 +115,13 @@ defmodule GroupherServer.Analysis.Contribution.Query do
         |> Enum.map(& &1.count)
 
       false ->
-        today = Datetime.today()
-        return_count = abs(count) + 1
+        count = @community_contribute_days
+        return_count = count + 1
         empty_tuple = return_count |> repeat(0) |> List.to_tuple()
 
         Enum.reduce(record, empty_tuple, fn record, acc ->
           diff = Date.diff(Datetime.to_date(record.date), today)
-          put_elem(acc, diff + abs(count), record.count)
+          put_elem(acc, diff + count, record.count)
         end)
         |> Tuple.to_list()
     end

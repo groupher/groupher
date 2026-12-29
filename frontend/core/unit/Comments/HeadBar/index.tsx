@@ -1,13 +1,14 @@
-import { Fragment, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 
 import type { TCommentsState } from '~/spec'
 
-import PublishEditor from '../Editor/PublishEditor'
 import type { TAPIMode, TEditState, TMode } from '../spec'
 import { useCommentsHeadState } from '../useLogic'
 import PublishBar from './PublishBar'
 import useSalon from './salon'
 import StateBar from './StateBar'
+
+const PublishEditor = lazy(() => import('../Editor/PublishEditor'))
 
 export type TProps = {
   mode: TMode
@@ -38,10 +39,12 @@ export default function HeadBar() {
       )}
 
       {barMode === 'publish' && (
-        <Fragment>
+        <>
           <PublishBar closeEditor={() => setBarMode('normal')} />
-          <PublishEditor body={commentBody} submitState={submitState} />
-        </Fragment>
+          <Suspense fallback={null}>
+            <PublishEditor body={commentBody} submitState={submitState} />
+          </Suspense>
+        </>
       )}
     </div>
   )

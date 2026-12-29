@@ -1,0 +1,21 @@
+{
+  "all_ast_equal": true,
+  "normalization": "Elixir AST without source metadata",
+  "files": [
+    {
+      "path": "backend/api/lib/groupher_server/monitor/findings/mcp_query.ex",
+      "before_sha256": "74c3022677c5513fc0252046a84107b27fd62bf1e02be0fef99cb5d2bdb75cbc",
+      "after_sha256": "0b950879c8664974d98230640825a07e2f99261b07fe61e145cae4cdfec58427"
+    },
+    {
+      "path": "backend/api/test/groupher_server/monitor/findings_test.exs",
+      "before_sha256": "2d1022963c1075b3eb18aa11571409d066391c860146482d96877c6350bfef50",
+      "after_sha256": "3bb7c39b9fc1307bb914e8998d4dec043ee2abf0a892c28cbae33c7012ec3288"
+    },
+    {
+      "path": "backend/api/test/groupher_server/monitor/mcp_evidence_upgrade_test.exs",
+      "before_sha256": "8a98ce1b7ad8eb766be38800c8b8d2624df741800e98ff24360cd485294db346",
+      "after_sha256": "eca2d539bf9c2e14efb017af8f941fe8122fe7667939a35890150e2f7fc73a9e"
+    }
+  ]
+}

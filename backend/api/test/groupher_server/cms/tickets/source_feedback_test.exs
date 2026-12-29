@@ -52,6 +52,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     {:ok, _} = CMS.Interactions.emotion(p1, :heart, chen, uuid())
     {:ok, _} = CMS.Interactions.upvote(p2, ye, uuid())
     {:ok, _} = CMS.Interactions.emotion(p2, :heart, ye, uuid())
+    PostUpvoteFixture.project!(community)
 
     set_views(p1, 90)
     set_views(p2, 60)
@@ -272,7 +273,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
 
     assert {:ok, _binding} =
              Repo.transact_result(fn ->
-               CMS.Articles.BindingPersist.mirror(article, destination)
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
              end)
 
     ticket = create_and_publish_ticket(destination, p1, admin)
@@ -595,7 +596,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
              CMS.Tickets.feedback_page(:participants, c, next, ctx.lin)
   end
 
-  test "replayed interaction and reversed worker delivery converge on the current source facts",
+  test "replayed interaction and repeated coalesced delivery converge on the current source facts",
        ctx do
     alias CMS.Tickets.{InteractionIntents, Model.InteractionIntent}
     c = ctx.community
@@ -617,11 +618,9 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
         )
       )
 
-    assert [newest, earliest] = jobs
-
-    for id <- [newest, earliest, newest] do
-      assert {:ok, :pass} = InteractionIntents.consume(c.id, id)
-    end
+    assert [id] = jobs
+    assert {:ok, :pass} = InteractionIntents.consume(c.id, id)
+    assert {:ok, :pass} = InteractionIntents.consume(c.id, id)
 
     assert_metrics(c, ctx.ticket_b, {2, 3, 90, 3})
     assert_board(c, 2, 5)

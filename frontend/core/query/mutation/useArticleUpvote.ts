@@ -5,8 +5,12 @@ import useAccount from '~/stores/account/hooks'
 
 import { articlePathKey, articlePathOf } from '../articlePath'
 import { articleUpvoteOperation } from './article'
-import { isArticleUpvoteReceiptNewer, readArticleUpvoteReceipt } from './articleReceipt'
+import {
+  overlayArticleUpvoteReceiptOnViewerState,
+  readArticleUpvoteReceipt,
+} from './articleReceipt'
 import useOptimisticToggle from './optimistic/useOptimisticToggle'
+import { displayArticleUpvotes } from './upvoteDisplay'
 
 /** Returns the canonical Article reaction view model and a single toggle action. */
 export default function useArticleUpvote(
@@ -15,21 +19,26 @@ export default function useArticleUpvote(
   viewerState?: TArticleViewerState,
 ) {
   const account = useAccount()
-  const { visibleState, error, toggle } = useOptimisticToggle(articleUpvoteOperation, article)
+  const { isPending, visibleState, error, toggle } = useOptimisticToggle(
+    articleUpvoteOperation,
+    article,
+  )
 
   const accountScope = account.accountScope
   const entityKey = article ? articlePathKey(articlePathOf(article)) : ''
   const receipt = readArticleUpvoteReceipt(accountScope, entityKey)
-  const canonicalStats = stats
-  const receiptIsNewer = isArticleUpvoteReceiptNewer(canonicalStats, receipt)
-  const visibleReceipt = receiptIsNewer ? receipt : null
+  const currentViewer = overlayArticleUpvoteReceiptOnViewerState(
+    viewerState ?? { articleKey: entityKey },
+    receipt,
+  )
+  const active =
+    (isPending ? visibleState : undefined) ??
+    currentViewer.viewerHasUpvoted ??
+    visibleState ??
+    false
   return {
-    count: canonicalStats?.upvotesCount ?? 0,
-    isUpvoted:
-      visibleReceipt?.viewerState.viewerHasUpvoted ??
-      viewerState?.viewerHasUpvoted ??
-      visibleState ??
-      false,
+    count: displayArticleUpvotes(stats, currentViewer, active),
+    isUpvoted: active,
     error,
     toggle,
   }

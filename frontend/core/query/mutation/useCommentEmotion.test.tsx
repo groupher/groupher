@@ -49,7 +49,11 @@ describe('useCommentEmotion', () => {
     const viewerKey = viewerQueryKeys.commentStates('user:alice', 'home:POST:42', ['1'])
     queryClient.setQueryData(listKey, { entries: [comment] })
     queryClient.setQueryData(viewerKey, {
-      '1': { emotionFlags: { HEART: false }, viewerHasUpvoted: false },
+      '1': {
+        emotionFlags: { HEART: false },
+        emotionPairs: { HEART: { count: 1, included: false } },
+        viewerHasUpvoted: false,
+      },
     })
     let confirm: ((value: unknown) => void) | undefined
     mocks.browserGraphQLRequest.mockImplementation(
@@ -63,6 +67,7 @@ describe('useCommentEmotion', () => {
     act(() => result.current.toggle('HEART'))
 
     await waitFor(() => expect(result.current.emotions[0]?.count).toBe(2))
+    expect(queryClient.getQueryData(listKey)).toEqual({ entries: [comment] })
     await act(async () => {
       confirm?.({
         emotionToComment: {
@@ -79,7 +84,11 @@ describe('useCommentEmotion', () => {
     const viewerKey = viewerQueryKeys.commentStates('user:alice', 'home:POST:42', ['1'])
     queryClient.setQueryData(listKey, { entries: [comment] })
     queryClient.setQueryData(viewerKey, {
-      '1': { emotionFlags: { HEART: false }, viewerHasUpvoted: false },
+      '1': {
+        emotionFlags: { HEART: false },
+        emotionPairs: { HEART: { count: 1, included: false } },
+        viewerHasUpvoted: false,
+      },
     })
     const observer = new QueryObserver(queryClient, {
       queryKey: listKey,

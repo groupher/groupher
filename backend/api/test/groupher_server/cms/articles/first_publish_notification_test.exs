@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.CMS.Articles.FirstPublishNotificationTest do
   alias CMS.Outbox.Event
   alias Jobs.CMSOutboxArticle
   alias Messaging.Model.Notice
-  alias Messaging.Notices.Dedup
+  alias Messaging.{NotificationRead, NotificationSnapshot, NotificationStore}
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
@@ -38,7 +38,7 @@ defmodule GroupherServer.Test.CMS.Articles.FirstPublishNotificationTest do
              CMS.Outbox.execute(
                f.event.id,
                fn leased_event ->
-                 assert {:ok, %{outcome: :delivered}} =
+                 assert {:ok, :captured} =
                           CMS.Articles.Effects.Publish.deliver_first_publish_notification(
                             leased_event
                           )
@@ -50,8 +50,7 @@ defmodule GroupherServer.Test.CMS.Articles.FirstPublishNotificationTest do
 
     assert Repo.get!(Event, f.event.id).status == :failed
     assert_notice_facts(f.event, recipients)
-    notice_rows = Repo.all(from(notice in Notice, order_by: notice.user_id))
-    dedup_rows = Repo.all(Dedup)
+    notice_rows = notice_rows(f.event)
 
     assert {:ok, %{outcome: :requeued}} =
              with_jobs(fn ->
@@ -63,28 +62,36 @@ defmodule GroupherServer.Test.CMS.Articles.FirstPublishNotificationTest do
     assert {:ok, :pass} = CMSOutboxArticle.perform(job)
 
     assert Repo.get!(Event, f.event.id).status == :done
-    assert Repo.all(from(notice in Notice, order_by: notice.user_id)) == notice_rows
-    assert Repo.all(Dedup) == dedup_rows
+    assert notice_rows(f.event) == notice_rows
     assert_notice_facts(f.event, recipients)
-    assert {:ok, 1} = Messaging.unread_count(:notification, hd(recipients))
+    assert {:ok, %{notification: 1}} = NotificationRead.summary(hd(recipients))
   end
 
   defp assert_notice_facts(event, recipients) do
-    notices =
-      Repo.all(
-        from(notice in Notice,
-          where: notice.article_id == ^event.resource_id and notice.type == :article_published,
-          order_by: notice.user_id
-        )
-      )
+    assert notice_rows(event) == Enum.sort(recipients)
 
-    assert Enum.map(notices, & &1.user_id) == Enum.sort(recipients)
+    for recipient <- recipients do
+      assert {:ok, [%{shape: "single"}]} = NotificationStore.page(recipient, 10)
+      assert {:ok, %{"title" => title}} = NotificationSnapshot.publication(recipient, event.id)
+      assert title == event.data["title"]
+    end
 
-    assert Enum.map(notices, & &1.title) ==
-             List.duplicate(event.data["title"], length(recipients))
+    refute Repo.exists?(
+             from(n in Notice,
+               where: n.article_id == ^event.resource_id and n.type == :article_published
+             )
+           )
+  end
 
-    assert length(Repo.all(from(row in Dedup, where: not is_nil(row.notice_id)))) ==
-             length(recipients)
+  defp notice_rows(event) do
+    Repo.all(
+      from(r in "publication_recipients",
+        where: r.event_id == ^Ecto.UUID.dump!(event.id),
+        order_by: r.recipient_id,
+        select: r.recipient_id
+      ),
+      prefix: "messaging"
+    )
   end
 
   defp author_user_id(author_id) do

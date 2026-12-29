@@ -11,51 +11,66 @@ defmodule GroupherServer.CMS.Press.Projection do
 
   import Helper.Utils, only: [config: 2]
 
+  alias GroupherServer.CMS
+  alias CMS.FrontDesk
+
   @site_host config(:general, :site_host)
+  @feed_fields ~w(identity locator title html digest published_at updated_at author community_tags)a
 
-  @doc "Projects one public Article for Press."
+  @doc "从已授权的公开详情生成 Press 文章，保留原始发布版本与格式。"
   def article(community, thread, article) do
-    path = canonical_path(community.slug, thread, article)
+    with {:ok, public} <- content(community, thread, article, [:markdown | @feed_fields]) do
+      path = canonical_path(public.locator, article.slug)
 
+      public
+      |> output(article, path)
+      |> Map.merge(%{
+        community_ref: community.slug,
+        article_id: public.identity.id,
+        canonical_path: path,
+        canonical_origin: @site_host,
+        subtitle: article.subtitle,
+        markdown: public.markdown,
+        visibility: "public"
+      })
+    end
+  end
+
+  @doc "Feed 与 manifest 只消费已生成的 HTML，无需 Markdown。"
+  def feed_item(community, thread, article) do
+    with {:ok, public} <- content(community, thread, article, @feed_fields) do
+      path = canonical_path(public.locator, article.slug)
+      public |> output(article, path) |> Map.put(:item_id, public.identity.id)
+    end
+  end
+
+  defp output(public, article, path) do
     %{
-      community_ref: community.slug,
-      article_id: article.id,
-      content_version: content_version(article),
-      thread: thread,
-      canonical_path: path,
-      canonical_origin: @site_host,
+      content_version: article.snapshot_id,
+      thread: public.identity.thread,
+      title: public.title,
+      digest: public.digest,
+      html: public.html,
       canonical_url: @site_host <> path,
-      title: article.title,
-      subtitle: Map.get(article, :subtitle),
-      markdown: article.body.markdown,
-      html: article.body.html,
-      digest: article.digest || article.body.digest,
-      published_at: Map.get(article, :published_at, article.inserted_at),
-      updated_at: Map.get(article, :public_updated_at, article.updated_at),
-      author: author(article.author),
-      tags: Enum.map(article.community_tags, &tag/1),
-      visibility: "public"
+      published_at: public.published_at,
+      updated_at: article.public_updated_at || public.updated_at,
+      author: author(public.author, article.author),
+      tags: tags(public.community_tags, article.community_tags)
     }
   end
 
-  @doc "Projects one Article as a Press feed item."
-  def feed_item(community, thread, article) do
-    article(community, thread, article)
-    |> Map.take([
-      :article_id,
-      :content_version,
-      :thread,
-      :title,
-      :digest,
-      :html,
-      :canonical_url,
-      :published_at,
-      :updated_at,
-      :author,
-      :tags
-    ])
-    |> Map.put(:item_id, article.id)
-    |> Map.delete(:article_id)
+  defp content(community, thread, article, fields) do
+    case FrontDesk.project(article, fields) do
+      {:ok, %{locator: %{community: slug, thread: ^thread}}} = result
+      when slug == community.slug ->
+        result
+
+      {:ok, _} ->
+        {:error, CMS.ErrorCat.invalid_article_path()}
+
+      {:error, _} = error ->
+        error
+    end
   end
 
   @doc "Builds one RSS feed projection."
@@ -107,27 +122,23 @@ defmodule GroupherServer.CMS.Press.Projection do
     :crypto.hash(:sha256, value) |> Base.encode16(case: :lower)
   end
 
-  defp author(nil), do: nil
-  defp author(%{user: user}) when not is_nil(user), do: user(user)
-  defp author(%{login: _login} = user), do: user(user)
-  defp author(_), do: nil
+  defp author(identity, %{user: user}), do: author(identity, user)
 
-  defp user(user) do
-    %{login: user.login, name: user.nickname || user.login, avatar: user.avatar}
+  defp author(%{login: login}, user) do
+    %{login: login, name: user.nickname || login, avatar: user.avatar}
   end
 
-  defp tag(tag), do: %{slug: tag.slug, title: tag.title}
-
-  defp content_version(article) do
-    Map.get(article, :snapshot_id)
+  defp tags(projected, originals) do
+    slugs = Map.new(originals, &{&1.id, &1.slug})
+    Enum.map(projected, &%{slug: Map.fetch!(slugs, &1.id), title: &1.title})
   end
 
-  defp canonical_path(community, :doc, article) do
-    slug = if Map.get(article, :slug) in [nil, ""], do: nil, else: "/#{article.slug}"
-    "/#{community}/doc/#{Map.fetch!(article, :inner_id)}#{slug}"
+  defp canonical_path(%{community: community, thread: :doc, inner_id: inner_id}, slug) do
+    suffix = if slug in [nil, ""], do: "", else: "/#{slug}"
+    "/#{community}/doc/#{inner_id}#{suffix}"
   end
 
-  defp canonical_path(community, thread, article) do
-    "/#{community}/#{thread}/#{Map.fetch!(article, :inner_id)}"
+  defp canonical_path(%{community: community, thread: thread, inner_id: inner_id}, _) do
+    "/#{community}/#{thread}/#{inner_id}"
   end
 end

@@ -1,23 +1,29 @@
 defmodule GroupherServer.Test.MemberPreviewFixture do
-  @moduledoc """
-  Runs the scheduled preview jobs for the supplied test comments in their Sandbox transaction.
-  """
+  @moduledoc "Runs actual reliable member preview publications inside the fixture transaction."
 
-  import Ecto.Query
   import ExUnit.Assertions
-  alias GroupherServer.{CMS, Jobs, Repo}
-  alias CMS.Interactions.Model.MemberPreviewBatch
+  alias GroupherServer.CMS
+  alias CMS.Interactions.MemberPreviews
+  alias CMS.Outbox.InteractionDispatcher
 
-  @doc "Makes these comments' emotion preview batches due and performs their recorded jobs."
-  def refresh_emotions!(comments) do
-    ids = Enum.map(List.wrap(comments), & &1.id)
-    query = from(b in MemberPreviewBatch, where: b.comment_id in ^ids and b.type == :emotion)
-    {count, _} = Repo.update_all(query, set: [available_at: DateTime.utc_now()])
-    assert count > 0
+  @doc "Dispatches fixture sources then publishes outstanding previews."
+  def refresh_emotions!(_comments) do
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Projection.AsyncStats.run()
+    refresh!()
+  end
 
-    for batch <- Repo.all(query) do
-      job = Repo.get!(Oban.Job, batch.job_id, prefix: Jobs.member_preview_job_prefix())
-      assert {:ok, :pass} = Jobs.MemberPreview.perform(job)
+  def refresh! do
+    case MemberPreviews.run() do
+      {:ok, []} ->
+        :ok
+
+      {:ok, outcomes} ->
+        assert Enum.all?(outcomes, &(&1 == :published))
+        refresh!()
+
+      error ->
+        flunk(inspect(error))
     end
   end
 end

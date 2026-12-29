@@ -6,6 +6,7 @@ import useCommunity from '~/stores/community/hooks'
 import CommunityPreviewLink from '~/ui/CommunityPreviewLink'
 
 import ArticleReadLabel from '../../ArticleReadLabel'
+import WidgetSourceLabel from '../../WidgetSourceLabel'
 import useSalon from '../salon/cover_layout/header'
 
 type TProps = {
@@ -29,6 +30,13 @@ const Header: FC<TProps> = ({ article, viewerState }) => {
         >
           {title}
         </CommunityPreviewLink>
+        {article.source === 'widget' && (
+          <WidgetSourceLabel
+            site={article.widgetSite}
+            community={slug}
+            innerId={String(article.innerId ?? '')}
+          />
+        )}
       </div>
     </div>
   )

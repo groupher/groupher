@@ -10,7 +10,7 @@ const environment = {
 const loginRequest = (origin = 'https://auth.groupher.localhost') =>
   new Request(`${origin}/api/auth/test-login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: 'https://dash.groupher.localhost' },
+    headers: { 'Content-Type': 'application/json', Origin: 'https://ws.groupher.localhost' },
     body: JSON.stringify({ localUser: { run: 'demo', alias: 'alice', community: 'home' } }),
   })
 
@@ -28,7 +28,7 @@ describe('local user login boundary', () => {
     expect(backend).toHaveBeenCalledOnce()
     backend.mockClear()
     const request = loginRequest()
-    request.headers.set('Origin', 'https://dash.groupher.com')
+    request.headers.set('Origin', 'https://ws.groupher.com')
     expect((await localTestUserLogin(environment, backend)(request)).status).toBe(404)
     expect(backend).not.toHaveBeenCalled()
   })
@@ -61,7 +61,7 @@ describe('local user login boundary', () => {
       PHOENIX_GRAPHQL_ENDPOINT: 'http://127.0.0.1:14001/graphql',
     }
     const request = loginRequest('https://auth.groupher-feature.localhost')
-    request.headers.set('Origin', 'https://dash.groupher-feature.localhost')
+    request.headers.set('Origin', 'https://ws.groupher-feature.localhost')
     expect((await localTestUserLogin(env, backend)(request)).status).toBe(403)
     expect(String(backend.mock.calls[0][0])).toBe('http://127.0.0.1:14001/seed/users')
     backend.mockClear()

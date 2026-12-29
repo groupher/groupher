@@ -1,0 +1,46 @@
+{
+  "captured_at": "2026-12-19T09:19:18.346870+00:00",
+  "completed_checks": [
+    "Analysis真实来源4passed/8.5s",
+    "F03精确100目标1passed/16.1s，旧3项未重跑",
+    "Comment emotion Registry校验通过",
+    "post.upvote/undo/comment.upvote八项正常SQL样本保留",
+    "新Comment emotion四项4passed/10.2s",
+    "实际19项非内部触发器catalog，用户DELETE/TRUNCATE拒绝保护已核实",
+    "文档门禁通过",
+    "git diff --check通过"
+  ],
+  "matrix_state_at_capture": {
+    "status": "running",
+    "completed": [
+      "p3-g0-dev-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g1-hotspot-c4-r1",
+      "p3-g2-hotspot-c4-r1",
+      "p3-g3-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r2",
+      "p3-g3-hotspot-c4-r2",
+      "p3-g2-hotspot-c4-r2",
+      "p3-g1-hotspot-c4-r2",
+      "p3-g0-sql-hotspot-c4-r2"
+    ],
+    "supply": 16000,
+    "negative_results": [
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r2"
+    ],
+    "fixture_profile": "prior_state",
+    "normal_cost_instrumentation": false,
+    "active": "p3-g0-dev-hotspot-c4-r2",
+    "started_at": "2026-12-19T09:18:49.228488+00:00",
+    "next": "p3-g1-hotspot-c4-r2"
+  },
+  "frozen_matrix_sources_unchanged": true,
+  "pending": [
+    "完成正式矩阵、低频/恢复/持续压力及当前保护版全成本",
+    "Analysis物理归档成本",
+    "完成全量清单与合同的最终冻结及最终独立决策"
+  ],
+  "no_review_notification_yet": true
+}

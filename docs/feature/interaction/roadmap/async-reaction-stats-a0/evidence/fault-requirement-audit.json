@@ -1,0 +1,455 @@
+{
+  "checked_at": "2026-12-19T12:46:02.318758+00:00",
+  "scope": "F01-F24 对照主方案编号、实际测试定义和已完成原始证据；只读文件，不运行测试或查询数据库",
+  "all_24_rows_present": true,
+  "runtime_complete": false,
+  "limitations": [
+    "所有完整故障仍须A8；本次仅A0子场景",
+    "大于等于2MB的原始文件仅检查存在及大小，避免并发重I/O；不是全量hash审计",
+    "正式矩阵仍在执行；此审计不能代替A0.5完成审计"
+  ],
+  "raw_artifacts": [
+    {
+      "evidence": "domain-recovery-result",
+      "path": ".playwright/interaction-a0/domain-recovery-r1-sources.json",
+      "exists": true,
+      "bytes": 518,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "domain-recovery-result",
+      "path": ".playwright/interaction-a0/domain-recovery-r1.log",
+      "exists": true,
+      "bytes": 271,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "domain-recovery-result",
+      "path": ".playwright/interaction-a0/domain-recovery-r1.preview-append.json",
+      "exists": true,
+      "bytes": 624,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "domain-recovery-result",
+      "path": ".playwright/interaction-a0/domain-recovery-r1.stats-crash-before-retry.json",
+      "exists": true,
+      "bytes": 106,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "domain-recovery-result",
+      "path": ".playwright/interaction-a0/domain-recovery-r1.stats-crash-recovered.json",
+      "exists": true,
+      "bytes": 335,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-guard-regression-r1.log",
+      "exists": true,
+      "bytes": 407,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-guard-regression-r1-sources.json",
+      "exists": true,
+      "bytes": 924,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5.log",
+      "exists": true,
+      "bytes": 272,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5-sources.json",
+      "exists": true,
+      "bytes": 647,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5.before-recovery.json",
+      "exists": true,
+      "bytes": 323,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5.after-recovery.json",
+      "exists": true,
+      "bytes": 469,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5.preview-before-recovery.json",
+      "exists": true,
+      "bytes": 442,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5.preview-after-recovery.json",
+      "exists": true,
+      "bytes": 517,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5.transient-failures.json",
+      "exists": true,
+      "bytes": 484,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "consumer-progress-result",
+      "path": ".playwright/interaction-a0/domain-failure-r5.transient-recovered.json",
+      "exists": true,
+      "bytes": 186,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "domain-hundred-result",
+      "path": ".playwright/interaction-a0/domain-hundred-r1.log",
+      "exists": true,
+      "bytes": 322,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "domain-hundred-result",
+      "path": ".playwright/interaction-a0/domain-hundred-r1.hundred-targets-recovered.json",
+      "exists": true,
+      "bytes": 255,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "domain-hundred-result",
+      "path": ".playwright/interaction-a0/domain-hundred-r1.hundred-targets-before-requeue.json",
+      "exists": true,
+      "bytes": 305,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-real-source-cutoff-result",
+      "path": ".playwright/interaction-a0/analysis-source-r2.log",
+      "exists": true,
+      "bytes": 1644,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-real-source-cutoff-result",
+      "path": ".playwright/interaction-a0/analysis-source-r2.continuous-repair.json",
+      "exists": true,
+      "bytes": 2345,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-real-source-cutoff-result",
+      "path": ".playwright/interaction-a0/analysis-source-r2.content-conflict.json",
+      "exists": true,
+      "bytes": 161,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-real-source-cutoff-result",
+      "path": ".playwright/interaction-a0/analysis-source-r2.add-remove.json",
+      "exists": true,
+      "bytes": 248,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-real-source-cutoff-result",
+      "path": ".playwright/interaction-a0/analysis-source-r2.cutoff-scope.json",
+      "exists": true,
+      "bytes": 130,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-small-continuous-result",
+      "path": ".playwright/interaction-a0/analysis-small-continuous-r3.json",
+      "exists": true,
+      "bytes": 11243,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-small-continuous-result",
+      "path": ".playwright/interaction-a0/analysis-small-continuous-r3.json.ndjson",
+      "exists": true,
+      "bytes": 10649,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-small-continuous-result",
+      "path": ".playwright/interaction-a0/analysis-small-continuous-r3.log",
+      "exists": true,
+      "bytes": 267,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-backoff-result",
+      "path": ".playwright/interaction-a0/analysis-backoff-r1.json",
+      "exists": true,
+      "bytes": 1129,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-backoff-result",
+      "path": ".playwright/interaction-a0/analysis-backoff-r1.log",
+      "exists": true,
+      "bytes": 276,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-backoff-result",
+      "path": ".playwright/interaction-a0/analysis-backoff-r1-protocol.json",
+      "exists": true,
+      "bytes": 606,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-backoff-result",
+      "path": ".playwright/interaction-a0/analysis-backoff-r1-auto.json",
+      "exists": true,
+      "bytes": 4662,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-backoff-result",
+      "path": ".playwright/interaction-a0/analysis-backoff-r1-archive.json",
+      "exists": true,
+      "bytes": 8337,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "analysis-backoff-result",
+      "path": ".playwright/interaction-a0/fairness-recovery-and-analysis-backoff-sources.json",
+      "exists": true,
+      "bytes": 897,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "retirement-result",
+      "path": ".playwright/interaction-a0/retirement-r1.cleanup-first.json",
+      "exists": true,
+      "bytes": 155,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "retirement-result",
+      "path": ".playwright/interaction-a0/retirement-r1.failed-pending.json",
+      "exists": true,
+      "bytes": 88,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "retirement-result",
+      "path": ".playwright/interaction-a0/retirement-r1.log",
+      "exists": true,
+      "bytes": 268,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "retirement-result",
+      "path": ".playwright/interaction-a0/retirement-r1.requeue-first.json",
+      "exists": true,
+      "bytes": 98,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-million-r1-state.json",
+      "exists": true,
+      "bytes": 954,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-million-r1.log",
+      "exists": true,
+      "bytes": 1119,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-million-r1.json.ndjson",
+      "exists": true,
+      "bytes": 1013851,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-million-r1-own-state.json",
+      "exists": true,
+      "bytes": 1104,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.json.before.json",
+      "exists": true,
+      "bytes": 1001432,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.json",
+      "exists": true,
+      "bytes": 1021982,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.json.cleanup.json",
+      "exists": true,
+      "bytes": 35,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-ready-recovery-r1.log",
+      "exists": true,
+      "bytes": 270,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "fairness-domain-million-result",
+      "path": ".playwright/interaction-a0/fairness-recovery-and-analysis-backoff-sources.json",
+      "exists": true,
+      "bytes": 897,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3.json",
+      "exists": true,
+      "bytes": 41938,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3.log",
+      "exists": true,
+      "bytes": 271,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3.json.attempts.ndjson",
+      "exists": true,
+      "bytes": 24678053,
+      "small_file_hash_matches": null
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3.json.readback.json",
+      "exists": true,
+      "bytes": 725,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3-readback.log",
+      "exists": true,
+      "bytes": 34,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3-method.json",
+      "exists": true,
+      "bytes": 1366,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3-sources.json",
+      "exists": true,
+      "bytes": 3945,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "sustainable-corrected-result",
+      "path": ".playwright/interaction-a0/sustainable-r3-controller.json",
+      "exists": true,
+      "bytes": 2054,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r2.json",
+      "exists": true,
+      "bytes": 31916,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r2.json.before.json",
+      "exists": true,
+      "bytes": 3644,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r2.log",
+      "exists": true,
+      "bytes": 711,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r2-sources.json",
+      "exists": true,
+      "bytes": 4220,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r2-controller.json",
+      "exists": true,
+      "bytes": 2457,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r2-before-reset.log",
+      "exists": true,
+      "bytes": 664460,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r2-after-reset.log",
+      "exists": true,
+      "bytes": 622858,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r1.log",
+      "exists": true,
+      "bytes": 1110,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r1-sources.json",
+      "exists": true,
+      "bytes": 4220,
+      "small_file_hash_matches": true
+    },
+    {
+      "evidence": "outage-recovery-result",
+      "path": ".playwright/interaction-a0/outage-r1-controller.json",
+      "exists": true,
+      "bytes": 2316,
+      "small_file_hash_matches": true
+    }
+  ],
+  "missing_test_names": []
+}

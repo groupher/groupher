@@ -48,6 +48,12 @@ export const CommentFields = graphql(`
       json
     }
     bodyVersion
+    source
+    publicAuthor {
+      type
+      nickname
+      avatar
+    }
     author {
       ...CommentAuthorFields
     }
@@ -62,6 +68,8 @@ export const CommentFields = graphql(`
     floor
     upvotesCount
     commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
     isArticleAuthor
     viewerHasUpvoted
     repliesCount
@@ -96,8 +104,33 @@ export const CommentPublicEmotionFields = graphql(`
   }
 `)
 
+export const CommentPublicAuthorFields = graphql(`
+  fragment CommentPublicAuthorFields on User {
+    login
+    nickname
+    avatar
+    bio
+  }
+`)
+
 export const CommentPublicFields = graphql(`
   fragment CommentPublicFields on Comment {
+    ...CommentReferenceFields
+    isPinned
+    isSolution
+    upvotesCount
+    commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
+    repliesCount
+    repliesRevision
+    hasReplyEntries
+    lastReplyAt
+  }
+`)
+
+export const CommentReferenceFields = graphql(`
+  fragment CommentReferenceFields on Comment {
     innerId
     rootInnerId
     body {
@@ -105,8 +138,14 @@ export const CommentPublicFields = graphql(`
       json
     }
     bodyVersion
+    source
+    publicAuthor {
+      type
+      nickname
+      avatar
+    }
     author {
-      ...CommentAuthorFields
+      ...CommentPublicAuthorFields
     }
     meta {
       ...CommentMetaFields
@@ -114,17 +153,9 @@ export const CommentPublicFields = graphql(`
     emotions {
       ...CommentPublicEmotionFields
     }
-    isPinned
-    isSolution
     floor
-    upvotesCount
-    commentInteractionRevision
     isArticleAuthor
-    repliesCount
-    repliesRevision
-    hasReplyEntries
     isFolded
-    lastReplyAt
     replyParticipants {
       ref
       login
@@ -132,7 +163,6 @@ export const CommentPublicFields = graphql(`
       avatar
     }
     insertedAt
-    updatedAt
   }
 `)
 
@@ -145,8 +175,14 @@ export const CommentPublicReplyFields = graphql(`
       json
     }
     bodyVersion
+    source
+    publicAuthor {
+      type
+      nickname
+      avatar
+    }
     author {
-      ...CommentAuthorFields
+      ...CommentPublicAuthorFields
     }
     meta {
       ...CommentMetaFields
@@ -159,6 +195,8 @@ export const CommentPublicReplyFields = graphql(`
     floor
     upvotesCount
     commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
     isArticleAuthor
     repliesCount
     repliesRevision
@@ -172,9 +210,8 @@ export const CommentPublicReplyFields = graphql(`
       avatar
     }
     insertedAt
-    updatedAt
     replyToComment {
-      ...CommentPublicFields
+      ...CommentReferenceFields
     }
   }
 `)

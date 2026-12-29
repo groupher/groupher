@@ -1,0 +1,37 @@
+{
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "scope": "source inspection, SQL shapes inferred; lock duration not measured",
+  "sources": [
+    {
+      "path": "backend/api/lib/groupher_server/cms/tickets/feedback_directory.ex",
+      "sha256": "271291c0b702d325c4b1a42803bf929bbe958d28a8d76cbd017efc5c319c8763"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/participation/query.ex",
+      "sha256": "1772b3fd2a219e3522e7031dd28316b202f919691eabb8c2c026dd076c5f0c6f"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/embeds/article_meta.ex",
+      "sha256": "93626dd9d170eb92d2ef37fc34e9a304108f68fbccf792139c3cb5af79b3cc05"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/article.ex",
+      "sha256": "9f19b1408a92838e40ece5414e506ebd8872758244210b5e946e60aa0a68a01e"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/accounts/upvotes.ex",
+      "sha256": "574ee57925ab2ffd3ecea184a8b56ad01da50fbec9e2b5ae5dadf9db9c68a945"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/pagination.ex",
+      "sha256": "cb1ef9a95ced1cda1db677a320e247edec32a13090d33ab418cb8528d7ded920"
+    }
+  ],
+  "measured_lock_hold_us": null,
+  "findings": [
+    "FeedbackDirectory从FeedbackReads.paths的已授权来源投影输出upvotes_count，并从FeedbackSummary.relation_revision取关系游标版本；来源指标版本与关系版本不能混为同一Stats发布版本。",
+    "Analysis.Participation.Query.visible_members按当前Gate Binding过滤，历史参与Fact还需匹配当前Upvote/Emotion事实与用户；当前可见成员不是固定历史累计人数。",
+    "Article的upvotes_count排序经ArticleLite.upvotes_field及article_reaction绑定；不能只更新GraphQL DTO而漏掉Pagi自定义字段。",
+    "ArticleMeta仍声明upvoted_user_ids数组及changeset字段，当前同名表达式搜索未发现独立业务更新；它不是独立权威或新架构兼容依据。"
+  ]
+}

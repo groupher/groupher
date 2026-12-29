@@ -9,17 +9,40 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
   alias GroupherServer.{CMS, Repo}
   alias CMS.Gate.Context.Scope
 
+  alias CMS.Interactions.Model.ReactionStats
+
   alias CMS.Model.{
     ArticleBinding,
     Article,
     ArticlePublic,
     ArticleStats,
     Comment,
-    CommentReactionInfo,
     TicketState
   }
 
   alias CMS.Tickets.Model.{InteractionSource, Source}
+
+  @doc "成员详情只关联同社区可见的原 Post，匿名读取使用公开来源。"
+  def detail_links(community, nil), do: links(community)
+
+  def detail_links(community, %GroupherServer.Accounts.Model.User{} = viewer) do
+    case CMS.Communities.PrivateMembers.boundary(community.id) do
+      {:ok, 0} -> links(community)
+      {:ok, _} -> direct_links(:post, community, viewer)
+    end
+  end
+
+  @doc "私有社区发布仅核对本社区已公开给成员的原 Post，预览和提交使用同一范围。"
+  def publication_links(community) do
+    case CMS.Communities.PrivateMembers.boundary(community.id) do
+      {:ok, 0} ->
+        links(community)
+
+      {:ok, _} ->
+        owner = Repo.get!(GroupherServer.Accounts.Model.User, community.user_id)
+        direct_links(:post, community, owner)
+    end
+  end
 
   @doc "Returns the currently readable source links in this community."
   def links(community) do
@@ -62,8 +85,8 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
   defp for_kind({:comment, thread}, community), do: comment_links(thread, community)
   defp for_kind({thread, nil}, community), do: direct_links(thread, community)
 
-  defp direct_links(thread, community) do
-    parent = article(thread, community)
+  defp direct_links(thread, community, viewer \\ nil) do
+    parent = article(thread, community, viewer)
 
     from(s in Source,
       join: a in subquery(parent),
@@ -118,8 +141,8 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
       on: k.comment_id == c.id,
       join: a in subquery(parent),
       on: a.article_id == c.article_id,
-      left_join: cr in CommentReactionInfo,
-      on: cr.comment_id == c.id,
+      left_join: cr in ReactionStats,
+      on: cr.comment_id == c.id and cr.type == "upvote" and cr.emotion == "fixed",
       where: s.type == :comment,
       select: %{
         ticket_id: s.ticket_id,
@@ -134,14 +157,16 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
         title: a.title,
         parent_slug: a.parent_slug,
         snapshot_id: a.snapshot_id,
-        upvotes_count: coalesce(cr.upvotes_count, 0),
+        upvotes_count: coalesce(cr.count, 0),
         comments_count: c.replies_count,
         views: 0
       }
     )
   end
 
-  defp article(:ticket, community) do
+  defp article(thread, community, viewer \\ nil)
+
+  defp article(:ticket, community, nil) do
     {:ok, tickets} = CMS.Gate.scope(TicketState, nil, :list, Scope.Ticket.public(community))
 
     from([ticket_state: t, ticket_binding: b, ticket_article: a, ticket_public: p] in tickets,
@@ -159,26 +184,28 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
     )
   end
 
-  defp article(thread, community) do
+  defp article(thread, community, viewer) do
     context = if thread == :doc, do: Scope.Doc.public(), else: Scope.Article.public(thread)
-    scope = CMS.Gate.scope(Article, nil, :read, context)
-
-    reaction =
-      case thread do
-        :post -> CMS.Model.PostReactionInfo
-        :blog -> CMS.Model.BlogReactionInfo
-        :changelog -> CMS.Model.ChangelogReactionInfo
-        :doc -> CMS.Model.DocReactionInfo
-      end
+    scope = CMS.Gate.scope(Article, viewer, :read, context)
 
     from([a, gate_article_binding: b] in scope,
       join: p in ArticlePublic,
       on: p.article_id == a.id,
       left_join: stats in ArticleStats,
       on: stats.article_id == a.id,
-      left_join: r in ^reaction,
-      on: r.article_id == a.id,
+      left_join: r in ReactionStats,
+      on: r.article_id == a.id and r.type == "upvote" and r.emotion == "fixed",
       where: b.community_id == ^community.id,
+      where:
+        not exists(
+          from(r in CMS.Model.ArticleReviewBlock,
+            where:
+              r.article_id == parent_as(:gate_article_lifecycle).article_id and
+                is_nil(r.resolved_at),
+            where: is_nil(r.community_id) or r.community_id == ^community.id,
+            select: 1
+          )
+        ),
       select: %{
         article_id: a.id,
         thread: a.thread,
@@ -186,7 +213,7 @@ defmodule GroupherServer.CMS.Tickets.VisibleSources do
         title: p.title,
         parent_slug: p.slug,
         snapshot_id: p.snapshot_id,
-        upvotes_count: coalesce(r.upvotes_count, 0),
+        upvotes_count: coalesce(r.count, 0),
         comments_count: coalesce(stats.comments_count, 0),
         views: coalesce(stats.views, 0)
       }

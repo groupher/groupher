@@ -1,0 +1,7 @@
+{
+  "namespace_acl": ["postgres=UC/postgres"],
+  "table_acl_count": 11,
+  "default_acl_count": 0,
+  "functions": 0,
+  "views": 0
+}

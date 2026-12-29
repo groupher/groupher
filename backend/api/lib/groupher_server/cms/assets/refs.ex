@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
   alias GroupherServer.{CMS, Repo, Accounts}
   alias Accounts.Model.User
 
-  alias CMS.Assets.{Completeness, Persist}
+  alias CMS.Assets.{BodyRefs, Completeness, Persist}
   alias CMS.Assets.ErrorCat, as: AssetErrorCat
   alias CMS.Gate.ErrorCat, as: GateErrorCat
 
@@ -88,6 +88,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
          {:ok, refs} <- working_copy_asset_refs(work, attrs, selection) do
       ArticleAssetRef
       |> where([ref], ref.working_copy_id == ^working_copy_id)
+      |> where([ref], ref.asset_id not in subquery(protected_assets(community_id)))
       |> Repo.delete_all()
 
       Enum.with_index(refs)
@@ -138,7 +139,8 @@ defmodule GroupherServer.CMS.Assets.Refs do
   defp create_working_copy_ref(community_id, working_copy_id, input, user, index)
        when is_map(input) do
     with {:ok, usage} <- normalize_usage(get_attr(input, :usage)),
-         {:ok, asset} <- resolve_asset(community_id, input, user) do
+         {:ok, asset} <- resolve_asset(community_id, input, user),
+         {:ok, :pass} <- generic_ref_allowed(asset) do
       attrs = %{
         community_id: community_id,
         asset_id: asset.id,
@@ -161,6 +163,19 @@ defmodule GroupherServer.CMS.Assets.Refs do
     {:error, AssetErrorCat.custom("asset ref is invalid")}
   end
 
+  defp protected_assets(community_id) do
+    from(a in CommunityAsset,
+      where: a.community_id == ^community_id and a.requires_reader_access,
+      select: a.id
+    )
+  end
+
+  defp generic_ref_allowed(%CommunityAsset{requires_reader_access: true}) do
+    {:error, GateErrorCat.permission_denied()}
+  end
+
+  defp generic_ref_allowed(_asset), do: {:ok, :pass}
+
   defp lock_working_copy(working_copy_id) do
     ArticleWorkingCopy
     |> where([work], work.id == ^working_copy_id)
@@ -178,12 +193,13 @@ defmodule GroupherServer.CMS.Assets.Refs do
         do: get_attr(attrs, :asset_refs),
         else: existing_working_copy_attachment_refs(work.id)
 
-    with {:ok, body} <- decode_working_copy_body(CMS.Articles.Body.document(work).json),
+    with {:ok, %{asset_refs: candidates}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(work), [:asset_refs]),
          {:ok, thread_refs} <- typed_cover_refs(work),
          {:ok, cover_edit_refs} <- cover_edit_refs(work.cover_edit_working_copy_id),
          {:ok, explicit_refs} <- normalize_explicit_refs(explicit_refs),
-         {:ok, selected_cover_refs} <- selected_cover_refs(work, attrs, thread_refs, selection) do
-      body_refs = collect_body_asset_refs(body)
+         {:ok, selected_cover_refs} <- selected_cover_refs(work, attrs, thread_refs, selection),
+         {:ok, body_refs} <- BodyRefs.persisted_inputs(candidates) do
       {:ok, body_refs ++ selected_cover_refs ++ cover_edit_refs ++ explicit_refs}
     end
   end
@@ -214,6 +230,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
 
   defp existing_working_copy_attachment_refs(working_copy_id) do
     ArticleAssetRef
+    |> join(:inner, [ref], a in assoc(ref, :asset), on: not a.requires_reader_access)
     |> where(
       [ref],
       ref.working_copy_id == ^working_copy_id and ref.usage == :attachment and
@@ -320,13 +337,6 @@ defmodule GroupherServer.CMS.Assets.Refs do
     end)
   end
 
-  defp decode_working_copy_body(body_json) when is_binary(body_json) do
-    case Jason.decode(body_json) do
-      {:ok, body} when is_list(body) -> {:ok, body}
-      _ -> {:error, AssetErrorCat.custom("Article WorkingCopy body is invalid")}
-    end
-  end
-
   defp typed_cover_refs(%ArticleWorkingCopy{id: working_copy_id, article_id: article_id}) do
     case Repo.get(Article, article_id) do
       %Article{thread: :ticket} ->
@@ -370,7 +380,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
   defp cover_ref(_usage, nil), do: []
 
   defp cover_ref(usage, url) when is_binary(url) do
-    case asset_public_ref(url) do
+    case BodyRefs.asset_public_ref(url) do
       nil -> []
       public_ref -> [%{asset_public_ref: public_ref, usage: usage, source: "article_cover"}]
     end
@@ -397,50 +407,6 @@ defmodule GroupherServer.CMS.Assets.Refs do
     collect_explicit_asset_refs(canvas, :inline, "cover_edit_#{usage}")
   end
 
-  defp collect_body_asset_refs(body), do: walk_body_assets(body, 0, []) |> Enum.reverse()
-
-  defp walk_body_assets(value, _position, refs) when not is_map(value) and not is_list(value) do
-    refs
-  end
-
-  defp walk_body_assets(values, position, refs) when is_list(values) do
-    Enum.reduce(values, {position, refs}, fn value, {next_position, acc} ->
-      next = walk_body_assets(value, next_position, acc)
-      {next_position + 1, next}
-    end)
-    |> elem(1)
-  end
-
-  defp walk_body_assets(value, position, refs) when is_map(value) do
-    type = get_attr(value, :type)
-    usage = body_usage(type)
-
-    public_ref =
-      explicit_asset_ref(value) ||
-        if(usage, do: asset_public_ref(get_attr(value, :url) || get_attr(value, :src)))
-
-    next_refs =
-      if public_ref && usage do
-        [
-          %{
-            asset_public_ref: public_ref,
-            usage: usage,
-            block_id: get_attr(value, :id),
-            block_type: type,
-            position: position,
-            source: "plate"
-          }
-          | refs
-        ]
-      else
-        refs
-      end
-
-    value
-    |> Map.values()
-    |> Enum.reduce(next_refs, &walk_body_assets(&1, position, &2))
-  end
-
   defp collect_explicit_asset_refs(value, usage, source) do
     walk_explicit_assets(value, usage, source, []) |> Enum.reverse()
   end
@@ -451,8 +417,8 @@ defmodule GroupherServer.CMS.Assets.Refs do
 
   defp walk_explicit_assets(value, usage, source, refs) when is_map(value) do
     ref =
-      explicit_asset_ref(value) ||
-        asset_public_ref(get_attr(value, :url) || get_attr(value, :src))
+      BodyRefs.explicit_asset_ref(value) ||
+        BodyRefs.asset_public_ref(get_attr(value, :url) || get_attr(value, :src))
 
     next_refs =
       if ref,
@@ -463,35 +429,6 @@ defmodule GroupherServer.CMS.Assets.Refs do
   end
 
   defp walk_explicit_assets(_value, _usage, _source, refs), do: refs
-
-  defp explicit_asset_ref(value) do
-    get_attr(value, :assetPublicRef) || get_attr(value, :asset_public_ref) ||
-      get_attr(value, :public_ref)
-  end
-
-  defp body_usage(type) when type in ["img", "image"], do: :inline
-  defp body_usage(type) when type in ["attachment", "file"], do: :attachment
-  defp body_usage(type) when type in ["embed", "video", "audio"], do: :embed
-  defp body_usage(_type), do: nil
-
-  defp asset_public_ref(value) when is_binary(value) do
-    case URI.parse(value).path do
-      path when is_binary(path) ->
-        case Enum.chunk_every(String.split(path, "/", trim: true), 2, 1, :discard)
-             |> Enum.find_value(fn
-               ["a", public_ref] -> public_ref
-               _ -> nil
-             end) do
-          ref when is_binary(ref) and ref != "" -> ref
-          _ -> nil
-        end
-
-      _ ->
-        nil
-    end
-  end
-
-  defp asset_public_ref(_value), do: nil
 
   defp load_active_asset_by_public_ref(community_id, public_ref)
        when is_binary(public_ref) and public_ref != "" do

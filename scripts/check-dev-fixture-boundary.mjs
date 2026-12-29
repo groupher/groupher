@@ -14,6 +14,7 @@ const fixtureFiles = [
 // Each exception is a specific existing tool operation, not a general
 // permission for fixture code to write product tables.
 const writes = new Map([
+  ['seed/monitor/prepare.ex:store:update', '记录当前运行的受控 Monitor 样本身份，支持幂等复用'],
   ['local_test_users.ex:close_run:update', 'seal run-owned fixture bindings'],
   [
     'local_test_users.ex:mark_cleanup_complete:update',

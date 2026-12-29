@@ -36,10 +36,9 @@ defmodule GroupherServer.Analysis.Contribution.Persist do
       Analysis.Contribution.Persist.record_user(user, event_date)
   """
   def record_user(%User{id: id}, %Date{} = date) do
-    upsert_daily(UserContribute, %{user_id: id, date: date, count: 1}, [
-      :user_id,
-      :date
-    ])
+    %UserContribute{}
+    |> UserContribute.changeset(%{user_id: id, date: date, count: 1})
+    |> upsert_daily([:user_id, :date])
   end
 
   @doc """
@@ -51,20 +50,15 @@ defmodule GroupherServer.Analysis.Contribution.Persist do
   """
   @spec record_community(struct()) :: {:ok, CommunityContribute.t()} | {:error, term()}
   def record_community(%{id: id}) do
-    upsert_daily(
-      CommunityContribute,
-      %{community_id: id, date: Datetime.today(), count: 1},
-      [:community_id, :date]
-    )
+    %CommunityContribute{}
+    |> CommunityContribute.changeset(%{community_id: id, date: Datetime.today(), count: 1})
+    |> upsert_daily([:community_id, :date])
   end
 
-  defp upsert_daily(schema, attrs, conflict_target) do
+  defp upsert_daily(changeset, conflict_target) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-    schema
-    |> struct()
-    |> schema.changeset(attrs)
-    |> Repo.insert(
+    Repo.insert(changeset,
       on_conflict: [inc: [count: 1], set: [updated_at: now]],
       conflict_target: conflict_target,
       returning: true

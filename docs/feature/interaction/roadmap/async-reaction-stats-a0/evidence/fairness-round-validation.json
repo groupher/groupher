@@ -1,0 +1,41 @@
+{
+  "status": "passed_final_functional_and_documentation_checks",
+  "boundary": {
+    "seed": 958068,
+    "tests_passed": 7,
+    "elapsed_seconds": 21.4,
+    "note": "Includes expected injected GraphQL warning in lost-Stats repair. After execution only two test strings changed from relation to Fact to satisfy naming gate; no logic changed."
+  },
+  "documentation": {
+    "initial": "Failed on two experimental test wording violations; fixed only title/assertion message.",
+    "final": "pnpm run docs:check passed; final command example edit additionally checked by node scripts/check-documentation.mjs."
+  },
+  "python_syntax": "ast.parse passed run-fairness.py, summarize-fairness.py, run-after-probe.py",
+  "cleanup": {
+    "remaining_source_exists": false,
+    "remaining_todo_exists": false,
+    "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/boundary-after-fairness-r1.log",
+      "sha256": "81908ef11bce1a12962c0368f3a4eca0c77a84290091b8c95a6bdbef93327633"
+    },
+    {
+      "path": ".playwright/interaction-a0/boundary-after-fairness-r1-test-sources.json",
+      "sha256": "9297d44ec6a50c24abbbf95696f3b68e03318ecae16a5053f28c733b87e02c89"
+    },
+    {
+      "path": ".playwright/interaction-a0/docs-after-fairness-r1.log",
+      "sha256": "7d3a2bb9e57964b4ba16d5ac7b1cda5ecd3a5f0fecfaa4d5e4b44bf059580f9c"
+    },
+    {
+      "path": ".playwright/interaction-a0/docs-after-fairness-r2.log",
+      "sha256": "4cd84e6d3d403cc51595eaa0b76e53f55daf1843943e7153ce8e34672e43fc75"
+    },
+    {
+      "path": ".playwright/interaction-a0/fairness-million-final-cleanup.json",
+      "sha256": "868806b1dd82a3524763902053ef9a1d2b22de39d6b31fc818a9c366176840a1"
+    }
+  ]
+}

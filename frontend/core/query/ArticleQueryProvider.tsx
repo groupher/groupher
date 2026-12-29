@@ -45,11 +45,13 @@ export default function ArticleQueryProvider({
   innerId,
   thread,
   initialArticle,
+  accountScope,
 }: {
   children: ReactNode
   community: string
   innerId: string | number
   thread: TThread
+  accountScope?: string
   initialArticle?: TArticle | null
 }) {
   const articleKey = articlePathKey({ community, thread, innerId })
@@ -97,7 +99,7 @@ export default function ArticleQueryProvider({
   )
 
   const articleQuery = useQuery({
-    ...Q.article.detail(community, thread, innerId),
+    ...Q.article.detail(community, thread, innerId, accountScope),
     initialData: initialArticle || undefined,
   })
   const state = useArticleState(articleQuery.data)

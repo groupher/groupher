@@ -28,9 +28,9 @@ await mkdir(fixture, { recursive: true })
 await cp(path.join(root, 'frontend/icons/site'), site, { recursive: true })
 const generatedSite = path.join(fixture, 'generated/react/site')
 await cp(path.join(root, 'frontend/icons/generated/react/site'), generatedSite, { recursive: true })
-const requireDash = createRequire(path.join(root, 'frontend/dash/package.json'))
+const requireWorkspace = createRequire(path.join(root, 'frontend/workspace/package.json'))
 const { default: viteReact } = await import(
-  pathToFileURL(requireDash.resolve('@vitejs/plugin-react'))
+  pathToFileURL(requireWorkspace.resolve('@vitejs/plugin-react'))
 )
 const html =
   '<!doctype html><html><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>'

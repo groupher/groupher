@@ -11,7 +11,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   alias CMS.Model.Community
   alias Accounts.Model.User
 
-  @doc "Batches the nested field across Ticket cards and the three Kanban columns."
+  @doc "读取已通过本人 Gate 的详情摘要，其他卡片和看板继续批量查询。"
+  def feedback_summary(%{feedback_summary: summary}, _, _), do: {:ok, summary}
+
   def feedback_summary(%{community: community, article: %{id: id}}, _, _) do
     Absinthe.Resolution.Helpers.batch({CMS, :list_ticket_feedback_summaries, community}, id, fn
       {:ok, summaries} -> {:ok, Map.fetch!(summaries, id)}
@@ -23,8 +25,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def board_feedback(_, args, _), do: CMS.ticket_board_feedback(args.community)
 
   @doc "Returns one public feedback sources page."
-  def feedback_sources(_, args, %{context: context}) do
-    CMS.page_ticket_feedback(:sources, args.community, args, context[:cur_user])
+  def feedback_sources(_, args, info) do
+    CMS.page_ticket_feedback(
+      :sources,
+      args.community,
+      args,
+      GroupherServerWeb.GraphQL.PublicAdmission.viewer(info)
+    )
   end
 
   @doc "按当前用户的来源名单权限返回一页互动用户。"
@@ -46,8 +53,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def timeline(_, args, _), do: CMS.page_ticket_timeline(args.community, args)
 
   @doc "Loads an internal Ticket's dependency neighborhood."
-  def dependencies(_, args, %{context: %{cur_user: %User{} = actor}}) do
+  def dependencies(_, args, %{context: %{cur_user: %User{} = actor} = context}) do
     CMS.list_ticket_dependencies(args.community, args.id, actor)
+    |> GroupherServerWeb.GraphQL.PublicResult.links(context)
   end
 
   @doc "Changes an advisory scheduling dependency."
@@ -100,8 +108,8 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   end
 
   @doc "Resolves a public User Ticket by Community number."
-  def public_ticket(_root, %{community: %Community{} = community, inner_id: inner_id}, _info) do
-    CMS.public_ticket(community, inner_id)
+  def public_ticket(_root, %{community: %Community{} = community, inner_id: inner_id}, info) do
+    CMS.public_ticket(community, inner_id, info.context[:cur_user])
   end
 
   @doc "Resolves an internal Ticket by stable Article id."
@@ -134,8 +142,8 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   end
 
   @doc "Resolves batched public progress records for Post Community numbers."
-  def post_progress(_root, %{community: %Community{} = community, post_inner_ids: ids}, _info) do
-    with {:ok, progress} <- CMS.post_ticket_progress(community, ids) do
+  def post_progress(_root, %{community: %Community{} = community, post_inner_ids: ids}, info) do
+    with {:ok, progress} <- CMS.post_ticket_progress(community, ids, info.context[:cur_user]) do
       {:ok,
        Enum.map(progress, fn {post_inner_id, values} ->
          Map.put(values, :post_inner_id, post_inner_id)
@@ -147,9 +155,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def linked_to_post_internal(
         _root,
         %{community: %Community{} = community, post_id: post_id},
-        %{context: %{cur_user: %User{} = actor}}
+        %{context: %{cur_user: %User{} = actor} = context}
       ) do
     CMS.list_internal_tickets_linked_to_post(community, to_string(post_id), actor)
+    |> GroupherServerWeb.GraphQL.PublicResult.links(context)
   end
 
   @doc "Creates a User Ticket from one public Post."

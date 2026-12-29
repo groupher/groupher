@@ -82,8 +82,6 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
       set: [state: :queued]
     )
 
-    {:ok, before_revision} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
-
     assert {:ok, _result} =
              CMS.decide_review_target(
                target_key,
@@ -103,9 +101,6 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                )
              )
 
-    assert {:ok, denied_revision} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
-    assert denied_revision > before_revision
-
     assert {:ok, _result} =
              CMS.decide_review_target(
                target_key,
@@ -124,9 +119,6 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
              ),
              :count
            ) == 0
-
-    assert {:ok, released_revision} = CMS.ArtimentMentions.MentionsGraph.Revision.current()
-    assert released_revision > denied_revision
   end
 
   test "current Article co-author cannot decide a review for that Article" do
@@ -364,9 +356,6 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                type: :report_threshold_hold
              )
 
-    {:ok, revision_before_extra_report} =
-      CMS.ArtimentMentions.MentionsGraph.Revision.current()
-
     {:ok, extra_reporter} = db_insert(:user)
 
     assert {:ok, _} =
@@ -384,8 +373,14 @@ defmodule GroupherServer.Test.CMS.ReviewDecisionTest do
                Ecto.UUID.generate()
              )
 
-    assert {:ok, ^revision_before_extra_report} =
-             CMS.ArtimentMentions.MentionsGraph.Revision.current()
+    assert Repo.aggregate(
+             from(b in ArticleReviewBlock,
+               where:
+                 b.article_id == ^article.id and b.source_ref == ^source_ref and
+                   is_nil(b.resolved_at)
+             ),
+             :count
+           ) == 1
 
     wall_item = Repo.get!(Item, item_id)
     {:ok, reviewer} = db_insert(:user)

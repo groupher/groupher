@@ -13,8 +13,8 @@ type TProps = PropsWithChildren<{ config: TEffectivePagiConfig }>
 
 /** Provides the offset page surface; this component never registers an infinite query. */
 export default function OffsetPagedPostsProvider({ children, config }: TProps) {
-  const { pagedParams } = usePagedPostsInput(config)
-  const query = useQuery(Q.article.posts(pagedParams, config))
+  const { pagedParams, accountScope } = usePagedPostsInput(config)
+  const query = useQuery(Q.article.posts(pagedParams, config, accountScope))
   const articleChunks = useMemo(
     () => [query.data ? articlePageEntries(query.data) : []],
     [query.data],

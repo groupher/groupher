@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dashboard / Phoenix capability
+ *   Workspace / Phoenix capability
  *     -> Assets Hub module
  *     -> R2 / measured result
  *     -> Phoenix asset state
@@ -23,6 +23,7 @@ import {
   verifyCapability,
   verifyPublishClaim,
   verifyReviewReadCapability,
+  verifyAttachmentReadCapability,
   type TUploadCapability,
 } from './capability'
 import { validateProductionAssetsEnvironment } from './environment-policy'
@@ -65,11 +66,13 @@ const defaultCorsOrigins = [
   'http://localhost:3003',
   'http://groupher.localhost:3003',
   'https://groupher.localhost',
-  'http://dash.groupher.localhost:3103',
+  'http://community.groupher.localhost',
+  'https://community.groupher.localhost',
+  'http://ws.groupher.localhost:3103',
   'http://apply.groupher.localhost',
   'https://apply.groupher.localhost',
-  'http://dash.groupher.localhost',
-  'https://dash.groupher.localhost',
+  'http://ws.groupher.localhost',
+  'https://ws.groupher.localhost',
 ]
 
 const corsOrigin = (environment: Record<string, string | undefined>) => {
@@ -238,6 +241,14 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
     serviceAuthIssuer,
     serviceAuthJwksUrl,
   )
+  const managedRoot =
+    environment.DEV_HUB_MANAGED_ENVIRONMENT === 'true'
+      ? environment.DEV_HUB_PUBLIC_ROOT || 'groupher.localhost'
+      : undefined
+  if (managedRoot && !/^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(managedRoot)) {
+    throw new Error('Invalid Dev Hub public root for Assets Hub.')
+  }
+  const managedUploadOrigin = managedRoot ? `https://assets-hub.${managedRoot}` : undefined
   const localStore = localRuntime
     ? new LocalObjectStore(
         environment.ASSETS_HUB_LOCAL_STORAGE_DIR ||
@@ -360,7 +371,10 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
       const capability = verifyCapability(await parseCapabilityInput(context), environment)
       const uploadUrl = localStore
         ? (await localStore.createUpload(capability),
-          localStore.uploadUrl(capability.uploadRef, context.req.url))
+          localStore.uploadUrl(
+            capability.uploadRef,
+            managedUploadOrigin || capability.canonicalUrl,
+          ))
         : await createPresignedPutUrl({
             checksumSha256: capability.checksumSha256,
             contentType: capability.declaredMimeType,
@@ -411,9 +425,11 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
     }
   })
 
-  app.on(['GET', 'HEAD'], '/review/:token', async (context) => {
+  app.on(['GET', 'HEAD'], ['/review/:token', '/attachments/:token'], async (context) => {
     try {
-      const capability = verifyReviewReadCapability(context.req.param('token'), environment)
+      const attachment = context.req.path.startsWith('/attachments/')
+      const verify = attachment ? verifyAttachmentReadCapability : verifyReviewReadCapability
+      const capability = verify(context.req.param('token')!, environment)
       const head = localStore
         ? await localStore.headObject(capability.objectKey)
         : await headR2Object(capability.objectKey)
@@ -449,7 +465,8 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
         headers: {
           'cache-control': 'no-store',
           'content-length': String(contentLength),
-          'content-type': contentType,
+          'content-type': attachment ? 'application/octet-stream' : contentType,
+          ...(attachment && { 'content-disposition': 'attachment' }),
           'x-content-type-options': 'nosniff',
         },
       })

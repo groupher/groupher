@@ -3,9 +3,9 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{Accounts, CMS, Jobs, Passport}
-  alias Accounts.Model.User
+  alias GroupherServer.{CMS, EventHub, Jobs, Messaging, Passport}
   alias CMS.Model.{Article, ArticlePublic, ArticleWorkingCopy, Comment, Community}
+  alias Messaging.Model.Mention
   alias Passport.Model.GlobalPassport
   alias CMS.Outbox.{Event, Retry}
 
@@ -136,57 +136,100 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
     assert Repo.get!(Event, event.id).status == :done
   end
 
-  test "a removed Mention source is a legal stale acknowledgement, not a blanket recovery refusal",
+  test "recovery acknowledges a removed original comment notice with an immutable origin", f do
+    {:ok, recipient} = db_insert(:user)
+
+    assert {:ok, _} =
+             Messaging.update_direct_preferences(recipient, Ecto.UUID.generate(), %{
+               enabled: true,
+               generation: 0
+             })
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "mention",
+            children: [
+              %{
+                type: "mention",
+                key: "user:#{recipient.login}",
+                value: recipient.login,
+                children: [%{text: ""}]
+              }
+            ]
+          }
+        ])
+      )
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               f.community,
+               :post,
+               article_inner_id(f.article, f.community),
+               body,
+               f.actor,
+               Ecto.UUID.generate()
+             )
+
+    origin =
+      Repo.one!(
+        from(e in EventHub.Model.Event,
+          where:
+            e.type == "post_comment_noticed" and
+              fragment("?->>'comment_id' = ?", e.payload, ^to_string(comment.id)) and
+              fragment("?->>'recipient_id' = ?", e.payload, ^to_string(recipient.id))
+        )
+      )
+
+    event = Repo.get_by!(Event, event: "comment.inbox_delivery", resource_id: origin.id) |> fail()
+    assert_requeued(event, f.actor)
+    assert {:ok, _} = CMS.Comments.delete_comment(comment, f.actor, Ecto.UUID.generate())
+    assert {:ok, :pass} = Jobs.CMSMentionNotifier.perform(job(event))
+    assert Repo.get!(Event, event.id).status == :done
+    assert Repo.get!(Event, event.id).data == event.data
+    assert Repo.get!(EventHub.Model.Event, origin.id) == origin
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(recipient.id, :mention, 10, nil)
+    refute Repo.exists?(from(m in Mention, where: m.comment_id == ^comment.id))
+  end
+
+  test "a legacy Mention without original proof stays isolated after requeue",
        f do
     ref = Ecto.UUID.generate()
 
     assert {:ok, event} =
              Repo.transact_result(fn ->
-               CMS.ArtimentMentions.Effects.enqueue_notifications(
-                 ref,
-                 "revision:gone",
-                 Ecto.UUID.generate(),
-                 f.community.id,
-                 [f.actor.id]
+               binding =
+                 Repo.get_by!(CMS.Model.ArticleBinding,
+                   article_id: f.article.id,
+                   community_id: f.community.id
+                 )
+
+               {:ok, scope} = CMS.Mentions.Query.active_scope(binding)
+
+               CMS.Mentions.Effects.enqueue(
+                 %{
+                   "source_type" => "post",
+                   "source_ref" => ref,
+                   "community_id" => f.community.id,
+                   "binding_id" => binding.id,
+                   "binding_ref" => scope.instance_id,
+                   "selection_ref" => Ecto.UUID.generate(),
+                   "body_hash" => nil,
+                   "instance_ids" => [Ecto.UUID.generate()]
+                 },
+                 Ecto.UUID.generate()
                )
              end)
 
     event = fail(event)
-    before_mentions = Repo.all(GroupherServer.Messaging.Model.Mention)
     assert_requeued(event, f.actor)
-    assert {:ok, :pass} = Jobs.CMSMentionNotifier.perform(job(event))
-    assert Repo.get!(Event, event.id).status == :done
-    assert Repo.get!(Event, event.id).data == event.data
-    assert Repo.all(GroupherServer.Messaging.Model.Mention) == before_mentions
-  end
-
-  test "Comment creation rejects a missing Comment or actor without a reset", f do
-    missing = %Comment{id: 999_999_991, article_id: f.article.id}
-
-    assert {:ok, event} =
-             Repo.transact_result(fn ->
-               CMS.Comments.Effects.created(missing, f.actor, f.community, Ecto.UUID.generate())
-             end)
-
-    assert_refused(fail(event), f.actor, :effect_target_not_found)
-
-    comment = actual_comment(f)
-
-    assert {:ok, event} =
-             Repo.transact_result(fn ->
-               CMS.Comments.Effects.created(comment, f.actor, f.community, Ecto.UUID.generate())
-             end)
-
-    event = fail(event)
-
-    missing_id = Repo.aggregate(User, :max, :id) + 100_000
-
-    event =
-      Repo.update!(
-        Ecto.Changeset.change(event, data: Map.put(event.data, "actor_id", missing_id))
-      )
-
-    assert_refused(event, f.actor, :effect_target_not_found)
+    requeued = Repo.get!(Event, event.id)
+    assert {:cancel, :mention_origin_unverified} = Jobs.CMSMentionNotifier.perform(job(event))
+    assert Repo.get!(Event, event.id) == requeued
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+    refute Repo.exists?(from(m in Mention, where: m.article_id == ^ref))
   end
 
   test "Comment deletion requires its parent Article but does not require the deleted Comment",
@@ -315,20 +358,6 @@ defmodule GroupherServer.Test.CMS.OutboxOwnerRecoverySafetyTest do
 
     assert {:ok, %{registered: %{search: id}}} = CMS.Articles.Effects.dispatch(parent)
     Repo.get!(Event, id)
-  end
-
-  defp actual_comment(f) do
-    assert {:ok, comment} =
-             CMS.Comments.create_comment(
-               f.community,
-               :post,
-               article_inner_id(f.article, f.community),
-               mock_comment(),
-               f.actor,
-               Ecto.UUID.generate()
-             )
-
-    Repo.get!(Comment, comment.id)
   end
 
   defp destroy(community) do

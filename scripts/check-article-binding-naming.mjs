@@ -23,13 +23,20 @@ const forbidden = [
 ]
 
 const sourceFile = (file) => /\.(?:ex|exs)$/.test(file)
+const isPostgresLockColumn = (file, line) =>
+  file === 'backend/api/test/performance/interaction_a0/diagnostics/locks_test.exs' &&
+  /^\s*select: map\(l, \[.*:relation, :virtualtransaction\]\)\s*$/.test(line)
+
 const isTicketDomain = (file) =>
   file.endsWith('/cms/tickets.ex') ||
   file.includes('/cms/tickets/') ||
   /\/cms\/model\/ticket_[^/]+\.exs?$/.test(file)
 
 /** Returns forbidden legacy ArticleBinding naming occurrences from active repository source files. */
-export const namingFindings = (files, read = (file) => readFileSync(path.join(repoRoot, file), 'utf8')) =>
+export const namingFindings = (
+  files,
+  read = (file) => readFileSync(path.join(repoRoot, file), 'utf8'),
+) =>
   files.flatMap((file) => {
     if (!sourceFile(file) || !scannedRoots.some((root) => file.startsWith(`${root}/`))) return []
 
@@ -37,7 +44,11 @@ export const namingFindings = (files, read = (file) => readFileSync(path.join(re
       .split('\n')
       .flatMap((line, index) =>
         forbidden
-          .filter(([message]) => message !== 'ArticleBinding relation terminology' || !isTicketDomain(file))
+          .filter(
+            ([message]) =>
+              message !== 'ArticleBinding relation terminology' ||
+              (!isTicketDomain(file) && !isPostgresLockColumn(file, line)),
+          )
           .filter(([, pattern]) => pattern.test(line.replace(/#.*/, '')))
           .map(([message]) => ({ file, line: index + 1, message, source: line.trim() })),
       )
@@ -45,10 +56,14 @@ export const namingFindings = (files, read = (file) => readFileSync(path.join(re
 
 /** Lists tracked and untracked active backend files included by the naming gate. */
 export const repositoryFiles = () =>
-  execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', ...scannedRoots], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  })
+  execFileSync(
+    'git',
+    ['ls-files', '--cached', '--others', '--exclude-standard', '--', ...scannedRoots],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    },
+  )
     .trim()
     .split('\n')
     .filter((file) => file && existsSync(path.join(repoRoot, file)))

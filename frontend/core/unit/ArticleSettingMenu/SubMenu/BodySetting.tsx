@@ -16,12 +16,16 @@ import useAccount from '~/stores/account/hooks'
 import Button from '~/ui/Buttons/Button'
 import { toast } from '~/ui/Toaster'
 import RichEditor from '~/unit/RichEditor'
+import WidgetItemEditor from '~/unit/WidgetItemEditor'
+import useChanges from '~/unit/WidgetItemEditor/useChanges'
 
 import S from '../schema'
 import useSalon from './salon/body_setting'
+import usePublishWorkingCopy from './usePublishWorkingCopy'
 
 type TProps = {
   onBack: () => void
+  canPublish?: boolean
 }
 
 const parseBodyValue = (json?: string | null): TRichEditorValue => {
@@ -36,7 +40,7 @@ const parseBodyValue = (json?: string | null): TRichEditorValue => {
   }
 }
 
-const BodySetting: FC<TProps> = ({ onBack }) => {
+const BodySetting: FC<TProps> = ({ onBack, canPublish }) => {
   const s = useSalon()
   const queryClient = useQueryClient()
   const { article, articlePath } = useViewingArticle()
@@ -59,7 +63,14 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
   const workingCopy = workingCopiesQuery.data?.articleWorkingCopies?.find(
     (candidate) => candidate.scopeType === 'default',
   )
+  const publish = usePublishWorkingCopy(accountScope, articlePath)
+  const snapshot = workingCopy?.publishedSnapshot
+  const alreadyPublished =
+    snapshot?.sourceWorkingCopyId === workingCopy?.id &&
+    snapshot?.sourceRevision === workingCopy?.revision
+  const itemChanges = useChanges(JSON.stringify([accountScope, articleId, community]))
   const [editedValue, setEditedValue] = useState<TRichEditorValue | null>(null)
+  const [noteEdits, setNoteEdits] = useState<Record<string, string>>({})
   const [editorKey, setEditorKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -70,6 +81,7 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
   } | null>(null)
 
   useEffect(() => {
+    setNoteEdits({})
     setEditedValue(null)
     setSaveError(null)
     pendingSaveRef.current = null
@@ -77,10 +89,21 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
   }, [accountScope, articleId, community])
 
   const value = editedValue ?? (workingCopy ? parseBodyValue(workingCopy.bodyJson) : null)
+  const notes = (workingCopy?.annotationNotes ?? []).filter(
+    (note) =>
+      !itemChanges.edits.some(
+        (item) => item.itemType === 'ANNOTATION' && item.id === note.id && item.remove,
+      ),
+  )
+  const changedNotes = notes
+    .filter((item) => noteEdits[item.id] !== undefined && noteEdits[item.id] !== item.note)
+    .map((item) => ({ id: item.id, note: noteEdits[item.id] }))
   const hasChanges =
-    editedValue !== null &&
-    !!workingCopy &&
-    JSON.stringify(editedValue) !== JSON.stringify(parseBodyValue(workingCopy.bodyJson))
+    itemChanges.edits.length > 0 ||
+    changedNotes.length > 0 ||
+    (editedValue !== null &&
+      !!workingCopy &&
+      JSON.stringify(editedValue) !== JSON.stringify(parseBodyValue(workingCopy.bodyJson)))
 
   const save = async () => {
     if (saving) return
@@ -92,11 +115,15 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
     const pending = pendingSaveRef.current ?? {
       input: {
         value,
+        ...(changedNotes.length > 0 && { annotationNotes: changedNotes }),
         community,
         articleId,
         workingCopyId: workingCopy.id,
         revision: workingCopy.revision,
-        commandId: createCommandHandle({ operation: 'article.working_copy.save.body' }).commandId,
+        ...(itemChanges.edits.length > 0 && { itemEdits: itemChanges.edits }),
+        commandId: itemChanges.edits.length
+          ? itemChanges.commandId
+          : createCommandHandle({ operation: 'article.working_copy.save.body' }).commandId,
       },
       unknown: false,
     }
@@ -111,6 +138,7 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
           ? current
           : null,
       )
+      itemChanges.reset()
       setEditorKey((current) => current + 1)
       await invalidatePrefix(
         queryClient,
@@ -157,6 +185,24 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
       ) : null}
       {workingCopy && value ? (
         <div className={s.editor}>
+          {notes.map((item) => (
+            <label key={item.id} className='block'>
+              标注短评
+              <textarea
+                value={noteEdits[item.id] ?? item.note}
+                disabled={saving || pendingUnknown}
+                onChange={(event) => setNoteEdits({ ...noteEdits, [item.id]: event.target.value })}
+              />
+            </label>
+          ))}
+          {articlePath?.thread === 'POST' && (
+            <WidgetItemEditor
+              key={JSON.stringify([accountScope, articleId, community])}
+              target={{ article: articlePath, workingCopyId: workingCopy.id }}
+              changes={itemChanges}
+              disabled={saving || pendingUnknown}
+            />
+          )}
           <RichEditor
             key={`${workingCopy.revision}:${editorKey}`}
             fluid
@@ -168,9 +214,12 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
           />
         </div>
       ) : null}
-      <div className={s.note}>
-        仅保存到默认编辑副本；公开正文保持不变，需后续发布新 Snapshot 才会更新。
-      </div>
+      <div className={s.note}>保存后可继续编辑。发布后，读者即可看到此次修改。</div>
+      {publish.error && (
+        <div role='alert' className={s.error}>
+          {publish.error.message}
+        </div>
+      )}
       {saveError ? (
         <div role='alert' className={s.error}>
           {saveError}。本地正文仍保留，请核对后重试。
@@ -185,6 +234,8 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
           loading={saving || workingCopiesQuery.isFetching}
           disabled={
             saving ||
+            publish.isPending ||
+            itemChanges.busy ||
             (!hasChanges && !pendingUnknown) ||
             !workingCopy ||
             workingCopiesQuery.isFetching
@@ -194,6 +245,31 @@ const BodySetting: FC<TProps> = ({ onBack }) => {
         >
           保存正文
         </Button>
+        {canPublish && workingCopy && snapshot && (
+          <Button
+            size='small'
+            loading={publish.isPending}
+            disabled={
+              saving ||
+              hasChanges ||
+              itemChanges.busy ||
+              pendingUnknown ||
+              publish.isPending ||
+              workingCopiesQuery.isFetching ||
+              alreadyPublished
+            }
+            onClick={() =>
+              publish.mutate({
+                articleId,
+                community,
+                source: { workingCopyId: workingCopy.id, revision: workingCopy.revision },
+                expectedPublicSnapshotId: snapshot.id,
+              })
+            }
+          >
+            发布修改
+          </Button>
+        )}
       </div>
     </div>
   )

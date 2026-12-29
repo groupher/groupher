@@ -1,4 +1,4 @@
-import Cards2SVG from '@groupher/icons/artwork/Cards2'
+import Cards2SVG from '@groupher/icons/landing/Cards2'
 import * as Icon from '@groupher/icons/site'
 
 import useSalon, {

@@ -26,7 +26,18 @@ const NAME = /^[a-z][a-z0-9-]{0,39}$/
 const USAGE =
   'Usage: pnpm devhub user create|login|list|grant|open|ui|browsers-clean --run <name> ... | cleanup run|close --run <name> [--apply] | communities create --run <name> --owner <alias> [--slug <slug>] | articles create --run <name> --as <alias> --community <slug> --thread post [--key <key>] [--publish]'
 
-const UI_OPERATIONS = ['snapshot', 'navigate', 'click', 'fill', 'press', 'assert-text'] as const
+const UI_OPERATIONS = [
+  'snapshot',
+  'navigate',
+  'click',
+  'fill',
+  'press',
+  'assert-text',
+  'viewport',
+  'color-scheme',
+  'back',
+  'forward',
+] as const
 const UI_ROLES = [
   'button',
   'link',
@@ -55,6 +66,10 @@ export const parseUserUIOperation = (op: string, options: TOptions): TUserUIOper
   const common = new Set(['run', 'as', 'community', 'app', 'op'])
   const fieldsByOperation: Record<string, string[]> = {
     snapshot: [],
+    viewport: ['preset'],
+    'color-scheme': ['scheme'],
+    back: [],
+    forward: [],
     navigate: ['path'],
     click: ['role', 'name'],
     fill: ['role', 'name', 'value'],
@@ -72,6 +87,18 @@ export const parseUserUIOperation = (op: string, options: TOptions): TUserUIOper
   let operation: TUserUIOperation
   if (op === 'snapshot') {
     operation = { op }
+  } else if (op === 'back' || op === 'forward') {
+    operation = { op }
+  } else if (op === 'color-scheme') {
+    const scheme = options.scheme
+    if (scheme !== 'light' && scheme !== 'dark')
+      throw new Error('UI color scheme requires --scheme light|dark.')
+    operation = { op, scheme }
+  } else if (op === 'viewport') {
+    const preset = options.preset
+    if (preset !== 'desktop' && preset !== 'tablet' && preset !== 'narrow')
+      throw new Error('UI viewport requires --preset desktop|tablet|narrow.')
+    operation = { op, preset }
   } else if (op === 'navigate') {
     if (typeof options.path !== 'string') throw new Error('UI navigate requires --path.')
     operation = { op, path: options.path }
@@ -110,7 +137,7 @@ export const runCheckedUserUI = async (
     run: string
     alias: string
     community: string
-    app: 'dash' | 'community'
+    app: 'workspace' | 'community'
     operation: TUserUIOperation
     publicRoot?: string
   },
@@ -186,6 +213,8 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
       'value',
       'key',
       'text',
+      'preset',
+      'scheme',
     ],
     'user.browsers-clean': ['run'],
     'cleanup.close': ['run'],
@@ -196,6 +225,7 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
     'admin.accept': ['run', 'invite', 'as'],
     'admin.set-permissions': ['run', 'community', 'by', 'member', 'key', 'permissions', 'revision'],
     'admin.remove': ['run', 'community', 'by', 'member', 'key', 'revision'],
+    'case.monitor-v3': ['run', 'as', 'community'],
     'case.theme-edit-permission': ['run', 'community'],
     'case.admin-invitation-pending': ['run', 'community'],
     'case.admin-invitation-accepted': ['run', 'community'],
@@ -243,11 +273,11 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
   if (area === 'user' && ['grant', 'open', 'ui', 'login'].includes(action) && !options.as)
     throw new Error('--as is required.')
   if (['open', 'ui'].includes(action) && !options.community)
-    throw new Error('--community is required for Dash.')
+    throw new Error('--community is required for Workspace.')
   if (['open', 'ui'].includes(action) && !options.app && action === 'ui')
     throw new Error('--app is required for user ui.')
-  if (options.app && !['dash', 'community'].includes(String(options.app)))
-    throw new Error('--app must be dash or community.')
+  if (options.app && !['workspace', 'community'].includes(String(options.app)))
+    throw new Error('--app must be workspace or community.')
   if (action === 'ui') {
     if (typeof options.op !== 'string') throw new Error('--op is required for user ui.')
     if (options.role && !UI_ROLES.includes(options.role as (typeof UI_ROLES)[number]))
@@ -378,7 +408,7 @@ export const localFixtureEndpoint = (services: Array<{ id: string; localUrl?: st
 /** Read the exact sibling domain assigned by the current Hub to Auth and the app. */
 export const localPublicRoot = (
   services: Array<{ id: string; url?: string | null }>,
-  app: 'dash' | 'community',
+  app: 'workspace' | 'community',
 ) => {
   const authUrl = services.find((service) => service.id === 'auth')?.url
   const appUrl = services.find((service) => service.id === app)?.url
@@ -392,7 +422,7 @@ export const localPublicRoot = (
     auth.port ||
     appOrigin.port ||
     !/^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(root) ||
-    appOrigin.hostname !== `${app}.${root}`
+    appOrigin.hostname !== `${app === 'workspace' ? 'ws' : app}.${root}`
   )
     throw new Error('Browser URLs do not belong to one local environment.')
   return root
@@ -418,7 +448,7 @@ export const runLocalTestCommand = async (
     await cleanUserBrowsers(String(options.run))
     return { cleaned: true }
   }
-  const app = options.app === 'community' ? 'community' : 'dash'
+  const app = options.app === 'community' ? 'community' : 'workspace'
   const required =
     command === 'home.prepare'
       ? ciSeed
@@ -476,6 +506,11 @@ export const runLocalTestCommand = async (
     if (!process.env.GROUPHER_USER_TOKEN)
       throw new Error('Set GROUPHER_USER_TOKEN from pnpm seed user login.')
     return process.env.GROUPHER_USER_TOKEN
+  }
+  if (command === 'case.monitor-v3') {
+    if (!options.as || !options.community)
+      throw new Error('Monitor case requires --as and --community.')
+    return call({ command, alias: options.as, community: options.community })
   }
   if (sdk && command.startsWith('case.'))
     return prepareCase(command, String(options.run), String(options.community), phoenix, call)

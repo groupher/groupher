@@ -11,6 +11,7 @@ defmodule GroupherServer.CMS.Artiment.Status do
   alias GroupherServer.{CMS, Repo}
 
   alias CMS.Model.{
+    Article,
     ArticleBinding,
     ArticleLifecycle,
     ArticlePublic,
@@ -136,9 +137,18 @@ defmodule GroupherServer.CMS.Artiment.Status do
 
     doc_publics = query_ids(doc_ids, ArticlePublic, :article_id) |> Map.new(&{&1.article_id, &1})
 
-    article_states =
-      query_ids(article_ids, ArticleLifecycle, :article_id)
-      |> Map.new(&{&1.article_id, &1.state})
+    states =
+      Repo.all(
+        from(row in ArticleLifecycle,
+          join: article in Article,
+          on: article.id == row.article_id,
+          where: row.article_id in ^article_ids,
+          select: {row.article_id, row.state, article.visibility}
+        )
+      )
+
+    article_states = Map.new(states, fn {id, state, _} -> {id, state} end)
+    private_ids = for {id, _, :admins_only} <- states, into: MapSet.new(), do: id
 
     doc_states =
       query_ids(doc_ids, ArticleLifecycle, :article_id) |> Map.new(&{&1.article_id, &1.state})
@@ -263,7 +273,11 @@ defmodule GroupherServer.CMS.Artiment.Status do
              Map.put(metadata, :status, classify(state, MapSet.member?(readable, ref.key)))}
           end
 
-        {key, status}
+        if MapSet.member?(private_ids, status.article_id) do
+          {key, %{status | status: :destroy, title: nil, url: nil}}
+        else
+          {key, status}
+        end
       end)
 
     {:ok, statuses}
@@ -294,10 +308,13 @@ defmodule GroupherServer.CMS.Artiment.Status do
             Comment,
             nil,
             :read,
-            CommentContext.mentioned_target(thread, owner_id)
+            CommentContext.for_thread(thread, community_id: owner_id)
           )
           |> scope_query()
-          |> where([comment], comment.id in ^ids)
+          |> where(
+            [comment],
+            comment.id in ^ids and as(:gate_comment_lifecycle).state == :visible
+          )
           |> select([comment], comment.id)
           |> Repo.all()
           |> Enum.map(&Map.fetch!(keys_by_id, &1))

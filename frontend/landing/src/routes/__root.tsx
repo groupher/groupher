@@ -18,6 +18,7 @@ import { prePaintLandingOpeningScript } from '../landingOpening'
 
 import '../domain.css'
 import '../../../core/tailwind/global.css'
+import '../fonts/fonts.css'
 import NotFound from '../NotFound'
 import CoverSceneShell from '../stores/coverScene/CoverSceneShell'
 import Main from '../widgets/Main'
@@ -54,7 +55,6 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   const { localeData, theme } = Route.useLoaderData()
-
   return (
     <>
       {import.meta.env.DEV ? (
@@ -91,6 +91,13 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       </head>
       <body>
         {children}
+        {import.meta.env.VITE_GROUPHER_WIDGET_ID && (
+          <script
+            defer
+            src={import.meta.env.VITE_GROUPHER_WIDGET_SCRIPT}
+            data-widget-id={import.meta.env.VITE_GROUPHER_WIDGET_ID}
+          />
+        )}
         <Scripts />
       </body>
     </html>

@@ -1,0 +1,114 @@
+{
+  "scope": "measured finite preflight, root Repo includes native G0 consumers; G1-G4 domain background uses separate Repo; fixture/warmup/reconciliation excluded",
+  "rows": [
+    {
+      "group": "g0-dev",
+      "root_repo_dml_count_by_source": {
+        "post_reaction_infos": 9,
+        "communities": 16,
+        "outbox_events": 41,
+        "public_cache_invalidations": 2,
+        "command_receipts": 16,
+        "oban_jobs": 14,
+        "notices": 8,
+        "notice_dedup": 16,
+        "analysis_metric_events": 8,
+        "member_preview_batches": 2,
+        "article_upvotes": 8,
+        "achievements": 16,
+        "users": 31,
+        "communities_subscribers": 8,
+        "log_events": 8
+      },
+      "unattributed_dml": 0
+    },
+    {
+      "group": "g0-sql",
+      "root_repo_dml_count_by_source": {
+        "notices": 8,
+        "public_cache_invalidations": 2,
+        "outbox_events": 41,
+        "oban_jobs": 14,
+        "member_preview_batches": 2,
+        "analysis_metric_events": 8,
+        "notice_dedup": 16,
+        "communities": 16,
+        "post_reaction_infos": 9,
+        "command_receipts": 16,
+        "users": 31,
+        "log_events": 8,
+        "article_upvotes": 8,
+        "achievements": 16,
+        "communities_subscribers": 8
+      },
+      "unattributed_dml": 0
+    },
+    {
+      "group": "g1",
+      "root_repo_dml_count_by_source": {
+        "command_receipts": 16,
+        "article_upvotes": 8,
+        "users": 7,
+        "log_events": 8
+      },
+      "unattributed_dml": 0,
+      "verified_absent_dml_sources": [
+        "post_reaction_infos",
+        "analysis_metric_events",
+        "article_participants",
+        "article_participation_facts"
+      ]
+    },
+    {
+      "group": "g2",
+      "root_repo_dml_count_by_source": {
+        "a0_boundary_events": 8,
+        "command_receipts": 16,
+        "article_upvotes": 8,
+        "users": 7,
+        "log_events": 8
+      },
+      "unattributed_dml": 0,
+      "verified_absent_dml_sources": [
+        "post_reaction_infos",
+        "analysis_metric_events",
+        "article_participants",
+        "article_participation_facts"
+      ]
+    },
+    {
+      "group": "g3",
+      "root_repo_dml_count_by_source": {
+        "a0_boundary_events": 8,
+        "command_receipts": 16,
+        "article_upvotes": 8,
+        "users": 7,
+        "log_events": 8
+      },
+      "unattributed_dml": 0,
+      "verified_absent_dml_sources": [
+        "post_reaction_infos",
+        "analysis_metric_events",
+        "article_participants",
+        "article_participation_facts"
+      ]
+    },
+    {
+      "group": "g4",
+      "root_repo_dml_count_by_source": {
+        "a0_boundary_events": 8,
+        "command_receipts": 16,
+        "article_upvotes": 8,
+        "users": 7,
+        "log_events": 8
+      },
+      "unattributed_dml": 0,
+      "verified_absent_dml_sources": [
+        "post_reaction_infos",
+        "analysis_metric_events",
+        "article_participants",
+        "article_participation_facts"
+      ]
+    }
+  ]
+}

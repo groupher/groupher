@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 
+import type { DSB_MONITOR_ROUTE } from '~/const/monitor-route'
 import type {
   DSB_ALIAS_ROUTE,
   DSB_BROADCAST_ROUTE,
@@ -22,7 +23,7 @@ export type TDsbAppearanceRoute = TConstValues<typeof DSB_APPEARANCE_ROUTE>
 export type TDsbBroadcastRoute = TConstValues<typeof DSB_BROADCAST_ROUTE>
 export type TDsbAliasRoute = TConstValues<typeof DSB_ALIAS_ROUTE>
 
-export type TDsbPath = (typeof DSB_ROUTE)[keyof typeof DSB_ROUTE]
+export type TDsbPath = TConstValues<typeof DSB_ROUTE> | TConstValues<typeof DSB_MONITOR_ROUTE>
 
 export type TBreadcrumbItem = {
   key?: string

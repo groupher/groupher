@@ -30,12 +30,12 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
   @doc """
   Batches upserts artiment records into the Algolia index.
 
-  An empty artiment list is a no-op. Set `wait_for_task: true` to block until
-  the indexing task is published.
+  An empty artiment list is a no-op. Submitted tasks are recorded before
+  returning. Use `wait_for_task: true` to wait for publication.
 
   ## Examples
 
-      Algolia.upsert([artiment], wait_for_task: true)
+      Algolia.upsert([artiment], [])
 
   """
   def upsert([], _opts), do: {:ok, :pass}
@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
         %{"action" => "addObject", "body" => platform_record(artiment)}
       end)
 
-    admin_request(:post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
+    admin_request(:upsert, :post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
       expected_object_ids: length(requests),
       wait_for_task: Keyword.get(opts, :wait_for_task, false)
     )
@@ -54,24 +54,31 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
 
   @impl true
   @doc "Deletes search objects from the configured Algolia index; an empty list is a no-op."
-  def delete([]), do: {:ok, :pass}
+  def delete(refs), do: delete(refs, [])
 
-  def delete(refs) when is_list(refs) do
+  @doc "执行删除，可等待已登记的平台任务完成。"
+  def delete([], _opts), do: {:ok, :pass}
+
+  def delete(refs, opts) when is_list(refs) do
     requests =
       Enum.map(refs, fn ref ->
         %{"action" => "deleteObject", "body" => %{"objectID" => ref}}
       end)
 
-    admin_request(:post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
-      expected_object_ids: length(requests)
+    admin_request(:delete, :post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
+      expected_object_ids: length(requests),
+      wait_for_task: Keyword.get(opts, :wait_for_task, false)
     )
   end
 
   @impl true
   @doc "Partially updates ranking fields on existing Algolia objects without creating missing objects."
-  def update_metrics([]), do: {:ok, :pass}
+  def update_metrics(updates), do: update_metrics(updates, [])
 
-  def update_metrics(updates) when is_list(updates) do
+  @doc "更新指标，可等待已登记的平台任务完成。"
+  def update_metrics([], _opts), do: {:ok, :pass}
+
+  def update_metrics(updates, opts) when is_list(updates) do
     requests =
       Enum.map(updates, fn {ref, metrics} ->
         %{
@@ -80,8 +87,9 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
         }
       end)
 
-    admin_request(:post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
-      expected_object_ids: length(requests)
+    admin_request(:metrics, :post, "/1/indexes/#{index_name()}/batch", %{"requests" => requests},
+      expected_object_ids: length(requests),
+      wait_for_task: Keyword.get(opts, :wait_for_task, false)
     )
   end
 
@@ -146,7 +154,22 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
       ]
     }
 
-    admin_request(:put, "/1/indexes/#{index_name()}/settings", settings, wait_for_task: true)
+    admin_request(:settings, :put, "/1/indexes/#{index_name()}/settings", settings,
+      wait_for_task: true
+    )
+  end
+
+  @doc "只轮询原供应商已登记的任务。确认后关闭请求，不重新发送写入。"
+  def reconcile_task(attempt) do
+    with {:ok, identity} <- writer_identity(),
+         {:ok, current} <- GroupherServer.Search.legacy_task(identity, attempt),
+         {task_id, ""} <- Integer.parse(current.task_ref),
+         {:ok, :pass} <- complete_task(current, task_id) do
+      {:ok, :pass}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_task_ref}
+    end
   end
 
   defp decode_hits(hits) do
@@ -253,40 +276,44 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
     {truncated, true}
   end
 
-  defp admin_request(method, path, body, opts) do
+  defp admin_request(action, method, path, body, opts) do
     result =
-      case request(method, path, body, :admin_api_key, false) do
-        {:ok, response} when is_map(response) ->
-          with {:ok, :pass} <-
-                 validate_object_ids(response, Keyword.get(opts, :expected_object_ids)),
-               {:ok, task_id} <- fetch_task_id(response) do
-            maybe_wait_for_task(task_id, Keyword.get(opts, :wait_for_task, false))
-          end
-
-        error ->
-          error
+      with {:ok, identity} <- writer_identity(),
+           {:ok, attempt} <-
+             GroupherServer.Search.begin_legacy_delivery(
+               identity,
+               action,
+               {method, path, body}
+             ),
+           {:ok, response} <- request(method, path, body, :admin_api_key, false),
+           {:ok, task_id} <- fetch_task_id(response),
+           task_ref = Integer.to_string(task_id),
+           {:ok, attempt} <- GroupherServer.Search.legacy_submitted(attempt, task_ref),
+           {:ok, :pass} <- validate_object_ids(response, Keyword.get(opts, :expected_object_ids)) do
+        if Keyword.get(opts, :wait_for_task, false) do
+          complete_task(attempt, task_id)
+        else
+          {:ok, :pass}
+        end
       end
 
     log_error(result, method, path)
     result
   end
 
-  defp maybe_wait_for_task(task_id, true), do: wait_for_task(task_id, @task_poll_attempts)
+  defp writer_identity do
+    with {:ok, account} <- required_config(:application_id),
+         {:ok, _} <- required_config(:admin_api_key),
+         {:ok, index} <- required_config(:index_name) do
+      {:ok, ["algolia", account, index]}
+    end
+  end
 
-  defp maybe_wait_for_task(task_id, false) do
-    Logger.debug("Search platform task accepted",
-      platform: :algolia,
-      index: index_name(),
-      task_id: task_id
-    )
-
-    :telemetry.execute(
-      [:groupher, :search_artiments, :platform, :task],
-      %{accepted: 1},
-      %{platform: :algolia, index: index_name(), task_id: task_id, status: :accepted}
-    )
-
-    {:ok, :pass}
+  defp complete_task(attempt, task_id) do
+    with {:ok, :pass} <- wait_for_task(task_id, @task_poll_attempts),
+         {:ok, _} <- GroupherServer.Search.legacy_confirmed(attempt, Integer.to_string(task_id)) do
+      {:ok, :pass}
+    end
   end
 
   defp validate_object_ids(_response, nil), do: {:ok, :pass}
@@ -355,23 +382,32 @@ defmodule GroupherServer.CMS.SearchArtiments.Algolia do
           "https://#{application_id}.algolia.net"
         end
 
-      client =
-        Tesla.client([
+      middleware =
+        [
           {Tesla.Middleware.BaseUrl, host},
           {Tesla.Middleware.Headers,
            [
              {"x-algolia-application-id", application_id},
              {"x-algolia-api-key", api_key}
            ]},
-          {Tesla.Middleware.Retry, delay: 200, max_retries: 2},
           {Tesla.Middleware.Timeout, timeout: @timeout},
           {Tesla.Middleware.JSON, engine: Jason}
-        ])
+        ]
 
-      client
+      method
+      |> request_middleware(key_name, middleware)
+      |> Tesla.client()
       |> Tesla.request(method: method, url: path, body: body)
       |> parse_response()
     end
+  end
+
+  defp request_middleware(method, :admin_api_key, middleware) when method != :get do
+    middleware
+  end
+
+  defp request_middleware(_, _, middleware) do
+    [{Tesla.Middleware.Retry, delay: 200, max_retries: 2} | middleware]
   end
 
   defp encode_metrics(metrics) do

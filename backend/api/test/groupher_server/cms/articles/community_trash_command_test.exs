@@ -104,9 +104,13 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
     {:ok, actor} = db_insert(:user)
 
     {:ok, _} =
-      %ArticleBinding{}
-      |> ArticleBinding.changeset(%{article_id: public.id, community_id: site_b.id})
-      |> Repo.insert()
+      Repo.transact(fn ->
+        CMS.Articles.BindingPersist.mirror(
+          Repo.get!(CMS.Model.Article, public.id),
+          site_b,
+          Ecto.UUID.generate()
+        )
+      end)
 
     {:ok, _} =
       %CommunityAdmin{}

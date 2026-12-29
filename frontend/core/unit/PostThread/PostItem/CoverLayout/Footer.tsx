@@ -1,6 +1,7 @@
 import type { FC } from 'react'
 
 import { UPVOTE_LAYOUT } from '~/const/layout'
+import { displayArticleUpvotes } from '~/query/mutation/upvoteDisplay'
 import type { TArticleStats, TArticleViewerState, TPost } from '~/spec'
 import TimeAgo from '~/ui/TimeAgo'
 import PostTicketProgress from '~/unit/PostTicketProgress'
@@ -23,7 +24,7 @@ const Footer: FC<TProps> = ({ article, stats, viewerState, ticketProgress }) => 
   return (
     <div className={s.wrapper}>
       <Upvote
-        count={stats?.upvotesCount}
+        count={displayArticleUpvotes(stats, viewerState)}
         avatarList={meta?.latestUpvotedUsers}
         viewerHasUpvoted={Boolean(viewerState.viewerHasUpvoted)}
         type={UPVOTE_LAYOUT.GENERAL}

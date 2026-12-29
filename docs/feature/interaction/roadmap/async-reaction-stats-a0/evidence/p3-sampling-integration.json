@@ -1,0 +1,74 @@
+{
+  "status": "passed_small_p3_sampling_integration",
+  "seed": 453427,
+  "tests_passed": 1,
+  "elapsed_seconds": 9.0,
+  "scope": "8-request diagnostic burst, not formal throughput acceptance",
+  "runtime_profile": "p3-ordinary-pools-consumer-progress",
+  "valid_started_requests": 8,
+  "domain_failure_count_delta": 0,
+  "initial_backlog": {
+    "source_events": 0,
+    "preview_targets": 0,
+    "pending_units": 0,
+    "consumer_progress": {
+      "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+      "failure_count": 0,
+      "consumers": [],
+      "failed_targets": 0
+    },
+    "stats_todos": 0
+  },
+  "final_backlog": {
+    "source_events": 0,
+    "preview_targets": 0,
+    "pending_units": 0,
+    "consumer_progress": {
+      "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+      "failure_count": 0,
+      "consumers": [
+        {
+          "failed": false,
+          "targets": 1,
+          "attempts": 0,
+          "consumer": "preview",
+          "reason_code": null,
+          "total_failures": 0
+        },
+        {
+          "failed": false,
+          "targets": 1,
+          "attempts": 0,
+          "consumer": "stats",
+          "reason_code": null,
+          "total_failures": 0
+        }
+      ],
+      "failed_targets": 0
+    },
+    "stats_todos": 0
+  },
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "71545aac610d23c6bb2b4201b32d628152b680c48528daa4a2046f8043d51913",
+    "scripts/experiments/interaction-a0/boundary-failures.exs": "e19cd7ae7a644aa9cc6c30ee994c5f29401a074c7450da5b50f17bdeebd8cb6e",
+    "scripts/experiments/interaction-a0/runtime.exs": "e8b4663a3b6eb9bb75a40e50f9f5d8ed6164a510dc823a4c51205cf0e9cd58cd",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "scripts/experiments/interaction-a0/cost.exs": "3987863a1ef6b23606e531a1f41a14ddaa97af2a92f75b0edd44fd8972d4b27d",
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "3eee5ba3cbf8b25021632c3218b4c3236ec2ddd33513870516f966dfb8ebc8d1"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/p3-counter-diagnostic.ndjson",
+      "sha256": "a1e23dd53814e9ba051b6ebbc3e53494bae5f3ef4ddd950c7621a06f64e53760"
+    },
+    {
+      "path": ".playwright/interaction-a0/p3-counter-diagnostic.log",
+      "sha256": "62f81aba6f7579e693866b791eebd67d3b4e82d0d4d24130d109b6674499b10a"
+    },
+    {
+      "path": ".playwright/interaction-a0/p3-counter-diagnostic-sources.json",
+      "sha256": "3dd451c9d617e35ec167c5ac7c41ffd0eee0f97462a1411e6b8c15714ef919eb"
+    }
+  ]
+}

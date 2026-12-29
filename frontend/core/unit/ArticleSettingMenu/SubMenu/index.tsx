@@ -15,13 +15,15 @@ const BodySetting = lazy(() => import('./BodySetting'))
 type TProps = {
   closeSubMenu: () => void
   subMenuType: TSubMenu
+  canPublish?: boolean
 }
 
 type TContentProps = {
   onBack: () => void
+  canPublish?: boolean
 }
 
-const SubMenu: FC<TProps> = ({ closeSubMenu, subMenuType }) => {
+const SubMenu: FC<TProps> = ({ closeSubMenu, subMenuType, canPublish }) => {
   const s = useSalon()
 
   let Content: ComponentType<TContentProps> | null = null
@@ -69,7 +71,7 @@ const SubMenu: FC<TProps> = ({ closeSubMenu, subMenuType }) => {
     <div className={s.wrapper}>
       <Header type={subMenuType} />
       <Suspense fallback={<div className='px-2 py-3 text-sm'>正在加载正文编辑器…</div>}>
-        <Content onBack={closeSubMenu} />
+        <Content onBack={closeSubMenu} canPublish={canPublish} />
       </Suspense>
     </div>
   )

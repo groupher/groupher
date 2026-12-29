@@ -41,29 +41,69 @@ defmodule GroupherServerWeb.Middleware.Passport do
 
   require GroupherServer.CMS.ErrorCat
 
-  alias GroupherServer.{CMS, FrontDesk}
+  alias GroupherServer.{Auth, CMS, FrontDesk, Passport}
   alias GroupherServerWeb.ErrorResponse
   alias GroupherServerWeb.Middleware.CredentialFieldAudit
 
-  alias GroupherServer.Auth
   alias Auth.Actor
   alias CMS.ErrorCat, as: CmsErrorCat
+  alias Passport.Scope.{Community, Global}
 
-  @doc "Authorizes the configured action and adds a field error when access is denied."
-  def call(%{errors: errors} = resolution, _) when errors != [] do
-    resolution
+  @doc "Returns this field's Passport facts for the current actor and range, if authorized."
+  def scope(%{errors: [], context: %{actor: %Actor{user: %{id: actor_id}}}} = resolution, range) do
+    case {range, get_in(resolution.private, [__MODULE__, range])} do
+      {:community, %Community{actor_id: ^actor_id} = scope} -> scope
+      {:global, %Global{actor_id: ^actor_id} = scope} -> scope
+      _ -> nil
+    end
   end
 
-  def call(resolution, opts) when is_list(opts) do
+  def scope(_, _), do: nil
+
+  @doc "Authorizes the configured action and retains its typed facts in field-private state."
+  def call(%{errors: [_ | _]} = resolution, _), do: resolution
+
+  def call(%{context: %{actor: %Actor{credential: credential} = actor}} = resolution, :identity)
+      when not is_nil(credential) do
+    case actor do
+      %Actor{user: %{id: id}, credential: %{user_id: id}} when is_integer(id) ->
+        put_in(resolution.context[:cur_user], actor.user)
+
+      _ ->
+        passport_denied(resolution)
+    end
+  end
+
+  def call(resolution, :identity), do: resolution
+
+  def call(%{context: %{actor: %Actor{credential: credential}}} = resolution, opts)
+      when not is_nil(credential) do
+    authorize_field(resolution, opts)
+  end
+
+  def call(resolution, opts) do
+    if is_list(opts) and opts[:public] == true do
+      resolution
+    else
+      authorize_browser(resolution, opts)
+    end
+  end
+
+  defp authorize_browser(resolution, opts) do
+    resolution = %{resolution | private: Map.delete(resolution.private, __MODULE__)}
+    authorize_field(resolution, opts)
+  end
+
+  defp authorize_field(%{errors: errors} = resolution, _) when errors != [], do: resolution
+
+  defp authorize_field(resolution, opts) when is_list(opts) do
     case Keyword.fetch(opts, :action) do
       {:ok, action} when is_binary(action) -> authorize_action(resolution, action, opts)
       _ -> missing_action(resolution)
     end
   end
 
-  def call(resolution, _) do
-    missing_action(resolution)
-  end
+  defp authorize_field(resolution, _), do: missing_action(resolution)
 
   defp authorize_action(resolution, action, opts) do
     case GroupherServer.Passport.action(action) do
@@ -85,17 +125,47 @@ defmodule GroupherServerWeb.Middleware.Passport do
     with %Actor{} = actor <- resolution.context[:actor],
          {:ok, scope} <- GroupherServer.Passport.global_scope(actor.user),
          {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, action) do
-      resolution
+      put_in(resolution.private[__MODULE__], %{global: scope})
     else
       _ -> passport_denied(resolution)
+    end
+  end
+
+  defp check_catalog_requirement(
+         %{context: %{actor: %Actor{credential: credential} = actor}} = resolution,
+         action,
+         :community,
+         opts
+       )
+       when not is_nil(credential) do
+    locator = Keyword.get(opts, :locator, [:community])
+    slug = get_in(resolution.arguments, locator)
+    grant = Auth.grant_for_community(actor, slug)
+    resolution = CredentialFieldAudit.capture(resolution, action, grant)
+
+    cond do
+      is_nil(grant) ->
+        resolution
+        |> CredentialFieldAudit.deny("grant_missing")
+        |> ErrorResponse.put_error(CMS.permission_denied_error())
+
+      true ->
+        authorize_community(resolution, actor, grant.community, action, opts)
     end
   end
 
   defp check_catalog_requirement(resolution, action, :community, opts) do
     with %Actor{} = actor <- resolution.context[:actor],
          {:ok, slug} <- fetch_community_slug(resolution),
-         {:ok, community} <- FrontDesk.resolve_community(slug, mode: :internal),
-         {:ok, scope} <- CMS.community_passport_scope(actor.user, community),
+         {:ok, community} <- field_community(resolution, slug) do
+      authorize_community(resolution, actor, community, action, opts)
+    else
+      _ -> passport_denied(resolution)
+    end
+  end
+
+  defp authorize_community(resolution, actor, community, action, opts) do
+    with {:ok, scope} <- CMS.community_passport_scope(actor.user, community),
          {:ok, true} <-
            GroupherServer.Passport.allowed?(
              actor,
@@ -103,26 +173,28 @@ defmodule GroupherServerWeb.Middleware.Passport do
              action,
              passport_thread(resolution, opts)
            ) do
-      maybe_put_passport_scope(resolution, opts, :community, scope)
+      put_in(resolution.private[__MODULE__], %{community: scope})
     else
       _ -> passport_denied(resolution)
     end
   end
 
-  defp maybe_put_passport_scope(resolution, opts, scope_key, scope) do
-    if Keyword.get(opts, :pass_scope, false) do
-      arguments =
-        Map.update(resolution.arguments, :passport_scopes, %{scope_key => scope}, fn scopes ->
-          if is_map(scopes), do: Map.put(scopes, scope_key, scope), else: %{scope_key => scope}
-        end)
-
-      %{resolution | arguments: arguments}
-    else
-      resolution
+  defp field_community(resolution, slug) do
+    case GroupherServerWeb.GraphQL.ApiObservation.community(resolution) do
+      %GroupherServer.CMS.Model.Community{} = community -> {:ok, community}
+      _ -> FrontDesk.resolve_community(slug, mode: :internal)
     end
   end
 
-  defp maybe_put_article_path(%{arguments: arguments} = resolution, opts)
+  defp maybe_put_article_path(resolution, opts) when is_list(opts) do
+    if opts[:public] do
+      {:ok, resolution}
+    else
+      prepare_article_path(resolution, opts)
+    end
+  end
+
+  defp prepare_article_path(%{arguments: arguments} = resolution, opts)
        when is_map(arguments) do
     if match?(%{article: %{__struct__: _}}, arguments) do
       {:ok, resolution}
@@ -131,7 +203,7 @@ defmodule GroupherServerWeb.Middleware.Passport do
     end
   end
 
-  defp maybe_put_article_path(resolution, _opts), do: {:ok, resolution}
+  defp prepare_article_path(resolution, _opts), do: {:ok, resolution}
 
   defp do_put_article_path(resolution, arguments, opts) do
     if Map.has_key?(arguments, :article) or Map.has_key?(arguments, :article_path) do

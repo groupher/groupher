@@ -295,22 +295,25 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
   @doc "Declares the identity, content, relations and state shared by article detail types."
   defmacro general_article_fields do
     quote do
+      meta(:restricted, true)
       @desc "Stable article ID, distinct from its community-local ID."
       field(:id, non_null(:id),
+        meta: [visibility: :public],
         resolve: fn source, _, _ ->
           {:ok, Map.get(source, :article_id) || Map.get(source, :id)}
         end
       )
 
       @desc "Article ID within this community and thread."
-      field(:inner_id, :id)
+      field(:inner_id, :id, meta: [visibility: :public])
       @desc "Version of the article snapshot returned."
       field(:version, non_null(:integer))
       @desc "Title of the article."
-      field(:title, :string)
+      field(:title, :string, meta: [visibility: :public])
 
       @desc "Canonical rich-content document for this article."
       field(:body, non_null(:artiment_body),
+        meta: [visibility: :public],
         resolve: fn source, _args, _resolution ->
           GroupherServerWeb.Schema.Helper.Fields.article_body(source)
         end
@@ -338,15 +341,15 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
       )
 
       @desc "Short preview of the article body."
-      field(:digest, :string)
+      field(:digest, :string, meta: [visibility: :public])
       @desc "Interaction and readership statistics for the article."
-      field(:article_stats, :article_stats)
+      field(:article_stats, :article_stats, meta: [visibility: :public])
       @desc "Whether the article is pinned in this community."
       field(:is_pinned, :boolean)
       @desc "URL of the default article cover."
-      field(:cover_url, :string)
+      field(:cover_url, :string, meta: [visibility: :public])
       @desc "URL of the dark-mode article cover."
-      field(:cover_url_dark, :string)
+      field(:cover_url_dark, :string, meta: [visibility: :public])
 
       @desc "Display adjustments for the article cover."
       field(:cover_edit_info, :cover_edit_info,
@@ -377,17 +380,12 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
         end
       )
 
-      @desc "User who authored the article."
-      field(:author, :user,
-        resolve: fn source, args, resolution ->
-          GroupherServerWeb.Schema.Helper.Fields.article_relation(
-            source,
-            args,
-            resolution,
-            :author
-          )
-        end
+      field(:public_author, :public_author,
+        resolve: &GroupherServerWeb.Resolvers.Widgets.article_public_author/3
       )
+
+      @desc "User who authored the article."
+      field(:author, :user, resolve: &GroupherServerWeb.Resolvers.Widgets.article_account/3)
 
       @desc "Community for this article binding."
       field(:community, :community,
@@ -415,6 +413,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
       @desc "Article metadata, including edit and comment-lock state."
       field(:meta, :article_meta,
+        meta: [visibility: :public],
         resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_preview_meta/3
       )
 
@@ -584,11 +583,31 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
   @doc "Declares the content, reply summary, viewer state and lifecycle fields shared by comments."
   defmacro comment_general_fields do
     quote do
+      meta(:restricted, true)
+
+      field :widget_environment, :widget_environment do
+        arg(:community, non_null(:string))
+        resolve(&GroupherServerWeb.Resolvers.Widgets.comment_environment/3)
+      end
+
+      field(:widget_site, :string, resolve: &GroupherServerWeb.Resolvers.Widgets.comment_site/3)
+
+      field(:widget_site_name, :string,
+        resolve: &GroupherServerWeb.Resolvers.Widgets.comment_site_name/3
+      )
+
+      @desc "Creation source of this comment, independent of its post."
+      field(:source, :string, resolve: &GroupherServerWeb.Resolvers.Widgets.comment_source/3)
+
       @desc "Comment ID within its article."
-      field(:inner_id, :id, resolve: &GroupherServerWeb.Resolvers.CMS.Comments.comment_inner_id/3)
+      field(:inner_id, :id,
+        meta: [visibility: :public],
+        resolve: &GroupherServerWeb.Resolvers.CMS.Comments.comment_inner_id/3
+      )
 
       @desc "Canonical rich-content document for the comment."
       field(:body, non_null(:artiment_body),
+        meta: [visibility: :public],
         resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
       )
 
@@ -597,8 +616,12 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
         resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body_version/3
       )
 
+      field(:public_author, :public_author,
+        resolve: &GroupherServerWeb.Resolvers.Widgets.comment_public_author/3
+      )
+
       @desc "User who wrote the comment."
-      field(:author, :user, resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_author/3)
+      field(:author, :user, resolve: &GroupherServerWeb.Resolvers.Widgets.comment_account/3)
       @desc "Whether the comment is pinned."
       field(:is_pinned, :boolean)
       @desc "Article-local ID of the root comment in this reply thread."
@@ -609,6 +632,8 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
       field(:upvotes_count, :integer)
       @desc "Revision of the comment's interaction state."
       field(:comment_interaction_revision, :integer)
+      field(:upvote_revision, :integer)
+      field(:emotion_stats_revision, :integer)
 
       @desc "ID of the write command associated with this result, when available."
       field(:command_id, :id,
@@ -651,6 +676,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
       field(:thread, :thread)
       @desc "Whether the current viewer has upvoted the comment."
       field(:viewer_has_upvoted, :boolean)
+      field(:published_viewer_has_upvoted, :boolean)
 
       @desc "Comment this reply directly addresses."
       field(:reply_to_comment, :comment,

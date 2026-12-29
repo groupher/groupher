@@ -1,157 +1,41 @@
 # MCP 授权与字段准入合同
 
-> 状态：第二批本地实现已按本合同落地（2026-12-10），2026-12-11 扩展为五个只读工具；第三批已加入 Edge 转发和Phoenix 源站共享额度，待生产部署验收。入口职责见[模块说明](README.md)，实施记录见[分批方案](roadmap/sdk-and-mcp.md#第二批实施记录)。
+> 状态：Public Contract V2.1 本地验收中。渠道与接入方式见[模块说明](README.md)。
+
+## API 与 MCP 独立授权
+
+Workspace 中创建或编辑手动凭据时，按模式和社区分别加载[可勾选的权限](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/CredentialForm.tsx)。API 和 MCP 可以使用同一个 Action，但勾选、修改或撤销只作用于相应凭据的 Grant。工具出现在列表中不代表该凭据已有权限。手动 MCP 还可以不绑定社区。
+
+当前[托管 OAuth 签发](../../backend/api/lib/groupher_server_web/controller/mcp_authorization.ex)支持仅身份或所选社区的分析读取。统一合同与独立授权验收见 [Public Contract V2.1](../migrations/evidence/public-contract-v2.1-validation.md)。
 
 ## 重构后的凭据与审计归属
 
-本地 C2 已将 Credential、管理审计、访问事件、GraphQL 与 Dash 切到同一合同。以下开放面和查询投影沿用 MCP 专项登记。[跨模块合同](../migrations/observer-passport.md) · [C2 迁移与验收](../migrations/evidence/observer-passport/credential-access.md)
+本地 C2 已将 Credential、管理审计、访问事件、GraphQL 与 Dash 切到同一合同。Web 根据公开合同提供渠道选项，Auth 校验凭据模式，Accounts 负责事务和审计。[跨模块合同](../migrations/observer-passport.md) · [C2 迁移与验收](../migrations/evidence/observer-passport/credential-access.md)
 
 | 专项基线                                       | 目标合同                                                                                           |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | type 表示 api/mcp，source 表示 manual/oauth    | mode 表示 api/mcp，type 表示 manual/oauth。访问事件按可信入口记录 mode，无法确认凭据时 type 留空。 |
 | account.credentials、account.credential_grants | accounts.credentials、accounts.credential_grants                                                   |
 | account.credential_audit_events                | accounts.credential_management_audits，记录签发、授权变更、轮换与撤销                              |
-| account.credential_request_events              | observer.credential_access_events，按准入决策记录。一个请求可包含多个字段决策。                    |
+| account.credential_request_events              | monitor.credential_access_events，按准入决策记录。一个请求可包含多个字段决策。                     |
 | CMS.Passport                                   | 独立 Passport 复用已有 action 与 Scope，CMS 继续提供领域成员关系及资源准入                         |
 
-工具调用单独按 call_id 计入 observer.mcp_calls。对外只用 login 和社区 slug。平台读取走浏览器会话与 global 的 mcp.insights.read，社区的 analysis.web.read 只授予相应分析能力。详见[采集范围](roadmap/insights.md#在哪里记录)。
+工具调用单独按 call_id 计入 monitor.mcp_calls。对外只用 login 和社区 slug。平台读取走浏览器会话与 global 的 mcp.insights.read，社区的 analysis.web.read 只授予相应分析能力。详见[采集范围](roadmap/insights.md#在哪里记录)。
 
-## 第二批开放面
+## Public Contract V2.1
 
-| 工具                          | 允许的 GraphQL 操作                                         | 授权条件                                                                                                                                                                          |
-| ----------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `current_user`                | 固定查询 `sessionState { isValid user { login } }`          | 已验证且有效的 MCP 授权，只返回本次调用者的身份摘要。无需社区 action，也不开放任意用户字段选择。                                                                                  |
-| `community_analysis_overview` | 固定查询 `analysisTrendsOverview(community, days)`          | 社区须命中该 MCP 凭据的一条 grant；授权和用户当前权限都须满足 `analysis.web.read` 及 Catalog 定义的依赖。四个分析工具的 `days` 默认 7，显式传入必须是 1 至 90 的整数，拒绝 null。 |
-| `community_analysis_pages`    | 固定查询 `analysisTrendPages(community, days, dimension)`   | 同上；`dimension` 只能取 `PATH`、`ENTRY`、`EXIT`、`TITLE`、`QUERY`。                                                                                                              |
-| `community_analysis_sources`  | 固定查询 `analysisTrendSources(community, days, dimension)` | 同上；`dimension` 只能取 `REFERRER`、`CHANNEL`、`DOMAIN`。                                                                                                                        |
-| `community_analysis_traffic`  | 固定查询 `analysisTrendTraffic(community, days)`            | 同上；返回 UTC 星期几 × 小时的流量热力数据。                                                                                                                                      |
+以[操作元数据](../../packages/contracts/operations/operations.generated.json)和[公开 SDL](../../packages/contracts/operations/public.graphql)核对根字段、作用域、约束和可用选集。入口按实际操作决定 Action，社区定位来自业务参数。API 与手动 MCP 共用 43 个查询和 16 个命令。API 查询支持多根，写入要求一个有效响应键。手动 MCP 写入受客户端和服务端双开关约束，OAuth 仅允许查询。身份入口只公开当前凭据允许的身份字段与社区范围。
 
-分析字段已经声明对应的 Passport action，适合用同一字段比较 MCP 与 API 的独立授权。MCP 单独登记允许的操作和返回字段；API 的开放标记、同 action 的其他字段均不自动加入。其余操作默认拒绝，包括管理员邀请及其 mutation。邀请沿用 seed 的业务调用和现有 `admin.invite` 授予规则。[分析字段](../../backend/api/lib/groupher_server_web/schema/cms/cms_queries.ex) · [身份查询](../../backend/api/sdk/gql/user/current_user.gql) · [能力合同](../../packages/contracts/gate.contract.json)
-
-## 固定查询投影
-
-第二批把下列五条查询固定登记在 MCP 服务与 Phoenix 操作清单中。当前 MCP 专用客户端不调用公开 SDK 的业务方法；两处登记必须保持投影和字段顺序一致，修改时同步更新并跑双方测试。Phoenix 在 resolver 执行前比对解析后的完整操作结构，校验变量；空白和注释不影响匹配，但字段顺序属于固定结构。一次请求只允许一个登记操作、一个根字段。增加子字段、别名、片段或其他根字段均超出登记范围。
-
-```graphql
-query CurrentUser {
-  sessionState {
-    isValid
-    user {
-      login
-    }
-  }
-}
-```
-
-```graphql
-query McpAnalysisTrendsOverview($community: String!, $days: Int) {
-  analysisTrendsOverview(community: $community, days: $days) {
-    status
-    range {
-      days
-      startAt
-      endAt
-    }
-    summary {
-      pageviews {
-        value
-      }
-      visitors {
-        value
-      }
-    }
-  }
-}
-```
-
-```graphql
-query McpAnalysisTrendPages(
-  $community: String!
-  $days: Int
-  $dimension: AnalysisTrendPagesDimension!
-) {
-  analysisTrendPages(community: $community, days: $days, dimension: $dimension) {
-    status
-    items {
-      value
-      label
-      metrics {
-        visitors
-        visits
-        views
-        bounceRate
-        visitDuration
-      }
-    }
-    error {
-      code
-      message
-      section
-      providerStatus
-    }
-  }
-}
-```
-
-```graphql
-query McpAnalysisTrendSources(
-  $community: String!
-  $days: Int
-  $dimension: AnalysisTrendSourcesDimension!
-) {
-  analysisTrendSources(community: $community, days: $days, dimension: $dimension) {
-    status
-    items {
-      value
-      label
-      metrics {
-        visitors
-        visits
-        views
-      }
-    }
-    error {
-      code
-      message
-      section
-      providerStatus
-    }
-  }
-}
-```
-
-```graphql
-query McpAnalysisTrendTraffic($community: String!, $days: Int) {
-  analysisTrendTraffic(community: $community, days: $days) {
-    status
-    timezone
-    cells {
-      weekday
-      hour
-      visitors
-      visits
-      views
-    }
-    error {
-      code
-      message
-      section
-      providerStatus
-    }
-  }
-}
-```
-
-分析工具返回统计状态、时间范围、浏览量与访客数或维度分解。分别构造五种语法有效的变体：追加 schema 支持的 `chart { points { timestamp } }`、增加第二个根字段、给字段加别名、用片段表达相同投影、在一个文档内放两个具名 operation 并用 `operationName` 选择其中一个。五种请求均须在 resolver 执行前拒绝。[现有网页分析查询](../../frontend/core/unit/DsbThread/Analysis/WebOverview/server.ts)
+对社区操作，凭据必须绑定目标社区。社区权限取 Grant 与实时 Passport 的交集，资源仍受 Gate 与 Lifecycle 约束。公开查询使用匿名投影，内部查询按独立授权访问。片段和别名遵循相同字段限制。命令提交状态通过响应扩展报告，提交后选集失败须查询结果，不能按普通失败重试。
 
 ## 管理入口准入矩阵
 
-本节签名按专项提交列出。目标合同将表示 API/MCP 的 type 参数统一改为 mode，type 仅表示 manual/oauth。
+凭据的 mode 区分 API 与 MCP，type 区分 manual 与 oauth。
 
 Dash 保留 `/$community/third-part/api-tokens` 和 `/$community/third-part/mcp-authorizations` 两个入口，二者共用同一套 Credential/Grant 管理组件；前者固定提交 `type: API`，后者固定提交 `type: MCP`。管理操作均经浏览器管理会话调用统一根字段：
 
-- 查询：`credentialCommunities`、`credentialGrantOptions(type, community)`、`pagedCredentials(type, community, status, pagi)`。
-- 写入：`createCredential(type, name, expiresAt, grants)`、`addCredentialGrant(id, community, permissions)`、`updateCredentialGrant(id, community, permissions)`、`revokeCredentialGrant(id, community)`、`rotateCredential(id)`、`revokeCredential(id)`。
+- 查询：`credentialCommunities`、`credentialGrantOptions(mode, community)`、`pagedCredentials(mode, community, status, pagi)`。
+- 写入：`createCredential(mode, name, expiresAt, grants)`、`addCredentialGrant(id, community, permissions)`、`updateCredentialGrant(id, community, permissions)`、`revokeCredentialGrant(id, community)`、`rotateCredential(id)`、`revokeCredential(id)`。
 
 具体字段、返回结构和错误码以 Credential、Grant 与 Passport（专项提交 `docs/auth/credential-grant-model.md`） 为准。管理操作验证浏览器会话，身份由服务端确定。按操作分别检查 owner 和 Lord。
 
@@ -171,11 +55,11 @@ Dash 保留 `/$community/third-part/api-tokens` 和 `/$community/third-part/mcp-
 
 ## 授权与执行
 
-- **签发和撤销**。第二批提供真实可用的创建、查看与撤销入口。由已认证的社区 Lord 为本人签发 MCP 凭据，按社区分别配置 grant。记录可审计的授权 ID、用户、社区、所选能力、授权名称 `name`、列表识别前缀 `prefix`、校验用 SHA-256 摘要 `secret_digest`、有效期与撤销时间；渠道固定为 MCP。允许通过管理入口签发社区能力为空的授权，用于读取本人身份摘要。空集合不授予任何社区能力。对勾选的能力，校验其已对 MCP 开放、可授予且签发人当前拥有，并按 Catalog 校验完整依赖。
-- **入口认证**。第二批本地 stdio 调用的 `/mcp/graphql` 使用 MANUAL 来源的 MCP 凭据。Phoenix 在每次请求时核验凭据及其授权的有效期和撤销状态。浏览器会话、普通 API token 和现有服务委托均不能单独取得准入；认证失败即终止请求。
+- **签发和撤销**。提供真实可用的创建、查看与撤销入口。由已认证的社区 Lord 为本人签发 MCP 凭据，按社区分别配置 grant。记录可审计的授权 ID、用户、社区、所选能力、授权名称 `name`、列表识别前缀 `prefix`、校验用 SHA-256 摘要 `secret_digest`、有效期与撤销时间；渠道固定为 MCP。允许通过管理入口签发社区能力为空的授权，用于读取本人身份摘要。空集合不授予任何社区能力。对勾选的能力，校验其已对 MCP 开放、可授予且签发人当前拥有，并按 Catalog 校验完整依赖。
+- **入口认证**。本地 stdio 调用的 `/mcp/graphql` 使用 MANUAL 来源的 MCP 凭据。Phoenix 在每次请求时核验凭据及其授权的有效期和撤销状态。浏览器会话、普通 API token 和现有服务委托均不能单独取得准入；认证失败即终止请求。
 - **字段执行**。Phoenix 仅接受登记的单一操作及其允许的选择集，校验变量和目标社区；由实际操作确定工具及所需 action。身份查询只走上述受限投影。社区查询使用完整受限 actor，通过 Passport 校验凭据上限和用户当前权限，再执行资源范围检查。用户失去社区权限后，原授权不能继续读分析。[Passport 凭据上限与依赖判定](../../backend/api/lib/groupher_server/passport.ex)
 - **源站开关**。Phoenix 仅在显式设置 `MCP_GRAPHQL_ENABLED=true` 时开放专用入口，缺省关闭。`prod` 开启时必须提供 Auth 的 HTTPS issuer 与 JWKS URL，`seed_prod` 始终关闭。关闭时直连源站返回 HTTP 503 与 `MCP unavailable`，在凭据验证、使用记录和 Absinthe 执行前终止。网页与 API GraphQL 各走自己的 pipeline。
-- **可信执行点**。所有经 `/mcp/graphql` 执行的请求，包括直接访问该路由的请求，都经过相同的操作准入；第三批在同一可信路径执行 MCP 名单及业务调用限流。TS 列出五个工具，执行时按授权校验。计数按 MCP 归桶，每次业务请求只扣一次；公网协议入口可另做连接保护。审计记录 request ID、操作、授权 ID、用户、社区和结果，省略凭据与密钥。
+- **可信执行点**。所有经 `/mcp/graphql` 执行的请求，包括直接访问该路由的请求，都经过相同的操作准入；第三批在同一可信路径执行 MCP 名单及业务调用限流。TS 按有效授权列出工具，执行时按授权校验。计数按 MCP 归桶，每次业务请求只扣一次；公网协议入口可另做连接保护。审计记录 request ID、操作、授权 ID、用户、社区和结果，省略凭据与密钥。
 
 ## Actor 与 Passport 上限
 
@@ -190,9 +74,9 @@ Dash 保留 `/$community/third-part/api-tokens` 和 `/$community/third-part/mcp-
 
 现有服务委托也会生成 `credential` 为空的 actor；第二批专用入口拒绝此路径。首个 Publisher 写工具开放前，须明确表示并验证委托身份及原授权上限，避免在转换 actor 时丢失上限。
 
-管理入口由 Web resolver 提供渠道开放的 action 数据，CMS 按 Catalog、用户当前权限及凭据渠道校验 grant。请求入口验证固定操作后，`CredentialFieldAudit` 在 resolver 前关联社区 grant，在根字段结束时记录 Passport 的判定。固定操作或凭据在入口被拒绝时，由入口记录对应事件。访问事件写入 `observer.credential_access_events`，mode 取可信路由，type 取已经验证的凭据。客户端可以用 `X-Groupher-Client` 和 `X-Groupher-Client-Version` 提供有限长度的诊断标识。MCP 手动凭据请求的 Agent 传输方式无法由源站确认时留空。见[凭据与请求事件](../auth/credential-grant-model.md)。
+管理入口由 Web resolver 提供渠道开放的 action 数据，Auth 按 Catalog、用户当前权限及凭据渠道校验 Grant。请求入口验证根字段和选集后，`CredentialFieldAudit` 在 resolver 前关联社区 grant，在根字段结束时记录 Passport 的判定。操作或凭据在入口被拒绝时，由入口记录对应事件。访问事件写入 `monitor.credential_access_events`，mode 取可信路由，type 取已经验证的凭据。客户端可以用 `X-Groupher-Client` 和 `X-Groupher-Client-Version` 提供有限长度的诊断标识。MCP 手动凭据请求的 Agent 传输方式无法由源站确认时留空。见[凭据与请求事件](../auth/credential-grant-model.md)。
 
-多社区和 API/MCP 统一凭据已按 Credential、Grant 与 Passport（专项提交 `docs/auth/credential-grant-model.md`） 实施；credential 不再自带社区与权限，MCP 上限由 grant 提供。固定查询、操作拒绝和字段准入合同不变。
+多社区和 API/MCP 统一凭据已按 Credential、Grant 与 Passport（专项提交 `docs/auth/credential-grant-model.md`） 实施；credential 不再自带社区与权限，MCP 上限由 grant 提供。操作与选集由正式公开合同生成，渠道、凭据和 Passport 逐次核验。
 
 ## 第二批授权验收
 
@@ -230,6 +114,6 @@ Dash 保留 `/$community/third-part/api-tokens` 和 `/$community/third-part/mcp-
 
 ## 源站共享额度
 
-认证、固定 operation 与渠道名单通过后，Phoenix 对每次业务请求执行一次 PostgreSQL UPSERT。按匹配的社区 grant 或 credential 分桶，窗口根据数据库 UTC 时间对齐至每分钟，默认每桶 60 次。名单拒绝优先。认证、operation 和名单拒绝不消耗额度，进入 Passport 与 resolver 后的失败和客户端重试分别计数。直接 API 使用独立额度，Provider 生命周期和工具发现不使用业务额度。
+认证、操作与渠道策略通过后，Phoenix 对每次业务请求执行一次 PostgreSQL UPSERT。按匹配的社区 grant 或 credential 分桶，窗口根据数据库 UTC 时间对齐至每分钟，默认每桶 60 次。名单拒绝优先。认证、operation 和名单拒绝不消耗额度，进入 Passport 与 resolver 后的失败和客户端重试分别计数。直接 API 使用独立额度，Provider 生命周期和工具发现不使用业务额度。
 
 `MCP_REQUESTS_PER_MINUTE` 为正整数。`MCP_ALLOW_CREDENTIALS`、`MCP_DENY_CREDENTIALS`、`MCP_ALLOW_COMMUNITIES`、`MCP_DENY_COMMUNITIES` 为逗号分隔的正整数 ID。允许名单缺省时放行该维度，显式空允许名单拒绝所有请求，空拒绝名单不拦截。无匹配社区 grant 的请求没有社区 ID，配置了社区允许名单时会拒绝这些请求。额度耗尽返回 429 与剩余窗口秒数，计数不可用返回 503。后台按过期索引分批回收超过一天未使用的桶。

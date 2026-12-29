@@ -83,7 +83,9 @@ defmodule GroupherServer.Test.Analysis.CommentMetricIdentityTest do
     source = Repo.get_by!(ArticleBinding, article_id: post.id, community_id: community.id)
 
     assert {:ok, _} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(post, destination) end)
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(post, destination, Ecto.UUID.generate())
+             end)
 
     assert {:ok, comment} =
              CMS.Comments.create_comment(
@@ -103,7 +105,9 @@ defmodule GroupherServer.Test.Analysis.CommentMetricIdentityTest do
     Repo.update_all(from(e in Event, where: e.id == ^intent.id), set: [data: data])
 
     assert {:ok, _} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.unmirror(post, community) end)
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.unmirror(post, community, Ecto.UUID.generate())
+             end)
 
     refute Repo.get(ArticleBinding, source.id)
 

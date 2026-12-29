@@ -6,8 +6,8 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Jobs}
   alias CMS.Outbox
-  alias Outbox.{DedupeKey, Dispatcher, Event, ScheduleCheck}
-  alias Jobs.{CMSOutboxComment, CMSOutboxInteraction}
+  alias Outbox.{DedupeKey, Dispatcher, Event, PollInterval, ScheduleCheck}
+  alias Jobs.{CMSOutboxComment, CMSOutboxArticle}
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
@@ -17,7 +17,7 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     :ok
   end
 
-  test "appending and replaying a Post vote persists one intent without a foreground job" do
+  test "appending and replaying an Article update persists one deferred intent" do
     attrs = attrs()
 
     assert {:ok, %Event{wakeup_pending: true} = event} =
@@ -38,12 +38,12 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     assert {:ok, _count} = Dispatcher.dispatch()
     refute Repo.get!(Event, event.id).wakeup_pending
     assert [%Oban.Job{queue: "cms_outbox", worker: worker}] = jobs(event)
-    assert worker == inspect(CMSOutboxInteraction)
+    assert worker == inspect(CMSOutboxArticle)
     assert {:ok, _count} = Dispatcher.dispatch()
     assert length(jobs(event)) == 1
   end
 
-  test "rolling back the vote leaves neither an event nor a wakeup" do
+  test "rolling back the Article update leaves neither an event nor a wakeup" do
     assert {:error, event} =
              Repo.transaction(fn ->
                assert {:ok, event} = Outbox.send(attrs())
@@ -58,7 +58,7 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     article_id = Ecto.UUID.generate()
 
     comment = %{
-      event: "comment.created",
+      event: "comment.replied",
       worker: CMSOutboxComment,
       operation_ref: Ecto.UUID.generate(),
       dedupe_key: DedupeKey.encode([article_id, 12]),
@@ -70,26 +70,27 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
 
     assert {:error, :outbox_worker_invalid} =
              Repo.transact_result(fn ->
-               Outbox.send(%{comment | worker: CMSOutboxInteraction})
+               Outbox.send(%{comment | worker: CMSOutboxArticle})
              end)
 
     assert {:ok,
             [
-              %Event{wakeup_pending: true} = vote_event,
+              %Event{wakeup_pending: true} = article_event,
               %Event{wakeup_pending: true} = comment_event
             ]} =
              Repo.transact_result(fn ->
-               with {:ok, vote} <- Outbox.send(attrs()),
+               with {:ok, article} <- Outbox.send(attrs()),
                     {:ok, comment} <- Outbox.send(comment) do
-                 {:ok, [vote, comment]}
+                 {:ok, [article, comment]}
                end
              end)
 
-    assert jobs(vote_event) == []
+    assert jobs(article_event) == []
     assert jobs(comment_event) == []
+    prioritize([article_event, comment_event])
     assert {:ok, _count} = Dispatcher.dispatch()
-    assert [%Oban.Job{worker: worker}] = jobs(vote_event)
-    assert worker == inspect(CMSOutboxInteraction)
+    assert [%Oban.Job{worker: worker}] = jobs(article_event)
+    assert worker == inspect(CMSOutboxArticle)
     assert [%Oban.Job{worker: worker}] = jobs(comment_event)
     assert worker == inspect(CMSOutboxComment)
   end
@@ -102,6 +103,7 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
       set: [worker: "UnknownOutboxWorker"]
     )
 
+    prioritize([invalid, valid])
     assert {:ok, _count} = Dispatcher.dispatch()
 
     assert %Event{
@@ -116,12 +118,48 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     assert [%Oban.Job{}] = jobs(valid)
   end
 
+  test "两个派发器的空闲间隔逐次翻倍并在 4 秒封顶" do
+    for {initial, expected} <- [
+          {200, [400, 800, 1_600, 3_200, 4_000, 4_000]},
+          {250, [500, 1_000, 2_000, 4_000, 4_000, 4_000]}
+        ] do
+      assert Enum.scan(expected, initial, fn _, delay -> PollInterval.next_empty(delay) end) ==
+               expected
+    end
+  end
+
+  test "CMS 到期工作将下一次空批等待重置为 250 ms" do
+    assert {:ok, event} = Repo.transact_result(fn -> Outbox.send(attrs()) end)
+    prioritize([event])
+    assert {:noreply, 250} = Dispatcher.handle_info(:dispatch, 4_000)
+    assert length(jobs(event)) == 1
+  end
+
+  test "空轮询后提交的持久待办由下一轮交接，重启不会重复登记" do
+    pid = start_supervised!(Dispatcher)
+    :sys.get_state(pid)
+
+    assert {:ok, event} = Repo.transact_result(fn -> Outbox.send(attrs()) end)
+    assert_receive_job(event, System.monotonic_time(:millisecond) + 5_000)
+    stop_supervised!(Dispatcher)
+
+    pid = start_supervised!(Dispatcher)
+    :sys.get_state(pid)
+    refute Repo.get!(Event, event.id).wakeup_pending
+    assert length(jobs(event)) == 1
+  end
+
   test "a rolled-back handoff keeps the intent pending; concurrent dispatchers enqueue it once" do
     attrs = attrs()
 
     {:ok, event} =
       Sandbox.unboxed_run(Repo, fn ->
-        Repo.transact_result(fn -> Outbox.send(attrs) end)
+        Repo.transact_result(fn ->
+          with {:ok, event} <- Outbox.send(attrs) do
+            prioritize([event])
+            {:ok, event}
+          end
+        end)
       end)
 
     on_exit(fn ->
@@ -173,27 +211,45 @@ defmodule GroupherServer.Test.CMS.OutboxDispatcherTest do
     end)
   end
 
+  defp assert_receive_job(event, deadline) do
+    if jobs(event) == [] do
+      assert System.monotonic_time(:millisecond) < deadline
+      Process.sleep(20)
+      assert_receive_job(event, deadline)
+    end
+  end
+
+  defp prioritize(events) do
+    ids = Enum.map(events, & &1.id)
+
+    Repo.update_all(from(e in Event, where: e.id in ^ids),
+      set: [available_at: ~U[1970-01-01 00:00:00Z]]
+    )
+  end
+
   defp attrs do
     operation_ref = Ecto.UUID.generate()
 
     %{
-      event: "interaction.post_upvote_added",
-      worker: CMSOutboxInteraction,
+      event: "article.updated",
+      worker: CMSOutboxArticle,
       operation_ref: operation_ref,
-      dedupe_key: DedupeKey.encode([operation_ref, "interaction.post_upvote_added"]),
+      dedupe_key: DedupeKey.encode([operation_ref, "article.updated"]),
       resource_type: "article",
       resource_id: Ecto.UUID.generate(),
-      data: data(1)
+      data: data(1),
+      defer_wakeup: true
     }
   end
 
   defp data(actor_id) do
     %{
-      actor_id: actor_id,
+      community: "test",
       community_id: 2,
-      author_user_id: 3,
-      origin_key: DedupeKey.encode([actor_id, 2, 3]),
-      operation: "add"
+      thread: :post,
+      inner_id: actor_id,
+      article_id: Ecto.UUID.generate(),
+      snapshot_id: Ecto.UUID.generate()
     }
   end
 

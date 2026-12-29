@@ -1,0 +1,21 @@
+{
+  "status": "running_not_complete",
+  "state_at_capture": {
+    "status": "running",
+    "completed": [
+      "p3-g0-dev-hotspot-c4-r1"
+    ],
+    "supply": 16000,
+    "negative_results": [],
+    "fixture_profile": "prior_state",
+    "normal_cost_instrumentation": false,
+    "active": "p3-g0-sql-hotspot-c4-r1",
+    "started_at": "2026-12-19T08:40:35.626825+00:00"
+  },
+  "state_path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/comparison-matrix-p3/state.json",
+  "controller_log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/comparison-matrix-p3-controller.log",
+  "sources_manifest": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/comparison-matrix-p3/sources.json",
+  "prerequisites": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/docs/feature/interaction/roadmap/async-reaction-stats-a0/evidence/comparison-prerequisites.json",
+  "budget_sha256": "efdb29345b56cb80872ea8437e8e1df5c13e97da79e47d52ee4d66000e88f1c7",
+  "no_batch_completion_claim": true
+}

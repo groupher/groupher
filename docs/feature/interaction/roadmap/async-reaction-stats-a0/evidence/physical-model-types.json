@@ -1,0 +1,213 @@
+{
+  "scope": "compiled Ecto metadata; no application or database connection started",
+  "rows": [
+    {
+      "module": "GroupherServer.CMS.Model.PostReactionInfo",
+      "table": "post_reaction_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.PostEmotionInfo",
+      "table": "post_emotion_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.BlogReactionInfo",
+      "table": "blog_reaction_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.BlogEmotionInfo",
+      "table": "blog_emotion_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.ChangelogReactionInfo",
+      "table": "changelog_reaction_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.ChangelogEmotionInfo",
+      "table": "changelog_emotion_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.DocReactionInfo",
+      "table": "doc_reaction_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.DocEmotionInfo",
+      "table": "doc_emotion_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.CommentReactionInfo",
+      "table": "comment_reaction_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "comment": ":comment_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.CommentEmotionInfo",
+      "table": "comment_emotion_infos",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "comment": ":comment_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.Article",
+      "table": "articles",
+      "primary_key": "id",
+      "primary_key_type": "Ecto.UUID",
+      "associations": {
+        "author": ":author_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.Comment",
+      "table": "comments",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "author": ":author_id",
+        "body": ":id",
+        "article": ":article_id",
+        "lifecycle": ":id",
+        "reply_to_comment": ":reply_to_comment_id",
+        "upvotes": ":id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.ArticleBinding",
+      "table": "article_bindings",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "article": ":article_id",
+        "community": ":community_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.Community",
+      "table": "communities",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "author": ":user_id",
+        "lifecycle": ":id",
+        "admins": ":id",
+        "assets": ":id",
+        "categories": ":id",
+        "dashboard": ":id",
+        "press_config": ":id",
+        "subscribers": ":id",
+        "tag_groups": ":id"
+      }
+    },
+    {
+      "module": "GroupherServer.Accounts.Model.User",
+      "table": "users",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "achievement": ":id",
+        "cms_passport": ":id",
+        "collect_folder": ":id",
+        "followers": ":id",
+        "followings": ":id",
+        "oauth_providers": ":id",
+        "social": ":id",
+        "subscribed_communities": ":id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.ArticleUpvote",
+      "table": "article_upvotes",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "user": ":user_id",
+        "article": ":article_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.CommentUpvote",
+      "table": "comments_upvotes",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "user": ":user_id",
+        "comment": ":comment_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.ArticleUserEmotion",
+      "table": "articles_users_emotions",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "user": ":user_id",
+        "article": ":article_id",
+        "received_user": ":received_user_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.CommentUserEmotion",
+      "table": "comments_users_emotions",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "user": ":user_id",
+        "comment": ":comment_id",
+        "received_user": ":received_user_id"
+      }
+    },
+    {
+      "module": "GroupherServer.CMS.Model.ArticleCollect",
+      "table": "article_collects",
+      "primary_key": "id",
+      "primary_key_type": ":id",
+      "associations": {
+        "user": ":user_id",
+        "article": ":article_id"
+      }
+    }
+  ]
+}

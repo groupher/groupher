@@ -28,7 +28,7 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrfTest do
     conn =
       request(:post, %{"query" => "mutation Update { updateProfile(profile: {}) { id } }"}, [
         {"content-type", "application/json"},
-        {"origin", "https://dash.groupher.localhost"},
+        {"origin", "https://ws.groupher.localhost"},
         {"x-groupher-csrf", "1"}
       ])
 
@@ -92,12 +92,16 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrfTest do
       ]
     end
 
-    refute request(:post, query, headers.("https://dash.groupher-feature-login.localhost")).halted
-    assert request(:post, query, headers.("https://dash.groupher-other.localhost")).halted
-    assert request(:post, query, headers.("https://dash.groupher.localhost")).halted
-    assert request(:post, query, headers.("http://dash.groupher-feature-login.localhost")).halted
-    Application.put_env(:groupher_server, :env, :prod)
+    refute request(:post, query, headers.("https://ws.groupher-feature-login.localhost")).halted
+    assert request(:post, query, headers.("https://ws.groupher-other.localhost")).halted
     assert request(:post, query, headers.("https://dash.groupher-feature-login.localhost")).halted
+
+    assert request(:post, query, headers.("https://workspace.groupher-feature-login.localhost")).halted
+
+    assert request(:post, query, headers.("https://ws.groupher.localhost")).halted
+    assert request(:post, query, headers.("http://ws.groupher-feature-login.localhost")).halted
+    Application.put_env(:groupher_server, :env, :prod)
+    assert request(:post, query, headers.("https://ws.groupher-feature-login.localhost")).halted
   end
 
   test "uses operationName when a document contains multiple operations" do

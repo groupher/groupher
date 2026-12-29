@@ -1,0 +1,27 @@
+{
+  "manifest.json": {
+    "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/g0-dev-hotspot-c4-r1/manifest.json",
+    "bytes": 1330,
+    "sha256": "2e78fa3e4250622d12b8657442fd597bba379d6c7c780c49b29853037438652d"
+  },
+  "postgres-settings.txt": {
+    "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/g0-dev-hotspot-c4-r1/postgres-settings.txt",
+    "bytes": 182,
+    "sha256": "5259f95e4398dc72b2e505b3dae57aaf58d8d8a530e53413fe4e08885a30f8ff"
+  },
+  "report.ndjson": {
+    "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/g0-dev-hotspot-c4-r1/report.ndjson",
+    "bytes": 9393100,
+    "sha256": "6bccb7683dbcb10fdc58ce48fc73ee9a43bb657991c87c5ce7b0068abd851021"
+  },
+  "report.ndjson.attempts.ndjson": {
+    "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/g0-dev-hotspot-c4-r1/report.ndjson.attempts.ndjson",
+    "bytes": 3805403,
+    "sha256": "14765b946fc39ce6d58fe7447482cb34f1874331045a70e933d51d5e6cf9ad5b"
+  },
+  "runner.log": {
+    "path": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/g0-dev-hotspot-c4-r1/runner.log",
+    "bytes": 298,
+    "sha256": "d97fe3c18cd3014dd0d73e03e431d90bd4df0e69ceaba2968d8a51faf5098e74"
+  }
+}

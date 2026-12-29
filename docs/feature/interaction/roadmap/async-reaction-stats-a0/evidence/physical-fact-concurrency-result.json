@@ -1,0 +1,10 @@
+{
+  "seed": 107427,
+  "passed": 7,
+  "failed": 0,
+  "elapsed_seconds": 15.7,
+  "test_sha256": "b67a8c968be17f56d164a712bd3cfa2b38a995a2f89b06b1fe5a46bde94ff038",
+  "test_file": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/backend/api/test/performance/interaction_a0/boundary_test.exs",
+  "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/boundary-physical-concurrency-r2.log",
+  "scope": "6 existing real GraphQL cases plus 40 sequential transitions, 40 overlapping operations with original-ID retries and 40 independent users; not a throughput window"
+}

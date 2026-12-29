@@ -7,7 +7,11 @@ vi.mock('@tanstack/react-start/server', () => ({
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }))
 
-import { mergeCacheTags, setPublicCacheHeaders } from './cache-headers'
+import {
+  mergeCacheTags,
+  setPublicCacheHeaders,
+  setVolatilePublicCacheHeaders,
+} from './cache-headers'
 
 beforeEach(() => responseHeaders.clear())
 
@@ -30,6 +34,19 @@ describe('Community response cache tags', () => {
     setPublicCacheHeaders(['community[home]'])
     expect(responseHeaders.get('cache-control')).toBe('private, no-store')
     expect(responseHeaders.get('cache-tag')).toBe('community[home]')
+    setVolatilePublicCacheHeaders(['community[home]-thread[POST]-article[42]'])
+    expect(responseHeaders.get('cache-control')).toBe('private, no-store')
+  })
+
+  it('keeps volatile published statistics out of shared HTTP cache after any loader order', () => {
+    setPublicCacheHeaders(['community[home]'])
+    setVolatilePublicCacheHeaders(['community[home]-thread[POST]-article[42]'])
+    setPublicCacheHeaders(['community[home]-thread[POST]-articles'])
+
+    expect(responseHeaders.get('cache-control')).toBe('no-store')
+    expect(responseHeaders.get('cache-tag')).toBe(
+      'community[home], community[home]-thread[POST]-article[42], community[home]-thread[POST]-articles',
+    )
   })
 
   it('accepts repeated header values from the response context', () => {

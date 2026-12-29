@@ -11,6 +11,54 @@ defmodule GroupherServer.Accounts do
 
   alias __MODULE__.Query
 
+  @doc "Scopes account discovery to registered users."
+  defdelegate registered(), to: __MODULE__.Profiles.List
+
+  @doc "Issues an installation-scoped anonymous posting credential."
+  defdelegate issue_anonymous_session(widget, params),
+    to: __MODULE__.AnonymousSessions,
+    as: :issue
+
+  @doc "Rotates an anonymous refresh secret."
+  defdelegate rotate_anonymous_session(widget, params),
+    to: __MODULE__.AnonymousSessions,
+    as: :rotate
+
+  @doc "Revokes one anonymous session."
+  defdelegate revoke_anonymous_session(widget, params),
+    to: __MODULE__.AnonymousSessions,
+    as: :revoke
+
+  @doc "Revokes anonymous credentials when an installation changes its trust boundary."
+  defdelegate revoke_widget_sessions(widget_id),
+    to: __MODULE__.AnonymousSessions,
+    as: :revoke_installation
+
+  @doc "Verifies the author and installation binding of a posting token."
+  defdelegate verify_anonymous_submission(widget, token),
+    to: __MODULE__.AnonymousSessions,
+    as: :verify
+
+  @doc "在发布事务内验证匿名会话，并按需锁定直至写入完成。"
+  defdelegate verify_anonymous_submission(widget, token, lock?),
+    to: __MODULE__.AnonymousSessions,
+    as: :verify
+
+  @doc "按当前根帖投影公开作者署名。"
+  defdelegate public_author(user, installation, root), to: __MODULE__.PublicAuthor, as: :project
+
+  @doc "声明公开身份检索能力。"
+  defdelegate search_resources(), to: __MODULE__.Search.Directory
+
+  @doc "按可信用途发现可访问的用户字段。"
+  defdelegate search_capabilities(ctx), to: __MODULE__.Search.Directory
+
+  @doc "执行用户目录分页。"
+  defdelegate search(query, ctx, pagi), to: __MODULE__.Search.Directory
+
+  @doc "按已授权范围返回用户建议。"
+  defdelegate suggest(query, ctx), to: __MODULE__.Search.Directory
+
   @doc "Checks the digest and validity of an API credential."
   defdelegate verify_api_credential(raw_token), to: __MODULE__.Credentials, as: :verify_api
 
@@ -107,6 +155,19 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Fans,
     as: :mark_viewer_follow_status
 
+  @doc "按原关注实例批量复核收件人当前可见的站内事实。"
+  defdelegate visible_follow_notices(recipient, candidates),
+    to: GroupherServer.Accounts.Fans.MailboxAccess,
+    as: :visible
+
+  defdelegate direct_preferences(viewer), to: __MODULE__.Inbox
+  defdelegate update_direct_preferences(viewer, command_id, params), to: __MODULE__.Inbox
+  defdelegate inbox_summary(viewer), to: __MODULE__.Inbox, as: :summary
+  defdelegate inbox_detail(viewer, id), to: __MODULE__.Inbox, as: :detail
+  defdelegate inbox_page(viewer, stream, position), to: __MODULE__.Inbox, as: :page
+  defdelegate confirm_inbox(viewer, reference), to: __MODULE__.Inbox, as: :confirm
+  defdelegate confirm_all_inbox(viewer, stream, operation), to: __MODULE__.Inbox, as: :all
+
   @doc "Returns the Accounts Dataloader source used by the GraphQL adapter."
   @spec dataloader_source() :: Dataloader.Ecto.t()
   defdelegate dataloader_source(), to: Query
@@ -115,6 +176,11 @@ defmodule GroupherServer.Accounts do
   defdelegate achievements_achieve(arg1, arg2, arg3),
     to: GroupherServer.Accounts.Achievements,
     as: :achieve
+
+  @doc "在可靠互动消费者事务中批量累加一个冻结作者的点赞奖励。"
+  defdelegate achievements_credit_upvotes_in_transaction(user, count),
+    to: GroupherServer.Accounts.Achievements,
+    as: :credit_upvotes_in_transaction
 
   @doc "Delegates GroupherServer.Accounts.Achievements.paged_administered_communities/2 through the Accounts Context boundary."
   defdelegate page_administered_communities(arg1, arg2),
@@ -130,6 +196,16 @@ defmodule GroupherServer.Accounts do
   defdelegate create_collect_folder(arg1, arg2),
     to: GroupherServer.Accounts.CollectFolders,
     as: :create
+
+  @doc "永久脱离账号互动身份并清理已送达的互动通知。"
+  defdelegate retire_interaction_identity(user_id),
+    to: GroupherServer.Accounts.InteractionIdentity,
+    as: :retire
+
+  @doc "在互动身份脱离事务中移除账号的收藏夹及成员。"
+  defdelegate detach_interaction_collections(user_id),
+    to: GroupherServer.Accounts.CollectFolders,
+    as: :detach_identity
 
   @doc "Delegates GroupherServer.Accounts.CollectFolders.delete/1 through the Accounts Context boundary."
   defdelegate delete_collect_folder(arg1),
@@ -241,9 +317,6 @@ defmodule GroupherServer.Accounts do
   defdelegate mailbox_invalidate_users(arg1),
     to: GroupherServer.Accounts.Mailbox,
     as: :invalidate_users
-
-  @doc "Delegates GroupherServer.Accounts.Mailbox.status/1 through the Accounts Context boundary."
-  defdelegate mailbox_status(arg1), to: GroupherServer.Accounts.Mailbox, as: :status
 
   @doc "Delegates GroupherServer.Accounts.Mailbox.update_status_many_in_transaction/1 through the Accounts Context boundary."
   defdelegate mailbox_update_status_many_in_transaction(arg1),
@@ -448,6 +521,11 @@ defmodule GroupherServer.Accounts do
   defdelegate account_login_error(arg1),
     to: GroupherServer.Accounts.Profiles.ErrorCat,
     as: :account_login
+
+  @doc "在调用方事务中锁定并复核当前浏览器会话的登录时效。"
+  defdelegate require_recent_browser_session(ref, user_id),
+    to: GroupherServer.Accounts.Profiles.BrowserSessions,
+    as: :require_recent
 
   @doc "Delegates Accounts.Profiles.BrowserSessions.active_for_user?/2 through the Accounts Context boundary."
   defdelegate profiles_browser_sessions_active_for_user?(arg1, arg2),

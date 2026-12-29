@@ -32,8 +32,7 @@ defmodule GroupherServer.Accounts.Profiles.Effects do
       Accounts.Profiles.Effects.enqueue_projection_refresh({:ok, user})
   """
   def enqueue_projection_refresh({:ok, %User{id: id} = user}) do
-    with {:ok, _} <- Jobs.refresh_profile_projection(id, :ticket_feedback),
-         {:ok, _} <- Jobs.refresh_profile_projection(id, :member_preview) do
+    with {:ok, _} <- Jobs.refresh_profile_projection(id, :ticket_feedback) do
       {:ok, user}
     end
   end

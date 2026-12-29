@@ -140,12 +140,18 @@ defmodule GroupherServer.CommandPipeline.GraphAnalyzer do
   end
 
   @doc false
-  def reachable_keys(root_keys, edges, function_keys) do
-    adjacency =
-      edges
-      |> Enum.filter(&match?({:static, _}, edge_type(&1)))
-      |> Enum.group_by(& &1.from)
+  def static_adjacency(edges) do
+    edges
+    |> Enum.filter(&match?({:static, _}, edge_type(&1)))
+    |> Enum.group_by(& &1.from)
+  end
 
+  @doc false
+  def reachable_keys(root_keys, edges, function_keys) when is_list(edges) do
+    reachable_keys(root_keys, static_adjacency(edges), function_keys)
+  end
+
+  def reachable_keys(root_keys, adjacency, function_keys) when is_map(adjacency) do
     do_reachable(MapSet.to_list(root_keys), MapSet.new(), adjacency, function_keys)
   end
 

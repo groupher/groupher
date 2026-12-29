@@ -6,7 +6,7 @@ export default function useSalon() {
   return {
     wrapper: cn(
       'column px-6 py-4 pb-0 h-40 w-[480px] border z-30 rounded-xl',
-      'absolute top-44 -left-6 mt-2',
+      'absolute top-36 left-0',
       bg('card'),
       br('divider'),
       shadow('xl'),

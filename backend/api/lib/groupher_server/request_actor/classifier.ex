@@ -35,8 +35,12 @@ defmodule GroupherServer.RequestActor.Classifier do
     classification(:crawler, false, :verified, :verified_crawler)
   end
 
+  def classify(%Evidence.AnonymousSubmission{}) do
+    classification(:human, false, :verified, :anonymous_session)
+  end
+
   def classify(%Evidence.SignedAnonymousSession{}) do
-    classification(:human, false, :probable, :signed_anonymous_session)
+    classification(:human, false, :probable, :anonymous_session)
   end
 
   def classify(%Evidence.Unknown{classified_by: :self_reported}) do

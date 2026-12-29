@@ -20,7 +20,7 @@ defmodule GroupherServerWeb.Router do
 
   use GroupherServerWeb, :router
 
-  alias GroupherServerWeb.GraphQL.{BatchGuard, Limits}
+  alias GroupherServerWeb.GraphQL.Limits
 
   # Neither the route nor its implementation exists in a production release.
   if Application.compile_env(:groupher_server, :env) == :dev do
@@ -52,6 +52,30 @@ defmodule GroupherServerWeb.Router do
     plug(GroupherServerWeb.Context)
   end
 
+  pipeline :submission_asset do
+    plug(GroupherServerWeb.Context)
+  end
+
+  scope "/api/submission-attachments" do
+    pipe_through(:submission_asset)
+
+    get(
+      "/:community/:root/:owner/:annotation",
+      GroupherServerWeb.Controller.SubmissionAsset,
+      :show
+    )
+  end
+
+  scope "/api/annotation-images" do
+    pipe_through(:submission_asset)
+
+    get(
+      "/:community/:root/:annotation/:variant",
+      GroupherServerWeb.Controller.SubmissionAsset,
+      :show
+    )
+  end
+
   pipeline :graph_no_store do
     plug(:no_store)
   end
@@ -66,25 +90,9 @@ defmodule GroupherServerWeb.Router do
     get("/og-info", GroupherServerWeb.Controller.OG, :index)
   end
 
-  pipeline :api_graphql do
-    plug(:accepts, ["json"])
-    plug(GroupherServerWeb.ApiTokenContext)
-  end
-
   pipeline :mcp_graphql do
     plug(:accepts, ["json"])
     plug(GroupherServerWeb.McpGraphqlContext)
-  end
-
-  scope "/api/graphql", log: false do
-    pipe_through([:graph_no_store, :api_graphql])
-
-    forward("/", GroupherServerWeb.CredentialGraphQL,
-      schema: GroupherServerWeb.Schema,
-      pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
-      analyze_complexity: true,
-      max_complexity: Limits.max_complexity(:api)
-    )
   end
 
   scope "/mcp/graphql", log: false do
@@ -94,6 +102,7 @@ defmodule GroupherServerWeb.Router do
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       analyze_complexity: true,
+      token_limit: Limits.token_limit(:ordinary),
       max_complexity: Limits.max_complexity(:mcp)
     )
   end
@@ -106,27 +115,32 @@ defmodule GroupherServerWeb.Router do
     delete("/", GroupherServerWeb.Controller.McpAuthorization, :cancel)
   end
 
-  scope "/internal/observer", log: false do
+  scope "/internal/monitor", log: false do
     pipe_through(:graph_no_store)
 
-    post("/mcp-calls", GroupherServerWeb.Controller.McpObserver, :record)
-    post("/mcp-feedbacks", GroupherServerWeb.Controller.McpObserver, :feedback)
+    post("/mcp-calls", GroupherServerWeb.Controller.McpMonitor, :record)
+    post("/mcp-feedbacks", GroupherServerWeb.Controller.McpMonitor, :feedback)
   end
 
-  pipeline :ordinary_graphql do
+  scope "/internal/event-hub", log: false do
+    pipe_through(:graph_no_store)
+    post("/retry", GroupherServerWeb.Controller.EventHubRecovery, :retry)
+  end
+
+  pipeline :graphql do
     plug(:accepts, ["json"])
-    plug(BatchGuard)
   end
 
-  scope "/" do
-    pipe_through([:graph_no_store, :ordinary_graphql])
+  scope "/", log: false do
+    pipe_through([:graph_no_store, :graphql])
 
-    match(:*, "/graphql", GroupherServerWeb.GraphQL.Ordinary,
+    match(:*, "/graphql", GroupherServerWeb.GraphQL.Execute,
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       token_limit: Limits.token_limit(:ordinary),
       analyze_complexity: true,
-      max_complexity: Limits.max_complexity(:ordinary)
+      max_complexity: Limits.max_complexity(:ordinary),
+      community_max_complexity: Limits.max_complexity(:api)
     )
   end
 
