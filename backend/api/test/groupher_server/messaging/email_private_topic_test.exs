@@ -321,6 +321,9 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
     {:ok, original_mention} =
       EventHub.source_event(direct_registry, mention.id, :article_edit_mention_recorded, 1)
 
+    assert DateTime.compare(original_mention.meta.occurred_at, public.updated_at) == :eq
+    assert DateTime.compare(edit.occurred_at, public.updated_at) == :eq
+
     assert {:ok, :completed} =
              Repo.transact_result(fn ->
                CMS.Articles.EditMention.handle(original_mention, %{item_key: "main"})

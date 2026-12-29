@@ -66,7 +66,7 @@ defmodule GroupherServer.CMS.Articles.Commands.PublishArticle do
                      result.snapshot.id,
                      actor,
                      operation_ref,
-                     event_attrs
+                     %{event_attrs | occurred_at: result.public.updated_at}
                    ),
                  {:ok, _source} <- PostPublicationJoint.finish(preparation, result, operation_ref),
                  {:ok, _} <-
