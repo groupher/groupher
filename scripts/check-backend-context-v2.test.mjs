@@ -551,9 +551,12 @@ test('根分组中的嵌套 alias 不能绕过跨 Context 检查', () => {
       path.join(root, 'accounts/read.ex'),
       `defmodule GroupherServer.Accounts.Read do
   alias GroupherServer.{
-    Accounts, CMS.Articles.Query, Repo
+    Accounts, CMS.Articles.Query, CMS.SearchArtiments, CMS.SearchArtiments.Structured, Repo
   }
   def run, do: Query.get(:current)
+  def read, do: SearchArtiments.Structured.direct_match_fields()
+  defdelegate direct_match_fields(), to: Structured
+  defdelegate safe(), to: CMS
 end
 `,
     )
@@ -566,6 +569,16 @@ end
         (item) =>
           item.category === 'context_boundary' && item.message.includes('CMS.Articles.Query.get'),
       ),
+    )
+    const violations = findings.filter((item) => item.category === 'context_boundary')
+    assert.deepEqual(
+      violations.map((item) => item.line),
+      [5, 6, 7],
+    )
+    assert.match(violations[1].message, /CMS.SearchArtiments.Structured.direct_match_fields/)
+    assert.match(
+      violations[2].message,
+      /delegate through CMS instead of CMS.SearchArtiments.Structured/,
     )
   })
 })

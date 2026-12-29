@@ -11,6 +11,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { maskElixir } from './check-cms-context-module-boundary.mjs'
 
 const staged = process.argv[2] === '--staged'
 const root = staged ? process.cwd() : path.resolve(import.meta.dirname, '..')
@@ -57,7 +58,19 @@ const files = staged
   : allElixirRoots.flatMap(walk)
 
 for (const file of files) {
-  const lines = fs.readFileSync(file, 'utf8').split('\n')
+  const source = fs.readFileSync(file, 'utf8')
+  const lines = source.split('\n')
+  const rootAliasLocations = new Map()
+  const masked = maskElixir(source)
+  for (const group of masked.matchAll(/^([ \t]*)alias\s+GroupherServer\.\{([^}]+)\}/gm)) {
+    const index = masked.slice(0, group.index).split('\n').length - 1
+    if (group[2].includes('.')) {
+      fail(file, index + 1, 'GroupherServer root groups may contain only direct child modules')
+    }
+    if (group[1] === '  ') {
+      for (const child of group[2].split(',')) rootAliasLocations.set(child.trim(), index)
+    }
+  }
   const productionFile = file.startsWith(`${sourceRoot}${path.sep}`)
   const firstDefinition = lines.findIndex(
     (line, index) => index > 0 && /^  def(?:p|macro|guard|delegate)?\s/.test(line),
@@ -97,9 +110,6 @@ for (const file of files) {
     }
     if (/^\s+alias .*\.Model(?:\.[A-Za-z0-9_.]+|\.\{[^}]+\}),\s*as:/.test(line)) {
       fail(file, index + 1, 'Model modules keep their canonical names; rename the conflicting role')
-    }
-    if (/^\s+alias GroupherServer\.\{[^}]*\.[^}]*\}/.test(line)) {
-      fail(file, index + 1, 'GroupherServer root groups may contain only direct child modules')
     }
     if (/^\s+(?:require|import) (?:Accounts|CMS)\./.test(line)) {
       fail(file, index + 1, 'require/import precede aliases and must use the full GroupherServer module')
@@ -187,7 +197,6 @@ for (const file of files) {
   }
 
   const aliasesByParent = new Map()
-  const rootAliasLocations = new Map()
   let firstAlias = -1
   let moduleAlias = -1
   for (let index = 0; index < header.length; index += 1) {
@@ -196,13 +205,6 @@ for (const file of files) {
 
     const directRootAlias = /^  alias GroupherServer\.([A-Z][A-Za-z0-9_]*)$/.exec(header[index])
     if (directRootAlias) rootAliasLocations.set(directRootAlias[1], index)
-
-    const groupedRootAlias = /^  alias GroupherServer\.\{([^}]+)\}$/.exec(header[index])
-    if (groupedRootAlias) {
-      for (const child of groupedRootAlias[1].split(',').map((value) => value.trim())) {
-        rootAliasLocations.set(child, index)
-      }
-    }
 
     const match = /^  alias ([A-Z][A-Za-z0-9_.]+)$/.exec(header[index])
     if (!match) continue

@@ -33,6 +33,17 @@ test('Elixir 提交检查只读取 index，保留 HEAD 已有 SQL 的数量基�
   git('add', '.')
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'baseline')
 
+  write(
+    'lib/groupher_server/read.ex',
+    `defmodule GroupherServer.Read do
+  alias GroupherServer.{
+    CMS, # 这里的点号不属于模块名。
+    Repo
+  }
+  alias CMS.Query
+end
+`,
+  )
   write(file, legacy + '# staged\n')
   git('add', '.')
   write(file, legacy.repeat(2))
@@ -41,7 +52,7 @@ test('Elixir 提交检查只读取 index，保留 HEAD 已有 SQL 的数量基�
   const clean = lint()
   assert.equal(clean.status, 0, clean.stdout + clean.stderr)
 
-  write('test/alias.exs', '  alias GroupherServer.{CMS.Query}\n')
+  write('test/alias.exs', '  alias GroupherServer.{\n    CMS.Query, Repo\n  }\n')
   write('lib/inline.ex', 'defmodule Example do\n  def run,\n    do: :ok\nend\n')
   git('add', '--', 'backend/api/test/alias.exs', 'backend/api/lib/inline.ex', 'backend/api/' + file)
   for (const name of [file, 'test/alias.exs', 'lib/inline.ex']) write(name, '# fixed locally\n')
