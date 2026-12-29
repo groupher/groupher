@@ -2,11 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 import type { Page } from '@playwright/test'
 
-import {
-  GROUPHER_AUTH_CSRF_HEADER,
-  GROUPHER_AUTH_CSRF_VALUE,
-} from '../../../../packages/contracts/src/auth'
 import { openAccountMenu } from '../../fixtures/account-menu'
+import { assertDenied, data } from '../../fixtures/member-graphql'
 import { privateMember } from '../../fixtures/private-member'
 import { publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
@@ -16,40 +13,8 @@ test.skip(
   'Requires the isolated subscription environment',
 )
 
-type Variables = Record<string, unknown>
-type Result<T> = { data?: T; errors?: { path?: string[]; extensions?: { code?: number } }[] }
 type TicketVersion = { id: string; lifecycleVersion: number; workflowVersion: number }
 type Row = { id: string; read: boolean; readRef: string }
-
-async function request<T>(page: Page, query: string, variables: Variables) {
-  return page.evaluate(
-    async ({ query, variables, csrf, value }) => {
-      const response = await fetch('/graphql', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [csrf]: value },
-        body: JSON.stringify({ query, variables }),
-      })
-      return { status: response.status, body: (await response.json()) as Result<T> }
-    },
-    { query, variables, csrf: GROUPHER_AUTH_CSRF_HEADER, value: GROUPHER_AUTH_CSRF_VALUE },
-  )
-}
-
-async function data<T>(page: Page, query: string, variables: Variables = {}) {
-  const { status, body } = await request<T>(page, query, variables)
-  expect(status).toBe(200)
-  expect(
-    body.errors?.map(({ path, extensions }) => ({ path, code: extensions?.code })) ?? [],
-  ).toEqual([])
-  expect(body.data).toBeTruthy()
-  return body.data!
-}
-
-async function denied(page: Page, query: string, variables: Variables) {
-  const { status, body } = await request(page, query, variables)
-  expect(status === 401 || status === 403 || Boolean(body.errors?.length)).toBe(true)
-  expect(Object.values(body.data ?? {}).every((value) => value === null)).toBe(true)
-}
 
 const detail = 'query TicketNotice($id: ID!) { mailboxDetail(id: $id) { id title url read } }'
 const mark =
@@ -235,7 +200,7 @@ test(
     const html = await anonymous!.text()
     for (const secret of [title, published, internal]) expect(html).not.toContain(secret)
     await expect(guest.getByRole('region', { name: '工单订阅' })).toHaveCount(0)
-    await denied(guest, ticketRead, path)
+    await assertDenied(guest, ticketRead, path)
 
     await openAccountMenu(reader)
     await reader.getByRole('button', { name: /^(Inbox|收件箱)(?:\s*\d+)?$/ }).click()
@@ -251,17 +216,17 @@ test(
     const revokedHtml = await revoked!.text()
     for (const secret of [title, published, internal]) expect(revokedHtml).not.toContain(secret)
     await expect(controls).toHaveCount(0)
-    await denied(reader, ticketRead, path)
-    await denied(reader, detail, { id: row.id })
-    await denied(reader, mark, { reference: row.readRef })
+    await assertDenied(reader, ticketRead, path)
+    await assertDenied(reader, detail, { id: row.id })
+    await assertDenied(reader, mark, { reference: row.readRef })
     await inbox(reader, 0)
     expect((await change('GRANT', 3)).memberId).not.toBe(member.memberId)
     expect((await reader.goto(url))?.status()).toBe(200)
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
     await expect(subscribe).toBeVisible()
     expect(await choice()).toEqual(empty)
-    await denied(reader, detail, { id: row.id })
-    await denied(reader, mark, { reference: row.readRef })
+    await assertDenied(reader, detail, { id: row.id })
+    await assertDenied(reader, mark, { reference: row.readRef })
     await inbox(reader, 0)
   },
 )
