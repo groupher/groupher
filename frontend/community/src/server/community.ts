@@ -71,6 +71,7 @@ export const loadCommunityRequestContext = createServerFn({ method: 'GET', stric
       .split(':')[0]
       .toLowerCase()
     return {
+      hasSession: Boolean(getAuthToken()),
       mobilePagination: request.headers.get('sec-ch-ua-mobile') === '?1',
       customDomain: isCommunityPathContextTrusted(pathname, slug) && !isPlatformHost(host),
       directOriginPage: isDirectCommunityOriginPage(host, pathname),
@@ -201,9 +202,14 @@ const loadBlog = createServerFn({ method: 'GET', strict: false })
   })
 
 const loadArticleStats = createServerFn({ method: 'POST', strict: false })
-  .validator((data: { community: string; thread: TThread; innerIds: string[] }) => data)
+  .validator(
+    (data: { community: string; thread: TThread; innerIds: string[]; anonymous?: boolean }) => data,
+  )
   .handler(async ({ data }) => {
-    if (getAuthToken()) setPrivateCacheHeader()
+    const token = getAuthToken()
+    if (token) setPrivateCacheHeader()
+    // 只有匿名投影可进入共享 hydration，拒绝跨会话的旧请求。
+    if (data.anonymous && token) throw new Error('Article statistics session changed')
     setVolatilePublicCacheHeaders([
       CACHE_TAG.communityCache(data.community),
       CACHE_TAG.articlesCache(data.community, data.thread),
@@ -218,7 +224,7 @@ const loadArticleStats = createServerFn({ method: 'POST', strict: false })
         thread: data.thread,
         innerIds: data.innerIds,
       },
-      getAuthToken(),
+      token,
     )
     return (result.data?.articleStats ?? []).map(normalizeArticleStats)
   })
