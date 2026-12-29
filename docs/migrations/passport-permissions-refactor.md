@@ -143,7 +143,7 @@ post.set_category 明确保留：Community scope、grantable = true、requires =
 
 ### 4.1 前后端只有一个合同源
 
-packages/contracts/gate.contract.json 是唯一 Permission / Action 合同源，定义名称、scope、可授予规则及依赖，Phoenix Catalog 与前端目录均从该源生成，不再另维护手写目录。例如新增 article.publish，必须先加入该合同及合法 scope / 可授予规则，再由 packages/contracts/scripts/generate-gate-contract.mjs 生成 TypeScript GATE_ACTION 和 Phoenix CMS.GateAction。现有生成器会生成 grantAliases / requirement 等映射结构；本次一一对应改造必须同步调整生成器和消费者，不能手改生成文件或只在 Phoenix Catalog 加键。
+packages/contracts/permissions/actions.contract.json 是唯一 Permission / Action 合同源，定义名称、scope、可授予规则及依赖，Phoenix Catalog 与前端目录均从该源生成，不再另维护手写目录。例如新增 article.publish，必须先加入该合同及合法 scope / 可授予规则，再由 packages/contracts/scripts/generate-gate-contract.mjs 生成 TypeScript GATE_ACTION 和 Phoenix CMS.GateAction。现有生成器会生成 grantAliases / requirement 等映射结构；本次一一对应改造必须同步调整生成器和消费者，不能手改生成文件或只在 Phoenix Catalog 加键。
 
 目标合同为 permissions 条目集合，每条包含 action（全局唯一字符串）、scope（global / community / article）、grantable（boolean）、requires（同 scope Action 集合）、requires_thread（按已注册 thread 限定的同 scope 依赖，默认 {}）。Action 与存储权限键同名，无 grant / grantByThread / grantAliases / ownerFallback 的旧映射字段；owner、lord、root 的规则由已加载资源身份与合法 scope 决定。禁止按 article.* 等字符串前缀猜 scope：例如 mirror 的权限范围应按它自己的业务合同明确列出。
 
@@ -206,7 +206,7 @@ P0 / H0 必须记录各入口的实际 FOR UPDATE / SHARE、advisory lock、FK �
 
 owner 的 Article 默认集合在原九项基础上增加 article.trash.read，共十项；不因拥有文章而自动获得任何 Community scope 权限。lord 只短路当前社区的 Community 行，不能执行 owner-only 的全局 Trash / 永久删除。普通 Admin 可以持有上述 grantable Community 行；root 仍不跳过状态、版本和引用保护。move 的两端授权在同一命令、同一事务内重查，按共享锁序锁全部涉及社区及 Article；来源通过、目标拒绝时整笔不写。
 
-以下 thread 条件也属于 gate.contract.json 的唯一合同源：
+以下 thread 条件也属于 permissions/actions.contract.json 的唯一合同源：
 
 | Action                       | requires_thread                                                               |
 | ---------------------------- | ----------------------------------------------------------------------------- |
@@ -288,7 +288,7 @@ Doc subtree 的聚合采用 effective 优先：removedMemberCount > 0 时 status
 | changelog     | CommunityArticleBindingTrashItem | cms.article_binding_trash                                                          |
 | doc           | CommunityDocTreeTrashItem        | TrashAction + DocsTrashedTreeNode / DocsTrashedArticle + 当前 Queue / Release 状态 |
 
-CommunityArticleTrashThread 的支持集合明确放在 packages/contracts/community-article-trash.contract.json 的 threads 条目，值固定为 [post, blog, changelog, doc]；由独立 packages/contracts/scripts/generate-community-article-trash-contract.mjs 生成 TS / Elixir 支持集合及 GraphQL enum 所需值，并校验每值均存在于项目共享 thread 目录。它是 Trash 视图输入合同，不属于 gate.contract.json 权限目录，不扩展 generate-gate-contract.mjs 的职责；不手写第二份支持集合。GraphQL 输入 / item、TS 枚举、Elixir adapter dispatch 与映射表做 parity。ticket 等其余共享 thread 值不进入该入参枚举，GraphQL 在输入校验时拒绝；内部绕过 GraphQL 的调用也必须按同一支持集合返回 unsupported_thread。P0 清单明确列出共享枚举全集、支持四项与排除项，codegen 不能把完整 Thread 误用为此接口输入。
+CommunityArticleTrashThread 的支持集合明确放在 packages/contracts/community-article-trash.contract.json 的 threads 条目，值固定为 [post, blog, changelog, doc]；由独立 packages/contracts/scripts/generate-community-article-trash-contract.mjs 生成 TS / Elixir 支持集合及 GraphQL enum 所需值，并校验每值均存在于项目共享 thread 目录。它是 Trash 视图输入合同，不属于 permissions/actions.contract.json 权限目录，不扩展 generate-gate-contract.mjs 的职责；不手写第二份支持集合。GraphQL 输入 / item、TS 枚举、Elixir adapter dispatch 与映射表做 parity。ticket 等其余共享 thread 值不进入该入参枚举，GraphQL 在输入校验时拒绝；内部绕过 GraphQL 的调用也必须按同一支持集合返回 unsupported_thread。P0 清单明确列出共享枚举全集、支持四项与排除项，codegen 不能把完整 Thread 误用为此接口输入。
 
 | P0 codegen 合同项           | 唯一来源 / 固定值                                                                                 | 生成 / 核对职责                                                                                                |
 | --------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |

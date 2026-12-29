@@ -11,6 +11,7 @@ export const sharedDocuments = [
   'frontend/core/schemas/pages/search.ts',
   'frontend/core/schemas/pages/blog.ts',
   'frontend/core/schemas/pages/ticket.ts',
+  'frontend/core/schemas/pages/ticket-operation.generated.ts',
   'frontend/core/schemas/pages/ticketFeedback.ts',
   'frontend/core/schemas/pages/changelog.ts',
   'frontend/core/schemas/pages/doc.ts',
@@ -81,7 +82,7 @@ export const monitorDocuments = [
 
 const clientPreset = {
   preset: 'client',
-  config: { scalars: { DateTime: 'string' }, useTypeImports: true },
+  config: { scalars: { DateTime: 'string', UUID: 'string' }, useTypeImports: true },
   presetConfig: { fragmentMasking: false },
 }
 

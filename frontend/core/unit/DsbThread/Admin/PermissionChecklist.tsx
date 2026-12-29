@@ -1,7 +1,8 @@
 import useTrans from '~/hooks/useTrans'
 
+import { permissionLabel } from './permissionLabel'
+
 type TProps = {
-  labels?: Record<string, string>
   permissions: string[]
   grantablePermissions: string[]
   requirements?: Record<string, string[]>
@@ -9,7 +10,6 @@ type TProps = {
 }
 
 export default function PermissionChecklist({
-  labels,
   permissions,
   grantablePermissions,
   requirements = {},
@@ -63,12 +63,7 @@ export default function PermissionChecklist({
               title={unavailable ? t('dsb.mcp.locked_permission') : permission}
               onChange={(event) => toggle(permission, event.target.checked)}
             />
-            {labels?.[permission] ??
-              (permission === 'logger.read'
-                ? t('passport.logger.read')
-                : permission === 'logger.user.read'
-                  ? t('passport.logger.user.read')
-                  : permission)}
+            {permissionLabel(t, permission)}
           </label>
         )
       })}

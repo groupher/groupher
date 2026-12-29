@@ -51,6 +51,9 @@ type RootQueryType {
   "Return the request's authentication state and the signed-in user, if any."
   sessionState: SessionState
 
+  "Communities available to the current MCP credential."
+  authorizedCommunities: [AuthorizedCommunity!]!
+
   "List communities the specified user subscribes to."
   subscribedCommunities(login: String!, filter: UserListFilter, pagi: PagiInput): CommunityPage
 
@@ -328,6 +331,9 @@ type RootQueryType {
   "One built-in community Analysis page dimension"
   analysisTrendPages(community: String!, days: Int = 7, dimension: AnalysisTrendPagesDimension!): AnalysisTrendPagesSection
 
+  "Effective grants for the isolated MCP discovery experiment"
+  mcpCommunityCapabilities(community: String!): [String!]
+
   "One built-in community Analysis source dimension"
   analysisTrendSources(community: String!, days: Int = 7, dimension: AnalysisTrendSourcesDimension!): AnalysisTrendSourcesSection
 
@@ -478,7 +484,7 @@ type RootQueryType {
   ): TicketTimelinePage!
 
   "Incoming and outgoing edges visible in the Ticket workbench."
-  ticketDependenciesInternal(community: String!, id: ID!): [TicketDependency!]!
+  ticketDependenciesInternal(community: String!, id: UUID!): [TicketDependency!]!
 
   "The complete public board and its distinct feedback participants."
   ticketBoardFeedback(community: String!): TicketBoardFeedback!
@@ -515,10 +521,10 @@ type RootQueryType {
   ticket(community: String!, innerId: Int!): Ticket
 
   "One internal User, Worker or Case Ticket"
-  ticketInternal(community: String!, id: ID!): Ticket
+  ticketInternal(community: String!, id: UUID!): Ticket
 
   "Internally visible User Tickets linked to one Post"
-  postTicketLinksInternal(community: String!, postId: ID!): [Ticket!]!
+  postTicketLinksInternal(community: String!, postId: UUID!): [Ticket!]!
 
   "Internal Ticket title prefix search"
   ticketSearch(community: String!, query: String!, type: TicketTypeEnum, pagi: PagiInput): TicketPage!
@@ -1673,11 +1679,11 @@ type RootMutationType {
   undoPinComment(comment: CommentPathInput!, commandId: ID!): Comment
 
   "Create a User Ticket Draft from a public Post"
-  createTicketFromPost(commandId: ID!, community: String!, postId: ID!, title: String, digest: String): Ticket
+  createTicketFromPost(commandId: UUID!, community: String!, postId: UUID!, title: String, digest: String): Ticket
 
   "Create a private Worker Ticket under a User Ticket"
   createWorkerTicket(
-    commandId: ID!, community: String!, parentId: ID!, expectedWorkflowVersion: Int!, title: String, digest: String
+    commandId: UUID!, community: String!, parentId: UUID!, expectedWorkflowVersion: Int!, title: String, digest: String
   ): Ticket
 
   "Create an internal Case Ticket"
@@ -1685,26 +1691,26 @@ type RootMutationType {
 
   "Transition Ticket work status with an expected version"
   transitionTicket(
-    commandId: ID!, community: String!, id: ID!, status: TicketStatusEnum!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, status: TicketStatusEnum!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Move a Ticket within or between work columns"
   moveTicket(
-    commandId: ID!, community: String!, id: ID!, status: TicketStatusEnum, rank: Int!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, status: TicketStatusEnum, rank: Int!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Add or remove an advisory dependency on the successor Ticket."
   setTicketDependency(
-    community: String!, commandId: ID!, id: ID!, predecessorId: ID!, predecessorEndpoint: TicketEndpoint!, successorEndpoint: TicketEndpoint!, present: Boolean!, expectedWorkflowVersion: Int!
+    community: String!, commandId: UUID!, id: UUID!, predecessorId: UUID!, predecessorEndpoint: TicketEndpoint!, successorEndpoint: TicketEndpoint!, present: Boolean!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Update Ticket priority or planned dates"
   updateTicket(
-    commandId: ID!, community: String!, id: ID!, priority: Int, plannedStartAt: DateTime, plannedEndAt: DateTime, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, priority: Int, plannedStartAt: DateTime, plannedEndAt: DateTime, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Create a content Draft workspace for an already published Ticket"
-  ensureTicketDraft(commandId: ID!, community: String!, id: ID!, expectedLifecycleVersion: Int!): Ticket
+  ensureTicketDraft(commandId: UUID!, community: String!, id: UUID!, expectedLifecycleVersion: Int!): Ticket
 
   "Save the Ticket content Draft with Draft and Lifecycle versions"
   saveTicketDraft(
@@ -1721,37 +1727,45 @@ type RootMutationType {
 
   "Append an internal or public Ticket progress update"
   addTicketUpdate(
-    commandId: ID!, community: String!, id: ID!, body: String!, visibility: TicketUpdateVisibilityEnum!, supersedesId: ID, expectedLifecycleVersion: Int, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, body: String!, visibility: TicketUpdateVisibilityEnum!, supersedesId: UUID, expectedLifecycleVersion: Int, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Link a visible article or comment to a User Ticket"
   linkTicketSource(
-    commandId: ID!, community: String!, ticketId: ID!, type: TicketSourceTypeEnum!, sourceId: ID, sourcePath: TicketSourcePathInput, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, ticketId: UUID!, type: TicketSourceTypeEnum!, sourceId: ID, sourcePath: TicketSourcePathInput, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Unlink a TicketSource relation by its relation ID"
-  unlinkTicketSource(commandId: ID!, community: String!, ticketId: ID!, sourceId: ID!, expectedWorkflowVersion: Int!): Ticket
+  unlinkTicketSource(
+    commandId: UUID!, community: String!, ticketId: UUID!, sourceId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Add a User Ticket to a Case"
-  addTicketCaseMember(commandId: ID!, community: String!, caseId: ID!, ticketId: ID!, expectedWorkflowVersion: Int!): Ticket
+  addTicketCaseMember(
+    commandId: UUID!, community: String!, caseId: UUID!, ticketId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Remove a User Ticket from a Case"
-  removeTicketCaseMember(commandId: ID!, community: String!, caseId: ID!, ticketId: ID!, expectedWorkflowVersion: Int!): Ticket
+  removeTicketCaseMember(
+    commandId: UUID!, community: String!, caseId: UUID!, ticketId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Reference a member-owned Worker as a shared Case fix"
-  addTicketCaseWorker(commandId: ID!, community: String!, caseId: ID!, workerId: ID!, expectedWorkflowVersion: Int!): Ticket
+  addTicketCaseWorker(
+    commandId: UUID!, community: String!, caseId: UUID!, workerId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Replace assigned Community Admins on a Ticket"
   setTicketAssignees(
-    commandId: ID!, community: String!, ticketId: ID!, assigneeLogins: [String!]!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, ticketId: UUID!, assigneeLogins: [String!]!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Replace internal Post tags on a Ticket"
-  setTicketTags(commandId: ID!, community: String!, ticketId: ID!, tagIds: [Int!]!, expectedWorkflowVersion: Int!): Ticket
+  setTicketTags(commandId: UUID!, community: String!, ticketId: UUID!, tagIds: [Int!]!, expectedWorkflowVersion: Int!): Ticket
 
   "Replace normalized internal Ticket facets"
   setTicketFacets(
-    commandId: ID!, community: String!, ticketId: ID!, facets: [TicketFacetInput!]!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, ticketId: UUID!, facets: [TicketFacetInput!]!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Exports Activity evidence and records the export before returning the artifact"
@@ -4890,6 +4904,9 @@ enum PassportAction {
   "Identifies the Gate action `article.restore`."
   ARTICLE_RESTORE
 
+  "Identifies the Gate action `article.stats.read`."
+  ARTICLE_STATS_READ
+
   "Identifies the Gate action `article.trash`."
   ARTICLE_TRASH
 
@@ -4913,6 +4930,9 @@ enum PassportAction {
 
   "Identifies the Gate action `blog.pin`."
   BLOG_PIN
+
+  "Identifies the Gate action `blog.read`."
+  BLOG_READ
 
   "Identifies the Gate action `blog.sink`."
   BLOG_SINK
@@ -4947,6 +4967,9 @@ enum PassportAction {
   "Identifies the Gate action `changelog.pin`."
   CHANGELOG_PIN
 
+  "Identifies the Gate action `changelog.read`."
+  CHANGELOG_READ
+
   "Identifies the Gate action `changelog.sink`."
   CHANGELOG_SINK
 
@@ -4964,6 +4987,9 @@ enum PassportAction {
 
   "Identifies the Gate action `comment.pin`."
   COMMENT_PIN
+
+  "Identifies the Gate action `comment.read`."
+  COMMENT_READ
 
   "Identifies the Gate action `comment.undo_pin`."
   COMMENT_UNDO_PIN
@@ -4998,6 +5024,9 @@ enum PassportAction {
   "Identifies the Gate action `community.create`."
   COMMUNITY_CREATE
 
+  "Identifies the Gate action `community.read`."
+  COMMUNITY_READ
+
   "Identifies the Gate action `community.request_destroy`."
   COMMUNITY_REQUEST_DESTROY
 
@@ -5015,6 +5044,9 @@ enum PassportAction {
 
   "Identifies the Gate action `community_tag.set`."
   COMMUNITY_TAG_SET
+
+  "Identifies the Gate action `community_tag.stats.read`."
+  COMMUNITY_TAG_STATS_READ
 
   "Identifies the Gate action `community_tag.unset`."
   COMMUNITY_TAG_UNSET
@@ -5058,6 +5090,9 @@ enum PassportAction {
   "Identifies the Gate action `doc.queue.write`."
   DOC_QUEUE_WRITE
 
+  "Identifies the Gate action `doc.read`."
+  DOC_READ
+
   "Identifies the Gate action `doc.restore`."
   DOC_RESTORE
 
@@ -5099,6 +5134,9 @@ enum PassportAction {
 
   "Identifies the Gate action `post.pin`."
   POST_PIN
+
+  "Identifies the Gate action `post.read`."
+  POST_READ
 
   "Identifies the Gate action `post.set_category`."
   POST_SET_CATEGORY
@@ -5148,6 +5186,9 @@ enum PassportAction {
   "Identifies the Gate action `ticket.create`."
   TICKET_CREATE
 
+  "Identifies the Gate action `ticket.feedback.read`."
+  TICKET_FEEDBACK_READ
+
   "Identifies the Gate action `ticket.link_source`."
   TICKET_LINK_SOURCE
 
@@ -5156,6 +5197,9 @@ enum PassportAction {
 
   "Identifies the Gate action `ticket.manage_visibility`."
   TICKET_MANAGE_VISIBILITY
+
+  "Identifies the Gate action `ticket.read`."
+  TICKET_READ
 
   "Identifies the Gate action `ticket.read_internal`."
   TICKET_READ_INTERNAL
@@ -8388,6 +8432,8 @@ type ArtimentBody {
   "Markdown representation of the document."
   markdown: String!
 
+  truncated: Boolean!
+
   "Heading entries in document order."
   toc: [ArtimentTocItem!]!
 
@@ -9677,6 +9723,8 @@ type CommunitySubscriptionUpdate {
 }
 
 type Community {
+  threads: [ArticleThread!]!
+
   "Stable, immutable Community identity."
   ref: String!
 
@@ -10119,6 +10167,9 @@ type CommentReply {
 }
 
 type CommentEditorBody {
+  markdown: String
+  truncated: Boolean!
+  digest: String
   json: String!
 }
 
@@ -12234,6 +12285,12 @@ type SessionState {
   delegationSubject: String
 }
 
+type AuthorizedCommunity {
+  slug: String!
+  title: String!
+  capabilities: [String!]!
+}
+
 type LinkedOauthAccount {
   "Public reference used to unlink this OAuth binding."
   publicRef: ID!
@@ -12859,6 +12916,9 @@ input VerifiedOauthIdentityInput {
 
 "Accepts null or a string containing valid JSON. Returns the resolver's value unchanged."
 scalar Json
+
+"标准 UUID 字符串。"
+scalar UUID
 
 """
 The `BigInt` scalar represents integer values outside GraphQL Int's safe

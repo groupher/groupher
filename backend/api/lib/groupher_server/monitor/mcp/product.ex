@@ -16,11 +16,11 @@ defmodule GroupherServer.Monitor.Mcp.Product do
   @preview_salt "mcp-finding-product-preview-v1"
   @preview_lifetime 24 * 60 * 60
   @public_tools %{
-    "current_user" => "current_user",
-    "community_analysis_overview" => "community_analysis_overview",
-    "community_analysis_pages" => "community_analysis_pages",
-    "community_analysis_sources" => "community_analysis_sources",
-    "community_analysis_traffic" => "community_analysis_traffic"
+    "session_state" => "session_state",
+    "analysis_trends_overview" => "analysis_trends_overview",
+    "analysis_trend_pages" => "analysis_trend_pages",
+    "analysis_trend_sources" => "analysis_trend_sources",
+    "analysis_trend_traffic" => "analysis_trend_traffic"
   }
 
   @doc "验证当前权限和真实目标后返回明确的固定预览。"

@@ -81,7 +81,7 @@ defmodule GroupherServer.Test.Monitor.RetentionTest do
         call_id: call_id,
         occurred_at: time_usec,
         environment: tag,
-        tool: "community_analysis_pages",
+        tool: "analysis_trend_pages",
         transport: "http",
         result: "success",
         duration_ms: 1

@@ -132,12 +132,12 @@ defmodule GroupherServerWeb.Schema do
             [middleware]
         end)
 
-      action = GroupherServerWeb.Schema.ApiFields.action!(object.identifier, field, middleware)
+      action =
+        GroupherServerWeb.Schema.PublicContract.action!(object.identifier, field, middleware)
 
       [
         {M.LoggerScope, :begin},
-        {M.AuthorizeApiField, action},
-        {M.CredentialFieldAudit, :capture_mcp}
+        {M.CredentialFieldAudit, {:begin, action}}
       ] ++
         chain ++ [{M.CredentialFieldAudit, :record}, {M.LoggerScope, :reset}]
     else

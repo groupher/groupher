@@ -13,7 +13,8 @@ import type { createFeedbackReferences } from './feedback.ts'
 import { executeMcpRequest } from './http.ts'
 import type { createMcpInsightsDelivery } from './insights-delivery.ts'
 import type { McpCallSummary, PhoenixObservation } from './insights.ts'
-import { routeToken, type TokenEnvironment } from './token-endpoint.ts'
+import { HOSTED_OAUTH_SCOPES } from './manifest.ts'
+import { chargeMcpEntry, routeToken, type TokenEnvironment } from './token-endpoint.ts'
 
 function validConsent(value: Consent | undefined): value is Consent {
   return (
@@ -24,7 +25,6 @@ function validConsent(value: Consent | undefined): value is Consent {
     })
   )
 }
-const readScope = 'mcp:read'
 const tokenEndpoint = '/oauth/token'
 
 export interface Consent {
@@ -57,6 +57,7 @@ interface OAuthOptions<Env> {
   exchange: (env: Env, consent: Consent, requestId: string) => Promise<GraphqlClient | null>
   cancel: (env: Env, consent: Consent, requestId: string) => Promise<void>
   lifecycle: (env: Env, consent: Consent, requestId?: string) => Promise<boolean>
+  discovery?: { mode: 'summary' | 'full'; requestsPerMinute: number }
   insights?: {
     release?: string
     begin?(id: string, occurredAt: string): void
@@ -76,6 +77,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
   exchange,
   lifecycle,
   cancel,
+  discovery,
   insights,
 }: OAuthOptions<Env>) {
   const origin = resource.origin
@@ -87,7 +89,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
     tokenEndpoint,
     refreshTokenTTL: 30 * 24 * 60 * 60,
     resources: [resource.href],
-    scopesSupported: [readScope],
+    scopesSupported: HOSTED_OAUTH_SCOPES,
     async tokenExchangeCallback({ props, env }) {
       if (!validConsent(props))
         throw new OAuthError('invalid_grant', { description: 'MCP authorization requires consent' })
@@ -106,7 +108,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
   })
   const protectedResource = new OAuthResourceServer<Env, Consent>({
     resourceMetadata: { resource: resource.href, authorization_servers: [origin] },
-    requiredScopes: [readScope],
+    requiredScopes: HOSTED_OAUTH_SCOPES,
     validateToken: (env) => async (resource, token) => {
       const validated = await server.validateToken<Consent>(resource, token, env)
       return validConsent(validated?.props) ? validated : null
@@ -115,6 +117,14 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
       async fetch(request, env, context) {
         if (request.method !== 'POST') {
           return new Response(null, { status: 405, headers: { Allow: 'POST' } })
+        }
+        if (discovery) {
+          const quota = await chargeMcpEntry(
+            env,
+            context.props.credentialId,
+            discovery.requestsPerMinute,
+          )
+          if (quota.status !== 204) return quota
         }
         const requestId = mcpRequestId(request)
         const graphql: GraphqlClient = {
@@ -141,6 +151,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
               insights.feedback.deliver,
             ),
           },
+          discovery?.mode,
         )
       },
     },
@@ -245,7 +256,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
           '当前账号没有可授权的社区。连接 MCP 需要至少管理一个社区（Lord）。',
         )
       }
-      const approved = await oauth.approveConsent(request, handle, { scope: [readScope] })
+      const approved = await oauth.approveConsent(request, handle, { scope: HOSTED_OAUTH_SCOPES })
       const { clientId } = approved.request
       const authorizationId = crypto.randomUUID()
       const credentialId = await grant(request, env, {
@@ -271,7 +282,7 @@ export function createMcpOAuthWorker<Env extends TokenEnvironment>({
         .completeAuthorization({
           request: approved.request,
           userId: viewer.userId,
-          scope: [readScope],
+          scope: HOSTED_OAUTH_SCOPES,
           metadata: {},
           props,
           revokeExistingGrants: false,

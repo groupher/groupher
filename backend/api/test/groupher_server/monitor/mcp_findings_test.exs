@@ -8,7 +8,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
   alias Passport.Model.GlobalPassport
   alias GroupherServerWeb.Schema
 
-  @tool "community_analysis_pages"
+  @tool "analysis_trend_pages"
 
   test "100 calls produce a single 15% parameter finding and stable evidence across same-second pages" do
     now = DateTime.utc_now(:second)
@@ -135,7 +135,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
     now = DateTime.utc_now(:second)
     current = DateTime.add(now, -60, :second)
     previous = DateTime.add(current, -1, :day)
-    tools = [@tool, "community_analysis_overview"]
+    tools = [@tool, "analysis_trends_overview"]
 
     for tool <- tools do
       append(previous, now, "success", nil, 30, "r-baseline", nil, tool)
@@ -331,7 +331,9 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
                expected_version: 1
              })
 
-    assert {:ok, %{entries: reopened, evidence_complete: true}} = Findings.evidence(:global, id, %{})
+    assert {:ok, %{entries: reopened, evidence_complete: true}} =
+             Findings.evidence(:global, id, %{})
+
     assert Enum.frequencies_by(reopened, & &1.mcp_release) == %{"r-next" => 5}
 
     assert [
@@ -484,7 +486,7 @@ defmodule GroupherServer.Test.Monitor.McpFindingsTest do
 
   defp append_group(occurred, ingested, release, index) do
     tools =
-      ~w(current_user community_analysis_overview community_analysis_pages community_analysis_sources community_analysis_traffic)
+      ~w(session_state analysis_trends_overview analysis_trend_pages analysis_trend_sources analysis_trend_traffic)
 
     tool = Enum.at(tools, div(index - 1, 10))
     append(occurred, ingested, "rejected", "parameter", 5, release, "field-#{index}", tool)

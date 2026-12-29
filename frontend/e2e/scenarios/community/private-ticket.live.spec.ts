@@ -65,7 +65,7 @@ async function publishTicket(owner: Page, community: string, postId: string, tit
     }
   }>(
     owner,
-    `mutation CreateTicket($community: String!, $post: ID!, $title: String!, $command: ID!) {
+    `mutation CreateTicket($community: String!, $post: UUID!, $title: String!, $command: UUID!) {
     createTicketFromPost(community: $community, postId: $post, title: $title,
       digest: "Private project progress", commandId: $command) {
       id lifecycleVersion workflowVersion workingCopyRevision publicationPreview
@@ -106,8 +106,8 @@ async function progress(
 ) {
   const result = await data<{ addTicketUpdate: TicketVersion }>(
     owner,
-    `mutation TicketProgress($community: String!, $id: ID!, $command: ID!, $body: String!,
-      $visibility: TicketUpdateVisibilityEnum!, $lifecycle: Int!, $workflow: Int!) {
+    `mutation TicketProgress($community: String!, $id: UUID!, $command: UUID!, $body: String!,
+      $visibility: TicketUpdateVisibilityEnum!, $lifecycle: Int, $workflow: Int!) {
       addTicketUpdate(community: $community, id: $id, commandId: $command, body: $body,
         visibility: $visibility, expectedLifecycleVersion: $lifecycle,
         expectedWorkflowVersion: $workflow) { id lifecycleVersion workflowVersion }
@@ -118,7 +118,7 @@ async function progress(
       command: randomUUID(),
       body,
       visibility,
-      lifecycle: ticket.lifecycleVersion,
+      ...(visibility === 'PUBLIC' ? { lifecycle: ticket.lifecycleVersion } : {}),
       workflow: ticket.workflowVersion,
     },
   )

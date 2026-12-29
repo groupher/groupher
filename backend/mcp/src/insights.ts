@@ -7,7 +7,7 @@ import {
   type FeedbackIntent,
   type McpFeedbackOptions,
 } from './feedback.ts'
-import { TOOL_MANIFEST, type ToolManifestEntry } from './manifest.ts'
+import { CAPABILITY_REGISTRY, type Capability } from './registry.ts'
 
 type Result = 'success' | 'rejected' | 'failed' | 'unavailable' | 'unknown'
 type Stage = 'parameter' | 'authentication' | 'authorization' | 'quota' | 'execution' | 'delivery'
@@ -29,6 +29,9 @@ type ErrorCode =
 export interface McpCallSummary {
   call_id: string
   tool: string
+  entry_tool?: 'find_queries' | 'run_query'
+  operation?: 'McpCommunityCapabilities' | 'McpAnalysisTrendSources'
+  exposure?: 'discoverable'
   occurred_at: string
   duration_ms: number
   transport: 'http'
@@ -60,17 +63,21 @@ export interface PhoenixObservation {
   responded(response: Response): void
 }
 
-const tools = new Map(
-  TOOL_MANIFEST.map((tool) => [
-    tool.name,
-    {
-      tool,
-      schema: z.object(tool.inputSchema),
-      feedbackSchema: z.object({ ...tool.inputSchema, intent: feedbackIntent.optional() }),
-    },
-  ]),
+const toolEntries = CAPABILITY_REGISTRY.map(
+  (tool) =>
+    [
+      tool.name,
+      {
+        tool,
+        schema: z.object(tool.inputSchema),
+        feedbackSchema: z.object({ ...tool.inputSchema, intent: feedbackIntent.optional() }),
+      },
+    ] as const,
 )
-const dimensions = new Set(TOOL_MANIFEST.flatMap((entry) => summaryDimension(entry)?.options ?? []))
+const tools = new Map<string, (typeof toolEntries)[number][1]>(toolEntries)
+const dimensions = new Set(
+  CAPABILITY_REGISTRY.flatMap((entry) => summaryDimension(entry)?.options ?? []),
+)
 const isDimension = (value: unknown): value is string =>
   typeof value === 'string' && dimensions.has(value)
 const identifier = /^[A-Za-z0-9_.-]+$/
@@ -79,12 +86,12 @@ function boundedIdentifier(value: string | null | undefined, limit: number) {
   return value && value.length <= limit && identifier.test(value) ? value : undefined
 }
 
-function summaryDimension(tool: ToolManifestEntry) {
+function summaryDimension(tool: Capability) {
   const dimension = tool.inputSchema.dimension
   if (tool.summaryFields?.includes('dimension') && dimension instanceof z.ZodEnum) return dimension
 }
 
-function safeArguments(tool: ToolManifestEntry, schema: z.ZodObject, input: unknown) {
+function safeArguments(tool: Capability, schema: z.ZodObject, input: unknown) {
   const checked = schema.safeParse(input)
   const values =
     input && typeof input === 'object' && !Array.isArray(input)
@@ -113,7 +120,7 @@ function safeArguments(tool: ToolManifestEntry, schema: z.ZodObject, input: unkn
   const failureField =
     field === 'community' || field === 'days' || field === 'dimension' ? field : undefined
   if (failureField === 'dimension' && dimension) {
-    summary.allowed = dimension.options.filter(isDimension)
+    summary.allowed = dimension.options.filter(isDimension).sort()
     if (isDimension(values.dimension)) summary.received = values.dimension
   }
 
@@ -143,16 +150,19 @@ export function observeMcpCall(
   input: unknown,
   release?: string,
   feedbackEnabled = false,
+  protocol?: McpCallSummary['entry_tool'],
 ) {
   const entry = tools.get(name)
-  if (!entry) return
+  if (!entry && protocol !== 'find_queries') return
 
   const start = performance.now()
-  const { argumentSummary, validation } = safeArguments(
-    entry.tool,
-    feedbackEnabled && supportsFeedback(name) ? entry.feedbackSchema : entry.schema,
-    input === undefined ? {} : input,
-  )
+  const { argumentSummary, validation } = entry
+    ? safeArguments(
+        entry.tool,
+        feedbackEnabled && supportsFeedback(name) ? entry.feedbackSchema : entry.schema,
+        input === undefined ? {} : input,
+      )
+    : {}
   const call: McpCallSummary = {
     call_id: crypto.randomUUID(),
     tool: name,
@@ -164,6 +174,12 @@ export function observeMcpCall(
     error_code: 'response_unavailable',
     summary: argumentSummary,
     mcp_release: boundedIdentifier(release, 100),
+  }
+  if (protocol) {
+    call.entry_tool = protocol
+    call.operation =
+      protocol === 'find_queries' ? 'McpCommunityCapabilities' : 'McpAnalysisTrendSources'
+    if (protocol === 'run_query') call.exposure = 'discoverable'
   }
   if (validation) {
     Object.assign(call, { result: 'rejected', failure_stage: 'parameter', ...validation })

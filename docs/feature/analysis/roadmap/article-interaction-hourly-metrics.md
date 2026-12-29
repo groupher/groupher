@@ -80,7 +80,7 @@
 
 ## 单篇统计与名单授权合同
 
-同一篇 P 挂在 A、B 时，社区权限以绑定为界，作者对共同编辑者的授权以 P 为界。后者复用 `cms.article_co_authors.permissions`。Gate 合同源文件登记下表的权限键，生成 Elixir GateAction 和 TypeScript 元数据；Passport Catalog 从生成结果校验 scope 和依赖。[权限合同源文件](../../../../packages/contracts/gate.contract.json) · [生成脚本](../../../../packages/contracts/scripts/generate-gate-contract.mjs) · [Catalog 校验](../../../../backend/api/lib/groupher_server/passport/catalog.ex)
+同一篇 P 挂在 A、B 时，社区权限以绑定为界，作者对共同编辑者的授权以 P 为界。后者复用 `cms.article_co_authors.permissions`。Gate 合同源文件登记下表的权限键，生成 Elixir GateAction 和 TypeScript 元数据；Passport Catalog 从生成结果校验 scope 和依赖。[权限合同源文件](../../../../packages/contracts/permissions/actions.contract.json) · [生成脚本](../../../../packages/contracts/scripts/generate-gate-contract.mjs) · [Catalog 校验](../../../../backend/api/lib/groupher_server/passport/catalog.ex)
 
 | 动作及用途                                                     | scope     | grantable | owner_only | requires                          |
 | -------------------------------------------------------------- | --------- | --------- | ---------- | --------------------------------- |

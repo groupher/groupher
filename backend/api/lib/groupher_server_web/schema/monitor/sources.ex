@@ -39,9 +39,10 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
   end
 
   object :monitor_source_health do
-    field(:state, non_null(:monitor_source_health_state))
-    field(:verified, non_null(:boolean))
-    field(:report_scope, non_null(:monitor_coverage_scope))
+    meta(:restricted, true)
+    field(:state, non_null(:monitor_source_health_state), meta: [visibility: :public])
+    field(:verified, non_null(:boolean), meta: [visibility: :public])
+    field(:report_scope, non_null(:monitor_coverage_scope), meta: [visibility: :public])
     field(:observed_since, :datetime)
     field(:last_failure_at, :datetime)
 
@@ -74,9 +75,10 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
   end
 
   object :monitor_source_summary do
-    field(:source, non_null(:string))
-    field(:source_health, non_null(:monitor_source_health))
-    field(:active_total, non_null(:integer))
+    meta(:restricted, true)
+    field(:source, non_null(:string), meta: [visibility: :public])
+    field(:source_health, non_null(:monitor_source_health), meta: [visibility: :public])
+    field(:active_total, non_null(:integer), meta: [visibility: :public])
     field(:recent_findings, non_null(list_of(non_null(:community_finding))))
     field(:detector_runs, non_null(list_of(non_null(:monitor_detector_run))))
     field(:runtime, non_null(:monitor_runtime))
@@ -84,6 +86,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
 
   object :monitor_source_queries do
     field :community_logs_summary, :monitor_source_summary do
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:from, non_null(:datetime))
       arg(:until, non_null(:datetime))
@@ -101,6 +104,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
     end
 
     field :community_mcp_summary, :monitor_source_summary do
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:from, non_null(:datetime))
       arg(:until, non_null(:datetime))
@@ -118,6 +122,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
     end
 
     field :community_api_summary, :monitor_source_summary do
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:from, non_null(:datetime))
       arg(:until, non_null(:datetime))

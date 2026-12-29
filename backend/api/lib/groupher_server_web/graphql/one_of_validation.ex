@@ -25,6 +25,14 @@ defmodule GroupherServerWeb.GraphQL.OneOfValidation do
     config
     |> Absinthe.Plug.default_pipeline(options)
     |> pipeline()
+    |> Absinthe.Pipeline.insert_before(
+      Absinthe.Phase.Document.Execution.Resolution,
+      GroupherServerWeb.GraphQL.PublicAdmission
+    )
+    |> Absinthe.Pipeline.insert_after(
+      Absinthe.Phase.Document.Result,
+      GroupherServerWeb.GraphQL.PublicResult
+    )
   end
 
   @doc false

@@ -1,6 +1,6 @@
 # Passport P0 Action 映射草案
 
-依据改造前 gate.contract.json 生成；本文仅为逐键盘点，不是运行时合同或实施完成声明。旧 grantByThread 保留原 thread 范围作为转换输入；新 action 的范围变化必须在真实数据转换时核对，不能默默扩大授权。Comment 按自身作者由 Gate 判断，不能以 Article owner 代替。
+依据改造前 permissions/actions.contract.json 生成；本文仅为逐键盘点，不是运行时合同或实施完成声明。旧 grantByThread 保留原 thread 范围作为转换输入；新 action 的范围变化必须在真实数据转换时核对，不能默默扩大授权。Comment 按自身作者由 Gate 判断，不能以 Article owner 代替。
 
 | 旧 Action                              | 旧 scope / grant                               | 目标 Action / scope                                                             | 归属                |
 | -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- | ------------------- |

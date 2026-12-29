@@ -13,6 +13,7 @@ import {
 } from '~/schemas/pages/credentials'
 import Button from '~/ui/Buttons/Button'
 
+import { permissionLabel } from '../../Admin/permissionLabel'
 import CredentialError from './CredentialError'
 import CredentialForm from './CredentialForm'
 import CredentialSecret from './CredentialSecret'
@@ -122,7 +123,11 @@ export default function Credentials({
             credential.status === 'EXPIRED' || Date.parse(credential.expiresAt) <= observedAt
           const active = !revoked && !expired
           const grants = credential.grants
-            .map((grant) => Object.keys(grant.permissions || {}).join(', '))
+            .map((grant) =>
+              Object.keys(grant.permissions || {})
+                .map((key) => permissionLabel(t, key))
+                .join(', '),
+            )
             .filter(Boolean)
           const label =
             credential.type === 'OAUTH' ? `${credential.name} #${credential.id}` : credential.name

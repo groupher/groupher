@@ -78,6 +78,7 @@ defmodule GroupherServerWeb.Router do
       schema: GroupherServerWeb.Schema,
       pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
       analyze_complexity: true,
+      token_limit: Limits.token_limit(:ordinary),
       max_complexity: Limits.max_complexity(:mcp)
     )
   end

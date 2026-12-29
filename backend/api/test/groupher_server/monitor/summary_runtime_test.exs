@@ -186,7 +186,7 @@ defmodule GroupherServer.Test.Monitor.SummaryRuntimeTest do
       call_id: Ecto.UUID.generate(),
       environment: Monitor.Findings.Window.environment(),
       community_id: community,
-      tool: "community_analysis_pages",
+      tool: "analysis_trend_pages",
       result: result,
       duration_ms: duration,
       transport: "http",

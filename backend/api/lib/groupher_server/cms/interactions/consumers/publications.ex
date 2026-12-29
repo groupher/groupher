@@ -68,6 +68,13 @@ defmodule GroupherServer.CMS.Interactions.Consumers.Publications do
   defp take(role), do: InteractionWork.take(:progress, Atom.to_string(role), 25, 25)
 
   if Application.compile_env(:groupher_server, :env) == :test do
+    @doc "仅交付测试夹具对应的缓存刷新。"
+    def run_cache_target(type, ref) do
+      with {:ok, claims} <- InteractionProgress.claim_preview_target("cache", type, ref) do
+        {:ok, deliver(:cache, claims)}
+      end
+    end
+
     @doc "仅处理指定文章本次搜索交付，不领取或恢复其他目标。"
     def run_search_target(target_ref) when is_binary(target_ref) do
       with {:ok, claims} <- InteractionProgress.claim_search_target(target_ref) do

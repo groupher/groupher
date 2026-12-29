@@ -2,6 +2,7 @@ import { EncryptJWT, jwtDecrypt } from 'jose'
 import { z } from 'zod'
 
 import type { Consent } from './oauth.ts'
+import { PUBLIC_TOOLS } from './public-contract.ts'
 
 const referenceLifetimeSeconds = 24 * 60 * 60
 const referenceType = 'groupher-mcp-feedback-v1'
@@ -41,7 +42,7 @@ export interface McpFeedbackOptions {
 }
 
 export function supportsFeedback(tool: string) {
-  return tool === 'community_analysis_overview' || tool === 'community_analysis_pages'
+  return PUBLIC_TOOLS.some(entry => entry.name === tool && entry.feedback)
 }
 
 export const feedbackDescription =

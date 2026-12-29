@@ -43,6 +43,16 @@ mcp_enabled =
 
 config :groupher_server, :mcp_graphql_enabled, mcp_enabled
 
+mcp_manual_commands =
+  case {config_env(), System.get_env("MCP_MANUAL_COMMANDS_ENABLED", "false")} do
+    {:seed_prod, value} when value in ["true", "false"] -> false
+    {_, "false"} -> false
+    {_, "true"} -> true
+    _ -> raise "MCP_MANUAL_COMMANDS_ENABLED must be true or false"
+  end
+
+config :groupher_server, :mcp_manual_commands_enabled, mcp_manual_commands
+
 if config_env() in [:dev, :prod] do
   if ids = System.get_env("EVENT_HUB_FOLLOW_RETRY_USER_IDS") do
     users =

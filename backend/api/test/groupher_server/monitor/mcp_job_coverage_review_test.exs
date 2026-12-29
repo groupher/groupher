@@ -484,7 +484,7 @@ defmodule GroupherServer.Test.Monitor.McpJobCoverageReviewTest do
       call_id: Ecto.UUID.generate(),
       environment: Window.environment(),
       community_id: community,
-      tool: "community_analysis_pages",
+      tool: "analysis_trend_pages",
       result: result,
       transport: "http",
       failure_stage: stage,

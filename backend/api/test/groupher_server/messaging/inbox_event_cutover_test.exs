@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
 
   import Ecto.Query
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.{Accounts, CMS, Messaging, Performance}
+  alias GroupherServer.{Accounts, Auth, CMS, Messaging, Performance}
   alias GroupherServer.Passport
   alias Passport.Scope.GlobalGrant
   alias Accounts.Fans.{Delivery, Fact}
@@ -473,7 +473,7 @@ defmodule GroupherServer.Test.Messaging.InboxEventCutoverTest do
     assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(owner, [occurrence])
 
     assert {:ok, %{grants: []}} =
-             CMS.revoke_credential_grant(owner, %{id: credential.id, community: community.slug})
+             Auth.revoke_credential_grant(owner, %{id: credential.id, community: community.slug})
 
     assert {:ok, ^expected} = verify.()
     assert {:ok, ^expected} = CoAuthorQuery.visible_request_occurrences(owner, [occurrence])

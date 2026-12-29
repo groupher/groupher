@@ -110,7 +110,7 @@ defmodule GroupherServerWeb.Middleware.FrontDesk do
            resolution,
          opts
        ) do
-    actor = Map.get(resolution.context, :cur_user)
+    actor = GroupherServerWeb.GraphQL.PublicAdmission.viewer(resolution)
 
     case resolve_article(article_path, actor, opts) do
       {:ok, article} ->

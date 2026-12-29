@@ -7,6 +7,9 @@
 本目录保留跨应用或跨框架的阶段性迁移记录；稳定的当前合同应回到所属应用、Feature
 或 Architecture。
 
+- [Public Contract V2.1 执行计划](public-contract-simplification.md)记录重复查库证据、共享能力目录和切换顺序，实际结果见[验收记录](evidence/public-contract-v2.1-validation.md)。
+
+- [Public Contract V2](public-contract-v2.md)记录统一 GraphQL 合同、API 与 MCP 独立授权、动态选集和 P0 至 P9 批次。
 - [Dash 原地升级为 Workspace](dash-to-workspace.md)：已在本地实施 Home、CMS、Insights、Dash 四个 Tab，记录路由归属、布局复用与验收结果。
 - [业务场景验收实施计划](business-scenarios.md)按 BS0～BS8 组织跨服务验收、业务场景、联合反例和性能验证。
 - [Interaction SQL、EventHub、Search、Subs 与 Messaging 实施总计划](interaction-search-eventhub.md)统一跨项目依赖、联合切换与 B0～B6 测量节点。

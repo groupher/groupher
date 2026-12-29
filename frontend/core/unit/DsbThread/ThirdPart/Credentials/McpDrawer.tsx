@@ -5,6 +5,7 @@ import useTrans from '~/hooks/useTrans'
 import Button from '~/ui/Buttons/Button'
 import Drawer from '~/ui/Drawer'
 
+import { permissionLabel } from '../../Admin/permissionLabel'
 import AgentLogo from './AgentLogo'
 import CredentialError from './CredentialError'
 import GrantAdder from './GrantAdder'
@@ -164,7 +165,7 @@ export default function McpDrawer({
                   {keys.length ? (
                     keys.map((key) => (
                       <span key={key} title={key} className={s.badge}>
-                        {key === 'analysis.web.read' ? t('dsb.mcp.read_analytics') : key}
+                        {permissionLabel(t, key)}
                       </span>
                     ))
                   ) : (

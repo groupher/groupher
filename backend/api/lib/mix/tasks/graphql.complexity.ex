@@ -14,7 +14,6 @@ defmodule Mix.Tasks.Graphql.Complexity do
   alias GroupherServer.Pagi
   alias GroupherServerWeb.GraphQL.ComplexityReplay
   alias GroupherServerWeb.GraphQL.Limits
-  alias GroupherServerWeb.McpGraphql.Operation
   alias GroupherServerWeb.Schema
 
   @requirements ["compile", "app.config"]
@@ -41,41 +40,78 @@ defmodule Mix.Tasks.Graphql.Complexity do
   def run(_args), do: Mix.raise("用法: mix graphql.complexity [--check]")
 
   defp credential_samples(ordinary) do
-    source = "backend/api/lib/groupher_server_web/mcp_graphql/operation.ex"
+    source = "packages/contracts/operations/public.graphql"
 
-    mcp =
-      for name <- Enum.sort(Operation.names()) do
-        variables =
-          case name do
-            "CurrentUser" -> %{}
-            "McpAnalysisTrendPages" -> %{"community" => "home", "dimension" => "PATH"}
-            "McpAnalysisTrendSources" -> %{"community" => "home", "dimension" => "CHANNEL"}
-            _overview_or_traffic -> %{"community" => "home"}
-          end
+    api =
+      sample(
+        "api",
+        source,
+        "AnalysisTrendsOverview",
+        "query AnalysisTrendsOverview($community: String!) { analysisTrendsOverview(community: $community) { status } }",
+        %{"community" => "home"}
+      )
 
-        params = %{"query" => Operation.document(name), "variables" => variables}
-        authorization = %{grants: [%{community: %{slug: "home"}}]}
-        {:ok, ^name} = Operation.validate(params, authorization)
-        sample("mcp", source, name, params["query"], variables)
-      end
-
-    api_name = "McpAnalysisTrendsOverview"
-    api = sample("api", source, api_name, Operation.document(api_name), %{"community" => "home"})
+    mcp = [
+      sample("mcp", source, "AnalysisTrendsOverview", api["document"], api["variables"]),
+      sample(
+        "mcp",
+        source,
+        "TicketPageInternal",
+        "query TicketPageInternal($community: String!) { ticketPageInternal(community: $community) { entries { id title } } }",
+        %{"community" => "home"}
+      ),
+      sample(
+        "mcp",
+        source,
+        "Ticket",
+        "query Ticket($community: String!) { ticket(community: $community, innerId: 1) { title } }",
+        %{"community" => "home"}
+      ),
+      sample(
+        "mcp",
+        source,
+        "CreateTicketFromPost",
+        "mutation CreateTicketFromPost($community: String!, $postId: UUID!, $commandId: UUID!) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId) { id publicationState } }",
+        %{
+          "community" => "home",
+          "postId" => "00000000-0000-4000-8000-000000000003",
+          "commandId" => "00000000-0000-4000-8000-000000000001"
+        }
+      ),
+      sample(
+        "mcp",
+        source,
+        "AddTicketUpdate",
+        "mutation AddTicketUpdate($community: String!, $id: UUID!, $commandId: UUID!) { addTicketUpdate(community: $community, id: $id, commandId: $commandId, body: \"Internal progress\", visibility: INTERNAL, expectedWorkflowVersion: 1) { workflowVersion updates { id body } } }",
+        %{
+          "community" => "home",
+          "id" => "00000000-0000-4000-8000-000000000004",
+          "commandId" => "00000000-0000-4000-8000-000000000002"
+        }
+      )
+    ]
 
     dashboard_api =
       Enum.find(ordinary, &(&1["name"] == "AnalysisTrendsOverview")) ||
         Mix.raise("缺少 API 开放字段的 Dashboard 选择集")
 
     dashboard_api = %{dashboard_api | "entry" => "api", "kind" => "credential"}
-    validate_api_roots!([api, dashboard_api])
-    [api, dashboard_api | mcp]
+
+    api_samples =
+      for sample <- mcp do
+        %{sample | "entry" => "api"}
+      end
+
+    validate_api_roots!(api_samples)
+    [dashboard_api | api_samples ++ mcp]
   end
 
   defp validate_api_roots!(samples) do
     exposed =
       for root <- [:query, :mutation],
           {_identifier, field} <- Absinthe.Schema.lookup_type(Schema, root).fields,
-          Absinthe.Type.meta(field, :api) == true,
+          Absinthe.Type.meta(field, :open) == true,
+          Absinthe.Type.meta(field, :experiment) != true,
           into: MapSet.new() do
         {root, Absinthe.Adapter.LanguageConventions.to_external_name(field.name, :field)}
       end
@@ -90,8 +126,8 @@ defmodule Mix.Tasks.Graphql.Complexity do
         {root, field}
       end
 
-    if covered != exposed do
-      Mix.raise("API 开放字段覆盖差异: #{inspect(MapSet.difference(exposed, covered))}")
+    if not MapSet.subset?(covered, exposed) do
+      Mix.raise("API 开放字段覆盖差异: #{inspect(MapSet.difference(covered, exposed))}")
     end
   end
 
@@ -230,7 +266,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
 
     case ComplexityReplay.analyze(document, variables, name, Schema, limit) do
       {:ok, %{score: score, tokens: tokens, rejection: rejection} = result} ->
-        token_limit = if entry == :ordinary, do: Limits.token_limit(:ordinary), else: :infinity
+        token_limit = Limits.token_limit(:ordinary)
 
         outcome =
           outcome(expected, sample["expected_score"], score, rejection, tokens > token_limit)

@@ -5,6 +5,7 @@ export interface GraphqlClient {
     document: string,
     variables?: Record<string, unknown>,
     observation?: PhoenixObservation,
+    command?: boolean,
   ): Promise<T>
 }
 
@@ -96,6 +97,7 @@ export function createGraphqlClient({
       document: string,
       variables: Record<string, unknown> = {},
       observation?: PhoenixObservation,
+      command = false,
     ) {
       const signal = AbortSignal.timeout(8000)
       const response = await upstream(
@@ -134,6 +136,16 @@ export function createGraphqlClient({
 
       const errors = isRecord(payload) && Array.isArray(payload.errors) ? payload.errors : []
       const firstError = graphqlError(errors[0])
+      if (command && response.ok && isRecord(payload)) {
+        const state = isRecord(payload.extensions) ? payload.extensions.command : undefined
+        if (state === 'committed') {
+          return {command: state, data: payload.data, ...(errors.length ? {errors: errors.map(graphqlError)} : {})} as T
+        }
+        if (state === 'failed' || state === 'rejected') {
+          throw new McpGraphqlError(firstError?.message ?? 'Command rejected', response.status, state === 'failed' ? 'COMMAND_FAILED' : 'COMMAND_REJECTED', 'graphql')
+        }
+        throw new McpGraphqlError('Command result unknown. Reuse the same commandId and arguments.', response.status, 'COMMAND_UNKNOWN')
+      }
       if (firstError) {
         throw new McpGraphqlError(
           firstError.message || 'MCP operation failed.',

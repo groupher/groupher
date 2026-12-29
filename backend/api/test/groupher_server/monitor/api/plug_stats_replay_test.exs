@@ -96,7 +96,7 @@ defmodule GroupherServer.Test.Monitor.API.PlugStatsReplayTest do
                Monitor.mcp_call_record(%{
                  call_id: Ecto.UUID.generate(),
                  request_id: row.request_id,
-                 tool: "community_analysis_pages",
+                 tool: "analysis_trend_pages",
                  occurred_at: row.occurred_at,
                  duration_ms: row.duration_ms,
                  result: if(row.execution_status == "failed", do: "failed", else: "success"),

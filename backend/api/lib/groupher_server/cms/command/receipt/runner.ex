@@ -169,13 +169,18 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
              end
            end) do
         {:ok, {:executed, result, operation_ref}} ->
+          GroupherServer.CommandPipeline.Outcome.record(:committed)
           wake_notices(command, operation_ref)
           {:ok, result}
 
         {:ok, {:recovered, result}} ->
+          GroupherServer.CommandPipeline.Outcome.record(:committed)
           {:ok, result}
 
         {:error, reason} ->
+          outcome = if failure_outcome(reason) == "unknown", do: :unknown, else: :failed
+          GroupherServer.CommandPipeline.Outcome.record(outcome)
+
           CMS.Logs.CommandEvents.record(
             initiator_key,
             command_id,

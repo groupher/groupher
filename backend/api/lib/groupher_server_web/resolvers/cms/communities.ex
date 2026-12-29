@@ -13,12 +13,19 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   alias CMS.Model.Community
 
   @doc "Fetches a community by slug for the optional viewer, honoring the requested view-count flag."
-  def community(_root, %{slug: slug, inc_views: inc_views}, %{context: %{cur_user: user}}) do
-    CMS.fetch_community(slug, user, inc_views: inc_views)
+  def community(_root, %{slug: slug, inc_views: inc_views}, info) do
+    case GroupherServerWeb.GraphQL.PublicAdmission.viewer(info) do
+      nil -> CMS.fetch_community(slug, inc_views: inc_views)
+      user -> CMS.fetch_community(slug, user, inc_views: inc_views)
+    end
   end
 
-  def community(_root, %{slug: slug, inc_views: inc_views}, _info) do
-    CMS.fetch_community(slug, inc_views: inc_views)
+  def enabled_threads(community, _, _) do
+    {:ok,
+     Enum.filter(
+       [:post, :blog, :changelog, :doc],
+       &match?({:ok, _}, CMS.community_thread_enabled?(community, &1))
+     )}
   end
 
   @doc "Pages communities using the supplied filter and optional viewer."
@@ -160,8 +167,17 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   end
 
   @doc "Lists tag groups for the requested community and thread."
-  def community_tag_groups(_root, ~m(community thread)a, _info) do
-    CMS.list_community_tag_groups(~m(community thread)a)
+  def community_tag_groups(_root, ~m(community thread)a, info) do
+    alias GroupherServerWeb.GraphQL.{PublicAdmission, PublicResult}
+
+    if PublicAdmission.public_read?(info) do
+      with {:ok, resource} <- CMS.resolve_community_ref(community) do
+        CMS.list_community_tag_groups(%{community_id: resource.id, thread: thread})
+        |> PublicResult.bounded_groups(info.context)
+      end
+    else
+      CMS.list_community_tag_groups(~m(community thread)a)
+    end
   end
 
   @doc "Reads tag statistics from the parent tag or by community, thread, and slug."

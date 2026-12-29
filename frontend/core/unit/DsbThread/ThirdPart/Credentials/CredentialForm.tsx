@@ -99,9 +99,6 @@ export default function CredentialForm({
           )}
           {bindCommunity && (
             <PermissionChecklist
-              labels={
-                mode === 'MCP' ? { 'analysis.web.read': t('dsb.mcp.read_analytics') } : undefined
-              }
               grantablePermissions={options.data.map((option) => option.action)}
               permissions={permissions}
               requirements={requirements}

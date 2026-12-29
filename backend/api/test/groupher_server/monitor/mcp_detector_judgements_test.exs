@@ -12,7 +12,7 @@ defmodule GroupherServer.Test.Monitor.McpDetectorJudgementsTest do
     now = DateTime.utc_now(:second)
     range = {:community, community.id}
 
-    for tool <- ["community_analysis_pages", "community_analysis_visitors"], _ <- 1..6 do
+    for tool <- ["analysis_trend_pages", "analysis_active_visitors"], _ <- 1..6 do
       call(community.id, tool, DateTime.add(now, -5400), true)
     end
 
@@ -26,7 +26,7 @@ defmodule GroupherServer.Test.Monitor.McpDetectorJudgementsTest do
     assert {:ok, _} = Monitor.finding_scan(range, :mcp_parameter_error, first)
 
     for _ <- 1..30,
-        do: call(community.id, "community_analysis_pages", DateTime.add(now, -1800), false)
+        do: call(community.id, "analysis_trend_pages", DateTime.add(now, -1800), false)
 
     second = %{
       from: DateTime.add(now, -3600),
@@ -40,9 +40,9 @@ defmodule GroupherServer.Test.Monitor.McpDetectorJudgementsTest do
     assert {:ok, %{groups: groups}} =
              McpParameterError.detect(window, %{coverage: fn _, _ -> {:ok, :pass} end})
 
-    assert Enum.find(groups, &(&1.component == "community_analysis_pages")).outcome == :recovered
+    assert Enum.find(groups, &(&1.component == "analysis_trend_pages")).outcome == :recovered
 
-    assert Enum.find(groups, &(&1.component == "community_analysis_visitors")).outcome ==
+    assert Enum.find(groups, &(&1.component == "analysis_active_visitors")).outcome ==
              :insufficient
 
     assert {:ok, _} = Monitor.finding_scan(range, :mcp_parameter_error, second)
@@ -54,8 +54,8 @@ defmodule GroupherServer.Test.Monitor.McpDetectorJudgementsTest do
         )
       )
 
-    refute Enum.find(findings, &(&1.component == "community_analysis_pages")).active
-    assert Enum.find(findings, &(&1.component == "community_analysis_visitors")).active
+    refute Enum.find(findings, &(&1.component == "analysis_trend_pages")).active
+    assert Enum.find(findings, &(&1.component == "analysis_active_visitors")).active
   end
 
   defp call(community, tool, at, failed?) do

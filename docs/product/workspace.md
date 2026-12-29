@@ -15,6 +15,10 @@ Workspace 承接一个社区里的内容、治理与交付。团队可以在用�
 
 团队端沿用 Community 的权限和数据范围。团队端应用现名为 Workspace。Dash（设置）是其中管理社区配置的一级 Tab。迁移记录中的旧应用名 Dash 和配置模型 Dashboard 需按上下文区分。导航、权限和可用入口查[应用指南](../workspace/README.md)，改名范围及切换证据查[迁移记录](../migrations/dash-to-workspace.md)。
 
+## 集成凭据
+
+本地合同与切换进度见[公开合同简化与授权复用](../migrations/public-contract-simplification.md)。API 和 MCP 使用同一份正式业务能力目录。管理员在每个社区为每张凭据独立勾选、修改和撤销，权限名称按业务资源区分。凭据不能跨模式使用，授权不能超过当前用户的实际权限。OAuth 只读等接入限制继续生效。
+
 ## 一条待验证的协作路径
 
 用户在部署指南下留言，表示域名验证失败。支持同事想请研发确认原因。按[团队协作提案](../ideas/team-collaboration.md)，同事在原文旁发起内部讨论，研发从 Inbox 回到同一个上下文。若只需解释，支持同事即可公开答复。若发现缺陷，再把原评论关联到 Ticket。

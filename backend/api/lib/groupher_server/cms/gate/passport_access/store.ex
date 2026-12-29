@@ -132,6 +132,32 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Store do
 
   def community_scope(_, _), do: {:error, :invalid_scope}
 
+  @doc "批量读取当前用户在已定位社区上的 Passport scope。"
+  def community_scopes(%User{id: user_id}, community_ids) when is_list(community_ids) do
+    with {:ok, global} <- Passport.global_facts(user_id) do
+      rows =
+        from(member in CommunityAdmin,
+          where: member.user_id == ^user_id and member.community_id in ^community_ids
+        )
+        |> Repo.all()
+        |> Map.new(&{&1.community_id, &1})
+
+      scopes =
+        Enum.reduce(community_ids, %{}, fn community_id, acc ->
+          case normalize_community(Map.get(rows, community_id)) do
+            {:ok, facts} ->
+              scope = Passport.community_scope(user_id, community_id, global, facts)
+              Map.put(acc, community_id, scope)
+
+            {:error, _} ->
+              acc
+          end
+        end)
+
+      {:ok, scopes}
+    end
+  end
+
   @doc "Returns current review-read grants from canonical Global and Community Passport rows."
   def review_scope_grants(%User{id: user_id} = actor) when is_integer(user_id) do
     with {:ok, %GlobalScope{global: global} = global_scope} <- Passport.global_scope(actor),

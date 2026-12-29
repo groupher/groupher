@@ -73,7 +73,7 @@ defmodule GroupherServer.Seed.MonitorPrepareTest do
       attrs = %{
         call_id: id,
         request_id: Ecto.UUID.generate(),
-        tool: "community_analysis_pages",
+        tool: "analysis_trend_pages",
         occurred_at: DateTime.truncate(time, :microsecond),
         duration_ms: 12,
         result: result,

@@ -11,7 +11,8 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
     rows =
       for root <- [:query, :mutation],
           {name, field} <- Absinthe.Schema.lookup_type(Schema, root).fields,
-          {{Middleware.Passport, :call}, opts} <- expanded(field.middleware) do
+          {{Middleware.Passport, :call}, opts} <- expanded(field.middleware),
+          is_list(opts) do
         assert %{grantable: true, scope: scope} = Action.metadata(opts[:action])
         assert scope in [:global, :community]
         {root, name, opts[:action], opts[:thread]}
@@ -48,7 +49,7 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
     field = Absinthe.Schema.lookup_type(Schema, :query).fields.analysis_trends_overview
     action = Action.analysis_web_read()
     entry = {{Middleware.Passport, :call}, [action: action]}
-    assert Schema.ApiFields.action!(:query, field, [entry]) == action
+    assert Schema.PublicContract.action!(:query, field, [entry]) == action
 
     for invalid <- [
           [],
@@ -57,12 +58,12 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
           [{{Middleware.Passport, :call}, [action: Action.community_create()]}]
         ] do
       assert_raise ArgumentError, ~r/query.analysis_trends_overview/, fn ->
-        Schema.ApiFields.action!(:query, field, invalid)
+        Schema.PublicContract.action!(:query, field, invalid)
       end
     end
 
-    closed = Absinthe.Schema.lookup_type(Schema, :query).fields.ticket_page_internal
-    assert Schema.ApiFields.action!(:query, closed, [entry]) == nil
+    closed = Absinthe.Schema.lookup_type(Schema, :query).fields.ticket_feedback_participants
+    assert Schema.PublicContract.action!(:query, closed, [entry]) == nil
   end
 
   test "expanding an unmapped moderation thread fails during schema construction" do
@@ -90,9 +91,14 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
 
     {_, errors} =
       Macro.prewalk(tree, [], fn
-        {:middleware, _, [{:__aliases__, _, [:M, :Passport]}, opts]} = node, acc ->
+        {:middleware, _, [{:__aliases__, _, [:M, :Passport]}, opts]} = node, acc
+        when is_list(opts) ->
           action = Keyword.get(opts, :action)
-          valid = constant?(action) or (thread_file? and quoted_grant?(action))
+
+          valid =
+            constant?(action) or (thread_file? and quoted_grant?(action)) or
+              (String.ends_with?(file, "/schema/helper/queries.ex") and quoted_grant?(action))
+
           {node, if(valid, do: acc, else: [action | acc])}
 
         {:=, _, [{:actions, _, _}, {:%{}, _, pairs}]} = node, acc when thread_file? ->

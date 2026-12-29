@@ -11,6 +11,10 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 
 CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)。公开门面及 Passport 全模块（含私有函数、宏、委托）禁用 `get_` 和 `load_` 前缀。直接写 `Passport.global_scope/1` 和 `CMS.community_passport_scope/2` 等资源名，按条件查询用 `community_by_slug/1`。改名同步调用方、seed 和测试，运行 `pnpm check:cms-facade-boundary`。
 
+## 先复用共享基础设施
+
+跨入口改动先按[共享入口原则](../../../docs/architecture/contracts.md#共享入口的设计原则)追踪声明、生成、执行与消费者。已有能力不足时优先改进原设施，避免为客户端新增平行的 Schema、权限表、校验 DSL 或 View。授权审查从 Schema 注入的首个守卫算起，按[字段内复用检查](../../../docs/architecture/passport-request-scope.md#凭据入口的复用检查)核对同一字段读取权限事实的次数，保留事务内复核。
+
 ## 优先跑通验收路径
 
 - 根据用户要求，找出能证明目标已达成的最短流程及其环境前提。先跑通主流程，再查异常情况。验证写入时，从真实产品入口操作，然后以预期读者的身份刷新页面或重新读取，确认改动已保存。无关发现另行记录。

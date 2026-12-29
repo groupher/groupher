@@ -1600,8 +1600,12 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:error, ErrorCat.invalid_ticket_content()}
   end
 
-  defp ensure_update_lifecycle(:internal, _article, _expected_lifecycle_version) do
+  defp ensure_update_lifecycle(:internal, _article, nil) do
     {:ok, :pass}
+  end
+
+  defp ensure_update_lifecycle(:internal, _article, _expected_lifecycle_version) do
+    {:error, ErrorCat.invalid_ticket_content()}
   end
 
   defp ensure_update_lifecycle(:public, %Article{} = article, expected_lifecycle_version)

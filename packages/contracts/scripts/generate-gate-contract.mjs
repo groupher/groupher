@@ -6,7 +6,7 @@ import { validateGateContract } from './validate-gate-contract.mjs'
 
 const root = new URL('../', import.meta.url)
 const repo = new URL('../../', root)
-const source = JSON.parse(await readFile(new URL('gate.contract.json', root), 'utf8'))
+const source = JSON.parse(await readFile(new URL('permissions/actions.contract.json', root), 'utf8'))
 const tsTarget = new URL('src/gate.generated.ts', root)
 const exTarget = new URL('../../backend/api/lib/groupher_server/passport/gate_action.ex', root)
 
@@ -36,13 +36,14 @@ const functionFor = (action) => action.replaceAll('.', '_')
 const toTs = (value) => JSON.stringify(value)
 const toElixirStringList = (values) =>
   `[${values.map((value) => JSON.stringify(value)).join(', ')}]`
-const toElixirThreadMap = (entries) =>
-  `%{${Object.entries(entries)
-    .map(
-      ([thread, dependencies]) =>
-        `${JSON.stringify(thread)} => ${toElixirStringList(dependencies)}`,
-    )
-    .join(', ')}}`
+const toElixirThreadMap = (entries) => {
+  const pairs = Object.entries(entries).map(
+    ([thread, dependencies]) => `${JSON.stringify(thread)} => ${toElixirStringList(dependencies)}`,
+  )
+  const inline = `%{${pairs.join(', ')}}`
+  if (`      requires_thread: ${inline}`.length <= 98) return inline
+  return `%{\n        ${pairs.join(',\n        ')}\n      }`
+}
 
 const tsActions = permissions.map(({ action }) => `  ${keyFor(action)}: '${action}',`).join('\n')
 const tsThreads = threads.map((thread) => `  ${threadKeyFor(thread)}: '${thread}',`).join('\n')
@@ -116,7 +117,7 @@ defmodule GroupherServer.Passport.GateAction do
   @moduledoc """
   Generated action names and permission metadata shared by Phoenix and frontend Gate.
 
-      gate.contract.json
+      permissions/actions.contract.json
         -> TypeScript GATE_ACTION / GATE_PERMISSION
         -> Phoenix GateAction
         -> Passport Catalog
@@ -171,5 +172,8 @@ if (process.argv.includes('--check')) {
     process.exitCode = 1
   }
 } else {
-  await Promise.all(outputs.map(([target, content]) => writeFile(target, content)))
+  await Promise.all(outputs.map(async ([target, content]) => {
+    const actual = await readFile(target, 'utf8').catch(() => '')
+    if (actual !== content) await writeFile(target, content)
+  }))
 }

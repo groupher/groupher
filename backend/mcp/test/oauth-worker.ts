@@ -12,6 +12,8 @@ interface Env extends TokenEnvironment {
   PROOF_KEY: string
   REAL_PHOENIX: boolean
   FEEDBACK_ENABLED: boolean
+  DISCOVERY_EXPERIMENT?: string
+  ENTRY_LIMIT?: string
 }
 let nextId = 0
 
@@ -23,6 +25,8 @@ const localBindings = (env: Env) => ({
   MCP_LOCAL_PROVISION_TOKEN: 'local-registration-fixture',
   PHOENIX_BROWSER_GRAPHQL: 'https://phoenix.test/graphql',
   PHOENIX_MCP_GRAPHQL: 'https://phoenix.test/mcp/graphql',
+  MCP_DISCOVERY_EXPERIMENT: env.DISCOVERY_EXPERIMENT,
+  MCP_ENTRY_REQUESTS_PER_MINUTE: env.ENTRY_LIMIT,
   MCP_INSIGHTS_ENABLED: env.REAL_PHOENIX ? 'true' : 'false',
   MCP_INSIGHTS_FEEDBACK_ENABLED: env.FEEDBACK_ENABLED ? 'true' : 'false',
   SERVICE_AUTH_TOKEN_ENDPOINT: 'https://auth.test/oauth2/token',

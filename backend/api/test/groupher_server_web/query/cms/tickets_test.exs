@@ -63,6 +63,26 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     {:ok, ~m(community post published_ticket actor guest_conn internal_conn)a}
   end
 
+  test "内部更新携带生命周期版本时返回业务错误且不改变工单版本", ctx do
+    ticket = ctx.published_ticket
+
+    assert {:error, _} =
+             CMS.Tickets.add_update(
+               ctx.community,
+               ticket.id,
+               "Internal update",
+               :internal,
+               nil,
+               ticket.lifecycle_version,
+               ticket.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, current} = CMS.Tickets.internal_ticket(ctx.community, ticket.id, ctx.actor)
+    assert current.workflow_version == ticket.workflow_version
+  end
+
   test "anonymous Post progress query executes through the real Ticket Gate", context do
     result =
       gq_query(context.guest_conn, S.Ticket.q(:post_progress), %{
@@ -176,7 +196,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
       CMS.Comments.create_comment(:doc, doc, mock_comment(), ctx.actor, Ecto.UUID.generate())
 
     mutation = """
-    mutation LinkTicketSource($community: String!, $ticketId: ID!, $commandId: ID!, $version: Int!, $path: TicketSourcePathInput!) {
+    mutation LinkTicketSource($community: String!, $ticketId: UUID!, $commandId: UUID!, $version: Int!, $path: TicketSourcePathInput!) {
       linkTicketSource(community: $community, ticketId: $ticketId, commandId: $commandId,
         expectedWorkflowVersion: $version, type: COMMENT, sourcePath: $path) {
         sources { type parentThread parentNumber commentNumber }
@@ -217,7 +237,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
       )
 
     mutation = """
-    mutation SetTicketDependency($community: String!, $id: ID!, $pred: ID!, $version: Int!, $commandId: ID!) {
+    mutation SetTicketDependency($community: String!, $id: UUID!, $pred: UUID!, $version: Int!, $commandId: UUID!) {
       setTicketDependency(community: $community, id: $id, predecessorId: $pred, predecessorEndpoint: START,
         successorEndpoint: FINISH, present: true, expectedWorkflowVersion: $version, commandId: $commandId) { id }
     }
@@ -236,7 +256,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     assert id == ticket.id
 
     query = """
-    query Edges($community: String!, $id: ID!) {
+    query Edges($community: String!, $id: UUID!) {
       ticketDependenciesInternal(community: $community, id: $id) { predecessorTitle successorEndpoint waiting }
     }
     """

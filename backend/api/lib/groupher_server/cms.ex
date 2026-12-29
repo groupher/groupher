@@ -307,15 +307,20 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Command.Receipt.Outcomes,
     as: :read
 
-  @doc "Communities where the browser user is Lord."
-  defdelegate credential_communities(user),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :communities
+  @doc "读取用户当前担任 Lord 的社区。"
+  def lord_communities(user_id) do
+    {:ok, __MODULE__.Communities.Admins.Lords.communities(user_id)}
+  end
 
-  @doc "Passport actions currently open to MCP credentials."
-  defdelegate mcp_open_actions,
-    to: GroupherServer.CMS.Gate.PassportAccess.Mcp,
-    as: :open_actions
+  @doc "读取用户当前担任 Lord 的社区 ID。"
+  def lord_community_ids(user_id) do
+    {:ok, __MODULE__.Communities.Admins.Lords.community_ids(user_id)}
+  end
+
+  @doc "检查用户是否为指定社区的 Lord。"
+  def community_lord?(user_id, community_id) do
+    {:ok, __MODULE__.Communities.Admins.Lords.member?(user_id, community_id)}
+  end
 
   @doc "Consumes one Widget read from a shared request quota."
   defdelegate consume_widget_quota(type, key), to: __MODULE__.Widgets.Quota, as: :consume
@@ -348,50 +353,6 @@ defmodule GroupherServer.CMS do
 
   @doc "Replaces the specified installation ID and invalidates the previous one."
   defdelegate rotate_widget_installation(community, user, id), to: __MODULE__.Widgets, as: :rotate
-
-  @doc "Credential grant options for one community."
-  defdelegate credential_grant_options(community, user, open_actions),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :options
-
-  @doc "Pages credentials visible to the browser user."
-  defdelegate page_credentials(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :page
-
-  @doc "Creates a credential for the browser user."
-  defdelegate create_credential(user, args, open_actions),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :create
-
-  @doc "Issues the MCP credential approved by the signed-in browser user."
-  defdelegate issue_mcp_credential(user, binding, request_id),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials
-
-  @doc "Adds a grant to a credential."
-  defdelegate add_credential_grant(user, args, actions_by_type),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :add_grant
-
-  @doc "Updates a grant on a credential."
-  defdelegate update_credential_grant(user, args, actions_by_type),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :update_grant
-
-  @doc "Revokes a grant from a credential."
-  defdelegate revoke_credential_grant(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :revoke_grant
-
-  @doc "Rotates a credential secret."
-  defdelegate rotate_credential(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :rotate
-
-  @doc "Revokes a credential."
-  defdelegate revoke_credential(user, args),
-    to: __MODULE__.Gate.PassportAccess.Workflows.Credentials,
-    as: :revoke
 
   @doc "Redeems one bounded acceptance credential for the trusted Auth service."
   defdelegate redeem_production_seed_login(credential, metadata),
@@ -1523,6 +1484,18 @@ defmodule GroupherServer.CMS do
   defdelegate page_ticket_feedback(type, community, args, actor \\ nil),
     to: GroupherServer.CMS.Tickets,
     as: :feedback_page
+
+  @doc "校验建单时显式传入的标题和摘要。"
+  defdelegate validate_ticket_creation(attrs), to: __MODULE__.Tickets, as: :validate_creation
+
+  @doc "返回建单标题与摘要的 UTF-8 字节限制。"
+  defdelegate ticket_creation_limits(), to: __MODULE__.Tickets, as: :creation_limits
+
+  @doc "返回工单进度更新正文的字节上限。"
+  defdelegate ticket_update_body_limit(), to: __MODULE__.Model.TicketUpdate, as: :body_limit
+
+  @doc "按收据的 UUID 语义核验命令标识。"
+  defdelegate validate_command_id(value), to: __MODULE__.Command.Receipt
 
   @doc "Returns the static page size for Ticket offset reads."
   defdelegate ticket_default_page_size(),
@@ -2782,6 +2755,19 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.DocTree.Commands.ReleaseQueue,
     as: :execute
 
+  @doc "判断社区是否启用了给定文章板块。"
+  defdelegate community_thread_enabled?(community, thread),
+    to: GroupherServer.CMS.Communities.Enable,
+    as: :thread?
+
+  @doc "读取社区当前生效的分页配置。"
+  defdelegate community_pagination_mode(slug),
+    to: GroupherServer.CMS.Dashboard.PagiMode,
+    as: :for_community
+
+  @doc "生成文章的公开路径。"
+  defdelegate article_url(target), to: GroupherServer.CMS.FrontDesk
+
   @doc "Delegates GroupherServer.CMS.FrontDesk.community/1 through the CMS Context boundary."
   defdelegate resolve_community_ref(arg1), to: GroupherServer.CMS.FrontDesk, as: :community
 
@@ -3671,6 +3657,11 @@ defmodule GroupherServer.CMS do
   defdelegate community_passport_scope(actor, community),
     to: __MODULE__.Gate.PassportAccess,
     as: :community_scope
+
+  @doc "列出当前凭据仍可访问的社区和能力。"
+  defdelegate authorized_communities(actor, actions),
+    to: __MODULE__.Gate.PassportAccess.CredentialScope,
+    as: :authorized_communities
 
   @doc "Pages Community Article Trash through the CMS Context boundary."
   defdelegate page_community_trash(community_ref, actor, thread, pagi),

@@ -2,14 +2,14 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
   @moduledoc "为三来源原型创建有来源标记、可重入的本地受控样本。"
   import Plug.Conn
   import Ecto.Query, only: [from: 2]
-  alias GroupherServer.{CMS, Monitor, Repo}
+  alias GroupherServer.{Auth, CMS, Monitor, Repo}
   alias GroupherServer.Seed.Run
   alias GroupherServer.Seed.MonitorApiPlug
 
   def run(run, %{"alias" => name, "community" => slug}) do
     with {:ok, user, binding} <- Run.user(run, name),
          %CMS.Model.Community{} = community <- Repo.get_by(CMS.Model.Community, slug: slug),
-         {:ok, permitted} <- CMS.credential_communities(user),
+         {:ok, permitted} <- CMS.lord_communities(user.id),
          true <- Enum.any?(permitted, &(&1.id == community.id)) do
       key = "monitor_v3:" <> slug
 
@@ -76,7 +76,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
     now = DateTime.utc_now(:second)
 
     with {:ok, credential} <-
-           CMS.create_credential(
+           Auth.create_credential(
              user,
              %{
                mode: :api,
@@ -87,7 +87,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
              ["analysis.web.read"]
            ),
          {:ok, requests} <- requests(credential.token, community.slug),
-         {:ok, _} <- CMS.revoke_credential(user, %{id: credential.credential.id}),
+         {:ok, _} <- Auth.revoke_credential(user, %{id: credential.credential.id}),
          {:ok, log} <- logs(user, community, now),
          {:ok, calls} <- mcp(user, community, now) do
       # 与真实调度步长对齐，避免 Cron 在两个确认窗口之间插入不同相位。
@@ -182,7 +182,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
           Monitor.mcp_call_record(%{
             call_id: id,
             request_id: Ecto.UUID.generate(),
-            tool: "community_analysis_pages",
+            tool: "analysis_trend_pages",
             occurred_at: now,
             duration_ms: 12,
             result: "rejected",
@@ -253,7 +253,7 @@ defmodule GroupherServer.Seed.Monitor.Prepare do
           where:
             f.environment == ^identity.environment and f.scope_key == ^identity.scope_key and
               f.source == "mcp" and f.detector == "mcp_parameter_error" and
-              f.component == "community_analysis_pages" and f.reason == "days:invalid_input" and
+              f.component == "analysis_trend_pages" and f.reason == "days:invalid_input" and
               f.active and f.status == "open" and f.created_at <= ^DateTime.utc_now(:second) and
               fragment("? @> ?", f.evidence_refs, type(^calls, {:array, Ecto.UUID}))
         )

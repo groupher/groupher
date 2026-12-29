@@ -17,7 +17,4 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.ErrorCat do
   error(:unknown_role, code: 4358)
   error(:permission_dependency_missing, code: 4359)
   error(:permission_revision_conflict, code: 4360)
-  error(:credential_not_found, code: 4361)
-  error(:credential_conflict, code: 4362)
-  error(:credential_invalid, code: 4363)
 end

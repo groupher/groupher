@@ -1,28 +1,21 @@
-defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
+defmodule GroupherServer.Auth.CredentialManagement do
   @moduledoc """
-  Unified API/MCP credential management under community Lord authority.
+  统一管理 API 和 MCP 凭据，按社区 Lord 成员事实及 Passport 权限复核授予范围。
 
       Browser session -> Credential workflow -> Credential + Grant
   """
 
-  alias GroupherServer.{Accounts, CMS, ErrorCat, Passport}
-  alias CMS.Communities.Admins.Lords
-  alias CMS.Gate.PassportAccess
-  alias PassportAccess.ErrorCat, as: PassportErrorCat
-  alias PassportAccess.Mcp
+  alias GroupherServer.{Accounts, Auth, CMS, ErrorCat, Passport}
+  alias Auth.CredentialErrors
 
   @default_page 1
   @default_size 20
   @max_size 100
 
-  def communities(user) do
-    {:ok, Lords.communities(user.id)}
-  end
-
   def options(community_ref, user, open_actions) do
     with {:ok, community} <- resolve_community(community_ref),
-         true <- Lords.member?(user.id, community.id),
-         {:ok, scope} <- PassportAccess.community_scope(user, community) do
+         {:ok, true} <- CMS.community_lord?(user.id, community.id),
+         {:ok, scope} <- CMS.community_passport_scope(user, community) do
       options =
         for action <- editable_actions(open_actions, user, scope) do
           %{action: action, requires: requirements(action)}
@@ -38,7 +31,7 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
     with {:ok, filters} <- filters(args),
          {:ok, page, size} <- pagination(args[:pagi]) do
       filters = Map.put(filters, :limit, size) |> Map.put(:offset, (page - 1) * size)
-      ids = Lords.community_ids(user.id)
+      {:ok, ids} = CMS.lord_community_ids(user.id)
 
       result =
         Accounts.page_credentials(user.id, ids, filters, %{limit: size, offset: filters.offset})
@@ -53,16 +46,10 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
     end
   end
 
-  def issue_mcp_credential(user, binding, request_id) do
-    grants =
-      case binding.community do
-        nil -> []
-        slug -> [%{community: slug, permissions: %{"analysis.web.read" => true}}]
-      end
-
+  def issue_mcp_credential(user, binding, grants, actions, request_id) do
     with true <- Accounts.delegation_subject(user) == "user:" <> binding.user_subject,
          {:ok, _} <- validate_name(binding.client_name),
-         {:ok, prepared} <- prepare_grants(grants, user, :mcp, Mcp.open_actions()) do
+         {:ok, prepared} <- prepare_grants(grants, user, :mcp, actions) do
       Accounts.issue_mcp_credential(user, binding, prepared, request_id)
     else
       false -> {:error, permission_denied()}
@@ -219,13 +206,15 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
 
   defp decorated(id, user) do
     with {:ok, credential} <- Accounts.get_credential(id) do
-      lord_ids = MapSet.new(Lords.community_ids(user.id))
+      {:ok, ids} = CMS.lord_community_ids(user.id)
+      lord_ids = MapSet.new(ids)
       decorate(credential, user, lord_ids)
     end
   end
 
   defp decorate_credential(credential, user) do
-    lord_ids = MapSet.new(Lords.community_ids(user.id))
+    {:ok, ids} = CMS.lord_community_ids(user.id)
+    lord_ids = MapSet.new(ids)
     decorate(credential, user, lord_ids)
   end
 
@@ -298,9 +287,9 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   end
 
   defp require_lord_for_empty([], user) do
-    case Lords.communities(user.id) do
-      [] -> {:error, permission_denied()}
-      _ -> {:ok, nil}
+    case CMS.lord_communities(user.id) do
+      {:ok, []} -> {:error, permission_denied()}
+      {:ok, _} -> {:ok, nil}
     end
   end
 
@@ -313,13 +302,13 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   defp prepare_grants(grants, user, mode, open_actions) do
     Enum.reduce_while(grants, {:ok, []}, fn grant, {:ok, acc} ->
       with {:ok, community} <- resolve_community(grant.community),
-           true <- Lords.member?(user.id, community.id),
+           {:ok, true} <- CMS.community_lord?(user.id, community.id),
            false <- Enum.any?(acc, &(&1.community_id == community.id)),
            {:ok, permissions} <-
              validate_permissions(mode, grant.permissions, user, community, open_actions) do
         {:cont, {:ok, acc ++ [%{community_id: community.id, permissions: permissions}]}}
       else
-        false -> {:halt, {:error, permission_denied()}}
+        {:ok, false} -> {:halt, {:error, permission_denied()}}
         true -> {:halt, {:error, conflict("duplicate community grant")}}
         {:error, _} = error -> {:halt, error}
         _ -> {:halt, {:error, invalid_request("invalid grant")}}
@@ -329,7 +318,7 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
 
   defp update_permissions(mode, current, submitted, user, community, open_actions)
        when is_map(submitted) do
-    with {:ok, scope} <- PassportAccess.community_scope(user, community) do
+    with {:ok, scope} <- CMS.community_passport_scope(user, community) do
       editable = editable_actions(open_actions, user, scope)
       locked = Map.drop(current, editable)
       selected = Map.take(submitted, editable)
@@ -367,8 +356,9 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
     with {:ok, normalized} <- Passport.validate_permissions(:community, permissions),
          true <- Enum.all?(Map.keys(permissions), &(&1 in open_actions)),
          true <- Enum.all?(Map.keys(permissions), &(Map.get(permissions, &1) == true)),
-         {:ok, scope} <- PassportAccess.community_scope(user, community),
-         true <- Enum.all?(Map.keys(normalized), &allowed?(user, scope, &1)) do
+         {:ok, scope} <- CMS.community_passport_scope(user, community),
+         editable = editable_actions(open_actions, user, scope),
+         true <- Enum.all?(Map.keys(normalized), &(&1 in editable)) do
       {:ok, normalized}
     else
       _ -> {:error, invalid_request("invalid permissions")}
@@ -381,17 +371,16 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
 
   defp editable_actions(open_actions, user, scope) do
     Enum.filter(open_actions, fn action ->
-      match?({:ok, %{scope: :community, grantable: true}}, Passport.action(action)) and
-        allowed?(user, scope, action)
-    end)
-  end
+      with {:ok, %{scope: :community, grantable: true, requires_thread: threads}} <-
+             Passport.action(action) do
+        dependencies = Enum.flat_map(Map.values(threads), & &1)
 
-  defp allowed?(user, scope, action) do
-    case Passport.allowed?(user, scope, action) do
-      true -> true
-      {:ok, true} -> true
-      _ -> false
-    end
+        Enum.all?(dependencies, &(&1 in open_actions)) and
+          Passport.delegable?(user, scope, action)
+      else
+        _ -> false
+      end
+    end)
   end
 
   defp requirements(action) do
@@ -446,7 +435,7 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   end
 
   defp resolve_community(ref) do
-    case GroupherServer.CMS.FrontDesk.community(ref) do
+    case CMS.resolve_community_ref(ref) do
       {:ok, community} -> {:ok, community}
       _ -> {:error, not_found("community not found")}
     end
@@ -457,7 +446,8 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   end
 
   defp lord_of_all?(user, grants) do
-    lord_ids = MapSet.new(Lords.community_ids(user.id))
+    {:ok, ids} = CMS.lord_community_ids(user.id)
+    lord_ids = MapSet.new(ids)
     Enum.all?(grants, &MapSet.member?(lord_ids, &1.community_id))
   end
 
@@ -544,8 +534,8 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Workflows.Credentials do
   defp grant_error(:permission_denied), do: permission_denied()
   defp grant_error(_), do: invalid_request("invalid grant")
 
-  defp permission_denied, do: PassportErrorCat.permission_denied()
-  defp not_found(message), do: PassportErrorCat.credential_not_found(message)
-  defp conflict(message), do: PassportErrorCat.credential_conflict(message)
-  defp invalid_request(message), do: PassportErrorCat.credential_invalid(message)
+  defp permission_denied, do: CMS.permission_denied_error()
+  defp not_found(message), do: CredentialErrors.credential_not_found(message)
+  defp conflict(message), do: CredentialErrors.credential_conflict(message)
+  defp invalid_request(message), do: CredentialErrors.credential_invalid(message)
 end

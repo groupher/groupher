@@ -10,6 +10,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
   alias GroupherServer.{Accounts, CMS, FrontDesk, Pagi}
   alias Accounts.Model.User
   alias CMS.Model.Community
+  alias GroupherServerWeb.GraphQL.PublicPagination
 
   @viewer_batch_size 100
 
@@ -78,8 +79,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
   end
 
   @doc "读取评论编辑框所需的编号、正文和版本，不组装互动状态。"
-  def comment_body(_root, %{comment: path}, resolution) do
-    FrontDesk.comment(path, Map.get(resolution.context, :cur_user), view: :body)
+  def comment_body(_root, %{comment: path}, info) do
+    alias GroupherServerWeb.GraphQL.PublicAdmission
+    view = if PublicAdmission.public_read?(info), do: :published_body, else: :body
+    FrontDesk.comment(path, PublicAdmission.viewer(info), view: view)
   end
 
   @doc "Resolves the canonical CommentPage with an independent PagiInput."
@@ -89,21 +92,22 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
           article: article,
           article_path: %{community: community, thread: thread}
         } = args,
-        %{context: context}
+        info
       ) do
     filter = Map.get(args, :filter) || %{}
     mode = Map.get(args, :mode, :replies)
-    pagi_input = Map.get(args, :pagi)
 
-    CMS.page_comments(
-      thread,
-      article.id,
-      community,
-      filter,
-      pagi_input,
-      mode,
-      Map.get(context, :cur_user)
-    )
+    with {:ok, pagi} <- PublicPagination.resolve(info, args[:pagi], community) do
+      CMS.page_comments(
+        thread,
+        article.id,
+        community,
+        filter,
+        pagi,
+        mode,
+        GroupherServerWeb.GraphQL.PublicAdmission.viewer(info)
+      )
+    end
   end
 
   @doc "Pages participants in the article's comments within its community and thread."
@@ -251,15 +255,17 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
   def comment_reply_page(
         _root,
         %{comment: comment, comment_path: %{article: %{community: community}}} = args,
-        %{context: context}
+        info
       ) do
-    CMS.page_comment_replies(
-      comment,
-      community,
-      Map.get(args, :filter) || %{},
-      Map.get(args, :pagi),
-      Map.get(context, :cur_user)
-    )
+    with {:ok, pagi} <- PublicPagination.resolve(info, args[:pagi], community) do
+      CMS.page_comment_replies(
+        comment,
+        community,
+        Map.get(args, :filter) || %{},
+        pagi,
+        GroupherServerWeb.GraphQL.PublicAdmission.viewer(info)
+      )
+    end
   end
 
   defp validate_viewer_batch(paths) when is_list(paths) and length(paths) <= @viewer_batch_size do

@@ -7,6 +7,7 @@ import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
+import { exerciseApiToken } from '../../fixtures/api-token-lifecycle'
 import { hub, seed, seedAs } from '../../fixtures/seed'
 
 type Alias = 'owner' | 'only-mcp' | 'no-access' | 'platform-api-only'
@@ -14,6 +15,7 @@ type Prepared = {
   run: string
   workspace: string
   other: string
+  findingsReady: boolean
   failed: boolean
   tokens: Map<Alias, string>
 }
@@ -23,7 +25,7 @@ type Monitor = {
   other: string
 }
 
-const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
+const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prepared: Prepared }>({
   prepared: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright要求显式空解构声明无额外worker依赖。
     async ({}, use) => {
@@ -38,6 +40,7 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
         run,
         workspace,
         other: `monitor-${createHash('sha256').update(run).digest('hex').slice(0, 12)}-other`,
+        findingsReady: Boolean(supplied),
         failed: false,
         tokens: new Map(),
       }
@@ -115,7 +118,6 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
             '--title',
             'Monitor scope isolation',
           )
-          await seed(run, 'case', 'monitor-v3', '--as', 'owner', '--community', 'home')
         }
         await use(state)
         finished = true
@@ -128,7 +130,14 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
     },
     { scope: 'worker', timeout: 240_000 },
   ],
-  monitor: async ({ browser, prepared }, use, testInfo) => {
+  monitor: async ({ workspaceSession, prepared }, use) => {
+    if (!prepared.findingsReady) {
+      await seed(prepared.run, 'case', 'monitor-v3', '--as', 'owner', '--community', 'home')
+      prepared.findingsReady = true
+    }
+    await use(workspaceSession)
+  },
+  workspaceSession: async ({ browser, prepared }, use, testInfo) => {
     const contexts = [] as Awaited<ReturnType<typeof browser.newContext>>[]
     testInfo.annotations.push({ type: 'seed run', description: prepared.run })
     try {
@@ -319,12 +328,12 @@ test(
   async ({ monitor }, testInfo) => {
     const page = await monitor.open('owner', '/home/monitoring/mcp?lang=en')
     await page
-      .getByRole('button', { name: /community_analysis_pages · Parameter errors/ })
+      .getByRole('button', { name: /analysis_trend_pages · Parameter errors/ })
       .first()
       .click()
     let dialog = page.getByRole('dialog')
     await dialog
-      .getByRole('button', { name: /community_analysis_pages/ })
+      .getByRole('button', { name: /analysis_trend_pages/ })
       .first()
       .click()
     dialog = page.getByRole('dialog')
@@ -347,7 +356,7 @@ test(
   'platform MCP keeps its existing product preview and manual disposition controls',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.platform-mcp' } },
   async ({ monitor }, testInfo) => {
-    const listUrl = `${monitor.workspace}/mcp-insights?view=findings&lang=en&findingTool=community_analysis_pages&findingStatus=ALL&history=true`
+    const listUrl = `${monitor.workspace}/mcp-insights?view=findings&lang=en&findingTool=analysis_trend_pages&findingStatus=ALL&history=true`
     const page = await monitor.open('owner', new URL(listUrl).pathname + new URL(listUrl).search)
     const listResponse = page.waitForResponse(
       (response) => response.request().postData()?.includes('query PlatformMcpFindings(') === true,
@@ -364,7 +373,7 @@ test(
       (response) => response.request().postData()?.includes('query PlatformMcpFinding(') === true,
     )
     await page
-      .getByRole('link', { name: /community_analysis_pages.*Parameter errors/ })
+      .getByRole('link', { name: /analysis_trend_pages.*Parameter errors/ })
       .first()
       .click()
     const finding = (await (await detailResponse).json()).data.mcpFinding
@@ -447,7 +456,7 @@ test(
     await page.screenshot({ path: testInfo.outputPath('platform-list-snapshot-stale.png') })
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(
-      page.getByRole('link', { name: /community_analysis_pages.*Resolved/ }).first(),
+      page.getByRole('link', { name: /analysis_trend_pages.*Resolved/ }).first(),
     ).toBeVisible()
     expect(new URL(page.url()).searchParams.has('findingCursor')).toBe(false)
     await writeFile(
@@ -586,5 +595,43 @@ test(
     await page.reload()
     await expect(page).toHaveURL(original)
     await expect(page.getByRole('heading', { name: 'API', exact: true })).toBeVisible()
+  },
+)
+
+test(
+  'API and MCP expose independent community grant options',
+  {
+    annotation: { type: 'e2e-key', description: 'workspace.monitor.credential-options' },
+  },
+  async ({ workspaceSession }) => {
+    const api = await workspaceSession.open('owner', '/home/third-part/api-tokens?lang=en')
+    await expect(api.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
+    await expect(api.getByRole('checkbox', { name: 'Read internal tickets' })).toBeVisible()
+
+    const zh = await workspaceSession.open('owner', '/home/third-part/api-tokens?lang=zh')
+    await expect(zh.getByRole('checkbox', { name: '读取网站分析数据' })).toBeVisible()
+    await expect(zh.getByRole('checkbox', { name: '读取内部工单' })).toBeVisible()
+    const mcp = await workspaceSession.open('owner', '/home/third-part/mcp-authorizations?lang=en')
+    await mcp.getByText('Advanced', { exact: true }).click()
+    await expect(mcp.getByText('Use a manual credential to run a local MCP server.')).toBeVisible()
+    const create = mcp.getByRole('button', { name: 'Create', exact: true })
+    await expect(async () => {
+      if (!(await mcp.locator('input[name=name]').isVisible())) await create.click()
+      await expect(mcp.locator('input[name=name]')).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 15000 })
+    await expect(mcp.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
+    await expect(mcp.getByRole('checkbox', { name: 'Read internal tickets' })).toBeVisible()
+  },
+)
+
+test(
+  'API token lifecycle through the managed workspace',
+  {
+    annotation: { type: 'e2e-key', description: 'workspace.monitor.credential-lifecycle' },
+  },
+  async ({ workspaceSession, request }) => {
+    const page = await workspaceSession.open('owner', '/home/third-part/api-tokens?lang=en')
+    const root = process.env.CI === 'true' ? 'http://127.0.0.1:4001' : await hub('url', 'phoenix')
+    await exerciseApiToken(page, request, new URL('/graphql', root).href)
   },
 )
