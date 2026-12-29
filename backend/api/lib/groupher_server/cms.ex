@@ -1281,6 +1281,11 @@ defmodule GroupherServer.CMS do
   @doc "Delegates GroupherServer.CMS.Articles.Bindings.all/1 through the CMS Context boundary."
   defdelegate articles_bindings_all(arg1), to: GroupherServer.CMS.Articles.Bindings, as: :all
 
+  @doc "按当前读取者的社区和文章访问范围批量取统计。"
+  defdelegate article_stats_for_viewer(community, thread, inner_ids, viewer),
+    to: GroupherServer.CMS.ArticleStats,
+    as: :read_for_viewer
+
   @doc "Reads one binding by stable Article and Community identities."
   defdelegate article_binding(article_id, community_id),
     to: GroupherServer.CMS.Articles.Bindings,

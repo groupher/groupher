@@ -249,8 +249,14 @@ defmodule GroupherServer.CMS.ArticleStats do
           {:ok, [map()]} | {:error, term()}
   def read_public(community_ref, thread, inner_ids)
       when is_binary(community_ref) and is_atom(thread) and is_list(inner_ids) do
+    read_for_viewer(community_ref, thread, inner_ids, nil)
+  end
+
+  @doc "按当前读取者的社区及文章 Gate 批量回读统计。"
+  def read_for_viewer(community_ref, thread, inner_ids, viewer)
+      when is_binary(community_ref) and is_atom(thread) and is_list(inner_ids) do
     with {:ok, inner_ids} <- normalize_inner_ids(inner_ids),
-         {:ok, stats} <- read_public_batch(community_ref, thread, inner_ids) do
+         {:ok, stats} <- read_visible_batch(community_ref, thread, inner_ids, viewer) do
       {:ok, stats}
     else
       {:error, _} = error -> error
@@ -279,12 +285,12 @@ defmodule GroupherServer.CMS.ArticleStats do
     end
   end
 
-  defp read_public_batch(_community_ref, _thread, []), do: {:ok, []}
+  defp read_visible_batch(_community_ref, _thread, [], _viewer), do: {:ok, []}
 
-  defp read_public_batch(community_ref, thread, inner_ids) do
-    case FrontDesk.community(community_ref) do
+  defp read_visible_batch(community_ref, thread, inner_ids, viewer) do
+    case FrontDesk.community(community_ref, viewer, []) do
       {:ok, %Community{id: community_id}} ->
-        public_binding_ids = Pagination.public_binding_ids(thread)
+        public_binding_ids = Pagination.public_binding_ids(thread, viewer)
 
         rows =
           Article
