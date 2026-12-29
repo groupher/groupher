@@ -10,7 +10,7 @@ A0 选型收官，见[最终决策](../feature/interaction/roadmap/async-reactio
 
 ## 为什么让 Worker 运行时组批
 
-[现行 Dispatcher](../../backend/api/lib/groupher_server/cms/outbox/dispatcher.ex) 一次领取 100 条，满批立即再取，空闲等待 250 ms。`Oban.insert_all` 后校验 Job 数等于事件数。增大领取数量仍会执行同样多次 Worker。
+[现行 Dispatcher](../../backend/api/lib/groupher_server/cms/outbox/dispatcher.ex) 每批最多领取 100 条，满批立即再取。连续空批从 250 ms 开始逐次翻倍，最多等待 4 秒。`Oban.insert_all` 后校验 Job 数等于事件数。增大领取数量仍会执行同样多次 Worker。
 
 | 选择             | 持久化内容                       | 失败后                             | 取舍                                         |
 | ---------------- | -------------------------------- | ---------------------------------- | -------------------------------------------- |

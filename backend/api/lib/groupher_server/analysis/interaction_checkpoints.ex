@@ -10,11 +10,6 @@ defmodule GroupherServer.Analysis.InteractionCheckpoints do
   alias Analysis.ArticleInsights.Calendar
   alias Analysis.Model.{InteractionCheckpoint, InteractionHour, InteractionProgress}
 
-  @doc "是否存在须修正的完整周或尚未生成的周期检查点。"
-  def pending? do
-    Repo.exists?(pending_query())
-  end
-
   @doc "每次最多修复二十五个目标各一个周段，不依赖新增互动。"
   def repair do
     ids =
@@ -86,7 +81,8 @@ defmodule GroupherServer.Analysis.InteractionCheckpoints do
     end
   end
 
-  defp pending_query do
+  @doc "复用累计检查点修复条件，供派发器探测。"
+  def pending_query do
     boundary = Calendar.floor(DateTime.utc_now(:second), :week)
 
     retry_before = DateTime.add(DateTime.utc_now(:second), -5, :second)
