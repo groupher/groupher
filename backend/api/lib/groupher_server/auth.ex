@@ -26,6 +26,9 @@ defmodule GroupherServer.Auth do
     to: __MODULE__.CredentialManagement,
     as: :page
 
+  @doc "返回凭据列表实际使用的 Offset 页大小。"
+  defdelegate credential_page_size(pagi), to: __MODULE__.CredentialManagement, as: :page_size
+
   @doc "Creates a credential for the browser user."
   defdelegate create_credential(user, args, open_actions),
     to: __MODULE__.CredentialManagement,

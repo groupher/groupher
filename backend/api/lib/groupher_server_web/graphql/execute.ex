@@ -8,7 +8,7 @@ defmodule GroupherServerWeb.GraphQL.Execute do
   @behaviour Plug
 
   alias GroupherServerWeb.{ApiTokenContext, Context, CredentialGraphQL}
-  alias GroupherServerWeb.GraphQL.Authorization
+  alias GroupherServerWeb.GraphQL.{Authorization, BatchGuard}
   alias GroupherServerWeb.Middleware.BrowserCsrf
 
   @impl Plug
@@ -32,12 +32,14 @@ defmodule GroupherServerWeb.GraphQL.Execute do
         end
 
       {:bearer, _token} ->
-        with %{halted: false} = conn <- Context.call(conn, require_bearer: true) do
+        with %{halted: false} = conn <- BatchGuard.call(conn),
+             %{halted: false} = conn <- Context.call(conn, require_bearer: true) do
           CredentialGraphQL.call(conn, ordinary)
         end
 
       :absent ->
-        with %{halted: false} = conn <- BrowserCsrf.call(conn, ordinary),
+        with %{halted: false} = conn <- BatchGuard.call(conn),
+             %{halted: false} = conn <- BrowserCsrf.call(conn, ordinary),
              %{halted: false} = conn <- Context.call(conn, []) do
           Absinthe.Plug.call(conn, ordinary)
         end

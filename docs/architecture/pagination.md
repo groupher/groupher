@@ -26,14 +26,14 @@ Community 父路由从请求读取 `Sec-CH-UA-Mobile`。仅值 `?1` 选择 `pagi
 
 ## 2. 输入、执行与输出
 
-业务 filter 不得包含 page/size/first/after。所有 GraphQL 分页参数放在独立 oneOf `PagiInput` 中：
+业务 filter 不得包含 page/size/first/after。社区和文章分页使用独立 oneOf `PagiInput`：
 
 ```graphql
 pagi: {offset: {page: 2, size: 20, configRevision: 7}}
 pagi: {cursor: {first: 20, after: "opaque-signed-cursor", configRevision: 7}}
 ```
 
-同一请求只能选择一种方式。省略 pagi 按资源有效配置读取第一页。配置存在时显式请求必须携带当前 revision；没有社区配置的资源不接收伪造的 revision。
+同一请求只能选择一种方式。省略 pagi 按资源有效配置读取第一页。配置存在时显式请求必须携带当前 revision；没有社区配置的资源不接收伪造的 revision。凭据列表使用独立 `OffsetPagiInput`，缺省 20 条，显式页大小限制为 1–100。GraphQL 成本回调复用该列表的页大小归一化。 [执行入口维护指南](graphql-execution.md#开发维护)
 
 ```text
 GraphQL / Domain

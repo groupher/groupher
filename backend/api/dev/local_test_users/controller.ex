@@ -31,8 +31,9 @@ defmodule GroupherServer.LocalTestUsers.Controller do
     end
   end
 
-  def graphql(conn, %{"query" => query, "variables" => vars})
-      when is_binary(query) and is_map(vars) do
+  def graphql(conn, %{"query" => query, "variables" => vars} = params)
+      when is_binary(query) and is_map(vars) and
+             not is_map_key(params, "_json") and not is_map_key(params, "operations") do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     if allowed?(conn) do

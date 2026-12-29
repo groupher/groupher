@@ -14,6 +14,7 @@ import {
 } from 'react'
 
 import { AUTH_EVENT, sessionChannel } from '~/auth'
+import { dismissLoginRequest } from '~/auth/login-request'
 import EVENT from '~/const/event'
 import useEvent from '~/hooks/useEvent'
 import { localDraftRepository } from '~/lib/localDraftHistory'
@@ -85,6 +86,11 @@ export default function Provider({ children, initData }: TProps) {
     [session],
   )
   const accountScope = getAccountScope(user)
+
+  useEffect(() => {
+    if (user) dismissLoginRequest()
+  }, [user])
+
   const refreshSession = useCallback(async (): Promise<void> => {
     await query.refetch()
   }, [query.refetch])

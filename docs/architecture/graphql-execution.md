@@ -13,7 +13,7 @@
 
 Widget 通过 `/api/widget/graphql` 校验安装及站点来源。MCP 客户端仍使用独立协议入口。 [API 域名迁移](../migrations/graphql-api-domain.md)
 
-浏览器 Cookie 请求使用 Absinthe.Plug 归一化的文档和 `operationName` 判定 mutation。请求含批量格式时，缺少 CSRF 凭据的 mutation 会在执行任何一项之前拒绝。现有 JSON 数组与批量包装格式沿用 Absinthe 的处理，Token 和复杂度上限按单文档、单操作执行。生产流量尚待核实，因此保留对外部 Batch 消费者的发布核验项。 [请求实现](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex) · [调用方清单](graphql-endpoint-inventory.md)
+浏览器 Cookie 请求使用 Absinthe.Plug 归一化的文档和 `operationName` 判定 mutation。普通 `/graphql` 只接收单个请求对象。JSON 数组以及含顶层 `_json` 或 `operations` 的请求在执行前返回 HTTP 400。匿名、Cookie 和普通 Bearer 的批量请求不执行 SQL。社区 API Token 沿用认证、计量及拒绝审计，随后返回批量格式错误。单文档多操作仍由 `operationName` 选择。外部客户端如使用批量格式，需改为逐次发送。 [批量请求检查](../../backend/api/lib/groupher_server_web/graphql/batch_guard.ex) · [请求实现](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex) · [调用方清单](graphql-endpoint-inventory.md)
 
 普通入口的单文档 Token 上限为 2048。基线中最高为 `Community` 的 310 Token。该上限在浏览器 CSRF 预解析和 Absinthe 执行阶段共用。Playground 的两种 Introspection 文档分别为 150 和 146 Token。 [共享预算](../../backend/api/lib/groupher_server_web/graphql/limits.ex) · [回放基线](roadmap/graphql-complexity-baseline.md)
 
@@ -35,7 +35,7 @@ API Token 已认证的请求若同时超过复杂度和缺少字段权限，会�
 
 ## 开发维护
 
-- **新增分页字段**。通过 `pagi()` 声明 `PagiInput` 和成本回调。缺省页大小沿用执行方的平台默认值。字段有独立策略时，用 `pagi/1` 绑定已有的静态默认值，省略整个输入和省略分支大小语义不同时用 `pagi/2` 分别传入。运行编译后分页覆盖检查，并用原生回放验证支持的分页模式、零成本选集和嵌套计分。 [分页声明](../../backend/api/lib/groupher_server_web/schema/helper/queries.ex) · [成本实现](../../backend/api/lib/groupher_server_web/graphql/pagi_cost.ex) · [分页合同](pagination.md)
+- **新增分页字段**。通过 `pagi()` 声明 `PagiInput` 和成本回调。缺省页大小沿用执行方的平台默认值。字段有独立策略时，用 `pagi/1` 绑定已有的静态默认值，省略整个输入和省略分支大小语义不同时用 `pagi/2` 分别传入。凭据列表的独立 `OffsetPagiInput` 通过 `PagiCost.for_offset/1` 复用 Auth 的页大小规则。运行编译后分页覆盖检查，并用原生回放验证支持的分页模式、零成本选集和嵌套计分。 [分页声明](../../backend/api/lib/groupher_server_web/schema/helper/queries.ex) · [成本实现](../../backend/api/lib/groupher_server_web/graphql/pagi_cost.ex) · [分页合同](pagination.md)
 - **调整客户端或 SSR 查询**。沿真实请求核对操作选集、分页模式、页大小和 revision。SSR 与浏览器复用分页变量构造。在回放中保留实际调用的代表性输入，覆盖适用的非默认配置与 Cursor。 [共享构造](../../frontend/core/lib/pagination/params.ts) · [样本采集器](../../contracts/graphql/scripts/graphql-complexity.mjs)
 - **维护回放清单**。新增或迁移内部服务操作时，按真实来源和操作名更新 [required-internal-operations.json](../../contracts/graphql/fixtures/required-internal-operations.json)。实际大页成功请求、零子成本场景与 SSR Cursor 更新 [required-pagination-samples.json](../../contracts/graphql/fixtures/required-pagination-samples.json)。受预算影响的通过点与拒绝点更新 [pagination-budget-boundaries.json](../../contracts/graphql/fixtures/pagination-budget-boundaries.json)。清单里的预期以真实输入和原生预算结果为依据。
 - **开放 API 或 MCP 操作**。新增公开根字段时，验证实际选集、缺权、复杂度和凭据来源，核对[公开合同](../migrations/public-contract-v2.md)中的渠道范围。
@@ -43,7 +43,7 @@ API Token 已认证的请求若同时超过复杂度和缺少字段权限，会�
 
 ## 验证与切换
 
-在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查所有公开 `PagiInput` 参数的回调。回放使用同一 Schema 和原生计分与预算阶段，在 Resolver 之前停止。边界样本只有在原生复杂度阶段拒绝且未超过 Token 上限时才通过预期拒绝检查。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
+在仓库根目录执行 `pnpm check:graphql-endpoints`、`pnpm check:graphql-complexity`。在 `backend/api` 执行 `mix graphql.check_pagi_complexity`，从已编译 Schema 检查所有公开 `PagiInput` 和 `OffsetPagiInput` 参数的回调。回放使用同一 Schema 和原生计分与预算阶段，在 Resolver 之前停止。边界样本只有在原生复杂度阶段拒绝且未超过 Token 上限时才通过预期拒绝检查。GraphQL Contract CI 执行这三项检查。 [合同 CI](../../.github/workflows/graphql-contract.yml) · [分页合同](pagination.md)
 
 生产入口已完成直接切换。后续发布逐环境核对活跃消费者的执行地址与身份，实测普通入口、IDE 及独立凭据入口，然后记录实际响应与 Worker 绑定。预算变更前复跑合法操作、真实 IDE 查询与 API/MCP 的真实调用。 [生产入口切换记录](graphql-endpoint-inventory.md#生产入口切换记录) · [冻结方案](roadmap/graphql-execution-and-pagination-cost.md)
 

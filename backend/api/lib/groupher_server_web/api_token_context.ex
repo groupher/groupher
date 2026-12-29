@@ -8,7 +8,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
 
   alias GroupherServer.{Auth, Monitor}
   alias GroupherServerWeb.CredentialAccess
-  alias GroupherServerWeb.GraphQL.{Authorization, ApiObservation}
+  alias GroupherServerWeb.GraphQL.{Authorization, ApiObservation, BatchGuard}
 
   def authenticate(conn, raw_token) do
     occurred_at = DateTime.utc_now(:second)
@@ -128,7 +128,7 @@ defmodule GroupherServerWeb.ApiTokenContext do
   end
 
   defp admit_operation(conn, credential) do
-    case single_operation(conn.params) do
+    case BatchGuard.single_operation(conn.params) do
       {:ok, :pass} ->
         Logger.metadata(credential_id: credential.id, user_id: credential.user_id)
 
@@ -167,8 +167,4 @@ defmodule GroupherServerWeb.ApiTokenContext do
         {:error, :origin}
     end
   end
-
-  defp single_operation(%{"_json" => _}), do: {:error, :batch}
-  defp single_operation(%{"operations" => _}), do: {:error, :batch}
-  defp single_operation(_params), do: {:ok, :pass}
 end
