@@ -746,15 +746,17 @@ defmodule GroupherServer.CMS do
     as: :subscription_article
 
   @doc "将本人 Ticket 订阅失败映射为稳定的领域错误。"
-  def ticket_subscription_error(:resource_unverified),
-    do: {:error, __MODULE__.Tickets.ErrorCat.not_found()}
+  def ticket_subscription_error(:resource_unverified) do
+    {:error, __MODULE__.Tickets.ErrorCat.not_found()}
+  end
 
   def ticket_subscription_error(:invalid_subscription_request) do
     {:error, __MODULE__.Tickets.ErrorCat.invalid_ticket_content()}
   end
 
-  def ticket_subscription_error(:stale_subscription),
-    do: {:error, __MODULE__.Tickets.ErrorCat.version_conflict()}
+  def ticket_subscription_error(:stale_subscription) do
+    {:error, __MODULE__.Tickets.ErrorCat.version_conflict()}
+  end
 
   def ticket_subscription_error(reason), do: {:error, reason}
 

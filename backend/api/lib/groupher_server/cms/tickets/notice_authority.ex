@@ -91,8 +91,9 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
 
   defp valid_boundary?(0, nil), do: true
 
-  defp valid_boundary?(current, original),
-    do: is_integer(original) and original > 0 and original <= current
+  defp valid_boundary?(current, original) do
+    is_integer(original) and original > 0 and original <= current
+  end
 
   @doc "读取原 Ticket 活动、当前 Gate 和连续绑定，不获取写锁。"
   def subscription_proof(%{type: :subs_ticket_scan, payload: data, meta: meta}, match) do
