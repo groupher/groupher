@@ -5,6 +5,9 @@ pre-commit:
     - name: check query invalidation boundary
       run: pnpm run check:query-invalidation
 
+    - name: check staged Elixir style
+      run: bun scripts/check-backend-staged.mjs
+
     - name: check backend context layout
       files: bun scripts/lefthook-files.mjs backend/api
       run: cd backend/api && mix lint.context

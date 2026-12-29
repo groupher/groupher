@@ -42,6 +42,8 @@
 
 ## Backend Test Failure Triage
 
+涉及全局数据、后台任务或测试顺序时，按[后端测试隔离](.agents/skills/grstack/references/backend-test-isolation.md)核对夹具归属和清理范围。
+
 - When a broad backend suite reports failures, first rerun each failure as a focused test against a fresh, isolated test database. Separate a production regression from stale rows, test ordering, and shared-database contamination before changing production code.
 - Tests that inspect a whole-database report or aggregate must assert only on rows owned by their fixtures. Do not require global reports to be empty when other tests can leave valid rows behind.
 - Do not choose the "latest" event by timestamp alone when multiple events can share a timestamp. Select by a stable identity or assert against the exact event created by the operation under test.

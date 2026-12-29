@@ -156,7 +156,7 @@ defmodule GroupherServer.Mixfile do
         "cmd bun ../../scripts/check-cms-facade-boundary.mjs"
       ],
       "lint.style": [
-        "cmd bun test --timeout 120000 ../../scripts/check-backend-raw-sql.test.mjs",
+        "cmd bun test --timeout 120000 ../../scripts/check-backend-raw-sql.test.mjs ../../scripts/check-backend-staged.test.mjs",
         "cmd elixir scripts/check_raw_sql.exs",
         "cmd bun ../../scripts/check-elixir-module-style.mjs",
         "cmd elixir scripts/rewrite_wrapped_inline_do.exs --check lib test"

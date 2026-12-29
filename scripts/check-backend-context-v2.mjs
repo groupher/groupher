@@ -370,6 +370,10 @@ export const backendContextV2SemanticFindings = ({
   const moduleToName = new Map(names.map((name) => [contextModule(name), name]))
   const moduleAlternation = [...moduleToName.keys()].sort((a, b) => b.length - a.length).join('|')
   const invocationSuffix = '(?:\\s*\\(|\\s+[^=]|\\s*\\/\\s*\\d+)'
+  const aliasedCall = new RegExp(
+    `(?<![A-Za-z0-9_.])([A-Z]\\w*)((?:\\.[A-Z]\\w*)*)\\.([a-z_][A-Za-z0-9_?!]*)(?=${invocationSuffix})`,
+    'g',
+  )
   const internalCall = new RegExp(
     `(?<![A-Za-z0-9_.])(?:GroupherServer\\.)?(${moduleAlternation})\\.([A-Z][A-Za-z0-9_.]*)\\.((?!t\\b)[a-z_][A-Za-z0-9_?!]*)${invocationSuffix}`,
     'g',
@@ -435,6 +439,20 @@ export const backendContextV2SemanticFindings = ({
         targetModule: internal ? `${match[1]}.${internal}` : match[1],
       })
     }
+    // 根分组里的嵌套 alias 同样需要检查跨 Context 调用。
+    for (const match of maskedSource.matchAll(/\balias\s+GroupherServer\.\{([^}]+)\}/g)) {
+      for (const entry of match[1].split(',')) {
+        if (!/^[A-Z]\w*(?:\.[A-Z]\w*)+$/.test(entry.trim())) continue
+        const [context, ...parts] = entry.trim().split('.')
+        if (!parts.length || !moduleToName.has(context)) continue
+        aliases.set(parts.at(-1), {
+          grouped: true,
+          internal: parts.join('.'),
+          targetName: moduleToName.get(context),
+          targetModule: entry.trim(),
+        })
+      }
+    }
     const groupedAlias = new RegExp(
       `\\balias\\s+(?:GroupherServer\\.)?(${moduleAlternation})\\.\\{([^}]+)\\}`,
       'gs',
@@ -445,6 +463,7 @@ export const backendContextV2SemanticFindings = ({
         .map((item) => item.trim())
         .filter((item) => /^[A-Z][A-Za-z0-9_.]*$/.test(item))) {
         aliases.set(entry.split('.').at(-1), {
+          grouped: true,
           internal: entry,
           targetName: moduleToName.get(match[1]),
           targetModule: `${match[1]}.${entry}`,
@@ -598,17 +617,18 @@ export const backendContextV2SemanticFindings = ({
         }
       }
 
-      const foreignDelegate = new RegExp(
-        `\\bto:\\s*(?:GroupherServer\\.)?(${moduleAlternation})\\.([A-Z][A-Za-z0-9_.]*)`,
-      ).exec(line)
-      if (foreignDelegate) {
-        const targetName = moduleToName.get(foreignDelegate[1])
-        if (targetName && targetName !== callerName) {
+      const delegate = /\bto:\s*(GroupherServer\.)?([A-Z]\w*)((?:\.[A-Z]\w*)*)(?![\w.])/.exec(line)
+      if (delegate) {
+        const local = delegate[1] ? null : aliases.get(delegate[2])
+        const targetModule = (local?.targetModule ?? delegate[2]) + delegate[3]
+        const context = targetModule.split('.')[0]
+        const targetName = moduleToName.get(context)
+        if (targetName && targetName !== callerName && targetModule !== context) {
           finding(findings, {
             category: 'context_boundary',
             file,
             line: index + 1,
-            message: `${callerName ?? 'runtime entrypoint'} must delegate through ${foreignDelegate[1]} instead of ${foreignDelegate[1]}.${foreignDelegate[2]}`,
+            message: `${callerName ?? 'runtime entrypoint'} must delegate through ${context} instead of ${targetModule}`,
             mode: registry.contexts[targetName]?.mode ?? 'strict',
           })
         }
@@ -628,24 +648,24 @@ export const backendContextV2SemanticFindings = ({
         })
       }
 
-      for (const [local, target] of aliases) {
-        if (!target.targetName) continue
-        const aliasCall = new RegExp(
-          `(?<![A-Za-z0-9_.])${local}\\.([a-z_][A-Za-z0-9_?!]*)(?:\\s*\\(|\\s+[^=]|\\s*\\/\\s*\\d+)`,
-        )
-        const aliasMatch = line.match(aliasCall)
-        if (!aliasMatch || aliasMatch[1] === 't' || aliasMatch[1] === 'error_pattern') continue
-        if (isGrantConstant(target.targetModule, aliasMatch[1])) continue
-        if (target.internal && target.targetName !== callerName) {
+      for (const match of line.matchAll(aliasedCall)) {
+        const target = aliases.get(match[1])
+        if (!target?.targetName || match[3] === 't' || match[3] === 'error_pattern') continue
+        // 下级模块检查覆盖分组 alias。普通 alias 的存量跨域调用需单独迁移。
+        if (match[2] && !target.grouped) continue
+        const targetModule = target.targetModule + match[2]
+        if (isGrantConstant(targetModule, match[3])) continue
+        const internal = target.internal || match[2]
+        if (internal && target.targetName !== callerName) {
           finding(findings, {
             category: 'context_boundary',
             file,
             line: index + 1,
-            message: `${callerName ?? 'runtime entrypoint'} must call ${contextModule(target.targetName)} instead of aliased ${target.targetModule}.${aliasMatch[1]}`,
+            message: `${callerName ?? 'runtime entrypoint'} must call ${contextModule(target.targetName)} instead of aliased ${targetModule}.${match[3]}`,
             mode: registry.contexts[target.targetName]?.mode ?? 'strict',
           })
         }
-        if (!target.internal) {
+        if (!internal) {
           const callerFacade = callerName && file === path.join(root, `${callerName}.ex`)
           if (callerFacade && callerName !== target.targetName) {
             edges.get(callerName)?.add(target.targetName)
