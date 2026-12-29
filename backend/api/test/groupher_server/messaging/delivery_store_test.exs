@@ -72,6 +72,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
 
                Repo.delete_all(deliveries)
                Repo.delete_all(facts)
+
                receipts =
                  from(r in "email_receipts",
                    prefix: "messaging",
@@ -219,6 +220,7 @@ defmodule GroupherServer.Test.Messaging.DeliveryStoreTest do
         Process.put(:delivery_write_fault, true)
         assert :ok = Agent.get(writer, fn _ -> :dets.close(table) end)
         assert {:error, :ledger_unavailable} = Provider.isolate(writer, [])
+
         assert {:ok, ^table} =
                  Agent.get(writer, fn _ ->
                    :dets.open_file(table, file: String.to_charlist(path), repair: false)

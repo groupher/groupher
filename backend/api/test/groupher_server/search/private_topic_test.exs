@@ -136,10 +136,18 @@ defmodule GroupherServer.Search.PrivateTopicTest do
              Search.match_many(%{resource | community_id: site.id + 1}, [entry], ctx)
 
     assert {:ok, tag} =
-             CMS.Communities.create_tag(site, :post, mock_attrs(:community_tag), owner, Ecto.UUID.generate())
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
 
     assert {:ok, _} = CMS.Communities.set_tag(post, tag.id, owner, Ecto.UUID.generate())
-    assert {:ok, %{"body" => {:ok, {:matched, current}}}} = Search.match_many(resource, [entry], ctx)
+
+    assert {:ok, %{"body" => {:ok, {:matched, current}}}} =
+             Search.match_many(resource, [entry], ctx)
 
     expected =
       [[tag.id, tag.slug]]
@@ -154,7 +162,10 @@ defmodule GroupherServer.Search.PrivateTopicTest do
     assert current.index_watermark == proof.index_watermark
 
     assert {:ok, _} = CMS.Communities.unset_tag(post, tag.id, owner, Ecto.UUID.generate())
-    assert {:ok, %{"body" => {:ok, {:matched, removed}}}} = Search.match_many(resource, [entry], ctx)
+
+    assert {:ok, %{"body" => {:ok, {:matched, removed}}}} =
+             Search.match_many(resource, [entry], ctx)
+
     assert removed.tag_digest == proof.tag_digest
 
     revoked = %{grant | action: :revoke, member_id: member_id, boundary: 2}
@@ -176,6 +187,10 @@ defmodule GroupherServer.Search.PrivateTopicTest do
              Search.match_many(resource, [%{entry | member_id: renewed}], ctx)
 
     assert {:ok, %{"body" => {:ok, :inaccessible}}} =
-             Search.match_many(%{resource | private_boundary: 4}, [%{entry | member_id: renewed}], ctx)
+             Search.match_many(
+               %{resource | private_boundary: 4},
+               [%{entry | member_id: renewed}],
+               ctx
+             )
   end
 end

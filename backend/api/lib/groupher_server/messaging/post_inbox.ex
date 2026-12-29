@@ -21,15 +21,18 @@ defmodule GroupherServer.Messaging.PostInbox do
          true <- Enum.all?(Map.keys(subscriptions), &match?({:subscription, _}, &1)),
          {:ok, evidence} <- complete_direct(fact, recipient, direct),
          {:ok, reasons} <- direct_reasons(evidence, subscriptions) do
-      NotificationStore.reconcile_post_projection(%{
-        recipient_id: recipient,
-        actor_id: fact.author_id,
-        scope: {:binding, fact.scope_ref},
-        target_ref: fact.target_ref,
-        occurred_at: fact.occurred_at,
-        source: {:publication, fact.occurrence_ref, reasons},
-        proof: :confirmed
-      }, Map.get(direct, :projection, :continuous))
+      NotificationStore.reconcile_post_projection(
+        %{
+          recipient_id: recipient,
+          actor_id: fact.author_id,
+          scope: {:binding, fact.scope_ref},
+          target_ref: fact.target_ref,
+          occurred_at: fact.occurred_at,
+          source: {:publication, fact.occurrence_ref, reasons},
+          proof: :confirmed
+        },
+        Map.get(direct, :projection, :continuous)
+      )
     else
       false -> {:error, :invalid_post_inbox}
       {:error, _} = error -> error

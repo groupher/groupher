@@ -43,7 +43,9 @@ defmodule GroupherServer.Test.CMS.PrivateMembers do
              CMS.private_membership_context(site.id, reader.id)
 
     assert {:ok, {:ok, 2}} =
-             GroupherServer.Repo.transaction(fn -> CMS.private_membership_boundary_in_transaction(site.id) end)
+             GroupherServer.Repo.transaction(fn ->
+               CMS.private_membership_boundary_in_transaction(site.id)
+             end)
 
     assert {:ok, %{current: choice}} =
              Subs.update_community(site, reader, Ecto.UUID.generate(), %{

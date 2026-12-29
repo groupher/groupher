@@ -37,14 +37,22 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
         end
 
         case recovery do
-          {:ok, value} -> Application.put_env(:groupher_server, :post_subscription_recovery_seconds, value)
-          :error -> Application.delete_env(:groupher_server, :post_subscription_recovery_seconds)
+          {:ok, value} ->
+            Application.put_env(:groupher_server, :post_subscription_recovery_seconds, value)
+
+          :error ->
+            Application.delete_env(:groupher_server, :post_subscription_recovery_seconds)
         end
 
         EventHub.Registry.install!()
       end)
 
-      Application.put_env(:groupher_server, :event_hub_live_scopes, [:direct_mentions, :post_subscriptions, :search])
+      Application.put_env(:groupher_server, :event_hub_live_scopes, [
+        :direct_mentions,
+        :post_subscriptions,
+        :search
+      ])
+
       Application.delete_env(:groupher_server, :event_hub_live_topics)
       EventHub.Registry.install!()
       refute Subs.Config.topics_enabled?()
@@ -76,7 +84,6 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
         end
       end)
     end
-
   end
 
   test "原话题交接进入本人列表和摘要，读后退订保留历史", f do
@@ -99,11 +106,17 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     consume(registry, root, :controlled_topic_scan)
     consume(registry, selection, :controlled_topic_scan)
 
-    page = Repo.get_by!(EventHub.Model.Event, type: "subs_post_topic_scan_page", causation_id: selection.id)
+    page =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_scan_page",
+        causation_id: selection.id
+      )
+
     consume(registry, page, :controlled_topic_scan)
     consume(registry, page, :controlled_topic_scan, 0)
 
     rows = Repo.all(from(m in Subs.Model.Match, where: m.source_event_id == ^root.id))
+
     pending_work =
       Repo.get_by!(EventHub.Model.Event,
         type: "subs_post_topic_pending_condition",
@@ -115,7 +128,11 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     assert length(rows) == 34
     assert length(Enum.uniq_by(rows, & &1.condition_id)) == 34
     assert Enum.uniq(Enum.map(rows, & &1.scope_ref)) == [root.payload["scope_ref"]]
-    assert Enum.frequencies_by(rows, & &1.recipient_id) == %{f.recipient.id => 17, f.other.id => 17}
+
+    assert Enum.frequencies_by(rows, & &1.recipient_id) == %{
+             f.recipient.id => 17,
+             f.other.id => 17
+           }
 
     for row <- Enum.sort_by(rows, & &1.condition_id, :desc) do
       event =
@@ -127,13 +144,17 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
       run_exact(registry, event, :completed, :isolated_topic_inbox)
     end
 
-    assert {:ok, %{notification: 1}} = GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
-    assert {:ok, %{notification: 1}} = GroupherServer.Messaging.NotificationRead.summary(f.other.id)
+    assert {:ok, %{notification: 1}} =
+             GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
+
+    assert {:ok, %{notification: 1}} =
+             GroupherServer.Messaging.NotificationRead.summary(f.other.id)
   end
 
   @tag :controlled
   test "普通恢复按原话题跨页处理，标签挂起且撤订重订不补收", f do
     set_recovery_wait(120)
+
     assert {:ok, _} =
              Subs.update_community(f.site, f.recipient, Ecto.UUID.generate(), %{
                action: :select,
@@ -153,14 +174,19 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
 
     assert {:ok, choices} = Subs.Query.topics(f.site.ref, f.other.id)
+
     removed =
       Enum.find(choices, fn row ->
         [%{"filter" => filter}] = row.topic_query["sources"]
         filter["field"] == "title" and filter["value"] == "x"
       end)
+
     revision = hd(choices).revision
     identity = %{subscription_id: removed.subscription_id, revision: revision}
-    cancel = Map.merge(identity, %{action: :cancel, condition_id: removed.condition_id, query: nil})
+
+    cancel =
+      Map.merge(identity, %{action: :cancel, condition_id: removed.condition_id, query: nil})
+
     assert {:ok, %{current: [updated | _]}} =
              Subs.update_topic(f.site, f.other, Ecto.UUID.generate(), cancel)
 
@@ -171,43 +197,71 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     receipt = restore_topic_post(f, item)
     first = topic_recovery_event(receipt, "subs_post_topic_restore_page", "first")
     run_exact(registry, first, :completed)
-    page = Repo.get_by!(EventHub.Model.Event,
-      type: "subs_post_topic_restore_page",
-      operation_ref: receipt.operation_ref,
-      dispatch_status: :pending
-    )
+
+    page =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_restore_page",
+        operation_ref: receipt.operation_ref,
+        dispatch_status: :pending
+      )
+
     run_exact(registry, page, :completed)
     assert {:ok, _} = EventHub.handoff(registry, first.id, %{})
 
-    pending_event = topic_recovery_event(receipt, "subs_post_topic_restore_condition", "#{pending.condition_id}")
+    pending_event =
+      topic_recovery_event(
+        receipt,
+        "subs_post_topic_restore_condition",
+        "#{pending.condition_id}"
+      )
+
     run_exact(registry, pending_event, :pending)
 
-    deliveries = Repo.all(from(e in EventHub.Model.Event,
-      where: e.type == "subs_post_topic_restore_match" and e.operation_ref == ^receipt.operation_ref
-    ))
+    deliveries =
+      Repo.all(
+        from(e in EventHub.Model.Event,
+          where:
+            e.type == "subs_post_topic_restore_match" and
+              e.operation_ref == ^receipt.operation_ref
+        )
+      )
+
     assert length(deliveries) == 33
     for delivery <- deliveries, do: run_exact(registry, delivery, :completed)
 
     community = topic_recovery_event(receipt, "subs_post_restored", "first")
     run_exact(registry, community, :completed, :subs_post_publication)
+
     community_deliveries =
-      Repo.all(from(e in EventHub.Model.Event,
-        where: e.type == "subs_post_recovery_match" and e.causation_id == ^community.id
-      ))
+      Repo.all(
+        from(e in EventHub.Model.Event,
+          where: e.type == "subs_post_recovery_match" and e.causation_id == ^community.id
+        )
+      )
 
     assert length(community_deliveries) == 2
-    for delivery <- community_deliveries, do: run_exact(registry, delivery, :completed, :subs_post_publication)
-    assert {:ok, %{notification: 0}} = GroupherServer.Messaging.NotificationRead.summary(f.author.id)
+
+    for delivery <- community_deliveries,
+        do: run_exact(registry, delivery, :completed, :subs_post_publication)
+
+    assert {:ok, %{notification: 0}} =
+             GroupherServer.Messaging.NotificationRead.summary(f.author.id)
 
     rows =
-      Repo.all(from(m in Subs.Model.Match,
-        where: m.source_event_id == ^root.id and m.authorization_type == :public_post_topic
-      ))
+      Repo.all(
+        from(m in Subs.Model.Match,
+          where: m.source_event_id == ^root.id and m.authorization_type == :public_post_topic
+        )
+      )
 
     assert length(rows) == 33
     assert Enum.uniq(Enum.map(rows, & &1.scope_ref)) == [root.payload["scope_ref"]]
     refute Enum.any?(rows, &(&1.condition_id in [pending.condition_id, removed.condition_id]))
-    assert Enum.frequencies_by(rows, & &1.recipient_id) == %{f.recipient.id => 17, f.other.id => 16}
+
+    assert Enum.frequencies_by(rows, & &1.recipient_id) == %{
+             f.recipient.id => 17,
+             f.other.id => 16
+           }
 
     assert {:ok, %{entries: [_]}} =
              GroupherServer.Messaging.inbox_page(f.recipient.id, :notification, 10, nil)
@@ -220,12 +274,19 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     run_exact(registry, selection_event(root), :completed)
 
     [first | _] =
-      Repo.all(from(m in Subs.Model.Match,
-        where: m.source_event_id == ^root.id and m.recipient_id == ^f.recipient.id,
-        order_by: m.condition_id
-      ))
+      Repo.all(
+        from(m in Subs.Model.Match,
+          where: m.source_event_id == ^root.id and m.recipient_id == ^f.recipient.id,
+          order_by: m.condition_id
+        )
+      )
 
-    event = Repo.get_by!(EventHub.Model.Event, type: "subs_post_topic_matched", suboperation_ref: first.match_ref)
+    event =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_matched",
+        suboperation_ref: first.match_ref
+      )
+
     run_exact(registry, event, :completed, :isolated_topic_inbox)
     assert {:ok, choices} = Subs.Query.topics(f.site.ref, f.recipient.id)
     choice = Enum.find(choices, &(&1.condition_id == first.condition_id))
@@ -246,27 +307,38 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     run_exact(registry, page, :completed)
 
     match_refs =
-      Repo.all(from(m in Subs.Model.Match,
-        where: m.source_event_id == ^root.id and m.recipient_id == ^f.recipient.id,
-        where: m.match_ref != ^first.match_ref,
-        select: m.match_ref
-      ))
+      Repo.all(
+        from(m in Subs.Model.Match,
+          where: m.source_event_id == ^root.id and m.recipient_id == ^f.recipient.id,
+          where: m.match_ref != ^first.match_ref,
+          select: m.match_ref
+        )
+      )
 
     [delivery | _] =
-      Repo.all(from(e in EventHub.Model.Event,
-        where: e.type == "subs_post_topic_restore_match" and e.operation_ref == ^receipt.operation_ref,
-        where: e.suboperation_ref in ^match_refs,
-        order_by: e.suboperation_ref
-      ))
+      Repo.all(
+        from(e in EventHub.Model.Event,
+          where:
+            e.type == "subs_post_topic_restore_match" and
+              e.operation_ref == ^receipt.operation_ref,
+          where: e.suboperation_ref in ^match_refs,
+          order_by: e.suboperation_ref
+        )
+      )
 
     run_exact(registry, delivery, :completed)
-    assert {:ok, %{notification: 1}} = GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
+
+    assert {:ok, %{notification: 1}} =
+             GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
 
     assert [nil] =
-             Repo.all(from(r in "notice_reasons",
-               where: r.instance_ref == ^first.match_ref and not is_nil(r.confirmed_at),
-               select: r.revoked_at
-             ), prefix: "messaging")
+             Repo.all(
+               from(r in "notice_reasons",
+                 where: r.instance_ref == ^first.match_ref and not is_nil(r.confirmed_at),
+                 select: r.revoked_at
+               ),
+               prefix: "messaging"
+             )
   end
 
   @tag :controlled
@@ -278,12 +350,14 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     receipt = restore_topic_post(f, item)
 
     {:ok, destination} = mock_community(f.author)
+
     assert {:ok, _} =
              CMS.Articles.move(f.site, destination, post.id, [], f.author, Ecto.UUID.generate())
 
     first = topic_recovery_event(receipt, "subs_post_topic_restore_page", "first")
     run_exact(registry, first, :completed)
     refute Repo.exists?(from(m in Subs.Model.Match, where: m.source_event_id == ^root.id))
+
     refute Repo.get_by(EventHub.Model.Event,
              type: "subs_post_topic_restore_match",
              operation_ref: receipt.operation_ref
@@ -298,14 +372,20 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
 
     set_recovery_wait(120)
-    remaining = root.payload["recovery_deadline"] * 1000 - DateTime.to_unix(DateTime.utc_now(), :millisecond)
+
+    remaining =
+      root.payload["recovery_deadline"] * 1000 -
+        DateTime.to_unix(DateTime.utc_now(), :millisecond)
+
     if remaining > 0, do: Process.sleep(remaining)
 
     receipt = restore_topic_post(f, item)
+
     refute Repo.get_by(EventHub.Model.Event,
              type: "subs_post_topic_restore_page",
              operation_ref: receipt.operation_ref
            )
+
     refute Repo.exists?(from(m in Subs.Model.Match, where: m.source_event_id == ^root.id))
   end
 
@@ -322,6 +402,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
     receipt = restore_topic_post(f, item)
     assert topic_recovery_event(receipt, "subs_post_restored", "first")
+
     refute Repo.get_by(EventHub.Model.Event,
              type: "subs_post_topic_restore_page",
              operation_ref: receipt.operation_ref
@@ -370,6 +451,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   defp topic_publication_fixture(f, original_topics? \\ true) do
     tag = %{"field" => "tag", "op" => "eq", "value" => "untracked-tag"}
     title = %{"field" => "title", "op" => "prefix", "value" => "x"}
+
     query = %{
       "version" => 1,
       "communities" => [f.site.ref],
@@ -377,6 +459,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     }
 
     first = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
+
     assert {:ok, %{current: [pending]}} =
              Subs.update_topic(f.site, f.recipient, Ecto.UUID.generate(), first)
 
@@ -390,6 +473,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
 
       Enum.reduce(1..17, initial, fn number, parent ->
         filter = %{"field" => "title", "op" => "prefix", "value" => String.duplicate("x", number)}
+
         query = %{
           "version" => 1,
           "communities" => [f.site.ref],
@@ -397,6 +481,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
         }
 
         choice = Map.merge(parent, %{action: :select, condition_id: 0, query: query})
+
         assert {:ok, %{current: [row | _]}} =
                  Subs.update_topic(f.site, recipient, Ecto.UUID.generate(), choice)
 
@@ -412,9 +497,18 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     command = Ecto.UUID.generate()
     attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
     attrs = Map.put(attrs, :title, String.duplicate("x", 17) <> " topic")
-    assert {:ok, _} = create_published_article(f.site, :post, attrs, f.author, command_id: command)
+
+    assert {:ok, _} =
+             create_published_article(f.site, :post, attrs, f.author, command_id: command)
+
     receipt = Repo.get_by!(CommandReceipt, command_id: command)
-    root = Repo.get_by!(EventHub.Model.Event, type: "post_first_visible", operation_ref: receipt.operation_ref)
+
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
+
     {:ok, registry} = EventHub.live_registry(:post_subscriptions)
     {root, pending, registry}
   end
@@ -466,7 +560,9 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
         selection = selection_event(root)
         consume(registry, selection, :controlled_topic_scan)
         consume(registry, selection, :controlled_topic_scan, 0)
-        {registry, Repo.get_by!(Subs.Model.Match, source_event_id: root.id, condition_id: rule.condition_id)}
+
+        {registry,
+         Repo.get_by!(Subs.Model.Match, source_event_id: root.id, condition_id: rule.condition_id)}
       else
         registry = TopicInbox.registry!()
 
@@ -572,11 +668,11 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
       assert %{"entries" => [%{"id" => ^display, "read" => true}]} = gq_query(conn, @list, args)
     end
   end
+
   defp consume(registry, event, key, count \\ 1) do
     assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
     assert {:ok, rows} = EventHub.consume(registry, key, 0, 1)
     assert length(rows) == count
     assert Enum.all?(rows, &(&1.status == :completed))
   end
-
 end
