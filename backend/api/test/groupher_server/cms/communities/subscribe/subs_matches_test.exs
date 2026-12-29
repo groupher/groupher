@@ -56,8 +56,25 @@ defmodule GroupherServer.Test.Subs.MatchesTest do
       SqlCapture.capture("replay", "subs_match", fn -> claim(first, registry) end)
 
     assert {:ok, ^saved} = replay_result
-    assert SqlCapture.counts(fresh.queries)["sql-count"] == 5
+    # 首次插入后按原 Match 锁定并复核邮件渠道，重放只读已保存的 Match。
+    assert SqlCapture.counts(fresh.queries)["sql-count"] == 6
     assert SqlCapture.counts(replay.queries)["sql-count"] == 4
+
+    assert statements(fresh) == [
+             {"SELECT", "rule_domains"},
+             {"SELECT", "rule_domains"},
+             {"INSERT", "matches"},
+             {"SELECT", "matches"},
+             {"INSERT", "event_hub_events"},
+             {"SELECT", "event_hub_retirements"}
+           ]
+
+    assert statements(replay) == [
+             {"SELECT", "rule_domains"},
+             {"SELECT", "rule_domains"},
+             {"INSERT", "matches"},
+             {"SELECT", "matches"}
+           ]
 
     if System.get_env("SUBS_MATCH_SQL") == "1" do
       for {name, sample} <- [{:fresh, fresh}, {:replay, replay}] do
@@ -155,6 +172,12 @@ defmodule GroupherServer.Test.Subs.MatchesTest do
     assert {:ok, _} = Subs.update_community(f.site, actor, Ecto.UUID.generate(), request)
     assert {:error, :match_ineligible} = claim(origin)
     refute Repo.get_by(Match, occurrence_ref: origin.occurrence_ref)
+  end
+
+  defp statements(sample) do
+    for query <- sample.queries, query.verb in ["SELECT", "INSERT"] do
+      {query.verb, query.source}
+    end
   end
 
   defp choose(site, actor) do
