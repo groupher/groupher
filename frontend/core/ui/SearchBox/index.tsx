@@ -5,7 +5,7 @@
  */
 
 import * as Icon from '@groupher/icons/site'
-import { type FC, useState } from 'react'
+import { type FC, useState, useSyncExternalStore } from 'react'
 
 import type { TSpace } from '~/spec'
 import useAccount from '~/stores/account/hooks'
@@ -14,6 +14,8 @@ import Modal from '~/ui/Modal'
 
 import useSalon from './salon'
 import SearchResults from './SearchResults'
+
+const subscribeHydration = () => () => {}
 
 type TProps = {
   testid?: string
@@ -24,6 +26,11 @@ const SearchBox: FC<TProps> = ({ testid = 'search-box', ...spacing }) => {
 
   const { ref: communityRef = '' } = useCommunity()
   const { accountScope } = useAccount()
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  )
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
 
@@ -32,7 +39,7 @@ const SearchBox: FC<TProps> = ({ testid = 'search-box', ...spacing }) => {
       <button
         type='button'
         data-testid={testid}
-        disabled={!communityRef}
+        disabled={!hydrated || !communityRef}
         className={s.wrapper}
         onClick={() => setOpen(true)}
       >
