@@ -256,6 +256,38 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
     refute_received {:email_delivery, _, _}
   end
 
+  test "标签原发生的邮件单独受理，重放不产生第二次投递", f do
+    {match, _, _, _, _} = tag_match(f)
+    replay = project_tag(f, match)
+    assert {:ok, :notification} = replay.()
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(f.actor.id, :mention, 10, nil)
+    assert {:ok, [id]} = DeliveryStore.scan_due(f.actor.id, System.system_time(:second), 10)
+    assert {:ok, %{items: [^id], state: :confirmed}} = EmailWorker.run_once(f.actor.id, :accept)
+    assert_receive {:email_delivery, "private-topic@example.invalid", message}
+    assert message.reauthorize_path == "/inbox"
+    assert {:ok, :notification} = replay.()
+    assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
+    refute_received {:email_delivery, _, _}
+  end
+
+  test "标签取消再恢复不复活已失配的原邮件投递", f do
+    {match, _, _, article, tag} = tag_match(f)
+    assert {:ok, :notification} = project_tag(f, match).()
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, f.owner, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, Ecto.UUID.generate())
+    assert {:ok, :skipped} = EmailWorker.run_once(f.actor.id, :accept)
+    assert {:ok, :idle} = EmailWorker.run_once(f.actor.id, :accept)
+    refute_received {:email_delivery, _, _}
+  end
+
+  defp project_tag(f, match) do
+    event = Repo.get_by!(Event, type: "subs_post_topic_matched", suboperation_ref: match.match_ref)
+
+    fn ->
+      Repo.transact_result(fn -> Subs.TopicInbox.reconcile_in_transaction(f.registry, event.id) end)
+    end
+  end
+
   defp tag_match(f) do
     assert {:ok, tag} =
              CMS.Communities.create_tag(
