@@ -65,8 +65,9 @@ defmodule GroupherServer.CMS.Articles.MentionAudience do
   end
 
   @doc "持久提及凭据只接受同一原成员实例。"
-  def verify(%{private_boundary: nil}, %{private_boundary: nil, private_member_id: nil}),
-    do: {:ok, :eligible}
+  def verify(%{private_boundary: nil}, %{private_boundary: nil, private_member_id: nil}) do
+    {:ok, :eligible}
+  end
 
   def verify(%{private_boundary: boundary, community_id: site_id}, %{
         private_boundary: boundary,

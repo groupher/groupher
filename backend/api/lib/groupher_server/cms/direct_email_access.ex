@@ -25,17 +25,20 @@ defmodule GroupherServer.CMS.DirectEmailAccess do
     end
   end
 
-  defp source(%{scope: {_, scope}, reasons: [{"mention", ref, _}]}, true),
-    do: {:mention, ref, scope}
+  defp source(%{scope: {_, scope}, reasons: [{"mention", ref, _}]}, true) do
+    {:mention, ref, scope}
+  end
 
   defp source(
          %{scope: {_, scope}, occurrence: {"publication", _}, reasons: [{"mention", ref, _}]},
          false
-       ),
-       do: {:mention, ref, scope}
+       ) do
+    {:mention, ref, scope}
+  end
 
-  defp source(%{scope: {_, scope}, occurrence: {_, occurrence}}, false),
-    do: {:comment, occurrence, scope}
+  defp source(%{scope: {_, scope}, occurrence: {_, occurrence}}, false) do
+    {:comment, occurrence, scope}
+  end
 
   defp visible(recipient, row, _, true) do
     with {:ok, {ids, _, _}} <- EditMention.proofs(recipient, [row], nil), do: {:ok, ids}

@@ -53,9 +53,11 @@ defmodule GroupherServer.Messaging.EmailQueue do
       read_channels(Enum.uniq(pairs))
     else
       false ->
-        if Repo.in_transaction?(),
-          do: {:error, :invalid_sources},
-          else: {:error, :transaction_required}
+        if Repo.in_transaction?() do
+          {:error, :invalid_sources}
+        else
+          {:error, :transaction_required}
+        end
     end
   end
 

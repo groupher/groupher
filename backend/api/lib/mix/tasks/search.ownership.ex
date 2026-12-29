@@ -34,20 +34,25 @@ defmodule Mix.Tasks.Search.Ownership do
 
   def run(_), do: Mix.raise("用法：mix search.ownership status 或 ACTION --offline OPERATION_UUID")
 
-  defp transition("bind", %{generation: 1} = target, operation),
-    do: IndexOwnership.bind(target, operation)
+  defp transition("bind", %{generation: 1} = target, operation) do
+    IndexOwnership.bind(target, operation)
+  end
 
-  defp transition("freeze", target, operation),
-    do: IndexOwnership.freeze(target, target.generation, operation)
+  defp transition("freeze", target, operation) do
+    IndexOwnership.freeze(target, target.generation, operation)
+  end
 
-  defp transition("take-over", target, operation),
-    do: IndexOwnership.take_over(target, target.generation, operation)
+  defp transition("take-over", target, operation) do
+    IndexOwnership.take_over(target, target.generation, operation)
+  end
 
-  defp transition("pause", target, operation),
-    do: IndexOwnership.pause(target, target.generation, operation)
+  defp transition("pause", target, operation) do
+    IndexOwnership.pause(target, target.generation, operation)
+  end
 
-  defp transition("resume", target, operation),
-    do: IndexOwnership.resume_projection(target, target.generation, operation)
+  defp transition("resume", target, operation) do
+    IndexOwnership.resume_projection(target, target.generation, operation)
+  end
 
   defp transition(_, _, _), do: {:error, :invalid_search_action}
 

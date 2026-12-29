@@ -83,8 +83,9 @@ defmodule GroupherServer.Subs.TopicInbox do
   end
 
   @doc "恢复单项以当前收件人的原 Match 合并全部有效站内依据。"
-  def recover_in_transaction(%{author_id: id}, _, %Match{recipient_id: id}),
-    do: {:ok, :self_authored}
+  def recover_in_transaction(%{author_id: id}, _, %Match{recipient_id: id}) do
+    {:ok, :self_authored}
+  end
 
   def recover_in_transaction(fact, domain, %Match{authorization_type: :public_post} = match) do
     Subs.MatchEvents.recover_in_transaction(match, fact, domain)

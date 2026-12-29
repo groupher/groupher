@@ -138,7 +138,9 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
   end
 
   defp valid_event?(%{type: type}, %{type: :subs_post_topic_selection})
-       when type in ["baseline", "publish"], do: true
+       when type in ["baseline", "publish"] do
+    true
+  end
 
   defp valid_event?(_, _), do: false
 

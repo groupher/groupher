@@ -59,7 +59,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Topics do
   end
 
   defp definition(action, nil, nil, _)
-       when action in [:pause, :resume, :cancel, :enable_email, :disable_email], do: {:ok, nil}
+       when action in [:pause, :resume, :cancel, :enable_email, :disable_email] do
+    {:ok, nil}
+  end
 
   defp definition(_, _, _, _), do: {:error, :invalid_subscription_request}
 

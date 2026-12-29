@@ -519,8 +519,9 @@ defmodule GroupherServer.Messaging do
 
       Messaging.confirm_email_verification(user.id, token)
   """
-  def confirm_email_verification(id, token),
-    do: Messaging.DeliveryRoute.confirm_verification(id, token)
+  def confirm_email_verification(id, token) do
+    Messaging.DeliveryRoute.confirm_verification(id, token)
+  end
 
   @doc """
   按本人当前修订更新邮件偏好。

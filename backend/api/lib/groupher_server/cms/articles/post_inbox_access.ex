@@ -426,8 +426,9 @@ defmodule GroupherServer.CMS.Articles.PostInboxAccess do
     end
   end
 
-  defp channel_matches?(proof, :email),
-    do: is_integer(proof.generation) and proof.generation > 0 and is_boolean(proof.enabled)
+  defp channel_matches?(proof, :email) do
+    is_integer(proof.generation) and proof.generation > 0 and is_boolean(proof.enabled)
+  end
 
   defp channel_matches?(proof, generation), do: proof.enabled and proof.generation == generation
 

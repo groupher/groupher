@@ -4,8 +4,8 @@ defmodule GroupherServer.Subs.TopicTagHistory do
 
       绑定修订 -> 原选版或标签事件 -> 当前匹配核验 -> 连续命中后缀
   """
-  alias GroupherServer.{CMS, EventHub, Repo, Subs}
   import Ecto.Query
+  alias GroupherServer.{CMS, EventHub, Repo, Subs}
   alias EventHub.Model.Event
 
   @limit 128
@@ -25,8 +25,9 @@ defmodule GroupherServer.Subs.TopicTagHistory do
     Enum.all?(children, &supported_filter?/1)
   end
 
-  defp supported_filter?(%{"field" => "tag", "op" => "eq", "value" => value}),
-    do: is_binary(value)
+  defp supported_filter?(%{"field" => "tag", "op" => "eq", "value" => value}) do
+    is_binary(value)
+  end
 
   defp supported_filter?(%{"field" => "tag", "op" => "in", "value" => values}) do
     is_list(values) and values != [] and Enum.all?(values, &is_binary/1)
@@ -65,8 +66,9 @@ defmodule GroupherServer.Subs.TopicTagHistory do
       end)
   end
 
-  defp valid_tag?(%{"id" => id, "slug" => slug}),
-    do: is_integer(id) and id > 0 and is_binary(slug)
+  defp valid_tag?(%{"id" => id, "slug" => slug}) do
+    is_integer(id) and id > 0 and is_binary(slug)
+  end
 
   defp valid_tag?(_), do: false
 
@@ -149,8 +151,9 @@ defmodule GroupherServer.Subs.TopicTagHistory do
   defp first_eligible(nil, _), do: {:ok, :skip}
 
   defp first_eligible(%{row: %{rule_boundary: boundary}}, %{channel_start: start})
-       when boundary < start,
-       do: {:ok, :skip}
+       when boundary < start do
+    {:ok, :skip}
+  end
 
   defp first_eligible(%{version: nil}, _), do: {:ok, :pending}
   defp first_eligible(entry, _), do: {:ok, entry}
