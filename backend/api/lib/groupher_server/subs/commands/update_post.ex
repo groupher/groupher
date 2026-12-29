@@ -71,7 +71,16 @@ defmodule GroupherServer.Subs.Commands.UpdatePost do
 
   receipt_pipeline update(article, params, actor, command_id) do
     gate(fn candidate ->
-      CMS.authorize_post_subscription_in_transaction(candidate, actor, params.scope_ref)
+      with {:ok, fact} <-
+             CMS.authorize_post_subscription_in_transaction(candidate, actor, params.scope_ref),
+           true <-
+             is_nil(Map.get(fact, :private_boundary)) or
+               params.option in [:post_solution, :doc_release] do
+        {:ok, fact}
+      else
+        false -> {:error, :resource_unverified}
+        {:error, _} = error -> error
+      end
     end)
 
     change(fn fact, operation_ref ->

@@ -34,6 +34,7 @@ defmodule GroupherServer.Subs.Persist.ResourceMatches do
          true <- match.condition_option_type == fact.option_type,
          true <- Map.take(match, @origin) == Map.take(fact, @origin),
          true <- match.resource_scope_ref == fact.scope_ref,
+         true <- match.private_boundary == Map.get(fact, :private_boundary),
          {:ok, current} <-
            Subs.Query.current(
              fact.community_ref,

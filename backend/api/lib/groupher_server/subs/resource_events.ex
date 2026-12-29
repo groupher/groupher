@@ -30,9 +30,12 @@ defmodule GroupherServer.Subs.ResourceEvents do
   )
 
   event(:subs_post_solution_scan,
+    optional: [:private_boundary],
     required: @scope ++ [:cursor, :actor_id, :comment_id, :comment_ref, :action],
     identity: [:origin_ref, :cursor],
-    compare: (@scope -- [:origin_ref]) ++ [:actor_id, :comment_id, :comment_ref, :action],
+    compare:
+      (@scope -- [:origin_ref]) ++
+        [:actor_id, :comment_id, :comment_ref, :action, :private_boundary],
     validator: :valid_solution?,
     require_suboperation: true
   )
@@ -49,9 +52,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
   )
 
   event(:subs_doc_release_scan,
+    optional: [:private_boundary],
     required: @scope ++ [:cursor, :release_id, :actor_id, :snapshot_ref],
     identity: [:release_id, :scope_ref, :cursor],
-    compare: (@scope -- [:scope_ref]) ++ [:actor_id, :snapshot_ref],
+    compare: (@scope -- [:scope_ref]) ++ [:actor_id, :snapshot_ref, :private_boundary],
     validator: :valid_doc?,
     require_suboperation: true
   )
@@ -148,14 +152,21 @@ defmodule GroupherServer.Subs.ResourceEvents do
       suboperation_ref: "#{instance.id}:first"
     }
 
-    EventHub.persist(registry!(), :subs_doc_release_scan, 1, payload, meta)
+    with {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(instance.community_id),
+         true <- boundary == Map.get(domain, :private_boundary) do
+      payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+      EventHub.persist(registry!(), :subs_doc_release_scan, 1, payload, meta)
+    else
+      false -> {:error, :private_membership_unverified}
+      {:error, _} = error -> error
+    end
   end
 
   @doc false
   def valid_doc?(payload) do
     valid_scan?(payload) and payload.snapshot_ref == payload.origin_ref and
       is_integer(payload.release_id) and payload.release_id > 0 and
-      is_integer(payload.actor_id) and payload.actor_id > 0
+      is_integer(payload.actor_id) and payload.actor_id > 0 and valid_private_boundary?(payload)
   end
 
   @doc "同一 Ticket 活动在真实业务事务中冻结一次规则边界。"
@@ -208,7 +219,10 @@ defmodule GroupherServer.Subs.ResourceEvents do
         action: Atom.to_string(log.action)
       })
 
-    scan(:subs_post_solution_scan, payload, log, nil)
+    with {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(instance.community_id) do
+      payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+      scan(:subs_post_solution_scan, payload, log, nil)
+    end
   end
 
   defp scope(origin_ref, instance, domain) do
@@ -230,7 +244,13 @@ defmodule GroupherServer.Subs.ResourceEvents do
       is_integer(payload.comment_id) and payload.comment_id > 0 and
       is_binary(payload.comment_ref) and payload.comment_ref != "" and
       payload.action in ["solution_accepted", "solution_replaced", "solution_revoked"] and
-      valid_scan?(payload)
+      valid_scan?(payload) and
+      valid_private_boundary?(payload)
+  end
+
+  defp valid_private_boundary?(payload) do
+    not Map.has_key?(payload, :private_boundary) or
+      (is_integer(payload.private_boundary) and payload.private_boundary > 0)
   end
 
   @doc false

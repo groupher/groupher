@@ -63,8 +63,7 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
 
   defp publication(scope, mode) do
     case Repo.get_by(PostPublication, scope_ref: scope) do
-      %PostPublication{private_boundary: nil} = publication -> {:ok, publication}
-      %PostPublication{} -> {:ok, :outside}
+      %PostPublication{} = publication -> {:ok, publication}
       nil when mode == :deletion -> {:ok, :outside}
       nil -> {:error, :resource_unverified}
     end
@@ -128,7 +127,15 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
           with true <- verified_read?(match, source, log, receipt, instance, publication),
                %{status: state} when state in [:public, :terminated, :unavailable] <-
                  states[publication.occurrence_ref] do
-            proof = %{access: state, actor_id: source.payload["actor_id"], match: match}
+            access =
+              if Subs.verify_membership(match, %{
+                   community_id: instance.community_id,
+                   private_boundary: data_boundary(source)
+                 }) == {:ok, :eligible},
+                 do: state,
+                 else: :terminated
+
+            proof = %{access: access, actor_id: source.payload["actor_id"], match: match}
             {:cont, {:ok, Map.put(acc, match.match_ref, proof)}}
           else
             _ -> {:halt, {:error, :resource_unverified}}
@@ -139,6 +146,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
       end
     end)
   end
+
+  defp data_boundary(source), do: source.payload["private_boundary"]
 
   defp verified_read?(match, source, log, receipt, instance, publication) do
     data = source.payload
@@ -156,6 +165,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSolution do
       match.scope_ref == instance.id and match.resource_scope_ref == instance.id and
       match.community_ref == instance.community_ref and
       data["community_ref"] == instance.community_ref and
+      match.private_boundary == data["private_boundary"] and
+      is_nil(publication.private_boundary) == is_nil(match.private_boundary) and
       match.selection_ref == publication.selection_ref and match.rule_boundary == data["boundary"] and
       match.post_generation == data["generation"] and
       match.post_enabled_from_boundary == data["enabled_from"]

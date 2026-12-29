@@ -56,7 +56,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
          {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
          {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
-         {:ok, %PostPublication{private_boundary: nil} = publication} <- publication(instance),
+         {:ok, publication} <- publication(instance),
+         true <- is_nil(publication.private_boundary) == is_nil(data[:private_boundary]),
          {:ok, proofs} <- PostPublications.verify([publication.occurrence_ref]),
          {:ok, %{log: log, actor_id: actor_id}} <- ResourceSolution.verify(data, source.meta),
          true <- log.community_id == instance.community_id do
@@ -65,6 +66,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
         community_ref: instance.community_ref,
         scope_ref: instance.id,
         option_type: :post_solution,
+        community_id: instance.community_id,
+        private_boundary: data[:private_boundary],
         occurrence_ref: log.event_ref,
         operation_ref: log.operation_ref,
         occurred_at: log.occurred_at,

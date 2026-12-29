@@ -53,7 +53,7 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
          {:ok, _} <- Subs.lock_post_domain_in_transaction(fact.community_ref),
          %Community{} = site <- Repo.get(Community, fact.community_id),
          {:ok, _} <- CMS.Gate.check_in_transaction(actor, :read, article, site) do
-      public_fact(article, scope)
+      read_post(article, actor, scope)
     else
       nil -> {:error, :resource_unverified}
       {:error, _} = error -> error
@@ -71,11 +71,8 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
       )
 
     case Repo.one(query) do
-      %PostPublication{private_boundary: nil, scope_ref: scope} ->
+      %PostPublication{scope_ref: scope} ->
         read_post(article, actor, scope)
-
-      %PostPublication{} ->
-        {:ok, :private_resource_unavailable}
 
       nil ->
         {:error, :resource_unverified}
@@ -114,7 +111,8 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
 
   def read_post(article, actor, scope) do
     with {:ok, fact} <- public_fact(article, scope),
-         {:ok, _} <- read_allowed(actor, article, fact) do
+         {:ok, _} <- read_allowed(actor, article, fact),
+         {:ok, _} <- CMS.Communities.PrivateMembers.context(fact.community_id, actor.id) do
       {:ok, fact}
     end
   end
@@ -130,7 +128,7 @@ defmodule GroupherServer.CMS.Communities.Subscriptions.Policy do
   end
 
   defp public_fact(article, scope) do
-    with %PostPublication{private_boundary: nil} = fact <-
+    with %PostPublication{} = fact <-
            Repo.get_by(PostPublication, target_ref: article.id, scope_ref: scope),
          {:ok, proofs} <- PostPublications.verify([fact.occurrence_ref]),
          %{status: :public, fact: ^fact} <- proofs[fact.occurrence_ref] do
