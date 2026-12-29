@@ -600,6 +600,33 @@ defmodule GroupherServer.Subs.TopicMatches do
     end
   end
 
+  @doc "只读核验已校验原事件的标签理由，不进入投递锁序。"
+  def read_tag_eligibility(saved, current, %{status: :public, fact: fact}) do
+    row = %{
+      recipient_id: saved.recipient_id,
+      member_id: saved.member_id,
+      condition_id: saved.condition_id,
+      condition_start: current.condition_start,
+      channel_start: saved.channel_start,
+      topic_digest: current.topic_digest,
+      topic_semantics: current.semantics,
+      topic_query: current.topic_query
+    }
+
+    if TopicRules.field_status(row.topic_query) == :retired do
+      {:ok, :terminated}
+    else
+      with {:ok, registry} <- EventHub.live_registry(:post_subscriptions),
+           {:ok, history} <- Subs.TopicHistory.read(registry, fact, current.boundary) do
+        recheck_tags(saved, row, history)
+      else
+        _ -> {:ok, :pending}
+      end
+    end
+  end
+
+  def read_tag_eligibility(_, _, _), do: {:ok, :pending}
+
   defp recheck_tags(saved, row, history) do
     with {:ok, registry} <- EventHub.live_registry(:post_subscriptions),
          {:ok, results} <- match_original_selection(%{topic_history: history}, [row]),

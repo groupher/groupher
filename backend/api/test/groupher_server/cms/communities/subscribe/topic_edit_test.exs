@@ -183,9 +183,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     }
 
     verify = fn value ->
-      Repo.transact_result(fn ->
-        Subs.verify_post_topic_reads_in_transaction(f.actor.id, [value])
-      end)
+      read_tag_only(f.actor.id, value)
     end
 
     assert {:ok, rows} = verify.(anchor)
@@ -365,10 +363,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     }
 
     verify = fn ->
-      assert {:ok, result} =
-               Repo.transact_result(fn ->
-                 Subs.verify_post_topic_reads_in_transaction(f.actor.id, [anchor])
-               end)
+      assert {:ok, result} = read_tag_only(f.actor.id, anchor)
 
       result[match.match_ref]
     end
@@ -679,6 +674,19 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
 
     assert {:ok, %{entries: []}} =
              GroupherServer.Messaging.inbox_page(f.actor.id, :notification, 10, nil)
+  end
+
+  defp read_tag_only(recipient, anchor) do
+    # 回滚测试保存点，使后续标签命令保留原事务的写权限。
+    assert {:error, {:checked, result}} =
+             Repo.transaction(fn ->
+               Repo.query!("SET LOCAL transaction_read_only = on")
+               assert [["on"]] = Repo.query!("SHOW transaction_read_only").rows
+               result = Subs.verify_post_topic_reads_in_transaction(recipient, [anchor])
+               Repo.rollback({:checked, result})
+             end)
+
+    result
   end
 
   defp tag_fixture(f, tagged?, text \\ "") do

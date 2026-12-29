@@ -40,6 +40,31 @@ defmodule GroupherServer.Subs.TopicHistory do
     end
   end
 
+  @doc "复核已由收件人读证取得的原 P1 和有序选版，只读当前快照。"
+  def read(registry, fact, boundary) do
+    fields = [:occurrence_ref, :target_ref, :scope_ref, :selection_ref, :community_ref]
+    fields = if is_nil(fact.private_boundary), do: fields, else: [:private_boundary | fields]
+    domain = %{boundary: boundary}
+
+    with true <- Repo.in_transaction?(),
+         %Event{id: id} <-
+           Repo.get_by(Event,
+             type: "post_first_visible",
+             business_key: Jason.encode!([fact.occurrence_ref])
+           ),
+         {:ok, publication} <- EventHub.source_event(registry, id, :post_first_visible, 1),
+         true <- Map.delete(publication.payload, :recovery_deadline) == Map.take(fact, fields),
+         true <- publication.meta.operation_ref == fact.operation_ref,
+         true <- publication.meta.suboperation_ref == fact.suboperation_ref,
+         true <- publication.meta.occurred_at == fact.occurred_at,
+         true <- is_nil(publication.meta.causation_id),
+         {:ok, history} <- history(registry, fact, publication, domain) do
+      {:ok, Enum.map(history, &Map.put(&1, :domain, domain))}
+    else
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
   @doc "范围终止后只核验原发生，不读取新绑定的正文或当前选版。"
   def terminated_origin(registry, publication, fact, domain, saved) do
     operation =
