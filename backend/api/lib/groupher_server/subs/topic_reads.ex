@@ -198,7 +198,8 @@ defmodule GroupherServer.Subs.TopicReads do
       payload["post_generation"] == fact.post_generation and
       evidence["tag_revision"] == payload["revision"] and
       evidence["tag_digest"] == payload["tag_digest"] and
-      is_nil(payload["private_boundary"]) and is_nil(match.member_id)
+      payload["private_boundary"] == match.private_boundary and
+      is_nil(match.member_id) == is_nil(match.private_boundary)
   end
 
   defp valid_source?(%{type: "subs_post_topic_selection"} = event, match, fact) do

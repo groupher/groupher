@@ -174,6 +174,7 @@ defmodule GroupherServer.Subs.TopicMatches do
     |> List.last()
     |> Map.fetch!(:fact)
     |> Map.put(:rule_boundary, latest.row.rule_boundary)
+    |> Map.put(:private_boundary, latest.row.private_boundary)
     |> Map.put(:topic_history, history)
   end
 
@@ -410,10 +411,14 @@ defmodule GroupherServer.Subs.TopicMatches do
          true <-
            saved.topic_evidence["actor_id"] == origin.actor_id and
              saved.topic_evidence["tag_digest"] == version.root.payload.tag_digest,
-         true <- is_nil(saved.member_id) and is_nil(saved.private_boundary),
-         {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id),
-         row = Enum.find(rows, &(&1.condition_id == saved.condition_id)),
-         {:ok, status} <- recheck_history(saved, row, history) do
+         true <- saved.private_boundary == origin.private_boundary,
+         {:ok, status} <-
+           recheck_membership(saved, version.fact, fn ->
+             with {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id) do
+               row = Enum.find(rows, &(&1.condition_id == saved.condition_id))
+               recheck_history(saved, row, history)
+             end
+           end) do
       {:ok,
        %{
          fact: version.fact,
@@ -514,8 +519,8 @@ defmodule GroupherServer.Subs.TopicMatches do
              payload.actor_id == saved.topic_evidence["actor_id"],
          true <- event.meta.suboperation_ref == to_string(fact.scope_ref),
          true <-
-           is_nil(payload[:private_boundary]) and is_nil(saved.member_id) and
-             is_nil(saved.private_boundary),
+           payload[:private_boundary] == saved.private_boundary and
+             is_nil(saved.private_boundary) == is_nil(saved.member_id),
          source =
            Map.merge(fact, %{
              occurrence_ref: event.id,
@@ -523,6 +528,7 @@ defmodule GroupherServer.Subs.TopicMatches do
              occurred_at: event.meta.occurred_at,
              selection_ref: payload.selection_ref,
              rule_boundary: payload.boundary,
+             private_boundary: payload[:private_boundary],
              author_id: payload.actor_id
            }),
          true <- original?(saved, source) do
@@ -602,6 +608,7 @@ defmodule GroupherServer.Subs.TopicMatches do
       case decision do
         %{row: origin, version: version} ->
           if origin.revision == saved.topic_evidence["tag_revision"] and
+               saved.topic_evidence["body_hash"] == proof[:body_hash] and
                version.root.id == saved.source_event_id do
             {:ok, :eligible}
           else
@@ -889,15 +896,57 @@ defmodule GroupherServer.Subs.TopicMatches do
     fact = Map.merge(current.fact, current.versions)
 
     with {:ok, {_, proof} = result} <- results[to_string(row.condition_id)],
-         true <- valid_proof?(row, proof, fact),
+         true <- valid_proof?(row, proof, fact) and version_covered?(row, proof, fact),
          true <- TopicRules.field_status(row.topic_query) == :available,
          {:ok, entries} <- Subs.TopicTagHistory.load(registry, history),
-         {:ok, decision} <- Subs.TopicTagHistory.decide(row, entries, result) do
-      {:ok, decision, proof}
+         {:ok, bodies} <- body_history(row, history),
+         {:ok, decision} <- Subs.TopicTagHistory.decide(row, entries, result, bodies) do
+      {:ok, decision, origin_proof(decision, proof, bodies)}
     else
       _ -> {:error, :topic_source_unverified}
     end
   end
+
+  defp body_history(%{topic_query: %{"text" => text}} = row, history) when text != "" do
+    query = Subs.TopicTagHistory.body_query(row.topic_query)
+
+    community = hd(history).fact.community_ref
+
+    with {:ok, canonical} <- TopicRules.validate(query, community, row.recipient_id),
+         body = %{row | topic_query: query, topic_digest: :crypto.hash(:sha256, canonical)},
+         {:ok, results} <- match_original_selection(%{topic_history: history}, [body]) do
+      proofs =
+        Map.new(results, fn {version, candidates} ->
+          fact = Map.merge(version.fact, version.versions)
+          result = candidates[to_string(row.condition_id)]
+
+          case result do
+            {:ok, {status, proof}} when status in [:matched, :not_matched] ->
+              if coverage(body, proof, fact) == :verified do
+                {version.revision, {status, proof}}
+              else
+                {version.revision, :unverified}
+              end
+
+            _ ->
+              {version.revision, :unverified}
+          end
+        end)
+
+      {:ok, proofs}
+    end
+  end
+
+  defp body_history(_, _), do: {:ok, %{}}
+
+  defp origin_proof(%{version: version}, proof, bodies) do
+    case bodies[version.revision] do
+      {:matched, origin} -> Map.put(proof, :body_hash, origin.body_hash)
+      _ -> Map.delete(proof, :body_hash)
+    end
+  end
+
+  defp origin_proof(_, proof, _), do: proof
 
   defp claim_selection_history(registry, row, versions) do
     key = to_string(row.condition_id)

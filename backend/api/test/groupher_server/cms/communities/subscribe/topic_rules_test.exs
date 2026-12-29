@@ -62,9 +62,21 @@ defmodule GroupherServer.Test.Subs.TopicRulesTest do
       %{tag_digest: Base.encode16(digest, case: :lower)}
     end
 
-    first = %{row: %{actor_id: 20, rule_boundary: 1, tags: tags}, version: %{revision: 1}}
-    removed = %{row: %{actor_id: 20, rule_boundary: 2, tags: []}, version: nil}
-    restored = %{row: %{actor_id: 20, rule_boundary: 3, tags: tags}, version: nil}
+    first = %{
+      row: %{actor_id: 20, private_boundary: nil, rule_boundary: 1, tags: tags},
+      version: %{revision: 1}
+    }
+
+    removed = %{
+      row: %{actor_id: 20, private_boundary: nil, rule_boundary: 2, tags: []},
+      version: nil
+    }
+
+    restored = %{
+      row: %{actor_id: 20, private_boundary: nil, rule_boundary: 3, tags: tags},
+      version: nil
+    }
+
     hit = {:matched, proof.([[1, "news"]])}
 
     assert {:ok, ^first} = Subs.TopicTagHistory.decide(row, [first], hit)
