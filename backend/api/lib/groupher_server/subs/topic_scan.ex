@@ -68,6 +68,7 @@ defmodule GroupherServer.Subs.TopicScan do
 
   listen([
     :subs_post_topic_selection,
+    :subs_post_topic_tags,
     :post_first_visible,
     :subs_post_topic_scan_page,
     :subs_post_topic_pending_condition,
@@ -109,7 +110,10 @@ defmodule GroupherServer.Subs.TopicScan do
     end
   end
 
-  defp dispatch(registry, %{type: :subs_post_topic_selection} = root), do: scan(registry, root, 0)
+  defp dispatch(registry, %{type: type} = root)
+       when type in [:subs_post_topic_selection, :subs_post_topic_tags] do
+    scan(registry, root, 0)
+  end
 
   defp dispatch(registry, %{type: :post_first_visible} = root) do
     case Subs.TopicHistory.selection_registered?(root.payload.occurrence_ref) do
@@ -162,7 +166,7 @@ defmodule GroupherServer.Subs.TopicScan do
            ),
          true <- Subs.TopicMatches.recheck_target?(root.payload, event.payload.match_ref) do
       case root.type do
-        :subs_post_topic_selection ->
+        type when type in [:subs_post_topic_selection, :subs_post_topic_tags] ->
           Subs.TopicInbox.reconcile_in_transaction(registry, event.id)
 
         type when type in [:subs_post_topic_choice_changed, :subs_match_recheck_scope] ->
@@ -254,7 +258,8 @@ defmodule GroupherServer.Subs.TopicScan do
     end
   end
 
-  defp queue_existing(registry, %{type: :subs_post_topic_selection} = root, claims) do
+  defp queue_existing(registry, %{type: type} = root, claims)
+       when type in [:subs_post_topic_selection, :subs_post_topic_tags] do
     with {:ok, items} <- Subs.TopicMatches.existing_rechecks(root.payload, Map.keys(claims)) do
       persist_items(registry, root, items)
     end
@@ -266,6 +271,7 @@ defmodule GroupherServer.Subs.TopicScan do
     type =
       case Repo.get(EventHub.Model.Event, item.payload.origin_id) do
         %{type: "subs_post_topic_selection"} -> :subs_post_topic_selection
+        %{type: "subs_post_topic_tags"} -> :subs_post_topic_tags
         %{type: "subs_match_recheck_scope"} -> :subs_match_recheck_scope
         _ -> :subs_post_topic_choice_changed
       end
@@ -319,6 +325,9 @@ defmodule GroupherServer.Subs.TopicScan do
     case Repo.get(EventHub.Model.Event, child.payload.origin_id) do
       %{type: "subs_post_topic_selection"} ->
         original(registry, child, :subs_post_topic_selection, child.payload.cursor)
+
+      %{type: "subs_post_topic_tags"} ->
+        original(registry, child, :subs_post_topic_tags, child.payload.cursor)
 
       _ ->
         original(registry, child, :post_first_visible, child.payload.cursor)

@@ -47,6 +47,41 @@ defmodule GroupherServer.Test.Subs.TopicRulesTest do
     }
   end
 
+  test "同快照撤标再加不继承首发，标签触发未交接时待查" do
+    row = %{
+      recipient_id: 10,
+      condition_start: 1,
+      channel_start: 1,
+      topic_query: query(%{"field" => "tag", "op" => "eq", "value" => "news"})
+    }
+
+    tags = [%{"id" => 1, "slug" => "news"}]
+
+    proof = fn values ->
+      digest = :crypto.hash(:sha256, :erlang.term_to_binary(values, [:deterministic]))
+      %{tag_digest: Base.encode16(digest, case: :lower)}
+    end
+
+    first = %{row: %{actor_id: 20, rule_boundary: 1, tags: tags}, version: %{revision: 1}}
+    removed = %{row: %{actor_id: 20, rule_boundary: 2, tags: []}, version: nil}
+    restored = %{row: %{actor_id: 20, rule_boundary: 3, tags: tags}, version: nil}
+    hit = {:matched, proof.([[1, "news"]])}
+
+    assert {:ok, ^first} = Subs.TopicTagHistory.decide(row, [first], hit)
+
+    assert {:ok, :skip} =
+             Subs.TopicTagHistory.decide(row, [first, removed], {:not_matched, proof.([])})
+
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [first, removed, restored], hit)
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [first, removed], hit)
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [first], {:matched, proof.([])})
+    assert {:ok, :pending} = Subs.TopicTagHistory.decide(row, [], hit)
+
+    edited = %{first | version: %{revision: 2}}
+    assert {:ok, ^first} = Subs.TopicTagHistory.decide(row, [first, edited], hit)
+    assert {:ok, ^edited} = Subs.TopicTagHistory.decide(row, [first, removed, edited], hit)
+  end
+
   test "绑定唯一社区、直接字段及预算，只接受 AND 与单叶条件" do
     tag = %{"field" => "tag", "op" => "eq", "value" => "news"}
     title = %{"field" => "title", "op" => "prefix", "value" => "Release"}

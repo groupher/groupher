@@ -26,6 +26,7 @@ defmodule GroupherServer.Subs.TopicInbox do
         [isolated_topic_inbox: :runner],
         [
           subs_post_topic_selection: "isolated selection evidence only",
+          subs_post_topic_tags: "isolated tag evidence only",
           subs_post_topic_choice_changed: "isolated topic recheck evidence"
         ],
         [],

@@ -25,6 +25,94 @@ defmodule GroupherServer.Subs.TopicEvents do
     require_suboperation: true
   )
 
+  @tags ~w(publication_ref revision scope_ref target_ref community_ref selection_ref boundary
+           post_generation actor_id tag_digest)a
+
+  event(:subs_post_topic_tags,
+    required: @tags,
+    optional: [:private_boundary],
+    identity: [:publication_ref, :revision],
+    compare: (@tags -- [:publication_ref, :revision]) ++ [:private_boundary],
+    validator: :valid_tags?,
+    require_suboperation: true
+  )
+
+  @doc "由标签写入事务按原发布和绑定修订登记逐目标变化。"
+  def tags_changed_in_transaction(%PostPublication{} = fact, %{type: "tags"} = row) do
+    case EventHub.live_registry(:post_subscriptions) do
+      {:ok, %{post_topics: true} = registry} ->
+        with true <- Repo.in_transaction?(),
+             true <- row.instance_id == fact.scope_ref,
+             true <- row.post_generation == fact.post_generation,
+             true <- row.rule_boundary >= fact.rule_boundary,
+             true <- private_boundary_valid?(fact, row),
+             {:ok, %{domain: domain}} <- boundary(fact),
+             true <- row.rule_boundary == domain.boundary do
+          payload = tags_payload(fact, row)
+
+          meta = %Meta{
+            operation_ref: row.operation_ref,
+            suboperation_ref: to_string(fact.scope_ref),
+            occurred_at: row.occurred_at
+          }
+
+          EventHub.persist(registry, :subs_post_topic_tags, 1, payload, meta)
+        else
+          _ -> {:error, :topic_source_unverified}
+        end
+
+      _ ->
+        {:ok, :disabled}
+    end
+  end
+
+  @doc "从同一绑定的权威行重新构造事件凭据。"
+  def tags_payload(fact, row) do
+    digest =
+      row.tags
+      |> Enum.sort_by(& &1["id"])
+      |> :erlang.term_to_binary([:deterministic])
+      |> then(&:crypto.hash(:sha256, &1))
+      |> Base.encode16(case: :lower)
+
+    payload = %{
+      publication_ref: fact.occurrence_ref,
+      revision: row.revision,
+      scope_ref: row.instance_id,
+      target_ref: fact.target_ref,
+      community_ref: fact.community_ref,
+      selection_ref: row.snapshot_id,
+      boundary: row.rule_boundary,
+      post_generation: row.post_generation,
+      actor_id: row.actor_id,
+      tag_digest: digest
+    }
+
+    if is_nil(row.private_boundary) do
+      payload
+    else
+      Map.put(payload, :private_boundary, row.private_boundary)
+    end
+  end
+
+  @doc false
+  def valid_tags?(payload) do
+    Enum.all?(
+      [payload.publication_ref, payload.target_ref, payload.selection_ref],
+      &(Ecto.UUID.cast(&1) == {:ok, &1})
+    ) and
+      Enum.all?(
+        [payload.scope_ref, payload.actor_id, payload.post_generation],
+        &(is_integer(&1) and &1 > 0)
+      ) and
+      is_integer(payload.revision) and payload.revision > 1 and
+      is_integer(payload.boundary) and payload.boundary >= 0 and
+      is_binary(payload.community_ref) and payload.community_ref != "" and
+      match?(<<_::binary-size(64)>>, payload.tag_digest) and
+      (is_nil(payload[:private_boundary]) or
+         (is_integer(payload.private_boundary) and payload.private_boundary > 0))
+  end
+
   @doc "在正式选版事务内冻结原范围、边界和三维修订，重建索引不产生选版。"
   def selection_changed_in_transaction(
         %PostPublication{} = fact,
@@ -161,6 +249,7 @@ defmodule GroupherServer.Subs.TopicEvents do
         [],
         [
           subs_post_topic_selection: "isolated selection evidence only",
+          subs_post_topic_tags: "isolated tag evidence only",
           subs_post_topic_matched: "isolated topic evidence only",
           subs_post_topic_choice_changed: "isolated topic recheck evidence only"
         ],

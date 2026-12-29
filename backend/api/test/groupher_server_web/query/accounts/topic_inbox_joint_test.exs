@@ -369,10 +369,11 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
 
   defp topic_publication_fixture(f, original_topics? \\ true) do
     tag = %{"field" => "tag", "op" => "eq", "value" => "untracked-tag"}
+    title = %{"field" => "title", "op" => "prefix", "value" => "x"}
     query = %{
       "version" => 1,
       "communities" => [f.site.ref],
-      "sources" => [%{"resource" => "artiment", "filter" => tag}]
+      "sources" => [%{"resource" => "artiment", "filter" => %{"and" => [tag, title]}}]
     }
 
     first = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
