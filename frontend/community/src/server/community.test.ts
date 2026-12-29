@@ -150,3 +150,21 @@ it('工单详情使用本人凭据且只保留公开进展', async () => {
   expect(await loadTicket({ data })).toBeNull()
   expect(request.mock.calls[1][1].headers.cookie).toBeUndefined()
 })
+
+it('登录凭据不能进入匿名统计 hydration', async () => {
+  state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=member'
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
+  await expect(
+    loadArticleStats({
+      data: {
+        community: 'home',
+        thread: 'POST',
+        innerIds: ['23'],
+        anonymous: true,
+      },
+    }),
+  ).rejects.toThrow('Article statistics session changed')
+  expect(request).not.toHaveBeenCalled()
+  expect(state.headers.get('cache-control')).toBe('private, no-store')
+})

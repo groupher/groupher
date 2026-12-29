@@ -334,7 +334,13 @@ export const articleStatsBatch = (
       fetchArticleStats(community, thread, normalizedIds, signal, accountScope),
     enabled: Boolean(community && thread && normalizedIds.length),
     staleTime: ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
-    meta: { hydration: 'private' },
+    meta: {
+      hydration:
+        !accountScope &&
+        queryClient.getQueryCache().find({ queryKey, exact: true })?.meta?.hydration === 'public'
+          ? 'public'
+          : 'private',
+    },
     ...(accountScope
       ? { gcTime: 0, refetchOnMount: 'always' as const, refetchOnWindowFocus: 'always' as const }
       : {}),

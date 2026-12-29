@@ -1,7 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
+import { dehydrate, QueryClient } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 
-import { articleQueryKeys, dsbKeys } from '~/query'
+import { articleQueryKeys, createQueryClient, dsbKeys, Q } from '~/query'
 import { articleQueries } from '~/query/article'
 import type { TEffectivePagiConfig } from '~/spec'
 
@@ -9,6 +9,7 @@ const transport = vi.hoisted(() => ({
   loadPosts: vi.fn(),
   loadChangelogs: vi.fn(),
   loadArticleStats: vi.fn(),
+  loadPostTicketProgress: vi.fn(),
   refreshCommunity: vi.fn(),
 }))
 vi.mock('../server/community', () => transport)
@@ -223,3 +224,31 @@ it.each(['abc', '0', '-1', '1.5'])(
     expect(transport.loadPosts).toHaveBeenCalledTimes(1)
   },
 )
+
+it.each([true, false])('匿名列表允许公开统计 hydration，成员保持私有 %s', async (anonymous) => {
+  const client = createQueryClient()
+  client.setQueryData(dsbKeys.slug('home'), {
+    pagiMode: config.mode,
+    pagiRevision: config.revision,
+  })
+  transport.loadPosts.mockResolvedValue({ ...page(), entries: [{ innerId: '42' }] })
+  transport.loadArticleStats.mockResolvedValue([
+    {
+      community: 'home',
+      thread: 'POST',
+      innerId: '42',
+      upvotesCount: 1,
+      interactionRevision: 1,
+    },
+  ])
+  transport.loadPostTicketProgress.mockResolvedValue([])
+  const result = await loadArticleSurface(client, 'home', 'posts', '', false, anonymous)
+  expect(result.recovery).toBeNull()
+  const key = articleQueryKeys.statsBatch('home', 'POST', ['42'])
+  expect(client.getQueryData(key)).toMatchObject([{ upvotesCount: 1 }])
+  const observer = Q.article.statsBatch(client, 'home', 'POST', ['42'])
+  expect(observer.meta.hydration).toBe(anonymous ? 'public' : 'private')
+  const snapshot = dehydrate(client).queries.find((query) => query.queryKey[1] === 'article-stats')
+  expect(snapshot?.state.data).toEqual(anonymous ? client.getQueryData(key) : undefined)
+  client.clear()
+})

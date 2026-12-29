@@ -263,15 +263,18 @@ export const communityQueries = {
     community: string,
     thread: TThread,
     innerIds: readonly (string | number)[],
+    anonymous = false,
   ) => {
     const queryKey = articleQueryKeys.statsBatch(community, thread, innerIds)
     return queryOptions({
       queryKey,
       queryFn: () =>
-        loadArticleStats({ data: { community, thread, innerIds: innerIds.map(String) } }),
+        loadArticleStats({
+          data: { community, thread, innerIds: innerIds.map(String), anonymous },
+        }),
       staleTime: ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
-      gcTime: 0,
-      meta: { hydration: 'private' },
+      gcTime: anonymous ? ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS : 0,
+      meta: { hydration: anonymous ? 'public' : 'private' },
       structuralSharing: articleStatsBatchStructuralSharing(queryClient, queryKey),
     })
   },
