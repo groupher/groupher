@@ -53,13 +53,27 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
     }
 
     Application.put_env(:groupher_server, :email_delivery, config)
-    assert {:ok, %{requested: true}} = Messaging.request_email_verification(reader.id)
+    conn = simu_conn(:user, reader)
+    query = "query { emailPreferences { verified enabled revision } }"
+    assert %{"verified" => false, "enabled" => false, "revision" => 0} = gq_query(conn, query)
+
+    assert %{"requested" => true} =
+             gq_mutation(conn, "mutation { requestEmailVerification { requested } }", %{})
+
     assert_receive {:email_verification, "joint-email@example.invalid", token}
 
-    assert {:ok, %{verified: true, enabled: false, revision: revision}} =
-             Messaging.confirm_email_verification(reader.id, token)
+    confirm =
+      "mutation Verify($token: String!) { confirmEmailVerification(token: $token) { verified enabled revision } }"
 
-    assert {:ok, %{enabled: true}} = Messaging.update_email_preferences(reader.id, true, revision)
+    assert %{"verified" => true, "enabled" => false, "revision" => revision} =
+             gq_mutation(conn, confirm, %{token: token})
+
+    update =
+      "mutation Update($revision: Int!) { updateEmailPreferences(enabled: true, revision: $revision) { verified enabled revision } }"
+
+    assert %{"enabled" => true} = settings = gq_mutation(conn, update, %{revision: revision})
+    assert ^settings = gq_query(conn, query)
+    assert %{"verified" => false, "enabled" => false} = gq_query(simu_conn(:user, actor), query)
 
     {:ok, site} = mock_community(author)
     attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: author}})
@@ -185,7 +199,13 @@ defmodule GroupherServer.Test.Messaging.EmailSourceJointTest do
     consume(direct(f, scan.operation_ref), NoticeFact.registry!(), :post_comment_notice)
     assert {:ok, %{entries: []}} = Messaging.inbox_page(f.reader.id, :mention, 10, nil)
     assert {:ok, [id]} = DeliveryStore.scan_due(f.reader.id, System.system_time(:second), 1)
-    assert {:ok, [{^id, {:ok, %{state: :confirmed}}}]} = EmailWorker.dispatch_page(id - 1, 1)
+
+    assert {:ok, [{^id, {:ok, %{state: :confirmed, identity: identity}}}]} =
+             EmailWorker.dispatch_page(id - 1, 1)
+
+    assert_receive {:email_delivery, "joint-email@example.invalid", _}
+    assert {:ok, %{state: :confirmed}} = DeliveryProvider.reconcile(f.ledger, identity)
+    refute_received {:email_delivery, _, _}
     assert {:ok, :idle} = EmailWorker.run_once(f.reader.id, :accept)
   end
 
