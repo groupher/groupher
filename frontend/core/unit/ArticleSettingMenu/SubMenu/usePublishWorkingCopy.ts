@@ -13,6 +13,7 @@ import S from '../schema'
 
 type Input = Omit<VariablesOf<typeof S.publishArticle>, 'commandId'>
 
+/** 发布工作副本，相同输入重试时复用命令 ID，确认成功后刷新文章和标注缓存。 */
 export default function usePublishWorkingCopy(accountScope: string | null, path: TArticlePath) {
   const client = useQueryClient()
   const pending = useRef<{ identity: string; commandId: string } | null>(null)
