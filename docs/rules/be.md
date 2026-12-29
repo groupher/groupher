@@ -4,6 +4,9 @@
 
 ## 通用原则
 
+- 应用和测试使用 Ecto 构造查询，禁止手写 SQL 或在 fragment 中嵌入完整语句。测试只清理本轮创建的数据，涉及全局行为时按[后端测试隔离](../../.agents/skills/grstack/references/backend-test-isolation.md)选择验证方式。
+- 函数定义与条件分支只有在完整表达式能写在一行时使用内联 `do:`，换行后使用 `do ... end`。
+
 - 默认先讨论方案，除非明确收到“开始改”或等价指令，否则不要直接修改代码
 - 修改时优先遵守项目现有目录结构、命名方式和封装习惯
 - 如果发现规则与当前实现明显冲突，先指出冲突点，再讨论处理方式
@@ -17,6 +20,8 @@
 - facade 只能表达本模块的语义边界；例如 Gate 的 `ordinary_article_threads` 可以在 Gate Config 中排除 `:doc`，而不能把这个排除规则塞回 Article Config。
 
 ## 模块 directive 与 alias
+
+- `alias GroupherServer.{Accounts, CMS}` 只分组根模块。子模块单独从所属根模块引入，跨 Context 调用仍须遵守公开接口边界。
 
 - 模块 directive 按 `use`、`require`、`import`、`alias` 的语义块组织；生产模块的 directive 位于 `@moduledoc` 之后。
 - `alias __MODULE__` 必须是 alias 列表中的第一项。

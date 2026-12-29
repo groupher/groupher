@@ -73,6 +73,8 @@ CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)
 
 后端应用代码和测试禁止手写原生 SQL。读写、准备测试数据和断言都使用 Ecto schema、查询、changeset 和事务。判断与写入必须原子执行时，使用 Ecto 行锁。禁止向 `Repo.query`、`Repo.query!` 或适配器查询函数传入 SQL 语句，也不得在 `fragment` 中嵌入完整语句。数据库时钟等数据库专有的标量表达式，只放在确实需要它的最小 Ecto 表达式内。变更 schema 使用 Ecto migration DSL。若 DSL 无法表达所需操作，实施前在迁移计划中列出具体 DDL。
 
+全局报表、后台领取和测试清理按[后端测试隔离](references/backend-test-isolation.md)核对。用 `pnpm report:backend-test-deletes` 盘点疑似整表删除。
+
 <a id="reproduce-at-the-reported-entry-point"></a>
 
 ## 从报告问题的入口复现

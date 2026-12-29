@@ -77,4 +77,8 @@ Changes to authorization or state transitions, database constraints or indexes, 
 
 Scale the explanation and checks to the risk. AI advice alone is not evidence; this requirement does not mandate a full suite for every change.
 
-Backend `mix lint.style` checks new raw SQL calls and statement fragments in Elixir application code and tests, including untracked files. The local baseline is HEAD. Use `RAW_SQL_BASE=<review-base-sha> mix lint.style` for committed branch changes. Backend CI sets the baseline to the pull request base or the previous push revision.
+## 后端提交检查
+
+- 提交前可从仓库根运行 `bun scripts/check-backend-staged.mjs`。它读取暂存版本，按 HEAD 对比 lib 和 test 的新增原生 SQL，同时对变更文件检查跨行内联 `do:`、模块 directive 与 alias。scripts 只参与模块检查。部分暂存时，工作区修改不会改变这一步读取的源码。
+- 在 `backend/api` 运行 `mix lint.style` 检查工作区。SQL 增量默认相对 HEAD，包含未跟踪的应用和测试文件。审查分支已提交的改动时使用 `RAW_SQL_BASE=<review-base-sha> mix lint.style`。CI 使用 PR 基线或推送前的版本。另跑 `mix lint.context` 核对跨 Context 调用，该检查覆盖工作区。
+- 测试隔离问题参考[清理范围与整表删除清单](../../../.agents/skills/grstack/references/backend-test-isolation.md)。后台调度改动按[派发验收矩阵](../../../.agents/skills/backend-sql-performance/references/background-dispatch.md)选择场景。
