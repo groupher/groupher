@@ -7,7 +7,8 @@ defmodule Mix.Tasks.Subs.RetireTopics do
       社区与游标 -> 永久下线声明 -> 条件停用 -> 下一页游标
   """
   use Mix.Task
-  alias GroupherServer.{EventHub, Repo, Subs.TopicRetirement}
+  alias GroupherServer.{EventHub, Repo, Subs}
+  alias Subs.TopicRetirement
 
   @shortdoc "停用含永久下线字段的话题条件"
 

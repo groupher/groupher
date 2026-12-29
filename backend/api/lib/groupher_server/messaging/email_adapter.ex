@@ -5,7 +5,8 @@ defmodule GroupherServer.Messaging.EmailAdapter do
 
       隔离配置 -> 本机账本 -> 再次授权 -> 受理结果
   """
-  alias GroupherServer.Messaging.{DeliveryProvider, DeliveryRoute}
+  alias GroupherServer.Messaging
+  alias Messaging.{DeliveryProvider, DeliveryRoute}
 
   @doc "核对供应商、凭据和账本，缺一项立即拒绝。"
   def current do

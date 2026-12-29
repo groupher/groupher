@@ -2,9 +2,9 @@ defmodule GroupherServer.Test.Subs.MixedEditInboxTest do
   @moduledoc "正式选版与原版本索引的联合功能回归。"
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, EventHub, Repo, Search, Subs}
+  alias GroupherServer.{CMS, EventHub, Performance, Repo, Search, Subs}
   alias CMS.Model.{ArticleWorkingCopy, BindingInstance}
-  alias GroupherServer.Performance.SqlCapture
+  alias Performance.SqlCapture
   alias EventHub.Model.Event
   alias Subs.Model.Match
 

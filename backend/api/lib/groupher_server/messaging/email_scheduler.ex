@@ -7,7 +7,8 @@ defmodule GroupherServer.Messaging.EmailScheduler do
   """
   use GenServer, restart: :transient
 
-  alias GroupherServer.Messaging.{EmailAdapter, EmailWorker, DeliveryProvider}
+  alias GroupherServer.Messaging
+  alias Messaging.{EmailAdapter, EmailWorker, DeliveryProvider}
 
   @doc "显式启用且持有持久账本时启动，默认关闭。"
   def start_link(_opts) do

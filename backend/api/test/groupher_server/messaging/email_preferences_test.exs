@@ -1,7 +1,8 @@
 defmodule GroupherServer.Test.Messaging.EmailPreferencesTest do
   use ExUnit.Case, async: false
   import GroupherServer.Support.Factory
-  alias GroupherServer.{Repo, Messaging.DeliveryRoute}
+  alias GroupherServer.{Repo, Messaging}
+  alias Messaging.DeliveryRoute
   alias Ecto.Adapters.SQL.Sandbox
 
   setup do
