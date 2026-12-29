@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   require Logger
   import Ecto.Query
 
-  alias GroupherServer.{Analysis.InteractionCheckpoints, CMS, Jobs, Repo}
+  alias GroupherServer.{Analysis, CMS, Jobs, Repo}
   alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
   alias CMS.Interactions.Projection.AsyncStats
 
@@ -103,7 +103,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     notification = InteractionQueue.ready_todo_query("notification", now)
     analysis_todos = InteractionQueue.ready_todo_query("analysis", now)
     publications = publication_query(now)
-    analysis = InteractionCheckpoints.pending_query()
+    analysis = Analysis.interaction_repair_query()
     stats = InteractionQueue.targets_query("stats", 1, now)
     repairs = AsyncStats.repairs_query(now)
 
