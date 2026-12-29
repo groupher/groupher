@@ -157,6 +157,10 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     assert {:ok, direct} =
              EventHub.source_event(registry, event.id, :article_edit_mention_recorded, 1)
 
+    assert direct.meta.occurred_at == source.meta.occurred_at
+    assert direct.meta.occurred_at == match.occurred_at
+    assert direct.payload.selection_ref == match.selection_ref
+
     assert {:ok, :completed} =
              Repo.transact_result(fn ->
                CMS.Articles.EditMention.handle(direct, %{item_key: "main"})

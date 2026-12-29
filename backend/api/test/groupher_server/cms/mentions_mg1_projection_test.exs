@@ -81,6 +81,19 @@ defmodule GroupherServer.Test.CMS.MentionsMG1ProjectionTest do
     end
   end
 
+  test "Doc 提及使用原发布时刻，不受公开行跨秒更新影响" do
+    public = %{@public | updated_at: DateTime.add(@time, 1, :second)}
+    doc = %{@scope | binding: %{@binding | thread: :doc}}
+
+    assert {:ok, %{mentioned_at: @time}} =
+             Mentions.project_article(public, @selected, doc, @operation)
+
+    assert {:ok, %{mentioned_at: updated_at}} =
+             Mentions.project_article(public, @selected, @scope, @operation)
+
+    assert updated_at == public.updated_at
+  end
+
   test "选版、正文所有者或绑定不一致时拒绝，且不解码", %{trace: id} do
     wrong_public = %{@public | snapshot_id: @body}
     wrong_body = %{@selected | body: %{@selected.body | type: :working_copy}}
