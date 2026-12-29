@@ -190,6 +190,10 @@ defmodule GroupherServer.Test.CMS.MentionsNotificationCutoverTest do
   test "旧载荷隔离保留原状态，既不写旧邮箱也不冒充已确认的新事实", ctx do
     assert {:ok, :applied} = CMS.Comments.PostCreated.project(ctx.event)
     origin = original(ctx.comment)
+    # 现行写入总会冻结渠道，显式还原切换前没有渠道证明的原事实。
+    assert origin.payload["generation"] == 1
+    payload = Map.drop(origin.payload, ~w(generation enabled preference_ref))
+    origin = origin |> Ecto.Changeset.change(payload: payload) |> Repo.update!()
     refute Map.has_key?(origin.payload, "generation")
 
     edge = Repo.get_by!(Relation, source_comment_id: ctx.comment.id)
