@@ -2,6 +2,8 @@
 
 > 状态为 P0 至 P8 本地实施及验收完成，P9 终审修复已完成本地回归。基线为 `docs/mcp-capability-design` 的 `911e70c76` 及该工作树的 MCP 未提交改动。见 [P0 审计矩阵](evidence/public-contract-v2-p0.json)、[当前差异基线](evidence/public-contract-v2-reviewed.json)、[验收记录](evidence/public-contract-v2-validation.md)、[Contracts](../architecture/contracts.md)、[MCP](../mcp/README.md) 和[授权合同](../mcp/authorization.md)。
 
+后续实施见 [V2.1 执行计划](public-contract-simplification.md)。本页保留 V2 当时的设计与验收边界。
+
 **一个业务接口只在提供方定义一次。API 和 MCP 共用接口定义，各自签发凭据、按社区勾选权限、独立撤销。** 消费者按需选择 GraphQL 返回字段。业务开发者无需维护第二套操作清单。
 
 不做历史兼容。以目标合同一次切换受影响的提供方和消费者，不保留旧字段别名、旧参数分支、双注册表、旧格式解析或失败回退。不得将旧授权自动扩大为新能力。历史证据仅用于识别差异。

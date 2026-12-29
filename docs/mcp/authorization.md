@@ -1,12 +1,12 @@
 # MCP 授权与字段准入合同
 
-> 状态：Public Contract V2 本地验收中。渠道与接入方式见[模块说明](README.md)。
+> 状态：Public Contract V2.1 本地验收中。渠道与接入方式见[模块说明](README.md)。
 
 ## API 与 MCP 独立授权
 
 Workspace 中创建或编辑手动凭据时，按模式和社区分别加载[可勾选的权限](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/CredentialForm.tsx)。API 和 MCP 可以使用同一个 Action，但勾选、修改或撤销只作用于相应凭据的 Grant。工具出现在列表中不代表该凭据已有权限。手动 MCP 还可以不绑定社区。
 
-当前[托管 OAuth 签发](../../backend/api/lib/groupher_server_web/controller/mcp_authorization.ex)支持仅身份或所选社区的分析读取。统一合同与独立授权验收见 [Public Contract V2](../migrations/public-contract-v2.md#权限勾选与执行)。
+当前[托管 OAuth 签发](../../backend/api/lib/groupher_server_web/controller/mcp_authorization.ex)支持仅身份或所选社区的分析读取。统一合同与独立授权验收见 [Public Contract V2.1](../migrations/evidence/public-contract-v2.1-validation.md)。
 
 ## 重构后的凭据与审计归属
 
@@ -22,9 +22,9 @@ Workspace 中创建或编辑手动凭据时，按模式和社区分别加载[可
 
 工具调用单独按 call_id 计入 monitor.mcp_calls。对外只用 login 和社区 slug。平台读取走浏览器会话与 global 的 mcp.insights.read，社区的 analysis.web.read 只授予相应分析能力。详见[采集范围](roadmap/insights.md#在哪里记录)。
 
-## Public Contract V2
+## Public Contract V2.1
 
-以[操作元数据](../../packages/contracts/operations/operations.generated.json)和[公开 SDL](../../packages/contracts/operations/public.graphql)核对根字段、作用域、约束和可用选集。入口按实际操作决定 Action，社区定位来自业务参数。API 保留 reporting 范围。MCP 读入口按凭据来源和有效能力发现，工单命令仅限手动 MCP。身份入口只公开当前凭据允许的身份字段与社区范围。
+以[操作元数据](../../packages/contracts/operations/operations.generated.json)和[公开 SDL](../../packages/contracts/operations/public.graphql)核对根字段、作用域、约束和可用选集。入口按实际操作决定 Action，社区定位来自业务参数。API 与手动 MCP 共用 43 个查询和 16 个命令。API 查询支持多根，写入要求一个有效响应键。手动 MCP 写入受客户端和服务端双开关约束，OAuth 仅允许查询。身份入口只公开当前凭据允许的身份字段与社区范围。
 
 对社区操作，凭据必须绑定目标社区。社区权限取 Grant 与实时 Passport 的交集，资源仍受 Gate 与 Lifecycle 约束。公开查询使用匿名投影，内部查询按独立授权访问。片段和别名遵循相同字段限制。命令提交状态通过响应扩展报告，提交后选集失败须查询结果，不能按普通失败重试。
 
@@ -74,9 +74,9 @@ Dash 保留 `/$community/third-part/api-tokens` 和 `/$community/third-part/mcp-
 
 现有服务委托也会生成 `credential` 为空的 actor；第二批专用入口拒绝此路径。首个 Publisher 写工具开放前，须明确表示并验证委托身份及原授权上限，避免在转换 actor 时丢失上限。
 
-管理入口由 Web resolver 提供渠道开放的 action 数据，Auth 按 Catalog、用户当前权限及凭据渠道校验 Grant。请求入口验证根字段和选集后，`CredentialFieldAudit` 在 resolver 前关联社区 grant，在根字段结束时记录 Passport 的判定。固定操作或凭据在入口被拒绝时，由入口记录对应事件。访问事件写入 `monitor.credential_access_events`，mode 取可信路由，type 取已经验证的凭据。客户端可以用 `X-Groupher-Client` 和 `X-Groupher-Client-Version` 提供有限长度的诊断标识。MCP 手动凭据请求的 Agent 传输方式无法由源站确认时留空。见[凭据与请求事件](../auth/credential-grant-model.md)。
+管理入口由 Web resolver 提供渠道开放的 action 数据，Auth 按 Catalog、用户当前权限及凭据渠道校验 Grant。请求入口验证根字段和选集后，`CredentialFieldAudit` 在 resolver 前关联社区 grant，在根字段结束时记录 Passport 的判定。操作或凭据在入口被拒绝时，由入口记录对应事件。访问事件写入 `monitor.credential_access_events`，mode 取可信路由，type 取已经验证的凭据。客户端可以用 `X-Groupher-Client` 和 `X-Groupher-Client-Version` 提供有限长度的诊断标识。MCP 手动凭据请求的 Agent 传输方式无法由源站确认时留空。见[凭据与请求事件](../auth/credential-grant-model.md)。
 
-多社区和 API/MCP 统一凭据已按 Credential、Grant 与 Passport（专项提交 `docs/auth/credential-grant-model.md`） 实施；credential 不再自带社区与权限，MCP 上限由 grant 提供。固定查询、操作拒绝和字段准入合同不变。
+多社区和 API/MCP 统一凭据已按 Credential、Grant 与 Passport（专项提交 `docs/auth/credential-grant-model.md`） 实施；credential 不再自带社区与权限，MCP 上限由 grant 提供。操作与选集由正式公开合同生成，渠道、凭据和 Passport 逐次核验。
 
 ## 第二批授权验收
 
@@ -114,6 +114,6 @@ Dash 保留 `/$community/third-part/api-tokens` 和 `/$community/third-part/mcp-
 
 ## 源站共享额度
 
-认证、固定 operation 与渠道名单通过后，Phoenix 对每次业务请求执行一次 PostgreSQL UPSERT。按匹配的社区 grant 或 credential 分桶，窗口根据数据库 UTC 时间对齐至每分钟，默认每桶 60 次。名单拒绝优先。认证、operation 和名单拒绝不消耗额度，进入 Passport 与 resolver 后的失败和客户端重试分别计数。直接 API 使用独立额度，Provider 生命周期和工具发现不使用业务额度。
+认证、操作与渠道策略通过后，Phoenix 对每次业务请求执行一次 PostgreSQL UPSERT。按匹配的社区 grant 或 credential 分桶，窗口根据数据库 UTC 时间对齐至每分钟，默认每桶 60 次。名单拒绝优先。认证、operation 和名单拒绝不消耗额度，进入 Passport 与 resolver 后的失败和客户端重试分别计数。直接 API 使用独立额度，Provider 生命周期和工具发现不使用业务额度。
 
 `MCP_REQUESTS_PER_MINUTE` 为正整数。`MCP_ALLOW_CREDENTIALS`、`MCP_DENY_CREDENTIALS`、`MCP_ALLOW_COMMUNITIES`、`MCP_DENY_COMMUNITIES` 为逗号分隔的正整数 ID。允许名单缺省时放行该维度，显式空允许名单拒绝所有请求，空拒绝名单不拦截。无匹配社区 grant 的请求没有社区 ID，配置了社区允许名单时会拒绝这些请求。额度耗尽返回 429 与剩余窗口秒数，计数不可用返回 503。后台按过期索引分批回收超过一天未使用的桶。

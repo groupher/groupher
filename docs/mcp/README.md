@@ -2,7 +2,7 @@
 
 > 状态：in-progress
 
-MCP 通过 stdio 或托管 HTTP 连接 Groupher。Phoenix 从业务 Schema 导出[公开 SDL](../../packages/contracts/operations/public.graphql)与[操作元数据](../../packages/contracts/operations/operations.generated.json)。TS 根据凭据的有效能力生成工具，调用方填写参数及对象选集。授权见[准入合同](authorization.md)，迁移与验收见 [Public Contract V2](../migrations/public-contract-v2.md)。
+MCP 通过 stdio 或托管 HTTP 连接 Groupher。Phoenix 从业务 Schema 导出[公开 SDL](../../packages/contracts/operations/public.graphql)与[操作元数据](../../packages/contracts/operations/operations.generated.json)。TS 根据凭据的有效能力生成工具，调用方填写参数及对象选集。授权见[准入合同](authorization.md)，迁移与验收见 [Public Contract V2.1](../migrations/public-contract-simplification.md)。
 
 ## 目录与职责
 
@@ -45,10 +45,10 @@ Phoenix 下的路径以 `backend/api/lib/groupher_server/` 为根。工具注册
 | Phoenix 的 `/mcp/graphql`                | 供 MCP 服务执行正式 GraphQL 操作。本地接受专用 MCP 凭据，远程验证绑定凭据的 `mcp:query` 委托，由同一份授权设置 cur_user 与受限 actor。校验完整的固定查询投影及变量，再进入共享 schema、Passport 和 Gate。 |
 | Phoenix 的 `/mcp/authorization`          | 以 `mcp:lifecycle` 只读检查 OAuth 业务授权。                                                                                                                                                              |
 | Phoenix 的 `/mcp/authorization/issue`    | 以 `mcp:issue` 和同用户浏览器会话签发 OAuth 业务授权。                                                                                                                                                    |
-| Phoenix 的 `/graphql`                    | 验证直接 API 的 token 与来源，按 reporting 策略和 API Grant 校验。                                                                                                                                        |
+| Phoenix 的 `/graphql`                    | 验证直接 API 的 token 与来源，按 Passport 和 API Grant 校验，查询支持多根，写入仅接受一个有效响应键。                                                                                                     |
 | Phoenix 的 `/internal/monitor/mcp-calls` | 以独立的 `mcp:observe` 服务令牌接收白名单调用摘要，重投按调用 ID 去重。                                                                                                                                   |
 
-MCP 与 API 复用 Passport action。每条渠道独立声明开放的字段和对应 action，社区分别勾选 MCP 授权与 API token 可用的能力。社区能力调用同时满足渠道开放、凭据有效且社区匹配、该授权勾选了所需能力、用户当前拥有对应 Passport 权限。Gate 继续按实际资源执行范围和生命周期检查。第二批以已有的 `analysis.web.read` 验证权限交集；管理员邀请默认拒绝。工具映射、身份摘要和撤销规则见[MCP 授权与字段准入合同](authorization.md)。撤销 MCP 授权只影响该份授权。远程只读工具使用绑定 MCP 凭据的专用委托，Publisher 写入委托另行验收；渠道身份必须来自可验证凭据，客户端自报的来源头不能作为授权依据。
+MCP 与 API 复用 Passport action。正式根通过业务 Schema 的 open 标记和 Passport 声明生成目录。社区为每张 MCP 授权与 API token 分别选择能力。社区能力调用同时满足渠道开放、凭据有效且社区匹配、该授权勾选了所需能力、用户当前拥有对应 Passport 权限。Gate 继续按实际资源执行范围和生命周期检查。分析查询复用 analysis.web.read，公开文章、评论、工单与内部工单分开授权。管理员邀请默认拒绝。工具映射、身份摘要和撤销规则见[MCP 授权与字段准入合同](authorization.md)。撤销 MCP 授权只影响该份授权。远程只读工具使用绑定 MCP 凭据的专用委托，Publisher 写入委托另行验收；渠道身份必须来自可验证凭据，客户端自报的来源头不能作为授权依据。
 
 Workspace 的「API」标签沿用 `/$community/third-part/api-tokens`。MCP 页展示已连接的应用、授权历史和高级设置。打开连接详情可查看社区权限和撤销授权。在高级设置创建手动凭据，关闭弹窗前复制一次性明文。列表和授权选项加载失败时可单独重试。创建、轮换或撤销结果不确定时，先刷新核对状态，避免重复提交。 [凭据组件](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.tsx) · [交互回归](../../frontend/core/unit/DsbThread/ThirdPart/Credentials/index.test.tsx)
 

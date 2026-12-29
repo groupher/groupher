@@ -22,7 +22,7 @@ MCP 手动凭据与 OAuth 授权按 `source` 隔离。客户端断开和 Workspa
 
 API 与 MCP 使用统一的 [Credential、Grant 与 Passport](credential-grant-model.md) 模型。每枚凭据按类型隔离，可通过多条 grant 绑定多个社区。MCP 还允许仅身份摘要的零 grant 凭据。
 
-社区 Token 只能执行显式开放的字段。例如 `analysisTrendsOverview` 需要 `analysis.web.read`。在同一根字段用 `meta(:public_contract, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Workspace 候选项和服务端签发校验都读取这项声明。
+社区 Token 只能执行显式开放的字段。例如 `analysisTrendsOverview` 需要 `analysis.web.read`。在同一根字段用 `meta(:open, true)` 声明开放，用 `middleware(M.Passport, action: Action.analysis_web_read())` 声明权限。Workspace 候选项和服务端签发校验都读取这项声明。
 
 切换后，API Worker 按客户端 IP 和 Bearer token 摘要依次限流。每个 Cloudflare 节点分别以 120 次 / 10 秒和 60 次 / 60 秒近似计数。收到 HTTP 429 时按 `Retry-After` 重试。
 
@@ -30,7 +30,7 @@ API 与 MCP 使用统一的 [Credential、Grant 与 Passport](credential-grant-m
 
 通过两层限流后，Phoenix 检查凭据，token 过期或已撤销时返回 401。生产源站会拒绝绕过 Edge 的直连请求。[入口与发布验收](../../infra/edge-router/README.md#第三方-graphql-限流)
 
-浏览器可在 `/graphql` 查询 `ticketPageInternal`，字段要求 `ticket.read_internal`。社区 Token 调用该字段会被拒绝。新增开放字段时，核对 resolver 和嵌套查询的权限，并验证缺 grant、签发人失权及跨社区访问。[字段清单](../migrations/community-api-tokens-inventory.md) · [授权测试](../../backend/api/test/groupher_server_web/credentials_test.exs) · [切换与回退](../migrations/community-api-tokens.md#后续三批重构)
+浏览器和社区 Token 可在 `/graphql` 查询 `ticketPageInternal`。字段要求 `ticket.read_internal`，社区 Token 还须持有该社区的独立 Grant。API 查询可组合多个根，命令只允许一个有效响应键。新增开放字段时，核对 resolver 和嵌套查询的权限，并验证缺 grant、签发人失权及跨社区访问。[公开合同](../migrations/public-contract-simplification.md) · [授权测试](../../backend/api/test/groupher_server_web/credentials_test.exs) · [切换与回退](../migrations/public-contract-simplification.md#b5-与-b6-每次切换都执行)
 
 ## 定位
 

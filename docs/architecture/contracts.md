@@ -4,7 +4,13 @@
 >
 > 更新：2026-10-17
 
-当前公开合同见 [Public Contract V2](../migrations/public-contract-v2.md)。
+当前公开合同见 [Public Contract V2.1](../migrations/public-contract-simplification.md)。
+
+## 共享入口的设计原则
+
+公开操作由业务根的 open 标记、Passport 中间件和 PublicInput 校验生成。公开查询按响应键隔离可见性。内部查询显式标记 internal，命令按动作选择返回字段。执行 `pnpm contracts:generate` 后单独核对审查报告，使用 `pnpm contracts:check` 只读检查生成产物。详见[验收记录](../migrations/evidence/public-contract-v2.1-validation.md)。
+
+从浏览器、API、MCP 和内部调用方追到同一业务入口。先复用现有 GraphQL、Passport、FrontDesk、Gate、Lifecycle、Changeset 和 Command。能力不足时优先改进其所属模块。引入新声明前说明缺失事实、唯一维护方及多入口验证方式。能从已有声明派生的信息不手填第二次，禁止为客户端复制业务接口、权限规则或输入校验。见[字段内复用](passport-request-scope.md#凭据入口的复用检查)与[简化计划](../migrations/public-contract-simplification.md)。
 
 ## 目的
 
@@ -40,7 +46,7 @@ language-neutral contract
 
 ## 公开合同派生产物
 
-业务 Schema 导出[公开 SDL](../../packages/contracts/operations/public.graphql)和[操作元数据](../../packages/contracts/operations/operations.generated.json)。MCP 从二者生成[工具合同](../../packages/contracts/mcp/tools.contract.json)，供 Workspace 展示。使用 `pnpm contracts:generate` 更新，`pnpm contracts:check` 只读校验。权限动作定义见[权限合同](../../packages/contracts/permissions/actions.contract.json)。
+业务 Schema 导出[公开 SDL](../../packages/contracts/operations/public.graphql)和[操作元数据](../../packages/contracts/operations/operations.generated.json)。同一导出任务将操作名与采集元数据写入 [后端监控合同](../../backend/api/priv/monitor_operations.generated.json)，供 API 检测和 MCP 调用记录在独立构建中使用。MCP 从公开 SDL 和操作元数据生成[工具合同](../../packages/contracts/mcp/tools.contract.json)，供 Workspace 展示。使用 `pnpm contracts:generate` 更新，`pnpm contracts:check` 只读校验。权限动作定义见[权限合同](../../packages/contracts/permissions/actions.contract.json)。
 
 ## 文件模型
 

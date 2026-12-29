@@ -6,7 +6,7 @@
 >
 > 当前进度：后端表、迁移、`Accounts.Credentials`、Actor/Passport、统一管理 GraphQL、Dash 第三方凭据页和 API/MCP 入口已切换到 Credential/Grant；旧 `api_tokens`/`mcp_authorizations` 表、字段、模型和页面已删除。P1 grant mutation 错误映射、失败审计、Dash 权限/空 grant/错误展示、MCP 固定操作拒绝审计与迁移/索引细节已处理；统一模型已验收 Dash 签发与撤销、五个工具的 stdio 调用和 Phoenix 用户撤权。已在本地隔离库验证旧 API 凭据切换、备份恢复、来源迁移与额度 SQL。首版验收以统一凭据模型为准。[演练记录](../migrations/evidence/mcp-credentials/2026-12-12.md)
 >
-> 关系：MCP 的工具发现、动态选集和字段准入继续以 [MCP 授权与字段准入合同](../mcp/authorization.md) 为准。本文只替换凭据和 Passport 上限的数据来源，不改变 MCP 的固定操作合同。
+> 关系：MCP 的工具发现、动态选集和字段准入继续以 [MCP 授权与字段准入合同](../mcp/authorization.md) 为准。本文记录凭据和 Passport 上限的数据来源。正式操作范围及切换流程见 [Public Contract V2.1](../migrations/public-contract-simplification.md)。
 
 ## 改造前的问题与限制
 
