@@ -451,6 +451,42 @@ test(
   },
 )
 
+async function privatePostLink(page: Page, list: URL, title: string) {
+  let stage = 'list'
+  let status: number | undefined
+  const codes = new Set<number>()
+  const collectErrors = async (response: Response) => {
+    if (new URL(response.url()).pathname !== '/graphql') return
+    const payload = await response.json().catch(() => null)
+    if (!Array.isArray(payload?.errors)) return
+    for (const error of payload.errors) {
+      const code = error?.extensions?.code
+      if (/^[0-9]{1,6}$/.test(String(code))) codes.add(Number(code))
+    }
+  }
+  page.on('response', collectErrors)
+  try {
+    status = (await page.goto(list.href))?.status()
+    expect(status, 'Private Post list must be accessible to the granted member').toBe(200)
+    stage = 'link'
+    const href = await page.getByRole('link', { name: title, exact: true }).getAttribute('href')
+    expect(href).toMatch(/\/post\/\d+$/)
+    return href!
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        stage,
+        status: status ?? null,
+        graphqlCodes: [...codes],
+        pathMatches: new URL(page.url()).pathname === list.pathname,
+      }),
+    )
+    throw error
+  } finally {
+    page.off('response', collectErrors)
+  }
+}
+
 async function privateMember({ users, sites }: Parameters<Parameters<typeof test>[2]>[0]) {
   const home = new URL('/home/post', sites.community).href
   const owner = await users.open('owner')
@@ -577,12 +613,11 @@ test(
       sites,
     })
     const { title, markdown } = await publishPost(owner, community)
-    const list = await recipient.goto(new URL(`/${community}/post`, sites.community).href)
-    expect(list?.status(), 'Private Post list must be accessible to the granted member').toBe(200)
-    const href = await recipient
-      .getByRole('link', { name: title, exact: true })
-      .getAttribute('href')
-    expect(href).toMatch(/\/post\/\d+$/)
+    const href = await privatePostLink(
+      recipient,
+      new URL(`/${community}/post`, sites.community),
+      title,
+    )
     const url = new URL(href!, sites.community).href
     const article = { community, thread: 'POST' as const, innerId: href!.split('/').pop()! }
     const choice = () =>
