@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
   @moduledoc """
-  订阅仅接入公开 Post 之间、两端连续的新增文章链接实例。
+  订阅接入公开 Post 和同一私有社区内两端连续的新增文章链接实例。
 
       正文引用 -> 新关系实例 -> 订阅扫描及删除重查
   """
@@ -9,6 +9,26 @@ defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
   alias GroupherServer.{CMS, Repo, Subs}
   alias CMS.Model.{Article, ArticleEvent, BindingInstance, CommandReceipt}
   alias CMS.Model.Mentions.Relation
+
+  @doc "只有原 Post 发布者可在同一私有社区解析文章链接。"
+  def private_viewer(%{source: %{type: :post}, community_id: id}, %{author_id: _} = source, mode) do
+    actor =
+      case mode do
+        {_, id} when is_integer(id) -> id
+        _ -> source.author_id
+      end
+
+    with true <- Subs.resource_enabled?(),
+         {:ok, boundary} when boundary > 0 <- CMS.Communities.PrivateMembers.boundary(id),
+         %GroupherServer.Accounts.Model.User{} = viewer <-
+           Repo.get(GroupherServer.Accounts.Model.User, actor) do
+      viewer
+    else
+      _ -> nil
+    end
+  end
+
+  def private_viewer(_, _, _), do: nil
 
   @doc "同一正文中的重复引用和连续编辑只认领一次。"
   def capture(%{source: %{type: :post}} = selection, source, previous, current, mode) do
@@ -53,7 +73,9 @@ defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
     refs = Enum.map(scopes, & &1.community_ref)
 
     with {:ok, domains} <- Subs.available_boundaries_in_transaction(refs),
-         %BindingInstance{} = source <- Repo.get(BindingInstance, selection.binding_ref) do
+         %BindingInstance{} = source <- Repo.get(BindingInstance, selection.binding_ref),
+         {:ok, boundary} <-
+           CMS.Communities.PrivateMembers.boundary_in_transaction(source.community_id) do
       previous =
         Repo.exists?(
           from(event in ArticleEvent,
@@ -70,7 +92,9 @@ defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
 
         case instance && domains[instance.community_ref] do
           %{post_enabled_from_boundary: start} = domain when is_integer(start) ->
-            if visible?(source) and visible?(instance) do
+            if visible_pair?(source, instance, boundary) do
+              domain = Map.put(domain, :private_boundary, boundary)
+
               case Subs.register_reference_in_transaction(
                      edge,
                      instance,
@@ -95,7 +119,7 @@ defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
     end
   end
 
-  defp visible?(instance, viewer \\ nil) do
+  defp visible?(instance, viewer) do
     Article
     |> CMS.Gate.scope(viewer, :read, CMS.Gate.Context.Scope.Article.public(:post))
     |> where(
@@ -105,12 +129,35 @@ defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
     |> Repo.exists?()
   end
 
+  defp visible_pair?(source, target, nil), do: visible?(source, nil) and visible?(target, nil)
+
+  defp visible_pair?(source, target, boundary) do
+    with true <- source.community_id == target.community_id,
+         %CMS.Model.Community{user_id: owner} <-
+           Repo.get(CMS.Model.Community, source.community_id),
+         %GroupherServer.Accounts.Model.User{} = viewer <-
+           Repo.get(GroupherServer.Accounts.Model.User, owner),
+         {:ok, current} <- CMS.Communities.PrivateMembers.boundary(source.community_id),
+         true <- is_integer(boundary) and boundary > 0 and current >= boundary do
+      visible?(source, viewer) and visible?(target, viewer) and
+        not Repo.exists?(
+          from(b in CMS.Model.ArticleReviewBlock,
+            where:
+              b.article_id in ^[source.article_id, target.article_id] and is_nil(b.resolved_at),
+            where: is_nil(b.community_id) or b.community_id == ^source.community_id
+          )
+        )
+    else
+      _ -> false
+    end
+  end
+
   @doc "原实例失效后只返回终止，不使用同目标的新增实例替换。"
   def verify(%{type: :subs_reference_scan, payload: data, meta: meta}) do
     check(data, meta, :write, nil)
   end
 
-  @doc "读侧按本人核验两端公开可见性，不获取 CMS 写锁。"
+  @doc "读侧按本人核验两端可见性，不获取 CMS 写锁。"
   def read_proof(%{type: :subs_reference_scan, payload: data, meta: meta}, recipient) do
     with %GroupherServer.Accounts.Model.User{} = viewer <-
            Repo.get(GroupherServer.Accounts.Model.User, recipient),
@@ -171,9 +218,9 @@ defmodule GroupherServer.CMS.Mentions.SubscriptionSource do
                row.source_article_id == source.article_id and
                row.target_article_id == target.article_id and
                row.target_binding_ref == target.id and row.first_seen_at == meta.occurred_at and
-               is_nil(source.closed_at) and is_nil(target.closed_at) and visible?(source) and
-               visible?(target) and
-               visible?(source, viewer) and visible?(target, viewer) do
+               is_nil(source.closed_at) and is_nil(target.closed_at) and
+               visible_pair?(source, target, data[:private_boundary]) and
+               (mode == :write or (visible?(source, viewer) and visible?(target, viewer))) do
             {:ok, :current}
           else
             {:ok, :terminated}

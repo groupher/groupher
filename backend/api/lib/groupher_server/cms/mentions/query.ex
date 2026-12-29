@@ -429,10 +429,17 @@ defmodule GroupherServer.CMS.Mentions.Query do
     {:ok, Repo.all(from(receipt in Receipt, where: receipt.instance_id in ^ids))}
   end
 
-  def targets(%{written_references: []}), do: {:ok, []}
+  def targets(selection, source \\ nil, mode \\ :direct)
+  def targets(%{written_references: []}, _, _), do: {:ok, []}
 
-  def targets(%{written_references: written, community_id: community_id}) do
-    with {:ok, confirmed} <- Capture.target_mentions(written, community_id),
+  def targets(
+        %{written_references: written, community_id: community_id} = selection,
+        source,
+        mode
+      ) do
+    viewer = CMS.Mentions.SubscriptionSource.private_viewer(selection, source, mode)
+
+    with {:ok, confirmed} <- Capture.target_mentions(written, community_id, viewer),
          true <- length(confirmed) == length(written),
          {:ok, bindings} <- target_bindings(written, confirmed) do
       Enum.reduce_while(Enum.zip(written, confirmed), {:ok, []}, fn

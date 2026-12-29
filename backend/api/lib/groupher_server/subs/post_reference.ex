@@ -18,6 +18,8 @@ defmodule GroupherServer.Subs.PostReference do
   defp fact(%{payload: data, meta: meta}) do
     %{
       option_type: :post_reference,
+      private_boundary: data[:private_boundary],
+      community_id: community_id(data),
       actor_id: data.actor_id,
       target_ref: data.target_ref,
       scope_ref: data.scope_ref,
@@ -32,6 +34,12 @@ defmodule GroupherServer.Subs.PostReference do
       post_enabled_from_boundary: data.enabled_from
     }
   end
+
+  defp community_id(%{private_boundary: _} = data) do
+    GroupherServer.Repo.get!(CMS.Model.BindingInstance, data.scope_ref).community_id
+  end
+
+  defp community_id(_), do: nil
 
   @doc "使用原引用实例复核选择和渠道。"
   def verify(match) do
@@ -50,6 +58,11 @@ defmodule GroupherServer.Subs.PostReference do
     Enum.reduce_while(matches, {:ok, %{}}, fn match, {:ok, acc} ->
       with {:ok, source} <- source(match),
            {:ok, proof} <- CMS.read_reference_subscription_proof(source, match.recipient_id) do
+        proof =
+          if Subs.Membership.verify(match, fact(source)) == {:ok, :eligible},
+            do: proof,
+            else: %{proof | access: :terminated}
+
         {:cont, {:ok, Map.put(acc, match.match_ref, proof)}}
       else
         _ -> {:halt, {:error, :resource_unverified}}
@@ -69,6 +82,7 @@ defmodule GroupherServer.Subs.PostReference do
          fields = ~w(community_ref target_ref scope_ref occurrence_ref resource_occurrence
                      operation_ref selection_ref occurred_at rule_boundary post_generation
                      post_enabled_from_boundary)a,
+         true <- match.private_boundary == original.private_boundary,
          true <- Map.take(match, fields) == Map.take(original, fields) do
       {:ok, source}
     else

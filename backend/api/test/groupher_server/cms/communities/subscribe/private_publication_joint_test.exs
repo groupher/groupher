@@ -57,11 +57,58 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     fact = Repo.get_by!(PostPublication, target_ref: post.id)
     article = %{post | community: site}
 
-    for option <- [:post_reference] do
-      assert {:ok, nil} = Subs.post_choice(article, reader, option)
-      request = Map.merge(select, %{scope_ref: fact.scope_ref, option: option})
-      assert {:error, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
-    end
+    request = Map.merge(select, %{scope_ref: fact.scope_ref, option: :post_reference})
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
+
+    link = %{
+      "type" => "a",
+      "url" => "/#{site.slug}/post/#{article_inner_id(post, site)}",
+      "children" => [%{"text" => "reference"}]
+    }
+
+    body = mock_body_bag(Jason.encode!([%{"type" => "p", "id" => "ref", "children" => [link]}]))
+    {:ok, writer} = db_insert(:user)
+
+    assert {:ok, %{boundary: 3}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), %{
+               grant
+               | user_id: writer.id,
+                 boundary: 2
+             })
+
+    source_attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: writer}})
+    source_attrs = source_attrs |> Map.delete(:body) |> Map.put(:body_bag, body)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Articles.create_and_publish_article(site, :post, source_attrs, writer,
+               command_id: command
+             )
+
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+    event = Repo.get_by!(Event, type: "subs_reference_scan", operation_ref: operation)
+    assert event.payload["private_boundary"] == 3
+    assert {:ok, scan} = EventHub.source_event(registry, event.id, :subs_reference_scan, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(scan, nil) end)
+
+    reference = Repo.get_by!(Subs.Model.Match, source_event_id: event.id, recipient_id: reader.id)
+    assert reference.member_id == member_id
+    assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(reference) end)
+
+    assert {:ok, %{entries: [%{id: _}]}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    assert {:ok, _} =
+             Subs.update_post(article, reader, Ecto.UUID.generate(), %{
+               request
+               | action: :cancel,
+                 subscription_id: reference.subscription_id,
+                 revision: 1
+             })
+
+    assert {:ok, {:ok, _}} = Repo.transaction(fn -> Subs.ResourceEvents.deliver(reference) end)
 
     request = Map.merge(select, %{scope_ref: fact.scope_ref, option: :post_solution})
     assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
@@ -122,7 +169,7 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     assert {:ok, _} = decide.(:approve, approval)
     operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: approval).operation_ref
     event = Repo.get_by!(Event, type: "subs_post_resource_scan", operation_ref: operation)
-    assert event.payload["private_boundary"] == 2
+    assert event.payload["private_boundary"] == 3
     assert {:ok, scan} = EventHub.source_event(registry, event.id, :subs_post_resource_scan, 1)
 
     assert {:ok, {:ok, :completed}} =
@@ -263,7 +310,7 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
           Repo.get_by!(CMS.Model.CommandReceipt, command_id: solution_command).operation_ref
       )
 
-    assert event.payload["private_boundary"] == 2
+    assert event.payload["private_boundary"] == 3
     assert {:ok, scan} = EventHub.source_event(registry, event.id, :subs_post_solution_scan, 1)
 
     assert {:ok, {:ok, :completed}} =
@@ -290,9 +337,9 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn -> Subs.MatchEvents.handle(event, nil) end)
 
-    revoked = %{grant | action: :revoke, member_id: member_id, boundary: 2}
+    revoked = %{grant | action: :revoke, member_id: member_id, boundary: 3}
 
-    assert {:ok, %{boundary: 3}} =
+    assert {:ok, %{boundary: 4}} =
              CMS.update_private_membership(site, owner, Ecto.UUID.generate(), revoked)
 
     assert {:error, _} = create.()
@@ -317,11 +364,16 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn -> Subs.MatchRechecks.handle(check, nil) end)
 
-    assert {:ok, %{boundary: 4}} =
+    assert {:ok, %{boundary: 5}} =
              CMS.update_private_membership(site, owner, Ecto.UUID.generate(), %{
                grant
-               | boundary: 3
+               | boundary: 4
              })
+
+    assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :post_reference)
+
+    assert {:ok, {:ok, :terminated}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.delivery_eligibility(reference) end)
 
     assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :post_comment)
 

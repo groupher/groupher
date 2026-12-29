@@ -137,9 +137,11 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
   defp self_reference?(_, _), do: false
 
   @doc false
-  def target_mentions(written, community_id) when is_list(written) do
+  def target_mentions(written, community_id, viewer \\ nil)
+
+  def target_mentions(written, community_id, viewer) when is_list(written) do
     with {:ok, :pass} <- ArticleMentions.validate_types(written),
-         public <- resolve_internal_mentions(written, community_id),
+         public <- resolve_internal_mentions(written, community_id, viewer),
          confirmed_keys <- MapSet.new(public, &occurrence_key(&1.occurrence)),
          selected_articles <-
            Enum.filter(written, fn reference ->
@@ -161,7 +163,7 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
     end
   end
 
-  def target_mentions(_, _), do: {:error, :invalid_mention_ast}
+  def target_mentions(_, _, _), do: {:error, :invalid_mention_ast}
 
   defp confirm_selected_articles([]), do: {:ok, []}
 
@@ -202,8 +204,9 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
     end)
   end
 
-  defp resolve_internal_mentions(mentions, community_id) do
+  defp resolve_internal_mentions(mentions, community_id, viewer) do
     cache = internal_mention_cache(mentions, community_id)
+    cache = private_targets(cache, mentions, community_id, viewer)
 
     mentions
     |> Enum.flat_map(fn
@@ -216,6 +219,18 @@ defmodule GroupherServer.CMS.ArtimentMentions.Capture do
       mention ->
         [mention]
     end)
+  end
+
+  defp private_targets(cache, _, _, nil), do: cache
+
+  defp private_targets(cache, mentions, community_id, viewer) do
+    locators =
+      for %{type: :post, value: {:article_path, _, _} = path, occurrence: %{mention_case: :link}} <-
+            mentions,
+          do: path
+
+    private = ArticleMentions.private_post_paths(locators, community_id, viewer)
+    update_in(cache.articles_by_thread[:post], &Map.merge(&1, private))
   end
 
   defp internal_mention_cache(mentions, source_community_id) do

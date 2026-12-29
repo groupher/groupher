@@ -183,6 +183,30 @@ defmodule GroupherServer.CMS.Articles.Query.Mentions do
     end
   end
 
+  @doc "同一私有社区内按原操作者 Gate 查询文章链接，排除审核中的文章。"
+  def private_post_paths([], _, _), do: %{}
+
+  def private_post_paths(locators, community_id, viewer) do
+    Article
+    |> CMS.Gate.scope(viewer, :read, ArticleContext.public(:post))
+    |> where([a, gate_community: c], c.id == ^community_id)
+    |> where(^locator_filter(locators))
+    |> where(
+      [a],
+      not exists(
+        from(b in CMS.Model.ArticleReviewBlock,
+          where:
+            b.article_id == parent_as(:gate_article_lifecycle).article_id and
+              is_nil(b.resolved_at),
+          where: is_nil(b.community_id) or b.community_id == ^community_id
+        )
+      )
+    )
+    |> article_projection(:post)
+    |> Repo.all()
+    |> Map.new(&{{:article_path, &1.community_slug, &1.inner_id}, &1})
+  end
+
   @doc "Loads public Article projections keyed by stable Article and Community identities."
   def by_identity_pairs(_thread, []), do: %{}
 
