@@ -112,3 +112,5 @@ Telemetry 时间以原生单位报告，换算到毫秒后再比较。上面的�
 - **把同步路径缩到提交所需工作。** 点赞更新赞数后只写统计事件、待办和回执，缩短持锁时间。评论把审核、统计等可延后工作交给同一个创建事件，贡献检查点随投影写入，重放及后台重试只记一次贡献。后台仍需验收锁竞争、队列积压和对账。 [点赞提交后处理](../../feature/tickets/roadmap/source-feedback.md#普通-post-点赞提交后处理) · [评论后台 SQL 审计](../../feature/tickets/roadmap/post-comment-sql-audit.md#同一个创建事件的后台工作)
 - **搜索窄读取和停写补刷验证两个收益。** 只为索引计数更新查询所需数据，每个搜索 job 含完成确认从 **26 降到 3 条 SQL**，评论 p95 没有稳定下降。另一次复测验证 60 秒合并后，即使停止互动，测试索引仍自动从 **365 追到 400**，两轮分别用时 **55.0 和 55.2 秒**。 [搜索计数复测](../../feature/tickets/roadmap/post-comment-sql-audit.md#post-后台搜索计数复测) · [停写补刷](../../feature/tickets/roadmap/post-comment-sql-audit.md#停写后自动补刷搜索计数)
 - **少往返仍需验收收益。** 入口合并候选把三次查询减为一次，获得单次读取快照。六轮交错对照的评论 p95 中位数为 **43.1 → 48.6 ms**，没有稳定提速。考虑到查询需要组合两个可见性范围并保留错误优先级，候选撤回。独立时钟探针还曾复现本机往返抖动，慢 SQL 的驱动时长只能用于定位阶段，进一步归因要有相应证据。 [入口合并对照](../../feature/tickets/roadmap/post-comment-sql-audit.md#事务前查询合并对照) · [独立连接诊断](../../feature/tickets/roadmap/source-feedback.md#不经过转发的连接对照)
+
+GraphQL 列表与批量状态读取优先使用 [GraphQL N+1 跨规模回归检测](acceptance/sql-n-plus-one.md) 核对总 SQL 和单指纹增长，避免总量持平掩盖逐记录查询。

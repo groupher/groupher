@@ -16,8 +16,8 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
 
   import Ecto.Query, warn: false
 
-  alias GroupherServer.{Accounts, CMS}
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{Accounts, CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   alias Accounts.Model.User
   alias CMS.Gate.{ErrorCat, Scope.Policy}
@@ -37,22 +37,6 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
   @spec scope(Ecto.Query.t(), term(), atom(), GroupherServer.CMS.Gate.Context.Scope.Comment.t()) ::
           Ecto.Query.t() | {:error, ErrorCat.error()}
   @impl Policy
-  def scope(%Ecto.Query{} = query, actor, :read, %{policy_mode: :mentioned_target} = context) do
-    with {:ok, _} <- validate_thread(context),
-         %Ecto.Query{} = query <- CommunityChain.comment_parent(query) do
-      from(comment in query,
-        join: lifecycle in CommentLifecycle,
-        as: :gate_comment_lifecycle,
-        on: lifecycle.comment_id == comment.id,
-        where: lifecycle.state == :visible
-      )
-      |> maybe_filter_thread(context)
-      |> filter_community(context)
-      |> public_parent(actor, context)
-      |> public_comment(actor)
-    end
-  end
-
   def scope(%Ecto.Query{} = query, actor, action, context) when action in @actions do
     with {:ok, _} <- validate_thread(context),
          %Ecto.Query{} = query <- CommunityChain.comment_parent(query) do
@@ -233,13 +217,13 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
 
   defp review_access_predicates(user_id) do
     with {:ok, platform_read?} <-
-           CMS.Passport.Store.action_predicate(
+           CMS.Gate.PassportAccess.Store.action_predicate(
              user_id,
              :global,
              Action.review_platform_read()
            ),
          {:ok, community_read?} <-
-           CMS.Passport.Store.action_predicate(
+           CMS.Gate.PassportAccess.Store.action_predicate(
              user_id,
              {:community_binding, :gate_community},
              Action.review_read()
@@ -251,6 +235,6 @@ defmodule GroupherServer.CMS.Gate.Scope.Comment do
   end
 
   defp denied_action_query do
-    from(passport in CMS.Model.GlobalPassport, where: false, select: 1)
+    from(passport in GroupherServer.Passport.Model.GlobalPassport, where: false, select: 1)
   end
 end

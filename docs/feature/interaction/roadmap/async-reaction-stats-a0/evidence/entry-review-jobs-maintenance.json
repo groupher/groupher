@@ -1,0 +1,86 @@
+{
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "scope": "具体Job/注册路由/维护源码核对，不是性能采样",
+  "sources": [
+    {
+      "path": "backend/api/lib/groupher_server/cms/outbox/worker_registry.ex",
+      "sha256": "9b725937037435785984bb88a05302ec95f8e18b61f5b528034b7faa175efdbd"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/outbox/workflow/interaction.ex",
+      "sha256": "b951e72f27aa59e722d2689cde1d1bfdeef07e87961715e0fe191f8d7d35a911"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/alert_wall/report_review.ex",
+      "sha256": "be18ff6580697bb6768d667f243bb948ae1739adea1ca86006263e2827dcf52c"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/aggregator/workflow.ex",
+      "sha256": "af76f4c8466aa06175d0ad261450b939476e3a2b929f52aef2bef54f7b53e977"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/maintenance/persist.ex",
+      "sha256": "0c8a1931ec18e043905c026aa6566689f579934cf52a039246149997154d3ab4"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/report_threshold.ex",
+      "sha256": "df0f103d942236c8ab7732ac5869ae27b6f1f545477db838811dfbad7641dab4"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/account_event.ex",
+      "sha256": "8fecd2fcefc5cb744ce38b9ec696fc03da399082c8fb1bf738d7f84200be672a"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/article_insights_aggregation.ex",
+      "sha256": "7d35a8bd3bca6b739b9fbb52e5e715b015d2dc2442e45239f04863be16dab442"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/article_insights_retention.ex",
+      "sha256": "4a60052c12dfd0357798ad27cbe918b0d461a738f2a4b11fc1ac89a58d7aaf8b"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/profile_projection.ex",
+      "sha256": "1641ebcdb99de6a7417e2f85213b9387e262e4cb41b87b0f8a7c509e347f7d55"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/member_preview_recovery.ex",
+      "sha256": "47a444521de1fa16400b99803bcbe4ce4d4a989f28998d31ad835a30555f985a"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/command_receipt_retention.ex",
+      "sha256": "f38f91504b133c4b02a4904d638185d47acb6bcd7cf3531daca50444bc1bffea"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/ticket_feedback.ex",
+      "sha256": "20e1f78c4d5b3813abb9bcb0d0a612c9c0420a81363c72cff7a8d7fb9cab33eb"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/member_preview.ex",
+      "sha256": "10cc648bd74b2f341c0b10bfc46918c142e891240892de7fa11c4a1015397a5f"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/cms_outbox_schedule_check.ex",
+      "sha256": "c8214ee9f50032bffcf2ae007de9514f3db4e012cc96b0e99c10f156557d4b51"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/search_index.ex",
+      "sha256": "4cd05b17fde975006dab544b739dcdedc14d1a8d8542005d389170dc96e312e9"
+    }
+  ],
+  "measured_lock_hold_us": null,
+  "registered_interaction_events": [
+    "interaction.upvote_changed",
+    "interaction.post_upvote_added",
+    "interaction.post_upvote_removed",
+    "interaction.collect_changed",
+    "interaction.emotion_changed"
+  ],
+  "findings": [
+    "AccountEvent只接follow/undo_follow，不是注销流程；ProfileProjection分别刷新Ticket和MemberPreview，两个确认单位。",
+    "举报提交与审核Job同提交，审核重读当前版本/阈值，在事务中锁AlertWall.Item并调用CMS目标生命周期；不直接写普通Reaction Stats。",
+    "原Analysis定时drain同时推进点赞基线、Emotion基线、脱离快照、MetricEvent、CommentEvents；不能只把Aggregator的事件循环迁移就宣称正式Analysis完成。",
+    "Analysis保留期先锁定已聚合来源ID再删；小时记录先归档再删除，调用方事务拥有原子性；新合同须继续保护未交接及修正依据。",
+    "SearchIndex对Post旧指标Job有ID排序检查；这是本地顺序保护，不能替代远端版本拒绝。",
+    "原互动注册路由是有限五类；目标新消费者矩阵不能照搬泛型upvote_changed的撤赞通知行为。"
+  ]
+}

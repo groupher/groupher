@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import InfoSVG from '~/icons/Info'
 import Button from '~/ui/Buttons/Button'
 
 import useSalon, { cn } from '../salon/danger_zone'
@@ -32,7 +32,7 @@ const DangerZone: FC = () => {
       <div className={cn(s.item, 'border-b-0 border-t-2 rounded-t-2xl')}>
         <h3 className={s.title}>
           {t('dsb.base_info.danger.visibility.title')}
-          <InfoSVG className={s.icon} />
+          <Icon.Info className={s.icon} />
           <div className='grow' />
           <ActionButton onClick={() => setPublicModal(true)}>
             {t('dsb.base_info.danger.visibility.action')}
@@ -44,7 +44,7 @@ const DangerZone: FC = () => {
       <div className={cn(s.item, 'border-b-0')}>
         <h3 className={s.title}>
           {t('dsb.base_info.danger.archive.title')}
-          <InfoSVG className={s.icon} />
+          <Icon.Info className={s.icon} />
           <div className='grow' />
           <ActionButton onClick={() => setArchiveModal(true)}>
             {t('dsb.base_info.danger.archive.action')}
@@ -56,7 +56,7 @@ const DangerZone: FC = () => {
       <div className={cn(s.item, 'border-b-0 rounded-b-2xl')}>
         <h3 className={s.title}>
           {t('dsb.base_info.danger.delete.title')}
-          <InfoSVG className={s.icon} />
+          <Icon.Info className={s.icon} />
           <div className='grow' />
           <ActionButton onClick={() => setShowDeleteModal(true)}>
             {t('dsb.base_info.danger.delete.action')}

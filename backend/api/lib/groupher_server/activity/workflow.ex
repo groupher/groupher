@@ -149,11 +149,11 @@ defmodule GroupherServer.Activity.Workflow do
 
   ## Examples
 
-      Activity.get_community_log_stats(community, viewer, %{page: 1, size: 20})
+      Activity.community_log_stats(community, viewer, %{page: 1, size: 20})
   """
-  @spec get_community_log_stats(Community.t(), struct(), map()) ::
+  @spec community_log_stats(Community.t(), struct(), map()) ::
           {:ok, map()} | {:error, term()}
-  def get_community_log_stats(community, actor, selection) do
+  def community_log_stats(community, actor, selection) do
     CommunityLog.stats(community, actor, selection)
   end
 
@@ -162,9 +162,9 @@ defmodule GroupherServer.Activity.Workflow do
 
   ## Examples
 
-      Activity.Workflow.get_community_log_stats(community, actor, selection, passport_scope: scope)
+      Activity.Workflow.community_log_stats(community, actor, selection, passport_scope: scope)
   """
-  def get_community_log_stats(community, actor, selection, opts) do
+  def community_log_stats(community, actor, selection, opts) do
     CommunityLog.stats(community, actor, selection, opts)
   end
 
@@ -173,10 +173,10 @@ defmodule GroupherServer.Activity.Workflow do
 
   ## Examples
 
-      Activity.get_community_log_config(community, viewer)
+      Activity.community_log_config(community, viewer)
   """
-  @spec get_community_log_config(Community.t(), struct()) :: {:ok, map()} | {:error, term()}
-  def get_community_log_config(community, actor), do: CommunityLog.config(community, actor)
+  @spec community_log_config(Community.t(), struct()) :: {:ok, map()} | {:error, term()}
+  def community_log_config(community, actor), do: CommunityLog.config(community, actor)
 
   @doc """
   Exports the current CommunityLog filter as a bounded JSON or CSV document.
@@ -196,12 +196,12 @@ defmodule GroupherServer.Activity.Workflow do
 
   ## Examples
 
-      Activity.get_community_log_event(community, viewer, event_ref)
+      Activity.community_log_event(community, viewer, event_ref)
   """
-  @spec get_community_log_event(Community.t(), struct(), String.t()) ::
+  @spec community_log_event(Community.t(), struct(), String.t()) ::
           {:ok, map() | nil} | {:error, term()}
-  def get_community_log_event(community, actor, event_ref) do
-    CommunityLog.get_event_detail(community, actor, event_ref)
+  def community_log_event(community, actor, event_ref) do
+    CommunityLog.event_detail(community, actor, event_ref)
   end
 
   @doc """

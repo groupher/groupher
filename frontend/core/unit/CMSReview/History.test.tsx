@@ -5,6 +5,7 @@ import History from './History'
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: request }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 

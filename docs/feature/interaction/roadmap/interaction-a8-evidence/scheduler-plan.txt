@@ -1,0 +1,13 @@
+Bitmap Heap Scan on oban_jobs  (cost=23.82..1268.92 rows=1 width=32) (actual time=5.043..5.044 rows=0 loops=1)
+  Recheck Cond: (state = ANY ('{available,scheduled,executing,retryable}'::oban_job_state[]))
+  Filter: ((worker = ANY ('{GroupherServer.Jobs.InteractionDispatch,GroupherServer.Jobs.InteractionConsume}'::text[])) AND (inserted_at > (CURRENT_TIMESTAMP - '00:01:00'::interval)))
+  Rows Removed by Filter: 886
+  Heap Blocks: exact=740
+  Buffers: shared hit=756
+  ->  Bitmap Index Scan on oban_jobs_state_discarded_at_index  (cost=0.00..23.82 rows=889 width=0) (actual time=0.227..0.227 rows=2496 loops=1)
+        Index Cond: (state = ANY ('{available,scheduled,executing,retryable}'::oban_job_state[]))
+        Buffers: shared hit=16
+Planning:
+  Buffers: shared hit=293 read=9
+Planning Time: 6.982 ms
+Execution Time: 5.103 ms

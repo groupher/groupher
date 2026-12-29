@@ -1,0 +1,202 @@
+defmodule GroupherServer.Test.Accounts.FollowInstanceTest do
+  use ExUnit.Case, async: false
+
+  import Ecto.Query
+  import GroupherServer.Support.Factory
+
+  alias Ecto.Adapters.SQL.Sandbox
+  alias GroupherServer.{Accounts, Repo}
+  alias Accounts.Fans.Fact
+  alias Accounts.Model.{Achievement, User, UserFollower, UserFollowing}
+
+  setup context do
+    if context[:committed] do
+      Sandbox.unboxed_run(Repo, fn ->
+        users = [new_user(), new_user(), new_user()]
+        ids = Enum.map(users, & &1.id)
+
+        on_exit(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            Repo.delete_all(from(f in UserFollowing, where: f.user_id in ^ids))
+            Repo.delete_all(from(f in UserFollower, where: f.user_id in ^ids))
+            Repo.delete_all(from(a in Achievement, where: a.user_id in ^ids))
+            # 账号受物理删除保护，仅清除本例关系和成就。
+          end)
+        end)
+
+        [actor, recipient, other] = users
+        %{actor: actor, recipient: recipient, other: other}
+      end)
+    else
+      :ok = Sandbox.checkout(Repo)
+      %{actor: new_user(), recipient: new_user()}
+    end
+  end
+
+  defp new_user do
+    login = "follow_" <> String.slice(Ecto.UUID.generate(), 0, 16)
+    {:ok, user} = db_insert(:user, login: login)
+    user
+  end
+
+  test "真实关注、取消、重建分配独立实例并且只保留一次成就", context do
+    %{actor: actor, recipient: recipient} = context
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+    first = relationship(actor, recipient)
+    assert first.id > 0
+    assert %DateTime{} = first.inserted_at
+    operation = Ecto.UUID.generate()
+    assert {:ok, created} = Fact.capture(:user_followed, first, operation)
+    assert created.meta.operation_ref == operation
+    assert created.meta.occurred_at == first.inserted_at
+
+    assert created.payload == %{
+             actor: actor.id,
+             recipient: recipient.id,
+             relation_ref: first.id,
+             created: DateTime.to_unix(first.inserted_at)
+           }
+
+    assert_projection(actor, recipient, 1)
+
+    assert {:error, _} = Accounts.follow_user(actor, recipient)
+    assert first == relationship(actor, recipient)
+    assert_projection(actor, recipient, 1)
+
+    assert {:ok, _} = Accounts.unfollow_user(actor, recipient)
+    refute Repo.get(UserFollower, first.id)
+    cancellation = Ecto.UUID.generate()
+    assert {:ok, removed} = Fact.capture(:user_unfollowed, first, cancellation)
+    assert removed.payload == created.payload
+    assert removed.meta.operation_ref == cancellation
+    assert DateTime.compare(removed.meta.occurred_at, first.inserted_at) != :lt
+    assert {:error, _} = Accounts.unfollow_user(actor, recipient)
+    assert_projection(actor, recipient, 0)
+
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+    second = relationship(actor, recipient)
+    assert second.id > first.id
+    assert_projection(actor, recipient, 1)
+  end
+
+  test "自关注、缺失目标和反向取消不改变双方关系", context do
+    %{actor: actor, recipient: recipient} = context
+    assert {:error, _} = Accounts.follow_user(actor, actor)
+    assert {:error, _} = Accounts.follow_user(actor, %{recipient | login: Ecto.UUID.generate()})
+    assert {:error, _} = Accounts.follow_user(%{actor | login: recipient.login}, recipient)
+    assert {:error, _} = Accounts.follow_user(actor, %{recipient | id: recipient.id + 1})
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+    original = relationship(actor, recipient)
+    assert {:error, _} = Accounts.unfollow_user(recipient, actor)
+    assert original == relationship(actor, recipient)
+    assert_projection(actor, recipient, 1)
+  end
+
+  test "不完整的关系与无效操作引用不能产生事实", %{actor: actor, recipient: recipient} do
+    assert {:ok, _} = Accounts.follow_user(actor, recipient)
+    original = relationship(actor, recipient)
+    operation = Ecto.UUID.generate()
+    assert {:error, :invalid_follow_fact} = Fact.capture(:user_followed, original, "invalid")
+
+    assert {:error, :invalid_follow_fact} =
+             Fact.capture(:user_followed, %{original | id: nil}, operation)
+
+    assert {:error, :invalid_follow_fact} =
+             Fact.capture(:user_unfollowed, %{original | inserted_at: nil}, operation)
+  end
+
+  @tag :committed
+  @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  test "两条独立连接并发增删同一目标，双方资料和成就不丢失", context do
+    %{actor: actor, recipient: recipient, other: other} = context
+
+    assert [{:ok, _}, {:ok, _}] =
+             race(
+               fn -> Accounts.follow_user(actor, recipient) end,
+               fn -> Accounts.follow_user(other, recipient) end
+             )
+
+    Sandbox.unboxed_run(Repo, fn ->
+      target = Repo.get!(User, recipient.id)
+      assert target.followers_count == 2
+      assert Enum.sort(target.meta.follower_user_ids) == Enum.sort([actor.id, other.id])
+      assert Repo.get_by!(Achievement, user_id: recipient.id).followers_count == 2
+    end)
+
+    assert [{:ok, _}, {:ok, _}] =
+             race(
+               fn -> Accounts.unfollow_user(other, recipient) end,
+               fn -> Accounts.unfollow_user(actor, recipient) end
+             )
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert_projection(actor, recipient, 0)
+      assert_projection(other, recipient, 0)
+    end)
+  end
+
+  @tag :committed
+  @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
+  test "同一关系只成功一次，反向写入按相同顺序锁定双方", context do
+    %{actor: actor, recipient: recipient} = context
+    follow = fn -> Accounts.follow_user(actor, recipient) end
+    results = race(follow, follow)
+    assert Enum.count(results, &match?({:ok, _}, &1)) == 1
+    assert Enum.count(results, &match?({:error, _}, &1)) == 1
+    Sandbox.unboxed_run(Repo, fn -> assert_projection(actor, recipient, 1) end)
+
+    assert [{:ok, _}, {:ok, _}] =
+             race(
+               fn -> Accounts.unfollow_user(actor, recipient) end,
+               fn -> Accounts.follow_user(recipient, actor) end
+             )
+
+    Sandbox.unboxed_run(Repo, fn ->
+      assert_projection(actor, recipient, 0)
+      assert_projection(recipient, actor, 1)
+    end)
+  end
+
+  defp race(left, right) do
+    parent = self()
+
+    tasks =
+      Enum.map([left, right], fn operation ->
+        Task.async(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            send(parent, {:ready, self()})
+
+            receive do
+              :start -> operation.()
+            end
+          end)
+        end)
+      end)
+
+    assert_receive {:ready, first}, 5_000
+    assert_receive {:ready, second}, 5_000
+    send(first, :start)
+    send(second, :start)
+    Task.await_many(tasks, 10_000)
+  end
+
+  defp relationship(actor, recipient) do
+    Repo.get_by!(UserFollower, user_id: recipient.id, follower_id: actor.id)
+  end
+
+  defp assert_projection(actor, recipient, count) do
+    actor = Repo.get!(User, actor.id)
+    recipient = Repo.get!(User, recipient.id)
+    achievement = Repo.get_by!(Achievement, user_id: recipient.id)
+    assert actor.followings_count == count
+    assert recipient.followers_count == count
+    assert length(actor.meta.following_user_ids) == count
+    assert length(recipient.meta.follower_user_ids) == count
+    assert recipient.id in actor.meta.following_user_ids == (count == 1)
+    assert actor.id in recipient.meta.follower_user_ids == (count == 1)
+    assert achievement.followers_count == count
+    assert achievement.reputation == count * Accounts.Config.achieve_follow_weight()
+    reverse = Repo.get_by(UserFollowing, user_id: actor.id, following_id: recipient.id)
+    assert is_nil(reverse) == (count == 0)
+  end
+end

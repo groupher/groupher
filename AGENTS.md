@@ -10,9 +10,16 @@
 - When module ownership, public usage, behavior or its documentation changes, use [module-docs](.agents/skills/module-docs/SKILL.md) to maintain the current guide.
 - 项目自有文档、协作规则、skill 描述和配套操作说明统一使用简体中文。命令、路径、代码标识符和项目术语沿用原名，第三方 skill 保留上游原文。
 - Follow [docs/rules/naming.md](docs/rules/naming.md) for cross-project naming, including GraphQL operation and frontend Query names.
+- 涉及用户入口或性能预算时，按[业务场景验收指南](docs/infra/tooling/acceptance/scenarios.md)选择原生用例并登记新增场景。先报告并核对可比性，再启用严格预算。
 - Select checks and report evidence using the [validation guide](docs/infra/tooling/validation.md).
 - 后端改动验收使用 [后端 SQL 与性能 skill](.agents/skills/backend-sql-performance/SKILL.md)，核对受影响入口的实际数据库访问及耗时。
 - Local Git hooks are focused checks, not a substitute for relevant tests or CI. Inspect the staged diff before committing, especially after hooks that modify files.
+
+## 产品设计与决策
+
+- 讨论定位、功能取舍、用户体验、信息架构或新业务能力前，先读[产品总览](docs/product/README.md)和对应专题。常规实现问题直接查所属模块。
+- 产品方向按已确认的决策判断。说明当前行为前核对分支、工作树、模块合同和实际实现，区分待验证假设、提案、本地实施、已合入和生产可用。不要从旧目录名、文案、迁移草案或占位菜单推断产品定位或交付情况。
+- 产品原则或跨模块体验发生变化时，同步维护产品专题，保留原始讨论及其与现行合同的双向链接。
 
 ## Scope and Delivery
 
@@ -29,6 +36,7 @@
 - Creating a branch/worktree, switching branches/worktrees, or moving the shared Dev Hub runtime to another checkout requires explicit user authorization for that action. Before requesting it, state the concrete obstacle to completing the task in the current checkout and the proposed target. Existing authorization remains valid within its stated scope.
 - A dirty checkout, convenient isolation, parallel work, or loading a skill does not authorize creating or switching branches/worktrees. Permission to implement, test, commit or open a PR does not by itself authorize those actions.
 - Before installing dependencies or compiling in a linked worktree, including one already prepared by someone else, follow [GrStack worktree dependency preparation](.agents/skills/grstack/SKILL.md#prepare-worktree-dependencies). Inspect target-local dependencies and compatible caches first.
+- 默认由主代理完成任务。只有用户明确要求使用子代理时，才在用户指定的范围内分工。`go`、“开始改”或“跑测试”仅授权执行相应任务。
 - When parallel work is authorized, default to the same worktree with distinct file ownership. Keep tasks already assigned to a separate worktree in their assigned location; do not move or split other work into it automatically.
 - Treat [PR integration](.agents/skills/grstack/references/pr-integration.md) and [shared runtime handoff](.agents/skills/dev-hub/references/shared-runtime-handoff.md) as procedures for an explicitly authorized exception, not default development steps. Follow any agreed restoration plan after temporary acceptance.
 

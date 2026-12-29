@@ -93,16 +93,16 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     }
     """
 
-    card = fn ->
+    card = fn expected_votes ->
       assert %{"todo" => %{"entries" => [%{"feedbackSummary" => summary}]}} =
                gq_query(ctx.guest_conn, query, variables)
 
       assert summary["sourceCount"] == 1
-      assert summary["upvotesCount"] == 1
+      assert summary["upvotesCount"] == expected_votes
       summary["participation"]
     end
 
-    assert %{"state" => "PENDING", "participantsCount" => nil, "previewUsers" => nil} = card.()
+    assert %{"state" => "PENDING", "participantsCount" => nil, "previewUsers" => nil} = card.(0)
 
     GroupherServer.Test.PostUpvoteFixture.project!(ctx.post)
 
@@ -111,14 +111,14 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
 
     assert {:ok, failed} = InteractionIntents.failed(job_id)
     assert failed > 0
-    assert %{"state" => "UNAVAILABLE", "participantsCount" => nil} = card.()
+    assert %{"state" => "UNAVAILABLE", "participantsCount" => nil} = card.(1)
     assert {:ok, :pass} = InteractionIntents.consume(c.id, job_id)
 
     assert %{
              "state" => "READY",
              "participantsCount" => 1,
              "previewUsers" => [%{"ref" => ref, "login" => login}]
-           } = card.()
+           } = card.(1)
 
     assert login == ctx.actor.login
     assert ref != to_string(ctx.actor.id)
@@ -318,5 +318,139 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     assert byte_size(result["publicationPreview"]) == 64
     assert is_nil(result["draftContent"])
     assert result["publishedContent"]["digest"] == "Public summary"
+  end
+
+  @tag :graphql_cost_measurement
+  test "records native analysis and resolver SQL on identical pagination inputs", ctx do
+    alias GroupherServerWeb.GraphQL.ComplexityReplay
+
+    assert {:ok, _} = CMS.Communities.Subscriptions.Setup.subscribe(ctx.community, ctx.actor)
+    offset = %{"offset" => %{"page" => 1, "size" => 20}}
+    cursor = %{"cursor" => %{"first" => 20}}
+
+    subscriptions = """
+    query ReplaySubscriptions($login: String!, $pagi: PagiInput) {
+      subscribedCommunities(login: $login, pagi: $pagi) {
+        entries { slug }
+        pageInfo { hasNextPage }
+      }
+    }
+    """
+
+    nested = """
+    query ReplayNestedTicket($community: String!, $outer: PagiInput, $inner: PagiInput) {
+      ticketPageInternal(community: $community, pagi: $outer) {
+        entries { activity(pagi: $inner) { entries { id action } } }
+      }
+    }
+    """
+
+    column = "{ entries { title } pageInfo { hasNextPage } }"
+
+    kanban = fn columns ->
+      selection = Enum.map_join(columns, " ", &"#{&1} #{column}")
+
+      """
+      query ReplayKanban($community: String!, $pagi: PagiInput) {
+        ticketKanban(community: $community, pagi: $pagi) { #{selection} }
+      }
+      """
+    end
+
+    kanban_typename = """
+    query ReplayKanbanTypename($community: String!, $pagi: PagiInput) {
+      ticketKanbanInternal(community: $community, pagi: $pagi) { __typename }
+    }
+    """
+
+    scenarios = [
+      {"subscriptions-offset", subscriptions, %{"login" => ctx.actor.login, "pagi" => offset}},
+      {"subscriptions-cursor", subscriptions, %{"login" => ctx.actor.login, "pagi" => cursor}},
+      {"ticket-nested", nested,
+       %{
+         "community" => ctx.community.slug,
+         "outer" => offset,
+         "inner" => %{"offset" => %{"page" => 1, "size" => 10}}
+       }},
+      {"kanban-single", kanban.(["todo"]),
+       %{"community" => ctx.community.slug, "pagi" => offset}},
+      {"kanban-three", kanban.(["todo", "wip", "done"]),
+       %{"community" => ctx.community.slug, "pagi" => offset}}
+    ]
+
+    typename_scenarios =
+      for size <- [1, 20, 100] do
+        {"kanban-typename-#{size}", kanban_typename,
+         %{"community" => ctx.community.slug, "pagi" => %{"offset" => %{"size" => size}}}}
+      end
+
+    for {scenario, query, variables} <- scenarios ++ typename_scenarios do
+      analysis = fn -> ComplexityReplay.analyze(query, variables, nil) end
+      internal? = scenario == "ticket-nested" or query == kanban_typename
+      conn = if internal?, do: ctx.internal_conn, else: ctx.guest_conn
+      execute = fn -> gq_query(conn, query, variables) end
+      assert {:ok, _} = analysis.()
+      assert is_map(execute.())
+
+      {analysis_us, analysis_sql, {:ok, cost}} = cost_measurement(analysis)
+      {request_us, request_sql, response} = cost_measurement(execute)
+
+      assert is_map(response)
+
+      if scenario == "ticket-nested" do
+        assert %{"entries" => [%{"activity" => %{"entries" => entries}}]} = response
+        assert is_list(entries)
+      end
+
+      if query == kanban_typename do
+        assert %{"__typename" => "TicketKanbanColumns"} = response
+        assert cost.score == variables["pagi"]["offset"]["size"] + 1
+      end
+
+      assert analysis_sql == 0
+      assert request_sql > 0
+
+      if System.get_env("GRAPHQL_COST_MEASURE") == "1" do
+        IO.puts(
+          Jason.encode!(%{
+            scenario: scenario,
+            score: cost.score,
+            timer_unit: "microsecond",
+            analysis_us: analysis_us,
+            analysis_sql: analysis_sql,
+            request_us: request_us,
+            request_sql: request_sql
+          })
+        )
+      end
+    end
+  end
+
+  defp cost_measurement(fun) do
+    ref = make_ref()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    :ok = :telemetry.attach(ref, event, &__MODULE__.observe_cost_query/4, {self(), ref})
+
+    try do
+      {elapsed, result} = :timer.tc(fun)
+      {elapsed, drain_cost_queries(ref, 0), result}
+    after
+      :telemetry.detach(ref)
+    end
+  end
+
+  @doc false
+  def observe_cost_query(_event, _measurements, _metadata, {owner, ref}) do
+    if self() == owner or owner in Process.get(:"$callers", []) do
+      send(owner, {:cost_query, ref})
+    end
+  end
+
+  defp drain_cost_queries(ref, count) do
+    receive do
+      {:cost_query, ^ref} -> drain_cost_queries(ref, count + 1)
+    after
+      0 -> count
+    end
   end
 end

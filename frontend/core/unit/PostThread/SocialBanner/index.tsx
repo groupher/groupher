@@ -1,15 +1,11 @@
+import * as Logo from '@groupher/icons/logos'
+// import BiliBiliSVG from '@groupher/icons/logos/BiliBili'
+// import AppStoreSVG from '@groupher/icons/logos/AppStoreBadge'
 import type { FC } from 'react'
 
-import GithubSVG from '~/icons/Github8'
-import DiscordSVG from '~/icons/social/Discord'
-import TikTokSVG from '~/icons/social/TikTok'
-// import BiliBiliSVG from '~/icons/social/BiliBili'
-import WeChatSVG from '~/icons/social/WeChat'
-// import AppStoreSVG from '~/icons/AppStore'
-import TwitterSVG from '~/icons/TwitterX'
 import type { TSpace } from '~/spec'
-// import AppStoreSVG from '~/icons/social/AppStore'
-// import LagouSVG from '~/icons/social/Lagou'
+// import AppStoreSVG from '@groupher/icons/logos/AppStore'
+// import LagouSVG from '@groupher/icons/logos/Lagou'
 
 import useSalon, { cn } from './salon'
 
@@ -21,23 +17,23 @@ const SocialBanner: FC<TProps> = ({ ...spacing }) => {
   return (
     <div className={s.wrapper}>
       <div className={s.iconBox}>
-        <GithubSVG className={s.icon} />
+        <Logo.GitHubCompact className={s.icon} />
       </div>
 
       <div className={s.iconBox}>
-        <TwitterSVG className={s.icon} />
+        <Logo.X className={s.icon} />
       </div>
 
       <div className={s.iconBox}>
-        <WeChatSVG className={s.icon} />
+        <Logo.WeChat className={s.icon} />
       </div>
 
       <div className={s.iconBox}>
-        <DiscordSVG className={cn(s.icon, 'size-5')} />
+        <Logo.Discord className={cn(s.icon, 'size-5')} />
       </div>
 
       <div className={s.iconBox}>
-        <TikTokSVG className={s.icon} />
+        <Logo.TikTok className={s.icon} />
       </div>
       {/* <div className={s.iconBox}>
         <AppStoreSVG className={s.icon} />

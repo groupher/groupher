@@ -22,7 +22,7 @@ defmodule GroupherServer.Seed.Admin.Membership do
   defp permissions(:remove, _), do: {:ok, nil}
 
   defp permissions(:set_permissions, %{"permissions" => permissions}) when is_map(permissions),
-    do: CMS.passport_validate_permissions(:community, permissions)
+    do: GroupherServer.Passport.validate_permissions(:community, permissions)
 
   defp permissions(_, _), do: {:error, :invalid_permissions}
 

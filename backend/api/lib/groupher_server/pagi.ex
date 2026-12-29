@@ -19,6 +19,11 @@ defmodule GroupherServer.Pagi do
           {:ok, Params.t() | nil} | {:error, ErrorCat.error()}
   defdelegate from_input(input, default_size), to: Params
 
+  @doc "按执行配置校验位置和页长。仅显式资源配置要求调用方携带匹配的 revision。"
+  @spec validate(Params.t() | nil, Helper.ORM.Pagi.Config.t(), boolean()) ::
+          {:ok, Params.t()} | {:error, ErrorCat.error()}
+  defdelegate validate(params, config, config_present), to: Params
+
   @doc "Extracts the optional config revision without choosing resource-specific defaults."
   @spec revision(Params.input()) :: non_neg_integer() | nil
   defdelegate revision(input), to: Params
@@ -27,6 +32,10 @@ defmodule GroupherServer.Pagi do
   @spec normalize(nil | map()) ::
           {:ok, EffectiveConfig.t()} | {:error, ErrorCat.error()}
   defdelegate normalize(raw), to: Config
+
+  @doc "Returns the standard execution page size."
+  @spec platform_default_size() :: pos_integer()
+  defdelegate platform_default_size(), to: Config
 
   @doc "Returns the server-owned hard maximum for page size."
   @spec platform_hard_max() :: pos_integer()

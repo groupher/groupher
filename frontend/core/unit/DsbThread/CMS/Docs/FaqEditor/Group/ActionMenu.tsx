@@ -1,8 +1,5 @@
-import CopySVG from '~/icons/Copy'
-import EditSVG from '~/icons/EditPen'
-import MoreSVG from '~/icons/menu/MoreL'
-import PlusSVG from '~/icons/Plus'
-import DeleteSVG from '~/icons/Trash'
+import * as Icon from '@groupher/icons/site'
+
 import Tooltip from '~/ui/Tooltip'
 
 import useSalon from '../salon/group/action_menu'
@@ -16,10 +13,10 @@ type TProps<TAction extends string> = {
 }
 
 const ICONS = {
-  add: PlusSVG,
-  rename: EditSVG,
-  duplicate: CopySVG,
-  delete: DeleteSVG,
+  add: Icon.Plus,
+  rename: Icon.Edit,
+  duplicate: Icon.Copy,
+  delete: Icon.Delete,
 }
 
 export default function ActionMenu<TAction extends string>({
@@ -63,7 +60,7 @@ export default function ActionMenu<TAction extends string>({
       }
     >
       <button type='button' className={s.trigger} aria-label={ariaLabel}>
-        <MoreSVG className={s.triggerIcon} />
+        <Icon.More className={s.triggerIcon} />
       </button>
     </Tooltip>
   )

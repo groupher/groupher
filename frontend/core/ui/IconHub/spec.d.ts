@@ -1,5 +1,4 @@
-import type { TIconName } from './icons'
-import type { TIconProvider } from './sprite'
+import type { TIconName, TIconProvider } from '@groupher/icons/iconhub'
 
 export type TIcon = TIconName
 export type TProvider = TIconProvider

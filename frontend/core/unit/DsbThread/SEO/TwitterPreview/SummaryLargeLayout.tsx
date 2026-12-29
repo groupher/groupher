@@ -1,5 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTrans from '~/hooks/useTrans'
-import ImageSVG from '~/icons/Image'
 
 import useSEO from '../../logic/useSEO'
 import useSalon from '../salon/twitter_preview/summary_large_layout'
@@ -15,7 +16,7 @@ export default function SummaryLargeLayout() {
     <div className={s.wrapper}>
       <div className={s.hint}>{t('dsb.seo.twitter.preview')}</div>
       <div className={s.coverWrapper}>
-        <ImageSVG className={s.holdImg} />
+        <Icon.Image className={s.holdImg} />
       </div>
       <div className={s.content}>
         <div className={s.url}>{twUrl || '--'}</div>

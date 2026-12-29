@@ -1,11 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import { COLOR } from '~/const/colors'
-import AdminSVG from '~/icons/Admin'
-import CMSSVG from '~/icons/CMS'
-import HashTagBoldSVG from '~/icons/HashTagLight'
-import IntroHeaderFooterSVG from '~/icons/IntroHeaderFooter'
-import IntroInoutSVG from '~/icons/IntroInout'
-import LayoutSVG from '~/icons/Layout'
-import SpiderSVG from '~/icons/Spider'
 
 import AdminsTab from './AdminsTab'
 import CMSTab from './CMSTab'
@@ -20,7 +15,7 @@ export const chapters = [
     id: 'appearance',
     title: 'landing.gallery.appearance',
     color: COLOR.PURPLE,
-    icon: LayoutSVG,
+    icon: Icon.Layout,
     cards: [
       { key: 'landing.gallery.appearance.0', preview: LayoutTab },
       { key: 'landing.gallery.appearance.1' },
@@ -32,7 +27,7 @@ export const chapters = [
     id: 'cms',
     title: 'landing.gallery.cms',
     color: COLOR.BLUE,
-    icon: CMSSVG,
+    icon: Icon.Stack,
     cards: [
       { key: 'landing.gallery.cms.sync' },
       { key: 'landing.gallery.cms.library', widget: CMSTab },
@@ -44,7 +39,7 @@ export const chapters = [
     id: 'admins',
     title: 'landing.gallery.admins',
     color: COLOR.RED,
-    icon: AdminSVG,
+    icon: Icon.Shield,
     cards: [
       { key: 'landing.gallery.admins.0' },
       { key: 'landing.gallery.admins.2', widget: AdminsTab },
@@ -56,7 +51,7 @@ export const chapters = [
     id: 'imports',
     title: 'landing.gallery.imports',
     color: COLOR.YELLOW,
-    icon: IntroInoutSVG,
+    icon: Icon.Download,
     cards: [
       { key: 'landing.gallery.imports.0' },
       { key: 'landing.gallery.imports.1', widget: ImportTab },
@@ -68,7 +63,7 @@ export const chapters = [
     id: 'integrations',
     title: 'landing.gallery.integrations',
     color: COLOR.BROWN,
-    icon: IntroHeaderFooterSVG,
+    icon: Icon.Browsers,
     cards: [
       { key: 'landing.gallery.widgets' },
       { key: 'landing.gallery.integrations.0' },
@@ -80,7 +75,7 @@ export const chapters = [
     id: 'seo',
     title: 'landing.gallery.seo',
     color: COLOR.CYAN,
-    icon: SpiderSVG,
+    icon: Icon.Bug,
     cards: [
       { key: 'landing.gallery.seo.0' },
       { key: 'landing.gallery.seo.1' },
@@ -92,7 +87,7 @@ export const chapters = [
     id: 'workspace',
     title: 'landing.gallery.workspace',
     color: COLOR.GREEN,
-    icon: HashTagBoldSVG,
+    icon: Icon.Hash,
     cards: [
       { key: 'landing.gallery.domain' },
       { key: 'landing.gallery.assets' },

@@ -123,7 +123,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Create do
 
   defp validate_admins(admins) do
     Enum.reduce_while(admins, {:ok, :pass}, fn admin, _ ->
-      case CMS.Passport.Catalog.validate_permissions(:community, admin.permissions) do
+      case GroupherServer.Passport.validate_permissions(:community, admin.permissions) do
         {:ok, _} -> {:cont, {:ok, :pass}}
         {:error, _} = error -> {:halt, error}
       end
@@ -131,8 +131,8 @@ defmodule GroupherServer.CMS.Communities.Admins.Requests.Commands.Create do
   end
 
   defp reauthorize(community, actor, :invite) do
-    with {:ok, scope} <- CMS.Passport.load_community_scope(actor, community),
-         {:ok, true} <- CMS.Passport.allowed?(actor, scope, "admin.invite") do
+    with {:ok, scope} <- CMS.Gate.PassportAccess.community_scope(actor, community),
+         {:ok, true} <- GroupherServer.Passport.allowed?(actor, scope, "admin.invite") do
       {:ok, :pass}
     else
       _ -> {:error, :permission_denied}

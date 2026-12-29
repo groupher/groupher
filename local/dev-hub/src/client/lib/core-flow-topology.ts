@@ -27,7 +27,7 @@ export const CORE_SERVICE_IDS = [
   'auth',
   'landing',
   'community',
-  'dash',
+  'workspace',
   'assets-hub',
   'press',
   'import',
@@ -44,7 +44,7 @@ export const CORE_RELATION_SPECS = {
     source: { side: 'right', style: { top: '50%' } },
     target: { side: 'left', style: { top: '50%' } },
   },
-  'gateway-dash': {
+  'gateway-workspace': {
     source: { side: 'bottom', style: { left: '50%' } },
     target: { side: 'top', style: { left: '50%' } },
   },
@@ -63,16 +63,16 @@ export const CORE_RELATION_SPECS = {
     target: { side: 'left', style: { top: '28%' } },
     route: 'safe-lane',
   },
-  'dash-phoenix': {
+  'workspace-phoenix': {
     source: { side: 'bottom', style: { left: '50%' } },
     target: { side: 'top', style: { left: '72%' } },
     route: 'safe-lane',
   },
-  'dash-import': {
+  'workspace-import': {
     source: { side: 'bottom', style: { left: '50%' } },
     target: { side: 'top', style: { left: '50%' } },
   },
-  'dash-assets-hub': {
+  'workspace-assets-hub': {
     source: { side: 'bottom', style: { left: '28%' } },
     target: { side: 'top', style: { left: '50%' } },
     route: 'safe-lane',
@@ -99,15 +99,15 @@ export const CORE_RELATION_SPECS = {
 export const CORE_REQUIRED_RELATION_IDS = [
   'gateway-auth',
   'gateway-landing',
-  'gateway-dash',
+  'gateway-workspace',
   'gateway-press',
   'community-phoenix',
   'press-phoenix',
-  'dash-phoenix',
-  'dash-assets-hub',
+  'workspace-phoenix',
+  'workspace-assets-hub',
   'assets-hub-phoenix',
   'phoenix-assets-hub',
-  'dash-import',
+  'workspace-import',
   'import-phoenix',
   'import-converter',
 ] as const

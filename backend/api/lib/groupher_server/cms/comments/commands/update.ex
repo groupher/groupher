@@ -19,7 +19,6 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
   alias GroupherServer.{Accounts, CMS, ReviewBot}
   alias Accounts.Model.User
   alias CMS.{FrontDesk, Comments}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
   alias CMS.Comments.Commands.CommentConfirmation, as: Confirmation
   alias CMS.Comments.{Effects, Mentions}
   alias Comments.Persist
@@ -125,10 +124,11 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
              community: community.slug,
              thread: thread,
              inner_id: binding.inner_id
-           }) do
+           }),
+         {:ok, loaded} <- Persist.preload_full_body(current) do
       {:ok,
        %{
-         comment: GroupherServer.Repo.preload(current, :body),
+         comment: loaded,
          article: article,
          command_id: receipt.command_id
        }}
@@ -171,23 +171,48 @@ defmodule GroupherServer.CMS.Comments.Commands.Update do
        ) do
     with {:ok, lifecycle} <- Comments.Lifecycle.lock(canonical.id),
          {:ok, updated} <- Persist.update_content(canonical, body_bag, expected_version),
+         {:ok, prepared} <- Mentions.update(updated, operation_ref, community_id),
          {:ok, _review} <-
-           register_comment_review(updated, lifecycle, community_id, operation_ref),
-         {:ok, _} <- Mentions.update(updated, operation_ref, community_id),
-         {:ok, :pass} <- Revision.bump(),
+           register_comment_review(
+             updated,
+             lifecycle,
+             community_id,
+             operation_ref,
+             prepared.review
+           ),
+         mode = Comments.NoticeFact.capture_mode(updated, :direct),
+         {:ok, captured} <- CMS.Mentions.capture_in_transaction(prepared.selection, mode),
+         {:ok, removed} <- Comments.NoticeFact.refresh_origin_in_transaction(updated, captured),
          {:ok, _} <-
-           enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref) do
+           Comments.NoticeFact.register_in_transaction(
+             updated,
+             prepared.selection,
+             operation_ref,
+             :edit
+           ),
+         {:ok, _} <-
+           Comments.NoticeFact.recheck_in_transaction(
+             updated,
+             operation_ref,
+             captured.removed ++ removed
+           ),
+         {:ok, _} <-
+           enqueue_comment_effects(updated, actor, command_id, community_id, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, updated, operation_ref, :edit) do
       {:ok, %{comment: updated, article: article, command_id: command_id}}
     end
   end
 
-  defp register_comment_review(%Comment{} = comment, lifecycle, community_id, operation_ref) do
-    with {:ok, configs} <- ReviewBot.get_configs_for_target(community_id, :comment) do
-      content = %{
-        title: "",
-        body: comment.body.plain_text,
-        images: CMS.Review.Media.comment_images(comment.body.json, community_id)
-      }
+  defp register_comment_review(
+         %Comment{} = comment,
+         lifecycle,
+         community_id,
+         operation_ref,
+         evidence
+       ) do
+    with {:ok, configs} <- ReviewBot.configs_for_target(community_id, :comment) do
+      content = %{title: "", body: evidence.plain_text, images: evidence.images}
 
       target = %{
         type: :comment,

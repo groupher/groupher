@@ -1,6 +1,7 @@
+import * as Icon from '@groupher/icons/site'
+
 import { cn } from '~/css'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TAdmin } from '~/spec'
 import Button from '~/ui/Buttons/Button'
 import AdminAvatar from '~/unit/AdminAvatar'
@@ -42,7 +43,7 @@ const UserItem = ({ item, active = false, readonly = false, onOpen }: TProps) =>
           ) : (
             <Button top={1} onClick={onOpen} ghost noBorder size='small'>
               {permissionsLabel}
-              <ArrowSVG className={s.arrowIcon} />
+              <Icon.CaretLeft className={s.arrowIcon} />
             </Button>
           )}
         </div>

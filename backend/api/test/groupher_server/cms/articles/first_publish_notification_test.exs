@@ -50,8 +50,8 @@ defmodule GroupherServer.Test.CMS.Articles.FirstPublishNotificationTest do
 
     assert Repo.get!(Event, f.event.id).status == :failed
     assert_notice_facts(f.event, recipients)
-    notice_rows = Repo.all(from(notice in Notice, order_by: notice.user_id))
-    dedup_rows = Repo.all(Dedup)
+    notice_rows = notice_rows(f.event)
+    dedup_rows = dedup_rows(f.event)
 
     assert {:ok, %{outcome: :requeued}} =
              with_jobs(fn ->
@@ -63,28 +63,35 @@ defmodule GroupherServer.Test.CMS.Articles.FirstPublishNotificationTest do
     assert {:ok, :pass} = CMSOutboxArticle.perform(job)
 
     assert Repo.get!(Event, f.event.id).status == :done
-    assert Repo.all(from(notice in Notice, order_by: notice.user_id)) == notice_rows
-    assert Repo.all(Dedup) == dedup_rows
+    assert notice_rows(f.event) == notice_rows
+    assert dedup_rows(f.event) == dedup_rows
     assert_notice_facts(f.event, recipients)
     assert {:ok, 1} = Messaging.unread_count(:notification, hd(recipients))
   end
 
   defp assert_notice_facts(event, recipients) do
-    notices =
-      Repo.all(
-        from(notice in Notice,
-          where: notice.article_id == ^event.resource_id and notice.type == :article_published,
-          order_by: notice.user_id
-        )
-      )
+    notices = notice_rows(event)
 
     assert Enum.map(notices, & &1.user_id) == Enum.sort(recipients)
 
     assert Enum.map(notices, & &1.title) ==
              List.duplicate(event.data["title"], length(recipients))
 
-    assert length(Repo.all(from(row in Dedup, where: not is_nil(row.notice_id)))) ==
-             length(recipients)
+    assert Enum.count(dedup_rows(event), &(not is_nil(&1.notice_id))) == length(recipients)
+  end
+
+  defp notice_rows(event) do
+    Repo.all(
+      from(notice in Notice,
+        where: notice.article_id == ^event.resource_id and notice.type == :article_published,
+        order_by: notice.user_id
+      )
+    )
+  end
+
+  defp dedup_rows(event) do
+    prefix = "article-first-publication:#{event.id}:%"
+    Repo.all(from(d in Dedup, where: like(d.delivery_key, ^prefix), order_by: d.id))
   end
 
   defp author_user_id(author_id) do

@@ -16,6 +16,7 @@ import { getRequest } from '@tanstack/react-start/server'
 
 import { THREAD } from '~/const/thread'
 import { CACHE_TAG } from '~/constant/cache'
+import { ARTICLE_ORDER } from '~/constant/gtd'
 import { parseDashboard, parseWallpaper } from '~/lib/ssr/parse'
 import { normalizeArticleStats } from '~/query/articleStatsNormalize'
 import { normalizeCommentPage, type TCommentCollection } from '~/query/commentPage'
@@ -44,7 +45,7 @@ import type {
   TThread,
 } from '~/spec'
 
-import { setPublicCacheHeaders } from './cache-headers'
+import { setPublicCacheHeaders, setVolatilePublicCacheHeaders } from './cache-headers'
 import { fetchGraphQL, setPrivateCacheHeader } from './graphql'
 import {
   isCommunityPathContextTrusted,
@@ -114,8 +115,14 @@ const withArticlePageCachePolicy = async <T>(read: () => Promise<T>): Promise<T>
   }
 }
 
-const setCommunityPageCacheHeaders = (community: string, tags: readonly string[]): void => {
-  setPublicCacheHeaders([CACHE_TAG.communityCache(community), ...tags])
+const setCommunityPageCacheHeaders = (
+  community: string,
+  tags: readonly string[],
+  volatile = false,
+): void => {
+  const allTags = [CACHE_TAG.communityCache(community), ...tags]
+  if (volatile) setVolatilePublicCacheHeaders(allTags)
+  else setPublicCacheHeaders(allTags)
 }
 
 const loadPosts = createServerFn({ method: 'GET', strict: false })
@@ -124,12 +131,14 @@ const loadPosts = createServerFn({ method: 'GET', strict: false })
   )
   .handler(async ({ data }) =>
     withArticlePageCachePolicy(async () => {
-      setCommunityPageCacheHeaders(data.community, [
-        CACHE_TAG.articlesCache(data.community, THREAD.POST),
-      ])
-      const filter = data.filter || { community: data.community }
+      const filter = toArticlePageFilter(data.filter || { community: data.community })
+      setCommunityPageCacheHeaders(
+        data.community,
+        [CACHE_TAG.articlesCache(data.community, THREAD.POST)],
+        filter.order === ARTICLE_ORDER.UPVOTES,
+      )
       const result = await fetchGraphQL<ResultOf<typeof postPage>>(postPage, {
-        filter: toArticlePageFilter(filter),
+        filter,
         thread: 'POST',
         pagi: data.pagi,
       })
@@ -173,10 +182,11 @@ const loadBlog = createServerFn({ method: 'GET', strict: false })
     return (result.data?.blog ?? null) as unknown as TPost | null
   })
 
-const loadArticleStats = createServerFn({ method: 'GET', strict: false })
+const loadArticleStats = createServerFn({ method: 'POST', strict: false })
   .validator((data: { community: string; thread: TThread; innerIds: string[] }) => data)
   .handler(async ({ data }) => {
-    setCommunityPageCacheHeaders(data.community, [
+    setVolatilePublicCacheHeaders([
+      CACHE_TAG.communityCache(data.community),
       CACHE_TAG.articlesCache(data.community, data.thread),
       ...data.innerIds.map((innerId) =>
         CACHE_TAG.articleCache(data.community, data.thread, innerId),
@@ -196,12 +206,14 @@ const loadChangelogs = createServerFn({ method: 'GET', strict: false })
   )
   .handler(async ({ data }) =>
     withArticlePageCachePolicy(async () => {
-      setCommunityPageCacheHeaders(data.community, [
-        CACHE_TAG.articlesCache(data.community, THREAD.CHANGELOG),
-      ])
-      const filter = data.filter || { community: data.community }
+      const filter = toArticlePageFilter(data.filter || { community: data.community })
+      setCommunityPageCacheHeaders(
+        data.community,
+        [CACHE_TAG.articlesCache(data.community, THREAD.CHANGELOG)],
+        filter.order === ARTICLE_ORDER.UPVOTES,
+      )
       const result = await fetchGraphQL<ResultOf<typeof changelogPage>>(changelogPage, {
-        filter: toArticlePageFilter(filter),
+        filter,
         thread: 'CHANGELOG',
         pagi: data.pagi,
       })
@@ -298,11 +310,12 @@ const loadDoc = createServerFn({ method: 'GET', strict: false })
     return (result.data?.doc ?? null) as unknown as TDoc | null
   })
 
-const loadComments = createServerFn({ method: 'GET', strict: false })
+const loadComments = createServerFn({ method: 'POST', strict: false })
   .validator((data: { collection: TCommentCollection; pagi: TPagiGraphQLInput }) => data)
   .handler(async ({ data: { collection, pagi } }) => {
     const { community, thread, innerId } = collection.article
-    setCommunityPageCacheHeaders(community, [
+    setVolatilePublicCacheHeaders([
+      CACHE_TAG.communityCache(community),
       CACHE_TAG.commentsListCache(community),
       CACHE_TAG.commentsCache(community, thread, innerId),
     ])

@@ -12,10 +12,32 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
   import Helper.Utils, only: [plural: 1, past_verb: 1]
 
   alias GroupherServer.CMS
+  alias GroupherServerWeb.GraphQL.PagiCost
   alias GroupherServerWeb.Middleware, as: M
   alias GroupherServerWeb.Resolvers, as: R
 
   @threads CMS.list_configured_artiment_threads()
+
+  @doc "Declares pagination with the platform default or the field's existing execution policy."
+  defmacro pagi(omitted_size \\ :platform, branch_size \\ :same) do
+    callback =
+      case {omitted_size, branch_size} do
+        {:platform, :same} ->
+          quote do: &PagiCost.calculate/2
+
+        {omitted_size, branch_size} ->
+          branch_size = if branch_size == :same, do: omitted_size, else: branch_size
+
+          quote do
+            PagiCost.with_defaults(unquote(omitted_size), unquote(branch_size))
+          end
+      end
+
+    quote do
+      arg(:pagi, :pagi_input)
+      complexity(unquote(callback))
+    end
+  end
 
   @doc "Declares one paged publication query per thread for a user identified by login."
   defmacro published_article_queries do
@@ -30,7 +52,7 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
           @desc "Filters and ordering for the article list."
           arg(:filter, :article_page_filter)
           @desc "Pagination parameters for this list."
-          arg(:pagi, :pagi_input)
+          pagi()
           @desc "Article thread selected by this query."
           arg(:thread, unquote(:"#{thread}_thread"), default_value: unquote(thread))
 
@@ -67,7 +89,7 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
         @desc "Community, thread and local ID of the article."
         arg(:article, non_null(:article_path_input))
         @desc "Pagination parameters for this list."
-        arg(:pagi, :pagi_input)
+        pagi()
 
         middleware(M.FrontDesk, :article)
 

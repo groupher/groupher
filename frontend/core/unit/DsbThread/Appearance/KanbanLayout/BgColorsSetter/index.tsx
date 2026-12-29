@@ -1,3 +1,4 @@
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
 import { COLOR } from '~/const/colors'
@@ -6,8 +7,6 @@ import { KANBAN_LAYOUT } from '~/const/layout'
 import { KANBAN_BOARD } from '~/const/thread'
 import { randomBgNames } from '~/helper'
 import useTrans from '~/hooks/useTrans'
-import DiceSVG from '~/icons/Dice'
-import ResetSVG from '~/icons/Reset'
 import type { TColorName } from '~/spec'
 import ColorSelector from '~/ui/ColorSelector'
 
@@ -117,11 +116,12 @@ export default function BgColorsSetter() {
         </div>
         <div className='grow' />
         <button type='button' className={s.action} onClick={resetEnabledBoards}>
-          <ResetSVG className={s.resetIcon} />
+          <Icon.ArrowCounterClockwise className={s.resetIcon} />
           {t('dsb.appearance.kanban.bg.reset')}
         </button>
         <button type='button' className={s.action} onClick={randomizeEnabledBoards}>
-          <DiceSVG className={cn(s.resetIcon, 'size-3.5')} /> {t('dsb.appearance.kanban.bg.random')}
+          <Icon.DiceFive className={cn(s.resetIcon, 'size-3.5')} />{' '}
+          {t('dsb.appearance.kanban.bg.random')}
         </button>
       </div>
 

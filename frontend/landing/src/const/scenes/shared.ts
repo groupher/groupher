@@ -108,9 +108,9 @@ type TAppearance = {
 }
 
 const surface = (background: TSceneBackground): TSceneSurface => ({ background })
-const inherited = () => surface({ kind: 'inherit' })
+const inherited = () => surface({ type: 'inherit' })
 const token = (name: `landing-gradient-${string}` | `gradient-${string}`) =>
-  surface({ kind: 'token', name })
+  surface({ type: 'token', name })
 
 const defaultAppearance = (dark: boolean): TAppearance => ({
   page: inherited(),
@@ -173,7 +173,7 @@ const defaultAppearance = (dark: boolean): TAppearance => ({
         statistics: token('gradient-orange'),
       },
     },
-    compare: { ...inherited(), positive: { kind: 'token', name: 'gradient-green' } },
+    compare: { ...inherited(), positive: { type: 'token', name: 'gradient-green' } },
     users: token('landing-gradient-gray'),
     join: inherited(),
     footer: inherited(),

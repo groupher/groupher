@@ -1,0 +1,47 @@
+{
+  "name": "@groupher/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Groupher product MCP server over the dedicated MCP GraphQL endpoint.",
+  "bin": {
+    "groupher-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "dev:managed": "bun x --bun --no-install cf dev --mode development",
+    "build": "bun x --bun --no-install tsc --project ./tsconfig.json",
+    "start": "bun src/index.ts",
+    "type-check": "bun ../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
+    "test:oauth": "bun test/oauth-local.cjs",
+    "test:codex": "bun test/cli-local.mjs",
+    "generate:tools": "bun test/generate-tools-contract.ts",
+    "test": "bun test/generate-tools-contract.ts --check && bun x --bun --no-install vitest --config ./vitest.config.mts run",
+    "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json",
+    "deploy:dry-run": "bun x --bun --no-install cf deploy --mode production --dry-run"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "jose": "6.2.19",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@types/node": "^26.6.11",
+    "cf": "1.2.0",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261216.0",
+    "tsx": "^4.23.15",
+    "typescript": "7.1.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

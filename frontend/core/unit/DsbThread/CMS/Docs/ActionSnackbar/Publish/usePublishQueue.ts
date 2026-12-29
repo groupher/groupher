@@ -11,6 +11,7 @@ import type {
 } from '~/lib/graphql/generated/enums'
 import { graphqlQueryOptions } from '~/query'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
@@ -44,6 +45,7 @@ type TMergeConflict = {
 /** Reads and mutates the site's complete publication queue. */
 export default function usePublishQueue() {
   const { slug: community } = useCommunity()
+  const { accountScope } = useAccount()
   const { docDraftInfo, publishView, reloadDocDraft, reloadSideTree, setPublishRuntime } =
     useDocsEditor()
   const [busy, setBusy] = useState(false)
@@ -52,7 +54,11 @@ export default function usePublishQueue() {
   const dirtyRef = useRef(publishView.isDirty || publishView.isSaving)
   dirtyRef.current = publishView.isDirty || publishView.isSaving
   const { data, error, refetch } = useQuery(
-    graphqlQueryOptions<{ docsPublishQueue?: TQueue | null }>(S.docsPublishQueue, { community }),
+    graphqlQueryOptions<{ docsPublishQueue?: TQueue | null }>(
+      S.docsPublishQueue,
+      { community },
+      { accountScope },
+    ),
   )
   const queue = data?.docsPublishQueue ?? null
   const count = queue ? queue.articles.length + queue.treeChanges.length : 0

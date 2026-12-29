@@ -47,7 +47,7 @@
 
 原报告中排到 p95 的那一条点赞，精确到单次请求的目标行 SQL 从 0.21 ms 变成 35.65 ms，拿到行到提交从 22.36 ms 变成 8.49 ms。其余环节合计从 67.22 ms 变成 144.71 ms。原始轮次没有完整逐条 SQL，无法事后给这 77.49 ms 指定唯一原因。同条件对照保存了逐请求跟踪和真实阻塞者，位于 `.playwright/ticket-foreground-attribution/`。[压测入口](../../../../backend/api/scripts/ticket_feedback_perf.exs)
 
-**拆开新版事务里的两步统计工作。** 点赞用户的文章内统计身份用于时段去重；小时快照写入这篇文章在这个小时最新的赞数、版本和待处理数。两步都在持有点赞计数行锁期间执行。仅在隔离 runner 用预先建立的相同身份键替换数据库查找，或略过写候选快照。各组仍保存原始指标事件和点赞，Ticket 和头像 worker 始终开启。开发服务的统计链路始终完整。[身份与事件写入](../../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex) · [小时候选快照](../../../../backend/api/lib/groupher_server/analysis/hourly_snapshots.ex)
+**拆开新版事务里的两步统计工作。** 点赞用户的文章内统计身份用于时段去重；小时快照写入这篇文章在这个小时最新的赞数、版本和待处理数。两步都在持有点赞计数行锁期间执行。仅在隔离 runner 用预先建立的相同身份键替换数据库查找，或略过写候选快照。各组仍保存原始指标事件和点赞，Ticket 和头像 worker 始终开启。开发服务的统计链路始终完整。[身份与事件写入](../../../../backend/api/lib/groupher_server/analysis/metric_event/persist.ex) · [前序小时候选快照设计](../../analysis/roadmap/article-interaction-hourly-metrics.md)
 
 | 同一新版数据库中的诊断条件           |  点赞 p95（ms） |
 | ------------------------------------ | --------------: |
@@ -92,7 +92,7 @@
 
 132.8 ms 的复现样本还说明了记录往返间隔的必要性。事务和回执共占 113.9 ms，其中驱动记录的 SQL 耗时合计 14.4 ms。回执写入前和恢复超时前都有明显间隔。单看 PostgreSQL 慢查询会漏掉这一类请求。现有采样可以定位间隔出现在哪两次调用之间，更细的应用调度原因尚未测出。
 
-改动保留同一命令的去重、重放和超时。原先每个命令在认领回执前后分六次设置超时，现在认领前用一次数据库调用设置两项 4 秒期限，认领后只把语句期限恢复到 30 秒。取得准入锁后，普通文章所需的绑定、作者和生命周期用一次查询读取，账号的三层权限用另一次查询读取。所有绑定重查、准入锁、公开可见性检查和权限校验继续执行。[回执事务](../../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) · [Gate 数据读取](../../../../backend/api/lib/groupher_server/cms/gate/access/load/queries.ex) · [Passport 读取](../../../../backend/api/lib/groupher_server/cms/passport/store.ex)
+改动保留同一命令的去重、重放和超时。原先每个命令在认领回执前后分六次设置超时，现在认领前用一次数据库调用设置两项 4 秒期限，认领后只把语句期限恢复到 30 秒。取得准入锁后，普通文章所需的绑定、作者和生命周期用一次查询读取，账号的三层权限用另一次查询读取。所有绑定重查、准入锁、公开可见性检查和权限校验继续执行。[回执事务](../../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) · [Gate 数据读取](../../../../backend/api/lib/groupher_server/cms/gate/access/load/queries.ex) · [Passport 读取](../../../../backend/api/lib/groupher_server/cms/gate/passport_access/store.ex)
 
 同一测试机按「旧、新、新、旧、旧、新」分别运行六个 60 秒窗口。每轮从同一已迁移的空库模板复制，创建 10,000 个初始赞、20 张卡片，按固定时间表发起 400 次点赞、400 次撤赞和 400 次评论。真实的 Ticket、头像和 Analysis 消费都开启，Analysis 于第 30 秒运行。本文用每个新版窗口的点赞 p95 都不超过 90 ms 验收“稳定回到 90 ms”。
 
@@ -187,9 +187,9 @@
 
 ### 普通 Post 点赞提交后处理
 
-小林在 A 给 P 点赞成功后，同一个事务内保存点赞、更新赞数、写入带有本次总数及版本的原始统计事件、留下一条后台待办、完成命令回执，然后提交。后台用这条待办刷新头像、通知 Ticket 更新、给作者记成就，并继续处理通知、订阅、搜索及缓存。小时聚合继续消费原始统计事件。统计身份和 A 的绑定信息在更新赞数之前准备好。在已有计数行的独立探针里，之前参与过该帖的账号在改赞数前执行 5 条数据库语句，首次参与需先查建统计身份，共 7 条。两条路径在改完赞数后都只执行三条写入。[互动写入合同](../../interaction/README.md) · [Outbox 调度与发布顺序](../../../architecture/cms-outbox.md)
+小林在 A 给 P 点赞成功后，同一个事务内保存点赞、更新赞数、写入带有本次总数及版本的原始统计事件、留下一条后台待办、完成命令回执，然后提交。后台用这条待办刷新头像、通知 Ticket 更新、给作者记成就，并继续处理通知、搜索及缓存。小时聚合继续消费原始统计事件。统计身份和 A 的绑定信息在更新赞数之前准备好。在已有计数行的独立探针里，之前参与过该帖的账号在改赞数前执行 5 条数据库语句，首次参与需先查建统计身份，共 7 条。两条路径在改完赞数后都只执行三条写入。[互动写入合同](../../interaction/README.md) · [Outbox 调度与发布顺序](../../../architecture/cms-outbox.md)
 
-后台中断后，数据库会保留已经提交的进度。领取待办和放入 Oban 队列在同一事务完成。头像刷新请求单独提交，通知 Ticket 更新、给作者加成就与记录这两步已完成在另一个事务一起提交。后面发送通知失败时可以单独重试。重复提交同一条点赞命令、后台并发领取以及后台已加成就后重试都有回归用例。[投递实现](../../../../backend/api/lib/groupher_server/cms/interactions/post_upvote_delivery.ex) · [调度验收](../../../../backend/api/test/groupher_server/cms/outbox_dispatcher_test.exs)
+后台中断后，数据库会保留已经提交的进度。领取待办和放入 Oban 队列在同一事务完成。头像刷新请求单独提交，通知 Ticket 更新、给作者加成就与记录这两步已完成在另一个事务一起提交。后面发送通知失败时可以单独重试。重复提交同一条点赞命令、后台并发领取以及后台已加成就后重试都有回归用例。[历史投递审计](../../interaction/roadmap/async-reaction-stats-a0/02-entry-inventory.md) · [调度验收](../../../../backend/api/test/groupher_server/cms/outbox_dispatcher_test.exs)
 
 按上节的 10,000 赞、20 张 Ticket、每秒 20 次、每轮 60 秒的配置重新做四轮。新旧两版都开启真实的 Oban 互动消费者、头像和 Ticket worker，并在流量期间运行小时聚合。搜索和 CDN 使用测试服务响应。每轮发送各 400 次点赞、撤赞、评论。下表按点赞命令入口统计，持锁区间取赞数更新返回至事务提交返回，包含提交往返。
 
@@ -227,7 +227,7 @@
 
 小林在 A 评论时，Gate 读取 A 的实际绑定、P 的状态和 A 的写权限。准入结果带着已确认的绑定交给评论写入和 Analysis，统计事件继续使用 A 的绑定及评论创建时间。B 解绑或 B 变只读时，仍适用 P 在 A 的评论条件。A 的绑定变化、关评论或整篇下架仍与评论串行保护。
 
-一次成功评论写入评论和正文、生命周期、冻结审核请求、原始统计、Mentions 和文章评论摘要。没有新增关系的评论也立即有可被引用的 Mentions 节点，图版本由实际关系变化推进。事务只登记一条 `comment.post_created`，提交后再投递审核和提及通知、刷新订阅、Ticket、缓存及搜索。绑定移除的缓存失效还覆盖该绑定的评论缓存。消费者领取之前，Ticket 读取根据待办报告 pending；后台写入 Ticket 待办与完成标记一起提交。[评论入口](../../../../backend/api/lib/groupher_server/cms/comments/commands/create.ex) · [Outbox 合同](../../../architecture/cms-outbox.md)
+一次成功评论写入评论和正文、生命周期、冻结审核请求、原始统计、Mentions 和文章评论摘要。没有新增关系的评论也立即有可被引用的 Mentions 节点，图版本由实际关系变化推进。事务只登记一条 `comment.post_created`，提交后再投递审核和提及通知、刷新 Ticket、缓存及搜索。绑定移除的缓存失效还覆盖该绑定的评论缓存。消费者领取之前，Ticket 读取根据待办报告 pending；后台写入 Ticket 待办与完成标记一起提交。[评论入口](../../../../backend/api/lib/groupher_server/cms/comments/commands/create.ex) · [Outbox 合同](../../../architecture/cms-outbox.md)
 
 并发验收使用两个独立数据库连接。B 的解绑事务暂停在提交前，A 的无提及评论可以先提交，Analysis 事件仍绑定 A。A 的绑定正在删除且 B 仍保留时，待提交的 A 评论等解绑完成后被拒绝。重试验收覆盖缓存调用失败后重新投递，同一评论的审核子任务保留原 ID，Ticket 待办完成后与来源及看板一致。
 
@@ -283,7 +283,7 @@
 
 同一诊断窗口按发起者统计数据库调用，1,200 个前台命令约 1.73 万次，点赞和撤赞的 Outbox worker 约 4.40 万次，评论的 Outbox worker 约 0.94 万次，包含事务控制语句。一个前台待办会展开成多次后台数据库访问。两边共用 Repo 和机器资源。
 
-混合压测捕获到自动订阅持有社区行锁，前台点赞持有反应计数行锁，写统计事件时申请社区外键锁，和后台的用户写入形成环路。自动订阅继续串行更新社区订阅摘要，改用与外键读取兼容的行锁。点赞和撤赞的后台通知用一次公开路径查询取得当前标题和收件人，无需再加载文章正文、附件、标签或评论成员。新增点赞与撤赞仍使用各自稳定的通知去重键。
+混合压测捕获到自动订阅持有社区行锁，前台点赞持有反应计数行锁，写统计事件时申请社区外键锁，和后台的用户写入形成环路。当时的自动订阅改用与外键读取兼容的行锁。S1.1 移除了这条写入路径。点赞和撤赞的后台通知用一次公开路径查询取得当前标题和收件人，无需再加载文章正文、附件、标签或评论成员。新增点赞与撤赞仍使用各自稳定的通知去重键。
 
 普通 Post 评论在一个查询内依次保护请求社区、当前绑定和文章。当前绑定有冲突时沿用原有的等待与校验。读取实际准入事实仍使用取得锁后的独立查询。前台同步提交的评论、统计事件、回执及唯一 Outbox 待办保持同一事务。
 
@@ -396,7 +396,7 @@ Post 接入时，互动身份从 Interactions 已有的点赞成员及分表情�
 
 worker 通过普通快照读业务事实，只锁投影行；修改时固定按社区、来源、Ticket、账号的键序取得同类行锁，绝不在持投影锁时回取领域写锁。对比来源原因变化，更新受影响的 Ticket 成员；看板端对同一来源的变化只应用一次。每批合并人数差值后一次写摘要。成员或原因无变化时跳过相应更新。应用差值、登记任务完成、发布作用域版本必须原子提交；并行批次用行锁或版本条件确认旧值，冲突重读。全量去重用于初始化、独立核对及修复。
 
-**读取和两次刷新。** 事实事务提交后，每次新读取先过 Gate，再检查作用域内待处理任务（含旧路径）。存在任务即遮住受影响人员信息；多人列表、头像、计数、旧页游标都受此约束。已经隐藏的 Ticket 或来源直接从公开结果移除。摘要和成员页面首版禁用共享响应缓存，SSR 也走相同检查。当前客户端提交互动后，立即重取该社区已打开的 Ticket 查询。worker 发布完成后通过 Outbox 清除对应服务端缓存。其他访客已打开的页面在下次活跃轮询时读取新版本。社区级看板读与现有 `ticket_list_tag(community)` 同组，关联详情同时用 `ticket_detail_tag`；新增前端看板、按来源和成员分页 query key。前台 READY 查询每 10 秒重取，PENDING 时按 1 至 4 秒退避；后台标签页暂停轮询，重新聚焦时立即刷新。离开页面后取消该观察者的请求。[评论 Outbox](../../../../backend/api/lib/groupher_server/cms/comments/effects.ex) · [互动 Outbox](../../../../backend/api/lib/groupher_server/cms/interactions/effects.ex) · [Ticket 缓存效果](../../../../backend/api/lib/groupher_server/cms/tickets/effects/cache.ex)
+**读取和两次刷新。** 事实事务提交后，每次新读取先过 Gate，再检查作用域内待处理任务（含旧路径）。存在任务即遮住受影响人员信息；多人列表、头像、计数、旧页游标都受此约束。已经隐藏的 Ticket 或来源直接从公开结果移除。摘要和成员页面首版禁用共享响应缓存，SSR 也走相同检查。当前客户端提交互动后，立即重取该社区已打开的 Ticket 查询。worker 发布完成后通过 Outbox 清除对应服务端缓存。其他访客已打开的页面在下次活跃轮询时读取新版本。社区级看板读与现有 `ticket_list_tag(community)` 同组，关联详情同时用 `ticket_detail_tag`；新增前端看板、按来源和成员分页 query key。前台 READY 查询每 10 秒重取，PENDING 时按 1 至 4 秒退避；后台标签页暂停轮询，重新聚焦时立即刷新。离开页面后取消该观察者的请求。[评论 Outbox](../../../../backend/api/lib/groupher_server/cms/comments/effects.ex) · [互动 Outbox](../../../../backend/api/lib/groupher_server/cms/outbox/interaction_dispatcher.ex) · [Ticket 缓存效果](../../../../backend/api/lib/groupher_server/cms/tickets/effects/cache.ex)
 
 ## 5. GraphQL 与前端合同
 

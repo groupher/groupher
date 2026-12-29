@@ -11,7 +11,7 @@ test('confirms the legacy paginator inventory is empty after migration', () => {
   assert.equal(manifest.summary.executable_files, 0)
   assert.equal(manifest.summary.helper_definitions, 0)
   assert.equal(manifest.summary.raw_matches, 0)
-  assert.equal(manifest.entries.some((entry) => entry.kind === 'executable_call' && entry.source.includes('/test/')), false)
+  assert.equal(manifest.entries.some((entry) => entry.type === 'executable_call' && entry.source.includes('/test/')), false)
 })
 
 test('keeps documentation and test references out of the executable inventory', () => {

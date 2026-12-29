@@ -13,13 +13,12 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import TYPE from '~/const/type'
 import useTrans from '~/hooks/useTrans'
-import CloseLightSVG from '~/icons/CloseLight'
 import Drawer from '~/ui/Drawer'
-import IconHub from '~/ui/IconHub'
 import SavingBar from '~/unit/DsbThread/SavingBar'
 
 import AddTabButton from '../../AddTabButton'
@@ -91,12 +90,7 @@ const SettingsDrawer: FC<TProps> = ({ controller, show, onClose }) => {
         <div className={s.drawer}>
           <div className={s.header}>
             <div className={s.titleGroup}>
-              <IconHub
-                provider='phosphor'
-                icon='sliders-horizontal'
-                size={4.5}
-                className={s.titleIcon}
-              />
+              <Icon.Settings className={s.titleIcon} />
               <div className={s.title}>{t('dsb.doc.tabs.manage')}</div>
             </div>
             <button
@@ -105,7 +99,7 @@ const SettingsDrawer: FC<TProps> = ({ controller, show, onClose }) => {
               aria-label={t('dsb.doc.tabs.close_settings')}
               onClick={closeDrawer}
             >
-              <CloseLightSVG className={s.closeIcon} />
+              <Icon.Close className={s.closeIcon} />
             </button>
           </div>
 

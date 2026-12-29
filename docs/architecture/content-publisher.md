@@ -2,15 +2,15 @@
 
 > 状态：已实施（2026-10-16）；Comment 发布仍受“目标环境必须无待保留历史评论”的发布门禁约束。
 
-本文定义 Groupher 跨 Dash、Community、Content Import、API 与 Agent 的统一富文本写入边界。
+本文定义 Groupher 跨 Workspace、Community、Content Import、API 与 Agent 的统一富文本写入边界。
 它同时记录已落地合同、明确非目标和 direct-cutover 顺序。实现已按 Batch 0–5 收口；本文中的
 “目标”描述保留为架构约束，而不再表示待开发状态。
 
 实现入口：
 
-- `packages/content-publisher`：Plate/Markdown normalization 与唯一 BodyBag 生成权威；
+- `packages/publisher`：Plate/Markdown normalization 与唯一 BodyBag 生成权威；
 - `packages/contracts/src/content-publish.ts`：action、type、scope、command 与 runtime parser；
-- `frontend/dash/src/routes/api/content/publish.ts` 与
+- `frontend/workspace/src/routes/api/content/publish.ts` 与
   `frontend/community/src/routes/api/content/publish.ts`：产品 host 的同源认证 route；
 - `frontend/core/lib/server/content-publisher.ts`：共享的固定 generated operation adapter、service capability、
   delegated user proof 与无正文审计日志；
@@ -27,8 +27,8 @@
 
 ## 1. 背景与已解决故障
 
-实施前，Dash Docs 编辑器曾向尚未建立的同源 `POST /api/content/publish` route 提交 Plate 内容，
-请求因此落入页面路由并返回 HTML `500`。该故障已经由当前 Dash API route、固定 adapter 与
+实施前，Workspace Docs 编辑器曾向尚未建立的同源 `POST /api/content/publish` route 提交 Plate 内容，
+请求因此落入页面路由并返回 HTML `500`。该故障已经由当前 Workspace API route、固定 adapter 与
 结构化错误合同解决；这里保留它作为架构动因，而不是当前运行状态：
 
 ```text
@@ -42,7 +42,7 @@ raw rich content
 
 Groupher 已有大部分基础能力：
 
-- `@groupher/content-publisher` 已能从 Plate 生成完整 BodyBag；
+- `@groupher/publisher` 已能从 Plate 生成完整 BodyBag；
 - `@groupher/rich-editor/node` 已提供 Markdown deserialization 与 diagnostics；
 - Auth 已有 client-credentials、audience 和 scope registry；
 - Phoenix 已有 service actor、delegated actor、`BodyBagTrust`、Gate 与 `CMS.Command`；
@@ -88,7 +88,7 @@ Trusted Node host route
       +-- parse and validate command shape
       +-- derive content type from action
       v
-@groupher/content-publisher
+@groupher/publisher
       |
       +-- Plate ----------------------+
       +-- Markdown -> deserialize ----+-> canonical Plate
@@ -124,18 +124,18 @@ Browser --X-> caller-selected type, scope or audience
 
 ## 4. Package 与职责
 
-旧 `@groupher/artiment-publisher` 已直接改名并演进为 `@groupher/content-publisher`，不能通过 package
+旧 `@groupher/artiment-publisher` 已直接改名并演进为 `@groupher/publisher`，不能通过 package
 alias、re-export 或兼容 wrapper 并行保留旧入口。共享包保持 transport-neutral：不读取 HTTP request、
 session 或环境变量，也不调用 Phoenix。
 
-改名是全仓 cutover，不只影响 Dash。Batch 0 必须同步迁移 Content Import 的 package dependency、Docs
+改名是全仓 cutover，不只影响 Workspace。Batch 0 必须同步迁移 Content Import 的 package dependency、Docs
 publisher、Phoenix Docs transport、Markdown importer、测试、README、workspace 配置和 lockfile 中的旧
 package 引用；完成后仓库中不得再出现 `@groupher/artiment-publisher` import。
 
 当前保持扁平结构，等真实复杂度出现后再拆目录：
 
 ```text
-packages/content-publisher/
+packages/publisher/
   index.ts
   types.ts
   constants.ts
@@ -457,7 +457,7 @@ content:history:browser
 
 scope 表达可验证的服务能力或历史来源，而不是调用方名称。以上字面值必须在 Batch 0 按现有 Auth
 registry 的 scope taxonomy 冻结；如果 registry 的既有命名规范要求不同字面值，以 registry 为准，
-并由 contracts 常量统一导出，不能让 Node 与 Phoenix 各自手写。Dash 与 Content Import 可以使用不同
+并由 contracts 常量统一导出，不能让 Node 与 Phoenix 各自手写。Workspace 与 Content Import 可以使用不同
 client credential 获得同一 Doc capability。文章创建、WorkingCopy 保存和创建后立即发布等浏览器写操作，
 还需同时申请 `content:history:browser`，以便 Phoenix 为文章历史记录可信来源；评论和 Docs Queue 保存
 不申请此来源 scope。Phoenix 不再按 subject 维护第二份 service registry。
@@ -602,7 +602,7 @@ generated output 与 schema/operations 保持最新。
 POST /api/content/publish
 ```
 
-Dash 使用当前 TanStack 形式：
+Workspace 使用当前 TanStack 形式：
 
 ```ts
 createFileRoute('/api/content/publish')({
@@ -715,7 +715,7 @@ forbidden 和 rate limit，并落实上述 reload/reconcile/retry 语义，不�
 
 ### E2E
 
-- Dash publish route ownership：未认证请求返回 JSON 而不是页面 HTML；
+- Workspace publish route ownership：未认证请求返回 JSON 而不是页面 HTML；
 - `/home/doc/editor` autosave 成功、重放安全和版本冲突可见；
 - `/home/doc/editor` 在 `429` 冷却期合并编辑并于到期后保存最新 draft；
 - Article `createArticle` / `saveWorkingCopy` / `forkSnapshot` / `publishArticle` /
@@ -732,7 +732,7 @@ forbidden 和 rate limit，并落实上述 reload/reconcile/retry 语义，不�
 - 在 `packages/route-contract` 定义 route；
 - action-specific runtime parsers；
 - 冻结符合 Auth registry taxonomy 的 capability scope 常量；
-- 将 `@groupher/artiment-publisher` 直接改名为 `@groupher/content-publisher`，迁移 Content Import、
+- 将 `@groupher/artiment-publisher` 直接改名为 `@groupher/publisher`，迁移 Content Import、
   tests、workspace 和 lockfile 的全部引用，不保留 alias/re-export；
 - 交付 Node 可用的 generated operations 入口，至少包含 `update_doc_draft`；
 - server build/import compatibility test、generated freshness CI 和 type-check。
@@ -740,7 +740,7 @@ forbidden 和 rate limit，并落实上述 reload/reconcile/retry 语义，不�
 ### Batch 1：Docs 端到端恢复
 
 - 在 Batch 0 已改名的共享 package 中完成最小 Publisher 实现；
-- Dash route、handler 和固定 `updateDocDraft` adapter；
+- Workspace route、handler 和固定 `updateDocDraft` adapter；
 - Publisher service resource/client/scope；
 - Phoenix mutation-specific `BodyBagTrust`；
 - DocDraft query/result/restore/update 从 `document` direct cutover 到 `body`，同步更新 generated types 和

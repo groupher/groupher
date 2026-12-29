@@ -1,0 +1,13 @@
+{
+  "secondary_initial": "stopped",
+  "secondary_final": "stopped",
+  "public_down": true,
+  "owned_hub_and_22_ports_listening": false,
+  "closed_run": "monitor-v3",
+  "closed_users": 7,
+  "owned_browsers_cleaned": true,
+  "primary_services_unchanged": true,
+  "phoenix_configuration_restored_sha256": "beffd93fdf2bed9568b7c92cebec0d040d41908d6ef748a4d49d2d33e945e958",
+  "mcp_original_and_final_config_exists": false,
+  "recovery": "首次全服务down超过原CLI预算但其后PID与端口均退出；公开up安全回收过期run，再对无应用Hub公开down成功。未提高预算、未强删锁、未操作其他环境。"
+}

@@ -72,8 +72,8 @@ export function App() {
           git={git}
           connected={connected}
           viewMode={viewMode}
-          onOpenDiff={(scope) => setActiveDrawer({ kind: 'git', scope })}
-          onOpenInfra={() => setActiveDrawer({ kind: 'infra' })}
+          onOpenDiff={(scope) => setActiveDrawer({ type: 'git', scope })}
+          onOpenInfra={() => setActiveDrawer({ type: 'infra' })}
           onViewModeChange={handleViewModeChange}
         />
         <MetricsNoticeBar notices={metricNotices} />
@@ -94,7 +94,7 @@ export function App() {
           <>
             <ServiceSection
               title='Frontend'
-              description='The public, dashboard, and local research applications.'
+              description='The public, Workspace, and local research applications.'
               group='frontend'
               services={services}
               metricsByService={metricsByService}
@@ -182,10 +182,10 @@ export function App() {
         <GitDiffDrawer
           scope={diffScope}
           git={git}
-          onScopeChange={(scope) => setActiveDrawer({ kind: 'git', scope })}
+          onScopeChange={(scope) => setActiveDrawer({ type: 'git', scope })}
           onClose={closeDrawer}
         />
-        {activeDrawer?.kind === 'infra' ? (
+        {activeDrawer?.type === 'infra' ? (
           <Suspense fallback={null}>
             <InfraDrawer onClose={closeDrawer} />
           </Suspense>

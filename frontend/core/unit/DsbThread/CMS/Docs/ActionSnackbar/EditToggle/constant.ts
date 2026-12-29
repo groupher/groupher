@@ -1,7 +1,7 @@
+import JoinEyeSVG from '@groupher/icons/artwork/JoinEye'
+import * as Icon from '@groupher/icons/site'
 import type { FC, SVGProps } from 'react'
 
-import EditPenSVG from '~/icons/EditPen'
-import JoinEyeSVG from '~/icons/JoinEye'
 import type { TTransKey } from '~/spec'
 
 import { DOC_EDITOR_MODE } from '../../Editor/constant'
@@ -14,7 +14,7 @@ type TModeItem = {
 }
 
 export const MODE_ITEMS: readonly TModeItem[] = [
-  { key: DOC_EDITOR_MODE.EDIT, label: 'dsb.doc.action.edit', Icon: EditPenSVG },
+  { key: DOC_EDITOR_MODE.EDIT, label: 'dsb.doc.action.edit', Icon: Icon.Edit },
   {
     key: DOC_EDITOR_MODE.PREVIEW,
     label: 'dsb.doc.action.preview',

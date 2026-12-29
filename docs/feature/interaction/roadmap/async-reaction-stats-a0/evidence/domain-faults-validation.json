@@ -1,0 +1,38 @@
+{
+  "status": "validated_recovery_and_negative_failure_isolation_evidence",
+  "executions": [
+    {
+      "seed": 372041,
+      "tests_passed": 2,
+      "scope": "real Preview append and real Oban Stats worker kill/retry"
+    },
+    {
+      "seed": 276219,
+      "tests_passed": 1,
+      "scope": "successful reproduction of missing domain failure isolation; not F03 acceptance"
+    }
+  ],
+  "checks": [
+    "pnpm run docs:check passed",
+    "mix format --check-formatted passed for both new tests",
+    "evidence artifact hashes verified",
+    "git diff --check passed"
+  ],
+  "production_sources_changed": false,
+  "goal_complete": false,
+  "review_notification_sent": false,
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/docs-after-domain-faults-r1.log",
+      "sha256": "23eac9ce4b3f19d19bbf70bf12ccc5e036e78fff767144ded3c73e2457c4abe1"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-recovery-r1-sources.json",
+      "sha256": "dfd2e2f720d0d6524b7c036212d406358d734922328be844dfe43299f909952b"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r1-sources.json",
+      "sha256": "4e315f8e47b1f4d483864c4cf7ece42c01d54642f20de426b4d0efdf776e62fc"
+    }
+  ]
+}

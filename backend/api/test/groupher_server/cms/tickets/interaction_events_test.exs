@@ -52,16 +52,23 @@ defmodule GroupherServer.Test.CMS.Tickets.InteractionEventsTest do
     key = ctx.keys[{:comment, ctx.branch.id}]
     change = uuid()
     assert {:ok, _} = CMS.Interactions.upvote(ctx.branch, ctx.owner, change)
+    refute Repo.exists?(from(i in InteractionIntent, where: i.post_id == ^key))
+    dispatch_ticket!()
     receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: change)
 
     assert Repo.get_by!(InteractionIntent, post_id: key, user_id: ctx.owner.id).operation_ref ==
              receipt.operation_ref
 
     assert {:ok, _} = CMS.Interactions.upvote(ctx.branch, ctx.owner, change)
+    dispatch_ticket!()
     assert {:ok, _} = CMS.Interactions.undo_upvote(ctx.branch, ctx.owner, uuid())
+    dispatch_ticket!()
     assert {:ok, _} = CMS.Interactions.emotion(ctx.branch, :beer, ctx.guest, uuid())
+    dispatch_ticket!()
     assert {:ok, _} = CMS.Interactions.undo_emotion(ctx.branch, :beer, ctx.guest, uuid())
+    dispatch_ticket!()
     assert {:ok, _} = CMS.Interactions.upvote(ctx.article, ctx.owner, uuid())
+    dispatch_ticket!()
 
     assert events(ctx) == [
              {key, ctx.owner.id},
@@ -116,6 +123,11 @@ defmodule GroupherServer.Test.CMS.Tickets.InteractionEventsTest do
 
     assert Enum.sort(Enum.drop(events(ctx), 1)) ==
              Enum.sort([{parent_key, ctx.guest.id}, {leaf_key, nil}])
+  end
+
+  defp dispatch_ticket! do
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:ticket)
   end
 
   defp events(%{community: c}) do

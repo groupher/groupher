@@ -8,12 +8,12 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import { lazy, Suspense } from 'react'
 
 import useActiveTag from '~/hooks/useActiveTag'
 import useCommunityDigestViewport from '~/hooks/useCommunityDigestViewport'
 import useTrans from '~/hooks/useTrans'
-import LinkSVG from '~/icons/Link'
 import Img from '~/Img'
 import { mockUsers } from '~/mock'
 import { Link } from '~/platform'
@@ -50,7 +50,7 @@ export default function ThreadSidebar() {
             <div className={s.homeLinks}>
               {homepageUrl && (
                 <>
-                  <LinkSVG className={s.linkIcon} />
+                  <Icon.Link className={s.linkIcon} />
                   <Link
                     data-testid='community-homepage'
                     href={homepageUrl}

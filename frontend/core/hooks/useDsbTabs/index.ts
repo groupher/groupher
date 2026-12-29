@@ -47,7 +47,10 @@ const isActiveTabPath = (routeSegments: string[], targetPath: string): boolean =
 }
 
 /** Exposes dsb tabs state and actions through the shared React hook boundary. */
-export default function useDsbTabs(cfg: TDsbTabs): {
+export default function useDsbTabs(
+  cfg: TDsbTabs,
+  canAccess: (path: string) => boolean = () => true,
+): {
   items: TTabItem[]
   activeTab: string
 } {
@@ -56,14 +59,17 @@ export default function useDsbTabs(cfg: TDsbTabs): {
   const routeMeta = parseDsbPathname(pathname)
   const routeSegments = routeMeta?.segments ?? []
   const basePath = stripSlash(cfg.segment)
-  const defaultTab = cfg.items[0]?.slug ?? ''
+  const available = cfg.items.filter((it) =>
+    canAccess(resolveTabPath(basePath, stripSlash(it.segment ?? it.slug))),
+  )
+  const defaultTab = available[0]?.slug ?? ''
 
   const activeTab =
-    cfg.items.find((it) =>
+    available.find((it) =>
       isActiveTabPath(routeSegments, resolveTabPath(basePath, stripSlash(it.path ?? it.slug))),
     )?.slug ?? defaultTab
 
-  const items: TTabItem[] = cfg.items.map((it) => {
+  const items: TTabItem[] = available.map((it) => {
     const { segment, slug, ...rest } = it
     const resolved = segment === undefined ? slug : segment
     const path = resolveTabPath(basePath, stripSlash(resolved))

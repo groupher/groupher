@@ -16,6 +16,7 @@ defmodule GroupherServer.CMS.Interactions.CommandResult do
   alias CMS.Comments.InteractionResponse
   alias CMS.ErrorCat, as: CmsErrorCat
   alias CMS.Model.Comment
+  alias CMS.Interactions.Projection
 
   @doc "Builds one public command result for its current viewer."
   @spec build({:ok, struct()} | {:error, term()}, User.t()) ::
@@ -23,11 +24,18 @@ defmodule GroupherServer.CMS.Interactions.CommandResult do
   def build({:ok, %Comment{} = comment}, %User{} = viewer) do
     InteractionResponse.one(
       %{comment | preview_requested: comment.reaction_outcome == :changed},
-      viewer
+      viewer,
+      profile_refresh: :cached_only
     )
   end
 
   def build({:ok, article}, %User{} = viewer) do
+    build_article(article, viewer)
+  end
+
+  def build({:error, _reason} = error, %User{}), do: error
+
+  defp build_article(article, viewer) do
     command_id = Map.get(article, :command_id)
     reaction_outcome = Map.get(article, :reaction_outcome)
 
@@ -35,7 +43,7 @@ defmodule GroupherServer.CMS.Interactions.CommandResult do
          reaction_outcome when reaction_outcome in [:changed, :unchanged] <- reaction_outcome,
          {:ok, article_stats} <-
            CMS.ArticleStats.for_article(article, Map.get(article, :community)),
-         interaction when is_map(interaction) <- CMS.Interactions.viewer_state(article, viewer) do
+         {:ok, interaction} <- Projection.article_command_state(article, viewer) do
       {:ok,
        %{
          command_id: command_id,
@@ -49,6 +57,4 @@ defmodule GroupherServer.CMS.Interactions.CommandResult do
       _ -> {:error, CmsErrorCat.command_result_unavailable()}
     end
   end
-
-  def build({:error, _reason} = error, %User{}), do: error
 end

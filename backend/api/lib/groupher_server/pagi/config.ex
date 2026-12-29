@@ -15,6 +15,10 @@ defmodule GroupherServer.Pagi.Config do
   @spec platform_hard_max() :: pos_integer()
   def platform_hard_max, do: Config.platform_hard_max()
 
+  @doc "Returns the standard execution page size."
+  @spec platform_default_size() :: pos_integer()
+  defdelegate platform_default_size(), to: Config
+
   @doc """
   Normalizes a missing or persisted Dashboard surface config.
 
@@ -34,7 +38,8 @@ defmodule GroupherServer.Pagi.Config do
          {:ok, api} <- normalize_api(Map.fetch!(attrs, :api)),
          {:ok, mode} <- normalize_mode(Map.fetch!(attrs, :mode)),
          {:ok, :pass} <- validate_combination(attrs.schema_version, api, mode),
-         {:ok, default_size} <- normalize_size(attrs, :default_size, 20),
+         {:ok, default_size} <-
+           normalize_size(attrs, :default_size, Config.platform_default_size()),
          {:ok, max_size} <- normalize_size(attrs, :max_size, Config.platform_hard_max()),
          {:ok, :pass} <- validate_sizes(default_size, max_size),
          {:ok, config} <-

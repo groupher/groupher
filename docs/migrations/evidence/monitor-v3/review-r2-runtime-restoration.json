@@ -1,0 +1,22 @@
+{
+  "secondary_initial": "stopped",
+  "secondary_final": "stopped",
+  "public_down": true,
+  "owned_registry_run_exists": false,
+  "owned_23_ports_listening": false,
+  "other_registry_runs_unchanged": true,
+  "primary_status_and_urls_unchanged": true,
+  "environment_configuration_modified": false,
+  "configuration_sha256_unchanged": {
+    "phoenix.env": "beffd93fdf2bed9568b7c92cebec0d040d41908d6ef748a4d49d2d33e945e958"
+  },
+  "seed_run": "r2-monitor-1797735443667",
+  "seed_cleanup_status": "cleaned",
+  "seed_closed_users": 4,
+  "owned_browsers_cleaned": true,
+  "preparation_wall_ms": 251498,
+  "native_samples_passed": 9,
+  "native_duration_ms": 230501,
+  "initial_up_deadline_failure_preserved": true,
+  "same_public_up_retry_passed": true
+}

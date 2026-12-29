@@ -15,12 +15,14 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   """
   use Helper.GqlSchemaSuite
 
+  import GroupherServerWeb.Schema.Helper.Queries, only: [pagi: 0, pagi: 1]
+
   import GroupherServerWeb.Schema.Helper.Fields
   import GroupherServerWeb.Schema.Helper.Objects
 
   import Absinthe.Resolution.Helpers, only: [dataloader: 2]
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Subs}
 
   alias CMS.Model.CoverBackground
 
@@ -77,7 +79,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   input_object :article_version_ref_input do
-    @desc "Which kind of saved version to select."
+    @desc "Which type of saved version to select."
     field(:type, non_null(:article_version_type))
     @desc "ID when selecting an immutable snapshot."
     field(:snapshot_id, :id)
@@ -128,7 +130,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:removed_member_count, non_null(:integer))
 
     field :paged_members, non_null(:community_doc_trash_member_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:record_revision, :string)
       resolve(&R.CMS.CommunityTrash.doc_members/3)
     end
@@ -205,9 +207,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Kind of content identified by this locator."
     field(:type, non_null(:artiment_type))
     @desc "Community-local number of the article."
-    field(:article_inner_id, :id)
-    @desc "Stable article ID, independent of the route."
-    field(:article_id, :id)
+    field(:article_inner_id, non_null(:id))
     @desc "Number of the comment within its article."
     field(:comment_inner_id, :id)
   end
@@ -216,9 +216,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Kind of content identified by this locator."
     field(:type, non_null(:artiment_type))
     @desc "Community-local number of the article."
-    field(:article_inner_id, :id)
-    @desc "Stable article ID, independent of the route."
-    field(:article_id, :id)
+    field(:article_inner_id, non_null(:id))
     @desc "Number of the comment within its article."
     field(:comment_inner_id, :id)
   end
@@ -263,8 +261,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :mentions_graph_page do
-    @desc "Revision of the returned mention graph."
-    field(:revision, non_null(:id))
     @desc "Content nodes in this graph page."
     field(:nodes, non_null(list_of(non_null(:mentions_graph_node))))
     @desc "Directed mention relationships in this page."
@@ -276,14 +272,12 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :mentions_graph_article_comments_page do
-    @desc "Revision of the mention graph for this page."
-    field(:revision, non_null(:id))
     @desc "Locators of comments associated with the focused article."
     field(:comments, non_null(list_of(non_null(:mentions_graph_locator))))
     @desc "Whether more comments are available."
     field(:has_next_page, non_null(:boolean))
     @desc "Cursor for retrieving the next page of comments."
-    field(:end_cursor, :id)
+    field(:end_cursor, :string)
   end
 
   object :community_name_check do
@@ -543,7 +537,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   input_object :ticket_filter do
-    @desc "Match tickets of this kind."
+    @desc "Match tickets of this type."
     field(:type, :ticket_type_enum)
     @desc "Match this workflow state."
     field(:status, :ticket_status_enum)
@@ -735,11 +729,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Paged activity history for this ticket."
     field :activity, :ticket_activity_connection do
-      complexity(fn args, child ->
-        1 + max(get_in(args, [:pagi, :offset, :size]) || 20, 1) * child
-      end)
-
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       resolve(&R.CMS.Tickets.activity/3)
     end
 
@@ -1125,7 +1115,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Paged history of application transitions."
     field :events, non_null(:community_application_event_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
 
       resolve(
         &GroupherServerWeb.Resolvers.CMS.CommunityApplications.community_application_events/3
@@ -1740,7 +1730,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:parent_node_id, :id)
     @desc "ID of the associated Doc, when present."
     field(:doc_id, :id)
-    @desc "Navigation node kind."
+    @desc "Navigation node type."
     field(:type, :doc_tree_node_type)
     @desc "Published navigation label."
     field(:title, :string)
@@ -3055,7 +3045,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:type, non_null(:custom_wallpaper_type))
     @desc "Public reference of the source image asset."
     field(:asset_public_ref, :string)
-    @desc "Custom settings for the selected wallpaper kind."
+    @desc "Custom settings for the selected wallpaper type."
     field(:config, non_null(:json))
   end
 
@@ -3256,8 +3246,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:detail, :string)
     @desc "Provider documentation URL."
     field(:docs_url, :string)
-    @desc "Icon identifying the provider."
-    field(:icon, :string)
     @desc "Configuration key identifying the tracked property."
     field(:identity_field, :string)
     @desc "Settings accepted by the provider."
@@ -3381,8 +3369,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     @desc "Editable wallpaper settings by theme."
     field(:wallpaper_settings, non_null(:wallpaper_settings_by_theme)) do
-      resolve(fn dashboard, _, _ ->
-        {:ok, CMS.wallpaper_settings(dashboard.community_id)}
+      resolve(fn dashboard, _, resolution ->
+        CMS.wallpaper_editor_settings(dashboard.community_id, resolution.context[:cur_user])
       end)
     end
 
@@ -3400,8 +3388,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:wallpaper_history, non_null(list_of(non_null(:wallpaper_snapshot)))) do
       arg(:theme, non_null(:wallpaper_theme))
 
-      resolve(fn dashboard, %{theme: theme}, _ ->
-        {:ok, CMS.list_wallpaper_history(dashboard.community_id, theme)}
+      resolve(fn dashboard, %{theme: theme}, resolution ->
+        CMS.wallpaper_editor_history(dashboard.community_id, theme, resolution.context[:cur_user])
       end)
     end
 
@@ -3442,6 +3430,34 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     end
   end
 
+  enum :community_subscription_action do
+    value(:select)
+    value(:pause)
+    value(:resume)
+    value(:cancel)
+  end
+
+  object :community_subscription do
+    field(:subscription_id, non_null(:id))
+    field(:revision, non_null(:integer))
+    field(:paused, non_null(:boolean))
+  end
+
+  object :community_subscription_choice do
+    field(:post_available, non_null(:boolean))
+    field(:current, :community_subscription)
+  end
+
+  object :community_subscription_receipt do
+    field(:subscription_id, non_null(:id))
+    field(:revision, non_null(:integer))
+  end
+
+  object :community_subscription_update do
+    field(:receipt, non_null(:community_subscription_receipt))
+    field(:current, :community_subscription)
+  end
+
   object :community do
     meta(:cache, max_age: 30)
     @desc "Stable, immutable Community identity."
@@ -3480,6 +3496,11 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:articles_count, :integer)
     @desc "Number of community subscribers."
     field(:subscribers_count, :integer)
+    @desc "当前环境是否提供隔离社区选择。"
+    field(:subscription_choices_enabled, non_null(:boolean),
+      resolve: fn _, _, _ -> {:ok, Subs.enabled?()} end
+    )
+
     field(:admins_count, :integer)
 
     @desc "Total number of tags configured for the community."
@@ -3630,6 +3651,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:count, :integer)
     @desc "Whether the viewer added this reaction."
     field(:viewer_has_reacted, :boolean)
+    @desc "Whether the same published counter includes the viewer."
+    field(:published_viewer_has_reacted, :boolean)
     @desc "Revision of the persisted emotion preview."
     field(:preview_revision, :integer)
     @desc "Whether this emotion has a scheduled preview refresh."
@@ -3661,10 +3684,26 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:interaction_revision, non_null(:integer))
     @desc "Whether the viewer has upvoted the article."
     field(:viewer_has_upvoted, non_null(:boolean))
+    @desc "Published upvote count paired with this interaction revision."
+    field(:published_upvotes_count, non_null(:integer))
+    @desc "Whether the published upvote Bitmap includes the current viewer."
+    field(:published_viewer_has_upvoted, non_null(:boolean))
     @desc "Whether the viewer has saved the article to a collection."
     field(:viewer_has_collected, non_null(:boolean))
+    field(:collect_revision, non_null(:integer))
+    field(:published_collects_count, non_null(:integer))
+    field(:published_viewer_has_collected, non_null(:boolean))
+    field(:emotion_states, non_null(list_of(non_null(:viewer_article_emotion_state))))
     @desc "Viewer's current emotion reaction, when present."
     field(:viewer_emotion, :emotion_type)
+  end
+
+  object :viewer_article_emotion_state do
+    field(:type, non_null(:article_emotion))
+    field(:revision, non_null(:integer))
+    field(:published_count, non_null(:integer))
+    field(:viewer_has_reacted, non_null(:boolean))
+    field(:published_viewer_has_reacted, non_null(:boolean))
   end
 
   object :viewer_comment_emotion_state do
@@ -3672,6 +3711,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:type, non_null(:emotion_type))
     @desc "Whether the viewer added this emotion."
     field(:viewer_has_reacted, :boolean)
+    field(:published_count, :integer)
+    field(:published_viewer_has_reacted, :boolean)
   end
 
   object :viewer_comment_state do
@@ -3679,6 +3720,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:inner_id, non_null(:id))
     @desc "Whether the viewer has upvoted the comment."
     field(:viewer_has_upvoted, :boolean)
+    field(:published_upvotes_count, :integer)
+    field(:published_viewer_has_upvoted, :boolean)
     @desc "Viewer reaction flags by emotion."
     field(:emotions, non_null(list_of(non_null(:viewer_comment_emotion_state))))
   end
@@ -3708,10 +3751,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:json, non_null(:string))
   end
 
-  object :mentioned_comment_body do
-    field(:html, non_null(:string))
-  end
-
   object :comment_editor_content do
     field(:inner_id, :id)
 
@@ -3721,14 +3760,6 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
     field(:body_version, non_null(:integer),
       resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body_version/3
-    )
-  end
-
-  object :mentioned_comment_content do
-    field(:inner_id, :id)
-
-    field(:body, non_null(:mentioned_comment_body),
-      resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
     )
   end
 
@@ -3892,17 +3923,13 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :artiment_mention_page do
-    @desc "Revision of the returned mention list."
-    field(:revision, non_null(:id))
     @desc "Stored mention relationships on this page."
     field(:entries, non_null(list_of(non_null(:artiment_mention))))
 
-    @desc "Pagination boundaries for the current result set."
-    field :page_info, non_null(:page_info) do
-      resolve(fn %{page_info: page}, _, _ ->
-        {:ok, Helper.ORM.Pagi.Page.info(page)}
-      end)
-    end
+    @desc "Whether more visible relations are available."
+    field(:has_next_page, non_null(:boolean))
+    @desc "Cursor for continuing the current relation query."
+    field(:end_cursor, :string)
   end
 
   object :community_asset_page do

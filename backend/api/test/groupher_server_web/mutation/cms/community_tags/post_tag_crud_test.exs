@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Mutation.CMS.ArticleBindingTags.PostTagCRUD do
   use GroupherServer.TestMate
 
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
-  alias CMS.Passport.ErrorCat, as: PassportErrorCat
+  alias CMS.Gate.PassportAccess.ErrorCat, as: PassportErrorCat
   alias CMS.Communities.ErrorCat, as: CommunityErrorCat
 
   alias GroupherServer.CMS

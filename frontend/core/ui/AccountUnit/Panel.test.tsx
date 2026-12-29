@@ -13,7 +13,7 @@ const pageLockMocks = vi.hoisted(() => ({
 
 vi.mock('~/dom', () => pageLockMocks)
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
-vi.mock('~/icons/CloseLight', () => ({ default: () => null }))
+vi.mock('@groupher/icons/site/Close', () => ({ default: () => null }))
 vi.mock('~/oauth', () => ({ signIn: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('~/auth', () => ({
   listOauthProviders: vi.fn().mockResolvedValue([
@@ -21,7 +21,6 @@ vi.mock('~/auth', () => ({
     { provider: 'linuxdo', state: 'existing' },
   ]),
 }))
-vi.mock('~/platform', () => ({ Link: () => null }))
 vi.mock('./Loading', () => ({ default: () => null, LoadingMask: () => null }))
 vi.mock('./salon/panel', () => ({
   SocialIcon: { Github: () => null, Linuxdo: () => null },
@@ -56,6 +55,8 @@ describe('AccountUnit Panel', () => {
 
     expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument()
     expect(pageLockMocks.lockPage).toHaveBeenCalledOnce()
+    expect(screen.getByRole('link', { name: 'login.bind.hint' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'need.help' })).toHaveAttribute('href', '/')
   })
 
   it('starts the selected admitted provider', async () => {

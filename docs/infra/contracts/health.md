@@ -14,7 +14,7 @@ Health contract 定义所有可独立启动或部署的 HTTP 子应用如何暴�
 服务是否可达、是否能接收核心流量，以及返回格式是否符合公共协议。
 
 它不是业务 smoke test，也不是完整指标系统。业务页面、GraphQL Playground、
-Dashboard 路由、OAuth 流程或文档转换接口都不应该承担基础存活检查职责。
+Workspace 路由、OAuth 流程或文档转换接口都不应该承担基础存活检查职责。
 
 ## Endpoint
 
@@ -31,7 +31,7 @@ GET /health
 - `auth`
 - `landing`
 - `community`
-- `dash`
+- `workspace`
 - `inspire-me`
 - `phoenix`
 - `press`
@@ -234,7 +234,7 @@ node contracts/services/health/scripts/assert-health.mjs \
 当前实现已经开始对齐 `health.v1`：
 
 - 根目录已有 `contracts/services/health/schemas/v1.schema.json`。
-- `dev-gateway`、`landing`、`community`、`dash` 和 `inspire-me` 暴露 `GET /health`。
+- `dev-gateway`、`landing`、`community`、`workspace` 和 `inspire-me` 暴露 `GET /health`。
 - `auth`、`phoenix`、`import` 和 `converter` 暴露 `GET /health` 并返回统一 JSON。
 - Dev Hub 服务清单使用各服务的 `/health` 作为基础可达性 URL。
 - E2E mock GraphQL server 仍有自己的 `GET /health`，用于 Playwright 等待 mock server。

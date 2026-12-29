@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TDocPublicTreeGroup } from '~/spec'
 
 import Item from './Item'
@@ -29,7 +29,7 @@ const Group: FC<TProps> = ({ collapsedGroupIds, group, forceOpen = false, onTogg
         onClick={() => onToggle(group.id)}
       >
         <span className={s.title}>{group.title || 'Untitled'}</span>
-        <ArrowSVG className={s.arrow} />
+        <Icon.CaretLeft className={s.arrow} />
       </button>
 
       <div className={s.children}>

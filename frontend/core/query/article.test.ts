@@ -1,8 +1,9 @@
 import { THREAD } from '~/const/thread'
 import { getPagedArticlesParams } from '~/lib/pagedArticlesFilter'
 import { articlePageEntries } from '~/lib/pagination/merge'
+import { articlePagiRequest } from '~/lib/pagination/params'
 
-import { articlePagiRequest, articleQueries } from './article'
+import { articleQueries } from './article'
 import { articlePathOf } from './articlePath'
 
 const { browserGraphQLRequest } = vi.hoisted(() => ({ browserGraphQLRequest: vi.fn() }))

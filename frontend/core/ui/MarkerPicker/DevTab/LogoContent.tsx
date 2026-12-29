@@ -1,8 +1,6 @@
+import { getDevLogoFilePath, getDevLogoSrc, type TDevLogo } from '@groupher/icons/iconhub'
 import type { CSSProperties, FC } from 'react'
 
-import { getDevLogoFilePath, getDevLogoSrc } from '~/utils/icons'
-
-import type { TDevLogo } from '../constant/dev_logo'
 import useSalon from './salon/logo_content'
 
 type TProps = {

@@ -50,7 +50,7 @@ test('only publishes for the user identified by the Bearer token', async () => {
       payload: { content: { format: 'markdown' as const, markdown: 'Hello' } },
     },
   }
-  const url = new URL('http://127.0.0.1:4001/graphiql')
+  const url = new URL('http://127.0.0.1:4001/graphql')
   const events: string[] = []
   const run = (login: string) =>
     createLocalComment(
@@ -70,7 +70,7 @@ test('only publishes for the user identified by the Bearer token', async () => {
       async (root, token, command) => {
         assert.equal(root, 'groupher.localhost')
         assert.equal(token, 'test-token')
-        assert.equal(command, prepared.command)
+        assert.deepEqual(command, prepared.command)
         events.push('publish')
         return Response.json({
           ok: true,

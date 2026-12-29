@@ -17,7 +17,7 @@ function annotation(overrides: Partial<Annotation> = {}): Annotation {
     schemaVersion: 1,
     draftId: 'draft',
     author: { id: 'me', name: '我', initials: '我', color: '#000' },
-    kind: 'element',
+    type: 'element',
     note: '',
     createdAt: '2026-01-01T00:00:00.000Z',
     identity: {

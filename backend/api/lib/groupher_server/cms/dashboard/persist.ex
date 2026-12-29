@@ -25,11 +25,11 @@ defmodule GroupherServer.CMS.Dashboard.Persist do
 
   ## Examples
 
-      Dashboard.Persist.get_or_insert_dashboard(community)
+      Dashboard.Persist.ensure_dashboard(community)
       #=> {:ok, %CommunityDashboard{}} | {:error, reason}
   """
-  @spec get_or_insert_dashboard(Community.t()) :: T.domain_res(CommunityDashboard.t())
-  def get_or_insert_dashboard(%Community{} = community) do
+  @spec ensure_dashboard(Community.t()) :: T.domain_res(CommunityDashboard.t())
+  def ensure_dashboard(%Community{} = community) do
     case ORM.find_by(CommunityDashboard, community_id: community.id) do
       {:ok, dashboard} ->
         {:ok, dashboard}
@@ -99,11 +99,11 @@ defmodule GroupherServer.CMS.Dashboard.Persist do
 
   ## Examples
 
-      CMS.Dashboard.Persist.get_dashboard(community)
+      CMS.Dashboard.Persist.dashboard(community)
       #=> {:ok, value}
   """
-  @spec get_dashboard(Community.t()) :: T.domain_res(CommunityDashboard.t())
-  def get_dashboard(%Community{} = community) do
+  @spec dashboard(Community.t()) :: T.domain_res(CommunityDashboard.t())
+  def dashboard(%Community{} = community) do
     ORM.find_by(CommunityDashboard, community_id: community.id)
   end
 

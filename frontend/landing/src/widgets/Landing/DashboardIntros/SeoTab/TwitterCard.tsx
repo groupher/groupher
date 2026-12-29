@@ -1,10 +1,7 @@
+import * as Logo from '@groupher/icons/logos'
+import * as Icon from '@groupher/icons/site'
+
 import useTrans from '~/hooks/useTrans'
-import TwMarkSVG from '~/icons/BookMark'
-import CommentSVG from '~/icons/Comment'
-import HeartSVG from '~/icons/Heart'
-import RetweetSVG from '~/icons/Retweet'
-import ViewSVG from '~/icons/TwView'
-import XSVG from '~/icons/X'
 
 import useSalon, { cn } from '../../salon/dashboard_intros/seo_tab/twitter_card'
 
@@ -16,7 +13,7 @@ export default function TwitterCard() {
     <div className={s.wrapper}>
       <div className={s.card}>
         <div className={s.cover}>
-          <XSVG className={s.xLogo} />
+          <Logo.X className={s.xLogo} />
         </div>
         <div className={s.content}>
           <div className={s.url}>https://motuojie.com</div>
@@ -25,19 +22,19 @@ export default function TwitterCard() {
         </div>
       </div>
       <div className={s.footer}>
-        <CommentSVG className={s.icon} />
+        <Icon.ChatCircle className={s.icon} />
         <div className={s.count}>12</div>
         <div className='mr-9' />
-        <HeartSVG className={cn(s.icon, s.fillRed)} />
+        <Icon.Heart className={cn(s.icon, s.fillRed)} />
         <div className={s.count}>29</div>
         <div className='mr-9' />
-        <RetweetSVG className={s.icon} />
+        <Icon.Repeat className={s.icon} />
         <div className={s.count}>8</div>
         <div className='mr-9' />
-        <ViewSVG className={s.icon} />
+        <Icon.Browsers className={s.icon} />
         <div className={s.count}>248</div>
         <div className='mr-9' />
-        <TwMarkSVG className={cn(s.icon, s.fillBlue)} />
+        <Icon.Bookmark className={cn(s.icon, s.fillBlue)} />
       </div>
     </div>
   )

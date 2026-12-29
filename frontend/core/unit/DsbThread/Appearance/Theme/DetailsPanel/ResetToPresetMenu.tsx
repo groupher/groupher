@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, memo, useCallback, useMemo } from 'react'
 
 import { THEME_PRESET } from '~/const/theme_preset'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TTransKey } from '~/spec'
 import Tooltip from '~/ui/Tooltip'
 
@@ -78,7 +78,7 @@ const ResetToPresetMenu: FC<TProps> = ({ activePresetBase, presetOptions, onRese
     >
       <button type='button' className={s.trigger}>
         <span className={s.triggerText}>{t('dsb.appearance.theme.reset_to')}</span>
-        <ArrowSVG className={s.triggerIcon} />
+        <Icon.CaretLeft className={s.triggerIcon} />
       </button>
     </Tooltip>
   )

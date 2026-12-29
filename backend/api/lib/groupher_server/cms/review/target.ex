@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Review.Target do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
-  alias CMS.Articles.MutationLock
+  alias CMS.Articles.{MutationLock, PostPublicationJoint}
   alias CMS.Review.SnapshotVersion
 
   alias CMS.Model.{
@@ -30,13 +30,32 @@ defmodule GroupherServer.CMS.Review.Target do
 
   ## Examples
 
-      CMS.Review.load_for_update("comment:42", "community:7")
+      CMS.Review.target_for_update("comment:42", "community:7")
       #=> {:ok, %{type: :comment, target: comment, lifecycle: lifecycle}} | {:error, reason}
   """
-  @spec load_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  def load_for_update(target_key, scope_key), do: load_for_update(target_key, scope_key, nil)
+  @spec target_for_update(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  def target_for_update(target_key, scope_key), do: target_for_update(target_key, scope_key, nil)
 
-  defp load_for_update(target_key, scope_key, report)
+  @doc "为可能解除审核阻断的命令取得目标和隔离首发锁计划。"
+  def target_for_review_transition(target_key, scope_key) do
+    case parse_target(target_key) do
+      {:ok, {:article, article_id}} ->
+        with true <- Repo.in_transaction?(),
+             {:ok, entries} <- scope_entries(scope_key),
+             {:ok, publication} <- PostPublicationJoint.prepare_review(article_id, entries),
+             {:ok, context} <- target_for_update(target_key, scope_key) do
+          {:ok, Map.put(context, :publication, publication)}
+        else
+          false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
+          {:error, _} = error -> error
+        end
+
+      _ ->
+        target_for_update(target_key, scope_key)
+    end
+  end
+
+  defp target_for_update(target_key, scope_key, report)
        when is_binary(target_key) and is_binary(scope_key) do
     with true <- Repo.in_transaction?(),
          {:ok, target} <- parse_target(target_key),
@@ -49,7 +68,7 @@ defmodule GroupherServer.CMS.Review.Target do
     end
   end
 
-  defp load_for_update(_target_key, _scope_key, _report) do
+  defp target_for_update(_target_key, _scope_key, _report) do
     {:error, CMS.ErrorCat.invalid_review_block()}
   end
 
@@ -67,7 +86,7 @@ defmodule GroupherServer.CMS.Review.Target do
              version > 0 do
     scope_key = if is_nil(community_id), do: "platform", else: "community:#{community_id}"
 
-    with {:ok, context} <- load_for_update("#{type}:#{id}", scope_key, report),
+    with {:ok, context} <- target_for_update("#{type}:#{id}", scope_key, report),
          true <- current_public_version(context) == version do
       {:ok, Map.put(context, :reported_target_id, id)}
     else

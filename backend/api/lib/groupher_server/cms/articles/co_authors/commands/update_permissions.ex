@@ -10,7 +10,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.UpdatePermissions do
   alias Accounts.Model.User
   alias CMS.Articles.CoAuthors.{Effects, Locks}
   alias CMS.Model.{Article, ArticleCoAuthor, Author}
-  alias CMS.Passport.Scope.ArticleGrant
+  alias CMS.Gate.PassportAccess.Scope.ArticleGrant
 
   defmodule Confirmation do
     @moduledoc """
@@ -38,7 +38,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.UpdatePermissions do
            {:ok, locked} <- Locks.lock(canonical.id, [actor.id, subject.id]),
            %ArticleCoAuthor{} = member <- Enum.find(locked.members, &(&1.id == member_id)),
            true <- member.revision == revision,
-           {:ok, desired} <- CMS.Passport.Catalog.validate_permissions(:article, permissions),
+           {:ok, desired} <- GroupherServer.Passport.validate_permissions(:article, permissions),
            {:ok, updated} <- replace_grants(member, subject, desired),
            {:ok, :pass} <- record_changes(member, updated, actor, subject, operation) do
         {:ok, updated}
@@ -100,19 +100,30 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Commands.UpdatePermissions do
   defp revoke_if_needed(_subject, _scope, [], _revision), do: {:ok, nil}
 
   defp revoke_if_needed(subject, scope, removals, revision) do
-    CMS.Passport.revoke_in_transaction(subject, scope, removals, revision)
+    CMS.Gate.PassportAccess.revoke_in_transaction(subject, scope, removals, revision)
   end
 
   defp grant_if_needed(_subject, _scope, [], nil), do: {:ok, nil}
   defp grant_if_needed(_subject, _scope, [], member), do: {:ok, member}
 
   defp grant_if_needed(subject, scope, additions, nil) do
-      CMS.Passport.grant_in_transaction(subject, scope, Map.new(additions), scope.member.revision)
+    CMS.Gate.PassportAccess.grant_in_transaction(
+      subject,
+      scope,
+      Map.new(additions),
+      scope.member.revision
+    )
   end
 
   defp grant_if_needed(subject, scope, additions, member) do
     updated_scope = %{scope | member: member}
-    CMS.Passport.grant_in_transaction(subject, updated_scope, Map.new(additions), member.revision)
+
+    CMS.Gate.PassportAccess.grant_in_transaction(
+      subject,
+      updated_scope,
+      Map.new(additions),
+      member.revision
+    )
   end
 
   defp record_changes(before, after_member, actor, subject, operation) do

@@ -105,7 +105,15 @@ defmodule GroupherServer.Test.Messaging.Notification do
                |> Repo.update()
 
       assert {:ok, :already_delivered} = Messaging.send_notice(attrs, user2)
-      assert Repo.aggregate(Notice, :count) == 1
+
+      assert Repo.aggregate(
+               from(n in Notice,
+                 where:
+                   n.user_id == ^notify_attrs.user_id and n.article_id == ^notify_attrs.article_id and
+                     n.type == ^notify_attrs.type
+               ),
+               :count
+             ) == 1
     end
   end
 

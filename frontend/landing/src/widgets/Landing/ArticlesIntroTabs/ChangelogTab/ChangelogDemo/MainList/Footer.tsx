@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import UpvoteSVG from '~/icons/Upvote'
 import { mockUsers } from '~/mock'
 import Facepile from '~/ui/Facepile/LandingPage'
 
@@ -19,7 +19,7 @@ const Footer: FC<TProps> = ({ upvotesCount = 24, date = '2013-12-01' }) => {
   return (
     <div className={s.wrapper}>
       <div className={s.upvote}>
-        <UpvoteSVG className={s.icon} />
+        <Icon.ArrowFatUp className={s.icon} />
         <div className={s.count}>{upvotesCount}</div>
       </div>
       <Facepile users={users} className='scale-75 gap-x-1 opacity-80' />

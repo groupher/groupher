@@ -82,12 +82,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
     FrontDesk.comment(path, Map.get(resolution.context, :cur_user), view: :body)
   end
 
-  @doc "Resolves the one Comment selected through a stored graph relation."
-  def mentioned_comment(_root, %{community: community, locator: locator}, resolution) do
-    viewer = Map.get(resolution.context, :cur_user)
-    CMS.mentioned_comment(community, locator, viewer)
-  end
-
   @doc "Resolves the canonical CommentPage with an independent PagiInput."
   def comment_page(
         _root,
@@ -151,7 +145,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
            GroupherServer.CMS.resolve_community_ref(community_slug) do
       article = article |> Map.delete(:__struct__) |> Map.put(:community, community)
 
-      CMS.create_comment(
+      CMS.create_contributing_comment(
         thread,
         article,
         body_bag,
@@ -203,7 +197,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
       }) do
     community_slug = get_in(args, [:comment_path, :article, :community])
 
-    CMS.reply_to_comment(
+    CMS.reply_with_contribution(
       comment,
       body_bag,
       user,

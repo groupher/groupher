@@ -1,7 +1,7 @@
 import type { ResultOf } from '@graphql-typed-document-node/core'
 
 import { browserGraphQLRequest } from '~/graphql/client'
-import { community as communityDocument } from '~/schemas/pages/community'
+import { CommunityDocument as communityDocument } from '~/graphql/generated/graphql'
 import type { TCommunity } from '~/spec'
 
 const inFlight = new Map<string, Promise<TCommunity>>()

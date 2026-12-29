@@ -2,6 +2,8 @@
 
 > 状态：current
 
+产品场景见[社区治理与团队职责](../../product/workspace.md)。
+
 ReviewBot 管理审核配置和意见，AlertWall 承载风险事项与处理历史。资源限制经 CMS 领域写入，查询可见性随资源状态变化。 [ReviewBot](../../../backend/api/lib/groupher_server/review_bot.ex) · [AlertWall](../../../backend/api/lib/groupher_server/alert_wall.ex) · [审核查询与操作](../../../backend/api/lib/groupher_server_web/resolvers/cms/review.ex) · [GraphQL 操作测试](../../../backend/api/test/groupher_server_web/schema/review_bot_alert_wall_mutation_test.exs)
 
 当前实现为 ReviewBot / AlertWall V2。目录与当前模块统一使用 `alert-wall`；历史 V1 文档中的 `AlertBoard` 仅指旧命名。
@@ -36,3 +38,5 @@ ReviewBot 管理审核配置和意见，AlertWall 承载风险事项与处理历
 - [逐文件扫描清单](../../migrations/legacy-content-audit-inventory.md)：扫描命中位置、分类及处理方向。
 
 [演进记录索引](roadmap/README.md)
+
+受控 EventHub 范围 `:review` 适用于普通 Post 发布、更新和重新审核。[审核来源](../../../backend/api/lib/groupher_server/cms/review/source.ex)在原事务登记请求、文章、范围及发生时间。领取时复核原请求并交接原 Outbox 与 Oban 工作，确认后由原审核任务负责恢复。过期或被替代的请求不再派发。默认关闭，延迟评论审核和 Doc 审批继续各自的现役路径。

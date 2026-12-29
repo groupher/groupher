@@ -23,7 +23,7 @@ defmodule GroupherServer.Analysis.Contribution.Model.UserContribute do
   alias Accounts.Model.User
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.statistics()
+  @schema_prefix DBPrefix.analysis()
 
   @type t :: %UserContribute{}
   schema "user_contributes" do

@@ -156,8 +156,8 @@ defmodule TicketFeedbackCapacity.Outbox do
   end
 
   def after_run(ctx, results, started, duration) do
-    refs = fn kind ->
-      ids = for s <- results, s.kind == kind, do: s.command_id
+    refs = fn type ->
+      ids = for s <- results, s.type == type, do: s.command_id
 
       Repo.all(
         from(r in CMS.Model.CommandReceipt, where: r.command_id in ^ids, select: r.operation_ref)

@@ -48,6 +48,27 @@ defmodule GroupherServer.PublicCache.Cloudflare do
     end
   end
 
+  @doc false
+  def zone do
+    case config() do
+      {:ok, %{zone_id: zone}} -> {:ok, zone}
+      error -> error
+    end
+  end
+
+  @doc false
+  def purge_frozen(tags, zone) do
+    with {:ok, tags} <- Tags.validate(tags),
+         {:ok, %{zone_id: ^zone} = config} <- config(),
+         {:ok, response} <- request(config, tags),
+         {:ok, _} <- response_success(response) do
+      {:ok, :pass}
+    else
+      {:ok, _} -> {:error, :zone_changed}
+      error -> error
+    end
+  end
+
   defp config do
     config = Application.get_env(:groupher_server, __MODULE__, [])
     zone_id = Keyword.get(config, :zone_id) || System.get_env("CLOUDFLARE_ZONE_ID")

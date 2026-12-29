@@ -5,7 +5,7 @@ defmodule GroupherServer.CMS.Comments.Effects do
   The caller owns the current Command transaction. This module builds bounded
   Outbox intent and loads the dependencies shared by recovery and delivery;
   the Comment cleanup worker performs post-commit
-  cache, search, and subscription delivery. Mentions are updated by the
+  cache and search delivery. Mentions are updated by the
   owning Comment Command before commit.
 
       Comment Command
@@ -100,21 +100,6 @@ defmodule GroupherServer.CMS.Comments.Effects do
     })
   end
 
-  @doc "Records the creation's frozen subscription Community."
-  def created(%Comment{} = comment, %User{} = actor, %Community{} = community, operation_ref) do
-    data = %{article_id: comment.article_id, actor_id: actor.id, community_id: community.id}
-
-    enqueue(
-      "comment.created",
-      "comment",
-      comment.id,
-      [community.id],
-      operation_ref,
-      data,
-      comment.thread == :post
-    )
-  end
-
   @doc "Records a reply once for its creation Community."
   def replied(%Comment{} = comment, %User{} = actor, %Community{} = community, operation_ref) do
     enqueue("comment.replied", "comment", comment.id, [community.id], operation_ref, %{
@@ -170,24 +155,6 @@ defmodule GroupherServer.CMS.Comments.Effects do
 
   @doc "Loads only dependencies the Comment consumer needs, preserving its legal no-op cases."
   def delivery_context(%{
-        event: "comment.created",
-        resource_type: "comment",
-        resource_id: id,
-        data: data
-      }) do
-    with {id, ""} when id > 0 <- Integer.parse(to_string(id)),
-         %Comment{} = comment <- Repo.get(Comment, id),
-         true <- comment.article_id == data["article_id"],
-         actor_id when is_integer(actor_id) <- data["actor_id"],
-         %User{} = actor <- Repo.get(User, actor_id),
-         community_id when is_integer(community_id) <- data["community_id"] do
-      {:ok, %{comment: comment, actor: actor, community: Repo.get(Community, community_id)}}
-    else
-      _ -> {:error, CMS.Comments.ErrorCat.effect_target_not_found()}
-    end
-  end
-
-  def delivery_context(%{
         event: "comment.deleted",
         resource_type: "article",
         resource_id: id,
@@ -207,26 +174,6 @@ defmodule GroupherServer.CMS.Comments.Effects do
   @doc "Records one Comment activity in the caller-owned transaction."
   def activity(resource, event, opts), do: Activity.log(resource, event, opts)
 
-  @doc "Reloads canonical resources and delivers one typed Comment effect."
-  def deliver(:subscribe_community, %{"community_id" => id, "actor_id" => actor_id}) do
-    with %Community{} = community <- Repo.get(Community, id),
-         {:ok, actor} <- user(actor_id) do
-      CMS.Events.emit(:subscribe_community, %{target: community, user: actor})
-    else
-      nil -> {:error, :comment_effect_community_not_found}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  def deliver(_type, _payload), do: {:error, :invalid_comment_effect}
-
-  defp user(id) do
-    case Repo.get(User, id) do
-      %User{} = user -> {:ok, user}
-      nil -> {:error, :comment_effect_actor_not_found}
-    end
-  end
-
   @doc "Projects immutable business fields for duplicate Outbox comparison."
   def payload_projection(event, data) do
     case event do
@@ -243,9 +190,6 @@ defmodule GroupherServer.CMS.Comments.Effects do
 
       "comment.post_created" ->
         CMS.Comments.PostCreated.payload_projection(data)
-
-      "comment.created" ->
-        CMS.Outbox.Event.project_fields(data, ["article_id", "actor_id", "community_id"])
 
       "comment.deleted" ->
         CMS.Outbox.Event.project_fields(data, ["article_id", "comment_id"])

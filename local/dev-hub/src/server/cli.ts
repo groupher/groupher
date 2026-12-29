@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import type { THubSnapshot } from '../shared/contracts.ts'
 import { HubUnavailableError } from './hub-health.ts'
 import type { THubRoute } from './hub-route.ts'
-import { LocalFixtureError } from './local-test-error.ts'
+import { LocalFixtureError, SeedCaseError } from './local-test-error.ts'
 import { PortlessManager } from './portless.ts'
 import { REPO_ROOT } from './services.ts'
 
@@ -285,11 +285,19 @@ export async function runHubCommand(
     )
   }
   const verifyPage = args.length === 2 && args[0] === 'identity' && args[1] === '--page'
-  const [action, id, mode, ...extra] = verifyPage ? ['identity'] : args
+  const registerMcp = args[0] === 'mcp' && args[1] === 'register'
+  if (registerMcp && (args.length !== 4 || !args[2] || !args[3]))
+    throw new Error('Usage: pnpm devhub mcp register <name> <loopback-callback>')
+  const [action, id, mode, ...extra] = verifyPage
+    ? ['identity']
+    : registerMcp
+      ? ['register-mcp', 'mcp']
+      : args
   if (!action || extra.length) throw new Error(USAGE)
   if (action === 'identity' && (id || mode)) throw new Error(USAGE)
   if (
-    !['identity', 'status', 'logs', 'start', 'stop', 'restart', 'url'].includes(action) ||
+    (!registerMcp &&
+      !['identity', 'status', 'logs', 'start', 'stop', 'restart', 'url'].includes(action)) ||
     (['identity', 'status'].includes(action) ? Boolean(id) : !id) ||
     (mode && (action !== 'start' || !['chain', 'related', 'self'].includes(mode)))
   )
@@ -394,6 +402,30 @@ export async function runHubCommand(
     if (!url) throw new Error(`${id} has no canonical Portless URL.`)
     return url
   }
+  if (action === 'register-mcp' && registerMcp) {
+    if (service.status !== 'running' || !service.url)
+      throw new Error(
+        'Start the MCP Worker with pnpm devhub start mcp before registering a client.',
+      )
+    const target = new URL('/_local/mcp/clients', service.url)
+    if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || !target.port)
+      throw new Error('MCP registration requires the managed loopback Worker.')
+    const { localMcpProvisionToken, prepareLocalEnvironment } =
+      await import('./local-environment.ts')
+    const response = await request(target, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${localMcpProvisionToken(await prepareLocalEnvironment(REPO_ROOT))}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: args[2], redirectUri: args[3] }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(5_000),
+    })
+    if (!response.ok)
+      throw new Error(`Local MCP client registration failed (HTTP ${response.status}).`)
+    return response.json()
+  }
   const servicePath = `/api/services/${encodeURIComponent(id!)}`
   if (action === 'logs') return call(`${servicePath}/logs`)
   return call(`${servicePath}/${action}`, action === 'start' && mode ? { mode } : {})
@@ -421,14 +453,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         process.exitCode = 1
     }
   } catch (error) {
+    const cause = error instanceof SeedCaseError ? error.cause : error
     if (process.argv.includes('--json')) {
       const runIndex = process.argv.indexOf('--run')
       console.error(
         JSON.stringify({
-          error: error instanceof LocalFixtureError ? error.code : 'seed_command_failed',
-          message: error instanceof Error ? error.message : String(error),
-          ...(error instanceof LocalFixtureError && error.details
-            ? { details: error.details }
+          error: cause instanceof LocalFixtureError ? cause.code : 'seed_command_failed',
+          message: cause instanceof Error ? cause.message : String(cause),
+          ...(error instanceof SeedCaseError ? { phase: error.phase } : {}),
+          ...(cause instanceof LocalFixtureError && cause.details
+            ? { details: cause.details }
             : {}),
           ...(runIndex >= 0 && process.argv[runIndex + 1]
             ? { run: process.argv[runIndex + 1] }
@@ -437,7 +471,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         }),
       )
     } else {
-      console.error(error instanceof Error ? error.message : error)
+      console.error(cause instanceof Error ? cause.message : cause)
     }
     process.exitCode = 1
   }

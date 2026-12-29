@@ -1,6 +1,7 @@
+import * as Icon from '@groupher/icons/site'
+
 import { BRAND_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import BrandSVG from '~/icons/Brand'
 import useCommunity from '~/stores/community/hooks'
 import CheckLabel from '~/ui/CheckLabel'
 
@@ -53,7 +54,7 @@ export default function BrandLayout() {
             >
               <div className={s.block({ state: isActive ? 'active' : 'idle' })}>
                 <div className={s.brand}>
-                  {value !== BRAND_LAYOUT.TEXT && <BrandSVG className={s.brandIcon} />}
+                  {value !== BRAND_LAYOUT.TEXT && <Icon.Trademark className={s.brandIcon} />}
                   {value === BRAND_LAYOUT.BOTH && <div className='mr-2.5' />}
                   {value !== BRAND_LAYOUT.LOGO && <h3 className={s.brandTitle}>{title}</h3>}
                 </div>

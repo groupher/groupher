@@ -153,7 +153,7 @@ export const readOauthRegistration = async (): Promise<{
 }
 
 /** Completes the pending registration and receives the signed session cookies. */
-export const completeOauthRegistration = async (login: string): Promise<void> => {
+export const completeOauthRegistration = async (login: string): Promise<string | undefined> => {
   const response = await fetch(`${AUTH_ENDPOINT}/register`, {
     method: 'POST',
     credentials: 'include',
@@ -161,6 +161,8 @@ export const completeOauthRegistration = async (login: string): Promise<void> =>
     body: JSON.stringify({ login }),
   })
   if (!response.ok) throw await requestError(response, 'Auth registration')
+  const result = (await response.json()) as { returnTo?: string }
+  return result.returnTo
 }
 
 /** Clears the pending registration cookie. */

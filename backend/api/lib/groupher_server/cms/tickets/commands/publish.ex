@@ -79,8 +79,7 @@ defmodule GroupherServer.CMS.Tickets.Commands.Publish do
                expected_workflow_version,
                expected_preview,
                %{actor: actor, command_id: command_id, operation_ref: operation_ref}
-             ),
-           {:ok, _graph} <- CMS.Tickets.Mentions.update(published_id, canonical, command_id) do
+             ) do
         {:ok, published_id}
       end
     end)
@@ -97,7 +96,7 @@ defmodule GroupherServer.CMS.Tickets.Commands.Publish do
     end)
 
     present(fn %Confirmation{data: %{"ticket_id" => ticket_id}} ->
-      CMS.Tickets.Query.get_internal(community, ticket_id, actor)
+      CMS.Tickets.Query.internal(community, ticket_id, actor)
     end)
   end
 end

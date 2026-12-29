@@ -4,14 +4,13 @@
  *
  */
 
+// import useTheme from '~/hooks/useTheme'
+import * as Icon from '@groupher/icons/site'
+// import THEME from '~/const/theme'
 import type { FC } from 'react'
 
 import { TAG_LAYOUT } from '~/const/layout'
 import useLayout from '~/hooks/useLayout'
-// import useTheme from '~/hooks/useTheme'
-import HashSVG from '~/icons/HashTag'
-// import THEME from '~/const/theme'
-import HashSVGBold from '~/icons/HashTagBold'
 import MarkerRender from '~/render/MarkerRender'
 import type { TColorName, TMarkerValue } from '~/spec'
 
@@ -42,7 +41,7 @@ const TagNode: FC<TProps> = ({ boldHash = false, ...restProps }) => {
   // const { theme } = useTheme()
   // const darkTheme = theme === THEME.DARK
 
-  const HashIcon = boldHash ? HashSVGBold : HashSVG
+  const HashIcon = boldHash ? Icon.Hash : Icon.Hash
 
   if (tagLayout === TAG_LAYOUT.ICON) {
     return (

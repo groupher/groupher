@@ -7,7 +7,7 @@
 @source '../**/*.{ts,tsx}';
 @source '../../apply/src/**/*.{ts,tsx}';
 @source '../../community/src/**/*.{ts,tsx}';
-@source '../../dash/src/**/*.{ts,tsx}';
+@source '../../workspace/src/**/*.{ts,tsx}';
 @source '../../inspire-me/src/**/*.{ts,tsx}';
 @source '../../landing/src/**/*.{ts,tsx}';
 @source '../../widget/src/**/*.{ts,tsx}';

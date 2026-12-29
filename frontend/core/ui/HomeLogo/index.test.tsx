@@ -7,6 +7,6 @@ describe('HomeLogo', () => {
   it('renders without store providers', () => {
     render(<HomeLogo size={4} />)
 
-    expect(screen.getByLabelText('img')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Groupher' })).toBeInTheDocument()
   })
 })

@@ -223,10 +223,13 @@ defmodule GroupherServer.Test.CMS.Press do
     )
 
     Repo.insert!(
-      CMS.Model.GlobalPassport.changeset(%CMS.Model.GlobalPassport{}, %{
-        user_id: editor.id,
-        permissions: %{"community.update" => true}
-      })
+      GroupherServer.Passport.Model.GlobalPassport.changeset(
+        %GroupherServer.Passport.Model.GlobalPassport{},
+        %{
+          user_id: editor.id,
+          permissions: %{"community.update" => true}
+        }
+      )
     )
 
     connection = simu_conn(:user, editor)
@@ -307,7 +310,7 @@ defmodule GroupherServer.Test.CMS.Press do
                from(event in Event,
                  where:
                    event.operation_ref == ^operation_ref and
-                     event.event == "press.cache_invalidation"
+                     event.event == "press.config_invalidation"
                )
              )
 
@@ -316,7 +319,9 @@ defmodule GroupherServer.Test.CMS.Press do
     assert event.resource_type == "community"
     assert event.resource_id == to_string(community.id)
     assert is_binary(event.dedupe_key) and event.dedupe_key != ""
-    assert event.data == %{}
+    assert %{"slug" => slug, "target" => target} = event.data
+    assert slug == community.slug
+    assert is_binary(target)
   end
 
   test "feed reads selected public articles in one bounded projection",

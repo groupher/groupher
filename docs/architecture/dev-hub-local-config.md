@@ -13,7 +13,7 @@
 | 内部身份和签名密钥                     | `local/dev-hub/config/service-identity.json`                       | 沿用既有生成、导入和持久复用机制               |
 | 工具所需的临时环境文件                 | `$TMPDIR/groupher-dev-hub/<工作树标识>/workers/<serviceId>/<run>/` | Hub 从解析结果生成；不是可维护的配置源         |
 
-覆盖值只允许服务声明的 `editableEnvKeys` 和 `externalEnvKeys`。Phoenix 可配置 DB 参数、Mix 路径及其外部集成凭据；Press 可配置 DB 参数；Dash 可配置默认社区；Auth、Assets Hub 的外部集成凭据按各自白名单编辑。新增可调参数时，先在服务定义中声明真实消费键。
+覆盖值只允许服务声明的 `editableEnvKeys` 和 `externalEnvKeys`。Phoenix 可配置 DB 参数、Mix 路径及其外部集成凭据；Press 可配置 DB 参数；Workspace 可配置默认社区；Auth、Assets Hub 的外部集成凭据按各自白名单编辑。新增可调参数时，先在服务定义中声明真实消费键。
 
 内部 `SERVICE_AUTH_*`、JWT 密钥、Hub 控制参数和服务端口属于 Hub 管理值，写入或重置均拒绝。白名单配置与外部凭据也会从父进程环境中去除，避免不同服务继承同名值。普通值按“服务默认值 → 本地覆盖值”解析；未声明的应用默认值仍由应用代码提供。
 
@@ -27,7 +27,7 @@
 
 敏感字段始终脱敏。已有密钥显示“已配置”，输入新值可替换；空白的未修改密码框不会清空密钥。Reset 删除本地覆盖，回到默认值或未配置状态。保存会立即持久化，重启 Hub 后仍保留；只有对应服务下次启动时才读取新值，面板不是运行中进程环境的实时快照。重启使用已有 Hub 服务操作单独发起。
 
-项目原 `.env*` 文件仍可作为脱敏参考查看，但不再标为受管模式的有效环境来源。受管模式下，Vite 的 `envDir: false` 同时关闭应用 `.env*` 与 Cloudflare `.dev.vars*` 发现；Node 服务跳过 dotenv。Import 使用固定版本 Wrangler 的程序化配置支持，显式传入 Hub 生成的环境文件，从而跳过项目 dotenv；生产部署仍使用 `cf deploy`。
+项目原 `.env*` 文件仍可作为脱敏参考查看，但不再标为受管模式的有效环境来源。受管模式下，Vite 的 `envDir: false` 同时关闭应用 `.env*` 与 Cloudflare `.dev.vars*` 发现；Bun 服务跳过项目 dotenv。Import、Status、MCP 和 Review AI 使用 `cf dev` 与 Cloudflare Vite plugin，并从 Hub 进程环境注入绑定；生产部署使用 `cf deploy`。
 
 Elixir 的 `config.exs` / `dev.exs` / `runtime.exs` 仍是原生配置入口，通过 `System.get_env` 消费 Hub 注入值。
 

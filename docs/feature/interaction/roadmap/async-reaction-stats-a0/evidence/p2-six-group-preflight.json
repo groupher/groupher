@@ -1,0 +1,191 @@
+{
+  "scope": "finite correctness and instrumentation preflight; 4 warmup + 8 inputs per group, not formal throughput",
+  "sources": {
+    "scripts/experiments/interaction-a0/runtime.exs": "ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "d451cf46dfe31efb6f7db8d5a9f711d42d8ccd44d4ec4e504a2b92bb64b7ece9",
+    "scripts/experiments/interaction-a0/cost.exs": "a06bbd5b2cc9160b84c712f40de79f34084377304a8d14f1c8ddd04e9b4e35ce",
+    "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186",
+    "scripts/experiments/interaction-a0/run-comparison.py": "5618f3039ea3cab48e17df9e8d474fe52ba2efa7a46538d1fc3e01c8a4026478"
+  },
+  "rows": [
+    {
+      "experiment_group": "g0-dev",
+      "runtime_profile": "p2-ordinary-pools-full-g0-background",
+      "background_mode": "continuous",
+      "job_schema": "public",
+      "warmup_requests": 4,
+      "successful_count": 8,
+      "unresolved_count": 0,
+      "native_event_acknowledgements": {
+        "changed_commands": 8,
+        "confirmed_events": 8
+      },
+      "initial_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "background_drain_us": 712,
+      "read_samples": 15,
+      "sql_count": 854,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p2-preflight-g0-dev.ndjson",
+      "raw_sha256": "1df05b878912f400ed55f07dcb850d4be58e9982a05d6b57383d3b535d1a6677",
+      "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g0-dev.log"
+    },
+    {
+      "experiment_group": "g0-sql",
+      "runtime_profile": "p2-ordinary-pools-full-g0-background",
+      "background_mode": "continuous",
+      "job_schema": "public",
+      "warmup_requests": 4,
+      "successful_count": 8,
+      "unresolved_count": 0,
+      "native_event_acknowledgements": {
+        "changed_commands": 8,
+        "confirmed_events": 8
+      },
+      "initial_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "background_drain_us": 1940,
+      "read_samples": 16,
+      "sql_count": 736,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p2-preflight-g0-sql.ndjson",
+      "raw_sha256": "6f8d971355cd957d02877639108fa3e7a940753b2c21f3d3e9422beeb7a9a7fb",
+      "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g0-sql.log"
+    },
+    {
+      "experiment_group": "g1",
+      "runtime_profile": "p2-ordinary-pools-full-g0-background",
+      "background_mode": "not_started",
+      "job_schema": "a0_boundary_jobs",
+      "warmup_requests": 4,
+      "successful_count": 8,
+      "unresolved_count": 0,
+      "native_event_acknowledgements": null,
+      "initial_backlog": null,
+      "end_backlog": null,
+      "final_backlog": null,
+      "background_drain_us": null,
+      "read_samples": 15,
+      "sql_count": 373,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g1.ndjson",
+      "raw_sha256": "f9c55a3c3e0f2f7b962921957e7998ddf9a9e25aa49bbab6551454846c7ef24a",
+      "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g1.log"
+    },
+    {
+      "experiment_group": "g2",
+      "runtime_profile": "p2-ordinary-pools-full-g0-background",
+      "background_mode": "paused_then_controlled_drain",
+      "job_schema": "a0_boundary_jobs",
+      "warmup_requests": 4,
+      "successful_count": 8,
+      "unresolved_count": 0,
+      "native_event_acknowledgements": null,
+      "initial_backlog": {
+        "source_events": 4,
+        "pending_units": 4
+      },
+      "end_backlog": {
+        "source_events": 12,
+        "pending_units": 12
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "background_drain_us": 21450,
+      "read_samples": 14,
+      "sql_count": 398,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g2.ndjson",
+      "raw_sha256": "ce32cbb9a678f8af6794ada92370150b9303e5fe05598afbe57177717ba7b3d1",
+      "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g2.log"
+    },
+    {
+      "experiment_group": "g3",
+      "runtime_profile": "p2-ordinary-pools-full-g0-background",
+      "background_mode": "continuous",
+      "job_schema": "a0_boundary_jobs",
+      "warmup_requests": 4,
+      "successful_count": 8,
+      "unresolved_count": 0,
+      "native_event_acknowledgements": null,
+      "initial_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0
+      },
+      "background_drain_us": 1428,
+      "read_samples": 15,
+      "sql_count": 467,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g3.ndjson",
+      "raw_sha256": "16d954cc39c09102674baa42eebe8e39fbaacf35e70106ba7fea87a255003174",
+      "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g3.log"
+    },
+    {
+      "experiment_group": "g4",
+      "runtime_profile": "p2-ordinary-pools-full-g0-background",
+      "background_mode": "continuous",
+      "job_schema": "a0_boundary_jobs",
+      "warmup_requests": 4,
+      "successful_count": 8,
+      "unresolved_count": 0,
+      "native_event_acknowledgements": null,
+      "initial_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "stats_todos": 0
+      },
+      "end_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "stats_todos": 0
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "stats_todos": 0
+      },
+      "background_drain_us": 1066,
+      "read_samples": 15,
+      "sql_count": 586,
+      "raw": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g4.ndjson",
+      "raw_sha256": "0fed6a9ab7101a8cc5971227dcfb7815ae2f6ae9b78fa9d0b627e1cc0b263572",
+      "log": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p2-preflight-g4.log"
+    }
+  ]
+}

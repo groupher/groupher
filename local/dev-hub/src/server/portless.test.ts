@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
+import type { ClientRequest, IncomingMessage } from 'node:http'
+import https, { type RequestOptions } from 'node:https'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -11,17 +14,18 @@ import {
   reclaimPortlessLock,
   linuxProcessIdentity,
   withPortlessLock,
+  probePortlessAlias,
 } from './portless.ts'
 import { SERVICE_DEFINITIONS } from './services.ts'
 
-const definitions = SERVICE_DEFINITIONS.filter(({ id }) => id === 'dash')
+const definitions = SERVICE_DEFINITIONS.filter(({ id }) => id === 'workspace')
 const lockDirectory = mkdtempSync(path.join(tmpdir(), 'groupher-portless-test-'))
 test.after(() => rmSync(lockDirectory, { recursive: true, force: true }))
 const canonicalRoute = {
-  hostname: 'dash.groupher.localhost',
+  hostname: 'ws.groupher.localhost',
   port: 3005,
   pid: 0,
-  url: 'https://dash.groupher.localhost',
+  url: 'https://ws.groupher.localhost',
 }
 
 function fixture(
@@ -34,19 +38,26 @@ function fixture(
     untrusted?: boolean
     verifyAliases?: boolean
     badAlias?: boolean
+    needsHostSync?: boolean
+    verifyOnDemand?: boolean
   } = {},
 ) {
   let running = options.running ?? false
+  let hostsSynced = false
   let routes = [{ ...canonicalRoute, port: 3103, ...(options.owned ? { pid: 123 } : {}) }]
   const calls: string[][] = []
   const manager = new PortlessManager(
-    definitions,
+    definitions.map((definition) => ({
+      ...definition,
+      verifyPortlessOnDemand: options.verifyOnDemand,
+    })),
     {
       probe: async (ca) => running && (!ca || !options.badTLS),
       readCA: async () => 'test-ca',
-      probeAlias: async () => !options.badAlias,
+      probeAlias: async () => !options.badAlias && (!options.needsHostSync || hostsSynced),
       run: async (args) => {
         calls.push(args)
+        if (args[0] === 'hosts' && args[1] === 'sync') hostsSynced = true
         if (args[0] === 'proxy') {
           if (options.startFails) throw new Error('sudo requires a terminal')
           running = !options.badPort
@@ -59,7 +70,13 @@ function fixture(
             findings: options.untrusted ? [{ status: 'warn', hint: 'Run: portless trust' }] : [],
           })
         if (args[0] === 'list') return JSON.stringify({ routes })
-        if (args[0] === 'alias') routes = args[1] === '--remove' ? [] : [{ ...canonicalRoute }]
+        if (args[0] === 'alias') {
+          const hostname = args[1] === '--remove' ? args[2] : args[1]
+          routes = routes.filter((route) => route.hostname !== hostname)
+          if (args[1] !== '--remove') {
+            routes.push({ hostname, port: Number(args[2]), pid: 0, url: `https://${hostname}` })
+          }
+        }
         return ''
       },
     },
@@ -81,6 +98,31 @@ test('isolated environments require each alias to pass DNS and TLS checks', asyn
     fixture({ running: true, verifyAliases: true, badAlias: true }).manager.ensure(),
     /DNS or TLS verification failed/,
   )
+})
+
+test('explicit secondary repair synchronizes registered aliases before verifying DNS', async () => {
+  const { manager, calls } = fixture({ running: true, verifyAliases: true, needsHostSync: true })
+  await assert.rejects(manager.ensure(), /DNS or TLS verification failed/)
+  assert.ok(!calls.some(([command]) => command === 'hosts'))
+  await manager.ensure(false, true)
+  const alias = calls.findIndex(([command]) => command === 'alias')
+  const sync = calls.findIndex(([command]) => command === 'hosts')
+  assert.ok(alias >= 0 && sync > alias)
+  assert.ok(!calls.some(([command]) => command === 'trust'))
+
+  const { manager: failing } = fixture({ running: true, verifyAliases: true, badAlias: true })
+  await assert.rejects(failing.ensure(false, true), /DNS or TLS verification failed/)
+})
+
+test('a missing optional alias blocks that service without blocking Hub startup', async () => {
+  const { manager } = fixture({
+    running: true,
+    verifyAliases: true,
+    badAlias: true,
+    verifyOnDemand: true,
+  })
+  await manager.ensure()
+  await assert.rejects(manager.ensureService('workspace'), /DNS or TLS verification failed for ws/)
 })
 
 test('serializes route changes across independent managers', async () => {
@@ -105,7 +147,15 @@ test('aliases use service definitions and include nested endpoints', () => {
     aliases.find(({ hostname }) => hostname === 'landing.groupher.localhost')?.port,
     3002,
   )
-  assert.equal(aliases.find(({ hostname }) => hostname === 'dash.groupher.localhost')?.port, 3005)
+  assert.equal(aliases.find(({ hostname }) => hostname === 'ws.groupher.localhost')?.port, 3005)
+  assert.equal(
+    aliases.find(({ hostname }) => hostname === 'workspace.groupher.localhost')?.port,
+    3005,
+  )
+  assert.equal(
+    aliases.some(({ hostname }) => hostname === 'dash.groupher.localhost'),
+    false,
+  )
   assert.equal(aliases.find(({ hostname }) => hostname === 'assets.groupher.localhost')?.port, 8002)
   assert.equal(
     aliases.find(({ hostname }) => hostname === 'assets-worker.groupher.localhost')?.port,
@@ -131,7 +181,7 @@ test('cold start ensures HTTPS without recurring system setup, --force or startu
     ...(process.platform === 'darwin' ? ['--unprivileged'] : []),
   ])
   assert.ok(
-    calls.some((args) => args.join(' ') === 'alias dash.groupher.localhost 3005 --tld localhost'),
+    calls.some((args) => args.join(' ') === 'alias ws.groupher.localhost 3005 --tld localhost'),
   )
   assert.ok(calls.every((args) => !args.includes('--force') && args[0] !== 'service'))
   assert.ok(calls.every(([command]) => command !== 'trust' && command !== 'hosts'))
@@ -161,9 +211,7 @@ test('removes only aliases still matching the reserved ports', async () => {
   await manager.ensure()
   await manager.removeOwnedAliases()
   assert.ok(
-    calls.some(
-      (args) => args.join(' ') === 'alias --remove dash.groupher.localhost --tld localhost',
-    ),
+    calls.some((args) => args.join(' ') === 'alias --remove ws.groupher.localhost --tld localhost'),
   )
   const changed = fixture({ running: true, owned: true })
   await assert.rejects(changed.manager.removeOwnedAliases(), /changed ownership/)
@@ -248,11 +296,9 @@ test('a process killed inside the lock does not prevent the next setup', async (
         JSON.stringify(directory) +
         ', async () => { process.kill(process.pid, "SIGKILL") })',
     ].join(';')
-    const child = spawnSync(
-      process.execPath,
-      ['--import', 'tsx', '--input-type=module', '-e', script],
-      { timeout: 15000 },
-    )
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      timeout: 15000,
+    })
     assert.equal(child.signal, 'SIGKILL', child.stderr?.toString())
     assert.equal(existsSync(path.join(directory, 'portless.lock', 'owner.json')), true)
     assert.equal(await withPortlessLock(directory, async () => 'recovered'), 'recovered')
@@ -383,4 +429,125 @@ test('a live recovery claimant retains exclusive recovery ownership', async () =
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+test('alias initialization bounds concurrent CLI work and drains writers before releasing the Hub lock', async () => {
+  const defs = Array.from({ length: 7 }, (_, index) => ({
+    ...definitions[0],
+    id: `sample-${index}`,
+    port: 5000 + index,
+    portlessUrl: `https://sample-${index}.groupher.localhost/`,
+    endpoints: [],
+  }))
+  let active = 0
+  let maximum = 0
+  let completed = 0
+  const manager = new PortlessManager(
+    defs,
+    {
+      probe: async () => true,
+      readCA: async () => 'test-ca',
+      run: async (args) => {
+        if (args[0] === 'doctor')
+          return JSON.stringify({
+            stateDir: '/test',
+            proxyTarget: 'https://127.0.0.1',
+            mode: 'HTTPS, .localhost',
+            findings: [],
+          })
+        if (args[0] === 'list') return JSON.stringify({ routes: [] })
+        if (args[0] === 'alias') {
+          active += 1
+          maximum = Math.max(maximum, active)
+          try {
+            if (args[1].includes('sample-0')) throw new Error('controlled failure')
+            await new Promise((resolve) => setTimeout(resolve, 10))
+          } finally {
+            active -= 1
+            completed += 1
+          }
+        }
+        return ''
+      },
+    },
+    lockDirectory,
+  )
+  await assert.rejects(manager.ensure(), /controlled failure/)
+  assert.equal(maximum, 3)
+  assert.equal(completed, 4)
+  assert.equal(active, 0)
+  assert.equal(existsSync(path.join(lockDirectory, 'portless.lock')), false)
+})
+
+test('alias cleanup bounds four writers and drains a failed batch before unlocking', async () => {
+  const defs = Array.from({ length: 7 }, (_, index) => ({
+    ...definitions[0],
+    id: `cleanup-${index}`,
+    port: 5100 + index,
+    portlessUrl: `https://cleanup-${index}.groupher.localhost/`,
+    endpoints: [],
+  }))
+  const routes = defs.map((definition) => ({
+    hostname: new URL(definition.portlessUrl!).hostname,
+    port: definition.port,
+    pid: 0,
+    url: definition.portlessUrl?.replace(/\/$/, ''),
+  }))
+  let active = 0
+  let maximum = 0
+  let completed = 0
+  const manager = new PortlessManager(
+    defs,
+    {
+      probe: async () => true,
+      readCA: async () => 'test-ca',
+      run: async (args) => {
+        if (args[0] === 'list') return JSON.stringify({ routes })
+        active += 1
+        maximum = Math.max(maximum, active)
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          if (args[2].includes('cleanup-0')) throw new Error('controlled removal failure')
+        } finally {
+          active -= 1
+          completed += 1
+        }
+        return ''
+      },
+    },
+    lockDirectory,
+  )
+  await assert.rejects(manager.removeOwnedAliases(), /controlled removal failure/)
+  assert.equal(maximum, 4)
+  assert.equal(completed, 4)
+  assert.equal(active, 0)
+  assert.equal(existsSync(path.join(lockDirectory, 'portless.lock')), false)
+})
+
+test('alias DNS/TLS probe uses health without entering app SSR and preserves proxy identity and CA checks', async (context) => {
+  let observed: RequestOptions | undefined
+  context.mock.method(https, 'request', ((
+    options: RequestOptions,
+    callback: (response: IncomingMessage) => void,
+  ) => {
+    observed = options
+    const request = new EventEmitter() as ClientRequest
+    request.end = (() => {
+      callback({
+        headers: { 'x-portless': '1' },
+        statusCode: 503,
+        resume() {},
+      } as unknown as IncomingMessage)
+      return request
+    }) as ClientRequest['end']
+    return request
+  }) as typeof https.request)
+  assert.equal(await probePortlessAlias('127.0.0.1', 'test-ca'), true)
+  assert.equal(observed?.path, '/health')
+  assert.equal(observed?.method, 'HEAD')
+  assert.equal(observed?.hostname, '127.0.0.1')
+  assert.equal(observed?.servername, '127.0.0.1')
+  assert.equal(observed?.ca, 'test-ca')
+  assert.equal(observed?.rejectUnauthorized, true)
+  assert.equal(observed?.timeout, 1_500)
 })

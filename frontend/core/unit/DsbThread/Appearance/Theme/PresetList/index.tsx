@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react'
 
 import { THEME_PRESET } from '~/const/theme_preset'
 import useTrans from '~/hooks/useTrans'
-import ArrowsSplitSVG from '~/icons/ArrowsSplit'
 
 import type { TThemePresetCardMode, TThemePresetOption } from '../spec'
 import { CARD_LAYOUT_TRANSITION, cardVariants, listVariants, ROTATE_ANGLES } from './constant'
@@ -84,7 +84,7 @@ export default function PresetList({
                   className={s.forkedFrom}
                 >
                   <span className={s.forkedFromIconFx}>
-                    <ArrowsSplitSVG className={s.forkedFromIcon} />
+                    <Icon.ArrowsSplit className={s.forkedFromIcon} />
                     <m.span
                       className={s.forkedFromDot}
                       initial={{ x: 64, y: 0, opacity: 0, scale: 1 }}

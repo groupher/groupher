@@ -4,15 +4,13 @@
  * ThemeSwitch
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { THEME_MODE } from '~/const/theme'
 import useDidMount from '~/hooks/useDidMount'
 import useTheme from '~/hooks/useTheme'
 import useThemeLoop from '~/hooks/useThemeLoop'
-import MoonSVG from '~/icons/Moon'
-import PlanetSVG from '~/icons/Planet'
-import SunSVG from '~/icons/Sun'
 import type { TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon'
@@ -46,17 +44,17 @@ const ThemeSwitch: FC<TProps> = ({ ...spacing }) => {
       >
         {renderThemeMode === THEME_MODE.LIGHT && (
           <div className={s.iconBox}>
-            <SunSVG className={s.icon} />
+            <Icon.Sun className={s.icon} />
           </div>
         )}
         {renderThemeMode === THEME_MODE.DARK && (
           <div className={s.iconBox}>
-            <MoonSVG className={s.icon} />
+            <Icon.Moon className={s.icon} />
           </div>
         )}
         {renderThemeMode === THEME_MODE.SYSTEM && (
           <div className={s.iconBox}>
-            <PlanetSVG className={cn(s.icon, 'size-4.5')} />
+            <Icon.Planet className={cn(s.icon, 'size-4.5')} />
           </div>
         )}
       </button>

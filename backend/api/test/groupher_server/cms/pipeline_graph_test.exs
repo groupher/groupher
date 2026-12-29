@@ -398,7 +398,7 @@ defmodule GroupherServer.CMS.PipelineGraphTest do
     functions =
       Enum.map(graph.functions, fn function ->
         if function.module == fixture and function.name == :execute do
-          %{function | kind: :receipt_pipeline}
+          %{function | type: :receipt_pipeline}
         else
           function
         end
@@ -413,7 +413,7 @@ defmodule GroupherServer.CMS.PipelineGraphTest do
     functions =
       Enum.map(graph.functions, fn function ->
         if function.module == fixture and function.name == :execute do
-          %{function | kind: :receipt_pipeline}
+          %{function | type: :receipt_pipeline}
         else
           function
         end

@@ -1,0 +1,42 @@
+{
+  "captured_at": "2026-12-19T09:29:53.153060+00:00",
+  "archive_test": "seed443251 1passed6.7s",
+  "documentation": "passed",
+  "git_diff_check": "passed",
+  "frozen_matrix_sources": "unchanged across three roots",
+  "matrix_state": {
+    "status": "running",
+    "completed": [
+      "p3-g0-dev-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g1-hotspot-c4-r1",
+      "p3-g2-hotspot-c4-r1",
+      "p3-g3-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r2",
+      "p3-g3-hotspot-c4-r2",
+      "p3-g2-hotspot-c4-r2",
+      "p3-g1-hotspot-c4-r2",
+      "p3-g0-sql-hotspot-c4-r2",
+      "p3-g0-dev-hotspot-c4-r2",
+      "p3-g2-hotspot-c4-r3",
+      "p3-g3-hotspot-c4-r3"
+    ],
+    "supply": 16000,
+    "negative_results": [
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r2"
+    ],
+    "fixture_profile": "prior_state",
+    "normal_cost_instrumentation": false,
+    "active": "p3-g4-hotspot-c4-r3",
+    "started_at": "2026-12-19T09:28:05.043899+00:00",
+    "next": "p3-g4-hotspot-c4-r3"
+  },
+  "remaining_priority": [
+    "完成正式矩阵及持续压力、低频可见性和恢复采样",
+    "核对当前保护版全成本",
+    "收束全量清单、合同与明确的架构可行性决策"
+  ],
+  "goal_complete": false
+}

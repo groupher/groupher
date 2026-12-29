@@ -17,9 +17,9 @@ import type { TComment, TID } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 import { StoreContext as CommentsStoreContext } from '~/stores/comments/context'
 import type { TStore as TCommentsStore } from '~/stores/comments/spec'
-import { isWordsCountValid } from '~/ui/WordsCounter/helper'
 
 import { API_MODE, EDIT_MODE } from '../constant'
+import { isCommentBodyValid } from '../Editor/validateBody'
 import { useCommentFeed } from '../pagination/context'
 import S from '../schema'
 import useHelper from './useHelper'
@@ -164,7 +164,6 @@ export default function useQuery(): TRet {
   }
 
   const createComment = (): void => {
-    if (!isWordsCountValid(commentsStore.commentBody, 10, 1000)) return
     commentsStore.commit({ publishing: true })
     void createAction
       .submit(commentsStore.commentBody)
@@ -185,8 +184,7 @@ export default function useQuery(): TRet {
     keepPublishedBody = false,
   ): Promise<void> => {
     if (!commentsStore.updateInnerId) throw new Error('回复尚未加载')
-    if (!keepPublishedBody && !isWordsCountValid(body, 10, 1000))
-      throw new Error('回复长度不符合要求')
+    if (!keepPublishedBody && !isCommentBodyValid(body)) throw new Error('回复长度不符合要求')
     commentsStore.commit({ publishing: true })
     try {
       await updateAction.submit(

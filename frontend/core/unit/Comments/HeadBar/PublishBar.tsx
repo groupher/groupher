@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import EditPublishSVG from '~/icons/EditPublish'
 import Img from '~/Img'
 import { mockUsers } from '~/mock'
 import Button from '~/ui/Buttons/Button'
@@ -27,7 +27,7 @@ const PublishBar: FC<TProps> = ({ closeEditor }) => {
           {t('comment.publish.cancel')}
         </Button>
         <Button size='small' space={3}>
-          <EditPublishSVG className={s.pubIcon} />
+          <Icon.NotePencil className={s.pubIcon} />
           {t('comment.publish.publish')}
         </Button>
       </div>

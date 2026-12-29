@@ -1,10 +1,10 @@
-defmodule GroupherServer.Test.CMS.Passport.GateActionContract do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GateActionContract do
   @moduledoc false
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.CMS
-  alias CMS.GateAction
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction
 
   test "the generated Gate metadata matches every canonical permission" do
     contract =

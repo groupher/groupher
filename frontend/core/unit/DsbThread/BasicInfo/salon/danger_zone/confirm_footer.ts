@@ -1,5 +1,5 @@
 import useTwBelt from '~/hooks/useTwBelt'
-// import InfoSVG from '~/icons/Info'
+// import InfoSVG from '@groupher/icons/site/Info'
 import type { TSpace } from '~/spec'
 
 type TProps = TSpace

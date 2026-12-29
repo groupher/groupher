@@ -35,7 +35,7 @@ import { prepareLocalEnvironment } from './local-environment.ts'
 import { cleanAbandonedBrowserRuns } from './local-test-browser.ts'
 import { MetricsStore } from './metrics-store.ts'
 import { embedPageIdentity } from './page-identity.ts'
-import { PortlessManager } from './portless.ts'
+import { PortlessError, PortlessManager } from './portless.ts'
 import { ServiceManager, ServiceManagerError } from './process-manager.ts'
 import { ProcessMetricsMonitor } from './process-metrics-monitor.ts'
 import {
@@ -45,8 +45,11 @@ import {
   isAllowedInstanceMutation,
 } from './request-guards.ts'
 import { serviceEnvironmentRoutes } from './service-environment-routes.ts'
+import { scenarioControlRoutes } from './scenario-control-routes.ts'
+import { ScenarioRunControl } from './scenario-run-control.ts'
 import { ServiceEnvironmentStore } from './service-environment.ts'
 import { REPO_ROOT, SERVICE_DEFINITIONS, SERVICE_RELATIONS } from './services.ts'
+import { scenarioReports } from './scenario-reports.ts'
 import { registryRoot, userDataRoot } from './storage-paths.ts'
 import { resolveCheckout } from './worktree-identity.ts'
 
@@ -123,7 +126,9 @@ const portless = new PortlessManager(
   managedIdentity?.role === 'secondary',
 )
 console.info('Checking Portless HTTPS proxy and canonical aliases…')
-await portless.ensure()
+const syncSecondaryHosts =
+  managedIdentity?.role === 'secondary' && process.env.DEV_HUB_SYNC_HOSTS === '1'
+await portless.ensure(false, syncSecondaryHosts)
 const manager = new ServiceManager(
   serviceDefinitions,
   origin,
@@ -205,6 +210,20 @@ app.get('/api/identity', (context) =>
   context.json(managedIdentity || { repoRoot: REPO_ROOT, apiOrigin: origin }),
 )
 
+const scenarioInstance =
+  managedIdentity?.role === 'secondary' ? managedIdentity.instanceId : undefined
+const scenarioControl = scenarioInstance
+  ? new ScenarioRunControl(
+      (await import('../../../../scripts/scenarios/hub-control.mjs')).hubScenarioRunner(
+        scenarioInstance,
+      ),
+    )
+  : undefined
+app.route(
+  '/api/scenarios/control',
+  scenarioControlRoutes(scenarioInstance, hubOrigins, scenarioControl),
+)
+
 app.post('/api/environment/ensure', async (context) => {
   try {
     await portless.ensure()
@@ -239,6 +258,11 @@ app.post('/api/browser-metrics', async (context) => {
       400,
     )
   }
+})
+
+app.get('/api/scenarios', async (context) => {
+  context.header('Cache-Control', 'no-store')
+  return context.json(await scenarioReports(REPO_ROOT))
 })
 
 app.get('/api/services', (context) => {
@@ -308,6 +332,7 @@ app.get('/api/services/:id/metrics', async (context) => {
 app.post('/api/services/:id/start', async (context) => {
   try {
     const mode = await readStartMode(context)
+    await portless.ensureService(context.req.param('id'))
     const services = await manager.startWithMode(context.req.param('id'), mode)
     return context.json({ service: services[services.length - 1], services })
   } catch (error) {
@@ -325,6 +350,7 @@ app.post('/api/services/:id/stop', async (context) => {
 
 app.post('/api/services/:id/restart', async (context) => {
   try {
+    await portless.ensureService(context.req.param('id'))
     return context.json({ service: await manager.restart(context.req.param('id')) })
   } catch (error) {
     return respondWithError(context, error)
@@ -420,6 +446,7 @@ const prepareShutdown = (): Promise<void> => {
   shutdownPreparation = (async () => {
     processMetricsMonitor.close()
     gitMonitor.close()
+    await scenarioControl?.close()
     await manager.shutdown()
     await metricsStore.close()
   })()
@@ -429,7 +456,11 @@ const prepareShutdown = (): Promise<void> => {
 const finishShutdown = () => {
   if (exitScheduled) return
   exitScheduled = true
+  // 只约束HTTP连接关闭；登记和Portless别名清理必须在退出前完整结束。
+  const closeDeadline = setTimeout(() => process.exit(1), 5_000)
+  closeDeadline.unref()
   server.close(() => {
+    clearTimeout(closeDeadline)
     void (async () => {
       try {
         if (managedIdentity)
@@ -445,7 +476,6 @@ const finishShutdown = () => {
       }
     })()
   })
-  setTimeout(() => process.exit(1), 5_000).unref()
 }
 
 const shutdown = async (signal: NodeJS.Signals) => {
@@ -469,6 +499,7 @@ function respondWithError(context: Context, error: unknown) {
   if (
     error instanceof ServiceManagerError ||
     error instanceof ServiceConfigError ||
+    error instanceof PortlessError ||
     error instanceof GitMonitorError
   ) {
     return context.json({ error: error.message }, error.statusCode)

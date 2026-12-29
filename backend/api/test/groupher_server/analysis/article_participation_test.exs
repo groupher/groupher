@@ -8,7 +8,10 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
 
   setup do
     {community, article, _, owner} = mock_article(:post)
-    Repo.get_by!(CMS.Model.GlobalPassport, user_id: owner.id) |> Repo.delete!()
+
+    Repo.get_by!(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id)
+    |> Repo.delete!()
+
     {:ok, actor} = db_insert(:user)
     {:ok, another} = db_insert(:user)
     binding = Repo.get_by!(ArticleBinding, article_id: article.id)
@@ -33,7 +36,12 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
       ctx
 
     {:ok, b} = mock_community(owner)
-    assert {:ok, _} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(article, b) end)
+
+    assert {:ok, _} =
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(article, b, Ecto.UUID.generate())
+             end)
+
     b_binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: b.id)
 
     upvote =
@@ -165,15 +173,20 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
   end
 
   test "re-adding an upvote cannot disclose a withdrawn association in an older window", ctx do
-    %{article: article, owner: owner, actor: actor, binding: binding, scope: scope} = ctx
+    %{article: article, owner: owner, actor: actor, scope: scope} = ctx
     old = DateTime.add(scope.from, -1, :hour)
     old_scope = %{scope | from: old, to: scope.from}
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
-    first = Repo.get_by!(ArticleUpvote, article_id: article.id, user_id: actor.id)
-    synthesize(article, old, [{binding, actor, :upvote_added, first.id, nil}])
+    event = Repo.get_by!(CMS.Interactions.Model.InteractionEvent, article_ref: article.id)
+
+    Repo.update_all(from(e in CMS.Interactions.Model.InteractionEvent, where: e.id == ^event.id),
+      set: [occurred_at: old]
+    )
+
     assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
-    assert {:ok, _} = Aggregator.run()
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
 
     assert {:ok, %{historical_count: 1, total_count: 0, entries: []}} =
              Participation.members(article, owner, old_scope)
@@ -188,7 +201,12 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
        ctx do
     %{article: article, owner: owner, actor: actor, scope: scope, binding: a} = ctx
     {:ok, b} = mock_community(owner)
-    assert {:ok, _} = Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(article, b) end)
+
+    assert {:ok, _} =
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(article, b, Ecto.UUID.generate())
+             end)
+
     b_binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: b.id)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
 
@@ -204,6 +222,8 @@ defmodule GroupherServer.Test.Analysis.ArticleParticipationTest do
 
     assert {:ok, :pass} = Participation.detach_account(actor.id)
     assert {:ok, :pass} = Participation.detach_account(actor.id)
+    assert {:ok, _} = CMS.Outbox.InteractionDispatcher.dispatch()
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
     assert {:ok, _, _} = Aggregator.drain()
     id = article.id
     assert {:ok, %{^id => %{count: 1}}} = Participation.public_summaries([id])

@@ -222,7 +222,7 @@ defmodule GroupherServer.CommandPipeline.Runner do
         rescue
           exception ->
             emit_rejection_telemetry(%{
-              kind: :cleanup_exception,
+              type: :cleanup_exception,
               exception: exception,
               stacktrace: __STACKTRACE__
             })
@@ -257,7 +257,7 @@ defmodule GroupherServer.CommandPipeline.Runner do
         run_on_rejection(Keyword.fetch!(stages, :on_rejection), failure, contract)
 
       true ->
-        emit_rejection_telemetry(%{kind: :missing_builder, stage: stage})
+        emit_rejection_telemetry(%{type: :missing_builder, stage: stage})
     end
 
     {:error, failure.error}
@@ -265,7 +265,7 @@ defmodule GroupherServer.CommandPipeline.Runner do
 
   defp run_on_rejection(callback, failure, contract) do
     emit_rejection_telemetry(%{
-      kind: :rejection,
+      type: :rejection,
       stage: failure.stage,
       code: failure.code,
       operation: failure.operation,
@@ -286,7 +286,7 @@ defmodule GroupherServer.CommandPipeline.Runner do
       result
     else
       {:error, reason} ->
-        emit_rejection_telemetry(%{kind: :rejection_write_error, reason: reason})
+        emit_rejection_telemetry(%{type: :rejection_write_error, reason: reason})
         {:error, :rejection_write_failed}
     end
   end
@@ -300,17 +300,17 @@ defmodule GroupherServer.CommandPipeline.Runner do
     rescue
       exception ->
         emit_rejection_telemetry(%{
-          kind: :rejection_builder_exception,
+          type: :rejection_builder_exception,
           exception: exception,
           stacktrace: __STACKTRACE__
         })
 
         {:error, :rejection_builder_failed}
     catch
-      kind, reason ->
+      error_type, reason ->
         emit_rejection_telemetry(%{
-          kind: :rejection_builder_throw,
-          throw_kind: kind,
+          type: :rejection_builder_throw,
+          throw_type: error_type,
           reason: reason
         })
 
@@ -377,7 +377,7 @@ defmodule GroupherServer.CommandPipeline.Runner do
     rescue
       exception ->
         emit_rejection_telemetry(%{
-          kind: :rejection_write_exception,
+          type: :rejection_write_exception,
           exception: exception,
           stacktrace: __STACKTRACE__
         })
@@ -462,12 +462,12 @@ defmodule GroupherServer.CommandPipeline.Runner do
 
   defp params(_arguments, nil), do: %{}
 
-  defp set_active(module, contract, operation_ref, kind) do
+  defp set_active(module, contract, operation_ref, type) do
     Process.put(@runner_key, %{
       module: module,
       contract: contract,
       operation_ref: operation_ref,
-      kind: kind
+      type: type
     })
   end
 

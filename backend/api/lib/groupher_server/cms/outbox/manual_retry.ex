@@ -39,6 +39,7 @@ defmodule GroupherServer.CMS.Outbox.ManualRetry do
            true <- is_integer(expected_failure_generation) and expected_failure_generation > 0,
            {:ok, :pass} <- validate_reason(reason),
            {:ok, event} <- lock_event(event_id),
+           {:ok, :pass} <- allow_legacy_retry(event),
            {:ok, worker} <- resolve_worker(event.worker),
            {:ok, result} <-
              Recovery.requeue(
@@ -58,7 +59,7 @@ defmodule GroupherServer.CMS.Outbox.ManualRetry do
   end
 
   defp authorize_root(actor) do
-    case CMS.Passport.system_root?(actor.id) do
+    case GroupherServer.Passport.system_root?(actor.id) do
       {:ok, true} -> {:ok, :authorized}
       _ -> {:error, :permission_denied}
     end
@@ -80,6 +81,12 @@ defmodule GroupherServer.CMS.Outbox.ManualRetry do
       nil -> {:error, :outbox_event_not_found}
     end
   end
+
+  defp allow_legacy_retry(%Event{event: "asset.provider_delete", data: %{"directed" => "v1"}}) do
+    {:error, :directed_recovery_required}
+  end
+
+  defp allow_legacy_retry(_event), do: {:ok, :pass}
 
   defp resolve_worker(worker_name) do
     case WorkerRegistry.worker_for(worker_name) do

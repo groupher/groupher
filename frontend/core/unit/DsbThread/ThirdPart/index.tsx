@@ -3,11 +3,10 @@ import type { FC } from 'react'
 import { useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import Img from '~/Img'
 import { graphqlQueryOptions } from '~/query'
 import S from '~/unit/DsbThread/schema/integrations'
 
-import { getIntegrationIconSrc } from './constant'
+import ProviderLogo from './ProviderLogo'
 import useSalon, { cn } from './salon'
 import SettingModal from './SettingModal'
 import type { TIntegrateAnalysisTool } from './spec'
@@ -45,9 +44,8 @@ const ThirdPart: FC = () => {
             }}
           >
             <div className={s.iconBox}>
-              <Img
-                src={getIntegrationIconSrc(item.provider)}
-                alt={`${t(item.title)} icon`}
+              <ProviderLogo
+                provider={item.provider}
                 className={cn(s.icon, item.provider === 'gtm' && 'w-12 h-auto')}
               />
             </div>

@@ -8,8 +8,11 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
 
   Migrations cannot mint this record. No business row is initialized or repaired.
   """
+  alias Helper.Constant.DBPrefix
+
   @contract "shared-comments-v1"
   @doc_lifecycle_source_version 20_261_112_234_000
+  @accounts_schema_version 20_261_214_000_100
   @tables ~w(articles article_bindings article_stats comments comment_review_blocks pinned_comments communities article_history_owners trashed_doc_articles doc_tree_nodes doc_publish_release_articles post_reaction_infos blog_reaction_infos changelog_reaction_infos doc_reaction_infos comment_reaction_infos post_emotion_infos blog_emotion_infos changelog_emotion_infos doc_emotion_infos comment_emotion_infos)
   @functions ~w(guard_doc_binding_identity guard_immutable_identity guard_doc_binding_delete guard_doc_owner_community_delete guard_comment_parent_identity enforce_comment_review_block_scope require_doc_owner_at_commit)
 
@@ -78,19 +81,30 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
   end
 
   defp verify_migration_source!(repo, record, opts) do
-    source_hash = Keyword.get(opts, :doc_lifecycle_source_sha256)
+    doc_lifecycle_source_hash = Keyword.get(opts, :doc_lifecycle_source_sha256)
+    accounts_source_hash = Keyword.get(opts, :accounts_source_sha256)
 
-    if source_hash do
-      [[version]] = repo.query!("SELECT max(version) FROM public.schema_migrations", []).rows
+    [[version, accounts_renamed?]] =
+      repo.query!(
+        "SELECT max(version), count(*) FILTER (WHERE version = $1) > 0 FROM public.schema_migrations",
+        [@accounts_schema_version]
+      ).rows
 
-      if version == @doc_lifecycle_source_version do
-        require_hash!(record.schema_sha256, source_hash)
-        require_hash!(fingerprint!(repo, :doc_lifecycle_source), source_hash)
-      else
+    cond do
+      version == @doc_lifecycle_source_version and doc_lifecycle_source_hash ->
+        require_hash!(record.schema_sha256, doc_lifecycle_source_hash)
+
+        require_hash!(
+          fingerprint!(repo, :doc_lifecycle_source, "account"),
+          doc_lifecycle_source_hash
+        )
+
+      not accounts_renamed? ->
+        require_hash!(record.schema_sha256, accounts_source_hash)
+        require_hash!(fingerprint!(repo, :current, "account"), accounts_source_hash)
+
+      true ->
         verify_ready!(repo, opts)
-      end
-    else
-      verify_ready!(repo, opts)
     end
   end
 
@@ -134,9 +148,9 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
   end
 
   @doc "Fingerprints the target columns, checks, indexes, triggers and guard bodies."
-  def schema_fingerprint!(repo), do: fingerprint!(repo, :current)
+  def schema_fingerprint!(repo), do: fingerprint!(repo, :current, DBPrefix.accounts())
 
-  defp fingerprint!(repo, schema) do
+  defp fingerprint!(repo, schema, accounts_prefix) do
     {tables, delivery_table} =
       case schema do
         :current ->
@@ -234,7 +248,7 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
       raise "stable Comment delivery schema is incomplete"
     end
 
-    account_guards = account_deletion_guards!(repo)
+    account_guards = account_deletion_guards!(repo, accounts_prefix)
 
     :crypto.hash(
       :sha256,
@@ -251,7 +265,7 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
     |> Base.encode16(case: :lower)
   end
 
-  defp account_deletion_guards!(repo) do
+  defp account_deletion_guards!(repo, accounts_prefix) do
     triggers =
       repo.query!(
         """
@@ -260,12 +274,12 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
         FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
         JOIN pg_namespace n ON n.oid=c.relnamespace
         JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace fn ON fn.oid=p.pronamespace
-        WHERE n.nspname='account' AND c.relname='users' AND NOT t.tgisinternal
-          AND fn.nspname='account'
+        WHERE n.nspname=$1 AND c.relname='users' AND NOT t.tgisinternal
+          AND fn.nspname=$1
           AND t.tgname IN ('block_users_physical_delete','block_users_truncate')
         ORDER BY t.tgname
         """,
-        []
+        [accounts_prefix]
       ).rows
 
     expected = [
@@ -287,10 +301,10 @@ defmodule GroupherServer.CMS.Comments.SchemaGeneration do
         """
         SELECT pg_get_functiondef(p.oid) FROM pg_proc p
         JOIN pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='account' AND p.proname='guard_users_physical_deletion'
+        WHERE n.nspname=$1 AND p.proname='guard_users_physical_deletion'
           AND p.pronargs=0 AND p.prorettype='trigger'::regtype
         """,
-        []
+        [accounts_prefix]
       ).rows
 
     if length(functions) != 1 do

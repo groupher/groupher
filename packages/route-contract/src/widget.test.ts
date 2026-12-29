@@ -4,7 +4,7 @@ import { validateWidgetRequest } from './widget'
 
 const origin = 'https://customer.example'
 const request = () =>
-  new Request('https://groupher.com/api/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw', {
+  new Request('https://groupher.com/api/widget/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw', {
     method: 'POST',
     headers: { origin, authorization: 'Bearer invalid-for-widget' },
   })

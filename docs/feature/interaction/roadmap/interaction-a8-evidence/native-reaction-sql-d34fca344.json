@@ -1,0 +1,1977 @@
+[
+  {
+    "key": "comment.upvote/first",
+    "operation": "UpvoteComment",
+    "status": "collected",
+    "document": "51747d442422a7fd6cfb54215d5a93648e05db283f78d82fa798e68ce11e21e6",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 29,
+      "query-us": 83272,
+      "queue-us": 6487,
+      "rows": 43,
+      "sql-count": 38,
+      "transactions": 2
+    },
+    "elapsedUs": 231068,
+    "fingerprints": [
+      {
+        "count": 2,
+        "source": null,
+        "fingerprint": "216357ccb24888b47044f7f64b278226f306cfd2c53e2ef39fc8e298e4651872"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9b98cab01ac2cd50bac427d062f0e0023739abb7a83a3cff8679a4e1ada50214"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "62befac5362576688574659d9e5777c69fe6bbee5a162378483528d78324c297"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_review_blocks",
+        "fingerprint": "4091aa30db95e793b20356b22df1c1f887f92924189f40daed6c5a8bf26037ed"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "55dfaf469b61df85add22aeddf8e03433a6146773e39c6fe13993188cdbbf8c5"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "comment_lifecycles",
+        "fingerprint": "f653a114948c6f88b134c924230cda491654d8aac6776bec63997373c09d48ce"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "75192a968f55cb56de85f374aa89a4fa9ebb71a6117d70c5438b527a06159854"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "d018498c36ae9d4cf0cf5dc1054478b6c398bb2a74009d56b08fd01ed42d810b"
+      },
+      {
+        "count": 1,
+        "source": "comments_upvotes",
+        "fingerprint": "04f1c434db0d36ad1df3a7830aafd46f1b7077a41247aa9ff048e1f04f161b93"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0c7563640739fff10880882fc570926ec7b2cb0097e21d0477d75d392c07ba2a"
+      },
+      {
+        "count": 2,
+        "source": "communities",
+        "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 2,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 2,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0b060cb57274064114714b60f5d4aef46347cd50f1bb60ded9c04a6053f702bf"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "02a4bd4e4f7cf24a3dadb11f3a2b06e5c564db7d3debd025ffe3f694d7e0b3e8"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "76236c201deda1e5f014bfc78bcbdd36853e57f8dc55f6deacbd341aed5cc48c"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "7d5ccc5497bf5084d3a784ca5859b93757aa54af5f50d8b71431b66e4b592a3f"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "comment.upvote/replay",
+    "operation": "UpvoteComment",
+    "status": "collected",
+    "document": "51747d442422a7fd6cfb54215d5a93648e05db283f78d82fa798e68ce11e21e6",
+    "metrics": {
+      "author-query-growth": 1,
+      "decode-us": 11,
+      "query-us": 26719,
+      "queue-us": 2131,
+      "rows": 16,
+      "sql-count": 11,
+      "transactions": 2
+    },
+    "elapsedUs": 33830,
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "comment.upvote/duplicate",
+    "operation": "UpvoteComment",
+    "status": "collected",
+    "document": "51747d442422a7fd6cfb54215d5a93648e05db283f78d82fa798e68ce11e21e6",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 11,
+      "query-us": 42567,
+      "queue-us": 790,
+      "rows": 36,
+      "sql-count": 32,
+      "transactions": 2
+    },
+    "elapsedUs": 50176,
+    "fingerprints": [
+      {
+        "count": 2,
+        "source": null,
+        "fingerprint": "216357ccb24888b47044f7f64b278226f306cfd2c53e2ef39fc8e298e4651872"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9b98cab01ac2cd50bac427d062f0e0023739abb7a83a3cff8679a4e1ada50214"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "62befac5362576688574659d9e5777c69fe6bbee5a162378483528d78324c297"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_review_blocks",
+        "fingerprint": "4091aa30db95e793b20356b22df1c1f887f92924189f40daed6c5a8bf26037ed"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "55dfaf469b61df85add22aeddf8e03433a6146773e39c6fe13993188cdbbf8c5"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "comment_lifecycles",
+        "fingerprint": "f653a114948c6f88b134c924230cda491654d8aac6776bec63997373c09d48ce"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "75192a968f55cb56de85f374aa89a4fa9ebb71a6117d70c5438b527a06159854"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "d018498c36ae9d4cf0cf5dc1054478b6c398bb2a74009d56b08fd01ed42d810b"
+      },
+      {
+        "count": 1,
+        "source": "comments_upvotes",
+        "fingerprint": "04f1c434db0d36ad1df3a7830aafd46f1b7077a41247aa9ff048e1f04f161b93"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0c7563640739fff10880882fc570926ec7b2cb0097e21d0477d75d392c07ba2a"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0b060cb57274064114714b60f5d4aef46347cd50f1bb60ded9c04a6053f702bf"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "7d5ccc5497bf5084d3a784ca5859b93757aa54af5f50d8b71431b66e4b592a3f"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "comment.upvote/undo",
+    "operation": "UndoUpvoteComment",
+    "status": "collected",
+    "document": "cb8c9331de7e3b10870a7a76ff92531b11ea99523b5d5908c9fe87596b7a463c",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 29,
+      "query-us": 138371,
+      "queue-us": 914,
+      "rows": 42,
+      "sql-count": 37,
+      "transactions": 2
+    },
+    "elapsedUs": 157633,
+    "fingerprints": [
+      {
+        "count": 2,
+        "source": null,
+        "fingerprint": "216357ccb24888b47044f7f64b278226f306cfd2c53e2ef39fc8e298e4651872"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9b98cab01ac2cd50bac427d062f0e0023739abb7a83a3cff8679a4e1ada50214"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "62befac5362576688574659d9e5777c69fe6bbee5a162378483528d78324c297"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_review_blocks",
+        "fingerprint": "4091aa30db95e793b20356b22df1c1f887f92924189f40daed6c5a8bf26037ed"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "55dfaf469b61df85add22aeddf8e03433a6146773e39c6fe13993188cdbbf8c5"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "comment_lifecycles",
+        "fingerprint": "f653a114948c6f88b134c924230cda491654d8aac6776bec63997373c09d48ce"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "75192a968f55cb56de85f374aa89a4fa9ebb71a6117d70c5438b527a06159854"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "d018498c36ae9d4cf0cf5dc1054478b6c398bb2a74009d56b08fd01ed42d810b"
+      },
+      {
+        "count": 1,
+        "source": "comments_upvotes",
+        "fingerprint": "3f9ecb082f6f39a0108c8a7d0476e8ec072b01413a711ad85173a0bcd1ead418"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0c7563640739fff10880882fc570926ec7b2cb0097e21d0477d75d392c07ba2a"
+      },
+      {
+        "count": 2,
+        "source": "communities",
+        "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 2,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 2,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0b060cb57274064114714b60f5d4aef46347cd50f1bb60ded9c04a6053f702bf"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "02a4bd4e4f7cf24a3dadb11f3a2b06e5c564db7d3debd025ffe3f694d7e0b3e8"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "7d5ccc5497bf5084d3a784ca5859b93757aa54af5f50d8b71431b66e4b592a3f"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "post.upvote/first",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 8,
+      "query-us": 133149,
+      "queue-us": 2390,
+      "rows": 33,
+      "sql-count": 29,
+      "transactions": 2
+    },
+    "elapsedUs": 144010,
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "b4499c9f21615511e4254900395e6d653a54f253f7a3c6c41d6360902ea3151b"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "815d40a4abdf1e4822c13caef839d81502ab8d15a54e1e1506414a87d5fa4f39"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "5905a15a30793ef3cecc3add4dac2892b048a5724c07a0db8d9b8a3a73f4db64"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "post.upvote/replay",
+    "operation": "UpvotePost",
+    "status": "collected",
+    "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 2,
+      "query-us": 10044,
+      "queue-us": 1232,
+      "rows": 29,
+      "sql-count": 26,
+      "transactions": 2
+    },
+    "elapsedUs": 17531,
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "5905a15a30793ef3cecc3add4dac2892b048a5724c07a0db8d9b8a3a73f4db64"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "post.undo-upvote/first",
+    "operation": "UndoUpvotePost",
+    "status": "collected",
+    "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+    "metrics": {
+      "author-query-growth": 3,
+      "decode-us": 2,
+      "query-us": 12087,
+      "queue-us": 1287,
+      "rows": 34,
+      "sql-count": 30,
+      "transactions": 2
+    },
+    "elapsedUs": 20459,
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "article_upvotes",
+        "fingerprint": "3ed81b312f98999f5a9a46f4fa8bc6b8ce8e52ccbfe5d97bca2e9aac30eabd33"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "815d40a4abdf1e4822c13caef839d81502ab8d15a54e1e1506414a87d5fa4f39"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "5905a15a30793ef3cecc3add4dac2892b048a5724c07a0db8d9b8a3a73f4db64"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "9134229a6999897186dde2e49687c04c788ae84393251b8e9eeee9a499fad572"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "post.undo-upvote/replay",
+    "operation": "UndoUpvotePost",
+    "status": "collected",
+    "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+    "metrics": {
+      "author-query-growth": 3,
+      "decode-us": 1,
+      "query-us": 10298,
+      "queue-us": 1240,
+      "rows": 30,
+      "sql-count": 27,
+      "transactions": 2
+    },
+    "elapsedUs": 17864,
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "article_asset_refs",
+        "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_lifecycles",
+        "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d"
+      },
+      {
+        "count": 1,
+        "source": "article_publics",
+        "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f"
+      },
+      {
+        "count": 1,
+        "source": "article_snapshot_posts",
+        "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33"
+      },
+      {
+        "count": 1,
+        "source": "article_stats",
+        "fingerprint": "a1b6f89b770527b42b4ad044e8155cc8353a8c065881f4d417cf82ef4dd81589"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "4a9259465509c9bb29a1def571dcb5b0d626b17a36089c6f7943d782f31d91ad"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33"
+      },
+      {
+        "count": 1,
+        "source": "authors",
+        "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "fcada8b643fc61706f71988e9cb3580bfebc1e45e49962f2c160f6888619eee1"
+      },
+      {
+        "count": 1,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029"
+      },
+      {
+        "count": 1,
+        "source": "community_tags",
+        "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "pinned_articles",
+        "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "5905a15a30793ef3cecc3add4dac2892b048a5724c07a0db8d9b8a3a73f4db64"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "9134229a6999897186dde2e49687c04c788ae84393251b8e9eeee9a499fad572"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "comment.emotion/first",
+    "operation": "EmotionToComment",
+    "status": "collected",
+    "document": "51cce0010cec13cd887b6d197476f3423385d9534a086e2d2d3067641c8d7867",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 7,
+      "query-us": 48530,
+      "queue-us": 839,
+      "rows": 46,
+      "sql-count": 41,
+      "transactions": 2
+    },
+    "elapsedUs": 60522,
+    "fingerprints": [
+      {
+        "count": 2,
+        "source": null,
+        "fingerprint": "216357ccb24888b47044f7f64b278226f306cfd2c53e2ef39fc8e298e4651872"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9b98cab01ac2cd50bac427d062f0e0023739abb7a83a3cff8679a4e1ada50214"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "62befac5362576688574659d9e5777c69fe6bbee5a162378483528d78324c297"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_review_blocks",
+        "fingerprint": "4091aa30db95e793b20356b22df1c1f887f92924189f40daed6c5a8bf26037ed"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "55dfaf469b61df85add22aeddf8e03433a6146773e39c6fe13993188cdbbf8c5"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "comment_lifecycles",
+        "fingerprint": "f653a114948c6f88b134c924230cda491654d8aac6776bec63997373c09d48ce"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "75192a968f55cb56de85f374aa89a4fa9ebb71a6117d70c5438b527a06159854"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "d018498c36ae9d4cf0cf5dc1054478b6c398bb2a74009d56b08fd01ed42d810b"
+      },
+      {
+        "count": 1,
+        "source": "comments_users_emotions",
+        "fingerprint": "a5bb241831f546add74d7041ecf3a88bb501f21f1c723adb18cb55c7041e9e03"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0c7563640739fff10880882fc570926ec7b2cb0097e21d0477d75d392c07ba2a"
+      },
+      {
+        "count": 2,
+        "source": "communities",
+        "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 3,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 3,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0b060cb57274064114714b60f5d4aef46347cd50f1bb60ded9c04a6053f702bf"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "02a4bd4e4f7cf24a3dadb11f3a2b06e5c564db7d3debd025ffe3f694d7e0b3e8"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "76236c201deda1e5f014bfc78bcbdd36853e57f8dc55f6deacbd341aed5cc48c"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "7d5ccc5497bf5084d3a784ca5859b93757aa54af5f50d8b71431b66e4b592a3f"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "comment.emotion/replay",
+    "operation": "EmotionToComment",
+    "status": "collected",
+    "document": "51cce0010cec13cd887b6d197476f3423385d9534a086e2d2d3067641c8d7867",
+    "metrics": {
+      "author-query-growth": 1,
+      "decode-us": 8,
+      "query-us": 25582,
+      "queue-us": 760,
+      "rows": 16,
+      "sql-count": 11,
+      "transactions": 2
+    },
+    "elapsedUs": 30794,
+    "fingerprints": [
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "850ce860e2f66a0de27594ed40769b1bc18f42f80b35f4efe147787110a53961"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "comment.emotion/duplicate",
+    "operation": "EmotionToComment",
+    "status": "collected",
+    "document": "51cce0010cec13cd887b6d197476f3423385d9534a086e2d2d3067641c8d7867",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 23,
+      "query-us": 212837,
+      "queue-us": 2814,
+      "rows": 39,
+      "sql-count": 35,
+      "transactions": 2
+    },
+    "elapsedUs": 226554,
+    "fingerprints": [
+      {
+        "count": 2,
+        "source": null,
+        "fingerprint": "216357ccb24888b47044f7f64b278226f306cfd2c53e2ef39fc8e298e4651872"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9b98cab01ac2cd50bac427d062f0e0023739abb7a83a3cff8679a4e1ada50214"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "62befac5362576688574659d9e5777c69fe6bbee5a162378483528d78324c297"
+      },
+      {
+        "count": 1,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_review_blocks",
+        "fingerprint": "4091aa30db95e793b20356b22df1c1f887f92924189f40daed6c5a8bf26037ed"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "55dfaf469b61df85add22aeddf8e03433a6146773e39c6fe13993188cdbbf8c5"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "comment_lifecycles",
+        "fingerprint": "f653a114948c6f88b134c924230cda491654d8aac6776bec63997373c09d48ce"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "75192a968f55cb56de85f374aa89a4fa9ebb71a6117d70c5438b527a06159854"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "d018498c36ae9d4cf0cf5dc1054478b6c398bb2a74009d56b08fd01ed42d810b"
+      },
+      {
+        "count": 1,
+        "source": "comments_users_emotions",
+        "fingerprint": "a5bb241831f546add74d7041ecf3a88bb501f21f1c723adb18cb55c7041e9e03"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0c7563640739fff10880882fc570926ec7b2cb0097e21d0477d75d392c07ba2a"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 2,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 2,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0b060cb57274064114714b60f5d4aef46347cd50f1bb60ded9c04a6053f702bf"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "7d5ccc5497bf5084d3a784ca5859b93757aa54af5f50d8b71431b66e4b592a3f"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  },
+  {
+    "key": "comment.emotion/undo",
+    "operation": "UndoEmotionToComment",
+    "status": "collected",
+    "document": "66086caa172086f990ab4d9e681302dd625caa2e54307d6b9c661b55556b6dbf",
+    "metrics": {
+      "author-query-growth": 2,
+      "decode-us": 39,
+      "query-us": 49270,
+      "queue-us": 1018,
+      "rows": 45,
+      "sql-count": 40,
+      "transactions": 2
+    },
+    "elapsedUs": 68356,
+    "fingerprints": [
+      {
+        "count": 2,
+        "source": null,
+        "fingerprint": "216357ccb24888b47044f7f64b278226f306cfd2c53e2ef39fc8e298e4651872"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9505cacb7c710ed17125fcc6cb3669e8ddca6c8cd8af6a31f6b3cd64604c3098"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "9b98cab01ac2cd50bac427d062f0e0023739abb7a83a3cff8679a4e1ada50214"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "d187cbc9adf7fe3d1923d81c8b52d58d886b5b8a8c747e008e84a304d7005bb4"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "e6f07d43b5c21db0fbb9a31feac2dc599787763393dd5acbfad80e247eb02ad5"
+      },
+      {
+        "count": 1,
+        "source": null,
+        "fingerprint": "fa336d25e4f9c63302b6b5a1b1b7699b06cf69e9fd7a699f0dd2943530a268c1"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "62befac5362576688574659d9e5777c69fe6bbee5a162378483528d78324c297"
+      },
+      {
+        "count": 2,
+        "source": "article_bindings",
+        "fingerprint": "dfcf1eb8306a6ddbcb34818975db62dcab0cff41ada9559d0b696f36a290bf8f"
+      },
+      {
+        "count": 1,
+        "source": "article_review_blocks",
+        "fingerprint": "4091aa30db95e793b20356b22df1c1f887f92924189f40daed6c5a8bf26037ed"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "55dfaf469b61df85add22aeddf8e03433a6146773e39c6fe13993188cdbbf8c5"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861"
+      },
+      {
+        "count": 1,
+        "source": "articles",
+        "fingerprint": "92a3c72ecb2337c1db70132389ce88365d191be5d10ffe7b9c7886d8c3c5349b"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "0c0444c6fc7a55f5b41998f4a8c3e97b57f57ad634b89a788ada121d8c5e5268"
+      },
+      {
+        "count": 1,
+        "source": "command_receipts",
+        "fingerprint": "32c83cb1e7eedcb56c5597133f8a151401c87e9d14f18aed42a44d27c0c2f44a"
+      },
+      {
+        "count": 1,
+        "source": "comment_lifecycles",
+        "fingerprint": "f653a114948c6f88b134c924230cda491654d8aac6776bec63997373c09d48ce"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "4c67698c69fa85a05d921d5e7f54514b99354d6670de797f1793511635ccf70f"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "75192a968f55cb56de85f374aa89a4fa9ebb71a6117d70c5438b527a06159854"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1"
+      },
+      {
+        "count": 1,
+        "source": "comments",
+        "fingerprint": "d018498c36ae9d4cf0cf5dc1054478b6c398bb2a74009d56b08fd01ed42d810b"
+      },
+      {
+        "count": 1,
+        "source": "comments_users_emotions",
+        "fingerprint": "8fd1b01210b101f3d61896ef5c6455e2c45dc2d173b420b232555362fd3617b2"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "0c7563640739fff10880882fc570926ec7b2cb0097e21d0477d75d392c07ba2a"
+      },
+      {
+        "count": 2,
+        "source": "communities",
+        "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "a2674fa221c5c9ac5e85aadd1039f8abd062478da6b4dfb1072ccbe1d825c785"
+      },
+      {
+        "count": 1,
+        "source": "communities",
+        "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5"
+      },
+      {
+        "count": 3,
+        "source": "community_dashboards",
+        "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250"
+      },
+      {
+        "count": 3,
+        "source": "community_lifecycles",
+        "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2"
+      },
+      {
+        "count": 1,
+        "source": "community_lifecycles",
+        "fingerprint": "0b060cb57274064114714b60f5d4aef46347cd50f1bb60ded9c04a6053f702bf"
+      },
+      {
+        "count": 1,
+        "source": "interaction_events",
+        "fingerprint": "02a4bd4e4f7cf24a3dadb11f3a2b06e5c564db7d3debd025ffe3f694d7e0b3e8"
+      },
+      {
+        "count": 1,
+        "source": "log_events",
+        "fingerprint": "384de4468e53e2c8d2db4b6b927e62fa70902f0a7cc2108bb2a77340bf398384"
+      },
+      {
+        "count": 1,
+        "source": "post_solutions",
+        "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0"
+      },
+      {
+        "count": 1,
+        "source": "post_states",
+        "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "4399f545df5e71889c32e9bcb3b4a999fff44a9818ec91e977d06d0103e56934"
+      },
+      {
+        "count": 1,
+        "source": "users",
+        "fingerprint": "7d5ccc5497bf5084d3a784ca5859b93757aa54af5f50d8b71431b66e4b592a3f"
+      }
+    ],
+    "errorCodes": [],
+    "unattributed": 0
+  }
+]

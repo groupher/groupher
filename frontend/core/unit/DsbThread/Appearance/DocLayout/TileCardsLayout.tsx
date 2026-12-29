@@ -1,9 +1,7 @@
+import AirBallonSVG from '@groupher/icons/artwork/AirBalloon'
+import * as Icon from '@groupher/icons/site'
+
 import { cn } from '~/css'
-import AdminSVG from '~/icons/AdminStar'
-import AirBallonSVG from '~/icons/AirBalloon'
-import BillingSVG from '~/icons/Billing'
-import BookSVG from '~/icons/Book'
-import CmsSVG from '~/icons/CMS'
 
 import useSalon from './salon/tile_cards_layout'
 
@@ -15,7 +13,7 @@ export default function TileCardsLayout() {
     <div className={s.block}>
       <div className={s.grid}>
         <div className={s.card}>
-          <BookSVG className={s.icon} />
+          <Icon.Book className={s.icon} />
           <div className={s.title} />
           <div className={cn(s.descBase, descMedium)} />
           <div className={s.desc} />
@@ -26,7 +24,7 @@ export default function TileCardsLayout() {
         </div>
 
         <div className={s.card}>
-          <AdminSVG className={s.icon} />
+          <Icon.ShieldStar className={s.icon} />
           <div className={s.title} />
           <div className={cn(s.descBase, descMedium)} />
           <div className={s.desc} />
@@ -37,7 +35,7 @@ export default function TileCardsLayout() {
         </div>
 
         <div className={s.card}>
-          <BillingSVG className={s.icon} />
+          <Icon.Receipt className={s.icon} />
           <div className={s.title} />
           <div className={cn(s.descBase, 'w-1/3')} />
           <div className={s.desc} />
@@ -59,7 +57,7 @@ export default function TileCardsLayout() {
         </div>
 
         <div className={s.card}>
-          <CmsSVG className={s.icon} />
+          <Icon.Stack className={s.icon} />
           <div className={s.title} />
           <div className={cn(s.descBase, descMedium)} />
           <div className={s.desc} />

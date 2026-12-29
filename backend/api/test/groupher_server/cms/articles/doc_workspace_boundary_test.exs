@@ -145,7 +145,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocWorkspaceBoundaryTest do
 
     editor_response =
       editor_conn
-      |> post("/graphiql",
+      |> post("/graphql",
         query: copies_query,
         variables: %{articleId: article.id, community: community.slug}
       )
@@ -177,7 +177,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocWorkspaceBoundaryTest do
 
     response =
       owner_conn
-      |> post("/graphiql",
+      |> post("/graphql",
         query: """
         query DocSnapshot($articleId: ID!, $snapshotId: ID!, $community: String!) {
           articleSnapshot(articleId: $articleId, snapshotId: $snapshotId, community: $community) { id bodyJson }
@@ -209,7 +209,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocWorkspaceBoundaryTest do
 
     workspace_attempt =
       owner_conn
-      |> post("/graphiql",
+      |> post("/graphql",
         query: save_query,
         variables: %{
           save_variables
@@ -229,7 +229,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocWorkspaceBoundaryTest do
 
     replay =
       editor_conn
-      |> post("/graphiql", query: save_query, variables: save_variables)
+      |> post("/graphql", query: save_query, variables: save_variables)
       |> json_response(200)
 
     assert %{"data" => %{"saveWorkingCopy" => nil}, "errors" => [_ | _]} = replay

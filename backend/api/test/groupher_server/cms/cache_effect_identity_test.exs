@@ -10,9 +10,8 @@ defmodule GroupherServer.Test.CMS.CacheEffectIdentityTest do
     assert function_exported?(CMS.Communities.Tags.Effects, :enqueue_taxonomy_changed, 3)
   end
 
-  test "independent config and reaction operations survive a return to earlier state" do
+  test "independent config operations survive a return to earlier state" do
     {:ok, community} = db_insert(:community)
-    article_id = Ecto.UUID.generate()
     first = Ecto.UUID.generate()
     second = Ecto.UUID.generate()
 
@@ -23,14 +22,6 @@ defmodule GroupherServer.Test.CMS.CacheEffectIdentityTest do
       fn ref -> CMS.Press.Effects.enqueue_invalidation(community, ref) end,
       fn ref ->
         CMS.Communities.Tags.Effects.enqueue_taxonomy_changed(community, :post, ref)
-      end,
-      fn ref ->
-        CMS.Interactions.Effects.upvote_changed(
-          %CMS.Model.Article{id: article_id},
-          %GroupherServer.Accounts.Model.User{id: 1},
-          :add,
-          ref
-        )
       end
     ]
 

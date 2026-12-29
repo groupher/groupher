@@ -9,6 +9,7 @@ import useLogic from './useLogic'
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), reload: vi.fn() }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.request }))
 vi.mock('@tanstack/react-query', async () => ({
   ...(await vi.importActual('@tanstack/react-query')),

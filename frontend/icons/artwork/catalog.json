@@ -1,0 +1,211 @@
+{
+  "entries": [
+    {
+      "name": "AirBalloon",
+      "path": "illustrations/AirBalloon.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "AirBalloon",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Arch",
+      "path": "illustrations/Arch.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Arch",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "CoffeeDuo",
+      "path": "illustrations/CoffeeDuo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "CoffeeDuo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "ColorBug",
+      "path": "illustrations/ColorBug.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "ColorBug",
+      "source": "https://www.svgrepo.com/svg/317047/redbug?edit=true",
+      "public": false
+    },
+    {
+      "name": "ColorLight",
+      "path": "illustrations/ColorLight.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "ColorLight",
+      "source": "https://www.svgrepo.com/svg/406090/light-bulb?edit=true",
+      "public": false
+    },
+    {
+      "name": "EmojiSmile",
+      "path": "illustrations/EmojiSmile.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "EmojiSmile",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EnGuard",
+      "path": "illustrations/EnGuard.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "EnGuard",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Huaren",
+      "path": "illustrations/Huaren.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Huaren",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "JoinEye",
+      "path": "illustrations/JoinEye.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "JoinEye",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Panda",
+      "path": "illustrations/Panda.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Panda",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Russia",
+      "path": "flags/Russia.svg",
+      "category": "flags",
+      "memo": false,
+      "export": "Russia",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Seed",
+      "path": "illustrations/Seed.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Seed",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Spain",
+      "path": "flags/Spain.svg",
+      "category": "flags",
+      "memo": false,
+      "export": "Spain",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "TadaRaw",
+      "path": "illustrations/TadaRaw.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "TadaRaw",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "Turbo",
+      "path": "illustrations/Turbo.svg",
+      "category": "illustrations",
+      "memo": false,
+      "export": "Turbo",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "AU",
+      "path": "flags/AU.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/AU",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "CA",
+      "path": "flags/CA.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/CA",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "DE",
+      "path": "flags/DE.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/DE",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "EN",
+      "path": "flags/EN.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/EN",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "JP",
+      "path": "flags/JP.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/JP",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "SG",
+      "path": "flags/SG.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/SG",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "TH",
+      "path": "flags/TH.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/TH",
+      "source": "Groupher 现有插图",
+      "public": false
+    },
+    {
+      "name": "US",
+      "path": "flags/US.svg",
+      "category": "flags",
+      "memo": true,
+      "export": "nation/US",
+      "source": "Groupher 现有插图",
+      "public": false
+    }
+  ]
+}

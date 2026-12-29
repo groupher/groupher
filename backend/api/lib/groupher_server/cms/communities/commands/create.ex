@@ -57,12 +57,13 @@ defmodule GroupherServer.CMS.Communities.Commands.Create do
 
   defp create_community(args, %User{} = user, command_id, operation_ref) do
     with {:ok, _slug} <-
-           CMS.Communities.NameRules.check_seed_slug_change(
+           CMS.Communities.NameRules.check_slug_change(
              nil,
              Map.get(args, :slug, Map.get(args, "slug"))
            ),
          {:ok, community} <- CreationPersist.create_core(with_defaults(args), user),
          {:ok, _lifecycle} <- Lifecycle.ensure_created(community.id),
+         {:ok, _} <- initialize_subscription_domain(community),
          {:ok, _review_bot_configs} <-
            ReviewBot.create_default_configs_for_community(community.id),
          {:ok, _admin} <- AdminSetup.add_lord(community, user),
@@ -75,6 +76,15 @@ defmodule GroupherServer.CMS.Communities.Commands.Create do
        %CreateConfirmation{
          data: %{"community_id" => canonical.id, "command_id" => command_id}
        }}
+    end
+  end
+
+  defp initialize_subscription_domain(community) do
+    if GroupherServer.Subs.enabled?() do
+      enabled = CMS.Communities.Enable.thread?(community, :post) == {:ok, :post}
+      GroupherServer.Subs.initialize_community_in_transaction(community.ref, enabled)
+    else
+      {:ok, :inactive}
     end
   end
 

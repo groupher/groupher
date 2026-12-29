@@ -1,7 +1,9 @@
 {
   "$schema": "../../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../../.oxlintrc.json"],
   "plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y"],
   "ignorePatterns": [
+    "**/generated/**",
     "**/*.d.ts",
     "**/*.tsbuildinfo",
     "**/*.tsbuildinfo.*",

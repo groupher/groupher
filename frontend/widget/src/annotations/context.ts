@@ -75,7 +75,7 @@ export function normalizePageContext(input: unknown): NormalizedContext {
   }
 }
 
-/** 从目标所在的宿主元素读取页面、业务对象及状态键。 */
+/** 读取目标及祖先声明的对象和状态标识。 */
 export function domContextFor(
   target: Element,
 ): Pick<PageContext, 'businessObjectKey' | 'stateKey'> {
@@ -89,7 +89,7 @@ export function domContextFor(
   }
 }
 
-/** 合并宿主提供的页面身份与选中元素所在对象的身份。 */
+/** 将目标的 DOM 标识叠加到宿主页面上下文。 */
 export function mergeContext(base: PageContext | null, target: Element): PageContext | null {
   if (!base) return null
   const dom = domContextFor(target)
@@ -100,7 +100,7 @@ export function mergeContext(base: PageContext | null, target: Element): PageCon
   }
 }
 
-/** 判断标注是否属于当前 origin、页面及业务对象状态。 */
+/** 比较标注与当前宿主页面的身份。 */
 export function annotationMatches(
   annotation: Annotation,
   context: PageContext | null,

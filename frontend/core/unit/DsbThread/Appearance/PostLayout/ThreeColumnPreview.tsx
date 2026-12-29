@@ -1,5 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import { cn } from '~/css'
-import UpvoteSVG from '~/icons/Upvote'
 
 import useSalon from './salon'
 import type { TPreviewProps } from './spec'
@@ -19,7 +20,7 @@ export default function ThreeColumnPreview({ isActive, compact }: TPreviewProps)
         </div>
 
         <div className={cn(s.upvoteBtn, compact ? '-mt-0.5' : 'scale-90 -mt-1')}>
-          <UpvoteSVG className={s.upvoteIcon} />
+          <Icon.ArrowFatUp className={s.upvoteIcon} />
           <div>N</div>
         </div>
       </div>

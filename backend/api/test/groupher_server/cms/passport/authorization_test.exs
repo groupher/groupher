@@ -1,11 +1,11 @@
-defmodule GroupherServer.Test.CMS.Passport.Authorization do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.Authorization do
   @moduledoc false
 
   use GroupherServer.TestMate
 
-  alias GroupherServer.CMS
-  alias CMS.Model.GlobalPassport
-  alias CMS.Passport.Authorization
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.Model.GlobalPassport
+  alias CMS.Gate.PassportAccess.Authorization
 
   test "passport check accepts a stored global reviewer grant and rejects the normalized legacy projection" do
     {:ok, user} = db_insert(:user)

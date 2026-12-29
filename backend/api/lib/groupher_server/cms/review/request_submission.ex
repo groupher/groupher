@@ -58,16 +58,16 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
 
   @doc "Freezes the creation review of an initially visible top-level Post comment."
   def freeze_post_comment(
-        %Comment{thread: :post, root_comment_id: nil, body: body},
-        community_id,
+        %Comment{thread: :post, root_comment_id: nil, body: %{version: version, body_hash: hash}},
+        %{version: version, body_hash: hash} = evidence,
         configs
       ) do
     with {:ok, scopes} <- review_policy_snapshots(configs, :publish, :all) do
       {:ok,
        %{
-         body_version: body.version,
-         body_hash: body.body_hash,
-         images: CMS.Review.Media.comment_images(body.json, community_id),
+         body_version: evidence.version,
+         body_hash: evidence.body_hash,
+         images: evidence.images,
          scopes: scopes
        }}
     end

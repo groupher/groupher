@@ -9,6 +9,44 @@ defmodule GroupherServer.Jobs do
   """
 
   @doc """
+  仅在普通事件有实际装配时注册补扫和隔离队列。
+
+  ## Examples
+
+      Jobs.event_hub_options(EventHub.registry!(), Application.fetch_env!(:groupher_server, Oban))
+  """
+  defdelegate event_hub_options(registry, options),
+    to: GroupherServer.Jobs.EventHubWake,
+    as: :options
+
+  @doc """
+  在恢复事务内登记普通 EventHub 唤醒。
+
+  ## Examples
+
+      Jobs.event_hub_wake(operation_ref)
+  """
+  defdelegate event_hub_wake(operation_ref), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  唤醒独立互动消费角色。
+
+  ## Examples
+
+      Jobs.interaction_consume(:stats)
+  """
+  defdelegate interaction_consume(role), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  登记唯一的互动源事件批量唤醒。
+
+  ## Examples
+
+      Jobs.interaction_dispatch()
+  """
+  defdelegate interaction_dispatch(), to: GroupherServer.Jobs.Workflow
+
+  @doc """
   在资料写入事务中登记一个公开用户摘要投影任务。
 
   ## Examples
@@ -25,25 +63,6 @@ defmodule GroupherServer.Jobs do
       Jobs.report_threshold(42)
   """
   defdelegate report_threshold(report_id), to: GroupherServer.Jobs.Workflow
-
-  @doc """
-  Adds the scheduled preview job to the same transaction as its pending batch.
-
-  ## Examples
-
-      Jobs.schedule_member_preview(multi, batch_id, available_at)
-  """
-  defdelegate schedule_member_preview(multi, batch_id, available_at),
-    to: GroupherServer.Jobs.Workflow
-
-  @doc """
-  Resolves the job table used by the reaction preview recovery scanner.
-
-  ## Examples
-
-      Jobs.member_preview_job_prefix()
-  """
-  defdelegate member_preview_job_prefix(), to: GroupherServer.Jobs.Workflow
 
   @doc """
   Schedules reconciliation for a committed Ticket feedback change.
@@ -98,6 +117,60 @@ defmodule GroupherServer.Jobs do
       Jobs.public_cache_purge_job(Ecto.UUID.generate())
   """
   defdelegate public_cache_purge_job(arg1), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  使用原领域 Worker 登记必须可发现的唤醒。
+
+  ## Examples
+
+      Jobs.require_directed_delivery(Jobs.CMSOutboxAsset, event_id)
+  """
+  defdelegate require_directed_delivery(worker, event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  核对原队列中尚可执行的任务。
+
+  ## Examples
+
+      Jobs.directed_registered?(Jobs.CMSArtimentReview, event_id)
+  """
+  defdelegate directed_registered?(worker, event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  登记同一 Press 失效意图的不可跳过唤醒。
+
+  ## Examples
+
+      Jobs.require_press_invalidation(event_id)
+  """
+  defdelegate require_press_invalidation(event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  检查当前 Press 意图的在途任务。
+
+  ## Examples
+
+      Jobs.press_invalidation_registered?(event_id)
+  """
+  defdelegate press_invalidation_registered?(event_id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  在调用方事务中登记必须可发现的缓存失效任务。
+
+  ## Examples
+
+      Jobs.require_public_cache_purge(id)
+  """
+  defdelegate require_public_cache_purge(id), to: GroupherServer.Jobs.Workflow
+
+  @doc """
+  核对原失效身份的在途任务。
+
+  ## Examples
+
+      Jobs.public_cache_purge_registered?(id)
+  """
+  defdelegate public_cache_purge_registered?(id), to: GroupherServer.Jobs.Workflow
 
   @doc """
   Delegates public_cache_purge_new/1 to the Jobs workflow owner.
@@ -172,15 +245,6 @@ defmodule GroupherServer.Jobs do
       Jobs.snapshot_refresh_new(%{type: "article"}, [queue: :snapshot])
   """
   defdelegate snapshot_refresh_new(arg1, arg2), to: GroupherServer.Jobs.Workflow
-
-  @doc """
-  Delegates subscribe_community/2 to the Jobs workflow owner.
-
-  ## Examples
-
-      Jobs.subscribe_community(%{id: 10}, %{id: 20})
-  """
-  defdelegate subscribe_community(arg1, arg2), to: GroupherServer.Jobs.Workflow
 
   @doc """
   Delegates Jobs.CommunitySetup.new/1 through the Jobs Context boundary.

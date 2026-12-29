@@ -20,6 +20,15 @@ tools/reports
 # Playwright
 # =====================
 .playwright/
+# Scenario CI inputs, isolated checkout and generated reports
+/scenario-plan.json
+/runtime-comparison.json
+/.scenario-baseline/
+/baseline-sql/
+/candidate-sql/
+/baseline-bundle/
+/candidate-bundle/
+/full-e2e/
 .playwright-cli/
 .playwright-mcp/
 playwright-report/
@@ -107,17 +116,20 @@ frontend/**/public/icons/lucide/
 frontend/**/public/icons/heroicons/
 frontend/**/public/icons/phosphor/
 frontend/**/public/icons/providers/
+frontend/**/public/icons/licenses/
 frontend/**/public/icons/*.sprite.svg
-frontend/core/assets/icons/generated/
-frontend/dash/public/wallpaper/
+frontend/**/public/icons/*.sprite.*.svg
+frontend/**/public/icons/devicon/
+frontend/**/public/icons/manifest.json
+frontend/workspace/public/wallpaper/
 frontend/landing/public/wallpaper/
 frontend/landing/public/widget/
 frontend/core/assets/wallpaper/pattern-bak/
 
 # TanStack Router generated output
 frontend/core/lib/graphql/generated/
-frontend/dash/src/routeTree.gen.ts
-frontend/dash/.tanstack/
+frontend/workspace/src/routeTree.gen.ts
+frontend/workspace/.tanstack/
 frontend/community/src/routeTree.gen.ts
 frontend/community/.tanstack/
 frontend/community/.output/
@@ -179,6 +191,7 @@ backend/api/priv/pipeline_graph.json
 !/.agents/skills/gate-lifecycle/
 !/.agents/skills/content-publisher/
 !/.agents/skills/import/
+!/.agents/skills/icons/
 /.agents/skills/*/*
 !/.agents/skills/*/SKILL.md
 !/.agents/skills/*/references/

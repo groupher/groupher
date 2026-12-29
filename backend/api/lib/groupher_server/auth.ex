@@ -13,8 +13,14 @@ defmodule GroupherServer.Auth do
   @doc "Projects verified browser, delegated and token request identities into an authorization actor."
   defdelegate actor_from_context(context), to: __MODULE__.Actor, as: :from_context
 
-  @doc "Verifies a presented Bearer token and loads its bound user."
-  defdelegate verify_api_token(raw_token), to: GroupherServer.Accounts
+  @doc "Finds the verified credential grant for the requested community slug."
+  defdelegate grant_for_community(actor, slug), to: __MODULE__.Actor
+
+  @doc "Verifies a presented API Bearer credential."
+  defdelegate verify_api_credential(raw_token), to: GroupherServer.Accounts
+
+  @doc "Verifies a presented MCP Bearer credential."
+  defdelegate verify_mcp_credential(raw_token), to: GroupherServer.Accounts
 
   @doc "Delegates Auth.Contract.oauth_identity_already_linked/0 through the Auth Context boundary."
   defdelegate contract_oauth_identity_already_linked(),

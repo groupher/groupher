@@ -1,9 +1,9 @@
 'use client'
 
+import * as Icon from '@groupher/icons/site'
 import type { ChangeEvent } from 'react'
 import { useState } from 'react'
 
-import MagnifyingGlassIcon from '~/icons/MagnifyingGlass'
 import Input from '~/ui/Input'
 import Tooltip from '~/ui/Tooltip'
 
@@ -33,7 +33,7 @@ export default function SearchBar({ query, onQueryChange }: TProps) {
           aria-label={ASSETS_HUB_LABEL.SEARCH}
           onClick={() => setExpanded(true)}
         >
-          <MagnifyingGlassIcon className={s.buttonIcon} />
+          <Icon.MagnifyingGlass className={s.buttonIcon} />
         </button>
       </Tooltip>
     )
@@ -41,7 +41,7 @@ export default function SearchBar({ query, onQueryChange }: TProps) {
 
   return (
     <div className={s.wrapper}>
-      <MagnifyingGlassIcon className={s.icon} />
+      <Icon.MagnifyingGlass className={s.icon} />
       <Input
         autoFocus
         testid='assets-hub-search'

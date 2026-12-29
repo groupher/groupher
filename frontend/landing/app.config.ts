@@ -10,6 +10,12 @@ import { redact } from '@tanstack/redact/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
+import { observeScenarioBundle } from '../../scripts/scenarios/bundle/observe.mts'
+import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { logoAssets } from '../icons/scripts/logo-assets.ts'
+import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
+import { inlineSiteGlyphs } from '../icons/scripts/site-build.ts'
+
 const landingRoot = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(landingRoot, '../..')
 const landingPort = Number.parseInt(process.env.PORT || '3002', 10)
@@ -97,6 +103,13 @@ export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' ? '/landing/' : isPreview ? '/' : '/__landing_dev/',
   publicDir: path.join(landingRoot, 'public'),
   define: {
+    'process.env.NEXT_PUBLIC_WORKSPACE_SITE_URL': JSON.stringify(
+      process.env.NEXT_PUBLIC_WORKSPACE_SITE_URL ||
+        (command === 'build' ? 'https://ws.groupher.com' : `https://ws.${localRoot}`),
+    ),
+    'import.meta.env.VITE_GROUPHER_WIDGET_ID': JSON.stringify(
+      process.env.VITE_GROUPHER_WIDGET_ID ?? '',
+    ),
     'import.meta.env.VITE_GROUPHER_WIDGET_SCRIPT': JSON.stringify(
       `https://${process.env.DEV_HUB_PUBLIC_ROOT || (command === 'serve' ? 'groupher.localhost' : 'groupher.com')}/widget/v1.js`,
     ),
@@ -116,6 +129,13 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   ssr: { noExternal: true },
   plugins: [
+    ...(process.env.SCENARIO_BUNDLE_GRAPH
+      ? [observeScenarioBundle(process.env.SCENARIO_BUNDLE_GRAPH, repoRoot, 'landing')]
+      : []),
+    reactIcons(),
+    logoAssets({ publishSprite: false }),
+    observeIconBundle('landing'),
+    inlineSiteGlyphs({ publishLicense: true }),
     {
       name: 'widget-static-headers',
       configureServer(server) {
@@ -160,6 +180,7 @@ export default defineConfig(({ command, isPreview }) => ({
         { path: '/pricing', prerender: { enabled: true } },
         { path: '/oss', prerender: { enabled: true } },
         { path: '/book-demo', prerender: { enabled: true } },
+        { path: '/brand', prerender: { enabled: true } },
         { path: '/404', prerender: { enabled: true } },
       ],
       prerender: {

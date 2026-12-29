@@ -15,7 +15,7 @@ defmodule GroupherServer.CMS.Gate.Scope.ReviewRead do
 
   @doc "Returns platform review access and Community ids authorized by current Passport rows."
   def grants(%User{} = actor) do
-    case CMS.Passport.review_scope_grants(actor) do
+    case CMS.Gate.PassportAccess.review_scope_grants(actor) do
       {:ok, grants} -> grants
       {:error, _reason} -> %{platform?: false, community_all?: false, community_ids: []}
     end

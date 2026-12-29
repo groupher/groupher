@@ -16,7 +16,7 @@ defmodule GroupherServer.CMS.Dashboard.Presenter do
   @spec dashboard(map(), map()) :: {:ok, map()} | {:error, term()}
   def dashboard(actor, community) do
     with {:ok, _community} <- CMS.Gate.access_check(actor, :read, community),
-         {:ok, dashboard} <- Persist.get_dashboard(community) do
+         {:ok, dashboard} <- Persist.dashboard(community) do
       {:ok, dashboard}
     else
       {:error, %CMS.Gate.Decision{} = decision} ->

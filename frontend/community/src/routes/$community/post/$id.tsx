@@ -1,5 +1,4 @@
 import AccountPostFallback from '@community/components/AccountPostFallback'
-import RestrictedCommentFromHash from '@community/components/RestrictedCommentFromHash'
 import RestrictedResource from '@community/components/RestrictedResource'
 import { prefetchComments } from '@community/query/commentSurface'
 import { communityQueries } from '@community/query/queries'
@@ -72,12 +71,7 @@ function PostDetail() {
   const { community, id } = Route.useParams()
   const { post, restricted } = Route.useLoaderData()
   if (restricted) {
-    return (
-      <>
-        <RestrictedResource node={restricted} />
-        <RestrictedCommentFromHash community={community} articleId={id} />
-      </>
-    )
+    return <RestrictedResource node={restricted} />
   }
   if (!post) return <AccountPostFallback />
   return (

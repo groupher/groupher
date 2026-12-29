@@ -13,6 +13,10 @@ export const LINUXDO_ENDPOINTS = {
   userinfo: 'https://connect.linux.do/api/user',
 } as const
 
+const linuxDoLogo = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="#f0f0f0"/><path d="M16 40a47 47 0 0 1 88 0z" fill="#1c1c1e"/><path d="M17 80h86a47 47 0 0 1-86 0z" fill="#ffb003"/></svg>',
+)}`
+
 type TLinuxDoProfile = {
   id: number | string
   username?: string
@@ -70,6 +74,7 @@ export const linuxDoProvider = (): OAuthConfig<TLinuxDoProfile> => ({
   token: LINUXDO_ENDPOINTS.token,
   userinfo: LINUXDO_ENDPOINTS.userinfo,
   checks: ['pkce', 'state'],
+  style: { logo: linuxDoLogo },
   profile(profile) {
     const identity = linuxDoIdentity(profile)
     return {

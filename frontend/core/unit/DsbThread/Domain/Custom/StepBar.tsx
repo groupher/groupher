@@ -1,5 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/CheckCircle'
 
 import useSalon, { cn } from '../salon/custom/step_bar'
 import { DOMAIN_STEP_ORDER, STEPS } from './constant'
@@ -41,7 +42,7 @@ export default function StepBar({ step }: Props) {
           <div key={itemStep} className={s.block}>
             <div className={s.hint}>
               {hint}
-              {isCompleted && <CheckSVG className={s.checkIcon} />}
+              {isCompleted && <Icon.CheckCircle className={s.checkIcon} />}
             </div>
 
             <div className={cn(s.title, isInactive && s.inActive)}>{title}</div>

@@ -39,6 +39,8 @@ Oban 重试最终收敛。
 后文关于独立 `PublicCache.Invalidation` 状态机的章节是历史设计记录。相关 module 目前仍存在，但没有生产领域
 调用方；若无新使用方，应单独删除，不应与 CMS Outbox 形成两套长期并行的可靠投递协议。
 
+受控 EventHub 范围 `:community_presentation` 使用独立失效行处理社区展示变化。变更事务核验原 zone、标签以及已有唤醒，并记录 `community_presentation_registered`。失效行和原 Job 负责冷却与恢复。默认关闭，分页、分类与文章缓存不进入此范围。
+
 ## 2. 所有权
 
 ### 2.1 Phoenix 拥有

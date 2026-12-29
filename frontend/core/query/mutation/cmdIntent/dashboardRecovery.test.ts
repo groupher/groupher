@@ -7,7 +7,8 @@ import { FIELD } from '~/unit/DsbThread/constant'
 import SettingsSchema from '~/unit/DsbThread/schema/settings'
 import { updateDashboardPagiMode } from '~/unit/DsbThread/schema/settings'
 
-import { retryDashboardIntent, schemaForDashboardField } from './dashboardRecovery'
+import { retryDashboardIntent } from './dashboardRecovery'
+import { schemaForDashboardField } from './dashboardRecoveryExecutor'
 import { createCmdIntentRepository } from './repository'
 
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: vi.fn() }))

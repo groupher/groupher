@@ -1,12 +1,10 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, Fragment, useState } from 'react'
 
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
 import useHeaderLinks from '~/hooks/useHeaderLinks'
 import useNavActiveLayoutSalon from '~/hooks/useNavActiveLayoutSalon'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import LinkSVG from '~/icons/Link'
-import MoreSVG from '~/icons/menu/MoreL'
 import { Link } from '~/platform'
 import useCommunity from '~/stores/community/hooks'
 import Tooltip from '~/ui/Tooltip'
@@ -60,9 +58,11 @@ const LinkGroup: FC<TLinkGroup> = ({ groupTitle, links, showMoreFold, activePath
     >
       {/* @ts-ignore */}
       <div className={cn(s.groupItem, (menuOpen || isGroupActive) && activeStyle.item)}>
-        <MoreSVG className={cn(s.icon, (menuOpen || isGroupActive) && activeStyle.icon)} />
+        <Icon.More className={cn(s.icon, (menuOpen || isGroupActive) && activeStyle.icon)} />
         {groupTitle}{' '}
-        <ArrowSVG className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)} />
+        <Icon.CaretLeft
+          className={cn(s.arrowIcon, (menuOpen || isGroupActive) && activeStyle.icon)}
+        />
       </div>
     </Tooltip>
   )
@@ -90,7 +90,7 @@ const CustomHeaderLinks: FC<TProps> = ({ links, activePath = '' }) => {
                 href={item.url}
                 navigation='document'
               >
-                <LinkSVG
+                <Icon.Link
                   className={cn(
                     s.icon,
                     'size-4',

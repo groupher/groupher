@@ -9,10 +9,14 @@
 - [`README.md`](./README.md)：当前整体部署入口、域名和服务拓扑。
 - [`cloudflare.md`](./cloudflare.md)：当前 Cloudflare 生产架构。
 - [`roadmap/cloudflare-migration-proposal.md`](roadmap/cloudflare-migration-proposal.md)：已被当前架构取代的历史迁移提案。
+- [GraphQL API 生产切换](runbooks/graphql-api-domain.md)记录分阶段发布和回滚操作。
+- [GraphQL API 域名收口](../migrations/graphql-api-domain.md)记录统一入口、Cloudflare 限流和切换验收。
 - [`runbooks/oauth-v1-cutover.md`](./runbooks/oauth-v1-cutover.md)：OAuth V1 切换运行手册。
 - [`runbooks/mentions-graph-maintenance-auth.md`](./runbooks/mentions-graph-maintenance-auth.md)：maintenance client 目标登记、真实签发及隔离 Phoenix 验证记录。
 - [`runbooks/mentions-graph-cutover.md`](./runbooks/mentions-graph-cutover.md)：MentionsGraph 空库切换已执行；第 6 节的同步关系版本发布尚未执行。
 - [`runbooks/production-seed-acceptance.md`](./runbooks/production-seed-acceptance.md)：生产空库完整 migration、固定 seed 与 Map / Review / Article / Ticket 真实链路验收。
+
+> Workspace 域名和 Worker 为本次代码迁移的发布目标，实际生产配置与 DNS 切换待按[切换手册](../migrations/dash-to-workspace/cutover.md)执行。
 
 ## 公共入口
 
@@ -24,22 +28,26 @@ groupher.com/pricing                  Landing
 groupher.com/book-demo                Landing
 groupher.com/:community/...           Community / Press
 groupher.com/graphql                  同源浏览器 GraphQL facade
-groupher.com/api/graphql              社区 token GraphQL API
-dash.groupher.com                     Dash
+api.groupher.com/graphql              服务端及社区 Token GraphQL API
+groupher.com/api/widget/graphql       Widget 公开读取
+ws.groupher.com                       Workspace（规范入口）
+workspace.groupher.com                Workspace（长名称页面入口）
 apply.groupher.com                    Apply
-api.groupher.com/graphiql             Phoenix GraphQL origin
+groupher-api.fly.dev                  API Worker 和 Edge Router 独立回源
 press.groupher.com                    Press 服务 origin
 ```
 
-`/:community/dashboard/*`、`/:community/dash/*`、`/apply` 和 `/apply/*` 是已经删除的旧公共
-路径，返回 `404`。Dash、Apply 不通过 `groupher.com` 的社区路径提供页面。
+GraphQL API、独立 Fly 回源和 Widget 专用路径已在生产生效。生产版本及回滚步骤见[运行手册](runbooks/graphql-api-domain.md)。
 
-Dash 的页面、`/api/artiment/*`、`/api/docs/import/*`、`/api/revalidate/community` 和
-框架资产全部属于 `dash.groupher.com`。`groupher.com` 不代理这些路径；根域上的旧
+`/:community/dashboard/*`、`/:community/dash/*`、`/apply` 和 `/apply/*` 是已经删除的旧公共
+路径，返回 `404`。Workspace、Apply 不通过 `groupher.com` 的社区路径提供页面。
+
+Workspace 的页面、`/api/artiment/*`、`/api/docs/import/*`、`/api/revalidate/community` 和
+框架资产全部属于 `ws.groupher.com`。`groupher.com` 不代理这些路径；根域上的旧
 Dashboard API/资产返回 `404`。
 
 `/api/utils/slugify` 是例外：平台根域上的该路径属于 Community，用于后续用户内容创建；
-Dash 独立域名保留自己的同名实现。
+Workspace 独立域名保留自己的同名实现。
 
 `.md`、Feed、`llms.txt` 和 community sitemap 仍使用
 `groupher.com/:community/...` 这一公共 URL。`press.groupher.com` 只作为 Phoenix 调用 Press 的稳定 origin，不建立第二套 canonical 内容地址。
@@ -89,9 +97,9 @@ Cloudflare Workers
   community
     direct domain: community.groupher.com
     consumed by edge-router Service Binding
-  dash
+  workspace
     prod route:
-      dash.groupher.com/*
+      ws.groupher.com/*
   apply
     prod custom domain:
       apply.groupher.com/*
@@ -130,6 +138,15 @@ Fly.io
     public origin: api.groupher.com
 ```
 
+2026-12-10 已将 API 切换到 Neon 直管免费组织的 `groupher-production`
+项目（`snowy-recipe-60306627`），使用空数据库 `neondb`。旧 Vercel 托管数据库
+保留作回退，不自动删除；其原生产计算实例已启用 5 分钟空闲休眠。Press 的生产
+Hyperdrive 同时切到新库，并使用仅访问 `analysis` schema 的独立角色。
+
+API Machine 配置自动停止和自动启动，最低运行数为 0。机器停止期间 Oban、Cron
+和 Outbox worker 不运行，直到请求唤醒机器；不应将其视为持续后台处理保障。
+Neon 新项目采用 Free 计划和 0.25 CU，达到免费额度可能暂停计算。
+
 Press 不再属于 Fly 部署目标。Node 入口只用于本地开发；生产 Worker 每次 invocation 创建
 `pg.Client`，Hyperdrive 管理连接，retention 由 Cron 执行。
 
@@ -159,7 +176,7 @@ local development
 
 ### 主题偏好 Cookie
 
-Dash、Community 和 Landing 共享主题偏好时，构建环境应配置公开变量
+Workspace、Community 和 Landing 共享主题偏好时，构建环境应配置公开变量
 `VITE_THEME_COOKIE_DOMAIN`：
 
 ```text
@@ -254,26 +271,26 @@ curl -i https://www.groupher.com/home/post
 
 health 端点应从 Cloudflare 返回 `service: "edge-router"`。
 
-构建并部署 TanStack Start Dash Worker：
+构建并部署 TanStack Start Workspace Worker：
 
 ```bash
-pnpm --filter @groupher/frontend-dash run deploy
+pnpm --filter @groupher/frontend-workspace run deploy
 ```
 
-部署完成后只验证 Dash 的独立产品域名：
+部署完成后只验证 Workspace 的独立产品域名：
 
 ```bash
-curl -i https://dash.groupher.com/health
-curl -i https://dash.groupher.com/home/dash/overview
+curl -i https://ws.groupher.com/health
+curl -i https://ws.groupher.com/home/overview
 ```
 
-`groupher.com/health/dash` 和 `groupher.com/:community/dash/*` 保持 `404`，不属于 Dash 的
+`groupher.com/health/dash` 和 `groupher.com/:community/dash/*` 保持 `404`，不属于 Workspace 的
 发布 smoke。
 
 ## Press 部署
 
 生产已运行在 Cloudflare，使用 `Deploy Press Worker` workflow 的 `production` 目标。
-先部署 Press，再部署 edge-router；日常发布 `apply_migrations=false`，不执行切换回 Fly。
+日常发布仅部署 Press，`apply_migrations=false`。如果需要变更 Service Binding，在同一窗口先发布 Press，再通过独立的 `Deploy Edge Router Worker` 发布指定 SHA。
 Phoenix 领域修复需单独部署 API。Worker 资源、Secrets、独立 migration 与隔离 preview 的
 操作见 [运维工具](../../ops/press/README.md)；已执行证据见 [部署记录](../press/cloudflare-workers-deployment.md)。
 

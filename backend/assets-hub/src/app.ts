@@ -3,7 +3,7 @@
  *
  * Business position:
  *
- *   Dashboard / Phoenix capability
+ *   Workspace / Phoenix capability
  *     -> Assets Hub module
  *     -> R2 / measured result
  *     -> Phoenix asset state
@@ -68,11 +68,11 @@ const defaultCorsOrigins = [
   'https://groupher.localhost',
   'http://community.groupher.localhost',
   'https://community.groupher.localhost',
-  'http://dash.groupher.localhost:3103',
+  'http://ws.groupher.localhost:3103',
   'http://apply.groupher.localhost',
   'https://apply.groupher.localhost',
-  'http://dash.groupher.localhost',
-  'https://dash.groupher.localhost',
+  'http://ws.groupher.localhost',
+  'https://ws.groupher.localhost',
 ]
 
 const corsOrigin = (environment: Record<string, string | undefined>) => {
@@ -241,6 +241,14 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
     serviceAuthIssuer,
     serviceAuthJwksUrl,
   )
+  const managedRoot =
+    environment.DEV_HUB_MANAGED_ENVIRONMENT === 'true'
+      ? environment.DEV_HUB_PUBLIC_ROOT || 'groupher.localhost'
+      : undefined
+  if (managedRoot && !/^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(managedRoot)) {
+    throw new Error('Invalid Dev Hub public root for Assets Hub.')
+  }
+  const managedUploadOrigin = managedRoot ? `https://assets-hub.${managedRoot}` : undefined
   const localStore = localRuntime
     ? new LocalObjectStore(
         environment.ASSETS_HUB_LOCAL_STORAGE_DIR ||
@@ -363,7 +371,7 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
       const capability = verifyCapability(await parseCapabilityInput(context), environment)
       const uploadUrl = localStore
         ? (await localStore.createUpload(capability),
-          localStore.uploadUrl(capability.uploadRef, capability.canonicalUrl))
+          localStore.uploadUrl(capability.uploadRef, managedUploadOrigin || capability.canonicalUrl))
         : await createPresignedPutUrl({
             checksumSha256: capability.checksumSha256,
             contentType: capability.declaredMimeType,

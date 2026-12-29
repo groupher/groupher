@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
   alias GroupherServer.{CMS, Repo, Accounts}
   alias Accounts.Model.User
   alias CMS.Articles.Commands.CreateAndPublishArticleConfirmation, as: Confirmation
-  alias CMS.Articles.{Publication, Tags.Assignment}
+  alias CMS.Articles.{PostPublicationJoint, Publication, Tags.Assignment}
   alias CMS.Articles.WorkingCopy.{History, Store}
   alias CMS.Model.{ArticleSnapshot, ArticleWorkingCopy, Community}
 
@@ -170,13 +170,15 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
   defp create_and_publish(community, thread, attrs, actor, operation_ref, history_context) do
     {submission, attrs} = Map.pop(attrs, :widget_submission)
 
-    with {:ok, author} <- CMS.Articles.Persist.ensure_author_exists(actor),
+    with {:ok, preparation} <- PostPublicationJoint.prepare(thread, [], community.id),
+         {:ok, author} <- CMS.Articles.Persist.ensure_author_exists(actor),
          {:ok, article} <-
            CMS.Articles.Identity.create_loaded(
              community,
              thread,
              attrs,
              author,
+             operation_ref,
              if(submission && submission[:visibility] == "admins_only",
                do: :admins_only,
                else: :public
@@ -216,7 +218,9 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
            ),
          {:ok, _source} <-
            CMS.Widgets.Submissions.record_post(submission, community, article, actor),
-         {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref) do
+         {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref),
+         {:ok, _publication} <- PostPublicationJoint.finish(preparation, published, operation_ref),
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.article(article, operation_ref, :create) do
       {:ok, Map.put(published, :working_copy, work)}
     end
   end

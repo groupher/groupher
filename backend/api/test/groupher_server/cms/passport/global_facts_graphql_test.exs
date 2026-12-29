@@ -1,9 +1,9 @@
-defmodule GroupherServer.Test.CMS.Passport.GlobalFactsGraphqlTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalFactsGraphqlTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.CMS
-  alias CMS.Model.GlobalPassport
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.Model.GlobalPassport
   alias GroupherServerWeb.Schema
 
   @query "query { currentGlobalPassport { isRoot permissions } }"

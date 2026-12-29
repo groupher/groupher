@@ -4,6 +4,7 @@ import useEnable from '~/hooks/useEnable'
 import useViewingThread from '~/hooks/useViewingThread'
 import AccountUnit from '~/ui/AccountUnit'
 import Sticky from '~/ui/Sticky'
+import CommunitySubscription from '~/unit/CommunitySubscription'
 import FileTree from '~/unit/DocThread/FileTree'
 import PinedTree from '~/unit/DocThread/PinedTree'
 import SocialList from '~/unit/SocialList'
@@ -24,6 +25,7 @@ export default function SidebarLayout() {
       <Sticky>
         <div className={s.innerWrapper}>
           <CommunityBrief />
+          <CommunitySubscription />
           <div className={cn(s.divider, 'mt-5 mb-2')} />
           {activeThread !== THREAD.DOC && (
             <>

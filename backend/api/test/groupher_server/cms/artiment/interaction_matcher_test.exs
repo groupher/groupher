@@ -15,7 +15,7 @@ defmodule GroupherServer.Test.CMS.Artiment.InteractionMatcherTest do
     PostReactionInfo
   }
 
-  test "matches a complete interaction definition by kind, schema, and struct" do
+  test "matches a complete interaction definition by type, schema, and struct" do
     expected = %{
       artiment: :post,
       model: Article,

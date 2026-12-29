@@ -1,6 +1,6 @@
 defmodule GroupherServerWeb.Widget.PublicEndpoint do
   @moduledoc """
-  Dispatches the Widget variant of /api/graphql before cookie authentication
+  Dispatches /api/widget/graphql before cookie authentication
   and platform CORS. Each published operation executes with an anonymous actor.
 
       Customer origin -> installation policy -> anonymous schema context
@@ -14,11 +14,10 @@ defmodule GroupherServerWeb.Widget.PublicEndpoint do
 
   def init(opts), do: opts
 
-  def call(%{request_path: "/api/graphql"} = conn, _opts) do
+  def call(%{request_path: "/api/widget/graphql"} = conn, _opts) do
     ids = for {"widgetId", id} <- URI.query_decoder(conn.query_string), do: id
 
     case ids do
-      [] -> conn
       [id] -> authorize(prepare(conn), id)
       _ -> reject(prepare(conn), 400, "WIDGET_INVALID_ID")
     end

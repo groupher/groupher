@@ -126,7 +126,7 @@ backend/api/lib/groupher_server/accounts/collect_folders/error_cat.ex
 backend/api/lib/groupher_server/cms/error_cat.ex
 backend/api/lib/groupher_server/cms/gate/error_cat.ex
 backend/api/lib/groupher_server/cms/gate/rate_limit/error_cat.ex
-backend/api/lib/groupher_server/cms/passport/error_cat.ex
+backend/api/lib/groupher_server/cms/gate/passport_access/error_cat.ex
 backend/api/lib/groupher_server/cms/comments/error_cat.ex
 backend/api/lib/groupher_server/cms/communities/error_cat.ex
 backend/api/lib/groupher_server/cms/articles/error_cat.ex
@@ -142,7 +142,7 @@ GroupherServer.Accounts.CollectFolders.ErrorCat
 GroupherServer.CMS.ErrorCat
 GroupherServer.CMS.Gate.ErrorCat
 GroupherServer.CMS.Gate.RateLimit.ErrorCat
-GroupherServer.CMS.Passport.ErrorCat
+GroupherServer.CMS.Gate.PassportAccess.ErrorCat
 GroupherServer.CMS.Comments.ErrorCat
 GroupherServer.CMS.Communities.ErrorCat
 GroupherServer.CMS.Articles.ErrorCat
@@ -207,7 +207,7 @@ defmodule GroupherServer.ErrorCat do
     GroupherServer.CMS.ErrorCat,
     GroupherServer.CMS.Gate.ErrorCat,
     GroupherServer.CMS.Gate.RateLimit.ErrorCat,
-    GroupherServer.CMS.Passport.ErrorCat,
+    GroupherServer.CMS.Gate.PassportAccess.ErrorCat,
     GroupherServer.CMS.Comments.ErrorCat,
     GroupherServer.CMS.Communities.ErrorCat,
     GroupherServer.CMS.Articles.ErrorCat

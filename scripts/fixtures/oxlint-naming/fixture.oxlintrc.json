@@ -1,0 +1,12 @@
+{
+  "jsPlugins": [
+    {
+      "name": "groupher-naming",
+      "specifier": "../../oxlint-plugin-naming.mjs"
+    }
+  ],
+  "rules": {
+    "groupher-naming/no-kind-field": "warn",
+    "groupher-naming/no-get-prefix": "warn"
+  }
+}

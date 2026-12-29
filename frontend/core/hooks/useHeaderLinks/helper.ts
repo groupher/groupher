@@ -1,4 +1,4 @@
-import { DASH_SITE_URL } from '~/config'
+import { WORKSPACE_SITE_URL } from '~/config'
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
 import { ROUTE } from '~/const/route'
 import type { TLinkChild, TLinkItem, TResolvedHeaderLinkItem } from '~/spec'
@@ -6,7 +6,7 @@ import type { TLinkChild, TLinkItem, TResolvedHeaderLinkItem } from '~/spec'
 import { MORE_TAB } from './constant'
 
 const getAboutPath = (community: string): string => `/${community}/${ROUTE.ABOUT}`
-const getDashboardPath = (community: string): string => `${DASH_SITE_URL}/${community}`
+const getWorkspacePath = (community: string): string => `${WORKSPACE_SITE_URL}/${community}`
 
 type TLegacyHeaderLinkItem = {
   id?: string
@@ -57,7 +57,7 @@ const isMoreTabFixedUrl = (url: string, community: string): boolean => {
 
   return (
     normalized === normalizeUrl(getAboutPath(community)) ||
-    normalized === normalizeUrl(getDashboardPath(community))
+    normalized === normalizeUrl(getWorkspacePath(community))
   )
 }
 
@@ -170,9 +170,9 @@ export const resolveHeaderLinks = (
   if (isAdmin) {
     moreTabLinks.push(
       asMoreTabLink(
-        MORE_TAB.DASHBOARD_ID,
-        MORE_TAB.DASHBOARD_TITLE_KEY,
-        getDashboardPath(community),
+        MORE_TAB.WORKSPACE_ID,
+        MORE_TAB.WORKSPACE_TITLE_KEY,
+        getWorkspacePath(community),
       ),
     )
   }

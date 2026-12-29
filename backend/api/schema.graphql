@@ -18,9 +18,11 @@ type RootQueryType {
 
   widgetDocTree: WidgetPublicContent
 
-  apiTokenGrantOptions(community: String!): [String!]!
+  credentialCommunities: [Community!]!
 
-  pagedApiTokens(community: String!, pagi: OffsetPagiInput): ApiTokenPage!
+  credentialGrantOptions(mode: CredentialMode!, community: String!): [CredentialActionOption!]!
+
+  pagedCredentials(mode: CredentialMode, community: String, status: CredentialStatus, pagi: OffsetPagiInput): CredentialPage!
 
   oauthLinkSummary(ref: String!, browserSessionRef: String!): OauthLinkSummary
 
@@ -99,7 +101,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: PostThread
+    thread: PostThread = POST
   ): PostPage
 
   "List blogs published by the user with the given login."
@@ -114,7 +116,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: BlogThread
+    thread: BlogThread = BLOG
   ): BlogPage
 
   "List changelogs published by the user with the given login."
@@ -129,7 +131,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: ChangelogThread
+    thread: ChangelogThread = CHANGELOG
   ): ChangelogPage
 
   "List docs published by the user with the given login."
@@ -144,7 +146,7 @@ type RootQueryType {
     pagi: PagiInput
 
     "Article thread selected by this query."
-    thread: DocThread
+    thread: DocThread = DOC
   ): DocPage
 
   "社区诊断日志"
@@ -155,6 +157,17 @@ type RootQueryType {
 
   "社区诊断日志"
   communityLog(community: String!, filter: CommunityLogFilter, eventId: ID!): CommunityLog
+
+  "当前社区的诊断发现"
+  pagedCommunityFindings(community: String!, filter: CommunityFindingFilter, cursor: String, first: Int): CommunityFindings
+
+  "当前社区的诊断发现详情"
+  communityFinding(community: String!, findingId: ID!): CommunityFinding
+
+  "当前社区发现的诊断证据"
+  communityFindingEvidence(
+    community: String!, findingId: ID!, filter: CommunityFindingEvidenceFilter, snapshotToken: String!, cursor: String, first: Int
+  ): CommunityFindingEvidence
 
   "Admin candidates excluding current members and pending requests"
   adminCandidates(communityRef: String!, name: String!): [CommonUser!]!
@@ -228,7 +241,7 @@ type RootQueryType {
   "Paged immutable editing and publication events for one Article"
   pagedArticleEvents(articleId: ID!, pagi: Json, type: ArticleEventType, actorId: ID): Json!
 
-  "One immutable Article event and its before\/after Diff"
+  "One immutable Article event and its before/after Diff"
   articleEvent(articleId: ID!, eventId: ID!, pagi: Json): Json
 
   "Compares explicit saved Article versions"
@@ -239,7 +252,7 @@ type RootQueryType {
 
   "Hourly business metrics for one readable Article"
   articleInsights(
-    article: ArticlePathInput!, from: DateTime, to: DateTime, metrics: [ArticleInsightsMetric!], interval: ArticleInsightsInterval, emotion: ArticleEmotion, actorTypes: [ArticleInsightsActorType!], isAuthenticated: Boolean
+    article: ArticlePathInput!, from: DateTime, to: DateTime, metrics: [ArticleInsightsMetric!], interval: ArticleInsightsInterval = HOUR, emotion: ArticleEmotion, actorTypes: [ArticleInsightsActorType!], isAuthenticated: Boolean
   ): ArticleInsightsTrend!
 
   "Distinct accounts interacting in a period, by method and emotion."
@@ -252,7 +265,7 @@ type RootQueryType {
     article: ArticlePathInput!, scope: ArticleParticipationScope!, from: DateTime!, to: DateTime!, method: ArticleInteractionKind, emotion: ArticleEmotion, pagi: PagiInput
   ): ArticleInteractionMemberPage!
 
-  "Current public Article headline stats for one Community\/thread batch"
+  "Current public Article headline stats for one Community/thread batch"
   articleStats(community: String!, thread: Thread!, innerIds: [ID!]!): [ArticleStats!]!
 
   "Safe Community Activity timeline across readable resource streams"
@@ -289,7 +302,7 @@ type RootQueryType {
   trashedArticle(id: ID!, community: String!, thread: Thread!): TrashedArticle
 
   "Built-in community Web Analysis summary"
-  analysisWebSummary(community: String!, days: Int): AnalysisWebSummary
+  analysisWebSummary(community: String!, days: Int = 7): AnalysisWebSummary
 
   "Public Umami website id for built-in community Analysis tracking"
   analysisTrackingWebsiteId(community: String!): String
@@ -298,25 +311,25 @@ type RootQueryType {
   analysisVisitorLocationMap(community: String!): AnalysisVisitorLocationMap
 
   "Built-in community Analysis Trends summary and chart"
-  analysisTrendsOverview(community: String!, days: Int): AnalysisTrendsOverview
+  analysisTrendsOverview(community: String!, days: Int = 7): AnalysisTrendsOverview
 
   "Current active visitors for the built-in community Analysis"
   analysisActiveVisitors(community: String!): AnalysisWebActive
 
   "One built-in community Analysis page dimension"
-  analysisTrendPages(community: String!, days: Int, dimension: AnalysisTrendPagesDimension!): AnalysisTrendPagesSection
+  analysisTrendPages(community: String!, days: Int = 7, dimension: AnalysisTrendPagesDimension!): AnalysisTrendPagesSection
 
   "One built-in community Analysis source dimension"
-  analysisTrendSources(community: String!, days: Int, dimension: AnalysisTrendSourcesDimension!): AnalysisTrendSourcesSection
+  analysisTrendSources(community: String!, days: Int = 7, dimension: AnalysisTrendSourcesDimension!): AnalysisTrendSourcesSection
 
   "One built-in community Analysis environment dimension"
-  analysisTrendEnvironment(community: String!, days: Int, dimension: AnalysisTrendEnvironmentDimension!): AnalysisTrendEnvironmentSection
+  analysisTrendEnvironment(community: String!, days: Int = 7, dimension: AnalysisTrendEnvironmentDimension!): AnalysisTrendEnvironmentSection
 
   "One built-in community Analysis location dimension"
-  analysisTrendLocation(community: String!, days: Int, dimension: AnalysisTrendLocationDimension!): AnalysisTrendLocationSection
+  analysisTrendLocation(community: String!, days: Int = 7, dimension: AnalysisTrendLocationDimension!): AnalysisTrendLocationSection
 
   "UTC weekly traffic cells for built-in community Analysis"
-  analysisTrendTraffic(community: String!, days: Int): AnalysisTrendTrafficSection
+  analysisTrendTraffic(community: String!, days: Int = 7): AnalysisTrendTrafficSection
 
   "dashboard theme preset registry"
   themePresets: [DsbThemePresetOption!]!
@@ -346,10 +359,10 @@ type RootQueryType {
   docsWorkspaceDeletePreview(community: String!, treeRevision: Int!, queueRevision: Int!, nodeId: ID!): DocsWorkspaceDeletePreview
 
   "public community docs cover"
-  docCover(community: String!, view: DocCoverView): DocCover
+  docCover(community: String!, view: DocCoverView = PUBLIC): DocCover
 
   "Look up a community by slug."
-  community(slug: String!, incViews: Boolean): Community
+  community(slug: String!, incViews: Boolean = true): Community
 
   "paged assets owned by a community"
   pagedCommunityAssets(community: String!, filter: CommunityAssetFilter, pagi: PagiInput): CommunityAssetPage
@@ -375,6 +388,12 @@ type RootQueryType {
   "communities with pagination info"
   pagedCommunities(filter: CommunitiesFilter, pagi: PagiInput): CommunityPage
 
+  "本人在当前社区可选择的公开 Post 站内提醒。"
+  communitySubscriptionChoice(community: String!): CommunitySubscriptionChoice
+
+  "仅分页读取本人当前有权访问的社区订阅。"
+  pagedOwnCommunitySubscriptions(pagi: PagiInput): CommunityPage
+
   "paged subscribers of a community"
   pagedCommunitySubscribers(community: String!, filter: UserListFilter, pagi: PagiInput): UserPage
 
@@ -382,7 +401,7 @@ type RootQueryType {
   categories: [Category!]!
 
   "get community tag groups"
-  communityTagGroups(community: String!, thread: Thread): [CommunityTagGroup]
+  communityTagGroups(community: String!, thread: Thread = POST): [CommunityTagGroup]
 
   "get community tag stats by community, thread and slug"
   communityTagStats(community: String!, thread: Thread!, slug: String!): CommunityTagStat
@@ -413,11 +432,8 @@ type RootQueryType {
   "Reads only the Comment number, body and body revision for editing"
   commentBody(comment: CommentPathInput!): CommentEditorContent
 
-  "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-  mentionedComment(community: String!, locator: MentionsGraphLocatorInput!): MentionedCommentContent
-
-  "Comment Lite page using the shared offset\/cursor pagination contract"
-  commentPage(article: ArticlePathInput!, mode: CommentsMode, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
+  "Comment Lite page using the shared offset/cursor pagination contract"
+  commentPage(article: ArticlePathInput!, mode: CommentsMode = REPLIES, filter: CommentPageFilter, pagi: PagiInput): CommentPage!
 
   "get paged article comments participants"
   pagedCommentsParticipants(article: ArticlePathInput!, pagi: PagiInput): UserPage
@@ -426,29 +442,26 @@ type RootQueryType {
   commentReplyPage(comment: CommentPathInput!, filter: CommentPageFilter, pagi: PagiInput): CommentReplyPage!
 
   "mentions created by an artiment"
-  mentions(community: String!, source: MentionsGraphLocatorInput!, pagi: PagiInput): ArtimentMentionPage
+  mentions(community: String!, source: MentionsGraphLocatorInput!, after: String, first: Int = 20): ArtimentMentionPage!
 
   "artiments mentioning an internal target"
-  mentionedBy(community: String!, target: MentionTargetInput!, pagi: PagiInput): ArtimentMentionPage
+  mentionedBy(community: String!, target: MentionTargetInput!, after: String, first: Int = 20): ArtimentMentionPage!
 
   "Pages mention relationships around a focused resource in a community."
-  mentionsGraph(community: String!, focus: MentionsGraphLocatorInput!, after: String, first: Int): MentionsGraphPage!
+  mentionsGraph(community: String!, focus: MentionsGraphLocatorInput!, after: String, first: Int = 20): MentionsGraphPage!
 
   "Reads Artiment title, URL and body status by stable resource identity"
   artimentStatus(community: String!, locator: ArtimentStatusInput!): ArtimentStatus
 
-  "Reads the revision of the mention graph around a focused resource."
-  mentionsGraphRevision(community: String!, focus: MentionsGraphLocatorInput!): ID!
-
   "Pages article comments associated with a focused mention graph resource."
-  mentionsGraphArticleComments(community: String!, focus: MentionsGraphLocatorInput!, after: ID, first: Int): MentionsGraphArticleCommentsPage!
+  mentionsGraphArticleComments(community: String!, focus: MentionsGraphLocatorInput!, after: String, first: Int = 20): MentionsGraphArticleCommentsPage!
 
   "search communities by title"
   searchCommunities(title: String!, category: String): [Community!]!
 
   "Scheduled rows overlapping a UTC window, or a separate page of unscheduled Tickets."
   ticketTimeline(
-    community: String!, windowStart: DateTime!, windowEnd: DateTime!, unscheduled: Boolean, filter: TicketFilter, pagi: PagiInput
+    community: String!, windowStart: DateTime!, windowEnd: DateTime!, unscheduled: Boolean = false, filter: TicketFilter, pagi: PagiInput
   ): TicketTimelinePage!
 
   "Incoming and outgoing edges visible in the Ticket workbench."
@@ -503,20 +516,23 @@ type RootQueryType {
   "get open graph info by url"
   openGraphInfo(url: String!): OpenGraph
 
-  "Article Lite page using the shared offset\/cursor pagination contract"
-  postPage(pagi: PagiInput, filter: PostFilter, thread: PostThread): PostPage!
+  "Article Lite page using the shared offset/cursor pagination contract"
+  postPage(pagi: PagiInput, filter: PostFilter, thread: PostThread = POST): PostPage!
 
-  "Changelog Lite page using the shared offset\/cursor pagination contract"
-  changelogPage(pagi: PagiInput, filter: ChangelogFilter, thread: ChangelogThread): ChangelogPage!
+  "Changelog Lite page using the shared offset/cursor pagination contract"
+  changelogPage(pagi: PagiInput, filter: ChangelogFilter, thread: ChangelogThread = CHANGELOG): ChangelogPage!
 
   "Blog Lite page using the shared pagination contract"
-  blogPage(pagi: PagiInput, filter: ArticlePageFilter, thread: BlogThread): BlogPage!
+  blogPage(pagi: PagiInput, filter: ArticlePageFilter, thread: BlogThread = BLOG): BlogPage!
 
   "Doc Lite page using the shared pagination contract"
-  docPage(pagi: PagiInput, filter: ArticlePageFilter, thread: DocThread): DocPage!
+  docPage(pagi: PagiInput, filter: ArticlePageFilter, thread: DocThread = DOC): DocPage!
 
   "Search Article and Comment content through the unified Artiment index"
   searchArtiments(query: SearchArtimentsQueryInput!, pagi: PagiInput): SearchArtimentPage!
+
+  "Search public articles in the owned index for one community."
+  searchOwnedArticles(text: String!, communityRef: String!, thread: ArticleThread!, pagi: PagiInput): OwnedArticleSearchPage
 
   "List users who have upvoted the article."
   upvotedUsers(
@@ -561,7 +577,7 @@ type RootQueryType {
   ): Doc!
 
   "Lists pending content reviews in a review scope."
-  pendingArtimentReviews(scope: ReviewBotScopeInput!, limit: Int, offset: Int): [CmsArtimentReview!]!
+  pendingArtimentReviews(scope: ReviewBotScopeInput!, limit: Int = 50, offset: Int = 0): [CmsArtimentReview!]!
 
   "Loads the current review for a content target."
   artimentReview(target: ArtimentReviewTargetInput!): CmsArtimentReview
@@ -570,7 +586,7 @@ type RootQueryType {
   artimentReviewNotice(target: ArtimentReviewTargetInput!): ArtimentReviewNotice
 
   "Lists past reviews for a content target."
-  artimentReviewHistory(target: ArtimentReviewTargetInput!, limit: Int, offset: Int): [CmsArtimentReview!]!
+  artimentReviewHistory(target: ArtimentReviewTargetInput!, limit: Int = 50, offset: Int = 0): [CmsArtimentReview!]!
 
   "Loads the Press configuration for a community."
   pressConfig(community: String!): PressConfig
@@ -610,6 +626,131 @@ type RootQueryType {
 
   "Loads ReviewBot policy for a scope and subject type."
   reviewBotConfig(scope: ReviewBotScopeInput!, subjectType: ReviewBotSubjectType!): ReviewBotConfig!
+
+  "读取固定窗口内的 MCP 工具调用统计。"
+  mcpInsightsOverview(filter: McpCallFilter): McpInsightsOverview!
+
+  "按平台权限读取可追到原调用的 Agent 反馈。"
+  pagedMcpFeedback(filter: McpCallFilter, category: String, first: Int, after: String): McpFeedbackPage!
+
+  "列出持有平台 MCP Insights 读取权限的管理员可见的调用摘要。"
+  pagedMcpCalls(filter: McpCallFilter, first: Int, after: String): McpCalls!
+
+  "在相同筛选和平台权限下读取指定调用。"
+  mcpCall(callId: ID!, filter: McpCallFilter): McpCall
+
+  "分页列出合法平台读取者可查看的 MCP 发现。"
+  pagedMcpFindings(
+    component: String, detector: String, includeInactive: Boolean, status: FindingStatus, sort: FindingSort, periods: MonitorPeriods, period: MonitorPeriod, from: DateTime, until: DateTime, first: Int, after: String
+  ): McpFindings!
+
+  "获取平台 MCP 发现及其用于下钻的固定窗口。"
+  mcpFinding(findingId: ID!): McpFinding
+
+  "沿用发现窗口分页读取脱敏 MCP 调用证据。"
+  mcpFindingEvidence(
+    findingId: ID!, filter: McpFindingEvidenceFilter, snapshotToken: String!, review: Boolean, history: Boolean, first: Int, after: String
+  ): McpFindingEvidence!
+
+  communityMcpOverview(community: String!, filter: McpCallFilter): McpInsightsOverview!
+
+  pagedCommunityMcpFeedback(community: String!, filter: McpCallFilter, category: String, first: Int, after: String): McpFeedbackPage!
+
+  pagedCommunityMcpCalls(community: String!, filter: McpCallFilter, first: Int, after: String): McpCalls!
+
+  communityMcpCall(community: String!, callId: ID!, filter: McpCallFilter): McpCall
+
+  pagedCommunityMcpFindings(
+    community: String!, component: String, detector: String, includeInactive: Boolean, status: FindingStatus, sort: FindingSort, periods: MonitorPeriods, period: MonitorPeriod, from: DateTime, until: DateTime, first: Int, after: String
+  ): McpFindings!
+
+  communityMcpFinding(community: String!, findingId: ID!): McpFinding
+
+  communityMcpFindingEvidence(
+    community: String!, findingId: ID!, filter: McpFindingEvidenceFilter, snapshotToken: String!, first: Int, after: String
+  ): McpFindingEvidence!
+
+  "用相同的窗口和规则对照两个 Worker 发版样本。"
+  mcpFindingVersionComparison(
+    findingId: ID!, baselineRelease: String!, currentRelease: String!, windowStart: DateTime, windowEnd: DateTime
+  ): McpFindingVersionComparison
+
+  "预览 MCP 发现的脱敏反馈稿或已有产品项关联。"
+  previewMcpFindingProductLink(
+    findingId: ID!, community: String!, productType: McpFindingProductType!, targetRef: String
+  ): McpFindingProductPreview
+
+  "平台业务日志"
+  pagedPlatformLogs(filter: CommunityLogFilter, cursor: String): CommunityLogs
+
+  "平台业务日志"
+  platformLogStats(filter: CommunityLogFilter): CommunityLogStats
+
+  "平台业务日志"
+  platformLog(filter: CommunityLogFilter, eventId: ID!): CommunityLog
+
+  "平台的诊断发现"
+  pagedPlatformFindings(filter: CommunityFindingFilter, cursor: String, first: Int): CommunityFindings
+
+  "平台的诊断发现详情"
+  platformFinding(findingId: ID!): CommunityFinding
+
+  "平台发现的诊断证据"
+  platformFindingEvidence(
+    findingId: ID!, filter: CommunityFindingEvidenceFilter, snapshotToken: String!, cursor: String, first: Int
+  ): CommunityFindingEvidence
+
+  pagedPlatformApiEvents(filter: ApiObservationFilter!, cursor: String, snapshotToken: String, first: Int): ApiObservations
+
+  pagedCommunityApiEvents(
+    community: String!, filter: ApiObservationFilter!, cursor: String, snapshotToken: String, first: Int
+  ): ApiObservations
+
+  platformApiObservation(recordType: ApiObservationType!, recordId: ID!): ApiObservationDetail
+
+  communityApiObservation(community: String!, recordType: ApiObservationType!, recordId: ID!): ApiObservationDetail
+
+  platformApiStats(filter: ApiObservationFilter!, buckets: [ApiTimeBucketInput!], slowThresholdMs: Int): ApiStats
+
+  communityApiStats(
+    community: String!, filter: ApiObservationFilter!, buckets: [ApiTimeBucketInput!], slowThresholdMs: Int
+  ): ApiStats
+
+  pagedCommunityApiFindings(community: String!, filter: CommunityFindingFilter, first: Int, cursor: String): CommunityFindings
+
+  communityApiFinding(community: String!, findingId: ID!): CommunityFinding
+
+  communityApiFindingEvidence(community: String!, findingId: ID!, snapshotToken: String!, first: Int, cursor: String): ApiFindingEvidence
+
+  communityApiFindingGroups(community: String!, filter: CommunityFindingFilter): MonitorFindingGroups
+
+  pagedPlatformApiFindings(filter: CommunityFindingFilter, first: Int, cursor: String): CommunityFindings
+
+  platformApiFinding(findingId: ID!): CommunityFinding
+
+  platformApiFindingEvidence(findingId: ID!, snapshotToken: String!, first: Int, cursor: String): ApiFindingEvidence
+
+  platformApiFindingGroups(filter: CommunityFindingFilter): MonitorFindingGroups
+
+  communityLogsSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  communityLogsFindingGroups(community: String!, filter: CommunityFindingFilter): MonitorFindingGroups
+
+  communityMcpSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  communityMcpFindingGroups(community: String!, filter: CommunityFindingFilter): MonitorFindingGroups
+
+  communityApiSummary(community: String!, from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  platformLogsSummary(from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  platformLogsFindingGroups(filter: CommunityFindingFilter): MonitorFindingGroups
+
+  platformMcpSummary(from: DateTime!, until: DateTime!): MonitorSourceSummary
+
+  platformMcpFindingGroups(filter: CommunityFindingFilter): MonitorFindingGroups
+
+  platformApiSummary(from: DateTime!, until: DateTime!): MonitorSourceSummary
 }
 
 type RootMutationType {
@@ -627,9 +768,25 @@ type RootMutationType {
 
   rotateWidgetInstallation(community: String!, publicId: String!): WidgetInstallation!
 
-  createApiToken(community: String!, name: String!, expiresAt: DateTime!, permissions: Json!): CreateApiTokenPayload!
+  createCredential(mode: CredentialMode!, name: String!, expiresAt: DateTime!, grants: [CredentialGrantInput!]!): CreateCredentialPayload!
 
-  revokeApiToken(community: String!, id: ID!): ApiToken!
+  addCredentialGrant(id: ID!, community: String!, permissions: Json!): Credential!
+
+  updateCredentialGrant(id: ID!, community: String!, permissions: Json!): Credential!
+
+  rotateCredential(id: ID!): CreateCredentialPayload!
+
+  revokeCredentialGrant(id: ID!, community: String!): Credential!
+
+  revokeCredential(id: ID!): Credential!
+
+  "使用当前管理权限和处置版本更新 MCP Finding。"
+  updateMcpFindingStatus(findingId: ID!, status: FindingStatus!, expectedVersion: Int!, release: String): McpFinding
+
+  "经目标社区写权限复核后提交有签名的产品预览。"
+  commitMcpFindingProductLink(
+    findingId: ID!, community: String!, productType: McpFindingProductType!, targetRef: String, previewToken: String!, commandId: ID!
+  ): McpFindingProductLink
 
   "Exchange an acceptance credential for a browser session through the Auth service."
   redeemProductionSeedLogin(credential: String!, browserSession: BrowserSessionMetadataInput): BrowserSigninResult
@@ -697,10 +854,10 @@ type RootMutationType {
   removeFromCollect(article: ArticlePathInput!, folderId: ID!, commandId: ID!): ArticleCollectResult
 
   "Mark the selected mentions or notifications in the viewer's mailbox as read."
-  markRead(ids: [ID], type: MailboxType): Done
+  markRead(ids: [ID], type: MailboxType = MENTION): Done
 
   "Mark all messages of the selected type in the viewer's mailbox as read."
-  markReadAll(type: MailboxType): Done
+  markReadAll(type: MailboxType = MENTION): Done
 
   "Create an Application-scoped Community Logo upload intent"
   createCommunityApplicationLogoUploadIntent(input: ApplicationLogoUploadInput!): ApplicationLogoUploadIntent!
@@ -763,25 +920,25 @@ type RootMutationType {
 
   "create a tag"
   createCommunityTag(
-    commandId: ID!, title: String!, slug: String!, color: RainbowColor!, layout: String, community: String!, groupId: ID!, thread: Thread, extra: [String], marker: MarkerInput
+    commandId: ID!, title: String!, slug: String!, color: RainbowColor!, layout: String, community: String!, groupId: ID!, thread: Thread = POST, extra: [String], marker: MarkerInput
   ): CommunityTag
 
   "update a tag"
   updateCommunityTag(
-    commandId: ID!, id: ID!, community: String!, title: String, layout: String, desc: String, slug: String, color: RainbowColor, groupId: ID, thread: Thread, extra: [String], marker: MarkerInput
+    commandId: ID!, id: ID!, community: String!, title: String, layout: String, desc: String, slug: String, color: RainbowColor, groupId: ID, thread: Thread = POST, extra: [String], marker: MarkerInput
   ): CommunityTag
 
   "create a tag group"
-  createCommunityTagGroup(commandId: ID!, title: String!, community: String!, thread: Thread): CommunityTagGroup
+  createCommunityTagGroup(commandId: ID!, title: String!, community: String!, thread: Thread = POST): CommunityTagGroup
 
   "update a tag group"
-  updateCommunityTagGroup(commandId: ID!, id: ID!, community: String!, title: String!, thread: Thread): CommunityTagGroup
+  updateCommunityTagGroup(commandId: ID!, id: ID!, community: String!, title: String!, thread: Thread = POST): CommunityTagGroup
 
   "delete a tag group"
-  deleteCommunityTagGroup(commandId: ID!, id: ID!, community: String!, thread: Thread): CommunityTagGroup
+  deleteCommunityTagGroup(commandId: ID!, id: ID!, community: String!, thread: Thread = POST): CommunityTagGroup
 
   "delete a tag by thread"
-  deleteCommunityTag(commandId: ID!, id: ID!, community: String!, thread: Thread): CommunityTag
+  deleteCommunityTag(commandId: ID!, id: ID!, community: String!, thread: Thread = POST): CommunityTag
 
   "Create an Admin invitation or submit the current user's application"
   createCommunityAdminRequest(
@@ -1042,6 +1199,11 @@ type RootMutationType {
   "unset category to a community"
   unsetCategory(commandId: ID!, community: String!, categoryId: ID!): Community
 
+  "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"
+  updateCommunitySubscription(
+    community: String!, commandId: ID!, action: CommunitySubscriptionAction!, subscriptionId: ID!, revision: Int!
+  ): CommunitySubscriptionUpdate
+
   "subscribe a community so it can appear in sidebar"
   subscribeCommunity(commandId: ID!, community: String!): Community
 
@@ -1055,22 +1217,24 @@ type RootMutationType {
   unsetCommunityTag(commandId: ID!, article: ArticlePathInput!, communityTagId: ID!): Article
 
   "reindex tags in given group"
-  reindexTagsInGroup(commandId: ID!, community: String!, thread: Thread, groupId: ID!, tags: [ReindexTagInput]): Done
+  reindexTagsInGroup(commandId: ID!, community: String!, thread: Thread = POST, groupId: ID!, tags: [ReindexTagInput]): Done
 
   "reindex tags across groups"
-  reindexCommunityTags(commandId: ID!, community: String!, thread: Thread, tags: [ReindexCommunityTagInput]): Done
+  reindexCommunityTags(commandId: ID!, community: String!, thread: Thread = POST, tags: [ReindexCommunityTagInput]): Done
 
   "reindex tag groups"
-  reindexCommunityTagGroups(commandId: ID!, community: String!, thread: Thread, groups: [ReindexCommunityTagGroupInput]): Done
+  reindexCommunityTagGroups(
+    commandId: ID!, community: String!, thread: Thread = POST, groups: [ReindexCommunityTagGroupInput]
+  ): Done
 
   "mirror article to other community"
-  mirrorArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID]): Article
+  mirrorArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID] = []): Article
 
   "unmirror article for community"
   unmirrorArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!): Article
 
   "move article to other community"
-  moveArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID]): Article
+  moveArticle(commandId: ID!, article: ArticlePathInput!, targetCommunity: String!, communityTags: [ID] = []): Article
 
   "set cat for a post"
   setPostCat(article: ArticlePathInput!, cat: ArticleCatEnum!, commandId: ID!): Post
@@ -1573,7 +1737,7 @@ type RootMutationType {
   updateDashboardBaseInfo(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = BASE_INFO
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1613,7 +1777,7 @@ type RootMutationType {
   updateDashboardSeo(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = SEO
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1675,7 +1839,7 @@ type RootMutationType {
 
   "Updates the community-wide list interaction preference"
   updateDashboardPagiMode(
-    community: String!, dsbSection: DsbSection, expectedRevision: Int!, mode: PagiMode!, mobileMode: PagiMode!, commandId: ID!
+    community: String!, dsbSection: DsbSection = PAGI_MODE, expectedRevision: Int!, mode: PagiMode!, mobileMode: PagiMode!, commandId: ID!
   ): Dsb
 
   "Prepares the generated images for one current-theme Wallpaper save"
@@ -1688,7 +1852,7 @@ type RootMutationType {
   updateDashboardEnable(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = ENABLE
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1744,14 +1908,14 @@ type RootMutationType {
 
   "update thread-specific emotion settings in dashboard"
   updateDashboardThreadEmotions(
-    community: String!, dsbSection: DsbSection, commandId: ID!, post: [EmotionType], blog: [EmotionType], changelog: [EmotionType], doc: [EmotionType], postComment: [EmotionType], blogComment: [EmotionType], changelogComment: [EmotionType], docComment: [EmotionType]
+    community: String!, dsbSection: DsbSection = THREAD_EMOTIONS, commandId: ID!, post: [EmotionType], blog: [EmotionType], changelog: [EmotionType], doc: [EmotionType], postComment: [EmotionType], blogComment: [EmotionType], changelogComment: [EmotionType], docComment: [EmotionType]
   ): Dsb
 
   "update layout in dashboard"
   updateDashboardLayout(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = LAYOUT
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1853,7 +2017,7 @@ type RootMutationType {
   updateDashboardRss(
     community: String!
 
-    dsbSection: DsbSection
+    dsbSection: DsbSection = RSS
 
     "Client command ID; reuse it when retrying the same write."
     commandId: ID!
@@ -1866,36 +2030,42 @@ type RootMutationType {
   ): Dsb
 
   "update name alias in dashboard"
-  updateDashboardNameAlias(community: String!, dsbSection: DsbSection, commandId: ID!, nameAlias: [DsbAliasMap]): Dsb
+  updateDashboardNameAlias(
+    community: String!, dsbSection: DsbSection = NAME_ALIAS, commandId: ID!, nameAlias: [DsbAliasMap]
+  ): Dsb
 
   "update header links in dashboard"
-  updateDashboardHeaderLinks(community: String!, dsbSection: DsbSection, commandId: ID!, headerLinks: [DsbLinkMap]): Dsb
+  updateDashboardHeaderLinks(
+    community: String!, dsbSection: DsbSection = HEADER_LINKS, commandId: ID!, headerLinks: [DsbLinkMap]
+  ): Dsb
 
   "update footer links in dashboard"
-  updateDashboardFooterLinks(community: String!, dsbSection: DsbSection, commandId: ID!, footerLinks: [DsbLinkMap]): Dsb
+  updateDashboardFooterLinks(
+    community: String!, dsbSection: DsbSection = FOOTER_LINKS, commandId: ID!, footerLinks: [DsbLinkMap]
+  ): Dsb
 
   "update footer oneline links in dashboard"
   updateDashboardFooterOnelineLinks(
-    community: String!, dsbSection: DsbSection, commandId: ID!, footerOnelineLinks: [DsbLinkChildMap]
+    community: String!, dsbSection: DsbSection = FOOTER_ONELINE_LINKS, commandId: ID!, footerOnelineLinks: [DsbLinkChildMap]
   ): Dsb
 
   "update social links in dashboard"
   updateDashboardSocialLinks(
-    community: String!, dsbSection: DsbSection, commandId: ID!, socialLinks: [DsbSocialLinkMap]
+    community: String!, dsbSection: DsbSection = SOCIAL_LINKS, commandId: ID!, socialLinks: [DsbSocialLinkMap]
   ): Dsb
 
   "update media reports in dashboard"
   updateDashboardMediaReports(
-    community: String!, dsbSection: DsbSection, commandId: ID!, mediaReports: [DsbMediaReportMap]
+    community: String!, dsbSection: DsbSection = MEDIA_REPORTS, commandId: ID!, mediaReports: [DsbMediaReportMap]
   ): Dsb
 
   "update third-party analytics integrations in dashboard"
   updateDashboardThirdPartyAnalytics(
-    community: String!, dsbSection: DsbSection, commandId: ID!, thirdPartyAnalytics: [DsbThirdPartyAnalyticsInput]
+    community: String!, dsbSection: DsbSection = THIRD_PARTY_ANALYTICS, commandId: ID!, thirdPartyAnalytics: [DsbThirdPartyAnalyticsInput]
   ): Dsb
 
   "update docs FAQ in dashboard"
-  updateDashboardDocFaq(community: String!, dsbSection: DsbSection, commandId: ID!, docFaq: DsbDocFaqInput!): Dsb
+  updateDashboardDocFaq(community: String!, dsbSection: DsbSection = DOC_FAQ, commandId: ID!, docFaq: DsbDocFaqInput!): Dsb
 
   "Updates a community's Press configuration."
   updatePressConfig(input: UpdatePressConfigInput!, commandId: ID!): PressConfigPayload
@@ -1918,7 +2088,7 @@ type RootMutationType {
 
   "Resolve a Doc's post-publication conflict into its default working copy"
   resolveDocsPostPublish(
-    commandId: ID!, community: String!, articleId: ID!, workingCopyId: ID!, defaultRevision: Int!, publicSnapshotId: ID!, choices: [DocsMergeChoiceInput!]!
+    commandId: ID!, community: String!, articleId: ID!, workingCopyId: ID!, defaultRevision: Int!, publicSnapshotId: ID!, choices: [DocsMergeChoiceInput!]! = []
   ): DocsPostPublishResolution
 
   "Save the queued working copy of a Doc"
@@ -1982,7 +2152,7 @@ type RootMutationType {
 
   "Merge the current default Doc copy into its queued copy"
   mergeDocsQueueCopy(
-    commandId: ID!, community: String!, queueRevision: Int!, articleId: ID!, defaultRevision: Int!, workingCopyRevision: Int!, choices: [DocsMergeChoiceInput!]!
+    commandId: ID!, community: String!, queueRevision: Int!, articleId: ID!, defaultRevision: Int!, workingCopyRevision: Int!, choices: [DocsMergeChoiceInput!]! = []
   ): DocsQueueMergeResult
 
   "Permanently remove an unreferenced Docs Trash action"
@@ -2262,7 +2432,7 @@ input ImportSourcePreviewInput {
 }
 
 input ImportSourceDocumentInput {
-  overwriteConfirmed: Boolean
+  overwriteConfirmed: Boolean = false
 
   "Stable source identifier for matching the document."
   sourceRef: String!
@@ -2425,7 +2595,7 @@ type ReviewBotConfig {
   "Identifies the community that owns this policy, or is null for platform policy."
   communityId: ID
 
-  "Identifies the kind of content governed by this policy."
+  "Identifies the type of content governed by this policy."
   subjectType: ReviewBotSubjectType!
 
   "Determines when reviewed content becomes visible."
@@ -2534,7 +2704,7 @@ enum AlertReportStatus {
 }
 
 input AlertItemFilter {
-  "Limits items to the specified kind of target."
+  "Limits items to the specified type of target."
   targetType: AlertTargetType
 
   "Limits items to the specified moderation owner."
@@ -2548,7 +2718,7 @@ input AlertItemFilter {
 }
 
 input AlertReportFilter {
-  "Limits reports to the specified kind of target."
+  "Limits reports to the specified type of target."
   targetType: AlertTargetType
 
   "Limits reports to the selected state."
@@ -2556,7 +2726,7 @@ input AlertReportFilter {
 }
 
 input AlertReportTargetInput {
-  "Selects the kind of target being reported."
+  "Selects the type of target being reported."
   type: AlertTargetType!
 
   "Identifies the content revision seen by the reporter."
@@ -2601,7 +2771,7 @@ type AlertItem {
   "Identifies the domain responsible for the item."
   owner: AlertItemOwner!
 
-  "Identifies the kind of subject under review."
+  "Identifies the type of subject under review."
   targetType: AlertTargetType!
 
   "Identifies the subject, using its login for user accounts."
@@ -2648,7 +2818,7 @@ type AlertReport {
   "Identifies the reporter by login when available."
   reporterLogin: String
 
-  "Identifies the kind of subject reported."
+  "Identifies the type of subject reported."
   targetType: AlertTargetType!
 
   "Identifies the reported subject, using its login for user accounts."
@@ -3903,7 +4073,608 @@ type CommunityAdminRequestPage {
   pageInfo: PageInfo!
 }
 
+type MonitorDetectorRun {
+  detector: String!
+  attemptStatus: String
+  attemptId: ID
+  attemptSequence: Int!
+  ruleVersion: Int
+  attemptVersion: Int
+  attemptReason: String
+  evaluationStatus: String
+  sampleCount: Int
+  attemptStartedAt: DateTime
+  attemptDeadline: DateTime
+  attemptFinishedAt: DateTime
+  attemptFrom: DateTime
+  attemptUntil: DateTime
+  attemptIngestedBefore: DateTime
+  completedFrom: DateTime
+  completedUntil: DateTime
+  completedIngestedBefore: DateTime
+  succeededAt: DateTime
+}
+
+enum MonitorSourceHealthState {
+  OBSERVED
+  NOT_OBSERVED
+  UNAVAILABLE
+}
+
+type MonitorSourceHealth {
+  state: MonitorSourceHealthState!
+  verified: Boolean!
+  reportScope: MonitorCoverageScope!
+  observedSince: DateTime
+  lastFailureAt: DateTime
+  reason: String
+}
+
+type MonitorRuntime {
+  total: Int!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  info: Int
+  warning: Int
+  error: Int
+  succeeded: Int
+  rejected: Int
+  failed: Int
+  unavailable: Int
+  unknown: Int
+  successSamples: Int
+  successRatioPpm: Int
+  p95DurationMs: Float
+  coverage: ApiMetricCoverage
+  serverErrorRate: ApiRateMetric
+  executionFailureRate: ApiRateMetric
+  authorizationRate: ApiRateMetric
+  slowRequestRate: ApiRateMetric
+}
+
+type MonitorSourceSummary {
+  source: String!
+  sourceHealth: MonitorSourceHealth!
+  activeTotal: Int!
+  recentFindings: [CommunityFinding!]!
+  detectorRuns: [MonitorDetectorRun!]!
+  runtime: MonitorRuntime!
+}
+
+enum FindingStatus {
+  OPEN
+  RESOLVED
+  IGNORED
+}
+
+enum FindingSort {
+  RECENT
+  OCCURRENCES
+  RATIO
+}
+
+enum FindingEvaluationStatus {
+  HIT
+  RECOVERED
+  HOLD
+  INSUFFICIENT
+  UNAVAILABLE
+}
+
+enum FindingCategory {
+  TICKET_SYNC
+  COMMAND_CONFIRMATION
+  MCP_INPUT
+  MCP_AUTHORIZATION
+  API_SERVER
+  API_EXECUTION
+  API_AUTHORIZATION
+  API_PERFORMANCE
+  OTHER
+}
+
+enum FindingSeverity {
+  WARNING
+  HIGH
+}
+
+enum FindingImpactUnit {
+  TICKETS
+  COMMANDS
+  CALLS
+  REQUESTS
+  DECISIONS
+  OCCURRENCES
+}
+
+type FindingImpact {
+  count: Int
+  unit: FindingImpactUnit!
+  unknown: Boolean!
+}
+
+input MonitorPeriods {
+  tomorrow: DateTime!
+  today: DateTime!
+  yesterday: DateTime!
+  week: DateTime!
+  month: DateTime!
+}
+
+enum MonitorPeriod {
+  TODAY
+  YESTERDAY
+  PAST_WEEK
+  PAST_MONTH
+  EARLIER
+  UNKNOWN
+}
+
+type MonitorPeriodCount {
+  period: MonitorPeriod!
+  count: Int!
+}
+
+type MonitorFindingGroups {
+  total: Int!
+  groups: [MonitorPeriodCount!]!
+}
+
+enum ApiObservationType {
+  REQUESTS
+  DECISIONS
+}
+
+enum ApiExecutionStatus {
+  SUCCEEDED
+  PARTIAL_FAILED
+  FAILED
+  NOT_EXECUTED
+  UNKNOWN
+}
+
+enum ApiAccessStage {
+  ORIGIN_VALIDATION
+  CREDENTIAL_AUTHENTICATION
+  OPERATION_ADMISSION
+  FIELD_AUTHORIZATION
+}
+
+enum MonitorRecordOrder {
+  RECENT
+  OLDEST
+  SLOWEST
+  FASTEST
+}
+
+input ApiObservationFilter {
+  recordType: ApiObservationType!
+  after: DateTime!
+  before: DateTime!
+  requestId: String
+  credentialId: ID
+  login: String
+  sort: MonitorRecordOrder
+  status: Int
+  executionStatus: ApiExecutionStatus
+  minDurationMs: Int
+  maxDurationMs: Int
+  operationType: String
+  stage: ApiAccessStage
+  action: String
+  result: String
+  reason: String
+}
+
+type ApiObservation {
+  detectedRecord: ApiObservation
+  detectedAt: DateTime
+  recheckedAt: DateTime
+  recordId: ID!
+  recordType: ApiObservationType!
+  completedAt: DateTime
+  executionStatus: ApiExecutionStatus
+  executionErrorCount: Int
+  executionErrorClasses: [String!]
+  operationType: String
+  rootFieldCount: Int
+  accessComplete: Boolean
+  stage: ApiAccessStage
+  requestId: String
+  occurredAt: DateTime!
+  durationMs: Int
+  status: Int
+  action: String
+  result: String
+  reason: String
+}
+
+type ApiObservations {
+  entries: [ApiObservation!]!
+  total: Int!
+  endCursor: String
+  hasNextPage: Boolean!
+  snapshotToken: String!
+  visibleUntil: DateTime!
+  retainedAfter: DateTime!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+}
+
+type ApiObservationDetail {
+  record: ApiObservation!
+  relatedRequest: ApiObservation
+  relatedDecisions: ApiObservations
+}
+
+enum ApiMetricState {
+  AVAILABLE
+  UNAVAILABLE
+  NO_SAMPLES
+}
+
+enum MonitorMetricCoverageState {
+  COMPLETE
+  PARTIAL
+  UNAVAILABLE
+}
+
+enum MonitorCoverageScope {
+  NODE
+  CLUSTER
+}
+
+enum ApiMetricReason {
+  PRODUCER_TOPOLOGY_UNVERIFIED
+  PRODUCER_UNREACHABLE
+  PRODUCER_PROTOCOL_INVALID
+  PRODUCER_COVERAGE_STARTED_LATE
+  PRODUCER_DELIVERY_PENDING
+  PRODUCER_DELIVERY_FAILED
+  NOT_OBSERVED
+  WINDOW_NOT_OBSERVED
+  RETENTION_TRUNCATED
+  COVERAGE_STARTED_LATE
+  HEALTH_HISTORY_TRUNCATED
+  COLLECTION_FAILED
+  ATTRIBUTION_UNAVAILABLE
+  INVALID_COLLECTOR_TOPOLOGY
+  COLLECTOR_NODES_MISSING
+  COLLECTOR_TOPOLOGY_UNVERIFIED
+  COLLECTOR_UNREACHABLE
+  COLLECTOR_ENVIRONMENT_MISMATCH
+  COLLECTOR_PROTOCOL_INVALID
+  INCOMPLETE_REQUESTS
+  UNKNOWN_HTTP_STATUS
+  UNKNOWN_EXECUTION_RESULT
+  MISSING_DURATION
+  INCOMPLETE_FIELD_DECISIONS
+  UNKNOWN_STAGE
+  DENIED_ONLY_STAGE
+}
+
+input ApiTimeBucketInput {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+}
+
+type ApiRateMetric {
+  numerator: Int!
+  denominator: Int!
+  ratioPpm: Int
+  state: ApiMetricState!
+  reasons: [ApiMetricReason!]!
+}
+
+type ApiMetricCoverage {
+  supported: Boolean!
+  state: MonitorMetricCoverageState!
+  reportScope: MonitorCoverageScope!
+  coverageFrom: DateTime
+  coveredFrom: DateTime
+  coveredUntil: DateTime
+  reasons: [ApiMetricReason!]!
+}
+
+type ApiAccessStageStats {
+  stage: ApiAccessStage
+  total: Int!
+  allowed: Int!
+  denied: Int!
+  rejectionRate: ApiRateMetric!
+}
+
+type ApiMetrics {
+  total: Int!
+  p95DurationMs: Float
+  httpSamples: Int
+  serverErrors: Int
+  executionSamples: Int
+  executionFailures: Int
+  succeeded: Int
+  partialFailed: Int
+  failed: Int
+  notExecuted: Int
+  unknown: Int
+  durationSamples: Int
+  slowRequests: Int
+  serverErrorRate: ApiRateMetric
+  executionFailureRate: ApiRateMetric
+  slowRequestRate: ApiRateMetric
+  authorizationRate: ApiRateMetric
+  coverage: ApiMetricCoverage!
+  stages: [ApiAccessStageStats!]!
+}
+
+type ApiStatsBucket {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  total: Int
+  observedTotal: Int!
+  metrics: ApiMetrics!
+}
+
+type ApiStats {
+  total: Int!
+  p95DurationMs: Float
+  httpSamples: Int
+  serverErrors: Int
+  executionSamples: Int
+  executionFailures: Int
+  succeeded: Int
+  partialFailed: Int
+  failed: Int
+  notExecuted: Int
+  unknown: Int
+  durationSamples: Int
+  slowRequests: Int
+  serverErrorRate: ApiRateMetric
+  executionFailureRate: ApiRateMetric
+  slowRequestRate: ApiRateMetric
+  authorizationRate: ApiRateMetric
+  coverage: ApiMetricCoverage!
+  stages: [ApiAccessStageStats!]!
+  recordType: ApiObservationType!
+  buckets: [ApiStatsBucket!]!
+  slowThresholdMs: Int!
+  snapshotToken: String!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  retainedAfter: DateTime!
+}
+
+type ApiFindingEvidence {
+  entries: [ApiObservation!]!
+  evidenceExpired: Boolean!
+  retainedAfter: DateTime!
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+input McpCallFilter {
+  periods: MonitorPeriods
+  tool: String
+  result: String
+  failureStage: String
+  failureField: String
+  missingFailureField: Boolean
+  errorCode: String
+  requestId: String
+  login: String
+  communitySlug: String
+  client: String
+  transport: String
+  mcpRelease: String
+  apiRelease: String
+  intent: String
+  windowDays: Int
+  windowStart: DateTime
+  windowEnd: DateTime
+  visibleUntil: DateTime
+}
+
+type McpCallSummary {
+  days: Int
+  dimension: String
+  received: String
+  allowed: [String!]
+}
+
+type McpCall {
+  callId: ID!
+  requestId: String
+  tool: String!
+  occurredAt: DateTime!
+  insertedAt: DateTime!
+  durationMs: Int!
+  result: String!
+  failureStage: String
+  failureField: String
+  errorCode: String
+  upstreamResult: String
+  login: String
+  communitySlug: String
+  client: String
+  clientVersion: String
+  transport: String!
+  summary: McpCallSummary
+  mcpRelease: String
+  apiRelease: String
+  intent: String
+}
+
+type McpCalls {
+  groups: [MonitorPeriodCount!]!
+  entries: [McpCall!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  retainedAfter: DateTime!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  latestReceivedAt: DateTime
+}
+
+input McpFindingEvidenceFilter {
+  login: String
+  communitySlug: String
+  requestId: String
+}
+
+type McpFinding {
+  category: FindingCategory!
+  severity: FindingSeverity!
+  impact: FindingImpact!
+  createdAt: DateTime
+  period: MonitorPeriod
+  snapshotToken: String!
+  findingId: ID!
+  source: String!
+  component: String!
+  detector: String!
+  detectorVersion: Int!
+  reason: String!
+  title: String!
+  active: Boolean!
+  evaluationStatus: FindingEvaluationStatus
+  sampleCount: Int
+  lastConfirmedAt: DateTime
+  status: FindingStatus!
+  statusVersion: Int!
+  dispositionAt: DateTime
+  dispositionRelease: String
+  recurrenceAt: DateTime
+  recurrenceRelease: String
+  recurrenceFrom: DateTime
+  recurrenceUntil: DateTime
+  recurrenceIngestedBefore: DateTime
+  productLinks: [McpFindingProductLink!]!
+  occurrences: Int!
+  ratioPpm: Int!
+  metrics: Json!
+  firstSeenAt: DateTime!
+  lastSeenAt: DateTime!
+  computedAt: DateTime!
+  windowFrom: DateTime!
+  windowUntil: DateTime!
+  ingestedBefore: DateTime!
+}
+
+type McpFindings {
+  total: Int!
+  groups: [MonitorPeriodCount!]!
+  entries: [McpFinding!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  latestAnalyzedAt: DateTime
+}
+
+type McpFindingEvidence {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  mcpRelease: String
+  entries: [McpCall!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  evidenceComplete: Boolean!
+  evidenceExpired: Boolean!
+  retainedAfter: DateTime!
+}
+
+type McpFeedbackEntry {
+  callId: ID!
+  category: String!
+  tool: String!
+  occurredAt: DateTime!
+}
+
+type McpFeedbackPage {
+  eligibleCalls: Int!
+  feedbackCalls: Int!
+  entries: [McpFeedbackEntry!]!
+  hasNextPage: Boolean!
+  endCursor: String
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+}
+
+type McpInsightsToolMetrics {
+  tool: String!
+  total: Int!
+  succeeded: Int!
+  rejected: Int!
+  failed: Int!
+  unavailable: Int!
+  unknown: Int!
+  p95DurationMs: Float
+}
+
+type McpInsightsOverview {
+  total: Int!
+  succeeded: Int!
+  rejected: Int!
+  failed: Int!
+  unavailable: Int!
+  unknown: Int!
+  p95DurationMs: Float
+  distinctUsers: Int!
+  distinctCommunities: Int!
+  tools: [McpInsightsToolMetrics!]!
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  latestReceivedAt: DateTime
+  latestAnalyzedAt: DateTime
+}
+
+type McpFindingReleaseSample {
+  release: String!
+  samples: Int!
+  occurrences: Int!
+  ratioPpm: Int
+  thresholdMet: Boolean
+  evidenceStatus: String!
+}
+
+type McpFindingVersionComparison {
+  windowStart: DateTime!
+  windowEnd: DateTime!
+  visibleUntil: DateTime!
+  baseline: McpFindingReleaseSample!
+  current: McpFindingReleaseSample!
+}
+
+enum McpFindingProductType {
+  FEEDBACK_POST
+  ROADMAP
+  CHANGELOG
+}
+
+type McpFindingProductPreview {
+  title: String!
+  body: String!
+  previewToken: String!
+}
+
+type McpFindingProductLink {
+  productType: McpFindingProductType!
+  communitySlug: String!
+  targetRef: String!
+  href: String!
+  insertedAt: DateTime!
+}
+
 input CommunityLogFilter {
+  eventId: ID
+
+  ingestedBefore: DateTime
+
+  periods: MonitorPeriods
+
   login: String
 
   ticketId: ID
@@ -3914,7 +4685,7 @@ input CommunityLogFilter {
   "日志级别：info、warning 或 error。"
   level: String
 
-  httpRequestId: String
+  requestId: String
 
   operationRef: ID
 
@@ -3929,27 +4700,33 @@ type CommunityLogInput {
   changeId: Int
   ticketId: ID
   operationRef: ID
+  currentStatus: String
 }
 
 type CommunityLog {
   relatedEvents: [CommunityLog]
   inputs: [CommunityLogInput]
   eventId: ID!
+  communityId: ID
   occurredAt: DateTime!
   component: String!
   event: String!
   level: String!
   outcome: String!
-  httpRequestId: String
+  requestId: String
   operationRef: ID
   jobId: Int
   attempt: Int
   phase: String
   durationMs: Int
   errorCode: String
+  detectedStatus: String
+  currentStatus: String
+  recheckedAt: DateTime
 }
 
 type CommunityLogs {
+  groups: [MonitorPeriodCount!]!
   retainedAfter: DateTime!
   entries: [CommunityLog!]!
   hasNextPage: Boolean!
@@ -3966,6 +4743,69 @@ type CommunityLogBucket {
   info: Int!
   warning: Int!
   error: Int!
+}
+
+input CommunityFindingFilter {
+  period: MonitorPeriod
+  detector: String
+  status: FindingStatus
+  component: String
+  includeInactive: Boolean
+  sort: FindingSort
+  periods: MonitorPeriods
+  from: DateTime
+  until: DateTime
+}
+
+input CommunityFindingEvidenceFilter {
+  login: String
+  ticketId: ID
+}
+
+type CommunityFinding {
+  source: String!
+  category: FindingCategory!
+  severity: FindingSeverity!
+  impact: FindingImpact!
+  createdAt: DateTime
+  computedAt: DateTime!
+  period: MonitorPeriod
+  status: FindingStatus!
+  findingId: ID!
+  snapshotToken: String!
+  component: String!
+  detector: String!
+  reason: String!
+  title: String!
+  active: Boolean!
+  evaluationStatus: FindingEvaluationStatus
+  sampleCount: Int
+  lastConfirmedAt: DateTime
+  occurrences: Int!
+  ratioPpm: Int!
+  metrics: Json!
+  firstSeenAt: DateTime!
+  lastSeenAt: DateTime!
+  windowFrom: DateTime!
+  windowUntil: DateTime!
+  ingestedBefore: DateTime!
+}
+
+type CommunityFindings {
+  total: Int!
+  groups: [MonitorPeriodCount!]!
+  entries: [CommunityFinding!]!
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type CommunityFindingEvidence {
+  evidenceComplete: Boolean!
+  entries: [CommunityLog!]!
+  evidenceExpired: Boolean!
+  retainedAfter: DateTime!
+  hasNextPage: Boolean!
+  endCursor: String
 }
 
 enum PassportAction {
@@ -3986,6 +4826,12 @@ enum PassportAction {
 
   "Identifies the Gate action `analysis.web.read`."
   ANALYSIS_WEB_READ
+
+  "Identifies the Gate action `api.monitor.platform.read`."
+  API_MONITOR_PLATFORM_READ
+
+  "Identifies the Gate action `api.monitor.read`."
+  API_MONITOR_READ
 
   "Identifies the Gate action `article.author.manage`."
   ARTICLE_AUTHOR_MANAGE
@@ -4206,11 +5052,26 @@ enum PassportAction {
   "Identifies the Gate action `doc.undo_sink`."
   DOC_UNDO_SINK
 
+  "Identifies the Gate action `logger.platform.read`."
+  LOGGER_PLATFORM_READ
+
+  "Identifies the Gate action `logger.platform.user.read`."
+  LOGGER_PLATFORM_USER_READ
+
   "Identifies the Gate action `logger.read`."
   LOGGER_READ
 
   "Identifies the Gate action `logger.user.read`."
   LOGGER_USER_READ
+
+  "Identifies the Gate action `mcp.community.read`."
+  MCP_COMMUNITY_READ
+
+  "Identifies the Gate action `mcp.insights.manage`."
+  MCP_INSIGHTS_MANAGE
+
+  "Identifies the Gate action `mcp.insights.read`."
+  MCP_INSIGHTS_READ
 
   "Identifies the Gate action `post.lock_comment`."
   POST_LOCK_COMMENT
@@ -4341,7 +5202,7 @@ enum ArticleVersionType {
 }
 
 input ArticleVersionRefInput {
-  "Which kind of saved version to select."
+  "Which type of saved version to select."
   type: ArticleVersionType!
 
   "ID when selecting an immutable snapshot."
@@ -4541,10 +5402,7 @@ input MentionsGraphLocatorInput {
   type: ArtimentType!
 
   "Community-local number of the article."
-  articleInnerId: ID
-
-  "Stable article ID, independent of the route."
-  articleId: ID
+  articleInnerId: ID!
 
   "Number of the comment within its article."
   commentInnerId: ID
@@ -4555,10 +5413,7 @@ type MentionsGraphLocator {
   type: ArtimentType!
 
   "Community-local number of the article."
-  articleInnerId: ID
-
-  "Stable article ID, independent of the route."
-  articleId: ID
+  articleInnerId: ID!
 
   "Number of the comment within its article."
   commentInnerId: ID
@@ -4616,9 +5471,6 @@ type MentionsGraphEdge {
 }
 
 type MentionsGraphPage {
-  "Revision of the returned mention graph."
-  revision: ID!
-
   "Content nodes in this graph page."
   nodes: [MentionsGraphNode!]!
 
@@ -4633,9 +5485,6 @@ type MentionsGraphPage {
 }
 
 type MentionsGraphArticleCommentsPage {
-  "Revision of the mention graph for this page."
-  revision: ID!
-
   "Locators of comments associated with the focused article."
   comments: [MentionsGraphLocator!]!
 
@@ -4643,7 +5492,7 @@ type MentionsGraphArticleCommentsPage {
   hasNextPage: Boolean!
 
   "Cursor for retrieving the next page of comments."
-  endCursor: ID
+  endCursor: String
 }
 
 type CommunityNameCheck {
@@ -4929,7 +5778,7 @@ type TicketTimelinePage {
 }
 
 input TicketFilter {
-  "Match tickets of this kind."
+  "Match tickets of this type."
   type: TicketTypeEnum
 
   "Match this workflow state."
@@ -6305,7 +7154,7 @@ type DocPublicTreeNode {
   "ID of the associated Doc, when present."
   docId: ID
 
-  "Navigation node kind."
+  "Navigation node type."
   type: DocTreeNodeType
 
   "Published navigation label."
@@ -8171,7 +9020,7 @@ type CustomWallpaper {
   "Public reference of the source image asset."
   assetPublicRef: String
 
-  "Custom settings for the selected wallpaper kind."
+  "Custom settings for the selected wallpaper type."
   config: Json!
 }
 
@@ -8601,9 +9450,6 @@ type DsbThirdPartyAnalyticsProvider {
   "Provider documentation URL."
   docsUrl: String
 
-  "Icon identifying the provider."
-  icon: String
-
   "Configuration key identifying the tracked property."
   identityField: String
 
@@ -8818,6 +9664,34 @@ type Dsb {
   enabledThirdPartyAnalytics: [DsbThirdPartyAnalytics]
 }
 
+enum CommunitySubscriptionAction {
+  SELECT
+  PAUSE
+  RESUME
+  CANCEL
+}
+
+type CommunitySubscription {
+  subscriptionId: ID!
+  revision: Int!
+  paused: Boolean!
+}
+
+type CommunitySubscriptionChoice {
+  postAvailable: Boolean!
+  current: CommunitySubscription
+}
+
+type CommunitySubscriptionReceipt {
+  subscriptionId: ID!
+  revision: Int!
+}
+
+type CommunitySubscriptionUpdate {
+  receipt: CommunitySubscriptionReceipt!
+  current: CommunitySubscription
+}
+
 type Community {
   "Stable, immutable Community identity."
   ref: String!
@@ -8869,6 +9743,9 @@ type Community {
 
   "Number of community subscribers."
   subscribersCount: Int
+
+  "当前环境是否提供隔离社区选择。"
+  subscriptionChoicesEnabled: Boolean!
 
   adminsCount: Int
 
@@ -9048,6 +9925,9 @@ type EmotionStat {
   "Whether the viewer added this reaction."
   viewerHasReacted: Boolean
 
+  "Whether the same published counter includes the viewer."
+  publishedViewerHasReacted: Boolean
+
   "Revision of the persisted emotion preview."
   previewRevision: Int
 
@@ -9089,11 +9969,33 @@ type ArticleInteractionState {
   "Whether the viewer has upvoted the article."
   viewerHasUpvoted: Boolean!
 
+  "Published upvote count paired with this interaction revision."
+  publishedUpvotesCount: Int!
+
+  "Whether the published upvote Bitmap includes the current viewer."
+  publishedViewerHasUpvoted: Boolean!
+
   "Whether the viewer has saved the article to a collection."
   viewerHasCollected: Boolean!
 
+  collectRevision: Int!
+
+  publishedCollectsCount: Int!
+
+  publishedViewerHasCollected: Boolean!
+
+  emotionStates: [ViewerArticleEmotionState!]!
+
   "Viewer's current emotion reaction, when present."
   viewerEmotion: EmotionType
+}
+
+type ViewerArticleEmotionState {
+  type: ArticleEmotion!
+  revision: Int!
+  publishedCount: Int!
+  viewerHasReacted: Boolean!
+  publishedViewerHasReacted: Boolean!
 }
 
 type ViewerCommentEmotionState {
@@ -9102,6 +10004,10 @@ type ViewerCommentEmotionState {
 
   "Whether the viewer added this emotion."
   viewerHasReacted: Boolean
+
+  publishedCount: Int
+
+  publishedViewerHasReacted: Boolean
 }
 
 type ViewerCommentState {
@@ -9110,6 +10016,10 @@ type ViewerCommentState {
 
   "Whether the viewer has upvoted the comment."
   viewerHasUpvoted: Boolean
+
+  publishedUpvotesCount: Int
+
+  publishedViewerHasUpvoted: Boolean
 
   "Viewer reaction flags by emotion."
   emotions: [ViewerCommentEmotionState!]!
@@ -9171,6 +10081,10 @@ type CommentReply {
   "Revision of the comment's interaction state."
   commentInteractionRevision: Int
 
+  upvoteRevision: Int
+
+  emotionStatsRevision: Int
+
   "ID of the write command associated with this result, when available."
   commandId: ID
 
@@ -9213,6 +10127,8 @@ type CommentReply {
   "Whether the current viewer has upvoted the comment."
   viewerHasUpvoted: Boolean
 
+  publishedViewerHasUpvoted: Boolean
+
   "Comment this reply directly addresses."
   replyToComment: Comment
 
@@ -9233,19 +10149,10 @@ type CommentEditorBody {
   json: String!
 }
 
-type MentionedCommentBody {
-  html: String!
-}
-
 type CommentEditorContent {
   innerId: ID
   body: CommentEditorBody!
   bodyVersion: Int!
-}
-
-type MentionedCommentContent {
-  innerId: ID
-  body: MentionedCommentBody!
 }
 
 type Comment {
@@ -9287,6 +10194,10 @@ type Comment {
   "Revision of the comment's interaction state."
   commentInteractionRevision: Int
 
+  upvoteRevision: Int
+
+  emotionStatsRevision: Int
+
   "ID of the write command associated with this result, when available."
   commandId: ID
 
@@ -9328,6 +10239,8 @@ type Comment {
 
   "Whether the current viewer has upvoted the comment."
   viewerHasUpvoted: Boolean
+
+  publishedViewerHasUpvoted: Boolean
 
   "Comment this reply directly addresses."
   replyToComment: Comment
@@ -9636,7 +10549,7 @@ type DocPage {
   pageInfo: PageInfo!
 }
 
-"Stable public offset\/cursor page metadata."
+"Stable public offset/cursor page metadata."
 interface PageInfo {
   "Whether results precede this page."
   hasPreviousPage: Boolean!
@@ -9691,14 +10604,14 @@ type CommentPage {
 }
 
 type ArtimentMentionPage {
-  "Revision of the returned mention list."
-  revision: ID!
-
   "Stored mention relationships on this page."
   entries: [ArtimentMention!]!
 
-  "Pagination boundaries for the current result set."
-  pageInfo: PageInfo!
+  "Whether more visible relations are available."
+  hasNextPage: Boolean!
+
+  "Cursor for continuing the current relation query."
+  endCursor: String
 }
 
 type CommunityAssetPage {
@@ -10165,6 +11078,21 @@ enum SearchArtimentSort {
   RELEVANCE
 }
 
+type OwnedArticleSearchHit {
+  id: ID!
+  title: String!
+  upvotesCount: Int!
+  commentsCount: Int!
+}
+
+type OwnedArticleSearchPage {
+  entries: [OwnedArticleSearchHit!]!
+  startCursor: String
+  endCursor: String
+  hasPreviousPage: Boolean!
+  hasNextPage: Boolean!
+}
+
 input SearchArtimentsScopeInput {
   "Restrict the search to this community reference."
   communityRef: String
@@ -10198,10 +11126,10 @@ input SearchArtimentsQueryInput {
   filters: SearchArtimentsFiltersInput
 
   "How to rank matches."
-  sort: SearchArtimentSort
+  sort: SearchArtimentSort = RELEVANCE
 
   "Whether to return highlighted match fragments."
-  highlight: Boolean
+  highlight: Boolean = true
 }
 
 enum MentionType {
@@ -10614,7 +11542,7 @@ input CommentPageFilter {
   sort: CommentPageSortEnum
 }
 
-"Thread scope for an account's Article\/folder collections."
+"Thread scope for an account's Article/folder collections."
 input ArticleCollectionFilter {
   "Restrict collected articles to this thread."
   thread: Thread
@@ -10697,7 +11625,7 @@ input CustomWallpaperInput {
   "Public reference of the source image asset."
   assetPublicRef: String
 
-  "Custom settings for the selected wallpaper kind."
+  "Custom settings for the selected wallpaper type."
   config: Json!
 }
 
@@ -11149,24 +12077,69 @@ enum WallpaperProfile {
   PHONE
 }
 
-type ApiToken {
+enum CredentialType {
+  MANUAL
+  OAUTH
+}
+
+enum CredentialMode {
+  API
+  MCP
+}
+
+enum CredentialStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+input CredentialGrantInput {
+  community: String!
+  permissions: Json!
+}
+
+type CredentialActionOption {
+  action: String!
+  requires: [String!]!
+}
+
+type CredentialGrant {
+  id: ID!
+  community: Community!
+  permissions: Json!
+  canUpdate: Boolean!
+  canRevoke: Boolean!
+}
+
+type Credential {
   id: ID!
   userId: ID!
+  isOwner: Boolean!
+  issuer: User!
+  mode: CredentialMode!
   name: String!
-  prefix: String!
-  permissions: Json!
+  type: CredentialType!
+  prefix: String
+  issuedAt: DateTime!
   expiresAt: DateTime!
   revokedAt: DateTime
+  status: CredentialStatus!
+  lastUsedAt: DateTime
+  grants: [CredentialGrant!]!
+  canRevokeCredential: Boolean!
+  canRotate: Boolean!
+  canUpdate: Boolean!
+  unmanagedGrantCount: Int!
 }
 
-type CreateApiTokenPayload {
-  apiToken: ApiToken!
-  token: String!
-}
-
-type ApiTokenPage {
-  entries: [ApiToken!]!
+type CredentialPage {
+  entries: [Credential!]!
   totalCount: Int!
+}
+
+type CreateCredentialPayload {
+  credential: Credential!
+  token: String!
 }
 
 type WidgetPublicCommunity {
@@ -11774,12 +12747,12 @@ enum MailboxType {
 
 input MailboxMentionsFilter {
   "Selects read mentions when true and unread mentions when false."
-  read: Boolean
+  read: Boolean = false
 }
 
 input MailboxNotificationsFilter {
   "Selects read notifications when true and unread notifications when false."
-  read: Boolean
+  read: Boolean = false
 }
 
 input UserListFilter {

@@ -1,9 +1,9 @@
 'use client'
 
+import * as Icon from '@groupher/icons/site'
 import * as React from 'react'
 
 import { DSB_ROUTE } from '~/const/route'
-import PulseSVG from '~/icons/Pulse'
 import Img from '~/Img'
 import { Link as PlatformLink } from '~/platform'
 import type { TArticle, TChangelog, TTag } from '~/spec'
@@ -96,7 +96,7 @@ export const DateCell = React.memo(function DateCell({ rowData }: { rowData: TAr
     <div className={s.dateCell}>
       <div className={s.dateItem}>{insertedAt && <TimeAgo datetime={insertedAt} />}</div>
       <div className={s.dateItem}>
-        <PulseSVG className={s.pulseIcon} />
+        <Icon.Pulse className={s.pulseIcon} />
         {activeAt && <TimeAgo datetime={activeAt} />}
       </div>
     </div>

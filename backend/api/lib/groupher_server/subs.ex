@@ -1,0 +1,148 @@
+defmodule GroupherServer.Subs do
+  @moduledoc """
+  社区订阅的本人选项、规则生效边界和命令。现役关系仍由 CMS 持有。
+  新命令仅在隔离验收时启用。
+
+      调用方 -> Subs -> Commands / Query / Policy
+  """
+
+  alias GroupherServer.Subs
+
+  @doc "只在显式隔离测试中开启新命令。"
+  defdelegate enabled?(), to: Subs.Config
+
+  @doc "只在联合测试中打开公开 Post 资源扫描。"
+  defdelegate resource_enabled?(), to: Subs.Config
+
+  @doc "在 CMS 首次可见事务中冻结原规则域和扫描来源。"
+  defdelegate register_post_resource_in_transaction(source, instance, domain),
+    to: Subs.ResourceEvents,
+    as: :register
+
+  @doc "解答变化事务内冻结原 Activity、绑定、域和行为人。"
+  defdelegate register_post_solution_in_transaction(log, instance, domain, actor_id, comment_id),
+    to: Subs.ResourceEvents,
+    as: :register_solution
+
+  @doc "在站内收件人锁之前按本人原 Match 批量取证。"
+  defdelegate verify_post_solutions_in_transaction(recipient_id, match_refs),
+    to: Subs.ResourceEvents,
+    as: :verify_solutions
+
+  @doc "在只读授权路径按原解答引用批量判断资格与可见性。"
+  defdelegate verify_post_solution_reads_in_transaction(recipient_id, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_solution_reads
+
+  @doc "按同一收件人的原 Match 批量复核顶层评论，不获取 CMS 写锁。"
+  defdelegate verify_post_comment_reads_in_transaction(recipient_id, anchors),
+    to: Subs.ResourceEvents,
+    as: :verify_comment_reads
+
+  @doc "在评论状态变化事务中登记原范围重查。"
+  defdelegate recheck_post_comment_in_transaction(id, scope, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :comment_changed
+
+  @doc "在真实审核事务内登记按目标分页的原资源复核。"
+  defdelegate recheck_post_review_in_transaction(article_id, comment_id, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :review_changed
+
+  @doc "原评论直接通知核验中合并已有订阅依据。"
+  defdelegate resource_evidence_in_transaction(data, meta), to: Subs.ResourceEvents, as: :evidence
+
+  @doc "将原命中的资格结果交给站内统一裁决。"
+  defdelegate resource_proof(match, eligibility), to: Subs.ResourceEvents, as: :proof
+
+  @doc "通过本人命令创建、暂停、恢复或取消社区选择。"
+  defdelegate update_community(community, actor, command_id, request),
+    to: Subs.Commands.UpdateCommunity,
+    as: :execute
+
+  @doc "本人隔离话题选择，按社区及条件修订写入。"
+  defdelegate update_topic(site, actor, command_id, request),
+    to: Subs.Commands.UpdateTopic,
+    as: :execute
+
+  @doc "仅隔离事务中按原首发证据认领一页可证明的话题。"
+  defdelegate claim_topic_page_in_transaction(registry, source_id, cursor),
+    to: Subs.TopicMatches,
+    as: :claim_page
+
+  @doc "从本人变更的隔离重查事件读取有界的原话题交接。"
+  defdelegate topic_recheck_page_in_transaction(registry, event_id, cursor),
+    to: Subs.TopicMatches,
+    as: :recheck_page
+
+  @doc "批量核验原话题站内锚点，分别返回公开访问和原依据资格。"
+  defdelegate verify_post_topic_reads_in_transaction(recipient_id, anchors),
+    to: Subs.TopicReads,
+    as: :verify
+
+  @doc "在隔离事务中复核原话题交接与当前资格。"
+  defdelegate verify_topic_in_transaction(registry, event_id), to: Subs.TopicMatches, as: :verify
+
+  @doc "在当前社区 Gate 下读取本人话题。"
+  defdelegate current_topics(site, actor), to: Subs.Query
+
+  @doc "在当前 Gate 下读取本人选择。"
+  defdelegate current_community(community, actor), to: Subs.Query, as: :current_for_actor
+
+  @doc "读取隔离社区的可用选项和本人状态。"
+  defdelegate community_choice(community, actor), to: Subs.Query, as: :choice
+
+  @doc "按本人和可读范围列出社区选择。"
+  defdelegate page_own_communities(actor, pagi), to: Subs.Query, as: :page_own
+
+  @doc "按原社区引用提供隔离关系的成员范围。"
+  defdelegate community_subscribers(ref), to: Subs.Query, as: :subscribers
+
+  @doc "批量读取本人仍保留的社区关系。"
+  defdelegate community_memberships(refs, user_id), to: Subs.Query, as: :memberships
+
+  @doc "按本人 Post 选择命令的 Gate 阶段取得排他域锁。"
+  defdelegate lock_post_domain_in_transaction(ref), to: Subs.Persist, as: :lock_post_domain
+
+  @doc "社区创建命令在同一事务内建立域。"
+  def initialize_community_in_transaction(ref, post_enabled) do
+    if enabled?() do
+      Subs.Persist.initialize(ref, post_enabled)
+    else
+      {:ok, :inactive}
+    end
+  end
+
+  @doc "仪表盘变更命令在持有域锁时设置模块状态。"
+  def update_post_module_in_transaction(ref, operation_ref, update) do
+    if enabled?() do
+      Subs.Persist.change_module(ref, operation_ref, update)
+    else
+      {:error, :subs_disabled}
+    end
+  end
+
+  @doc "隔离任务复查直接提及及同次订阅，使用原来源和原收件人。"
+  defdelegate project_isolated_post_direct_in_transaction(root, data, type),
+    to: Subs.MatchEvents,
+    as: :project_direct_in_transaction
+
+  @doc "连续绑定关闭时，在原事务内登记隔离站内重查。"
+  defdelegate recheck_closed_post_bindings_in_transaction(instances, operation_ref),
+    to: Subs.MatchRechecks,
+    as: :closed_bindings
+
+  @doc "只比较原范围中的生效边界，来源权限由权威方另行校验。"
+  defdelegate eligible?(current, fact), to: Subs.Policy
+
+  @doc "在来源事务中按稳定 ref 核验完整域集合。"
+  defdelegate boundaries_in_transaction(refs), to: Subs.Query, as: :boundaries
+
+  @doc "锁定给定范围中仍存在的规则域；其余范围不具备规则资格证据。"
+  defdelegate available_boundaries_in_transaction(refs), to: Subs.Query, as: :available_boundaries
+
+  @doc "保存经 CMS 原来源和公开准入核验、有域共享锁保护的一页站内 Match。"
+  defdelegate claim_post_page_in_transaction(registry, fact, domain, source_id, after_id),
+    to: Subs.Persist.Matches,
+    as: :claim_post_page
+end

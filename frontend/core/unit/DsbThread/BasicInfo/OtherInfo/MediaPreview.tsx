@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/ArrowUpRight'
 import Img from '~/Img'
 import type { TMediaReport } from '~/spec'
 
@@ -25,7 +25,7 @@ const MediaPreview: FC<TProps> = ({ item }) => {
         {title}
       </a>
       <div className={s.arrowBox}>
-        <ArrowSVG className={s.arrow} />
+        <Icon.ArrowUpRight className={s.arrow} />
       </div>
     </div>
   )

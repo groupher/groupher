@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 
 import {
   dismissLoginRequest,
@@ -8,9 +8,8 @@ import {
   getServerLoginRequest,
   subscribeLoginRequest,
 } from '~/auth/login-request'
-import LoginPanel from '~/ui/AccountUnit/Panel'
-
-import Registration from './Registration'
+const LoginPanel = lazy(() => import('~/ui/AccountUnit/Panel'))
+const Registration = lazy(() => import('./Registration'))
 
 export default function AuthLoginModal() {
   const request = useSyncExternalStore(
@@ -28,16 +27,22 @@ export default function AuthLoginModal() {
 
   if (registration)
     return (
-      <Registration
-        onClose={() => {
-          const url = new URL(window.location.href)
-          url.searchParams.delete('oauthRegistration')
-          window.history.replaceState(window.history.state, '', url)
-          setRegistration(false)
-        }}
-      />
+      <Suspense fallback={null}>
+        <Registration
+          onClose={() => {
+            const url = new URL(window.location.href)
+            url.searchParams.delete('oauthRegistration')
+            window.history.replaceState(window.history.state, '', url)
+            setRegistration(false)
+          }}
+        />
+      </Suspense>
     )
   if (!request) return null
 
-  return <LoginPanel show returnTo={request.returnTo} onClose={dismissLoginRequest} />
+  return (
+    <Suspense fallback={null}>
+      <LoginPanel show returnTo={request.returnTo} onClose={dismissLoginRequest} />
+    </Suspense>
+  )
 }

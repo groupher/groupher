@@ -1,9 +1,13 @@
+import type {
+  TIconName,
+  TPickerProvider,
+  TIconProvider,
+  TMarkerIconProvider,
+  TDevLogo,
+} from '@groupher/icons/iconhub'
 import type { ComponentType } from 'react'
 
 import type { TColorName, TMarkerValue } from '~/spec'
-import type { TIconName, TPickerProvider } from '~/ui/IconHub/icons'
-import type { TIconProvider, TMarkerIconProvider } from '~/ui/IconHub/sprite'
-import type { TDevLogo } from '~/ui/MarkerPicker/constant/dev_logo'
 
 import type { TAB_ITEMS } from './constant'
 

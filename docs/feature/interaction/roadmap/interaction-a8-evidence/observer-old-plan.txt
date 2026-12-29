@@ -1,0 +1,8 @@
+GroupAggregate  (cost=60386.35..60386.37 rows=1 width=16)
+  Group Key: consumer
+  ->  Sort  (cost=60386.35..60386.36 rows=1 width=8)
+        Sort Key: consumer
+        ->  Gather  (cost=1000.00..60386.34 rows=1 width=8)
+              Workers Planned: 2
+              ->  Parallel Seq Scan on interaction_todos  (cost=0.00..59386.24 rows=1 width=8)
+                    Filter: (status <> ALL ('{done,terminated}'::text[]))

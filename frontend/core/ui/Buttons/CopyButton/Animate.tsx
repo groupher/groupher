@@ -1,22 +1,27 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC } from 'react'
 
-import CopySVG from '~/icons/Copy'
+import useTrans from '~/hooks/useTrans'
 
 import useSalon from '../salon/copy_button'
 
 type TProps = {
   done: boolean
+  failed: boolean
 }
 
-const CopyButton: FC<TProps> = ({ done }) => {
+const CopyButton: FC<TProps> = ({ done, failed }) => {
   const s = useSalon()
+  const { t } = useTrans()
 
   return (
     <div>
-      {!done && <CopySVG className={s.copyIcon} />}
-      {done && (
+      {!done && !failed && <Icon.Copy className={s.copyIcon} />}
+      {(done || failed) && (
         <div className={s.copyedHint}>
-          <div className={s.copyedText}>已复制</div>
+          <div className={s.copyedText} role='status'>
+            {t(failed ? 'ui.copyFailed' : 'ui.copied')}
+          </div>
         </div>
       )}
     </div>

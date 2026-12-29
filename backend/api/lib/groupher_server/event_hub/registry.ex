@@ -1,0 +1,445 @@
+defmodule GroupherServer.EventHub.Registry do
+  @moduledoc """
+  应用装配、双向查询与版本校验。仅使用当前构建内的模块。
+
+      静态装配 -> 类型与监听键索引 -> 查询
+  """
+
+  @scopes %{
+    search: %{
+      modules: [GroupherServer.CMS.SearchArtiments.SourceEvents],
+      execution: [artiment_search: :runner],
+      unused: [],
+      derived: [artiment_search: :artiment_search_page, artiment_search: :artiment_search_module]
+    },
+    interaction: %{
+      modules: [GroupherServer.CMS.Outbox.InteractionProtocol],
+      execution: [interaction_dispatch: :interaction],
+      unused: [],
+      derived: []
+    },
+    review: %{
+      modules: [GroupherServer.CMS.Review.Source],
+      execution: [review_handoff: :handoff],
+      unused: [],
+      derived: []
+    },
+    asset_delete: %{
+      modules: [GroupherServer.CMS.Assets.DeleteSource],
+      execution: [],
+      unused: [community_asset_deleted: "删除事务已完成定向交接"],
+      derived: []
+    },
+    community_presentation: %{
+      modules: [GroupherServer.CMS.Communities.PresentationSource],
+      execution: [],
+      unused: [community_presentation_registered: "原事务已交接 CDN 失效"],
+      derived: []
+    }
+  }
+
+  @modules Enum.flat_map(@scopes, fn {_, scope} -> scope.modules end)
+  @test_build Application.compile_env(:groupher_server, :env) == :test
+  @release_build Application.compile_env(:groupher_server, :env) == :prod
+  @snapshot {__MODULE__, :registry}
+
+  @doc "启动时固定正式装配，禁止运行中由领域模块各自重建。"
+  def install! do
+    registry = build!()
+    :persistent_term.put(@snapshot, registry)
+    registry
+  end
+
+  @doc "只读取启动快照，离线检查命令须先执行静态装配。"
+  def current!, do: :persistent_term.get(@snapshot)
+
+  @doc "只返回当前构建已启用的完整装配，并区分已关闭与错误范围。"
+  def live(scope) do
+    registry = :persistent_term.get(@snapshot, nil)
+
+    cond do
+      not Map.has_key?(@scopes, scope) -> {:error, :unknown_event_hub_scope}
+      is_nil(registry) -> {:error, :event_hub_not_started}
+      scope not in registry.scopes -> {:error, :event_hub_disabled}
+      true -> {:ok, registry}
+    end
+  end
+
+  @doc false
+  def validate(%{module: module, type: type}, payload) when module in @modules do
+    validate_declared(module, type, payload)
+  end
+
+  if @test_build do
+    def validate(%{module: module, persistence: policy}, payload) do
+      apply(module, policy.validator, [payload])
+    end
+  else
+    def validate(_, _), do: false
+  end
+
+  for module <- @modules do
+    defp validate_declared(unquote(module), type, payload) do
+      unquote(module).__event_hub_validate__(type, payload)
+    end
+  end
+
+  if @release_build do
+    defp check_release!(scopes) do
+      check!(scopes == [], "production EventHub activation forbidden")
+    end
+  else
+    defp check_release!(_), do: {:ok, :valid}
+  end
+
+  defp build! do
+    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+    check!(is_list(scopes) and Enum.uniq(scopes) == scopes, "invalid live scopes")
+    check!(scopes -- Map.keys(@scopes) == [], "unknown live scope")
+    check_release!(scopes)
+
+    check!(
+      Enum.all?(@modules, &(not &1.__event_hub__().test_only)),
+      "test-only default declaration"
+    )
+
+    version = Application.spec(:groupher_server, :vsn)
+    modules = [__MODULE__ | @modules]
+    hashes = Enum.map(modules, & &1.module_info(:md5))
+    fingerprint = :crypto.hash(:sha256, :erlang.term_to_binary({hashes, scopes}))
+
+    identity = %{
+      instance: to_string(node()),
+      build: "#{version}-#{Base.encode16(fingerprint, case: :lower)}"
+    }
+
+    full = assemble_scopes!(Map.keys(@scopes), identity)
+    active = if scopes == Map.keys(@scopes), do: full, else: assemble_scopes!(scopes, identity)
+    Map.put(active, :scopes, scopes)
+  end
+
+  defp assemble_scopes!(scopes, identity) do
+    selected = Enum.map(scopes, &Map.fetch!(@scopes, &1))
+    modules = Enum.flat_map(selected, & &1.modules)
+    execution = Enum.flat_map(selected, & &1.execution)
+    unused = Enum.flat_map(selected, & &1.unused)
+    derived = Enum.flat_map(selected, & &1.derived)
+    assemble!(modules, execution, unused, derived, identity)
+  end
+
+  @doc "检查命令和 CI 独立核对应用模块清单。"
+  def check_declarations! do
+    check_declarations!(Application.spec(:groupher_server, :modules), @modules)
+  end
+
+  def check_declarations!(available, registered) do
+    declarations =
+      Enum.filter(available, fn module ->
+        Code.ensure_loaded!(module)
+        function_exported?(module, :__event_hub__, 0) and not module.__event_hub__().test_only
+      end)
+
+    check!(
+      Enum.sort(declarations) == Enum.sort(registered),
+      "declaration mismatch: #{inspect(declarations -- registered)} / #{inspect(registered -- declarations)}"
+    )
+
+    {:ok, :checked}
+  end
+
+  if @test_build do
+    @doc "显式装配隔离声明；不会加入应用默认路由。"
+    def assemble_isolated!(modules, execution, unused, identity) do
+      check!(Enum.all?(modules, & &1.__event_hub__().test_only), "non-test declaration")
+      assemble!(modules, execution, unused, [], identity)
+    end
+  else
+    @doc "非测试构建拒绝独立装配。"
+    def assemble_isolated!(_, _, _, _) do
+      raise ArgumentError, "test-only assembly requires a test build"
+    end
+  end
+
+  @doc "核对装配、执行责任及已知派生关系。"
+  def assemble!(registered, execution, unused, derived, identity) do
+    check!(
+      Enum.all?([identity.instance, identity.build], &(is_binary(&1) and String.trim(&1) != "")),
+      "missing identity"
+    )
+
+    contracts = Enum.map(registered, & &1.__event_hub__())
+
+    check!(
+      @test_build or Enum.all?(contracts, &(not &1.test_only)),
+      "test-only assembly requires a test build"
+    )
+
+    for %{module: module, listener: listener} <- contracts, listener != nil do
+      callback =
+        case listener.mode do
+          :each -> {:handle, 2}
+          :batch -> {:handle_batch, 1}
+          :source_batch -> {:handle_source_batch, 1}
+        end
+
+      {name, arity} = callback
+      check!(function_exported?(module, name, arity), "missing handler")
+
+      check!(
+        function_exported?(module, :merge_key, 1) == (listener.work == :progress),
+        "invalid merge contract"
+      )
+
+      check!(
+        function_exported?(module, :work_keys, 1) == listener.expanded,
+        "invalid work contract"
+      )
+    end
+
+    events =
+      for contract <- contracts,
+          event <- contract.events,
+          do: {event.type, Map.put(event, :module, contract.module)}
+
+    listeners =
+      for %{listener: listener} <- contracts, listener != nil, do: {listener.key, listener}
+
+    events = unique!(events)
+    listeners = unique!(listeners)
+    execution = unique!(execution)
+    unused = unique!(unused)
+
+    check!(
+      MapSet.new(Map.keys(execution)) == MapSet.new(Map.keys(listeners)),
+      "execution mismatch"
+    )
+
+    listeners =
+      Map.new(listeners, fn {key, listener} ->
+        check!(
+          Enum.all?(listener.types, &Map.has_key?(events, &1)),
+          "unknown listener type for #{key}"
+        )
+
+        {key, Map.put(listener, :execution, execution!(execution[key], listener))}
+      end)
+
+    events =
+      Map.new(events, fn {type, event} ->
+        keys = for {key, listener} <- listeners, type in listener.types, do: key
+
+        if Enum.any?(keys, &(listeners[&1].mode == :source_batch)) do
+          check!(length(keys) == 1 and is_nil(event.persistence), "invalid specialized source")
+        end
+
+        reason = unused[type]
+
+        check!(
+          if(keys == [],
+            do: is_binary(reason) and String.trim(reason) != "",
+            else: is_nil(reason)
+          ),
+          "invalid listener coverage for #{type}"
+        )
+
+        {type, Map.merge(event, %{listeners: Enum.sort(keys), unused_reason: reason})}
+      end)
+
+    check!(Map.keys(unused) -- Map.keys(events) == [], "unknown unused event")
+
+    for {key, type} <- derived do
+      check!(Map.has_key?(listeners, key) and Map.has_key?(events, type), "invalid derivation")
+    end
+
+    edges = for {key, type} <- derived, input <- listeners[key].types, do: {input, type}
+    routes = Enum.group_by(edges, &elem(&1, 0), &elem(&1, 1))
+
+    cycles =
+      for {input, output} <- edges,
+          reaches?(routes, [output], input, MapSet.new()),
+          do: {input, output}
+
+    %{
+      events: events,
+      listeners: listeners,
+      event_names: names(events),
+      listener_names: names(listeners),
+      identity: identity,
+      derived: derived,
+      cycles: Enum.sort(Enum.uniq(cycles))
+    }
+  end
+
+  defp reaches?(_, [], _, _), do: false
+  defp reaches?(_, [goal | _], goal, _), do: true
+
+  defp reaches?(routes, [type | rest], goal, seen) do
+    if MapSet.member?(seen, type) do
+      reaches?(routes, rest, goal, seen)
+    else
+      reaches?(routes, Map.get(routes, type, []) ++ rest, goal, MapSet.put(seen, type))
+    end
+  end
+
+  defp execution!(:interaction, %{mode: :source_batch}), do: :interaction
+  defp execution!(_, %{mode: :source_batch}), do: raise(ArgumentError, "invalid source execution")
+  defp execution!(:runner, _), do: :runner
+
+  defp execution!(:handoff, %{work: :work_item, module: module}) do
+    check!(function_exported?(module, :verify_handoff, 2), "missing handoff verification")
+    :handoff
+  end
+
+  defp execution!(:grouped, %{mode: :batch}), do: :grouped
+  defp execution!(:interaction, _), do: :interaction
+  defp execution!(_, _), do: raise(ArgumentError, "invalid execution")
+
+  defp unique!(pairs) do
+    index = Map.new(pairs)
+    check!(map_size(index) == length(pairs), "duplicate registration")
+    index
+  end
+
+  defp names(index), do: Map.new(index, fn {key, contract} -> {Atom.to_string(key), contract} end)
+
+  defp check!(true, _), do: {:ok, :valid}
+  defp check!(false, reason), do: raise(ArgumentError, reason)
+
+  @doc "专用来源仅允许唯一的静态批量监听器，验证后无需逐项重新读取装配。"
+  def source_contract(registry, type, version, module) do
+    with {:ok, contract} <- event(registry, type, version),
+         [key] <- contract.listeners,
+         {:ok, %{module: ^module, execution: :interaction, mode: :source_batch}} <-
+           listener(registry, key),
+         {:ok, _} <- routes(registry, contract) do
+      {:ok, contract}
+    else
+      _ -> {:error, :invalid_interaction_registry}
+    end
+  end
+
+  @doc "查找事件及其去向，持久化类型使用字符串时只匹配已登记的名称。"
+  def event(registry, type, version) do
+    case lookup(registry.events, registry.event_names, type) do
+      %{version: ^version} = contract -> {:ok, contract}
+      nil -> {:error, :unknown_event}
+      _ -> {:error, :unknown_version}
+    end
+  end
+
+  def listener(registry, key) do
+    case lookup(registry.listeners, registry.listener_names, key) do
+      nil -> {:error, :unknown_listener}
+      contract -> {:ok, contract}
+    end
+  end
+
+  @doc "生成可持久化的静态路由快照，用于核对尚未交接的来源。"
+  def routes(_, %{listeners: listeners}) when length(listeners) > 32 do
+    {:error, :too_many_listeners}
+  end
+
+  def routes(registry, event) do
+    Enum.reduce_while(event.listeners, {:ok, %{}}, fn key, {:ok, routes} ->
+      case listener(registry, key) do
+        {:ok, %{types: types} = listener} ->
+          if event.type in types do
+            route = %{
+              "work" => Atom.to_string(listener.work),
+              "mode" => Atom.to_string(listener.mode),
+              "execution" => Atom.to_string(listener.execution)
+            }
+
+            route = if listener.expanded, do: Map.put(route, "expanded", true), else: route
+            route = if listener.isolated, do: Map.put(route, "isolated", true), else: route
+            {:cont, {:ok, Map.put(routes, Atom.to_string(key), route)}}
+          else
+            {:halt, {:error, :unknown_listener}}
+          end
+
+        {:error, reason} ->
+          {:halt, {:error, reason}}
+      end
+    end)
+    |> case do
+      {:ok, routes} when map_size(routes) > 0 ->
+        bounded_routes(with_retention(event, %{"listeners" => routes}))
+
+      {:ok, _} when is_binary(event.unused_reason) ->
+        bounded_routes(with_retention(event, %{"unused_reason" => event.unused_reason}))
+
+      {:ok, _} ->
+        {:error, :unknown_listener}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp with_retention(%{persistence: %{retention: :managed}}, routes) do
+    Map.put(routes, "retention", "managed")
+  end
+
+  defp with_retention(_, routes), do: routes
+
+  defp bounded_routes(routes) do
+    if byte_size(Map.get(routes, "unused_reason", "")) <= 16_384 and
+         byte_size(Jason.encode!(routes)) <= 16_384 do
+      {:ok, routes}
+    else
+      {:error, :routes_too_large}
+    end
+  end
+
+  defp lookup(index, _, key) when is_atom(key), do: Map.get(index, key)
+  defp lookup(_, names, key), do: Map.get(names, key)
+
+  @doc "按当前实例、构建和路由过滤声明，返回字段名和执行责任。"
+  def describe(registry, filters) do
+    with true <-
+           Enum.all?(
+             [:instance, :build],
+             &(Keyword.get(filters, &1, registry.identity[&1]) == registry.identity[&1])
+           ),
+         {:ok, event} <-
+           selected(registry.events, registry.event_names, filters[:event], :unknown_event),
+         {:ok, listener} <-
+           selected(
+             registry.listeners,
+             registry.listener_names,
+             filters[:listener],
+             :unknown_listener
+           ) do
+      events =
+        Enum.filter(Map.values(registry.events), fn entry ->
+          (is_nil(event) or entry == event) and
+            (is_nil(listener) or listener.key in entry.listeners)
+        end)
+
+      listeners =
+        Enum.filter(Map.values(registry.listeners), fn entry ->
+          (is_nil(listener) or entry == listener) and (is_nil(event) or event.type in entry.types)
+        end)
+
+      {:ok,
+       %{
+         identity: registry.identity,
+         events: Enum.sort_by(events, & &1.type),
+         listeners: Enum.sort_by(listeners, & &1.key),
+         cycles: registry.cycles
+       }}
+    else
+      false -> {:error, :identity_mismatch}
+      error -> error
+    end
+  end
+
+  defp selected(_, _, nil, _), do: {:ok, nil}
+
+  defp selected(index, names, key, error) do
+    case lookup(index, names, key) do
+      nil -> {:error, error}
+      value -> {:ok, value}
+    end
+  end
+end

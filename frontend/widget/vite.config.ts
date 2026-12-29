@@ -1,8 +1,12 @@
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 import tailwindcss from '@tailwindcss/vite'
 import { type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+import { observeIconBundle } from '../icons/scripts/bundle-build-plugin.ts'
+import { reactIcons } from '../icons/scripts/react-icons-vite.mjs'
 
 const widgetRoot = import.meta.dirname
 
@@ -50,7 +54,25 @@ export default defineConfig(({ command }) => ({
       command === 'serve' ? '/src/main.ts' : 'assets/widget-runtime.00000000.js',
     ),
   },
-  plugins: [tailwindcss(), publicLoaderDuringDevelopment(), wireRuntimeAssetIntoLoader()],
+  plugins: [
+    reactIcons(),
+    observeIconBundle('widget'),
+    {
+      name: 'groupher-widget-icon-license',
+      async generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'icons/licenses/Site.txt',
+          source: await readFile(
+            new URL('../icons/generated/react/site/LICENSE.txt', import.meta.url),
+          ),
+        })
+      },
+    },
+    publicLoaderDuringDevelopment(),
+    tailwindcss(),
+    wireRuntimeAssetIntoLoader(),
+  ],
   build: {
     emptyOutDir: true,
     manifest: true,

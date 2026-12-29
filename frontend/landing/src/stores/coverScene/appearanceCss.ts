@@ -19,28 +19,28 @@ const DASHBOARD_LAYERS: Partial<Record<TDashboardTab, string>> = {
 
 const surfaceDeclaration = (surface: TSceneSurface, inheritedBackground?: string): string => {
   const background =
-    surface.background.kind === 'inherit' && inheritedBackground
+    surface.background.type === 'inherit' && inheritedBackground
       ? inheritedBackground
       : sceneBackground(surface.background)
   const declarations = [`background: ${background};`]
-  if (surface.border?.kind === 'none') declarations.push('border-style: none;')
-  if (surface.border?.kind === 'color')
+  if (surface.border?.type === 'none') declarations.push('border-style: none;')
+  if (surface.border?.type === 'color')
     declarations.push(`border-color: ${sceneColor(surface.border.color)};`)
-  if (surface.shadow?.kind === 'none') declarations.push('box-shadow: none;')
-  if (surface.shadow?.kind === 'color')
+  if (surface.shadow?.type === 'none') declarations.push('box-shadow: none;')
+  if (surface.shadow?.type === 'color')
     declarations.push(`box-shadow: 0 12px 32px ${sceneColor(surface.shadow.color)};`)
   return declarations.join(' ')
 }
 
 const coverStageDeclaration = (surface: TSceneSurface): string => {
   const declarations: string[] = []
-  if (surface.background.kind !== 'inherit')
+  if (surface.background.type !== 'inherit')
     declarations.push(`background: ${sceneBackground(surface.background)};`)
-  if (surface.border?.kind === 'none') declarations.push('border-style: none;')
-  if (surface.border?.kind === 'color')
+  if (surface.border?.type === 'none') declarations.push('border-style: none;')
+  if (surface.border?.type === 'color')
     declarations.push(`border-color: ${sceneColor(surface.border.color)};`)
-  if (surface.shadow?.kind === 'none') declarations.push('box-shadow: none;')
-  if (surface.shadow?.kind === 'color')
+  if (surface.shadow?.type === 'none') declarations.push('box-shadow: none;')
+  if (surface.shadow?.type === 'color')
     declarations.push(`box-shadow: 0 12px 32px ${sceneColor(surface.shadow.color)};`)
   return declarations.join(' ')
 }
@@ -57,7 +57,7 @@ export const serializeLandingAppearanceCss = (scene: TLandingScene): string => {
         .join(' ')
       const pageBackground = sceneBackground(appearance.page.background)
       const pageColor =
-        appearance.page.background.kind === 'solid' ? pageBackground : 'var(--color-page-custom)'
+        appearance.page.background.type === 'solid' ? pageBackground : 'var(--color-page-custom)'
       const rules = [
         `${rootSelector} { --color-pageBg: ${pageColor}; ${surfaceVars} }`,
         `${rootSelector} .landing-scene-page { ${surfaceDeclaration(appearance.page, 'var(--color-pageBg)')} }`,

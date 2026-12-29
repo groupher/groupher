@@ -1,7 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTheme from '~/hooks/useTheme'
-import GrabDotsSVG from '~/icons/GrabDots'
-import SettingSVG from '~/icons/Setting'
-import TrashSVG from '~/icons/Trash'
 import { Link } from '~/platform'
 import BgRenderer from '~/render/BgRenderer'
 import ContentThumbnail from '~/unit/ArticleDocument/ContentThumbnail'
@@ -44,7 +43,7 @@ export default function PinnedDocCard({
             aria-label='Drag pinned doc'
             {...dragHandleProps}
           >
-            <GrabDotsSVG className={s.actionIcon} />
+            <Icon.DragHandle className={s.actionIcon} />
           </button>
           <button
             type='button'
@@ -52,7 +51,7 @@ export default function PinnedDocCard({
             aria-label='Edit background'
             onClick={() => onEdit?.(doc)}
           >
-            <SettingSVG className={s.actionIcon} />
+            <Icon.Settings className={s.actionIcon} />
           </button>
           <button
             type='button'
@@ -60,7 +59,7 @@ export default function PinnedDocCard({
             aria-label='Unpin from cover'
             onClick={() => onUnpin?.(doc)}
           >
-            <TrashSVG className={s.actionIcon} />
+            <Icon.Delete className={s.actionIcon} />
           </button>
         </div>
       )}

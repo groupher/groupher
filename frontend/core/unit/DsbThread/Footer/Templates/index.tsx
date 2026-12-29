@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import { FOOTER_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import Button from '~/ui/Buttons/Button'
 
 import { FIELD } from '../../constant'
@@ -70,7 +70,7 @@ const Templates: FC = () => {
             }}
           >
             {showAll ? t('dsb.footer.templates.collapse') : t('dsb.footer.templates.switch')}
-            <ArrowSVG className={cn(s.arrowIcon, showAll ? 'rotate-90' : 'rotate-180')} />
+            <Icon.CaretLeft className={cn(s.arrowIcon, showAll ? 'rotate-90' : 'rotate-180')} />
           </Button>
         )}
       </div>

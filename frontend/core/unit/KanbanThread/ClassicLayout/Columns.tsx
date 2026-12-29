@@ -3,6 +3,7 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { ReactNode, RefObject, UIEvent } from 'react'
 
 import { KANBAN_BOARD } from '~/const/thread'
@@ -10,9 +11,6 @@ import useKanbanTickets, { type TKanbanPage } from '~/hooks/useKanbanTickets'
 import useLayout from '~/hooks/useLayout'
 import useNameAlias from '~/hooks/useNameAlias'
 import useTrans from '~/hooks/useTrans'
-import GtdDoneSVG from '~/icons/GtdDone'
-import GtdTodoSVG from '~/icons/GtdTodo'
-import GtdWipSVG from '~/icons/GtdWip'
 import type { TKanbanBoard, TTicketFilter } from '~/spec'
 
 import KanbanItem from '../KanbanItem'
@@ -82,7 +80,7 @@ export function useColumnsData(internal = false, ticketFilter: TTicketFilter = {
         (todo.pageInfo?.__typename === 'OffsetPageInfo'
           ? todo.pageInfo.totalCount
           : todo.entries.length) ?? 0,
-      icon: <GtdTodoSVG className={s.todoIcon} />,
+      icon: <Icon.TaskTodo className={s.todoIcon} />,
       bodyClassName: s.todoBody,
       posts: todo,
       internal,
@@ -94,7 +92,7 @@ export function useColumnsData(internal = false, ticketFilter: TTicketFilter = {
         (wip.pageInfo?.__typename === 'OffsetPageInfo'
           ? wip.pageInfo.totalCount
           : wip.entries.length) ?? 0,
-      icon: <GtdWipSVG className={s.wipIcon} />,
+      icon: <Icon.TaskInProgress className={s.wipIcon} />,
       bodyClassName: s.wipBody,
       posts: wip,
       internal,
@@ -106,7 +104,7 @@ export function useColumnsData(internal = false, ticketFilter: TTicketFilter = {
         (done.pageInfo?.__typename === 'OffsetPageInfo'
           ? done.pageInfo.totalCount
           : done.entries.length) ?? 0,
-      icon: <GtdDoneSVG className={s.doneIcon} />,
+      icon: <Icon.TaskDone className={s.doneIcon} />,
       bodyClassName: s.doneBody,
       posts: done,
       internal,

@@ -94,7 +94,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
   @doc "Rejects batch removal requests that do not provide a valid member list and Queue revision."
   def run(_, _, _, _, _, _), do: {:error, :invalid_queue_members}
 
-  defp operation(ids), do: %{"kind" => "dequeue", "article_ids" => ids}
+  defp operation(ids), do: %{"type" => "dequeue", "article_ids" => ids}
 
   defp authorize(community, ids, actor) do
     articles =

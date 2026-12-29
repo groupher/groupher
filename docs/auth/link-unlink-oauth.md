@@ -102,7 +102,7 @@ Browser
 
 这意味着 Auth.js `Adapter.linkAccount` 不是持久性边界
 Groupher。没有 Auth.js `User`/`Account` 数据库可以替代
-Phoenix 的 `account.users` 和 `account.oauth_providers` 表。
+Phoenix 的 `accounts.users` 和 `accounts.oauth_providers` 表。
 
 ### 持久模型
 
@@ -774,7 +774,7 @@ Assets Hub、新闻和调度程序客户端都不会收到任何消息。
 并写出顺序：
 
 ```text
-1. current account.users row FOR UPDATE
+1. current accounts.users row FOR UPDATE
 2. relevant oauth_providers rows
 3. derived User/Profile/Social rows
 4. audit row
@@ -799,7 +799,7 @@ Assets Hub、新闻和调度程序客户端都不会收到任何消息。
 
 一笔交易必须：
 
-1. 锁定委派用户的`account.users`行`FOR UPDATE`。
+1. 锁定委派用户的`accounts.users`行`FOR UPDATE`。
 2. 验证委派用户和绑定的 Browser Session 是否处于活动状态。
 3. 尝试仅插入提供者绑定写入。
 4. 在唯一冲突上，对现有绑定进行分类：幂等地返回
@@ -833,7 +833,7 @@ Phoenix 显式处理两个 PostgreSQL 约束名称，然后重新查询
 
 一笔交易必须：
 
-1. 锁定委托用户的`account.users`行`FOR UPDATE`。
+1. 锁定委托用户的`accounts.users`行`FOR UPDATE`。
 2. 验证委派用户和绑定的 Browser Session 是否处于活动状态。
 3. 解决不透明绑定引用并验证所有权。
 4. 使用集中式首次发布谓词计算可用登录方法：

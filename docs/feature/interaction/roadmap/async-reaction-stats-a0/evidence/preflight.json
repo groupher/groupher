@@ -1,0 +1,17 @@
+{
+  "observed_at": "2026-12-18T15:10:34.687037+00:00",
+  "root": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher",
+  "branch": "dude/interaction-async-a0",
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "g0_sql_sha": "b5735d3480f34c03f8edbb059f00a01a2c96c2e1",
+  "merge_base": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "documents": {
+    "docs/feature/interaction/roadmap/async-reaction-stats.md": "9e678a924d7d2ea4652c7b15990dc2c853eee785de62d2acda77c2a76b66742a",
+    "docs/architecture/cms-outbox-batch-consumption.md": "468b8a74478bd5fb8fa1372bd8eaf21f8525eb03c4c7f13481b64b408098928e",
+    "docs/feature/analysis/roadmap/interaction-event-aggregation.md": "50f00b72a6b4d8f1dabcb3544e18392d623b25df96fc58013b62f79f12aed1b5",
+    "docs/feature/interaction/roadmap/post-upvote-minimal-locking.md": "0682224c51e36e108195c87a11a0df1e952970c2a24300e5a9b7480af0b38447",
+    "docs/feature/interaction/roadmap/interaction-sql.md": "fc0fdd5d6f6d82c8d778fe9794217184fb031049634429259d0603d7e47677d7"
+  },
+  "platform": "macOS-15.8.3-arm64-arm-64bit",
+  "baseline_runs": []
+}

@@ -11,11 +11,12 @@ import { loadApplyAccount } from '../server/application'
 import '../../../core/tailwind/global.css'
 import '../styles/domain.css'
 
-const AuthLoginModal = lazy(() => import('~/ui/AuthLoginModal'))
+const AuthLoginModal = lazy(() => import('../components/AuthLoginModal'))
 
 export const Route = createRootRoute({
   loader: () => loadApplyAccount(),
   head: () => ({
+    links: [{ rel: 'icon', href: '/favicon.ico' }],
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },

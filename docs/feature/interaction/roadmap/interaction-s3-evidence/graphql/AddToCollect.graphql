@@ -1,0 +1,80 @@
+mutation AddToCollect($article: ArticlePathInput!, $folderId: ID!, $commandId: ID!) {
+  addToCollect(article: $article, folderId: $folderId, commandId: $commandId) {
+    commandId
+    previewRequested
+    folder {
+      id
+      title
+      desc
+      index
+      totalCount
+      private
+      lastUpdated
+      meta {
+        hasPost
+        postCount
+        hasBlog
+        blogCount
+        hasChangelog
+        changelogCount
+        hasDoc
+        docCount
+      }
+      insertedAt
+      updatedAt
+    }
+    articleStats {
+      ...ArticleStatsFields
+    }
+    interactionState {
+      ...ArticleInteractionStateFields
+    }
+  }
+}
+
+fragment ArticleStatsFields on ArticleStats {
+  community
+  thread
+  innerId
+  views
+  viewsRevision
+  upvotesCount
+  commentsCount
+  collectsCount
+  commentsParticipants {
+    ref
+    login
+    nickname
+    avatar
+  }
+  commentsParticipantsCount
+  interactionRevision
+  commentsRevision
+  emotionCounts {
+    type
+    count
+  }
+  snapshotAt
+}
+
+fragment ArticleInteractionStateFields on ArticleInteractionState {
+  community
+  thread
+  innerId
+  interactionRevision
+  viewerHasUpvoted
+  publishedUpvotesCount
+  publishedViewerHasUpvoted
+  viewerHasCollected
+  collectRevision
+  publishedCollectsCount
+  publishedViewerHasCollected
+  emotionStates {
+    type
+    revision
+    publishedCount
+    viewerHasReacted
+    publishedViewerHasReacted
+  }
+  viewerEmotion
+}

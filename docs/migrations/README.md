@@ -1,13 +1,29 @@
 # Migrations
 
+> [内容引用与一跳关系图实施计划](mentions.md)是新目标。下方 MentionsGraph 既有验收只作实现记录。
+
 > 状态：current
 
 本目录保留跨应用或跨框架的阶段性迁移记录；稳定的当前合同应回到所属应用、Feature
 或 Architecture。
 
+- [Dash 原地升级为 Workspace](dash-to-workspace.md)：已在本地实施 Home、CMS、Insights、Dash 四个 Tab，记录路由归属、布局复用与验收结果。
+- [业务场景验收实施计划](business-scenarios.md)按 BS0～BS8 组织跨服务验收、业务场景、联合反例和性能验证。
+- [Interaction SQL、EventHub、Search、Subs 与 Messaging 实施总计划](interaction-search-eventhub.md)统一跨项目依赖、联合切换与 B0～B6 测量节点。
+- [FrontDesk Project 与 Search](frontdesk-project-search.md)及 [QueryBuilder](query-builder.md)列出资源提取、查询、索引和匹配的实施顺序。
+
+- [Messaging 统一与渠道投递](messaging.md)规划 MSG0～MSG6，区分前序 Notices 合同和目标 Notification、Accounts.Inbox、DeliveryMan。
+
+- [Subs 主动订阅实施计划](subs.md)覆盖关系迁移、资源与话题匹配、消息投递和清理。
+
+- [EventHub 重构实施计划](event-hub.md)规划 E0～E8 的基础设施统一、分批切换、性能验收和旧路径清理。
+
+- [Observer 与 Passport 重构计划](observer-passport.md)、[并行执行计划](observer-passport-execution.md)及[实施基线](observer-passport-baseline.md)覆盖权限边界、数据库归属、诊断事务、共享 Findings 与逐批验收。
+
 - [Article、Comment 与 Reaction 的并发写入和头像预览](reaction-locks-and-member-previews.md) — 热点锁诊断、互动准入和有界预览合并刷新的待实施方案。
 
 - [社区 API token 与 GraphQL 开放方案](community-api-tokens.md)及[权限与字段清单](community-api-tokens-inventory.md)。五批实现及验收说明，覆盖 Passport、Gate、入口切换和 Dash 签发。
+- [GraphQL API 域名收口](graphql-api-domain.md)记录统一入口、调用方、Cloudflare 限流、切换验收及问答。
 - [Community 讨论列表首屏 SSR 修复](./community-pagination-ssr-fix.md)：请求设备分类、分页位置恢复、公共缓存隔离与 CI 原始 HTML 冒烟。
 - [Comments、Replies 与 Reaction 快照和计数收口](./comment-reaction-snapshot-counts.md)：共享 Doc 评论、原子 count/快照、正文准入/审核/删除、folded 与 replies UI 已在工作区实现；[本地验收与 B5 发布剩余项](./comment-reaction-snapshot-counts-implementation.md) 单独记录，不提供旧数据回填或旧逻辑 fallback。
 - [账号物理删除与评论摘要核查](./comment-account-deletion-audit.md)：保留无 guard 时的 CASCADE 摘要漂移诊断；后续 [物理删除封闭方案](./comment-account-physical-deletion-block.md) 已在工作区实施并验收，未部署。受控删除/匿名化仍待独立设计。

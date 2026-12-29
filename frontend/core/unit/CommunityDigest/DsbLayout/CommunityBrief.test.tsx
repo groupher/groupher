@@ -3,8 +3,14 @@ import type { ReactNode } from 'react'
 
 import CommunityBrief from './CommunityBrief'
 
-const state = vi.hoisted(() => ({ homepage: undefined as string | null | undefined }))
+const state = vi.hoisted(() => ({
+  homepage: undefined as string | null | undefined,
+  canAccess: false,
+}))
 
+vi.mock('~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess', () => ({
+  default: () => ({ canAccess: () => state.canAccess }),
+}))
 vi.mock('~/hooks/usePublicThreads', () => ({ default: () => [] }))
 vi.mock('~/hooks/useLayout', () => ({ default: () => ({ brandLayout: 'text' }) }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
@@ -38,7 +44,7 @@ it.each([undefined, null, '', '   '])(
     ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'dsb.community_brief.github' })).toHaveAttribute(
       'href',
-      '/dev',
+      'https://example.test/dev',
     )
   },
 )
@@ -47,8 +53,25 @@ it('links to the configured homepage', () => {
   state.homepage = ' https://example.com '
   render(<CommunityBrief />)
 
+  expect(screen.getByRole('link', { name: 'dsb.community_brief.new_community' })).toHaveAttribute(
+    'href',
+    'https://apply.example.test/apply',
+  )
+  expect(screen.getByRole('link', { name: 'dsb.community_brief.about' })).toHaveAttribute(
+    'href',
+    'https://example.test/dev/about',
+  )
   expect(screen.getByRole('link', { name: 'dsb.community_brief.back_home' })).toHaveAttribute(
     'href',
     'https://example.com',
   )
+})
+
+it('offers all communities only when authorized', () => {
+  state.canAccess = false
+  const { rerender } = render(<CommunityBrief />)
+  expect(screen.queryByText('dsb.workspace.all_communities')).not.toBeInTheDocument()
+  state.canAccess = true
+  rerender(<CommunityBrief />)
+  expect(screen.getByText('dsb.workspace.all_communities')).toBeInTheDocument()
 })

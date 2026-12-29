@@ -28,7 +28,7 @@ export default function Directory({ community, ticketNumber, screen, label, open
   const s = useSalon()
   const { t } = useTrans()
   const [pages, setPages] = useState<string[]>([])
-  const reason = screen.kind === 'participants' ? screen.reason : undefined
+  const reason = screen.type === 'participants' ? screen.reason : undefined
   const { accountScope } = useAccount()
   const query = useQuery(
     Q.ticket.feedbackDirectory(community, screen, accountScope, ticketNumber, pages.at(-1)),
@@ -59,7 +59,7 @@ export default function Directory({ community, ticketNumber, screen, label, open
       {label && page?.state === 'READY' && !!page.totalCount && (
         <h3 className={s.subtitle}>{label}</h3>
       )}
-      {screen.kind === 'participants' && (
+      {screen.type === 'participants' && (
         <label className={s.nav}>
           {t('ticket.feedback.reason')}
           <select
@@ -92,14 +92,14 @@ export default function Directory({ community, ticketNumber, screen, label, open
         <p>{t('ticket.feedback.pending')}</p>
       ) : (
         <>
-          {screen.kind === 'sources' && page.scopeParticipation && (
+          {screen.type === 'sources' && page.scopeParticipation && (
             <div className={s.stats}>
               {t('ticket.card.source', { count: page.totalCount ?? '—' })}
               <ParticipationCount summary={page.scopeParticipation} retry={retry} />
             </div>
           )}
           {page.entries?.length === 0 && <p>{t('ticket.feedback.empty')}</p>}
-          {screen.kind === 'participants' && page.totalCount !== null && (
+          {screen.type === 'participants' && page.totalCount !== null && (
             <p className={s.stats}>
               {t(page.totalCount === 1 ? 'ticket.feedback.person' : 'ticket.feedback.people', {
                 count: page.totalCount ?? '—',
@@ -127,7 +127,7 @@ export default function Directory({ community, ticketNumber, screen, label, open
                       retry={retry}
                       open={
                         accountScope && row.canReadParticipants
-                          ? () => open({ kind: 'participants', source }, row.title)
+                          ? () => open({ type: 'participants', source }, row.title)
                           : undefined
                       }
                     />
@@ -135,11 +135,11 @@ export default function Directory({ community, ticketNumber, screen, label, open
                   {row.reasons?.length ? (
                     <span className={s.stats}>{row.reasons.map(reasonLabel).join(' · ')}</span>
                   ) : null}
-                  {ticketNumber === undefined && screen.kind === 'sources' && (
+                  {ticketNumber === undefined && screen.type === 'sources' && (
                     <button
                       type='button'
                       className={s.button}
-                      onClick={() => open({ kind: 'tickets', source }, row.title)}
+                      onClick={() => open({ type: 'tickets', source }, row.title)}
                     >
                       {t('ticket.feedback.tickets')}
                     </button>

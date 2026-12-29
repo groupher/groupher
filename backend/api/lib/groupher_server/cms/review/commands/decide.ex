@@ -96,7 +96,7 @@ defmodule GroupherServer.CMS.Review.Commands.Decide do
   defp authorize(_prepared, _actor), do: {:error, CMS.ErrorCat.invalid_review_block()}
 
   defp authorize_permission(actor, permission, params \\ %{}) do
-    case CMS.Passport.Authorization.check(actor, permission, params) do
+    case CMS.Gate.PassportAccess.Authorization.check(actor, permission, params) do
       {:ok, true} -> {:ok, :pass}
       {:error, _reason} = error -> error
     end

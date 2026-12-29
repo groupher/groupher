@@ -1,7 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
-
-import CursorSVG from '~/icons/Cursor'
-import GridSVG from '~/icons/Grid'
 
 import useSalon, { cn } from '../../salon/battery_bento/design/panel'
 
@@ -38,7 +36,7 @@ const Panel: FC<TProps> = ({ hovering }) => {
             !hovering ? 'top-8 right-8 opacity-65' : 'top-5 right-10 opacity-100',
           )}
         >
-          <CursorSVG className={s.cursorIcon} style={s.cursorIconStyle} />
+          <Icon.Cursor className={s.cursorIcon} style={s.cursorIconStyle} />
           <div className={s.cursorText} style={s.cursorTextStyle}>
             Mr. Tony
           </div>
@@ -70,8 +68,8 @@ const Panel: FC<TProps> = ({ hovering }) => {
         <div className={s.indexBarBottom} />
         <div className={cn(s.indexText, 'bottom-5 left-20 mb-0.5 bold-sm')}>2022 born</div>
 
-        <GridSVG className={cn(s.gridIcon, 'left-3 top-3')} />
-        <GridSVG className={cn(s.gridIcon, 'left-32 top-3 -ml-2')} />
+        <Icon.GridFour className={cn(s.gridIcon, 'left-3 top-3')} />
+        <Icon.GridFour className={cn(s.gridIcon, 'left-32 top-3 -ml-2')} />
       </div>
     </div>
   )

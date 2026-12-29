@@ -1,4 +1,4 @@
-defmodule GroupherServer.Test.CMS.Passport.CommunityAdminConcurrencyTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CommunityAdminConcurrencyTest do
   use ExUnit.Case, async: false
 
   import Ecto.Query
@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.CMS.Passport.CommunityAdminConcurrencyTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{CMS, Repo}
   alias CMS.Model.CommunityAdmin
-  alias CMS.Passport.Store
+  alias CMS.Gate.PassportAccess.Store
 
   @tag timeout: 60_000
   test "two independent transactions using one member revision cannot both grant" do

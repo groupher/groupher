@@ -23,7 +23,7 @@ defmodule GroupherServer.Accounts.Model.BrowserSession do
   alias Accounts.Model.User
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
   @required_fields ~w(ref public_ref user_id status absolute_expires_at)a
   @optional_fields ~w(
     last_refreshed_at last_seen_at revoked_at revoked_reason

@@ -181,7 +181,9 @@ defmodule GroupherServer.Test.AlertWall.ReportSqlTest do
     {:ok, destination} = mock_community(actor)
 
     assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(post, destination) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(post, destination, Ecto.UUID.generate())
+             end)
 
     mirror_input =
       put_in(input, ["target", "comment", "article"], %{

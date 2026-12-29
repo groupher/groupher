@@ -9,9 +9,18 @@ defmodule GroupherServer.CMS.Articles.Publication do
 
   alias GroupherServer.{CMS, Accounts, Activity, Repo}
   alias Accounts.Model.User
-  alias CMS.Articles.{Bindings, Lifecycle, MutationLock, Numbering, Publishable, Public}
-  alias CMS.Artiment.PlateJSON
-  alias CMS.ArtimentMentions
+
+  alias CMS.Articles.{
+    BindingInstances,
+    Bindings,
+    Lifecycle,
+    MutationLock,
+    Numbering,
+    Publishable,
+    Public
+  }
+
+  alias CMS.Mentions
   alias CMS.Articles.WorkingCopy.Snapshotter
 
   alias CMS.Model.{
@@ -21,9 +30,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
     ArticlePublic,
     ArticleSnapshot,
     ArticleWorkingCopy,
-    Community,
-    CommunityAsset,
-    ArticleAssetRef
+    Community
   }
 
   @supported_threads [:post, :blog, :changelog]
@@ -56,6 +63,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, :pass} <- MutationLock.lock_community_admission(article.id),
          {:ok, locked_article} <- lock_article(article.id),
          {:ok, %{binding: binding}} <- Bindings.get(locked_article, community),
+         {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
          {:ok, binding} <- Numbering.assign_binding_inner_id(binding),
          {:ok, lifecycle} <- Lifecycle.lock(locked_article),
          {:ok, source_work, source_ref} <- resolve_source(locked_article, source),
@@ -64,6 +72,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, previous_snapshot} <- previous_snapshot(public),
          {:ok, snapshot} <-
            materialize_source(locked_article, source_work, source_ref, user, causation_command_id),
+         snapshot = Repo.preload(snapshot, :body),
          first_publish? <- is_nil(lifecycle.first_published_at),
          {:ok, :pass} <- check_first_publish_rate_limit(user, first_publish?),
          {:ok, :pass} <- Publishable.validate(snapshot),
@@ -75,7 +84,7 @@ defmodule GroupherServer.CMS.Articles.Publication do
          {:ok, _linked_tickets} <-
            revalidate_linked_tickets(locked_article, snapshot, operation_ref),
          {:ok, _mentions} <-
-           capture_mentions(locked_article, community, snapshot, selected, operation_ref),
+           Mentions.capture_article_in_transaction(selected, snapshot, binding, operation_ref),
          {:ok, _stats} <- maybe_initialize_stats(locked_article, first_publish?),
          {:ok, lifecycle} <- transition_lifecycle(lifecycle),
          {:ok, _review} <-
@@ -91,7 +100,6 @@ defmodule GroupherServer.CMS.Articles.Publication do
              operation_ref,
              first_publish?
            ),
-         {:ok, _binding} <- CMS.Articles.BindingPersist.ensure_binding(locked_article, community),
          {:ok, _finalized} <-
            maybe_finalize_first_publish(user, locked_article, community, first_publish?),
          {:ok, _events} <-
@@ -392,11 +400,13 @@ defmodule GroupherServer.CMS.Articles.Publication do
            lifecycle: lifecycle,
            operation_ref: operation_ref
          },
+         {:ok, %{plain_text: text}} <-
+           CMS.FrontDesk.project(CMS.Articles.Body.document(snapshot), [:plain_text]),
          content <- %{
            identity: "article-snapshot:#{snapshot.id}",
            title: snapshot.title,
-           body: CMS.Articles.Body.document(snapshot).plain_text || "",
-           images: review_images(snapshot.id)
+           body: text,
+           images: CMS.Review.Media.article_snapshot_images(snapshot.id, :all)
          } do
       GroupherServer.CMS.Review.RequestSubmission.register_in_transaction(
         target,
@@ -405,22 +415,6 @@ defmodule GroupherServer.CMS.Articles.Publication do
         if(first_publish?, do: :publish, else: :edit)
       )
     end
-  end
-
-  defp review_images(snapshot_id) do
-    ArticleAssetRef
-    |> join(:inner, [ref], asset in CommunityAsset, on: asset.id == ref.asset_id)
-    |> where(
-      [ref, asset],
-      ref.snapshot_id == ^snapshot_id and ref.usage in [:inline, :cover, :cover_dark] and
-        asset.asset_type == :image
-    )
-    |> order_by([ref, _asset], asc: ref.position, asc: ref.id)
-    |> select([ref, asset], %{
-      asset_id: ref.asset_id,
-      immutable_version: fragment("COALESCE(?, ?)", asset.content_hash, asset.url_hash)
-    })
-    |> Repo.all()
   end
 
   defp maybe_finalize_first_publish(user, article, community, first_publish?) do
@@ -514,28 +508,5 @@ defmodule GroupherServer.CMS.Articles.Publication do
          _operation_ref
        ) do
     {:ok, :unchanged}
-  end
-
-  defp capture_mentions(%{visibility: :admins_only}, _, _, _, _), do: {:ok, :unchanged}
-
-  defp capture_mentions(article, community, snapshot, public, operation_ref) do
-    with {:ok, ast} <- PlateJSON.decode(CMS.Articles.Body.document(snapshot).json),
-         true <- match?(%DateTime{}, public.updated_at),
-         {:ok, captured} <-
-           ArtimentMentions.update(
-             %{type: article.thread, article_id: article.id},
-             %{
-               published_revision_identity: "article-snapshot:#{snapshot.id}",
-               ast: ast,
-               community_id: community.id,
-               mentioned_at: public.updated_at
-             },
-             operation_ref
-           ) do
-      {:ok, captured}
-    else
-      false -> {:error, :source_publication_time_missing}
-      {:error, _reason} = error -> error
-    end
   end
 end

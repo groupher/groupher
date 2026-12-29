@@ -1,7 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC, SVGProps } from 'react'
 
-import ArrowsOutCardinalSVG from '~/icons/ArrowsOutCardinal'
-import ResizeSVG from '~/icons/Resize'
 import Tooltip from '~/ui/Tooltip'
 
 import { IMAGE_EDIT_MODE, IMAGE_EDIT_MODE_LABEL } from '../constant'
@@ -18,8 +17,8 @@ const ITEMS: {
   Icon: FC<SVGProps<SVGSVGElement>>
   mode: TImageEditMode
 }[] = [
-  { Icon: ArrowsOutCardinalSVG, mode: IMAGE_EDIT_MODE.MOVE },
-  { Icon: ResizeSVG, mode: IMAGE_EDIT_MODE.REPOSITION },
+  { Icon: Icon.ArrowsOutCardinal, mode: IMAGE_EDIT_MODE.MOVE },
+  { Icon: Icon.ArrowsOut, mode: IMAGE_EDIT_MODE.REPOSITION },
 ]
 
 const ImageModeToggle: FC<TProps> = ({ active, mode, onChange }) => {

@@ -1,0 +1,186 @@
+{
+  "tools": [
+    {
+      "name": "current_user",
+      "title": "Current user",
+      "description": "Return the Groupher user bound to this MCP credential.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "returnedFields": ["login"],
+      "permissions": ["mcp:read"],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community_analysis_overview",
+      "title": "Community analysis overview",
+      "description": "Return the built-in traffic overview for one community, including the reporting window and summary metrics.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "intent": {
+            "type": "string",
+            "enum": ["view", "compare", "inspect"]
+          }
+        },
+        "required": ["community"]
+      },
+      "returnedFields": [
+        "analysisTrendsOverview.status",
+        "analysisTrendsOverview.range.days",
+        "analysisTrendsOverview.range.startAt",
+        "analysisTrendsOverview.range.endAt",
+        "analysisTrendsOverview.summary.pageviews.value",
+        "analysisTrendsOverview.summary.visitors.value",
+        "callRef"
+      ],
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "optionalFeedback": true
+    },
+    {
+      "name": "community_analysis_pages",
+      "title": "Community analysis pages",
+      "description": "Return one page-dimension breakdown for a community. Use PATH, ENTRY, EXIT, TITLE or QUERY.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["PATH", "ENTRY", "EXIT", "TITLE", "QUERY"]
+          },
+          "intent": {
+            "type": "string",
+            "enum": ["view", "compare", "inspect"]
+          }
+        },
+        "required": ["community", "dimension"]
+      },
+      "returnedFields": [
+        "analysisTrendPages.status",
+        "analysisTrendPages.items.value",
+        "analysisTrendPages.items.label",
+        "analysisTrendPages.items.metrics.visitors",
+        "analysisTrendPages.items.metrics.visits",
+        "analysisTrendPages.items.metrics.views",
+        "analysisTrendPages.items.metrics.bounceRate",
+        "analysisTrendPages.items.metrics.visitDuration",
+        "analysisTrendPages.error.code",
+        "analysisTrendPages.error.message",
+        "analysisTrendPages.error.section",
+        "analysisTrendPages.error.providerStatus",
+        "callRef"
+      ],
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "optionalFeedback": true
+    },
+    {
+      "name": "community_analysis_sources",
+      "title": "Community analysis sources",
+      "description": "Return one traffic-source breakdown for a community. Use REFERRER, CHANNEL or DOMAIN.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["REFERRER", "CHANNEL", "DOMAIN"]
+          }
+        },
+        "required": ["community", "dimension"]
+      },
+      "returnedFields": [
+        "analysisTrendSources.status",
+        "analysisTrendSources.items.value",
+        "analysisTrendSources.items.label",
+        "analysisTrendSources.items.metrics.visitors",
+        "analysisTrendSources.items.metrics.visits",
+        "analysisTrendSources.items.metrics.views",
+        "analysisTrendSources.error.code",
+        "analysisTrendSources.error.message",
+        "analysisTrendSources.error.section",
+        "analysisTrendSources.error.providerStatus"
+      ],
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community_analysis_traffic",
+      "title": "Community analysis traffic",
+      "description": "Return the weekly traffic heatmap for a community, grouped by UTC weekday and hour.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Community slug"
+          },
+          "days": {
+            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          }
+        },
+        "required": ["community"]
+      },
+      "returnedFields": [
+        "analysisTrendTraffic.status",
+        "analysisTrendTraffic.timezone",
+        "analysisTrendTraffic.cells.weekday",
+        "analysisTrendTraffic.cells.hour",
+        "analysisTrendTraffic.cells.visitors",
+        "analysisTrendTraffic.cells.visits",
+        "analysisTrendTraffic.cells.views",
+        "analysisTrendTraffic.error.code",
+        "analysisTrendTraffic.error.message",
+        "analysisTrendTraffic.error.section",
+        "analysisTrendTraffic.error.providerStatus"
+      ],
+      "permissions": ["mcp:read", "analysis.web.read"],
+      "optionalFeedback": false
+    }
+  ],
+  "feedback": {
+    "categories": ["missing_capability"],
+    "intents": ["view", "compare", "inspect"]
+  }
+}

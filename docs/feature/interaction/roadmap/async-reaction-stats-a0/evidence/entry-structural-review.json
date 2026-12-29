@@ -1,0 +1,81 @@
+{
+  "scope": "具体模型注册、共享宏、SDK选集及低层projection导出源码核对；不等于生产接口全部已迁移",
+  "candidate_index_files": 180,
+  "physical_tables": [
+    "article_collects",
+    "article_upvotes",
+    "articles_users_emotions",
+    "blog_emotion_infos",
+    "blog_reaction_infos",
+    "changelog_emotion_infos",
+    "changelog_reaction_infos",
+    "comment_emotion_infos",
+    "comment_reaction_infos",
+    "comments_upvotes",
+    "comments_users_emotions",
+    "doc_emotion_infos",
+    "doc_reaction_infos",
+    "post_emotion_infos",
+    "post_reaction_infos"
+  ],
+  "catalog": {
+    "foreign_keys": 347,
+    "non_internal_application_triggers": 72,
+    "id_columns": 44,
+    "all_15_tables_covered_by_fk_catalog": true,
+    "non_internal_triggers_on_15_tables": 0,
+    "file": "interaction-catalog-v2.json",
+    "sha256": "e67f493ce01fe547c8899f794cbbb9973fc8ef2cee8ac3e5f49b1a0aa31c2116"
+  },
+  "low_level_writers": [
+    {
+      "entry": "CMS.add_report_projection/remove_report_projection -> Projection.Sync.add_report/remove_report",
+      "data": "reports_count UPDATE、ReactionInfo行锁；没有自己的Fact/Receipt/Event事务边界",
+      "callers": "当前字面反查只发现定义/委托，未发现业务调用端；不将其称为不存在的写能力",
+      "target": "不进入公开ReactionStats；A1/A7去除/收敛低层旁路，不加兼容别名",
+      "measured_lock_hold_us": null
+    }
+  ],
+  "sdk_consumers": [
+    "create_comment.gql returns Comment+ArticleStats public/private fields",
+    "reply_comment.gql returns nested Comment+ArticleStats public/private fields"
+  ],
+  "sources": [
+    {
+      "path": "backend/api/lib/groupher_server/cms.ex",
+      "sha256": "febcdc1a7ff630f502b2895e6efaa2952a22977e2202c25834b30969b6430fa7"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection.ex",
+      "sha256": "42ffd02261c0a5b339d9f47e480b6906fe2ce29a7de3c50c586a5f46628531f2"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/interactions/projection/sync.ex",
+      "sha256": "5242b0e69e1087bc61b2c3fdd1889adef04a54029d11fcf03509fa36ce025674"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/artiment/matcher.ex",
+      "sha256": "b1d1f9c6307fb59378fcf918f3ba1dccc2143499304f23719813817f6782c7be"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/emotion_info.ex",
+      "sha256": "70dc30713c1e67171287e1363316d5ce62b8b88547ec1fe1c5288c7a0683f2e4"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/reaction_info.ex",
+      "sha256": "2cbe0f2ecd03b186870641dcbc6a442153be5efe1916a4313f9471680808bcc9"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/model/interaction/roaring_bitmap.ex",
+      "sha256": "2d8511b68a97f9bb1f0e8e297c62ac19eed2b86366ca365315bf259207d064ed"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/create_comment.gql",
+      "sha256": "c54e4eb92b4bf0a5d8e03942a9d2c607ce5a5eed693bacb5eb0e2dd02762ad14"
+    },
+    {
+      "path": "backend/api/sdk/gql/comment/reply_comment.gql",
+      "sha256": "ef19660696bcf1aab8273525ee19f622422354f30e70d0f43994cb89a5a4779a"
+    }
+  ]
+}

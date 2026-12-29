@@ -24,7 +24,7 @@ defmodule GroupherServer.CMS.Communities do
     Workflow
   }
 
-  alias GroupherServer.{Accounts, CMS, ErrorCat}
+  alias GroupherServer.{Accounts, CMS, ErrorCat, Subs}
   alias Accounts.Model.User
   alias CMS.FrontDesk
   alias CMS.Communities.ErrorCat, as: CommunityErrorCat
@@ -36,7 +36,6 @@ defmodule GroupherServer.CMS.Communities do
   alias CMS.Communities.Categories.Commands.Update, as: UpdateCategoryCommand
   alias CMS.Communities.Subscriptions.Commands.Subscribe, as: SubscribeCommand
   alias CMS.Communities.Subscriptions.Commands.Unsubscribe, as: UnsubscribeCommand
-  alias CMS.Communities.Subscriptions.Setup, as: SubscriptionsSetup
   alias CMS.Communities.Subscribers.Query, as: SubscribersQuery
   alias CMS.Communities.Tags.Query, as: Tags
   alias CMS.Communities.Tags.Stats, as: Stats
@@ -116,14 +115,26 @@ defmodule GroupherServer.CMS.Communities do
   defp add_viewer_states(community, %User{id: user_id}) do
     meta = community.meta || %{}
 
-    {:ok,
-     Map.merge(community, %{
-       viewer_has_subscribed: user_id in Map.get(meta, :subscribed_user_ids, []),
-       viewer_is_admin: user_id in Map.get(meta, :admins_ids, [])
-     })}
+    with {:ok, subscribed} <- subscribed?(community, user_id, meta) do
+      {:ok,
+       Map.merge(community, %{
+         viewer_has_subscribed: subscribed,
+         viewer_is_admin: user_id in Map.get(meta, :admins_ids, [])
+       })}
+    end
   end
 
   defp add_viewer_states(community, _actor), do: {:ok, community}
+
+  defp subscribed?(community, user_id, meta) do
+    if Subs.enabled?() do
+      with {:ok, refs} <- Subs.community_memberships([community.ref], user_id) do
+        {:ok, MapSet.member?(refs, community.ref)}
+      end
+    else
+      {:ok, user_id in Map.get(meta, :subscribed_user_ids, [])}
+    end
+  end
 
   defp normalize_fetch_error(%ErrorCat.Error{
          reason: :custom,
@@ -326,18 +337,6 @@ defmodule GroupherServer.CMS.Communities do
           T.domain_res(Community.t())
   def unsubscribe(community, %User{} = user, command_id) do
     UnsubscribeCommand.execute(community, user, command_id)
-  end
-
-  @doc "Runs `subscribe_ifnot` through the public `Communities` boundary."
-  @spec subscribe_ifnot(Community.t(), User.t()) :: T.domain_res(Community.t())
-  def subscribe_ifnot(%Community{} = community, %User{} = user) do
-    SubscriptionsSetup.subscribe_ifnot(community, user)
-  end
-
-  @doc "Runs `subscribe_default_ifnot` through the public `Communities` boundary."
-  @spec subscribe_default_ifnot(User.t()) :: T.domain_res(atom() | Community.t())
-  def subscribe_default_ifnot(%User{} = user) do
-    SubscriptionsSetup.subscribe_default_ifnot(user)
   end
 
   # Count

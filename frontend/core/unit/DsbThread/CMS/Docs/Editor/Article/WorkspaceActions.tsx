@@ -1,9 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC, SVGProps } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import DatabaseArrowUpSVG from '~/icons/DatabaseArrowUp'
-import FolderPlusSVG from '~/icons/FolderPlus'
-import InfoSVG from '~/icons/Info'
 import type { TTransKey } from '~/spec'
 
 import useSalon from './salon/workspace_actions'
@@ -24,17 +22,17 @@ const ACTIONS: TAction[] = [
   {
     key: 'addGroup',
     labelKey: 'dsb.doc.empty_action.add_group',
-    Icon: FolderPlusSVG,
+    Icon: Icon.FolderPlus,
   },
   {
     key: 'importContent',
     labelKey: 'dsb.doc.empty_action.import_content',
-    Icon: DatabaseArrowUpSVG,
+    Icon: Icon.Upload,
   },
   {
     key: 'status',
     labelKey: 'dsb.doc.empty_action.status',
-    Icon: InfoSVG,
+    Icon: Icon.Info,
   },
 ]
 

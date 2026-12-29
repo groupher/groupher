@@ -1,11 +1,6 @@
 'use client'
 
-import {
-  GATE_PERMISSION,
-  type TGateAction,
-  type TGatePermissionScope,
-  type TGateThread,
-} from '@groupher/contracts/gate'
+import type { TGateAction } from '@groupher/contracts/gate'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
@@ -14,92 +9,32 @@ import { viewerQueryKeys } from '~/query/key'
 import { currentCommunityGateFacts, currentGlobalPassport } from '~/schemas/pages/passport'
 import useAccount from '~/stores/account/hooks'
 
-export type TGlobalGateContext = {
-  scope?: 'global'
-  community?: never
-  thread?: never
-  article?: never
-}
-export type TCommunityGateContext = {
-  scope: 'community'
-  community: string
-  thread?: TGateThread
-  article?: never
-}
-export type TArticleGateContext = {
-  scope: 'article'
-  thread?: TGateThread
-  community?: string
-  article: { permissions: Partial<Record<TGateAction, boolean>> }
-}
-export type TGateContext = TGlobalGateContext | TCommunityGateContext | TArticleGateContext
+import { granted, type TGateContext, type TGlobalFacts, type TCommunityFacts } from './facts'
+export type {
+  TGateContext,
+  TGlobalGateContext,
+  TCommunityGateContext,
+  TArticleGateContext,
+} from './facts'
 
 type TUseGateOptions = { community?: { slug: string; ref: string } }
-type TGlobalFacts = { isRoot: boolean; permissions: readonly string[] }
-type TCommunityFacts = { isLord: boolean; permissions: readonly string[] }
-
-const contextScope = (context: TGateContext): TGatePermissionScope => context.scope ?? 'global'
-const passportAction = (action: TGateAction): string => action.replaceAll('.', '_').toUpperCase()
-
-const directlyGranted = (
-  global: TGlobalFacts | undefined,
-  community: TCommunityFacts | null | undefined,
-  action: TGateAction,
-  scope: TGatePermissionScope,
-  context: TGateContext,
-): boolean => {
-  if (scope !== contextScope(context)) return false
-
-  if (scope === 'global') {
-    return global?.isRoot === true || global?.permissions.includes(passportAction(action)) === true
-  }
-
-  if (scope === 'community') {
-    if (context.scope !== 'community') return false
-    return (
-      global?.isRoot === true ||
-      community?.isLord === true ||
-      community?.permissions.includes(passportAction(action)) === true
-    )
-  }
-
-  return context.scope === 'article' && context.article.permissions[action] === true
-}
-
-const granted = (
-  global: TGlobalFacts | undefined,
-  community: TCommunityFacts | null | undefined,
-  action: TGateAction,
-  context: TGateContext,
-): boolean => {
-  const metadata = GATE_PERMISSION[action]
-  if (!metadata || metadata.scope !== contextScope(context)) return false
-
-  const threadRequirements = Object.keys(metadata.requires_thread).length > 0
-  if (threadRequirements && !context.thread) return false
-
-  if (!directlyGranted(global, community, action, metadata.scope, context)) return false
-
-  const required = [
-    ...metadata.requires,
-    ...(context.thread ? (metadata.requires_thread[context.thread] ?? []) : []),
-  ]
-
-  return required.every((requiredAction) => {
-    const requiredMetadata = GATE_PERMISSION[requiredAction]
-    return (
-      requiredMetadata.scope === metadata.scope &&
-      directlyGranted(global, community, requiredAction, requiredMetadata.scope, context)
-    )
-  })
-}
 
 /** Reads server-owned Passport facts for conservative, early UI admission decisions. */
 export default function useGate(options: TUseGateOptions = {}) {
   const { isLogin, accountScope } = useAccount()
   const globalPassport = useQuery({
     queryKey: viewerQueryKeys.globalPassport(accountScope || 'anonymous'),
-    queryFn: async () => (await browserGraphQLRequest(currentGlobalPassport)).currentGlobalPassport,
+    queryFn: async ({ signal }) =>
+      (
+        await browserGraphQLRequest(
+          currentGlobalPassport,
+          {},
+          {
+            signal,
+            accountScope: accountScope ?? undefined,
+          },
+        )
+      ).currentGlobalPassport,
     enabled: isLogin && !!accountScope,
     staleTime: 30_000,
   })
@@ -108,11 +43,13 @@ export default function useGate(options: TUseGateOptions = {}) {
       accountScope || 'anonymous',
       options.community?.slug || '',
     ),
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       (
-        await browserGraphQLRequest(currentCommunityGateFacts, {
-          communityRef: options.community?.ref ?? '',
-        })
+        await browserGraphQLRequest(
+          currentCommunityGateFacts,
+          { communityRef: options.community?.ref ?? '' },
+          { signal, accountScope: accountScope ?? undefined },
+        )
       ).currentCommunityAdmin,
     enabled: isLogin && !!accountScope && !!options.community?.slug && !!options.community.ref,
     staleTime: 30_000,
@@ -141,6 +78,18 @@ export default function useGate(options: TUseGateOptions = {}) {
   const loading =
     isLogin && (globalPassport.isPending || (!!options.community?.ref && currentAdmin.isPending))
   const error = globalPassport.error || currentAdmin.error
+  const isMember = community !== null
 
-  return useMemo(() => ({ can, isLogin, loading, error }), [can, isLogin, loading, error])
+  return useMemo(
+    () => ({
+      can,
+      isLogin,
+      loading,
+      error,
+      isRoot: global?.isRoot === true,
+      isLord: community?.isLord === true,
+      isMember,
+    }),
+    [can, isLogin, loading, error, global?.isRoot, community?.isLord, isMember],
+  )
 }

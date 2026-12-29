@@ -154,10 +154,10 @@ function sanitizeClone(
 }
 
 function cropFor(annotation: Annotation): ViewportRect {
-  if (annotation.kind === 'region' && annotation.region) {
+  if (annotation.type === 'region' && annotation.region) {
     return annotation.region.outerViewport
   }
-  if (annotation.kind === 'text' && annotation.text) {
+  if (annotation.type === 'text' && annotation.text) {
     return combinedRects(annotation.text.rects) ?? annotation.viewport
   }
   return annotation.viewport
@@ -360,6 +360,30 @@ export async function captureViewport(
   }
   copyChildren(document.body, clone)
   sanitizeClone(sources, clones, missing, target)
+  // Scrolling is DOM state and is lost when the clone is serialized. Move
+  // the children inside the original clipping box without altering layout.
+  sources.forEach((source, index) => {
+    const { scrollLeft, scrollTop } = source
+    const copy = clones[index]
+    if ((!scrollLeft && !scrollTop) || !clone.contains(copy) || !(copy instanceof HTMLElement)) {
+      return
+    }
+    copy.style.overflow = 'hidden'
+    for (const node of Array.from(copy.childNodes)) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
+        const span = document.createElement('span')
+        node.replaceWith(span)
+        span.append(node)
+        span.style.display = 'inline-block'
+        span.style.translate = `${-scrollLeft}px ${-scrollTop}px`
+      } else if (node instanceof HTMLElement || node instanceof SVGElement) {
+        const declared = node.style.translate
+        // Keep a host-defined translation by composing this offset.
+        const axes = declared && declared !== 'none' ? declared.split(/\s+(?![^()]*\))/) : []
+        node.style.translate = `calc(${axes[0] ?? '0px'} - ${scrollLeft}px) calc(${axes[1] ?? '0px'} - ${scrollTop}px)${axes[2] ? ` ${axes[2]}` : ''}`
+      }
+    }
+  })
 
   const root = document.createElementNS(XHTML_NS, 'div')
   root.setAttribute(
@@ -390,7 +414,7 @@ export async function captureViewport(
   return encodeScreenshot(serialized, viewport, frame.dpr, missing.count)
 }
 
-/** 根据已保存的点或区域几何生成该条标注的局部截图。 */
+/** 根据标注类型截取目标与周围上下文。 */
 export async function captureAnnotation(annotation: Annotation): Promise<Screenshot> {
   const target = clampRect(cropFor(annotation), {
     width: window.innerWidth,
@@ -399,7 +423,7 @@ export async function captureAnnotation(annotation: Annotation): Promise<Screens
   const w = Math.min(320, window.innerWidth)
   const h = Math.min(200, window.innerHeight)
   const crop =
-    annotation.kind === 'point'
+    annotation.type === 'point'
       ? {
           left: Math.max(0, Math.min(target.left - w / 2, window.innerWidth - w)),
           top: Math.max(0, Math.min(target.top - h / 2, window.innerHeight - h)),
@@ -422,9 +446,9 @@ export async function captureAnnotation(annotation: Annotation): Promise<Screens
     annotation.region?.innerViewport ?? annotation.viewport,
   )
   const innerRect =
-    annotation.kind === 'region' && annotation.region
+    annotation.type === 'region' && annotation.region
       ? annotation.region.innerViewport
-      : annotation.kind === 'text' && annotation.text
+      : annotation.type === 'text' && annotation.text
         ? annotation.text.rects[0]
         : annotation.viewport
 

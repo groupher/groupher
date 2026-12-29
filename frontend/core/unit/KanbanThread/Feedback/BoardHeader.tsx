@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import KanbanIcon from '~/icons/Kanban'
 import { Q } from '~/query'
 import useCommunity from '~/stores/community/hooks'
 import Drawer from '~/ui/Drawer'
@@ -24,7 +24,7 @@ export default function BoardHeader({ internal = false }: { internal?: boolean }
   return (
     <div className={s.board}>
       <h3 className={s.count}>
-        <KanbanIcon className='size-4 fill-current' aria-hidden />
+        <Icon.Kanban className='size-4 fill-current' aria-hidden />
         {t(internal ? 'ticket.feedback.public' : 'ticket.feedback.board')} {board?.ticketsCount}
       </h3>
       <div className={s.nav}>

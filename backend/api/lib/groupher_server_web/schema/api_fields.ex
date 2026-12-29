@@ -4,7 +4,6 @@ defmodule GroupherServerWeb.Schema.ApiFields do
 
       Schema declaration -> runtime admission and credential issuance
   """
-  alias GroupherServer.CMS
   alias GroupherServerWeb.Middleware.Passport
 
   @doc "Returns the sole grant declared by the Passport middleware on an API root field."
@@ -20,7 +19,7 @@ defmodule GroupherServerWeb.Schema.ApiFields do
 
         with [action] <- actions,
              {:ok, %{scope: :community, grantable: true}} <-
-               CMS.passport_catalog_action(action) do
+               GroupherServer.Passport.action(action) do
           action
         else
           _ ->
@@ -31,6 +30,11 @@ defmodule GroupherServerWeb.Schema.ApiFields do
       _ ->
         raise ArgumentError, "invalid API marker on #{root}.#{field.identifier}"
     end
+  end
+
+  @doc "读取已投影根字段的服务端准入声明，不使用客户端操作名。"
+  def field_action(root, field, schema) do
+    action!(root, field, expanded_middleware(field, schema))
   end
 
   @doc "Lists the grants used by the explicitly open query and mutation fields."

@@ -1,9 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { TRichEditorOutlineItem } from '@groupher/rich-editor'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/Check'
-import ChevronDownSVG from '~/icons/ChevronDown'
 import Tooltip from '~/ui/Tooltip'
 
 import useSalon from './salon/insert_action'
@@ -57,7 +56,7 @@ const InsertAction: FC<TProps> = ({
         onClick={() => selectTarget('document-end')}
       >
         <span className={s.itemLabel}>{t('dsb.doc.import.target.end')}</span>
-        <CheckSVG className={s.check(target === 'document-end')} />
+        <Icon.Check className={s.check(target === 'document-end')} />
       </button>
       <button
         type='button'
@@ -67,7 +66,7 @@ const InsertAction: FC<TProps> = ({
         onClick={() => selectTarget('document-start')}
       >
         <span className={s.itemLabel}>{t('dsb.doc.import.target.start')}</span>
-        <CheckSVG className={s.check(target === 'document-start')} />
+        <Icon.Check className={s.check(target === 'document-start')} />
       </button>
       <button
         type='button'
@@ -78,7 +77,7 @@ const InsertAction: FC<TProps> = ({
         onClick={() => selectTarget('saved-cursor')}
       >
         <span className={s.itemLabel}>{t('dsb.doc.import.target.cursor')}</span>
-        <CheckSVG className={s.check(target === 'saved-cursor')} />
+        <Icon.Check className={s.check(target === 'saved-cursor')} />
       </button>
 
       <div className={s.divider} />
@@ -101,7 +100,7 @@ const InsertAction: FC<TProps> = ({
                 <span className={s.itemLabel}>
                   {item.text || t('dsb.doc.import.target.untitled_section')}
                 </span>
-                <CheckSVG className={s.check(active)} />
+                <Icon.Check className={s.check(active)} />
               </button>
             )
           })
@@ -140,7 +139,7 @@ const InsertAction: FC<TProps> = ({
           aria-expanded={menuOpen}
           aria-label={t('dsb.doc.import.target.title')}
         >
-          <ChevronDownSVG className={s.chevron(menuOpen)} />
+          <Icon.CaretDown className={s.chevron(menuOpen)} />
         </button>
       </Tooltip>
     </div>

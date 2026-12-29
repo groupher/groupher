@@ -1,0 +1,10 @@
+[
+  {
+    "id": "landing.home",
+    "checks": {
+      "bundle": {
+        "targets": ["landing.home"]
+      }
+    }
+  }
+]

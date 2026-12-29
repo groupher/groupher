@@ -9,13 +9,18 @@
     "auth": { "mode": "strict" },
     "cms": { "mode": "strict" },
     "error_cat": { "mode": "strict" },
+    "event_hub": { "mode": "strict" },
     "jobs": { "mode": "strict" },
     "link_metadata": { "mode": "strict" },
     "messaging": { "mode": "strict" },
+    "monitor": { "mode": "strict" },
+    "passport": { "mode": "strict" },
     "pagi": { "mode": "strict" },
     "public_cache": { "mode": "strict" },
     "request_actor": { "mode": "strict" },
     "review_bot": { "mode": "strict" },
-    "service_auth": { "mode": "strict" }
+    "search": { "mode": "strict" },
+    "service_auth": { "mode": "strict" },
+    "subs": { "mode": "strict" }
   }
 }

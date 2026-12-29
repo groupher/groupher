@@ -1,11 +1,9 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { DSB_ROUTE } from '~/constant/route'
 import useLayout from '~/hooks/useLayout'
 import useTrans from '~/hooks/useTrans'
-import ViewedIcon from '~/icons/article/Viewed'
-import CommentIcon from '~/icons/Comment'
-import UpvoteIcon from '~/icons/Upvote'
 import { Link as PlatformLink } from '~/platform'
 import type { TTicketViewModel } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
@@ -26,9 +24,9 @@ const STATUS_LABEL = {
 } as const
 
 const CARD_STATS = [
-  { key: 'upvotesCount', label: 'ticket.stats.upvotes', Icon: UpvoteIcon },
-  { key: 'commentsCount', label: 'ticket.stats.comments', Icon: CommentIcon },
-  { key: 'views', label: 'ticket.stats.views', Icon: ViewedIcon },
+  { key: 'upvotesCount', label: 'ticket.stats.upvotes', Icon: Icon.ArrowFatUp },
+  { key: 'commentsCount', label: 'ticket.stats.comments', Icon: Icon.ChatCircle },
+  { key: 'views', label: 'ticket.stats.views', Icon: Icon.Eye },
 ] as const
 
 const TicketCard: FC<TProps> = ({ viewModel, internal = false }) => {

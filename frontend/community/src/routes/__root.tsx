@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-router'
 
 import '../../../core/tailwind/global.css'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 
 import { prePaintRuntimeSeedScript, prePaintThemeDetectScript } from '~/lib/ssr/script'
 
@@ -24,6 +24,7 @@ export const Route = createRootRouteWithContext<TRouterContext>()({
     return { theme, renderedAt: Date.now(), directOriginPage: requestContext.directOriginPage }
   },
   head: () => ({
+    links: [{ rel: 'icon', href: `${import.meta.env.BASE_URL}favicon.ico` }],
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -40,6 +41,12 @@ function RootComponent() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = 'true'
+    return () => {
+      delete document.documentElement.dataset.hydrated
+    }
+  }, [])
   const { theme, renderedAt } = Route.useLoaderData()
   return (
     <html

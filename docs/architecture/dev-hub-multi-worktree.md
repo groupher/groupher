@@ -1,6 +1,6 @@
 # Dev Hub 多 worktree 本地联调方案
 
-状态为提案。第一阶段用 CLI 和产品浏览器验证两套真实运行时；第二阶段将它们接入一个桌面窗口。本文的启动、隔离与验收行为均为实施目标。
+本文保留多 worktree 最初提案及历史验收记录。当前 Workspace 服务合同和公共启动方式见[本地环境指南](dev-hub-local-environment.md)。第一阶段用 CLI 和产品浏览器验证两套真实运行时；第二阶段将它们接入一个桌面窗口。本文的启动、隔离与验收行为均为实施目标。
 
 分步操作及通过条件见[双 worktree 验收手册](../infra/tooling/acceptance/two-worktrees.md)。本文提及的实现与演练文件随对应业务批次提交。
 
@@ -85,14 +85,14 @@ Hub 是 worktree 级的常驻进程，由 `pnpm devhub` 管理。终端、CLI �
 
 主环境使用 `groupher.localhost`，每个 secondary 使用同级域 `groupher-<slug>.localhost`。slug 取工作树目录名，去掉 `groupher-` 前缀后规范化，碰撞时追加稳定短 hash。域级 Cookie 使用现有名字，作用域限于各自环境；host-only Cookie 继续由签发主机持有。
 
-| 环境                           | Dash 地址                            | Auth 与 API 所在域                                                        | 域级登录 Cookie 的行为                                                        |
-| ------------------------------ | ------------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| A 主环境                       | `dash.groupher.localhost`            | `auth/api` 各自位于 `groupher.localhost` 下                               | 域为 `.groupher.localhost`                                                    |
-| B（示例 slug 为 `feat-login`） | `dash.groupher-feat-login.localhost` | `auth.groupher-feat-login.localhost`、`api.groupher-feat-login.localhost` | B 的域为 `.groupher-feat-login.localhost`。浏览器按域区分，沿用现有 Cookie 名 |
+| 环境                           | Workspace 地址                     | Auth 与 API 所在域                                                        | 域级登录 Cookie 的行为                                                        |
+| ------------------------------ | ---------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A 主环境                       | `ws.groupher.localhost`            | `auth/api` 各自位于 `groupher.localhost` 下                               | 域为 `.groupher.localhost`                                                    |
+| B（示例 slug 为 `feat-login`） | `ws.groupher-feat-login.localhost` | `auth.groupher-feat-login.localhost`、`api.groupher-feat-login.localhost` | B 的域为 `.groupher-feat-login.localhost`。浏览器按域区分，沿用现有 Cookie 名 |
 
 Hub 从本环境根域生成产品地址与 Cookie 域。接入新应用时，核对 Portless 解析、证书、alias、Auth 回跳、SSR 和 HMR 的实际落点。浏览器回归用同一 profile 验证两侧 viewer 和独立登出；日常角色验收使用独立 profile。
 
-**2026-11-26 本机验证。** macOS arm64，仓库锁定 Portless 0.18.1，Chrome 158.0.8127.88。复用 443 上的现有代理，使用临时 loopback 测试监听与全新的单个 Chrome profile。A 的探针域为 `probe-a.groupher.localhost`，B 使用上表 B 的三个实际主机名。
+**2026-11-26 本机验证。** macOS arm64，仓库锁定 Portless 0.18.1，Chrome 158.0.8127.88。复用 443 上的现有代理，使用临时 loopback 测试监听与全新的单个 Chrome profile。A 的探针域为 `probe-a.groupher.localhost`，B 使用当时的 `dash.groupher-feat-login.localhost` 及对应 Auth、API 主机名。
 
 | 检查                   | 实测结果                                                                                                                                                                                                                                                                               |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,7 +125,7 @@ Hub 从本环境根域生成产品地址与 Cookie 域。接入新应用时，�
 
 交付范围为同机 A、B 两个 checkout，各自通过公共 Make/Dev Hub CLI 启动自己的 Hub、Dash、开发 Auth、Phoenix 及所选业务路径实际使用的依赖。浏览器走真实 HTTPS 产品入口，user 只替代第三方 OAuth 登录交互。首条路径选用 Dash 社区外观的主题预设写入（`selectThemePreset`，公开权限键 `dashboard.theme.update`，Command 内 Gate 使用内部 scope `:dashboard_theme_update`）。主 checkout 的入口、数据和现有服务继续可用。桌面 tabs 与多环境界面、所有子应用的并发支持及第三方 OAuth 回调验收留给独立工作；桌面启动器“退出不终止 Hub”的最小改动随批次 1 交付。
 
-同级域双登录已经通过。接下来验证 Mix 对三类数据库的选择和公开 `pnpm devhub start dash` 的完整启动链，再固化恢复协议。当前 Dash 的必需依赖含 dev-gateway、Auth、Phoenix、Assets Hub，另有可选 Import、Converter。按[服务定义](../../local/dev-hub/src/server/services.ts)验收默认启动方式，并逐项记录实际启动与请求落点。核对 B 的前端 workspace 链接指向 B，自用可写 Mix 构建目录；A、B 的 Phoenix 与两边测试并发时 PostgreSQL 连接容量足够。对[现有 Playwright runner](../../frontend/e2e/playwright.config.ts)核对固定 listener 和 API 目标；尚未支持并发的入口应在占用监听或发送请求前给出诊断。
+同级域双登录已经通过。接下来验证 Mix 对三类数据库的选择和公开 `pnpm devhub start workspace` 的完整启动链，再固化恢复协议。当前 Dash 的必需依赖含 dev-gateway、Auth、Phoenix、Assets Hub，另有可选 Import、Converter。按[服务定义](../../local/dev-hub/src/server/services.ts)验收默认启动方式，并逐项记录实际启动与请求落点。核对 B 的前端 workspace 链接指向 B，自用可写 Mix 构建目录；A、B 的 Phoenix 与两边测试并发时 PostgreSQL 连接容量足够。对[现有 Playwright runner](../../frontend/e2e/playwright.config.ts)核对固定 listener 和 API 目标；尚未支持并发的入口应在占用监听或发送请求前给出诊断。
 
 ### 批次 1 · 两个 Hub 安全共存
 
@@ -142,7 +142,7 @@ Hub 从本环境根域生成产品地址与 Cookie 域。接入新应用时，�
 - **标记格式。** `COMMENT ON DATABASE <已核验且正确引用的库名> IS <标记文本>` 保存 JSON 对象，字段为 `namespace`（固定 groupher-devhub）、`formatVersion`（1）、`worktreeId`、`purpose`（dev / test / rehearsal，演练另记 run）和 `previousComment`（原备注，可为 null）。本批的 create 与 migrate 共用读写和解析规则；连接经核验的目标库后，使用 `SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()` 读取。保留已有普通备注；遇到其他环境的标记、未知版本或损坏的标记立即停止。若使用备份恢复，按实际备份命令验证标记往返；恢复副本需要重新核对归属。
 - 交付 `pnpm devhub db create` 和 `db migrate`。读取、创建与迁移默认选择 dev，拟用 `--target test` 选择本 checkout 的测试库；drop 必须显式指定 `--target dev|test` 中的一种。只操作已登记的本机目标；secondary 库名由 slug 单独规范化为 ASCII 标识（含前缀最长 63 字节，碰撞时分配稳定短 hash）。创建时写入上述 v1 归属标记；重复创建仅复用标记一致的库。迁移前核对目标并记录版本。建库与写标记之间中断，留下的无标记库阻止自动认领，保留供诊断。本批使用的库保留至批次 3 显式回收。
 - 在 [Phoenix 开发配置](../../backend/api/config/dev.exs)与 Hub 共读当前 checkout 根目录下拟新增的 `local/dev-hub/config/database-target.json`。由建库命令在库与标记核验成功后原子写入 worktreeId 以及按 dev/test 区分的 host、port、database；文件不含凭据。Mix 按自己的 checkout 定位文件，与登记比对，受管 dev/test 操作的环境变量不能覆盖为其他目标。一次性迁移演练按下文独立准入。secondary 缺配置、实际目标非本地、显式 DB_NAME/连接参数与登记冲突或指向 primary 时，在业务 Repo 建连前失败；迁移执行前另核验库内标记。分别从 Hub 与 B 的开发 Mix 入口验证这些负例，检查 A 的迁移版本和数据未变。
-- 每环境在锁内预留产品端口，重启服务沿用本次运行的分配。由同一份结果生成监听、健康检查、Portless alias、SSR/API 地址、Cookie 域、Auth Origin/回跳、issuer、JWKS 地址和 `SERVICE_AUTH_TOKEN_ENDPOINT`。本地 Auth 保留进程内 issuer；当 `E2E_AUTH_STACK=1` 时，同一环境配置指向本环境的 HTTP token endpoint。分别断言两种模式的服务凭据通过本环境验证，HTTP 模式另核对请求落点。盘点 [Phoenix CSRF](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex)、[Auth 主机规则](../../backend/auth/src/app.ts)、相关前端 app.config.ts 的 allowedHosts/HMR 与 [Dash bindings](../../frontend/dash/cloudflare.config.ts)。Portless alias 变更加锁并校验版本。通过独立库、端口及 HTTPS 的准备检查后，为已就绪的 secondary 启用 full，解除批次 1 对首条产品链的限制；其他环境保持原模式。
+- 每环境在锁内预留产品端口，重启服务沿用本次运行的分配。由同一份结果生成监听、健康检查、Portless alias、SSR/API 地址、Cookie 域、Auth Origin/回跳、issuer、JWKS 地址和 `SERVICE_AUTH_TOKEN_ENDPOINT`。本地 Auth 保留进程内 issuer；当 `E2E_AUTH_STACK=1` 时，同一环境配置指向本环境的 HTTP token endpoint。分别断言两种模式的服务凭据通过本环境验证，HTTP 模式另核对请求落点。盘点 [Phoenix CSRF](../../backend/api/lib/groupher_server_web/middleware/browser_csrf.ex)、[Auth 主机规则](../../backend/auth/src/app.ts)、相关前端 app.config.ts 的 allowedHosts/HMR 与 [Dash bindings](../../frontend/workspace/cloudflare.config.ts)。Portless alias 变更加锁并校验版本。通过独立库、端口及 HTTPS 的准备检查后，为已就绪的 secondary 启用 full，解除批次 1 对首条产品链的限制；其他环境保持原模式。
 - **通过标准。** 两套同名服务同时启动，分别验证域名解析、代理落点、实际主机名证书以及 SSR 到本环境真实 Phoenix 的请求。让 B 的 Auth 取得 audience 为 `phoenix:auth-api`、scope 为 `auth:session:read` 的服务身份，调用 B 的 [browserSessions](../../backend/api/lib/groupher_server_web/schema/account/account_queries.ex)。用中间件或测试观测证明本环境请求通过 ServiceScope 并到达 resolver，外环境服务身份在认证层被拒绝；分别留证，不记录凭据。此处无需用户会话，完整权限写入留到批次 4。
 
 ### 批次 3 · 数据库生命周期与 fixture 准入
@@ -213,7 +213,7 @@ Dev Hub 受管 Phoenix 的默认连接池为 10，可通过本环境的 `DB_POOL
 **1. 从各自终端运行同一组命令。** 同名 run、alias、slug 故意制造碰撞。每个环境分别执行：
 
 ```sh
-pnpm devhub start dash
+pnpm devhub start workspace
 pnpm devhub user create --run parallel-theme --alias owner
 pnpm devhub user create --run parallel-theme --alias editor
 pnpm devhub user create --run parallel-theme --alias limited

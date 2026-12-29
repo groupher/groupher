@@ -1,0 +1,3550 @@
+{
+  "windows": [
+    {
+      "mode": "hotspot",
+      "throughput": 242.75326227711923,
+      "errors": 0,
+      "pair": 1,
+      "lanes": 12,
+      "drain_complete": true,
+      "mismatches": 0,
+      "drain_ms": 21697,
+      "attempts": 7311,
+      "confirmed": 7311,
+      "elapsed_ms": 30117,
+      "request_latency_us": {
+        "p50": 32977,
+        "p95": 136088,
+        "p99": 354313
+      },
+      "reader_latency_us": {
+        "p50": 27536,
+        "p95": 321900,
+        "p99": 533447
+      },
+      "reader_errors": 0,
+      "pending_max": 4157,
+      "pending_samples": [
+        {
+          "pending": 4148,
+          "at": 1797787271032,
+          "roles": {
+            "achievement": 145,
+            "analysis": 291,
+            "cache": 2,
+            "notification": 256,
+            "preview": 1,
+            "search": 26,
+            "source": 116,
+            "ticket": 3311
+          }
+        },
+        {
+          "pending": 4007,
+          "at": 1797787270653,
+          "roles": {
+            "achievement": 68,
+            "analysis": 136,
+            "notification": 255,
+            "source": 156,
+            "stats": 136,
+            "ticket": 3256
+          }
+        },
+        {
+          "pending": 3940,
+          "at": 1797787270019,
+          "roles": {
+            "achievement": 68,
+            "analysis": 136,
+            "cache": 1,
+            "notification": 279,
+            "source": 64,
+            "stats": 136,
+            "ticket": 3256
+          }
+        },
+        {
+          "pending": 3736,
+          "at": 1797787269567,
+          "roles": {
+            "analysis": 129,
+            "cache": 2,
+            "notification": 303,
+            "preview": 1,
+            "source": 81,
+            "ticket": 3220
+          }
+        },
+        {
+          "pending": 3763,
+          "at": 1797787269213,
+          "roles": {
+            "cache": 2,
+            "notification": 331,
+            "source": 80,
+            "stats": 159,
+            "ticket": 3191
+          }
+        },
+        {
+          "pending": 3810,
+          "at": 1797787268867,
+          "roles": {
+            "analysis": 130,
+            "notification": 267,
+            "preview": 1,
+            "source": 150,
+            "stats": 130,
+            "ticket": 3132
+          }
+        },
+        {
+          "pending": 4089,
+          "at": 1797787268225,
+          "roles": {
+            "achievement": 66,
+            "analysis": 245,
+            "cache": 2,
+            "notification": 367,
+            "preview": 1,
+            "search": 1,
+            "source": 45,
+            "stats": 130,
+            "ticket": 3232
+          }
+        },
+        {
+          "pending": 3944,
+          "at": 1797787267890,
+          "roles": {
+            "achievement": 58,
+            "analysis": 115,
+            "cache": 1,
+            "notification": 401,
+            "preview": 1,
+            "source": 51,
+            "stats": 115,
+            "ticket": 3202
+          }
+        },
+        {
+          "pending": 3791,
+          "at": 1797787267542,
+          "roles": {
+            "achievement": 43,
+            "analysis": 88,
+            "notification": 399,
+            "preview": 1,
+            "search": 1,
+            "source": 72,
+            "ticket": 3187
+          }
+        },
+        {
+          "pending": 4127,
+          "at": 1797787267111,
+          "roles": {
+            "achievement": 100,
+            "analysis": 327,
+            "cache": 2,
+            "notification": 400,
+            "search": 1,
+            "source": 76,
+            "stats": 122,
+            "ticket": 3099
+          }
+        },
+        {
+          "pending": 4018,
+          "at": 1797787266433,
+          "roles": {
+            "achievement": 40,
+            "analysis": 205,
+            "notification": 379,
+            "preview": 1,
+            "source": 111,
+            "stats": 205,
+            "ticket": 3077
+          }
+        },
+        {
+          "pending": 3991,
+          "at": 1797787265658,
+          "roles": {
+            "achievement": 36,
+            "analysis": 219,
+            "notification": 336,
+            "preview": 1,
+            "source": 208,
+            "stats": 219,
+            "ticket": 2972
+          }
+        },
+        {
+          "pending": 4157,
+          "at": 1797787265276,
+          "roles": {
+            "achievement": 136,
+            "analysis": 219,
+            "cache": 2,
+            "notification": 436,
+            "preview": 1,
+            "search": 1,
+            "source": 71,
+            "stats": 219,
+            "ticket": 3072
+          }
+        },
+        {
+          "pending": 3779,
+          "at": 1797787264902,
+          "roles": {
+            "achievement": 27,
+            "analysis": 156,
+            "cache": 1,
+            "notification": 427,
+            "source": 159,
+            "stats": 156,
+            "ticket": 2853
+          }
+        },
+        {
+          "pending": 3890,
+          "at": 1797787264262,
+          "roles": {
+            "achievement": 127,
+            "analysis": 156,
+            "cache": 1,
+            "notification": 427,
+            "source": 70,
+            "stats": 156,
+            "ticket": 2953
+          }
+        },
+        {
+          "pending": 3868,
+          "at": 1797787263915,
+          "roles": {
+            "achievement": 150,
+            "analysis": 371,
+            "cache": 2,
+            "notification": 450,
+            "preview": 1,
+            "search": 1,
+            "source": 96,
+            "ticket": 2797
+          }
+        },
+        {
+          "pending": 3426,
+          "at": 1797787263583,
+          "roles": {
+            "achievement": 9,
+            "analysis": 94,
+            "notification": 332,
+            "source": 277,
+            "stats": 94,
+            "ticket": 2620
+          }
+        },
+        {
+          "pending": 3635,
+          "at": 1797787263105,
+          "roles": {
+            "achievement": 109,
+            "analysis": 94,
+            "cache": 1,
+            "notification": 409,
+            "source": 208,
+            "stats": 94,
+            "ticket": 2720
+          }
+        },
+        {
+          "pending": 3520,
+          "at": 1797787262729,
+          "roles": {
+            "achievement": 109,
+            "analysis": 94,
+            "cache": 1,
+            "notification": 409,
+            "source": 93,
+            "stats": 94,
+            "ticket": 2720
+          }
+        },
+        {
+          "pending": 3237,
+          "at": 1797787262343,
+          "roles": {
+            "achievement": 64,
+            "notification": 454,
+            "preview": 1,
+            "source": 92,
+            "ticket": 2626
+          }
+        },
+        {
+          "pending": 3725,
+          "at": 1797787261910,
+          "roles": {
+            "achievement": 164,
+            "analysis": 333,
+            "cache": 2,
+            "notification": 464,
+            "preview": 1,
+            "search": 1,
+            "source": 34,
+            "ticket": 2726
+          }
+        },
+        {
+          "pending": 3588,
+          "at": 1797787261523,
+          "roles": {
+            "achievement": 85,
+            "analysis": 176,
+            "cache": 1,
+            "notification": 485,
+            "source": 96,
+            "stats": 176,
+            "ticket": 2569
+          }
+        },
+        {
+          "pending": 3206,
+          "at": 1797787261192,
+          "roles": {
+            "achievement": 97,
+            "notification": 474,
+            "preview": 1,
+            "source": 141,
+            "ticket": 2493
+          }
+        },
+        {
+          "pending": 3586,
+          "at": 1797787260815,
+          "roles": {
+            "achievement": 82,
+            "analysis": 250,
+            "notification": 390,
+            "preview": 1,
+            "source": 250,
+            "stats": 250,
+            "ticket": 2363
+          }
+        },
+        {
+          "pending": 3579,
+          "at": 1797787260364,
+          "roles": {
+            "achievement": 82,
+            "analysis": 250,
+            "notification": 427,
+            "preview": 1,
+            "source": 206,
+            "stats": 250,
+            "ticket": 2363
+          }
+        },
+        {
+          "pending": 3103,
+          "at": 1797787259970,
+          "roles": {
+            "achievement": 57,
+            "analysis": 171,
+            "cache": 2,
+            "notification": 357,
+            "search": 1,
+            "source": 302,
+            "ticket": 2213
+          }
+        },
+        {
+          "pending": 3426,
+          "at": 1797787259548,
+          "roles": {
+            "achievement": 157,
+            "analysis": 171,
+            "cache": 1,
+            "notification": 457,
+            "preview": 1,
+            "source": 155,
+            "stats": 171,
+            "ticket": 2313
+          }
+        },
+        {
+          "pending": 2780,
+          "at": 1797787259171,
+          "roles": {
+            "achievement": 70,
+            "notification": 370,
+            "source": 198,
+            "ticket": 2142
+          }
+        },
+        {
+          "pending": 3073,
+          "at": 1797787258493,
+          "roles": {
+            "achievement": 170,
+            "analysis": 226,
+            "cache": 2,
+            "notification": 470,
+            "search": 1,
+            "source": 62,
+            "ticket": 2142
+          }
+        },
+        {
+          "pending": 3159,
+          "at": 1797787258028,
+          "roles": {
+            "achievement": 218,
+            "analysis": 117,
+            "cache": 1,
+            "notification": 425,
+            "preview": 1,
+            "source": 47,
+            "stats": 117,
+            "ticket": 2233
+          }
+        },
+        {
+          "pending": 3017,
+          "at": 1797787257581,
+          "roles": {
+            "achievement": 160,
+            "analysis": 184,
+            "cache": 2,
+            "notification": 460,
+            "preview": 1,
+            "source": 94,
+            "ticket": 2116
+          }
+        },
+        {
+          "pending": 2859,
+          "at": 1797787257140,
+          "roles": {
+            "achievement": 168,
+            "notification": 368,
+            "source": 172,
+            "stats": 119,
+            "ticket": 2032
+          }
+        },
+        {
+          "pending": 3241,
+          "at": 1797787256803,
+          "roles": {
+            "achievement": 268,
+            "analysis": 252,
+            "cache": 2,
+            "notification": 420,
+            "search": 1,
+            "source": 47,
+            "stats": 119,
+            "ticket": 2132
+          }
+        },
+        {
+          "pending": 3751,
+          "at": 1797787256390,
+          "roles": {
+            "achievement": 308,
+            "analysis": 633,
+            "cache": 1,
+            "notification": 408,
+            "preview": 1,
+            "source": 77,
+            "stats": 310,
+            "ticket": 2013
+          }
+        },
+        {
+          "pending": 2846,
+          "at": 1797787255755,
+          "roles": {
+            "achievement": 151,
+            "analysis": 323,
+            "notification": 301,
+            "source": 268,
+            "ticket": 1803
+          }
+        },
+        {
+          "pending": 2926,
+          "at": 1797787255407,
+          "roles": {
+            "achievement": 251,
+            "analysis": 323,
+            "cache": 2,
+            "notification": 351,
+            "search": 1,
+            "source": 95,
+            "ticket": 1903
+          }
+        },
+        {
+          "pending": 2393,
+          "at": 1797787254976,
+          "roles": {
+            "achievement": 90,
+            "notification": 223,
+            "preview": 1,
+            "source": 323,
+            "stats": 176,
+            "ticket": 1580
+          }
+        },
+        {
+          "pending": 2362,
+          "at": 1797787254476,
+          "roles": {
+            "achievement": 90,
+            "cache": 1,
+            "notification": 290,
+            "preview": 1,
+            "source": 224,
+            "stats": 176,
+            "ticket": 1580
+          }
+        },
+        {
+          "pending": 2826,
+          "at": 1797787254073,
+          "roles": {
+            "achievement": 190,
+            "analysis": 370,
+            "cache": 1,
+            "notification": 290,
+            "preview": 1,
+            "source": 118,
+            "stats": 176,
+            "ticket": 1680
+          }
+        },
+        {
+          "pending": 2242,
+          "at": 1797787253623,
+          "roles": {
+            "achievement": 103,
+            "analysis": 194,
+            "notification": 286,
+            "source": 155,
+            "ticket": 1504
+          }
+        },
+        {
+          "pending": 2699,
+          "at": 1797787253155,
+          "roles": {
+            "achievement": 203,
+            "analysis": 194,
+            "cache": 1,
+            "notification": 303,
+            "source": 41,
+            "stats": 353,
+            "ticket": 1604
+          }
+        },
+        {
+          "pending": 2665,
+          "at": 1797787252749,
+          "roles": {
+            "achievement": 206,
+            "analysis": 398,
+            "cache": 1,
+            "notification": 306,
+            "preview": 1,
+            "source": 84,
+            "stats": 159,
+            "ticket": 1510
+          }
+        },
+        {
+          "pending": 2105,
+          "at": 1797787251939,
+          "roles": {
+            "achievement": 126,
+            "analysis": 239,
+            "notification": 282,
+            "preview": 1,
+            "source": 106,
+            "ticket": 1351
+          }
+        },
+        {
+          "pending": 1865,
+          "at": 1797787251609,
+          "roles": {
+            "achievement": 107,
+            "notification": 236,
+            "source": 192,
+            "stats": 118,
+            "ticket": 1212
+          }
+        },
+        {
+          "pending": 2162,
+          "at": 1797787251226,
+          "roles": {
+            "achievement": 207,
+            "analysis": 269,
+            "cache": 2,
+            "notification": 307,
+            "search": 1,
+            "source": 46,
+            "stats": 118,
+            "ticket": 1212
+          }
+        },
+        {
+          "pending": 2042,
+          "at": 1797787250544,
+          "roles": {
+            "achievement": 147,
+            "analysis": 151,
+            "cache": 2,
+            "notification": 340,
+            "preview": 1,
+            "source": 56,
+            "stats": 151,
+            "ticket": 1194
+          }
+        },
+        {
+          "pending": 2101,
+          "at": 1797787250203,
+          "roles": {
+            "achievement": 171,
+            "analysis": 177,
+            "notification": 336,
+            "preview": 1,
+            "source": 96,
+            "stats": 177,
+            "ticket": 1143
+          }
+        },
+        {
+          "pending": 1919,
+          "at": 1797787249825,
+          "roles": {
+            "achievement": 184,
+            "analysis": 165,
+            "notification": 310,
+            "source": 194,
+            "ticket": 1066
+          }
+        },
+        {
+          "pending": 2027,
+          "at": 1797787249397,
+          "roles": {
+            "achievement": 284,
+            "analysis": 165,
+            "cache": 2,
+            "notification": 384,
+            "search": 1,
+            "source": 125,
+            "ticket": 1066
+          }
+        },
+        {
+          "pending": 1778,
+          "at": 1797787249063,
+          "roles": {
+            "achievement": 201,
+            "notification": 301,
+            "preview": 1,
+            "source": 153,
+            "stats": 121,
+            "ticket": 1001
+          }
+        },
+        {
+          "pending": 2252,
+          "at": 1797787248709,
+          "roles": {
+            "achievement": 301,
+            "analysis": 309,
+            "cache": 2,
+            "notification": 401,
+            "preview": 1,
+            "search": 1,
+            "source": 15,
+            "stats": 121,
+            "ticket": 1101
+          }
+        },
+        {
+          "pending": 2002,
+          "at": 1797787247974,
+          "roles": {
+            "achievement": 240,
+            "analysis": 188,
+            "notification": 340,
+            "preview": 1,
+            "source": 65,
+            "stats": 188,
+            "ticket": 980
+          }
+        },
+        {
+          "pending": 1630,
+          "at": 1797787247594,
+          "roles": {
+            "achievement": 246,
+            "cache": 2,
+            "notification": 346,
+            "search": 1,
+            "source": 143,
+            "ticket": 892
+          }
+        },
+        {
+          "pending": 2070,
+          "at": 1797787247238,
+          "roles": {
+            "achievement": 309,
+            "analysis": 182,
+            "cache": 1,
+            "notification": 403,
+            "preview": 1,
+            "source": 75,
+            "stats": 182,
+            "ticket": 917
+          }
+        },
+        {
+          "pending": 1666,
+          "at": 1797787246768,
+          "roles": {
+            "achievement": 317,
+            "notification": 317,
+            "source": 197,
+            "ticket": 835
+          }
+        },
+        {
+          "pending": 1982,
+          "at": 1797787246321,
+          "roles": {
+            "achievement": 317,
+            "analysis": 427,
+            "notification": 350,
+            "source": 53,
+            "ticket": 835
+          }
+        },
+        {
+          "pending": 2466,
+          "at": 1797787245958,
+          "roles": {
+            "achievement": 358,
+            "analysis": 624,
+            "cache": 2,
+            "notification": 358,
+            "preview": 1,
+            "search": 1,
+            "source": 92,
+            "stats": 311,
+            "ticket": 719
+          }
+        },
+        {
+          "pending": 1865,
+          "at": 1797787245522,
+          "roles": {
+            "achievement": 205,
+            "analysis": 313,
+            "notification": 205,
+            "preview": 1,
+            "source": 320,
+            "stats": 313,
+            "ticket": 508
+          }
+        },
+        {
+          "pending": 2263,
+          "at": 1797787245103,
+          "roles": {
+            "achievement": 305,
+            "analysis": 608,
+            "cache": 2,
+            "notification": 254,
+            "preview": 1,
+            "search": 1,
+            "source": 171,
+            "stats": 313,
+            "ticket": 608
+          }
+        },
+        {
+          "pending": 1227,
+          "at": 1797787244718,
+          "roles": {
+            "achievement": 148,
+            "analysis": 295,
+            "cache": 2,
+            "notification": 97,
+            "search": 1,
+            "source": 389,
+            "ticket": 295
+          }
+        },
+        {
+          "pending": 1438,
+          "at": 1797787243968,
+          "roles": {
+            "achievement": 148,
+            "analysis": 295,
+            "cache": 1,
+            "notification": 148,
+            "preview": 1,
+            "source": 255,
+            "stats": 295,
+            "ticket": 295
+          }
+        },
+        {
+          "pending": 415,
+          "at": 1797787243634,
+          "roles": {
+            "source": 415
+          }
+        },
+        {
+          "pending": 290,
+          "at": 1797787243282,
+          "roles": {
+            "source": 290
+          }
+        },
+        {
+          "pending": 225,
+          "at": 1797787242753,
+          "roles": {
+            "source": 225
+          }
+        },
+        {
+          "pending": 117,
+          "at": 1797787242382,
+          "roles": {
+            "source": 117
+          }
+        },
+        {
+          "pending": 12,
+          "at": 1797787242021,
+          "roles": {
+            "source": 12
+          }
+        }
+      ],
+      "source_count": 147691,
+      "publication_count": 12970,
+      "error_examples": []
+    },
+    {
+      "mode": "distributed",
+      "throughput": 224.93054636856726,
+      "errors": 0,
+      "pair": 1,
+      "lanes": 12,
+      "drain_complete": true,
+      "mismatches": 0,
+      "drain_ms": 28247,
+      "attempts": 6801,
+      "confirmed": 6801,
+      "elapsed_ms": 30236,
+      "request_latency_us": {
+        "p50": 35869,
+        "p95": 144106,
+        "p99": 330421
+      },
+      "reader_latency_us": {
+        "p50": 28697,
+        "p95": 196983,
+        "p99": 342812
+      },
+      "reader_errors": 0,
+      "pending_max": 9612,
+      "pending_samples": [
+        {
+          "pending": 9612,
+          "at": 1797787323044,
+          "roles": {
+            "achievement": 1251,
+            "analysis": 460,
+            "cache": 125,
+            "notification": 2766,
+            "preview": 60,
+            "search": 54,
+            "source": 20,
+            "stats": 461,
+            "ticket": 4415
+          }
+        },
+        {
+          "pending": 8863,
+          "at": 1797787322666,
+          "roles": {
+            "achievement": 1112,
+            "analysis": 246,
+            "cache": 128,
+            "notification": 2634,
+            "preview": 46,
+            "search": 54,
+            "source": 195,
+            "stats": 247,
+            "ticket": 4201
+          }
+        },
+        {
+          "pending": 9165,
+          "at": 1797787321930,
+          "roles": {
+            "achievement": 1212,
+            "analysis": 246,
+            "cache": 115,
+            "notification": 2645,
+            "preview": 63,
+            "search": 37,
+            "source": 95,
+            "stats": 451,
+            "ticket": 4301
+          }
+        },
+        {
+          "pending": 8649,
+          "at": 1797787321584,
+          "roles": {
+            "achievement": 1055,
+            "analysis": 339,
+            "cache": 108,
+            "notification": 2504,
+            "preview": 39,
+            "search": 43,
+            "source": 205,
+            "stats": 301,
+            "ticket": 4055
+          }
+        },
+        {
+          "pending": 8847,
+          "at": 1797787321199,
+          "roles": {
+            "achievement": 1155,
+            "analysis": 339,
+            "cache": 107,
+            "notification": 2521,
+            "preview": 63,
+            "search": 46,
+            "source": 76,
+            "stats": 485,
+            "ticket": 4055
+          }
+        },
+        {
+          "pending": 8227,
+          "at": 1797787320723,
+          "roles": {
+            "achievement": 1007,
+            "analysis": 124,
+            "cache": 95,
+            "notification": 2376,
+            "preview": 52,
+            "search": 39,
+            "source": 234,
+            "stats": 360,
+            "ticket": 3940
+          }
+        },
+        {
+          "pending": 8631,
+          "at": 1797787320172,
+          "roles": {
+            "achievement": 1007,
+            "analysis": 624,
+            "cache": 95,
+            "notification": 2379,
+            "preview": 52,
+            "search": 39,
+            "source": 135,
+            "stats": 360,
+            "ticket": 3940
+          }
+        },
+        {
+          "pending": 7494,
+          "at": 1797787319828,
+          "roles": {
+            "achievement": 833,
+            "analysis": 208,
+            "cache": 102,
+            "notification": 2220,
+            "preview": 9,
+            "search": 27,
+            "source": 451,
+            "stats": 120,
+            "ticket": 3524
+          }
+        },
+        {
+          "pending": 7462,
+          "at": 1797787319437,
+          "roles": {
+            "achievement": 833,
+            "analysis": 208,
+            "cache": 102,
+            "notification": 2226,
+            "preview": 9,
+            "search": 30,
+            "source": 410,
+            "stats": 120,
+            "ticket": 3524
+          }
+        },
+        {
+          "pending": 7457,
+          "at": 1797787319026,
+          "roles": {
+            "achievement": 933,
+            "analysis": 208,
+            "cache": 102,
+            "notification": 2233,
+            "preview": 9,
+            "search": 52,
+            "source": 276,
+            "stats": 120,
+            "ticket": 3524
+          }
+        },
+        {
+          "pending": 7474,
+          "at": 1797787318609,
+          "roles": {
+            "achievement": 933,
+            "analysis": 208,
+            "cache": 118,
+            "notification": 2233,
+            "preview": 27,
+            "search": 52,
+            "source": 158,
+            "stats": 121,
+            "ticket": 3624
+          }
+        },
+        {
+          "pending": 7703,
+          "at": 1797787317912,
+          "roles": {
+            "achievement": 1033,
+            "analysis": 208,
+            "cache": 113,
+            "notification": 2238,
+            "preview": 34,
+            "search": 38,
+            "source": 60,
+            "stats": 355,
+            "ticket": 3624
+          }
+        },
+        {
+          "pending": 7529,
+          "at": 1797787317547,
+          "roles": {
+            "achievement": 964,
+            "analysis": 413,
+            "cache": 112,
+            "notification": 2175,
+            "preview": 10,
+            "search": 38,
+            "source": 154,
+            "stats": 147,
+            "ticket": 3516
+          }
+        },
+        {
+          "pending": 7030,
+          "at": 1797787317209,
+          "roles": {
+            "achievement": 896,
+            "analysis": 197,
+            "cache": 106,
+            "notification": 2130,
+            "preview": 10,
+            "search": 53,
+            "source": 216,
+            "stats": 122,
+            "ticket": 3300
+          }
+        },
+        {
+          "pending": 7106,
+          "at": 1797787316639,
+          "roles": {
+            "achievement": 996,
+            "analysis": 197,
+            "cache": 106,
+            "notification": 2135,
+            "preview": 10,
+            "search": 55,
+            "source": 185,
+            "stats": 122,
+            "ticket": 3300
+          }
+        },
+        {
+          "pending": 7380,
+          "at": 1797787316287,
+          "roles": {
+            "achievement": 1096,
+            "analysis": 197,
+            "cache": 127,
+            "notification": 2152,
+            "preview": 33,
+            "search": 52,
+            "source": 81,
+            "stats": 242,
+            "ticket": 3400
+          }
+        },
+        {
+          "pending": 7123,
+          "at": 1797787315958,
+          "roles": {
+            "achievement": 961,
+            "analysis": 332,
+            "cache": 116,
+            "notification": 2030,
+            "preview": 16,
+            "search": 43,
+            "source": 133,
+            "stats": 189,
+            "ticket": 3303
+          }
+        },
+        {
+          "pending": 7288,
+          "at": 1797787315520,
+          "roles": {
+            "achievement": 961,
+            "analysis": 332,
+            "cache": 113,
+            "notification": 2041,
+            "preview": 35,
+            "search": 38,
+            "source": 49,
+            "stats": 416,
+            "ticket": 3303
+          }
+        },
+        {
+          "pending": 6523,
+          "at": 1797787314976,
+          "roles": {
+            "achievement": 832,
+            "analysis": 107,
+            "cache": 117,
+            "notification": 1932,
+            "preview": 23,
+            "search": 48,
+            "source": 147,
+            "stats": 239,
+            "ticket": 3078
+          }
+        },
+        {
+          "pending": 6604,
+          "at": 1797787314602,
+          "roles": {
+            "achievement": 805,
+            "analysis": 423,
+            "cache": 108,
+            "notification": 1806,
+            "preview": 11,
+            "search": 36,
+            "source": 231,
+            "stats": 190,
+            "ticket": 2994
+          }
+        },
+        {
+          "pending": 6579,
+          "at": 1797787314150,
+          "roles": {
+            "achievement": 805,
+            "analysis": 423,
+            "cache": 108,
+            "notification": 1814,
+            "preview": 11,
+            "search": 38,
+            "source": 174,
+            "stats": 212,
+            "ticket": 2994
+          }
+        },
+        {
+          "pending": 6530,
+          "at": 1797787313674,
+          "roles": {
+            "achievement": 805,
+            "analysis": 423,
+            "cache": 108,
+            "notification": 1832,
+            "preview": 34,
+            "search": 56,
+            "source": 66,
+            "stats": 212,
+            "ticket": 2994
+          }
+        },
+        {
+          "pending": 5891,
+          "at": 1797787313323,
+          "roles": {
+            "achievement": 758,
+            "analysis": 182,
+            "cache": 121,
+            "notification": 1702,
+            "preview": 9,
+            "search": 55,
+            "source": 191,
+            "stats": 20,
+            "ticket": 2853
+          }
+        },
+        {
+          "pending": 6094,
+          "at": 1797787312897,
+          "roles": {
+            "achievement": 858,
+            "analysis": 182,
+            "cache": 124,
+            "notification": 1713,
+            "preview": 28,
+            "search": 47,
+            "source": 89,
+            "stats": 200,
+            "ticket": 2853
+          }
+        },
+        {
+          "pending": 5906,
+          "at": 1797787312204,
+          "roles": {
+            "achievement": 806,
+            "analysis": 235,
+            "cache": 118,
+            "notification": 1672,
+            "preview": 4,
+            "search": 44,
+            "source": 142,
+            "stats": 114,
+            "ticket": 2771
+          }
+        },
+        {
+          "pending": 5981,
+          "at": 1797787311849,
+          "roles": {
+            "achievement": 806,
+            "analysis": 235,
+            "cache": 109,
+            "notification": 1688,
+            "preview": 29,
+            "search": 51,
+            "source": 35,
+            "stats": 257,
+            "ticket": 2771
+          }
+        },
+        {
+          "pending": 5479,
+          "at": 1797787311498,
+          "roles": {
+            "achievement": 733,
+            "analysis": 65,
+            "cache": 113,
+            "notification": 1627,
+            "preview": 5,
+            "search": 55,
+            "source": 145,
+            "stats": 135,
+            "ticket": 2601
+          }
+        },
+        {
+          "pending": 6324,
+          "at": 1797787310938,
+          "roles": {
+            "achievement": 833,
+            "analysis": 565,
+            "cache": 122,
+            "notification": 1633,
+            "preview": 30,
+            "search": 39,
+            "source": 38,
+            "stats": 363,
+            "ticket": 2701
+          }
+        },
+        {
+          "pending": 5801,
+          "at": 1797787310592,
+          "roles": {
+            "achievement": 772,
+            "analysis": 377,
+            "cache": 119,
+            "notification": 1589,
+            "preview": 27,
+            "search": 61,
+            "source": 120,
+            "stats": 223,
+            "ticket": 2513
+          }
+        },
+        {
+          "pending": 5988,
+          "at": 1797787310148,
+          "roles": {
+            "achievement": 872,
+            "analysis": 377,
+            "cache": 119,
+            "notification": 1594,
+            "preview": 34,
+            "search": 56,
+            "source": 68,
+            "stats": 355,
+            "ticket": 2513
+          }
+        },
+        {
+          "pending": 5779,
+          "at": 1797787309710,
+          "roles": {
+            "achievement": 748,
+            "analysis": 598,
+            "cache": 117,
+            "notification": 1478,
+            "preview": 11,
+            "search": 44,
+            "source": 229,
+            "stats": 220,
+            "ticket": 2334
+          }
+        },
+        {
+          "pending": 5802,
+          "at": 1797787309307,
+          "roles": {
+            "achievement": 748,
+            "analysis": 598,
+            "cache": 127,
+            "notification": 1497,
+            "preview": 33,
+            "search": 39,
+            "source": 98,
+            "stats": 328,
+            "ticket": 2334
+          }
+        },
+        {
+          "pending": 5007,
+          "at": 1797787308938,
+          "roles": {
+            "achievement": 659,
+            "analysis": 308,
+            "cache": 126,
+            "notification": 1316,
+            "preview": 13,
+            "search": 26,
+            "source": 285,
+            "stats": 230,
+            "ticket": 2044
+          }
+        },
+        {
+          "pending": 5085,
+          "at": 1797787308554,
+          "roles": {
+            "achievement": 659,
+            "analysis": 308,
+            "cache": 126,
+            "notification": 1328,
+            "preview": 15,
+            "search": 37,
+            "source": 238,
+            "stats": 230,
+            "ticket": 2144
+          }
+        },
+        {
+          "pending": 5124,
+          "at": 1797787308094,
+          "roles": {
+            "achievement": 659,
+            "analysis": 308,
+            "cache": 118,
+            "notification": 1348,
+            "preview": 38,
+            "search": 39,
+            "source": 96,
+            "stats": 374,
+            "ticket": 2144
+          }
+        },
+        {
+          "pending": 4054,
+          "at": 1797787307704,
+          "roles": {
+            "achievement": 449,
+            "cache": 123,
+            "notification": 1149,
+            "preview": 11,
+            "search": 39,
+            "source": 285,
+            "stats": 162,
+            "ticket": 1836
+          }
+        },
+        {
+          "pending": 4568,
+          "at": 1797787307240,
+          "roles": {
+            "achievement": 549,
+            "analysis": 396,
+            "cache": 128,
+            "notification": 1151,
+            "preview": 18,
+            "search": 39,
+            "source": 189,
+            "stats": 162,
+            "ticket": 1936
+          }
+        },
+        {
+          "pending": 4606,
+          "at": 1797787306728,
+          "roles": {
+            "achievement": 549,
+            "analysis": 396,
+            "cache": 127,
+            "notification": 1167,
+            "preview": 36,
+            "search": 47,
+            "source": 54,
+            "stats": 294,
+            "ticket": 1936
+          }
+        },
+        {
+          "pending": 3929,
+          "at": 1797787306270,
+          "roles": {
+            "achievement": 459,
+            "analysis": 161,
+            "cache": 124,
+            "notification": 1092,
+            "preview": 32,
+            "search": 59,
+            "source": 194,
+            "stats": 107,
+            "ticket": 1701
+          }
+        },
+        {
+          "pending": 4557,
+          "at": 1797787305740,
+          "roles": {
+            "achievement": 459,
+            "analysis": 626,
+            "cache": 115,
+            "notification": 1098,
+            "preview": 41,
+            "search": 58,
+            "source": 87,
+            "stats": 372,
+            "ticket": 1701
+          }
+        },
+        {
+          "pending": 4165,
+          "at": 1797787305336,
+          "roles": {
+            "achievement": 489,
+            "analysis": 465,
+            "cache": 114,
+            "notification": 1037,
+            "preview": 26,
+            "search": 58,
+            "source": 125,
+            "stats": 211,
+            "ticket": 1640
+          }
+        },
+        {
+          "pending": 3696,
+          "at": 1797787304964,
+          "roles": {
+            "achievement": 421,
+            "analysis": 264,
+            "cache": 124,
+            "notification": 992,
+            "preview": 7,
+            "search": 39,
+            "source": 193,
+            "stats": 217,
+            "ticket": 1439
+          }
+        },
+        {
+          "pending": 3647,
+          "at": 1797787304213,
+          "roles": {
+            "achievement": 421,
+            "analysis": 264,
+            "cache": 124,
+            "notification": 1011,
+            "preview": 32,
+            "search": 56,
+            "source": 83,
+            "stats": 217,
+            "ticket": 1439
+          }
+        },
+        {
+          "pending": 2879,
+          "at": 1797787303611,
+          "roles": {
+            "achievement": 329,
+            "cache": 110,
+            "notification": 926,
+            "preview": 6,
+            "search": 60,
+            "source": 260,
+            "stats": 13,
+            "ticket": 1175
+          }
+        },
+        {
+          "pending": 3001,
+          "at": 1797787302992,
+          "roles": {
+            "achievement": 429,
+            "cache": 126,
+            "notification": 929,
+            "preview": 23,
+            "search": 62,
+            "source": 144,
+            "stats": 13,
+            "ticket": 1275
+          }
+        },
+        {
+          "pending": 3968,
+          "at": 1797787302588,
+          "roles": {
+            "achievement": 529,
+            "analysis": 705,
+            "cache": 128,
+            "notification": 929,
+            "preview": 31,
+            "search": 44,
+            "source": 30,
+            "stats": 297,
+            "ticket": 1275
+          }
+        },
+        {
+          "pending": 3246,
+          "at": 1797787302089,
+          "roles": {
+            "achievement": 373,
+            "analysis": 495,
+            "cache": 120,
+            "notification": 780,
+            "preview": 13,
+            "search": 50,
+            "source": 163,
+            "stats": 87,
+            "ticket": 1165
+          }
+        },
+        {
+          "pending": 2864,
+          "at": 1797787301616,
+          "roles": {
+            "achievement": 297,
+            "analysis": 338,
+            "cache": 111,
+            "notification": 720,
+            "preview": 26,
+            "search": 56,
+            "source": 187,
+            "stats": 121,
+            "ticket": 1008
+          }
+        },
+        {
+          "pending": 2974,
+          "at": 1797787301247,
+          "roles": {
+            "achievement": 397,
+            "analysis": 338,
+            "cache": 120,
+            "notification": 739,
+            "preview": 26,
+            "search": 60,
+            "source": 65,
+            "stats": 121,
+            "ticket": 1108
+          }
+        },
+        {
+          "pending": 2573,
+          "at": 1797787300915,
+          "roles": {
+            "achievement": 309,
+            "analysis": 202,
+            "cache": 127,
+            "notification": 667,
+            "preview": 25,
+            "search": 44,
+            "source": 109,
+            "stats": 118,
+            "ticket": 972
+          }
+        },
+        {
+          "pending": 2557,
+          "at": 1797787300205,
+          "roles": {
+            "achievement": 270,
+            "analysis": 416,
+            "cache": 123,
+            "notification": 543,
+            "preview": 19,
+            "search": 27,
+            "source": 169,
+            "stats": 120,
+            "ticket": 870
+          }
+        },
+        {
+          "pending": 2617,
+          "at": 1797787299841,
+          "roles": {
+            "achievement": 270,
+            "analysis": 416,
+            "cache": 112,
+            "notification": 557,
+            "preview": 40,
+            "search": 18,
+            "source": 34,
+            "stats": 300,
+            "ticket": 870
+          }
+        },
+        {
+          "pending": 2125,
+          "at": 1797787299474,
+          "roles": {
+            "achievement": 291,
+            "analysis": 210,
+            "cache": 107,
+            "notification": 491,
+            "preview": 24,
+            "search": 33,
+            "source": 163,
+            "stats": 142,
+            "ticket": 664
+          }
+        },
+        {
+          "pending": 2203,
+          "at": 1797787299101,
+          "roles": {
+            "achievement": 291,
+            "analysis": 210,
+            "cache": 118,
+            "notification": 491,
+            "preview": 30,
+            "search": 33,
+            "source": 124,
+            "stats": 142,
+            "ticket": 764
+          }
+        },
+        {
+          "pending": 1736,
+          "at": 1797787298752,
+          "roles": {
+            "achievement": 202,
+            "cache": 117,
+            "notification": 402,
+            "preview": 30,
+            "search": 18,
+            "source": 201,
+            "stats": 112,
+            "ticket": 654
+          }
+        },
+        {
+          "pending": 2039,
+          "at": 1797787298378,
+          "roles": {
+            "achievement": 202,
+            "analysis": 331,
+            "cache": 117,
+            "notification": 404,
+            "preview": 42,
+            "search": 42,
+            "source": 135,
+            "stats": 112,
+            "ticket": 654
+          }
+        },
+        {
+          "pending": 2079,
+          "at": 1797787297973,
+          "roles": {
+            "achievement": 302,
+            "analysis": 331,
+            "cache": 116,
+            "notification": 413,
+            "preview": 51,
+            "search": 42,
+            "source": 46,
+            "stats": 124,
+            "ticket": 654
+          }
+        },
+        {
+          "pending": 2295,
+          "at": 1797787297461,
+          "roles": {
+            "achievement": 251,
+            "analysis": 676,
+            "cache": 104,
+            "notification": 369,
+            "preview": 39,
+            "search": 31,
+            "source": 113,
+            "stats": 113,
+            "ticket": 599
+          }
+        },
+        {
+          "pending": 2157,
+          "at": 1797787297095,
+          "roles": {
+            "achievement": 228,
+            "analysis": 582,
+            "cache": 86,
+            "notification": 366,
+            "preview": 44,
+            "search": 10,
+            "source": 82,
+            "stats": 254,
+            "ticket": 505
+          }
+        },
+        {
+          "pending": 1423,
+          "at": 1797787296223,
+          "roles": {
+            "achievement": 114,
+            "analysis": 328,
+            "cache": 64,
+            "notification": 268,
+            "preview": 37,
+            "source": 238,
+            "stats": 123,
+            "ticket": 251
+          }
+        },
+        {
+          "pending": 1760,
+          "at": 1797787295896,
+          "roles": {
+            "achievement": 214,
+            "analysis": 328,
+            "cache": 42,
+            "notification": 290,
+            "preview": 37,
+            "source": 109,
+            "stats": 389,
+            "ticket": 351
+          }
+        },
+        {
+          "pending": 500,
+          "at": 1797787295573,
+          "roles": {
+            "cache": 29,
+            "notification": 84,
+            "source": 303,
+            "stats": 61,
+            "ticket": 23
+          }
+        },
+        {
+          "pending": 418,
+          "at": 1797787295129,
+          "roles": {
+            "cache": 38,
+            "notification": 91,
+            "search": 4,
+            "source": 201,
+            "stats": 61,
+            "ticket": 23
+          }
+        },
+        {
+          "pending": 475,
+          "at": 1797787294586,
+          "roles": {
+            "achievement": 91,
+            "cache": 38,
+            "notification": 91,
+            "preview": 8,
+            "search": 4,
+            "source": 159,
+            "stats": 61,
+            "ticket": 23
+          }
+        },
+        {
+          "pending": 683,
+          "at": 1797787294183,
+          "roles": {
+            "achievement": 91,
+            "analysis": 163,
+            "cache": 28,
+            "notification": 100,
+            "preview": 22,
+            "search": 1,
+            "source": 55,
+            "stats": 100,
+            "ticket": 123
+          }
+        },
+        {
+          "pending": 205,
+          "at": 1797787293503,
+          "roles": {
+            "analysis": 40,
+            "notification": 23,
+            "preview": 14,
+            "source": 88,
+            "stats": 40
+          }
+        },
+        {
+          "pending": 12,
+          "at": 1797787293150,
+          "roles": {
+            "source": 12
+          }
+        }
+      ],
+      "source_count": 154492,
+      "publication_count": 13608,
+      "error_examples": []
+    },
+    {
+      "mode": "hotspot",
+      "throughput": 201.27216399709974,
+      "errors": 0,
+      "pair": 1,
+      "lanes": 24,
+      "drain_complete": true,
+      "mismatches": 0,
+      "drain_ms": 15775,
+      "attempts": 6107,
+      "confirmed": 6107,
+      "elapsed_ms": 30342,
+      "request_latency_us": {
+        "p50": 87783,
+        "p95": 344875,
+        "p99": 505527
+      },
+      "reader_latency_us": {
+        "p50": 60751,
+        "p95": 352163,
+        "p99": 383523
+      },
+      "reader_errors": 0,
+      "pending_max": 3999,
+      "pending_samples": [
+        {
+          "pending": 3813,
+          "at": 1797787381688,
+          "roles": {
+            "achievement": 91,
+            "analysis": 335,
+            "cache": 2,
+            "notification": 889,
+            "search": 1,
+            "source": 26,
+            "ticket": 2469
+          }
+        },
+        {
+          "pending": 3758,
+          "at": 1797787381171,
+          "roles": {
+            "achievement": 77,
+            "analysis": 155,
+            "cache": 1,
+            "notification": 875,
+            "preview": 1,
+            "source": 105,
+            "stats": 155,
+            "ticket": 2389
+          }
+        },
+        {
+          "pending": 3186,
+          "at": 1797787380785,
+          "roles": {
+            "notification": 798,
+            "source": 154,
+            "ticket": 2234
+          }
+        },
+        {
+          "pending": 3514,
+          "at": 1797787380037,
+          "roles": {
+            "achievement": 62,
+            "analysis": 226,
+            "cache": 2,
+            "notification": 827,
+            "search": 1,
+            "source": 62,
+            "ticket": 2334
+          }
+        },
+        {
+          "pending": 3680,
+          "at": 1797787379653,
+          "roles": {
+            "achievement": 112,
+            "analysis": 325,
+            "cache": 1,
+            "notification": 848,
+            "preview": 1,
+            "source": 37,
+            "stats": 124,
+            "ticket": 2232
+          }
+        },
+        {
+          "pending": 3518,
+          "at": 1797787379273,
+          "roles": {
+            "achievement": 147,
+            "analysis": 201,
+            "cache": 2,
+            "notification": 801,
+            "preview": 1,
+            "search": 1,
+            "source": 57,
+            "ticket": 2308
+          }
+        },
+        {
+          "pending": 3387,
+          "at": 1797787378334,
+          "roles": {
+            "achievement": 48,
+            "notification": 753,
+            "source": 183,
+            "stats": 296,
+            "ticket": 2107
+          }
+        },
+        {
+          "pending": 3999,
+          "at": 1797787377946,
+          "roles": {
+            "achievement": 148,
+            "analysis": 449,
+            "cache": 1,
+            "notification": 801,
+            "source": 97,
+            "stats": 296,
+            "ticket": 2207
+          }
+        },
+        {
+          "pending": 3034,
+          "at": 1797787377371,
+          "roles": {
+            "analysis": 153,
+            "notification": 672,
+            "preview": 1,
+            "source": 297,
+            "ticket": 1911
+          }
+        },
+        {
+          "pending": 2961,
+          "at": 1797787376872,
+          "roles": {
+            "analysis": 153,
+            "cache": 2,
+            "notification": 736,
+            "preview": 1,
+            "search": 1,
+            "source": 157,
+            "ticket": 1911
+          }
+        },
+        {
+          "pending": 3093,
+          "at": 1797787376322,
+          "roles": {
+            "achievement": 77,
+            "analysis": 153,
+            "cache": 2,
+            "notification": 736,
+            "preview": 1,
+            "search": 1,
+            "source": 112,
+            "ticket": 2011
+          }
+        },
+        {
+          "pending": 2784,
+          "at": 1797787375899,
+          "roles": {
+            "notification": 671,
+            "source": 131,
+            "stats": 124,
+            "ticket": 1858
+          }
+        },
+        {
+          "pending": 2777,
+          "at": 1797787375501,
+          "roles": {
+            "achievement": 4,
+            "analysis": 155,
+            "notification": 666,
+            "preview": 1,
+            "source": 117,
+            "ticket": 1834
+          }
+        },
+        {
+          "pending": 2817,
+          "at": 1797787374622,
+          "roles": {
+            "achievement": 27,
+            "notification": 622,
+            "source": 167,
+            "stats": 222,
+            "ticket": 1779
+          }
+        },
+        {
+          "pending": 3383,
+          "at": 1797787374221,
+          "roles": {
+            "achievement": 127,
+            "analysis": 443,
+            "cache": 1,
+            "notification": 672,
+            "source": 39,
+            "stats": 222,
+            "ticket": 1879
+          }
+        },
+        {
+          "pending": 2695,
+          "at": 1797787373784,
+          "roles": {
+            "achievement": 14,
+            "analysis": 221,
+            "notification": 585,
+            "preview": 1,
+            "source": 217,
+            "ticket": 1657
+          }
+        },
+        {
+          "pending": 2799,
+          "at": 1797787373347,
+          "roles": {
+            "achievement": 114,
+            "analysis": 221,
+            "cache": 2,
+            "notification": 621,
+            "preview": 1,
+            "search": 1,
+            "source": 82,
+            "ticket": 1757
+          }
+        },
+        {
+          "pending": 2713,
+          "at": 1797787372868,
+          "roles": {
+            "achievement": 3,
+            "analysis": 206,
+            "notification": 598,
+            "source": 164,
+            "stats": 206,
+            "ticket": 1536
+          }
+        },
+        {
+          "pending": 2850,
+          "at": 1797787372293,
+          "roles": {
+            "achievement": 103,
+            "analysis": 206,
+            "cache": 1,
+            "notification": 598,
+            "source": 100,
+            "stats": 206,
+            "ticket": 1636
+          }
+        },
+        {
+          "pending": 2166,
+          "at": 1797787371875,
+          "roles": {
+            "notification": 564,
+            "preview": 1,
+            "source": 171,
+            "ticket": 1430
+          }
+        },
+        {
+          "pending": 2538,
+          "at": 1797787371444,
+          "roles": {
+            "achievement": 95,
+            "analysis": 288,
+            "cache": 2,
+            "notification": 595,
+            "preview": 1,
+            "search": 1,
+            "source": 26,
+            "ticket": 1530
+          }
+        },
+        {
+          "pending": 2466,
+          "at": 1797787370844,
+          "roles": {
+            "achievement": 43,
+            "analysis": 181,
+            "cache": 1,
+            "notification": 552,
+            "preview": 1,
+            "source": 84,
+            "stats": 181,
+            "ticket": 1423
+          }
+        },
+        {
+          "pending": 2223,
+          "at": 1797787370455,
+          "roles": {
+            "achievement": 49,
+            "analysis": 148,
+            "notification": 538,
+            "source": 146,
+            "ticket": 1342
+          }
+        },
+        {
+          "pending": 2355,
+          "at": 1797787369985,
+          "roles": {
+            "achievement": 149,
+            "analysis": 148,
+            "cache": 2,
+            "notification": 565,
+            "search": 1,
+            "source": 48,
+            "ticket": 1442
+          }
+        },
+        {
+          "pending": 2190,
+          "at": 1797787369413,
+          "roles": {
+            "achievement": 76,
+            "notification": 567,
+            "preview": 1,
+            "source": 94,
+            "stats": 158,
+            "ticket": 1294
+          }
+        },
+        {
+          "pending": 2077,
+          "at": 1797787368984,
+          "roles": {
+            "analysis": 144,
+            "notification": 576,
+            "source": 121,
+            "ticket": 1236
+          }
+        },
+        {
+          "pending": 2220,
+          "at": 1797787368508,
+          "roles": {
+            "achievement": 73,
+            "analysis": 144,
+            "cache": 2,
+            "notification": 600,
+            "search": 1,
+            "source": 64,
+            "ticket": 1336
+          }
+        },
+        {
+          "pending": 1978,
+          "at": 1797787367938,
+          "roles": {
+            "notification": 532,
+            "preview": 1,
+            "source": 107,
+            "stats": 146,
+            "ticket": 1192
+          }
+        },
+        {
+          "pending": 1960,
+          "at": 1797787367566,
+          "roles": {
+            "achievement": 12,
+            "analysis": 152,
+            "notification": 507,
+            "source": 143,
+            "ticket": 1146
+          }
+        },
+        {
+          "pending": 2106,
+          "at": 1797787367199,
+          "roles": {
+            "achievement": 112,
+            "analysis": 152,
+            "cache": 2,
+            "notification": 553,
+            "search": 1,
+            "source": 40,
+            "ticket": 1246
+          }
+        },
+        {
+          "pending": 2123,
+          "at": 1797787366643,
+          "roles": {
+            "achievement": 137,
+            "cache": 1,
+            "notification": 527,
+            "preview": 1,
+            "source": 89,
+            "stats": 174,
+            "ticket": 1194
+          }
+        },
+        {
+          "pending": 1952,
+          "at": 1797787366181,
+          "roles": {
+            "achievement": 52,
+            "analysis": 228,
+            "notification": 470,
+            "source": 182,
+            "ticket": 1020
+          }
+        },
+        {
+          "pending": 2082,
+          "at": 1797787365735,
+          "roles": {
+            "achievement": 152,
+            "analysis": 228,
+            "cache": 2,
+            "notification": 493,
+            "search": 1,
+            "source": 86,
+            "ticket": 1120
+          }
+        },
+        {
+          "pending": 1707,
+          "at": 1797787365295,
+          "roles": {
+            "achievement": 36,
+            "notification": 408,
+            "preview": 1,
+            "source": 211,
+            "stats": 159,
+            "ticket": 892
+          }
+        },
+        {
+          "pending": 1865,
+          "at": 1797787364888,
+          "roles": {
+            "achievement": 136,
+            "cache": 1,
+            "notification": 477,
+            "preview": 1,
+            "source": 99,
+            "stats": 159,
+            "ticket": 992
+          }
+        },
+        {
+          "pending": 1614,
+          "at": 1797787364206,
+          "roles": {
+            "achievement": 57,
+            "analysis": 122,
+            "notification": 440,
+            "source": 162,
+            "ticket": 833
+          }
+        },
+        {
+          "pending": 1758,
+          "at": 1797787363697,
+          "roles": {
+            "achievement": 157,
+            "analysis": 122,
+            "cache": 2,
+            "notification": 498,
+            "search": 1,
+            "source": 45,
+            "ticket": 933
+          }
+        },
+        {
+          "pending": 1741,
+          "at": 1797787363329,
+          "roles": {
+            "achievement": 95,
+            "cache": 1,
+            "notification": 488,
+            "preview": 1,
+            "source": 56,
+            "stats": 189,
+            "ticket": 911
+          }
+        },
+        {
+          "pending": 1393,
+          "at": 1797787362723,
+          "roles": {
+            "analysis": 102,
+            "notification": 426,
+            "source": 143,
+            "ticket": 722
+          }
+        },
+        {
+          "pending": 1669,
+          "at": 1797787362182,
+          "roles": {
+            "achievement": 53,
+            "analysis": 102,
+            "cache": 1,
+            "notification": 441,
+            "preview": 1,
+            "source": 6,
+            "stats": 243,
+            "ticket": 822
+          }
+        },
+        {
+          "pending": 1749,
+          "at": 1797787361685,
+          "roles": {
+            "achievement": 71,
+            "analysis": 248,
+            "cache": 1,
+            "notification": 427,
+            "preview": 1,
+            "source": 40,
+            "stats": 141,
+            "ticket": 820
+          }
+        },
+        {
+          "pending": 1349,
+          "at": 1797787361286,
+          "roles": {
+            "achievement": 51,
+            "analysis": 107,
+            "cache": 2,
+            "notification": 417,
+            "preview": 1,
+            "search": 1,
+            "source": 91,
+            "ticket": 679
+          }
+        },
+        {
+          "pending": 1426,
+          "at": 1797787360901,
+          "roles": {
+            "achievement": 58,
+            "cache": 1,
+            "notification": 397,
+            "source": 78,
+            "stats": 120,
+            "ticket": 772
+          }
+        },
+        {
+          "pending": 1662,
+          "at": 1797787360084,
+          "roles": {
+            "achievement": 58,
+            "analysis": 268,
+            "cache": 1,
+            "notification": 411,
+            "source": 32,
+            "stats": 120,
+            "ticket": 772
+          }
+        },
+        {
+          "pending": 1443,
+          "at": 1797787359587,
+          "roles": {
+            "achievement": 80,
+            "analysis": 148,
+            "cache": 2,
+            "notification": 408,
+            "preview": 1,
+            "search": 1,
+            "source": 51,
+            "ticket": 752
+          }
+        },
+        {
+          "pending": 1354,
+          "at": 1797787359218,
+          "roles": {
+            "achievement": 105,
+            "cache": 2,
+            "notification": 333,
+            "search": 1,
+            "source": 99,
+            "stats": 210,
+            "ticket": 604
+          }
+        },
+        {
+          "pending": 1375,
+          "at": 1797787358522,
+          "roles": {
+            "analysis": 191,
+            "notification": 306,
+            "preview": 1,
+            "source": 192,
+            "stats": 191,
+            "ticket": 494
+          }
+        },
+        {
+          "pending": 1476,
+          "at": 1797787358147,
+          "roles": {
+            "achievement": 95,
+            "analysis": 191,
+            "cache": 1,
+            "notification": 328,
+            "preview": 1,
+            "source": 75,
+            "stats": 191,
+            "ticket": 594
+          }
+        },
+        {
+          "pending": 830,
+          "at": 1797787357778,
+          "roles": {
+            "notification": 233,
+            "source": 194,
+            "ticket": 403
+          }
+        },
+        {
+          "pending": 1291,
+          "at": 1797787357243,
+          "roles": {
+            "achievement": 73,
+            "analysis": 345,
+            "cache": 2,
+            "notification": 285,
+            "search": 1,
+            "source": 82,
+            "ticket": 503
+          }
+        },
+        {
+          "pending": 1182,
+          "at": 1797787356864,
+          "roles": {
+            "achievement": 3,
+            "analysis": 208,
+            "cache": 1,
+            "notification": 263,
+            "preview": 1,
+            "source": 132,
+            "stats": 208,
+            "ticket": 366
+          }
+        },
+        {
+          "pending": 1295,
+          "at": 1797787356062,
+          "roles": {
+            "achievement": 103,
+            "analysis": 208,
+            "cache": 1,
+            "notification": 263,
+            "preview": 1,
+            "source": 45,
+            "stats": 208,
+            "ticket": 466
+          }
+        },
+        {
+          "pending": 785,
+          "at": 1797787355619,
+          "roles": {
+            "achievement": 92,
+            "cache": 2,
+            "notification": 185,
+            "search": 1,
+            "source": 147,
+            "ticket": 358
+          }
+        },
+        {
+          "pending": 793,
+          "at": 1797787355222,
+          "roles": {
+            "analysis": 136,
+            "notification": 156,
+            "preview": 1,
+            "source": 189,
+            "stats": 136,
+            "ticket": 175
+          }
+        },
+        {
+          "pending": 877,
+          "at": 1797787354540,
+          "roles": {
+            "achievement": 69,
+            "analysis": 136,
+            "cache": 1,
+            "notification": 168,
+            "preview": 1,
+            "source": 91,
+            "stats": 136,
+            "ticket": 275
+          }
+        },
+        {
+          "pending": 344,
+          "at": 1797787354052,
+          "roles": {
+            "cache": 2,
+            "notification": 102,
+            "source": 101,
+            "ticket": 139
+          }
+        },
+        {
+          "pending": 569,
+          "at": 1797787353695,
+          "roles": {
+            "analysis": 137,
+            "notification": 32,
+            "preview": 1,
+            "source": 225,
+            "stats": 137,
+            "ticket": 37
+          }
+        },
+        {
+          "pending": 535,
+          "at": 1797787353262,
+          "roles": {
+            "analysis": 137,
+            "notification": 70,
+            "preview": 1,
+            "source": 153,
+            "stats": 137,
+            "ticket": 37
+          }
+        },
+        {
+          "pending": 609,
+          "at": 1797787352874,
+          "roles": {
+            "achievement": 70,
+            "analysis": 137,
+            "cache": 1,
+            "notification": 70,
+            "preview": 1,
+            "source": 56,
+            "stats": 137,
+            "ticket": 137
+          }
+        },
+        {
+          "pending": 558,
+          "at": 1797787352457,
+          "roles": {
+            "achievement": 70,
+            "analysis": 137,
+            "cache": 1,
+            "notification": 70,
+            "preview": 1,
+            "source": 5,
+            "stats": 137,
+            "ticket": 137
+          }
+        },
+        {
+          "pending": 24,
+          "at": 1797787351803,
+          "roles": {
+            "source": 24
+          }
+        }
+      ],
+      "source_count": 160599,
+      "publication_count": 13628,
+      "error_examples": []
+    },
+    {
+      "mode": "distributed",
+      "throughput": 219.1907209700804,
+      "errors": 0,
+      "pair": 1,
+      "lanes": 24,
+      "drain_complete": false,
+      "mismatches": 0,
+      "drain_ms": 30224,
+      "attempts": 6652,
+      "confirmed": 6652,
+      "elapsed_ms": 30348,
+      "request_latency_us": {
+        "p50": 78379,
+        "p95": 317923,
+        "p99": 432598
+      },
+      "reader_latency_us": {
+        "p50": 55743,
+        "p95": 350757,
+        "p99": 366413
+      },
+      "reader_errors": 0,
+      "pending_max": 9180,
+      "pending_samples": [
+        {
+          "pending": 8361,
+          "at": 1797787427863,
+          "roles": {
+            "achievement": 1000,
+            "cache": 116,
+            "notification": 2497,
+            "preview": 11,
+            "search": 21,
+            "source": 224,
+            "stats": 69,
+            "ticket": 4423
+          }
+        },
+        {
+          "pending": 8741,
+          "at": 1797787427483,
+          "roles": {
+            "achievement": 1100,
+            "analysis": 264,
+            "cache": 120,
+            "notification": 2500,
+            "preview": 21,
+            "search": 39,
+            "source": 105,
+            "stats": 69,
+            "ticket": 4523
+          }
+        },
+        {
+          "pending": 8686,
+          "at": 1797787426875,
+          "roles": {
+            "achievement": 1172,
+            "analysis": 82,
+            "cache": 116,
+            "notification": 2473,
+            "preview": 23,
+            "search": 35,
+            "source": 202,
+            "stats": 142,
+            "ticket": 4441
+          }
+        },
+        {
+          "pending": 9180,
+          "at": 1797787426433,
+          "roles": {
+            "achievement": 1172,
+            "analysis": 582,
+            "cache": 121,
+            "notification": 2483,
+            "preview": 27,
+            "search": 27,
+            "source": 53,
+            "stats": 274,
+            "ticket": 4441
+          }
+        },
+        {
+          "pending": 8599,
+          "at": 1797787425836,
+          "roles": {
+            "achievement": 1103,
+            "analysis": 320,
+            "cache": 120,
+            "notification": 2425,
+            "preview": 8,
+            "search": 11,
+            "source": 243,
+            "stats": 190,
+            "ticket": 4179
+          }
+        },
+        {
+          "pending": 8526,
+          "at": 1797787425324,
+          "roles": {
+            "achievement": 1103,
+            "analysis": 320,
+            "cache": 120,
+            "notification": 2447,
+            "preview": 29,
+            "search": 23,
+            "source": 80,
+            "stats": 225,
+            "ticket": 4179
+          }
+        },
+        {
+          "pending": 7836,
+          "at": 1797787424820,
+          "roles": {
+            "achievement": 1013,
+            "cache": 111,
+            "notification": 2365,
+            "preview": 13,
+            "search": 18,
+            "source": 332,
+            "stats": 125,
+            "ticket": 3859
+          }
+        },
+        {
+          "pending": 8136,
+          "at": 1797787423932,
+          "roles": {
+            "achievement": 1113,
+            "analysis": 221,
+            "cache": 111,
+            "notification": 2382,
+            "preview": 21,
+            "search": 24,
+            "source": 180,
+            "stats": 125,
+            "ticket": 3959
+          }
+        },
+        {
+          "pending": 8107,
+          "at": 1797787423489,
+          "roles": {
+            "achievement": 1113,
+            "analysis": 221,
+            "cache": 110,
+            "notification": 2398,
+            "preview": 38,
+            "search": 23,
+            "source": 47,
+            "stats": 198,
+            "ticket": 3959
+          }
+        },
+        {
+          "pending": 7857,
+          "at": 1797787422863,
+          "roles": {
+            "achievement": 1113,
+            "analysis": 247,
+            "cache": 108,
+            "notification": 2313,
+            "preview": 29,
+            "search": 32,
+            "source": 163,
+            "stats": 114,
+            "ticket": 3738
+          }
+        },
+        {
+          "pending": 8255,
+          "at": 1797787422407,
+          "roles": {
+            "achievement": 1213,
+            "analysis": 247,
+            "cache": 122,
+            "notification": 2313,
+            "preview": 29,
+            "search": 19,
+            "source": 42,
+            "stats": 432,
+            "ticket": 3838
+          }
+        },
+        {
+          "pending": 7936,
+          "at": 1797787421830,
+          "roles": {
+            "achievement": 1095,
+            "analysis": 491,
+            "cache": 113,
+            "notification": 2202,
+            "preview": 16,
+            "search": 19,
+            "source": 224,
+            "stats": 185,
+            "ticket": 3591
+          }
+        },
+        {
+          "pending": 7822,
+          "at": 1797787421409,
+          "roles": {
+            "achievement": 1095,
+            "analysis": 491,
+            "cache": 113,
+            "notification": 2207,
+            "preview": 26,
+            "search": 20,
+            "source": 94,
+            "stats": 185,
+            "ticket": 3591
+          }
+        },
+        {
+          "pending": 6834,
+          "at": 1797787420979,
+          "roles": {
+            "achievement": 869,
+            "analysis": 193,
+            "cache": 109,
+            "notification": 1991,
+            "preview": 9,
+            "search": 19,
+            "source": 291,
+            "stats": 60,
+            "ticket": 3293
+          }
+        },
+        {
+          "pending": 6862,
+          "at": 1797787420177,
+          "roles": {
+            "achievement": 969,
+            "analysis": 193,
+            "cache": 109,
+            "notification": 2009,
+            "preview": 29,
+            "search": 35,
+            "source": 165,
+            "stats": 60,
+            "ticket": 3293
+          }
+        },
+        {
+          "pending": 7571,
+          "at": 1797787419800,
+          "roles": {
+            "achievement": 969,
+            "analysis": 640,
+            "cache": 100,
+            "notification": 2017,
+            "preview": 34,
+            "search": 20,
+            "source": 46,
+            "stats": 352,
+            "ticket": 3393
+          }
+        },
+        {
+          "pending": 6752,
+          "at": 1797787419449,
+          "roles": {
+            "achievement": 805,
+            "analysis": 447,
+            "cache": 115,
+            "notification": 1866,
+            "preview": 18,
+            "search": 20,
+            "source": 122,
+            "stats": 159,
+            "ticket": 3200
+          }
+        },
+        {
+          "pending": 5970,
+          "at": 1797787418870,
+          "roles": {
+            "achievement": 627,
+            "analysis": 204,
+            "cache": 109,
+            "notification": 1701,
+            "preview": 6,
+            "search": 6,
+            "source": 263,
+            "stats": 97,
+            "ticket": 2957
+          }
+        },
+        {
+          "pending": 6014,
+          "at": 1797787418371,
+          "roles": {
+            "achievement": 727,
+            "analysis": 204,
+            "cache": 109,
+            "notification": 1720,
+            "preview": 13,
+            "search": 28,
+            "source": 159,
+            "stats": 97,
+            "ticket": 2957
+          }
+        },
+        {
+          "pending": 6076,
+          "at": 1797787417970,
+          "roles": {
+            "achievement": 727,
+            "analysis": 204,
+            "cache": 109,
+            "notification": 1727,
+            "preview": 29,
+            "search": 26,
+            "source": 81,
+            "stats": 116,
+            "ticket": 3057
+          }
+        },
+        {
+          "pending": 5871,
+          "at": 1797787417427,
+          "roles": {
+            "achievement": 682,
+            "analysis": 274,
+            "cache": 98,
+            "notification": 1582,
+            "preview": 15,
+            "search": 33,
+            "source": 154,
+            "stats": 80,
+            "ticket": 2953
+          }
+        },
+        {
+          "pending": 6053,
+          "at": 1797787416966,
+          "roles": {
+            "achievement": 586,
+            "analysis": 646,
+            "cache": 94,
+            "notification": 1486,
+            "preview": 33,
+            "search": 33,
+            "source": 142,
+            "stats": 208,
+            "ticket": 2825
+          }
+        },
+        {
+          "pending": 5580,
+          "at": 1797787416314,
+          "roles": {
+            "achievement": 555,
+            "analysis": 398,
+            "cache": 94,
+            "notification": 1363,
+            "preview": 14,
+            "search": 14,
+            "source": 271,
+            "stats": 194,
+            "ticket": 2677
+          }
+        },
+        {
+          "pending": 5526,
+          "at": 1797787415713,
+          "roles": {
+            "achievement": 555,
+            "analysis": 398,
+            "cache": 94,
+            "notification": 1383,
+            "preview": 29,
+            "search": 34,
+            "source": 162,
+            "stats": 194,
+            "ticket": 2677
+          }
+        },
+        {
+          "pending": 5731,
+          "at": 1797787415180,
+          "roles": {
+            "achievement": 655,
+            "analysis": 398,
+            "cache": 92,
+            "notification": 1389,
+            "preview": 39,
+            "search": 25,
+            "source": 102,
+            "stats": 354,
+            "ticket": 2677
+          }
+        },
+        {
+          "pending": 4868,
+          "at": 1797787414603,
+          "roles": {
+            "achievement": 480,
+            "analysis": 203,
+            "cache": 78,
+            "notification": 1221,
+            "preview": 16,
+            "search": 18,
+            "source": 369,
+            "stats": 104,
+            "ticket": 2379
+          }
+        },
+        {
+          "pending": 4802,
+          "at": 1797787414156,
+          "roles": {
+            "achievement": 480,
+            "analysis": 203,
+            "cache": 103,
+            "notification": 1239,
+            "preview": 16,
+            "search": 18,
+            "source": 260,
+            "stats": 104,
+            "ticket": 2379
+          }
+        },
+        {
+          "pending": 4735,
+          "at": 1797787413546,
+          "roles": {
+            "achievement": 480,
+            "analysis": 203,
+            "cache": 103,
+            "notification": 1258,
+            "preview": 28,
+            "search": 27,
+            "source": 153,
+            "stats": 104,
+            "ticket": 2379
+          }
+        },
+        {
+          "pending": 4462,
+          "at": 1797787413179,
+          "roles": {
+            "achievement": 447,
+            "cache": 102,
+            "notification": 1242,
+            "preview": 29,
+            "search": 28,
+            "source": 209,
+            "stats": 229,
+            "ticket": 2176
+          }
+        },
+        {
+          "pending": 4972,
+          "at": 1797787412388,
+          "roles": {
+            "achievement": 547,
+            "analysis": 398,
+            "cache": 101,
+            "notification": 1247,
+            "preview": 33,
+            "search": 34,
+            "source": 107,
+            "stats": 229,
+            "ticket": 2276
+          }
+        },
+        {
+          "pending": 4322,
+          "at": 1797787411947,
+          "roles": {
+            "achievement": 510,
+            "analysis": 169,
+            "cache": 110,
+            "notification": 1210,
+            "preview": 6,
+            "search": 34,
+            "source": 204,
+            "stats": 32,
+            "ticket": 2047
+          }
+        },
+        {
+          "pending": 4559,
+          "at": 1797787411557,
+          "roles": {
+            "achievement": 610,
+            "analysis": 169,
+            "cache": 117,
+            "notification": 1221,
+            "preview": 31,
+            "search": 49,
+            "source": 53,
+            "stats": 162,
+            "ticket": 2147
+          }
+        },
+        {
+          "pending": 4433,
+          "at": 1797787410906,
+          "roles": {
+            "achievement": 561,
+            "analysis": 375,
+            "cache": 121,
+            "notification": 1183,
+            "preview": 6,
+            "search": 51,
+            "source": 107,
+            "stats": 51,
+            "ticket": 1978
+          }
+        },
+        {
+          "pending": 4074,
+          "at": 1797787410375,
+          "roles": {
+            "achievement": 506,
+            "analysis": 197,
+            "cache": 121,
+            "notification": 1149,
+            "preview": 14,
+            "search": 38,
+            "source": 165,
+            "stats": 84,
+            "ticket": 1800
+          }
+        },
+        {
+          "pending": 4425,
+          "at": 1797787409725,
+          "roles": {
+            "achievement": 606,
+            "analysis": 197,
+            "cache": 111,
+            "notification": 1163,
+            "preview": 31,
+            "search": 28,
+            "source": 79,
+            "stats": 310,
+            "ticket": 1900
+          }
+        },
+        {
+          "pending": 4202,
+          "at": 1797787409347,
+          "roles": {
+            "achievement": 543,
+            "analysis": 415,
+            "cache": 107,
+            "notification": 1114,
+            "preview": 16,
+            "search": 43,
+            "source": 148,
+            "stats": 113,
+            "ticket": 1703
+          }
+        },
+        {
+          "pending": 4328,
+          "at": 1797787408949,
+          "roles": {
+            "achievement": 543,
+            "analysis": 415,
+            "cache": 101,
+            "notification": 1129,
+            "preview": 36,
+            "search": 45,
+            "source": 27,
+            "stats": 329,
+            "ticket": 1703
+          }
+        },
+        {
+          "pending": 3839,
+          "at": 1797787408259,
+          "roles": {
+            "achievement": 557,
+            "analysis": 237,
+            "cache": 113,
+            "notification": 1057,
+            "preview": 36,
+            "search": 45,
+            "source": 107,
+            "stats": 162,
+            "ticket": 1525
+          }
+        },
+        {
+          "pending": 4179,
+          "at": 1797787407844,
+          "roles": {
+            "achievement": 564,
+            "analysis": 544,
+            "cache": 112,
+            "notification": 964,
+            "preview": 30,
+            "search": 29,
+            "source": 165,
+            "stats": 239,
+            "ticket": 1532
+          }
+        },
+        {
+          "pending": 3008,
+          "at": 1797787407462,
+          "roles": {
+            "achievement": 311,
+            "analysis": 205,
+            "cache": 97,
+            "notification": 723,
+            "preview": 7,
+            "search": 38,
+            "source": 403,
+            "stats": 31,
+            "ticket": 1193
+          }
+        },
+        {
+          "pending": 3224,
+          "at": 1797787406906,
+          "roles": {
+            "achievement": 411,
+            "analysis": 205,
+            "cache": 92,
+            "notification": 740,
+            "preview": 7,
+            "search": 38,
+            "source": 301,
+            "stats": 137,
+            "ticket": 1293
+          }
+        },
+        {
+          "pending": 3180,
+          "at": 1797787406479,
+          "roles": {
+            "achievement": 411,
+            "analysis": 205,
+            "cache": 112,
+            "notification": 758,
+            "preview": 14,
+            "search": 38,
+            "source": 212,
+            "stats": 137,
+            "ticket": 1293
+          }
+        },
+        {
+          "pending": 3146,
+          "at": 1797787406020,
+          "roles": {
+            "achievement": 411,
+            "analysis": 205,
+            "cache": 115,
+            "notification": 768,
+            "preview": 25,
+            "search": 38,
+            "source": 154,
+            "stats": 137,
+            "ticket": 1293
+          }
+        },
+        {
+          "pending": 2460,
+          "at": 1797787405556,
+          "roles": {
+            "achievement": 331,
+            "cache": 109,
+            "notification": 600,
+            "preview": 15,
+            "search": 27,
+            "source": 217,
+            "stats": 73,
+            "ticket": 1088
+          }
+        },
+        {
+          "pending": 2739,
+          "at": 1797787405086,
+          "roles": {
+            "achievement": 331,
+            "analysis": 221,
+            "cache": 109,
+            "notification": 620,
+            "preview": 34,
+            "search": 40,
+            "source": 86,
+            "stats": 110,
+            "ticket": 1188
+          }
+        },
+        {
+          "pending": 2963,
+          "at": 1797787404352,
+          "roles": {
+            "achievement": 323,
+            "analysis": 566,
+            "cache": 96,
+            "notification": 523,
+            "preview": 34,
+            "search": 37,
+            "source": 112,
+            "stats": 139,
+            "ticket": 1133
+          }
+        },
+        {
+          "pending": 2368,
+          "at": 1797787403869,
+          "roles": {
+            "achievement": 237,
+            "analysis": 302,
+            "cache": 104,
+            "notification": 348,
+            "preview": 22,
+            "search": 26,
+            "source": 226,
+            "stats": 134,
+            "ticket": 969
+          }
+        },
+        {
+          "pending": 2335,
+          "at": 1797787403414,
+          "roles": {
+            "achievement": 237,
+            "analysis": 302,
+            "cache": 103,
+            "notification": 364,
+            "preview": 40,
+            "search": 43,
+            "source": 143,
+            "stats": 134,
+            "ticket": 969
+          }
+        },
+        {
+          "pending": 1834,
+          "at": 1797787402733,
+          "roles": {
+            "achievement": 150,
+            "cache": 77,
+            "notification": 186,
+            "preview": 34,
+            "search": 25,
+            "source": 335,
+            "stats": 260,
+            "ticket": 767
+          }
+        },
+        {
+          "pending": 2087,
+          "at": 1797787402282,
+          "roles": {
+            "achievement": 150,
+            "analysis": 361,
+            "cache": 95,
+            "notification": 200,
+            "preview": 34,
+            "search": 25,
+            "source": 195,
+            "stats": 260,
+            "ticket": 767
+          }
+        },
+        {
+          "pending": 2054,
+          "at": 1797787401837,
+          "roles": {
+            "achievement": 150,
+            "analysis": 361,
+            "cache": 101,
+            "notification": 212,
+            "preview": 34,
+            "search": 25,
+            "source": 144,
+            "stats": 260,
+            "ticket": 767
+          }
+        },
+        {
+          "pending": 1339,
+          "at": 1797787401308,
+          "roles": {
+            "achievement": 5,
+            "analysis": 81,
+            "cache": 72,
+            "notification": 87,
+            "preview": 22,
+            "search": 6,
+            "source": 287,
+            "stats": 292,
+            "ticket": 487
+          }
+        },
+        {
+          "pending": 1855,
+          "at": 1797787400893,
+          "roles": {
+            "achievement": 105,
+            "analysis": 581,
+            "cache": 71,
+            "notification": 105,
+            "preview": 41,
+            "search": 24,
+            "source": 142,
+            "stats": 299,
+            "ticket": 487
+          }
+        },
+        {
+          "pending": 748,
+          "at": 1797787400244,
+          "roles": {
+            "analysis": 94,
+            "cache": 10,
+            "preview": 27,
+            "search": 8,
+            "source": 544,
+            "stats": 65
+          }
+        },
+        {
+          "pending": 690,
+          "at": 1797787399867,
+          "roles": {
+            "achievement": 17,
+            "analysis": 94,
+            "cache": 27,
+            "notification": 17,
+            "preview": 27,
+            "source": 414,
+            "stats": 94
+          }
+        },
+        {
+          "pending": 604,
+          "at": 1797787399489,
+          "roles": {
+            "achievement": 17,
+            "analysis": 94,
+            "cache": 27,
+            "notification": 17,
+            "preview": 27,
+            "source": 234,
+            "stats": 94,
+            "ticket": 94
+          }
+        },
+        {
+          "pending": 552,
+          "at": 1797787398914,
+          "roles": {
+            "achievement": 17,
+            "analysis": 94,
+            "cache": 27,
+            "notification": 17,
+            "preview": 27,
+            "source": 182,
+            "stats": 94,
+            "ticket": 94
+          }
+        },
+        {
+          "pending": 387,
+          "at": 1797787398487,
+          "roles": {
+            "achievement": 17,
+            "analysis": 94,
+            "cache": 27,
+            "notification": 17,
+            "preview": 27,
+            "source": 17,
+            "stats": 94,
+            "ticket": 94
+          }
+        },
+        {
+          "pending": 24,
+          "at": 1797787398055,
+          "roles": {
+            "source": 24
+          }
+        }
+      ],
+      "source_count": 167251,
+      "publication_count": 14204,
+      "error_examples": []
+    }
+  ],
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "pairs": 1,
+  "recovery_ms": 404,
+  "foreground_pool": 12,
+  "background_pool": 2,
+  "duration_seconds": 30,
+  "prior_source_count": 140380,
+  "prior_pending": 0
+}

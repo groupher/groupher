@@ -8,7 +8,7 @@ defmodule GroupherServer.Accounts.Fans.Commands.Follow do
   use GroupherServer.CommandPipeline
 
   alias GroupherServer.Accounts
-  alias Accounts.Fans.{Effects, ErrorCat, Persist}
+  alias Accounts.Fans.{Effects, ErrorCat, Fact, Persist}
   alias Accounts.Model.User
 
   @pipeline operation: :accounts_fans_follow, access: :open, target: :user
@@ -16,11 +16,13 @@ defmodule GroupherServer.Accounts.Fans.Commands.Follow do
   direct_pipeline execute_pipeline(user, follower) do
     prepare(fn -> Persist.prepare_pair(user, follower) end)
 
-    change(fn %{user: user, target_user: target_user}, _operation_ref ->
-      with {:ok, _relationships} <- Persist.insert_relationships(target_user, user),
+    change(fn %{user: user, target_user: target_user}, operation_ref ->
+      with {:ok, %{user: user, target_user: target_user}} <- Persist.lock_pair(user, target_user),
+           {:ok, %{follower: relationship}} <- Persist.insert_relationships(target_user, user),
+           {:ok, fact} <- Fact.capture(:user_followed, relationship, operation_ref),
            {:ok, target_user} <- Persist.update_follow_info(target_user, user, :add),
            {:ok, _achievement} <- record_achievement(target_user, :inc),
-           {:ok, _event} <- Effects.enqueue_event(:follow, user, target_user) do
+           {:ok, _event} <- Effects.enqueue_event(fact) do
         {:ok, %{user: user, target_user: target_user}}
       else
         {:error, {:insert_follower_failed, _reason}} ->

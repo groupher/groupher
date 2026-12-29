@@ -1,9 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { useCallback, useEffect, useState } from 'react'
 
 import useViewingArticle from '~/hooks/useViewingArticle'
-import PinSVG from '~/icons/Pin'
-import SpinSVG from '~/icons/Spin'
-import UnPinSVG from '~/icons/UnPin'
 import { updateViewingArticle } from '~/signal'
 import { toast } from '~/ui/Toaster'
 
@@ -53,10 +51,10 @@ export default function PinItem() {
 
   return (
     <button type='button' className={s.menuItem} onClick={handlePin}>
-      {pin ? <UnPinSVG className={s.icon} /> : <PinSVG className={s.icon} />}
+      {pin ? <Icon.PushPinSlash className={s.icon} /> : <Icon.PushPin className={s.icon} />}
       {pin ? '取消置顶' : '置顶'}
       <div className='grow' />
-      {result.fetching && <SpinSVG className={s.icon} />}
+      {result.fetching && <Icon.Spinner className={s.icon} />}
     </button>
   )
 }

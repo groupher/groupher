@@ -6,7 +6,8 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Requests.Rules do
   """
 
   alias GroupherServer.CMS
-  alias CMS.{Model.ArticleCoAuthorRequest, Passport.Catalog}
+  alias CMS.Model.ArticleCoAuthorRequest
+  alias GroupherServer.Passport, as: Catalog
 
   @doc "Validates and normalizes grantable Article permissions."
   def proposal(permissions), do: Catalog.validate_permissions(:article, permissions)

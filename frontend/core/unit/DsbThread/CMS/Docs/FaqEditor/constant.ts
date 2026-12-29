@@ -1,7 +1,5 @@
 import { MeasuringStrategy } from '@dnd-kit/core'
-
-import CategorySVG from '~/icons/Category'
-import ListBulletsSVG from '~/icons/ListBullets'
+import * as Icon from '@groupher/icons/site'
 
 export const FAQ_MODE = {
   GROUPED: 'grouped',
@@ -53,12 +51,12 @@ export const FAQ_MODE_ITEMS = [
   {
     key: FAQ_MODE.GROUPED,
     label: FAQ_EDITOR_COPY.MODE_GROUPED,
-    icon: CategorySVG,
+    icon: Icon.SquaresFour,
   },
   {
     key: FAQ_MODE.FLAT,
     label: FAQ_EDITOR_COPY.MODE_FLAT,
-    icon: ListBulletsSVG,
+    icon: Icon.ListBullets,
   },
 ] as const
 

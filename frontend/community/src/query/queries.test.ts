@@ -1,11 +1,19 @@
 import { QueryClient } from '@tanstack/react-query'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { THREAD } from '~/const/thread'
 import { articleQueries } from '~/query/article'
 import type { TEffectivePagiConfig } from '~/spec'
 
+import { loadChangelogs, loadKanban, loadPosts } from '../server/community'
 import { communityQueries } from './queries'
+
+vi.mock('../server/community', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../server/community')>()),
+  loadChangelogs: vi.fn(),
+  loadKanban: vi.fn(),
+  loadPosts: vi.fn(),
+}))
 
 describe('Community query freshness', () => {
   it('inherits shared QueryClient freshness for public content queries', () => {
@@ -50,6 +58,36 @@ describe('Community query freshness', () => {
     expect(posts.queryKey).not.toEqual(
       communityQueries.postsInfinite('home', config, { community: 'home' }).queryKey,
     )
+  })
+
+  it('passes configured page size and revision to the public SSR loaders', async () => {
+    const config: TEffectivePagiConfig = {
+      api: 'cursor',
+      mode: 'LOAD_MORE',
+      schemaVersion: 1,
+      revision: 7,
+      defaultSize: 17,
+      maxSize: 100,
+    }
+    const client = new QueryClient()
+    vi.mocked(loadPosts).mockResolvedValue(null)
+    vi.mocked(loadChangelogs).mockResolvedValue(null)
+    vi.mocked(loadKanban).mockResolvedValue(null)
+
+    await client.fetchQuery(communityQueries.posts('home', config))
+    await client.fetchQuery(communityQueries.changelogs('home', config))
+    await client.fetchQuery(communityQueries.kanban('home', config))
+
+    const article = {
+      community: 'home',
+      filter: { community: 'home' },
+      pagi: { cursor: { first: 17, configRevision: 7 } },
+    }
+    expect(loadPosts).toHaveBeenCalledWith({ data: article })
+    expect(loadChangelogs).toHaveBeenCalledWith({ data: article })
+    expect(loadKanban).toHaveBeenCalledWith({
+      data: { community: 'home', pagi: { offset: { page: 1, size: 17, configRevision: 7 } } },
+    })
   })
 
   it('uses the same offset request and cache key as the browser on page two', () => {

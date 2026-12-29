@@ -19,6 +19,44 @@ defmodule GroupherServer.PublicCache do
   alias PublicCache.{Model.Invalidation, Persist, Workflow}
 
   @doc """
+  在已有事务内登记社区缓存失效与真实唤醒。
+
+  ## Examples
+
+      PublicCache.handoff(:community_presentation_changed, %{id: 42, community: "home"}, event_id)
+  """
+  defdelegate handoff(type, aggregate, causation_id), to: PublicCache.Directed
+
+  @doc """
+  确认逐项工作前重查对应失效行及唤醒。
+
+  ## Examples
+
+      PublicCache.verify_handoff(:community_presentation_changed, %{id: 42, community: "home"}, event_id)
+  """
+  defdelegate verify_handoff(type, aggregate, causation_id), to: PublicCache.Directed
+
+  @doc """
+  在管理事务内读取定向失效行的脱敏处置状态。
+
+  ## Examples
+
+      PublicCache.directed_recovery_state(invalidation_id, principal)
+  """
+  defdelegate directed_recovery_state(id, principal),
+    to: PublicCache.Directed,
+    as: :recovery_state
+
+  @doc """
+  按稳定游标补扫到期的定向失效工作。
+
+  ## Examples
+
+      PublicCache.sweep_directed(nil)
+  """
+  defdelegate sweep_directed(cursor), to: PublicCache.Directed, as: :sweep
+
+  @doc """
   Adds an invalidation row and durable worker trigger to an Ecto.Multi.
 
   ## Examples

@@ -46,6 +46,9 @@ defmodule GroupherServer.CMS.Tickets.Query do
   @default_size 20
   @max_size 100
 
+  @doc "Returns the static page size for Ticket offset reads."
+  def default_page_size, do: @default_size
+
   @doc "Loads a source Post through the canonical public Gate. The caller owns mutation locks."
   def source_post(community, post_id) do
     scope = CMS.Gate.Context.Scope.Article.public(:post)
@@ -72,7 +75,7 @@ defmodule GroupherServer.CMS.Tickets.Query do
   end
 
   @doc "Returns one internal Ticket after Community Gate admission."
-  def get_internal(community, ticket_id, actor) do
+  def internal(community, ticket_id, actor) do
     with {:ok, %Ecto.Query{} = query} <-
            CMS.Gate.scope(TicketState, actor, :read, TicketContext.internal(community)),
          %TicketState{} = state <-
@@ -85,8 +88,19 @@ defmodule GroupherServer.CMS.Tickets.Query do
     end
   end
 
+  @doc "Checks an internal Ticket reference in its request Community with the normal Ticket read Gate."
+  def internal_ref(community, ticket_id, actor) do
+    with {:ok, %Ecto.Query{} = query} <-
+           CMS.Gate.scope(TicketState, actor, :read, TicketContext.internal(community)),
+         true <- Repo.exists?(where(query, [ticket_state: state], state.article_id == ^ticket_id)) do
+      {:ok, ticket_id}
+    else
+      _ -> {:error, ErrorCat.not_found()}
+    end
+  end
+
   @doc "Returns a public User Ticket by its Community-shared Article number."
-  def get_public(community, inner_id) when is_integer(inner_id) do
+  def public(community, inner_id) when is_integer(inner_id) do
     with {:ok, %Ecto.Query{} = query} <-
            CMS.Gate.scope(TicketState, nil, :read, TicketContext.public(community)),
          %TicketState{} = state <-

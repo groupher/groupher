@@ -18,7 +18,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   alias GroupherServer.{Accounts, Activity, CMS, Repo}
   alias CMS.Artiment.BodyBag
   alias Accounts.Model.User
-  alias CMS.Articles.{Numbering, Persist}
+  alias CMS.Articles.{BindingInstances, Numbering, Persist}
 
   alias CMS.Model.{
     Article,
@@ -48,6 +48,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   def refresh_source_visibility(community, link, _actor, :source_publication, operation_ref) do
     with {:ok, state, _article, binding} <- lock_state(community, link.ticket_id),
          {:ok, state} <- Lifecycle.increment_version(state),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(state.article_id, operation_ref),
          {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
       {:ok, :pass}
     end
@@ -67,6 +68,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              CMS.Tickets.Const.cause_value(cause),
              operation_ref
            ),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(state.article_id, operation_ref),
          {:ok, _} <- invalidate_user_ticket_cache(community, state, binding, operation_ref) do
       {:ok, :pass}
     end
@@ -149,6 +151,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              :ticket_source_visibility,
              command_id
            ),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(ticket_id, command_id),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(community, state, binding, command_id) do
       {:ok, lifecycle}
@@ -187,6 +190,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                source_id: Source.target_id(link)
              }
            ),
+         {:ok, _} <- CMS.Tickets.NoticeFact.recheck(state.article_id, command_id),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(
              community,
@@ -401,7 +405,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                digest: attr_or_source(attrs, :digest, snapshot.digest),
                body_bag: body_bag
              },
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, :pass} <-
            CMS.Tickets.Content.clone_snapshot_refs(post, snapshot, article, working_copy),
@@ -441,7 +446,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              parent_content
              |> Map.take([:title, :digest, :body_bag])
              |> Map.merge(Map.take(attrs, [:title, :digest])),
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, :pass} <-
            clone_parent_ticket_refs(parent, parent_content, article, working_copy),
@@ -479,7 +485,8 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                digest: Map.get(attrs, :digest) || Map.get(attrs, "digest") || "",
                body_bag: body_bag
              },
-             author
+             author,
+             context.operation_ref
            ),
          {:ok, binding} <- CMS.Articles.Bindings.fetch_binding(article.id, community.id),
          {:ok, _state} <- insert_state(article, binding, :case, :open),
@@ -604,7 +611,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
              context.operation_ref
            ),
          {:ok, _notification} <-
-           Notifications.enqueue_activity(community, state, activity, context.operation_ref),
+           Notifications.enqueue_activity(
+             community,
+             state,
+             activity,
+             context.actor,
+             context.operation_ref
+           ),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(
              community,
@@ -710,7 +723,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     with {:ok, _state, article, _binding} <- lock_state(community, ticket_id),
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
          true <- lifecycle.version == expected_lifecycle_version,
-         {:ok, draft} <- CMS.Tickets.Content.get_workspace(article),
+         {:ok, draft} <- CMS.Tickets.Content.workspace(article),
          true <- draft.revision == expected_revision,
          {:ok, author} <- Persist.ensure_author_exists(context.actor),
          {:ok, changed_attrs} <- changed_content_attrs(article, draft, attrs),
@@ -738,9 +751,10 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, state, article, binding} <- lock_state(community, ticket_id),
          true <- state.type == :user,
          {:ok, :pass} <- Lifecycle.ensure_version(state, expected_workflow_version),
+         {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
          {:ok, lifecycle} <- lock_ticket_lifecycle(article),
          true <- lifecycle.version == expected_lifecycle_version,
-         {:ok, draft} <- CMS.Tickets.Content.get_workspace(article),
+         {:ok, draft} <- CMS.Tickets.Content.workspace(article),
          true <- draft.revision == expected_revision,
          true <- public_ticket_publish_allowed?(community, ticket_id),
          true <-
@@ -812,8 +826,19 @@ defmodule GroupherServer.CMS.Tickets.Persist do
            insert_update(ticket_id, body, visibility, supersedes_id, context.actor),
          {:ok, _activity} <- insert_update_activity(article, update, context),
          {:ok, state} <- Lifecycle.increment_version(state),
+         {:ok, _} <-
+           if(supersedes_id,
+             do: CMS.Tickets.NoticeFact.recheck(ticket_id, context.operation_ref),
+             else: {:ok, :pass}
+           ),
          {:ok, _notification} <-
-           Notifications.enqueue_update(community, state, update, context.operation_ref),
+           Notifications.enqueue_update(
+             community,
+             state,
+             update,
+             context.actor,
+             context.operation_ref
+           ),
          {:ok, _cache} <-
            (if visibility == :public do
               invalidate_user_ticket_cache(
@@ -963,7 +988,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          {:ok, updated_state} <- Lifecycle.increment_version(state),
          {:ok, updated_binding} <- ensure_ticket_number(binding, target_lifecycle_state),
          {:ok, _public} <-
-           maybe_select_ticket_public(article, snapshot, target_lifecycle_state, context.actor),
+           maybe_select_ticket_public(
+             article,
+             updated_binding,
+             snapshot,
+             target_lifecycle_state,
+             context
+           ),
          {:ok, activity} <-
            log_ticket_activity(
              article,
@@ -984,10 +1015,11 @@ defmodule GroupherServer.CMS.Tickets.Persist do
                 community,
                 updated_state,
                 activity,
+                context.actor,
                 context.operation_ref
               )
             else
-              {:ok, :pass}
+              CMS.Tickets.NoticeFact.recheck(state.article_id, context.operation_ref)
             end),
          {:ok, _cache} <-
            invalidate_user_ticket_cache(
@@ -1043,7 +1075,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          actor,
          command_id
        ) do
-    with {:ok, working_copy} <- CMS.Tickets.Content.get_workspace(article),
+    with {:ok, working_copy} <- CMS.Tickets.Content.workspace(article),
          {:ok, snapshot} <-
            CMS.Tickets.Content.freeze_working_copy(
              article,
@@ -1062,7 +1094,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
          actor,
          command_id
        ) do
-    with {:ok, working_copy} <- CMS.Tickets.Content.get_workspace(article),
+    with {:ok, working_copy} <- CMS.Tickets.Content.workspace(article),
          {:ok, snapshot} <-
            CMS.Tickets.Content.freeze_working_copy(
              article,
@@ -1078,16 +1110,26 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:error, ErrorCat.invalid_visibility_transition()}
   end
 
-  defp maybe_select_ticket_public(_article, nil, :draft, _actor), do: {:ok, :pass}
+  defp maybe_select_ticket_public(_article, _binding, nil, :draft, _context), do: {:ok, :pass}
 
   defp maybe_select_ticket_public(
          article,
+         binding,
          {%ArticleSnapshot{} = snapshot, %ArticleWorkingCopy{} = working_copy},
          :published,
-         actor
+         context
        ) do
-    with {:ok, _public} <-
-           CMS.Tickets.Content.select_public(article, snapshot, actor),
+    snapshot = Repo.preload(snapshot, :body)
+
+    with {:ok, public} <-
+           CMS.Tickets.Content.select_public(article, snapshot, context.actor),
+         {:ok, _} <-
+           CMS.Mentions.capture_article_in_transaction(
+             public,
+             snapshot,
+             binding,
+             context.operation_ref
+           ),
          {:ok, :pass} <- CMS.Tickets.Content.delete_workspace(article, working_copy) do
       {:ok, :pass}
     end
@@ -1298,7 +1340,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   end
 
   defp ticket_content_for_clone(%Article{} = article) do
-    case CMS.Tickets.Content.get_workspace(article) do
+    case CMS.Tickets.Content.workspace(article) do
       {:ok, working_copy} ->
         with {:ok, body_bag} <- working_copy_body_bag(working_copy) do
           {:ok,
@@ -1311,7 +1353,7 @@ defmodule GroupherServer.CMS.Tickets.Persist do
         end
 
       {:error, :not_found} ->
-        with {:ok, snapshot} <- CMS.Tickets.Content.get_public_snapshot(article),
+        with {:ok, snapshot} <- CMS.Tickets.Content.public_snapshot(article),
              {:ok, body_bag} <- snapshot_body_bag(snapshot) do
           {:ok,
            %{
@@ -1960,7 +2002,13 @@ defmodule GroupherServer.CMS.Tickets.Persist do
   end
 
   defp enqueue_status_event(community, state, %TicketLog{} = activity, context) do
-    Notifications.enqueue_activity(community, state, activity, context.operation_ref)
+    Notifications.enqueue_activity(
+      community,
+      state,
+      activity,
+      context.actor,
+      context.operation_ref
+    )
   end
 
   defp enqueue_status_event(_community, _state, :pass, _context), do: {:ok, :pass}

@@ -1,7 +1,7 @@
 import { annotationAuthorColor } from '@groupher/contracts/annotation-author'
 
 import { annotationLabels } from './types'
-import type { AnnotationKind, AnnotationView, PageContext, ViewportRect } from './types'
+import type { AnnotationType, AnnotationView, PageContext, ViewportRect } from './types'
 
 export type OverlayState = {
   mode: 'marking' | 'viewing'
@@ -378,7 +378,7 @@ export class AnnotationOverlay {
           badge.textContent = String(state.views.indexOf(view) + 1)
           badge.setAttribute(
             'aria-label',
-            view.annotation.note || annotationLabels[view.annotation.kind],
+            view.annotation.note || annotationLabels[view.annotation.type],
           )
           badge.addEventListener('click', () => this.callbacks.onSelect(view.annotation.id))
           box.appendChild(badge)
@@ -488,10 +488,10 @@ export class AnnotationOverlay {
     const rows = visible
       .map((view) => {
         const annotation = view.annotation
-        const status = view.live ? annotationLabels[annotation.kind] : '历史预览'
+        const status = view.live ? annotationLabels[annotation.type] : '历史预览'
         return `<button class="row" data-focus-key="row-${escapeHtml(annotation.id)}" data-annotation="${escapeHtml(annotation.id)}" aria-current="${state.selectedId === annotation.id}">
           <span class="dot" style="background:${annotationAuthorColor(annotation.author.id)}"></span>
-          <span class="body"><span class="note">${escapeHtml(annotation.note || annotationLabels[annotation.kind])}</span>
+          <span class="body"><span class="note">${escapeHtml(annotation.note || annotationLabels[annotation.type])}</span>
           <span class="meta"><span>${escapeHtml(annotation.author.name)}</span><span>${status}</span></span></span>
         </button>`
       })
@@ -515,7 +515,7 @@ export class AnnotationOverlay {
     const shot = annotation.screenshot
     const percent = (value: number) => `${Math.max(0, Math.min(100, value * 100))}%`
     const inner = shot.inner
-      ? `<span class="history-inner ${annotation.kind === 'point' ? 'history-point' : ''}" style="left:${percent(shot.inner.x)};top:${percent(shot.inner.y)};` +
+      ? `<span class="history-inner ${annotation.type === 'point' ? 'history-point' : ''}" style="left:${percent(shot.inner.x)};top:${percent(shot.inner.y)};` +
         `width:${percent(shot.inner.width)};height:${percent(shot.inner.height)}"></span>`
       : ''
     const media = shot.dataUrl
@@ -529,8 +529,8 @@ export class AnnotationOverlay {
       <div class="history-meta">
         <span>${escapeHtml(annotation.author.name)}</span>
         ${annotation.speechUrl ? `<a href="${escapeHtml(annotation.speechUrl)}" target="_blank" rel="noopener noreferrer">查看所属${annotation.speechUrl.includes('#comment-') ? '回复' : '帖子'}</a>` : ''}
-        <span>${escapeHtml(annotation.target.name || annotationLabels[annotation.kind])}</span>
-        <span>${escapeHtml(annotation.note || annotationLabels[annotation.kind])}</span>
+        <span>${escapeHtml(annotation.target.name || annotationLabels[annotation.type])}</span>
+        <span>${escapeHtml(annotation.note || annotationLabels[annotation.type])}</span>
         <span class="${shot.status === 'partial' ? 'warn' : ''}">${
           shot.status === 'partial'
             ? '部分内容未能捕获，截图仅作参考。'
@@ -672,7 +672,7 @@ export class AnnotationOverlay {
     const target = (event.target as Element).closest('button')
     if (!target) return
     const action = target.getAttribute('data-action')
-    const tool = target.getAttribute('data-tool') as AnnotationKind | null
+    const tool = target.getAttribute('data-tool') as AnnotationType | null
     const author = target.getAttribute('data-author')
     if (action === 'list') {
       this.listOpen = !this.listOpen
@@ -741,6 +741,7 @@ export class AnnotationOverlay {
     this.composerEvents = new AbortController()
     let outsidePress = false
     const guardOutside = (event: Event) => {
+      if (event.type === 'pointerdown') outsidePress = false
       const path = event.composedPath()
       if (
         path.includes(popover) ||
@@ -849,7 +850,7 @@ export class AnnotationOverlay {
   }
 }
 
-/** 为新草稿标注分配可独立引用的标识。 */
+/** 为当前文档内的新标注生成标识。 */
 export function nextAnnotationId(): string {
   sequence += 1
   return `ann_${Date.now().toString(36)}_${sequence.toString(36)}`

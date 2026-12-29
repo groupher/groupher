@@ -82,11 +82,13 @@ config :groupher_server, GroupherServerWeb.Endpoint,
 
 # Configures Elixir's Logger
 config :groupher_server, :logger_retention_days, 30
+config :groupher_server, :logger_read_audit_retention_days, 30
 
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [
     :http_request_id,
+    :mcp_request_id,
     :job_id,
     :attempt,
     :platform,
@@ -213,6 +215,9 @@ config :groupher_server, :cloud_assets,
 
 config :groupher_server, :site_favicon_adapter, Helper.SiteFavicon
 
+# Search 单次请求的总时限，单位为毫秒。领域查询沿用 Repo 配置。
+config :groupher_server, :search_request_duration, 2_000
+
 config :groupher_server, :search_artiments,
   platform: GroupherServer.CMS.SearchArtiments.Algolia,
   queue: GroupherServer.CMS.SearchArtiments.ObanQueue,
@@ -293,12 +298,16 @@ config :groupher_server, Oban,
        {"5 * * * *", GroupherServer.Jobs.ProfileViewDedupeCleanup},
        {"10 * * * *", GroupherServer.Jobs.WidgetQuotaCleanup},
        {"*/15 * * * *", GroupherServer.Jobs.ExpireWidgetUploads},
+       {"10 * * * *", GroupherServer.Jobs.McpQuotaCleanup},
        {"* * * * *", GroupherServer.Jobs.ArticleInsightsAggregation},
        {"@daily", GroupherServer.Jobs.ArticleInsightsRetention},
        {"@daily", GroupherServer.Jobs.CMSArtimentReviewRetention},
        {"@daily", GroupherServer.Jobs.CommandReceiptRetention},
-       {"* * * * *", GroupherServer.Jobs.MemberPreviewRecovery},
        {"@daily", GroupherServer.Jobs.CommunityLoggerRetention},
+       {"*/5 * * * *", GroupherServer.Jobs.CommunityFindings},
+       {"*/5 * * * *", GroupherServer.Jobs.ApiFindings},
+       {"@daily", GroupherServer.Jobs.McpCallRetention},
+       {"*/15 * * * *", GroupherServer.Jobs.McpFindings},
        {"* * * * *", GroupherServer.Jobs.CMSOutboxScheduleCheck}
      ]}
   ],
@@ -307,8 +316,11 @@ config :groupher_server, Oban,
     search: 5,
     snapshot: 5,
     ticket_feedback: 3,
-    member_preview: 3,
     cms_outbox: 5,
+    interaction_dispatch: 1,
+    interaction_stats: 2,
+    interaction_preview: 1,
+    interaction_effects: 2,
     cloudflare_purge: 2,
     public_cache: 1,
     press: 5,

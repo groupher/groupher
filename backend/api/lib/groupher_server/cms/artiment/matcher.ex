@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.Artiment.Matcher do
   @moduledoc """
-  Resolves an artiment kind to its schema, association key, preload, and default
+  Resolves an artiment type to its schema, association key, preload, and default
   viewer metadata.
 
   Callers use this registry to handle accounts, comments, tags, and thread
@@ -101,7 +101,7 @@ defmodule GroupherServer.CMS.Artiment.Matcher do
      }}
   end
 
-  @doc "Resolves the complete Interaction metadata for an Artiment kind, schema, or struct."
+  @doc "Resolves the complete Interaction metadata for an Artiment type, schema, or struct."
   @spec match_interaction(atom() | struct()) ::
           {:ok, interaction_info()} | {:error, ErrorCat.error()}
   def match_interaction(%Article{thread: thread}), do: stable_interaction_info(thread)

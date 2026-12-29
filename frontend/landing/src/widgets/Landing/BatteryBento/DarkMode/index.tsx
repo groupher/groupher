@@ -1,10 +1,10 @@
+import * as Icon from '@groupher/icons/site'
 import { useEffect, useRef } from 'react'
 
 import THEME from '~/const/theme'
 import useHover from '~/hooks/useHover'
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import StarSVG from '~/icons/Star'
 
 import useSalon, { cn } from '../../salon/battery_bento/dark_mode'
 import Panel from './Panel'
@@ -58,8 +58,8 @@ export default function DarkMode() {
   return (
     <div className={s.wrapper} data-landing-card='darkMode' ref={ref}>
       <div className={cn(s.inner, isHovered && '-rotate-180')} />
-      {showStars && <StarSVG className={cn(s.starIcon, 'top-3 right-8')} />}
-      {showStars && <StarSVG className={cn(s.starIcon, 'top-6 right-3 !opacity-50')} />}
+      {showStars && <Icon.Star className={cn(s.starIcon, 'top-3 right-8')} />}
+      {showStars && <Icon.Star className={cn(s.starIcon, 'top-6 right-3 !opacity-50')} />}
 
       <Panel hovering={isHovered} />
       <div className={s.footer}>

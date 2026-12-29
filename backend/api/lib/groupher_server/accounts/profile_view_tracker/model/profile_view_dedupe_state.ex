@@ -11,7 +11,7 @@ defmodule GroupherServer.Accounts.ProfileViewTracker.Model.ProfileViewDedupeStat
   alias Accounts.Model.User
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
   @primary_key false
 
   schema "profile_view_dedupe_states" do

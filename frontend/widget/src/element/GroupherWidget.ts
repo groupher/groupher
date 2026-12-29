@@ -23,10 +23,10 @@ function isAnnotation(value: unknown): value is Annotation {
   const item = value as Partial<Annotation>
   return (
     typeof item.id === 'string' &&
-    (item.kind === 'point' ||
-      item.kind === 'element' ||
-      item.kind === 'region' ||
-      item.kind === 'text') &&
+    (item.type === 'point' ||
+      item.type === 'element' ||
+      item.type === 'region' ||
+      item.type === 'text') &&
     !!item.identity &&
     typeof item.identity.pageKey === 'string' &&
     typeof item.identity.origin === 'string'
@@ -138,7 +138,7 @@ export class GroupherWidgetElement extends LitElement {
     const { postingPartition } = await import('../api/posting-session')
     const partition = await postingPartition(this.endpoint).catch(() => undefined)
     if (!this.isConnected || store !== this.store) return
-    await store.restore({ kind: 'post', key: 'post:new', label: '新帖' }, partition)
+    await store.restore({ type: 'post', key: 'post:new', label: '新帖' }, partition)
     if (!this.isConnected || store !== this.store) return
     this.draftReady = true
     this.syncDraft()
@@ -302,7 +302,7 @@ export class GroupherWidgetElement extends LitElement {
       ? renderContent(content, (item) => {
           if (item.innerId)
             void this.openComposer({
-              kind: 'comment',
+              type: 'comment',
               key: `comment:${item.innerId}`,
               label: item.title,
             })
@@ -334,7 +334,7 @@ export class GroupherWidgetElement extends LitElement {
       await this.store.flush()
       const { revokePostingAccess } = await import('../api/posting-session')
       await revokePostingAccess(this.endpoint, partition)
-      await this.store.restore({ kind: 'post', key: 'post:new', label: '新帖' })
+      await this.store.restore({ type: 'post', key: 'post:new', label: '新帖' })
       this.screenshotId = undefined
       this.previewing = false
       this.validationError = ''
@@ -393,7 +393,7 @@ export class GroupherWidgetElement extends LitElement {
       if (!controller) throw new Error()
       if (Number(this.store?.target.key.split(':')[1]) !== discussion.root) {
         await this.openComposer({
-          kind: 'comment',
+          type: 'comment',
           key: `comment:${discussion.root}`,
           label: '回复帖子',
         })
@@ -459,7 +459,7 @@ export class GroupherWidgetElement extends LitElement {
   }
 
   private postTitle(body: string): string {
-    if (this.store?.target.kind === 'comment') return ''
+    if (this.store?.target.type === 'comment') return ''
     const text = body.trim().replace(/\s+/gu, ' ')
     let title = ''
     let count = 0
@@ -516,7 +516,7 @@ export class GroupherWidgetElement extends LitElement {
     const draft = this.store?.draft
     if (!draft) return '草稿尚未就绪。'
     if (!draft.body.trim()) {
-      return draft.target.kind === 'post' ? '请填写帖子正文。' : '请填写回复正文。'
+      return draft.target.type === 'post' ? '请填写帖子正文。' : '请填写回复正文。'
     }
     return null
   }
@@ -564,7 +564,7 @@ export class GroupherWidgetElement extends LitElement {
       const { sendPost } = await import('../api/send-post')
       await sendPost(this.endpoint, store)
       this.previewing = false
-      this.publishStatus = store.target.kind === 'comment' ? '回复已提交。' : '帖子已提交。'
+      this.publishStatus = store.target.type === 'comment' ? '回复已提交。' : '帖子已提交。'
     } catch (error) {
       this.publishStatus = error instanceof Error ? error.message : '发送失败，请重试。'
     } finally {
@@ -594,7 +594,7 @@ export class GroupherWidgetElement extends LitElement {
             <div class="draft-thumb rounded-sm">${renderScreenshot(item, index)}</div>
             <button
               class="draft-open"
-              aria-label=${'查看截图：' + (item.note || annotationLabels[item.kind])}
+              aria-label=${'查看截图：' + (item.note || annotationLabels[item.type])}
               @click=${() => this.showScreenshot(item.id)}
             ></button>
             ${
@@ -652,7 +652,7 @@ export class GroupherWidgetElement extends LitElement {
 
     const target = this.store?.target
     return html` ${
-        target?.kind === 'comment'
+        target?.type === 'comment'
           ? html`<div>
               回复：${target.label}
               <button
@@ -661,7 +661,7 @@ export class GroupherWidgetElement extends LitElement {
                 查看页面标注
               </button>
               <button
-                @click=${() => this.openComposer({ kind: 'post', key: 'post:new', label: '新帖' })}
+                @click=${() => this.openComposer({ type: 'post', key: 'post:new', label: '新帖' })}
               >
                 返回发帖
               </button>
@@ -669,14 +669,14 @@ export class GroupherWidgetElement extends LitElement {
           : nothing
       }
       <div class="composer">
-        ${this.store?.target.kind === 'post' ? renderPostComposerOptions(this.store) : nothing}
+        ${this.store?.target.type === 'post' ? renderPostComposerOptions(this.store) : nothing}
         <div class="composer-input">
           ${this.publishStatus ? html`<p role="status">${this.publishStatus}</p>` : nothing}
           ${this.store?.postingPartition && !this.store.postingPartition.startsWith('user:') ? html`<button ?disabled=${this.publishing} @click=${this.clearPostingIdentity}>清除匿名投稿身份</button>` : nothing}
           <textarea
             data-body
             aria-label="反馈内容"
-            placeholder=${this.store?.target.kind === 'comment' ? '填写回复正文' : '你希望这里增加什么功能？'}
+            placeholder=${this.store?.target.type === 'comment' ? '填写回复正文' : '你希望这里增加什么功能？'}
             aria-invalid=${String(Boolean(this.validationError))}
             .value=${this.body}
             @input=${this.onBodyInput}
@@ -740,7 +740,7 @@ export class GroupherWidgetElement extends LitElement {
         : `url("${new URL('/landing/wallpaper/' + asset, this.endpoint)}")`
     const composingPost =
       this.current === 'post' &&
-      this.store?.target.kind === 'post' &&
+      this.store?.target.type === 'post' &&
       !this.previewing &&
       !this.screenshotId
     const views = VIEWS.filter((view) => this.installation?.views.includes(view))

@@ -1,7 +1,6 @@
+import type { TIconName, TMarkerIconProvider, TDevLogo } from '@groupher/icons/iconhub'
+
 import type { MARKER } from '~/const/marker'
-import type { TIconName } from '~/ui/IconHub/icons'
-import type { TMarkerIconProvider } from '~/ui/IconHub/sprite'
-import type { TDevLogo } from '~/ui/MarkerPicker/constant/dev_logo'
 
 export type TMarkerThemeAppearance = {
   color?: string

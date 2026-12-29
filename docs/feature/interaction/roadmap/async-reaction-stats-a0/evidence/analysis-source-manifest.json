@@ -1,0 +1,7 @@
+{
+  "base_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+  "files": {
+    "scripts/experiments/interaction-a0/analysis.exs": "0db3d324b59717b9537750d0e77a42e2e9bb6dc4a9ff0ca69ef14304dfd4bee3",
+    "backend/api/test/performance/interaction_a0/analysis_test.exs": "fa905c6ae08389776b65c32b26989fd53bf3ad7f3023501c1585b1d8a027ec00"
+  }
+}

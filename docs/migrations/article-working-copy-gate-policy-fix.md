@@ -152,7 +152,7 @@ else:
 
 ### 5.2 策略更新与死锁约束
 
-Dashboard Enable 更新顺序为：Community Gate admission → 读取该 Community 已存在的 Dashboard 行并按主键 `FOR UPDATE` → 在锁定的新鲜 embed 上 patch 并更新。该更新不得再取得 Article 行锁或 Article advisory lock；缺行返回 `dashboard_not_found`，不调用 `get_or_insert_dashboard`。
+Dashboard Enable 更新顺序为：Community Gate admission → 读取该 Community 已存在的 Dashboard 行并按主键 `FOR UPDATE` → 在锁定的新鲜 embed 上 patch 并更新。该更新不得再取得 Article 行锁或 Article advisory lock；缺行返回 `dashboard_not_found`，不调用 `ensure_dashboard`。
 
 内容编辑按 Community ID 升序取得所有 Dashboard `FOR SHARE`；Dashboard 更新只锁一个 Community 的 Dashboard `FOR UPDATE`。两者在 Dashboard 行上串行化，不增加独立策略锁。任何实现若改变锁序，必须更新本文和死锁测试。
 

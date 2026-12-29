@@ -5,7 +5,11 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 
 # GrStack
 
+评估定位、功能取舍或跨模块体验时，先读[产品总览](../../../docs/product/README.md)和对应专题，再按当前工作树核对模块合同、实现与交付证据。涉及迁移时分开说明产品名称、现行行为和发布状态。
+
 评估和实施都遵循[仓库协作约定](../../../AGENTS.md)。动手前先看目标文件已有的改动，以便交付时辨认本次修改的差异块。
+
+CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)。公开门面及 Passport 全模块（含私有函数、宏、委托）禁用 `get_` 和 `load_` 前缀。直接写 `Passport.global_scope/1` 和 `CMS.community_passport_scope/2` 等资源名，按条件查询用 `community_by_slug/1`。改名同步调用方、seed 和测试，运行 `pnpm check:cms-facade-boundary`。
 
 ## 优先跑通验收路径
 
@@ -19,7 +23,7 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 
 ## 并行处理独立任务
 
-当并行节省的时间超过协调和集成成本时，可以把任务分给子代理。先确定共享契约。如果两个子任务无论哪个先完成，最终行为都一致、各自的检查都有效，就可以并行。给每个子代理明确的交付物、互不重叠的写入范围和验收检查。授权和 worktree 使用遵循仓库协作约定。
+只有用户明确要求使用子代理时，才判断哪些子任务适合并行。先确定共享契约。如果两个子任务无论哪个先完成，最终行为都一致、各自的检查都有效，就可以并行。给每个子代理明确的交付物、互不重叠的写入范围和验收检查。授权和 worktree 使用遵循仓库协作约定。
 
 除了文件，还要考虑共享运行状态。例如，两项检查都要重置同一个测试数据库时，应隔离数据，或让检查依次执行，同时继续可并行的实现工作。出现新的依赖时，由主代理协调，其余工作继续。最后由主代理集成结果，端到端验证用户最初要求的流程。
 
@@ -33,21 +37,23 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 
 根据要验证的行为选择领域 skill，仅在符合触发条件时阅读相应流程。
 
-| 任务                                           | 入口                                                                                                                                                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 维护模块指南、版本历史、问题或想法             | [模块文档](../module-docs/SKILL.md)                                                                                                                                                          |
-| 修改前端组件、路由或共享 Core                  | [前端](../fe/SKILL.md)                                                                                                                                                                       |
-| 新增或修改后端 Context API 或 GraphQL resolver | [后端规则](../../../docs/rules/be.md)、[Context 模块布局](../../../docs/rules/be-context-module-structure.md)、[resolver 边界](../../../docs/architecture/graphql-resolver-boundary.md)      |
-| 核对后端改动实际执行的 SQL、事务耗时与热点性能 | [后端 SQL 与性能验收](../backend-sql-performance/SKILL.md) |
-| 验证 A、B 两个环境的并行开发                   | [双 worktree 验收流程](../../../docs/infra/tooling/acceptance/two-worktrees.md)                                                                                                              |
-| 诊断访问、权限或资源状态问题                   | [Gate 与 Lifecycle](../gate-lifecycle/SKILL.md)                                                                                                                                              |
-| 修改可重试的 CMS 写入或其副作用                | 按需查阅 [Command 契约](../../../docs/architecture/cms-command.md)、[确认与恢复](../../../docs/architecture/cms-command-confirmation.md)、[Outbox](../../../docs/architecture/cms-outbox.md) |
-| 处理资源归属或内容发布                         | [CMS 资源](../cms-assets/SKILL.md)或[内容发布](../content-publisher/SKILL.md)                                                                                                                |
-| 导入单条内容或审核并应用 Docs 数据集           | [内容导入](../import/SKILL.md)                                                                                                                                                               |
-| 处理本地服务、浏览器登录身份或测试资源         | [Dev Hub](../dev-hub/SKILL.md)、[本地登录诊断](../dev-hub/references/local-auth.md)、[测试数据](../seed/SKILL.md)                                                                            |
-| 在克隆数据库上演练 schema 迁移及恢复           | [数据库迁移演练](../db-migration-rehearsal/SKILL.md)                                                                                                                                         |
-| 验收 Community 用户流程或回收本轮资源          | [浏览器验收](references/verify-community.md)、[资源清理](references/test-cleanup.md)                                                                                                         |
-| 验收 PR 指定版本、按要求分批提交或审查源码文档 | [PR 验收](references/pr-integration.md)、[分批提交](references/commit-split.md)、[源码文档审查](references/codedoc-audit.md)                                                                 |
+| 任务                                                               | 入口                                                                                                                                                                                         |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 维护模块指南、版本历史、问题或想法                                 | [模块文档](../module-docs/SKILL.md)                                                                                                                                                          |
+| 修改前端组件、路由或共享 Core                                      | [前端](../fe/SKILL.md)                                                                                                                                                                       |
+| 新增或修改后端 Context API 或 GraphQL resolver                     | [后端规则](../../../docs/rules/be.md)、[Context 模块布局](../../../docs/rules/be-context-module-structure.md)、[resolver 边界](../../../docs/architecture/graphql-resolver-boundary.md)      |
+| 修改 GraphQL 执行入口、身份或预算                                  | [GraphQL 执行入口与请求预算](../../../docs/architecture/graphql-execution.md) · [验收矩阵](../../../docs/infra/tooling/validation.md#graphql-验收矩阵)                                       |
+| 新增 GraphQL 分页字段或修改调用方选集                              | [分页合同](../../../docs/architecture/pagination.md) · [GraphQL 开发维护](../../../docs/architecture/graphql-execution.md#开发维护)                                                          |
+| 核对后端改动实际执行的 SQL、事务耗时与热点性能                     | [后端 SQL 与性能验收](../backend-sql-performance/SKILL.md)                                                                                                                                   |
+| 验证 A、B 两个环境的并行开发                                       | [双 worktree 验收流程](../../../docs/infra/tooling/acceptance/two-worktrees.md)                                                                                                              |
+| 设计、修改或排查任一 Context 的 Passport、准入、读取范围或状态转换 | [Gate 与 Lifecycle](../gate-lifecycle/SKILL.md)                                                                                                                                              |
+| 修改可重试的 CMS 写入或其副作用                                    | 按需查阅 [Command 契约](../../../docs/architecture/cms-command.md)、[确认与恢复](../../../docs/architecture/cms-command-confirmation.md)、[Outbox](../../../docs/architecture/cms-outbox.md) |
+| 处理资源归属或内容发布                                             | [CMS 资源](../cms-assets/SKILL.md)或[内容发布](../content-publisher/SKILL.md)                                                                                                                |
+| 导入单条内容或审核并应用 Docs 数据集                               | [内容导入](../import/SKILL.md)                                                                                                                                                               |
+| 处理本地服务、浏览器登录身份或测试资源                             | [Dev Hub](../dev-hub/SKILL.md)、[本地登录诊断](../dev-hub/references/local-auth.md)、[测试数据](../seed/SKILL.md)                                                                            |
+| 在克隆数据库上演练 schema 迁移及恢复                               | [数据库迁移演练](../db-migration-rehearsal/SKILL.md)                                                                                                                                         |
+| 验收 Community 用户流程或回收本轮资源                              | [浏览器验收](references/verify-community.md)、[资源清理](references/test-cleanup.md)                                                                                                         |
+| 验收 PR 指定版本、按要求分批提交或审查源码文档                     | [PR 验收](references/pr-integration.md)、[分批提交](references/commit-split.md)、[源码文档审查](references/codedoc-audit.md)                                                                 |
 
 ## 围绕契约设计
 
@@ -58,7 +64,6 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 ## 数据库列命名
 
 分类列命名为 `type`，需要领域限定时使用 `*_type`。数据库列名的任何位置、任何大小写都不得包含 `kind`。直接重命名列，并在同一次切换中更新所有读写方；不保留别名、双写或回退读取。参见[命名规则](../../../docs/rules/naming.md)。在当前 checkout 所属且已完成迁移的数据库上，从 `backend/api` 运行 `MIX_ENV=test mix lint.db_columns`。CI 检查 API 和 Press 的最终 PostgreSQL catalog、Press schema 测试及 D1 migrations。已应用的历史迁移须保持可重放。
-
 
 ## 数据库访问
 
@@ -79,6 +84,8 @@ description: 在 Groupher 做跨模块开发、排查故障、修改共享契约
 ## 清理本次交付的改动
 
 只有任务产生待交付的差异时才做清理。检查涉及的差异块和新文件，清理未使用的辅助函数、冗余的转换或回退逻辑，以及重复显而易见信息的注释和文字。删除代码前核对调用方及契约要求，保留解释非显然约束的理由。如果职责归属、公开行为、错误语义或副作用发生变化，对照实现检查受影响的模块文档、API 注释和流程图。更新过时说明，遵守相关目录的文档要求。若任务要求全面审查源码文档，按[源码文档审查流程](references/codedoc-audit.md)执行。清理后重跑受影响的检查。
+
+跨 E2E、SSR、SQL、Bundle 或 Load 的入口从[业务场景验收指南](../../../docs/infra/tooling/acceptance/scenarios.md)开始，用 `pnpm scenario:affected` 查看计划，再用 `pnpm scenario:run` 执行所需检查。
 
 ## 按行为汇报验证证据
 

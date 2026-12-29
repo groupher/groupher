@@ -4,15 +4,15 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import QuestionSVG from '~/icons/Question'
 import { Link } from '~/platform'
 import type { TSpace } from '~/spec'
 import TimeAgo from '~/ui/TimeAgo'
 
 import { TYPE } from './constant'
-import Icon from './Icon'
+import LocalIconGlyph from './Icon'
 import useSalon, { cn } from './salon'
 import type { TType } from './spec'
 
@@ -44,7 +44,7 @@ const NoticeBar: FC<TProps> = ({
 
   return (
     <div className={cn(s.wrapper, noBg && s.noBg)}>
-      <Icon type={type} />
+      <LocalIconGlyph type={type} />
       <div className={s.main}>
         {user && <div className={s.userName}>{user.nickname}</div>}
         {isArticleAuthor && <div className={s.authorTag}>(作者)</div>}
@@ -57,7 +57,7 @@ const NoticeBar: FC<TProps> = ({
       )}
       {explainLink && (
         <Link href={explainLink} navigation='document' className={s.questionLink}>
-          <QuestionSVG className={s.questionIcon} />
+          <Icon.Question className={s.questionIcon} />
         </Link>
       )}
     </div>

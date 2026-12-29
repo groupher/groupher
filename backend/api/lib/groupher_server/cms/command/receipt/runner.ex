@@ -381,7 +381,12 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   end
 
   defp normalize_transaction_error(%Postgrex.Error{postgres: %{code: code}})
-       when code in [:lock_not_available, :query_canceled] do
+       when code in [
+              :lock_not_available,
+              :query_canceled,
+              :deadlock_detected,
+              :serialization_failure
+            ] do
     ErrorCat.command_resolution_pending()
   end
 

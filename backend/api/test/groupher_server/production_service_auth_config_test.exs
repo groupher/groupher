@@ -1,7 +1,7 @@
 defmodule GroupherServer.ProductionServiceAuthConfigTest do
   use ExUnit.Case, async: false
 
-  @keys ~w(SECRET_KEY_BASE PAGINATION_CURSOR_CURRENT_KEY VIEW_TRACKER_PEPPER MENTIONS_GRAPH_KEY DATABASE_URL SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL SERVICE_AUTH_TOKEN_ENDPOINT)
+  @keys ~w(SECRET_KEY_BASE PAGINATION_CURSOR_CURRENT_KEY VIEW_TRACKER_PEPPER MENTIONS_GRAPH_KEY MONITOR_ENVIRONMENT DATABASE_URL SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL SERVICE_AUTH_TOKEN_ENDPOINT)
 
   setup do
     original = Map.new(@keys, &{&1, System.get_env(&1)})
@@ -13,6 +13,7 @@ defmodule GroupherServer.ProductionServiceAuthConfigTest do
       "PAGINATION_CURSOR_CURRENT_KEY" => String.duplicate("p", 64),
       "VIEW_TRACKER_PEPPER" => String.duplicate("v", 64),
       "MENTIONS_GRAPH_KEY" => String.duplicate("m", 64),
+      "MONITOR_ENVIRONMENT" => "production-test",
       "DATABASE_URL" => "postgres://probe:probe@deployment.example.invalid:5432/probe"
     })
 

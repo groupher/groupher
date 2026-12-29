@@ -104,9 +104,13 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
     {:ok, actor} = db_insert(:user)
 
     {:ok, _} =
-      %ArticleBinding{}
-      |> ArticleBinding.changeset(%{article_id: public.id, community_id: site_b.id})
-      |> Repo.insert()
+      Repo.transact(fn ->
+        CMS.Articles.BindingPersist.mirror(
+          Repo.get!(CMS.Model.Article, public.id),
+          site_b,
+          Ecto.UUID.generate()
+        )
+      end)
 
     {:ok, _} =
       %CommunityAdmin{}
@@ -274,10 +278,11 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
 
   defp demote_article_owner(community, owner) do
     passport =
-      Repo.get_by(CMS.Model.GlobalPassport, user_id: owner.id) || %CMS.Model.GlobalPassport{}
+      Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: owner.id) ||
+        %GroupherServer.Passport.Model.GlobalPassport{}
 
     Repo.insert_or_update!(
-      CMS.Model.GlobalPassport.changeset(passport, %{
+      GroupherServer.Passport.Model.GlobalPassport.changeset(passport, %{
         user_id: owner.id,
         is_root: false
       })

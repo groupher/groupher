@@ -1,0 +1,6052 @@
+{
+  "status": "passed",
+  "test_seed": 863791,
+  "test_result": "1 passed, 0 failures, 209.0 seconds",
+  "sample_count": 210,
+  "partial_batch_samples": 96,
+  "raw_file": ".playwright/interaction-a0/stats-cost-r4.json",
+  "raw_sha256": "3e42ff2f0324fb47f4c687272957e04671187499d93aec264a0051dfc43fc7c1",
+  "log_file": ".playwright/interaction-a0/stats-cost-r4.log",
+  "scope": "isolated Bitmap publication protocol; active-row fixture, not production Fact/Receipt or GraphQL cost",
+  "additional_boundary": "Every fixture bootstraps its publication before measurement, including empty sets. This is not cold first-publication cost. Foreground Fact/Receipt, retention cleanup, and real GraphQL costs are outside this matrix.",
+  "sources": {
+    "scripts/experiments/interaction-a0/stats.exs": "243c8c6fcad610dd1843b09879d220ba19646ff4abd68f95d25c91287eaa7c03",
+    "scripts/experiments/interaction-a0/stats-cost.exs": "6766d949c33e1d195b48a2fd881b6264653af8070081d7ca18e6a05e41eaa9ff",
+    "scripts/experiments/interaction-a0/analysis.exs": "9b829fc9215bcebca142e8e6c47a58427fdee818b0c301cc74113b55eaf84d24",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "714c20576547f03bcc07e68880d95c9c8eb5a322f2275d5c5baec7adf28e6854",
+    "scripts/experiments/interaction-a0/runtime.exs": "ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1",
+    "backend/api/test/performance/interaction_a0/stats_cost_test.exs": "4c895aa1bd3710b29989a0cf655c9dd093baf81a78b9cd8e71bfa4bb33f222ff",
+    "backend/api/test/performance/interaction_a0/analysis_test.exs": "ef319c393a75628d9bd3cf1b52695f91c5809346640077fff9bddf79626c9d95",
+    "backend/api/test/performance/interaction_a0/analysis_archive_test.exs": "a19033d3241d0a6f93a46c5fa631c81de869e7237e542e706b2571519fe022c0",
+    "backend/api/test/performance/interaction_a0/analysis_load_test.exs": "4ff7c64cde36aa3645ef8f400596d3283ea290e099c7a8cdd332ff43c5525c5d"
+  },
+  "cpu_scope": "publishing backend only, includes one PID lookup; centisecond OS resolution, explicit bounds; excludes global WAL/checkpoint workers",
+  "wal_scope": "shared cluster immediate insertion-LSN interval is an upper bound, not attributed publication WAL; this Ecto explain adapter does not expose WAL options",
+  "lock_scope": "hold lower: lock reply to pre-commit callback; upper: before lock statement to committed return; lock wait only bounded by full lock-statement interval",
+  "connection_scope": "checkout callback interval with one PID probe; upper includes instrumentation and pool release; queue timing sample counts retained",
+  "plan_scope": "same-shape independent twin target, EXPLAIN ANALYZE BUFFERS; write plan rolled back",
+  "plan_wal_bytes": null,
+  "cells": [
+    {
+      "size": 0,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12213,
+          "min": 4113,
+          "max": 66564
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9004,
+          "min": 3077,
+          "max": 64323
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10367,
+          "min": 3607,
+          "max": 65691
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 27917,
+          "min": 8101,
+          "max": 74943
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10350,
+          "min": 3497,
+          "max": 64352
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 872
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4302,
+          "min": 3567,
+          "max": 19481
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2998,
+          "min": 2546,
+          "max": 10686
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3765,
+          "min": 3114,
+          "max": 13030
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11435,
+          "min": 5323,
+          "max": 23608
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3888,
+          "min": 2991,
+          "max": 13390
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 856
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 5,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4535,
+          "min": 3454,
+          "max": 38352
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3366,
+          "min": 1775,
+          "max": 5907
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4252,
+          "min": 2595,
+          "max": 17799
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4987,
+          "min": 4807,
+          "max": 48979
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4336,
+          "min": 3145,
+          "max": 37509
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 498032
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 5,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5303,
+          "min": 2946,
+          "max": 6299
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1728,
+          "min": 1422,
+          "max": 4544
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2587,
+          "min": 2229,
+          "max": 5146
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6445,
+          "min": 3991,
+          "max": 12713
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2781,
+          "min": 2537,
+          "max": 5808
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 128552,
+          "min": 856,
+          "max": 305128
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 10,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18787,
+          "min": 15259,
+          "max": 19044
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 13610,
+          "min": 13019,
+          "max": 16205
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14859,
+          "min": 14592,
+          "max": 17009
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 22059,
+          "min": 19871,
+          "max": 24431
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 17965,
+          "min": 14659,
+          "max": 18231
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 18880
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 10,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8658,
+          "min": 6619,
+          "max": 15351
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7465,
+          "min": 2780,
+          "max": 8609
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8058,
+          "min": 4157,
+          "max": 10934
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 16061,
+          "min": 7593,
+          "max": 19913
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8305,
+          "min": 5963,
+          "max": 13991
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 832
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 25,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3146,
+          "min": 2944,
+          "max": 9059
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2251,
+          "min": 1897,
+          "max": 7576
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2774,
+          "min": 2466,
+          "max": 8349
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 13178,
+          "min": 9419,
+          "max": 84156
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2720,
+          "min": 2684,
+          "max": 8535
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 19384
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 25,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7591,
+          "min": 2520,
+          "max": 9961
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4637,
+          "min": 1603,
+          "max": 6448
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6422,
+          "min": 2046,
+          "max": 7170
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10333,
+          "min": 3275,
+          "max": 16489
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7055,
+          "min": 2159,
+          "max": 9300
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 856,
+          "min": 832,
+          "max": 912
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 50,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2516,
+          "min": 2218,
+          "max": 12287
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1538,
+          "min": 1412,
+          "max": 1951
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2048,
+          "min": 1898,
+          "max": 5917
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3454,
+          "min": 3180,
+          "max": 50796
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2352,
+          "min": 1856,
+          "max": 11766
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 888,
+          "min": 832,
+          "max": 1176
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 50,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2647,
+          "min": 2512,
+          "max": 34404
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1586,
+          "min": 1556,
+          "max": 8979
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2231,
+          "min": 1952,
+          "max": 13605
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7207,
+          "min": 6692,
+          "max": 35787
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2405,
+          "min": 2247,
+          "max": 33746
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 944
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 100,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 65638,
+          "min": 5813,
+          "max": 112358
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 19526,
+          "min": 3558,
+          "max": 54068
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 30237,
+          "min": 4543,
+          "max": 65220
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 105461,
+          "min": 13084,
+          "max": 123128
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 64906,
+          "min": 5254,
+          "max": 111386
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 832
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 100,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2947,
+          "min": 2822,
+          "max": 4323
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1878,
+          "min": 1794,
+          "max": 1889
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2388,
+          "min": 2373,
+          "max": 3147
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6644,
+          "min": 4435,
+          "max": 9197
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2629,
+          "min": 2460,
+          "max": 4046
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 832,
+          "min": 832,
+          "max": 872
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 500,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8859,
+          "min": 3486,
+          "max": 150338
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5043,
+          "min": 2689,
+          "max": 143012
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7786,
+          "min": 3159,
+          "max": 148680
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10445,
+          "min": 4519,
+          "max": 272773
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8260,
+          "min": 3100,
+          "max": 149292
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 912,
+          "min": 832,
+          "max": 1008
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 0,
+      "batch": 500,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 17511,
+          "min": 3811,
+          "max": 23570
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9946,
+          "min": 2342,
+          "max": 20463
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11022,
+          "min": 3160,
+          "max": 21483
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 23078,
+          "min": 4988,
+          "max": 27486
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 17202,
+          "min": 3305,
+          "max": 23091
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 912,
+          "min": 832,
+          "max": 936
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 13518,
+          "min": 7513,
+          "max": 32135
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6655,
+          "min": 4313,
+          "max": 12591
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7176,
+          "min": 5813,
+          "max": 13447
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18760,
+          "min": 11140,
+          "max": 134425
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12804,
+          "min": 6791,
+          "max": 31750
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 904,
+          "min": 880,
+          "max": 944
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3680,
+          "min": 3113,
+          "max": 4568
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2752,
+          "min": 1987,
+          "max": 2802
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3293,
+          "min": 2673,
+          "max": 3854
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5178,
+          "min": 4939,
+          "max": 6012
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3314,
+          "min": 2785,
+          "max": 4043
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1080,
+          "min": 840,
+          "max": 1128
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 5,
+      "actual_batch": 2,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4176,
+          "min": 3181,
+          "max": 25933
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3248,
+          "min": 2381,
+          "max": 17895
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3886,
+          "min": 2843,
+          "max": 22650
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6884,
+          "min": 5111,
+          "max": 31845
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4004,
+          "min": 2968,
+          "max": 25343
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1168,
+          "min": 1160,
+          "max": 1184
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 5,
+      "actual_batch": 2,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7948,
+          "min": 1894,
+          "max": 315435
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6750,
+          "min": 1314,
+          "max": 299761
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7414,
+          "min": 1642,
+          "max": 314953
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9160,
+          "min": 2428,
+          "max": 318797
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7392,
+          "min": 1686,
+          "max": 314541
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1232,
+          "min": 1160,
+          "max": 1272
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 10,
+      "actual_batch": 2,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7411,
+          "min": 3196,
+          "max": 154010
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6500,
+          "min": 1932,
+          "max": 152342
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7054,
+          "min": 2653,
+          "max": 153573
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8358,
+          "min": 5131,
+          "max": 155522
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7206,
+          "min": 2823,
+          "max": 152683
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1160,
+          "min": 1144,
+          "max": 1160
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 10,
+      "actual_batch": 2,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 23247,
+          "min": 2205,
+          "max": 95698
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6166,
+          "min": 1269,
+          "max": 15816
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 22883,
+          "min": 1664,
+          "max": 90884
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 24361,
+          "min": 5834,
+          "max": 99316
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 22613,
+          "min": 1850,
+          "max": 94673
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1104,
+          "min": 1104,
+          "max": 1160
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 25,
+      "actual_batch": 2,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 19002,
+          "min": 2790,
+          "max": 31869
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9740,
+          "min": 1590,
+          "max": 15799
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11482,
+          "min": 2422,
+          "max": 22601
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 94818,
+          "min": 3552,
+          "max": 126214
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18383,
+          "min": 2589,
+          "max": 30328
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1104,
+          "min": 1104,
+          "max": 1160
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 25,
+      "actual_batch": 2,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3018,
+          "min": 2847,
+          "max": 10343
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2070,
+          "min": 1725,
+          "max": 3624
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2625,
+          "min": 2358,
+          "max": 6706
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15447,
+          "min": 3930,
+          "max": 42150
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2774,
+          "min": 2508,
+          "max": 9638
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1200,
+          "min": 1192,
+          "max": 1200
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 50,
+      "actual_batch": 2,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8018,
+          "min": 6134,
+          "max": 11217
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4091,
+          "min": 1939,
+          "max": 6750
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4827,
+          "min": 2554,
+          "max": 7544
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12466,
+          "min": 8834,
+          "max": 13140
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7609,
+          "min": 5692,
+          "max": 10889
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1168,
+          "min": 1168,
+          "max": 26872
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 50,
+      "actual_batch": 2,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2880,
+          "min": 2208,
+          "max": 3194
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1836,
+          "min": 1388,
+          "max": 1969
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2398,
+          "min": 1742,
+          "max": 2611
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5227,
+          "min": 4048,
+          "max": 8327
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2426,
+          "min": 1795,
+          "max": 2832
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1168,
+          "min": 1168,
+          "max": 34920
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 100,
+      "actual_batch": 2,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9049,
+          "min": 4111,
+          "max": 13097
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2443,
+          "min": 1895,
+          "max": 7737
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8481,
+          "min": 3719,
+          "max": 12549
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12537,
+          "min": 4938,
+          "max": 18949
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8526,
+          "min": 3811,
+          "max": 12570
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1144,
+          "min": 1144,
+          "max": 9736
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 100,
+      "actual_batch": 2,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3377,
+          "min": 3237,
+          "max": 33150
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2025,
+          "min": 1591,
+          "max": 31701
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2758,
+          "min": 2155,
+          "max": 32597
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 34402,
+          "min": 10412,
+          "max": 41976
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3045,
+          "min": 2841,
+          "max": 32173
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1104,
+          "min": 1104,
+          "max": 1160
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 500,
+      "actual_batch": 2,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2800,
+          "min": 2731,
+          "max": 6625
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1740,
+          "min": 1568,
+          "max": 5100
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2192,
+          "min": 2175,
+          "max": 5863
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8048,
+          "min": 5260,
+          "max": 29833
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2427,
+          "min": 2397,
+          "max": 6193
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1144,
+          "min": 1104,
+          "max": 1272
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1,
+      "batch": 500,
+      "actual_batch": 2,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3365,
+          "min": 1876,
+          "max": 121654
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6,
+          "min": 6,
+          "max": 6
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2161,
+          "min": 1095,
+          "max": 57599
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2973,
+          "min": 1620,
+          "max": 68701
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10226,
+          "min": 4357,
+          "max": 124041
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3095,
+          "min": 1686,
+          "max": 120771
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1128,
+          "min": 1104,
+          "max": 1240
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 32136,
+          "min": 2427,
+          "max": 72426
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11019,
+          "min": 1573,
+          "max": 23982
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 25941,
+          "min": 2065,
+          "max": 41901
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 37551,
+          "min": 3336,
+          "max": 313928
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 31421,
+          "min": 2238,
+          "max": 71744
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 856,
+          "min": 856,
+          "max": 856
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 24054,
+          "min": 4321,
+          "max": 40916
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3593,
+          "min": 3319,
+          "max": 18644
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4387,
+          "min": 3835,
+          "max": 19484
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 27384,
+          "min": 10997,
+          "max": 152182
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 23573,
+          "min": 3780,
+          "max": 40241
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 880,
+          "min": 856,
+          "max": 880
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 5,
+      "actual_batch": 5,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5413,
+          "min": 3246,
+          "max": 6418
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9,
+          "min": 9,
+          "max": 9
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4079,
+          "min": 1796,
+          "max": 4603
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4854,
+          "min": 2311,
+          "max": 5846
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7820,
+          "min": 5028,
+          "max": 12476
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5032,
+          "min": 3001,
+          "max": 6013
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1944,
+          "min": 1920,
+          "max": 2112
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 5,
+      "actual_batch": 5,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15334,
+          "min": 3813,
+          "max": 97337
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9,
+          "min": 9,
+          "max": 9
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2318,
+          "min": 2244,
+          "max": 96381
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3588,
+          "min": 2933,
+          "max": 96897
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20557,
+          "min": 5726,
+          "max": 98702
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14767,
+          "min": 3375,
+          "max": 96245
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1960,
+          "min": 1920,
+          "max": 1960
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 10,
+      "actual_batch": 10,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18789,
+          "min": 2827,
+          "max": 36261
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14,
+          "min": 14,
+          "max": 14
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2512,
+          "min": 2056,
+          "max": 4722
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3583,
+          "min": 2425,
+          "max": 5400
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20664,
+          "min": 3739,
+          "max": 68255
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18348,
+          "min": 2602,
+          "max": 35626
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3248,
+          "min": 3248,
+          "max": 3272
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 10,
+      "actual_batch": 10,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3106,
+          "min": 2805,
+          "max": 11186
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14,
+          "min": 14,
+          "max": 14
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1921,
+          "min": 1583,
+          "max": 9087
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2662,
+          "min": 2445,
+          "max": 10634
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4874,
+          "min": 3680,
+          "max": 16292
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2721,
+          "min": 2475,
+          "max": 10581
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3272,
+          "min": 3248,
+          "max": 3272
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 25,
+      "actual_batch": 11,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6432,
+          "min": 2566,
+          "max": 35647
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4749,
+          "min": 1766,
+          "max": 33362
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5571,
+          "min": 2265,
+          "max": 35295
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7763,
+          "min": 3390,
+          "max": 36817
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5961,
+          "min": 2348,
+          "max": 34692
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3512,
+          "min": 3512,
+          "max": 3536
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 25,
+      "actual_batch": 11,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4046,
+          "min": 2690,
+          "max": 66094
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2727,
+          "min": 1580,
+          "max": 14479
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3689,
+          "min": 2326,
+          "max": 23384
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5092,
+          "min": 4294,
+          "max": 77455
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3681,
+          "min": 2358,
+          "max": 65383
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3536,
+          "min": 3536,
+          "max": 3624
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 50,
+      "actual_batch": 11,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3434,
+          "min": 3199,
+          "max": 4172
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2124,
+          "min": 1795,
+          "max": 2416
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2951,
+          "min": 2908,
+          "max": 3775
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4326,
+          "min": 4191,
+          "max": 8730
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3205,
+          "min": 3023,
+          "max": 3636
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3576,
+          "min": 3512,
+          "max": 3896
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 50,
+      "actual_batch": 11,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7282,
+          "min": 3705,
+          "max": 49323
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4500,
+          "min": 2164,
+          "max": 25903
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6533,
+          "min": 2978,
+          "max": 28487
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9242,
+          "min": 4954,
+          "max": 195114
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6867,
+          "min": 3360,
+          "max": 48394
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3576,
+          "min": 3536,
+          "max": 3704
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 100,
+      "actual_batch": 11,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4636,
+          "min": 1782,
+          "max": 8880
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3227,
+          "min": 1203,
+          "max": 7825
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4122,
+          "min": 1552,
+          "max": 8409
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5738,
+          "min": 2291,
+          "max": 10361
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4005,
+          "min": 1621,
+          "max": 8436
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3512,
+          "min": 3512,
+          "max": 3808
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 100,
+      "actual_batch": 11,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5696,
+          "min": 4249,
+          "max": 13240
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2870,
+          "min": 2591,
+          "max": 7366
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5269,
+          "min": 3812,
+          "max": 8000
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6949,
+          "min": 5267,
+          "max": 17945
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5275,
+          "min": 3879,
+          "max": 12631
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3576,
+          "min": 3536,
+          "max": 3696
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 500,
+      "actual_batch": 11,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4774,
+          "min": 2246,
+          "max": 32158
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1970,
+          "min": 1219,
+          "max": 3355
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2514,
+          "min": 1894,
+          "max": 21144
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 85240,
+          "min": 7995,
+          "max": 171315
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4339,
+          "min": 1844,
+          "max": 31095
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3664,
+          "min": 3608,
+          "max": 3816
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10,
+      "batch": 500,
+      "actual_batch": 11,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2967,
+          "min": 2421,
+          "max": 14265
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15,
+          "min": 15,
+          "max": 15
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1942,
+          "min": 1608,
+          "max": 13003
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2542,
+          "min": 2072,
+          "max": 13872
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4112,
+          "min": 3343,
+          "max": 15162
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2627,
+          "min": 2111,
+          "max": 13842
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3640,
+          "min": 3512,
+          "max": 3800
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12511,
+          "min": 4190,
+          "max": 21190
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3152,
+          "min": 2295,
+          "max": 19889
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12166,
+          "min": 2936,
+          "max": 20711
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14007,
+          "min": 5931,
+          "max": 22845
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12117,
+          "min": 3966,
+          "max": 20622
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3368,
+          "min": 3344,
+          "max": 3424
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 164181,
+          "min": 3282,
+          "max": 246476
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2930,
+          "min": 2200,
+          "max": 141534
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4048,
+          "min": 2844,
+          "max": 245189
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 165829,
+          "min": 4514,
+          "max": 252939
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 163579,
+          "min": 2951,
+          "max": 238280
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3368,
+          "min": 3344,
+          "max": 3408
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 5,
+      "actual_batch": 5,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5656,
+          "min": 2321,
+          "max": 43301
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9,
+          "min": 9,
+          "max": 9
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3714,
+          "min": 1569,
+          "max": 40782
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4213,
+          "min": 1976,
+          "max": 42683
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6968,
+          "min": 2864,
+          "max": 78594
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5201,
+          "min": 2122,
+          "max": 42712
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4624,
+          "min": 4536,
+          "max": 90000
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 5,
+      "actual_batch": 5,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3417,
+          "min": 2453,
+          "max": 4447
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9,
+          "min": 9,
+          "max": 9
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2477,
+          "min": 1841,
+          "max": 3670
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3058,
+          "min": 2197,
+          "max": 4120
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4564,
+          "min": 2933,
+          "max": 5335
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2896,
+          "min": 2126,
+          "max": 4079
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4560,
+          "min": 4536,
+          "max": 4656
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 10,
+      "actual_batch": 10,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2190,
+          "min": 1204,
+          "max": 25335
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14,
+          "min": 14,
+          "max": 14
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1573,
+          "min": 893,
+          "max": 23659
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1917,
+          "min": 1068,
+          "max": 24359
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2788,
+          "min": 1620,
+          "max": 26727
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 1995,
+          "min": 1059,
+          "max": 24766
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5864,
+          "min": 5800,
+          "max": 6120
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 10,
+      "actual_batch": 10,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4848,
+          "min": 4769,
+          "max": 4924
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14,
+          "min": 14,
+          "max": 14
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3362,
+          "min": 2931,
+          "max": 3859
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4330,
+          "min": 4143,
+          "max": 4344
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6019,
+          "min": 5617,
+          "max": 85030
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4434,
+          "min": 4133,
+          "max": 4468
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6104,
+          "min": 5840,
+          "max": 6112
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 25,
+      "actual_batch": 25,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 32748,
+          "min": 7134,
+          "max": 75483
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 29,
+          "min": 29,
+          "max": 29
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 26933,
+          "min": 5020,
+          "max": 73777
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 30133,
+          "min": 6399,
+          "max": 74640
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 41434,
+          "min": 23995,
+          "max": 77306
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 31991,
+          "min": 6703,
+          "max": 74469
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9968,
+          "min": 9912,
+          "max": 10336
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 25,
+      "actual_batch": 25,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4798,
+          "min": 4255,
+          "max": 60596
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 29,
+          "min": 29,
+          "max": 29
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3867,
+          "min": 2979,
+          "max": 59773
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4387,
+          "min": 3660,
+          "max": 60337
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6361,
+          "min": 6041,
+          "max": 61272
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4062,
+          "min": 3423,
+          "max": 59912
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10064,
+          "min": 9920,
+          "max": 10576
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 50,
+      "actual_batch": 50,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5298,
+          "min": 3607,
+          "max": 76499
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 54,
+          "min": 54,
+          "max": 54
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3718,
+          "min": 2624,
+          "max": 64800
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4740,
+          "min": 3177,
+          "max": 70281
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8304,
+          "min": 7762,
+          "max": 78098
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4692,
+          "min": 3181,
+          "max": 75347
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 22632,
+          "min": 16488,
+          "max": 78032
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 50,
+      "actual_batch": 50,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 44870,
+          "min": 15187,
+          "max": 69770
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 54,
+          "min": 54,
+          "max": 54
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11839,
+          "min": 9530,
+          "max": 24713
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20234,
+          "min": 14010,
+          "max": 42048
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 50137,
+          "min": 16935,
+          "max": 79503
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 44063,
+          "min": 14584,
+          "max": 68811
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 17656,
+          "min": 16616,
+          "max": 18872
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 100,
+      "actual_batch": 100,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12194,
+          "min": 7554,
+          "max": 15566
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 104,
+          "min": 104,
+          "max": 104
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6315,
+          "min": 6175,
+          "max": 12588
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11186,
+          "min": 7022,
+          "max": 15216
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 16554,
+          "min": 8942,
+          "max": 31434
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11371,
+          "min": 6614,
+          "max": 14997
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 30256,
+          "min": 30048,
+          "max": 30624
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 100,
+      "actual_batch": 100,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8145,
+          "min": 6733,
+          "max": 8537
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 104,
+          "min": 104,
+          "max": 104
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4589,
+          "min": 3610,
+          "max": 6014
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5541,
+          "min": 5288,
+          "max": 7792
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9227,
+          "min": 8290,
+          "max": 12363
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6844,
+          "min": 5734,
+          "max": 7426
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 30024,
+          "min": 29808,
+          "max": 30176
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 500,
+      "actual_batch": 500,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 47402,
+          "min": 35237,
+          "max": 56553
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 504,
+          "min": 504,
+          "max": 504
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 44648,
+          "min": 32138,
+          "max": 50079
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 47052,
+          "min": 33413,
+          "max": 51316
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 48447,
+          "min": 41108,
+          "max": 57912
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 46145,
+          "min": 34100,
+          "max": 55519
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 176536,
+          "min": 151568,
+          "max": 189376
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 9347
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 30000
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "batch": 500,
+      "actual_batch": 500,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 23717,
+          "min": 11763,
+          "max": 250896
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 504,
+          "min": 504,
+          "max": 504
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 17277,
+          "min": 10831,
+          "max": 248051
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 21981,
+          "min": 11404,
+          "max": 250077
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 30282,
+          "min": 13076,
+          "max": 252013
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 21717,
+          "min": 10191,
+          "max": 248320
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 149056,
+          "min": 145792,
+          "max": 149176
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8142,
+          "min": 3471,
+          "max": 11914
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4412,
+          "min": 2063,
+          "max": 5792
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7249,
+          "min": 2729,
+          "max": 8917
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9611,
+          "min": 4779,
+          "max": 43542
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7106,
+          "min": 3277,
+          "max": 11518
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 23168,
+          "min": 23128,
+          "max": 23208
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 1,
+      "actual_batch": 1,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14679,
+          "min": 11180,
+          "max": 42200
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5,
+          "min": 5,
+          "max": 5
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12996,
+          "min": 9304,
+          "max": 40410
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 13877,
+          "min": 10647,
+          "max": 41448
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 15649,
+          "min": 13445,
+          "max": 43504
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12614,
+          "min": 9504,
+          "max": 40803
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 23128,
+          "min": 23128,
+          "max": 23168
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 5,
+      "actual_batch": 5,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6057,
+          "min": 3102,
+          "max": 6694
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9,
+          "min": 9,
+          "max": 9
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4684,
+          "min": 2099,
+          "max": 5391
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5709,
+          "min": 2660,
+          "max": 6346
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7141,
+          "min": 4086,
+          "max": 7722
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 5587,
+          "min": 2912,
+          "max": 6040
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 24192,
+          "min": 24192,
+          "max": 24272
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 5,
+      "actual_batch": 5,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 19512,
+          "min": 7107,
+          "max": 35678
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9,
+          "min": 9,
+          "max": 9
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18147,
+          "min": 6387,
+          "max": 33857
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 19079,
+          "min": 6824,
+          "max": 35211
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 24176,
+          "min": 7761,
+          "max": 37228
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 16147,
+          "min": 5577,
+          "max": 31499
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 24192,
+          "min": 24192,
+          "max": 24192
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 10,
+      "actual_batch": 10,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3509,
+          "min": 2490,
+          "max": 4687
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14,
+          "min": 14,
+          "max": 14
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 2332,
+          "min": 1750,
+          "max": 2650
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3079,
+          "min": 2185,
+          "max": 3185
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 4598,
+          "min": 3236,
+          "max": 7132
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 3090,
+          "min": 2302,
+          "max": 4353
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 26328,
+          "min": 25840,
+          "max": 31856
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 10000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 10,
+      "actual_batch": 10,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 30941,
+          "min": 15088,
+          "max": 79047
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 14,
+          "min": 14,
+          "max": 14
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 22884,
+          "min": 14130,
+          "max": 55232
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 30453,
+          "min": 14745,
+          "max": 76643
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 32524,
+          "min": 15969,
+          "max": 80217
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 27091,
+          "min": 13743,
+          "max": 77073
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 25520,
+          "min": 25520,
+          "max": 25624
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 25,
+      "actual_batch": 25,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12190,
+          "min": 10567,
+          "max": 15963
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 29,
+          "min": 29,
+          "max": 29
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9381,
+          "min": 7214,
+          "max": 9384
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9987,
+          "min": 7638,
+          "max": 11547
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18173,
+          "min": 11838,
+          "max": 25789
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11475,
+          "min": 9862,
+          "max": 15674
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 29576,
+          "min": 29512,
+          "max": 29800
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 25,
+      "actual_batch": 25,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 45882,
+          "min": 16103,
+          "max": 165553
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 29,
+          "min": 29,
+          "max": 29
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 43407,
+          "min": 14268,
+          "max": 162344
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 45114,
+          "min": 15707,
+          "max": 165140
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 47414,
+          "min": 17642,
+          "max": 169143
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 42813,
+          "min": 13793,
+          "max": 162773
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 29664,
+          "min": 29512,
+          "max": 29752
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 50,
+      "actual_batch": 50,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7876,
+          "min": 4742,
+          "max": 29870
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 54,
+          "min": 54,
+          "max": 54
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 6930,
+          "min": 3973,
+          "max": 27699
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7399,
+          "min": 4431,
+          "max": 28613
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9171,
+          "min": 6472,
+          "max": 32411
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 7425,
+          "min": 4440,
+          "max": 29020
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 36872,
+          "min": 36336,
+          "max": 37000
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 50,
+      "actual_batch": 50,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 22769,
+          "min": 20805,
+          "max": 132771
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 54,
+          "min": 54,
+          "max": 54
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 21305,
+          "min": 19826,
+          "max": 130360
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 22011,
+          "min": 20232,
+          "max": 132215
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 24055,
+          "min": 21822,
+          "max": 134172
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18854,
+          "min": 16265,
+          "max": 121020
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 36568,
+          "min": 36472,
+          "max": 37816
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 100,
+      "actual_batch": 100,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9774,
+          "min": 5098,
+          "max": 192572
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 104,
+          "min": 104,
+          "max": 104
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 8661,
+          "min": 4417,
+          "max": 186237
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9210,
+          "min": 4804,
+          "max": 192181
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 11216,
+          "min": 5674,
+          "max": 193648
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 9343,
+          "min": 4739,
+          "max": 191809
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 69776,
+          "min": 53208,
+          "max": 161192
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 10000,
+          "min": 10000,
+          "max": 20000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 100,
+      "actual_batch": 100,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 54872,
+          "min": 15240,
+          "max": 70604
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 104,
+          "min": 104,
+          "max": 104
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 51756,
+          "min": 14164,
+          "max": 61956
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 54337,
+          "min": 14892,
+          "max": 67230
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 56444,
+          "min": 15812,
+          "max": 71554
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 45184,
+          "min": 13174,
+          "max": 59080
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 54592,
+          "min": 49592,
+          "max": 63784
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 8859
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 10000,
+          "max": 30000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 500,
+      "actual_batch": 500,
+      "strategy": "incremental",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 57916,
+          "min": 25947,
+          "max": 151496
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 504,
+          "min": 504,
+          "max": 504
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 55967,
+          "min": 23511,
+          "max": 147893
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 57488,
+          "min": 25263,
+          "max": 150961
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 59049,
+          "min": 27204,
+          "max": 152905
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 56485,
+          "min": 24738,
+          "max": 150054
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 187128,
+          "min": 185376,
+          "max": 192192
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 9233
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 30000
+        }
+      }
+    },
+    {
+      "size": 10000,
+      "batch": 500,
+      "actual_batch": 500,
+      "strategy": "rebuild",
+      "repeats": 3,
+      "metrics": {
+        "publication_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 19361,
+          "min": 14373,
+          "max": 35967
+        },
+        "sql_count": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "modified_rows": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 504,
+          "min": 504,
+          "max": 504
+        },
+        "hold_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18063,
+          "min": 12683,
+          "max": 34995
+        },
+        "hold_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 18906,
+          "min": 13519,
+          "max": 35535
+        },
+        "connection_occupied_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20276,
+          "min": 15244,
+          "max": 37340
+        },
+        "query_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 16562,
+          "min": 10568,
+          "max": 31788
+        },
+        "queue_us": {
+          "sample_count": 0,
+          "missing_count": 3,
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "shared_wal_interval_bytes": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 171720,
+          "min": 167992,
+          "max": 188792
+        },
+        "cpu_lower_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 0,
+          "min": 0,
+          "max": 8993
+        },
+        "cpu_upper_us": {
+          "sample_count": 3,
+          "missing_count": 0,
+          "median": 20000,
+          "min": 20000,
+          "max": 30000
+        }
+      }
+    }
+  ]
+}

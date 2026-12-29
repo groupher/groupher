@@ -110,7 +110,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
          {:ok, locked} <- lock_members(community, queue, member_ids),
          public_ids <- MapSet.new(page_ids(public, Enum.map(public, & &1.node_id))),
          operation <- %{
-           "kind" => "delete_workspace_node",
+           "type" => "delete_workspace_node",
            "community_id" => community.id,
            "node_id" => node_id,
            "tree_revision" => tree_revision,

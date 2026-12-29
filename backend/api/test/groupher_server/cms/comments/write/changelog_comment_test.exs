@@ -3,6 +3,8 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
 
   use GroupherServer.TestMate
 
+  alias GroupherServer.Test
+  alias Test.PostUpvoteFixture
   alias GroupherServer.CMS
   alias Test.CommentTimeFixture
   alias CMS.Comments.{InteractionResponse, Lifecycle}
@@ -144,6 +146,61 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
 
       assert exist_in?(changelog_comment_1, comments.entries)
       assert exist_in?(changelog_comment_2, comments.entries)
+    end
+
+    test "Changelog creation and replay leave subscriptions and projections intact",
+         ~m(user2 changelog community)a do
+      assert {:ok, _} = CMS.Communities.Subscriptions.Setup.subscribe(community, user2)
+
+      member =
+        Repo.get_by!(CMS.Model.CommunitySubscriber, community_id: community.id, user_id: user2.id)
+
+      {:ok, outsider} = db_insert(:user)
+
+      for actor <- [user2, outsider] do
+        command_id = Ecto.UUID.generate()
+        body = mock_comment()
+
+        for _ <- 1..2 do
+          assert {:ok, _} =
+                   CMS.Comments.create_comment(
+                     community,
+                     :changelog,
+                     article_inner_id(changelog, community),
+                     body,
+                     actor,
+                     command_id
+                   )
+        end
+
+        receipt =
+          Repo.get_by!(CMS.Model.CommandReceipt,
+            initiator_key: to_string(actor.id),
+            command_id: command_id
+          )
+
+        refute Repo.get_by(CMS.Outbox.Event,
+                 operation_ref: receipt.operation_ref,
+                 event: "comment.created"
+               )
+      end
+
+      assert Repo.get!(CMS.Model.CommunitySubscriber, member.id) == member
+
+      refute Repo.get_by(CMS.Model.CommunitySubscriber,
+               community_id: community.id,
+               user_id: outsider.id
+             )
+
+      site = Repo.get!(CMS.Model.Community, community.id)
+      assert site.subscribers_count == 1
+      assert site.meta.subscribed_user_ids == [user2.id]
+
+      assert Repo.get!(GroupherServer.Accounts.Model.User, user2.id).subscribed_communities_count ==
+               1
+
+      assert Repo.get!(GroupherServer.Accounts.Model.User, outsider.id).subscribed_communities_count ==
+               0
     end
 
     test "comment should have default meta after create", ~m(user changelog community)a do
@@ -412,6 +469,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       author_user = changelog.author.user
 
       CMS.Interactions.upvote(comment, author_user, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       {:ok, comment} = ORM.find(Comment, comment.id, preload: :upvotes)
 
@@ -502,6 +560,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       {:ok, comment} = ORM.find(Comment, comment.id)
 
       comment = %{comment | request_community_slug: community.slug}
+      PostUpvoteFixture.project!(community)
       {:ok, comment} = InteractionResponse.one(comment, nil)
       assert comment.upvotes_count == 2
     end
@@ -569,6 +628,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user2, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.upvote(replied_comment, user3, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       filter = %{page: 1, size: 20}
 
@@ -581,6 +641,7 @@ defmodule GroupherServer.Test.CMS.Comments.ChangelogComment do
       assert reply.upvotes_count == 3
 
       {:ok, _} = CMS.Interactions.undo_upvote(replied_comment, user2, Ecto.UUID.generate())
+      PostUpvoteFixture.project!(community)
 
       {:ok, paged_comments} =
         comment_page(:changelog, changelog.id, filter, :replies)

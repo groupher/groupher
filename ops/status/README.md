@@ -11,7 +11,7 @@ Gatus 的历史结果。
 | Public Edge Router | `edge-router` | `/health` |
 | Public Website     | `landing`     | `/`       |
 | Community          | `community`   | `/health` |
-| Dash               | `dash`        | `/health` |
+| Workspace          | `workspace`   | `/health` |
 | Apply              | `apply`       | `/health` |
 | Inspire Me         | `inspire-me`  | `/health` |
 
@@ -31,12 +31,12 @@ Gatus 的历史结果。
 pnpm --filter @groupher/status run type-check
 pnpm --filter @groupher/status run test
 pnpm --filter @groupher/status run deploy:dry-run
-pnpm --filter @groupher/status exec wrangler d1 migrations apply groupher-status --remote
+pnpm --filter @groupher/status run db:migrate:remote
 pnpm --filter @groupher/status run deploy
 ```
 
 生产 D1 数据库为 `groupher-status`，binding 名为 `DB`。Worker 名为 `status`；
-`wrangler.jsonc` 配置一个 `*/2 * * * *` Cron Trigger。部署前应确认六个目标 Worker
+`cloudflare.config.ts` 配置一个 `*/2 * * * *` Cron Trigger。部署前应确认六个目标 Worker
 均已存在。临时验证地址为 `https://status.groupher.workers.dev`，正式入口为
 `https://status.groupher.com`。
 
@@ -50,3 +50,5 @@ Cloudflare Worker，旧 Fly 应用 `groupher-status` 已删除。
 10 ms CPU 限额，可保留公开页面与 D1，把重型探测执行器迁入 Container；若选择恢复
 Gatus，则需要重新实现配置映射、运行管理和持久化存储。Cloudflare Container 的本地
 文件系统默认不持久，不能把旧 SQLite 路径直接作为长期存储。
+
+GraphQL API 域名迁移窗口内，Status Worker 的 dev push 仅执行验证。远程 D1 迁移及生产发布通过 `Deploy Status Worker` 手动 workflow 执行，须确认 `confirm_production_release`。[迁移发布手册](../../docs/deploy/runbooks/graphql-api-domain.md)记录自动发布恢复条件。

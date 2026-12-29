@@ -455,17 +455,17 @@ test('rejects Facade infrastructure, misplaced Workers, and cross-Context intern
   })
 })
 
-test('rejects aliased internal Passport Store calls from runtime entrypoints', () => {
+test('allows generated Passport actions but rejects aliased Store calls from runtime entrypoints', () => {
   withFixture((root) => {
-    touch(root, 'cms.ex', 'GroupherServer.CMS')
+    touch(root, 'passport.ex', 'GroupherServer.Passport')
     const resolverPath = path.join(root, 'web/resolvers/cms/passport.ex')
     mkdirSync(path.dirname(resolverPath), { recursive: true })
     writeFileSync(
       resolverPath,
       [
         'defmodule GroupherServerWeb.Resolvers.CMS.Passport do',
-        '  alias GroupherServer.CMS.Passport.Store',
-        '  alias GroupherServer.CMS.GateAction, as: Action',
+        '  alias GroupherServer.Passport.Store',
+        '  alias GroupherServer.Passport.GateAction, as: Action',
         '  def grant, do: Action.analysis_web_read()',
         '',
         '  def current_global(user_id), do: Store.global_facts(user_id)',
@@ -476,17 +476,17 @@ test('rejects aliased internal Passport Store calls from runtime entrypoints', (
 
     const findings = backendContextV2SemanticFindings({
       root,
-      registry: { version: 2, contexts: { cms: { mode: 'strict' } } },
+      registry: { version: 2, contexts: { passport: { mode: 'strict' } } },
     })
 
-    assert.equal(findings.some(({ message }) => message.includes('CMS.GateAction')), false)
+    assert.equal(findings.some(({ message }) => message.includes('Passport.GateAction')), false)
 
     assert.equal(
       findings.some(
         ({ category, message, file }) =>
           category === 'context_boundary' &&
           file.endsWith('/web/resolvers/cms/passport.ex') &&
-          message.includes('CMS.Passport.Store.global_facts'),
+          message.includes('Passport.Store.global_facts'),
       ),
       true,
     )

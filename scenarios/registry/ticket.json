@@ -1,0 +1,69 @@
+[
+  {
+    "id": "ticket.kanban",
+    "checks": {
+      "e2e": {
+        "tests": ["community.kanban.read"]
+      },
+      "sql": {
+        "cases": ["multi-column"]
+      }
+    }
+  },
+  {
+    "id": "ticket.transition",
+    "checks": {
+      "sql": {
+        "cases": ["user-start", "worker-complete", "user-workers-incomplete", "case-resolve"]
+      }
+    }
+  },
+  {
+    "id": "ticket.publish",
+    "checks": {
+      "sql": {
+        "cases": ["reviewed-draft"]
+      }
+    }
+  },
+  {
+    "id": "ticket.unpublish",
+    "checks": {
+      "sql": {
+        "cases": ["public-to-draft"]
+      }
+    }
+  },
+  {
+    "id": "ticket.page",
+    "checks": {
+      "sql": {
+        "cases": ["public-and-internal"]
+      }
+    }
+  },
+  {
+    "id": "ticket.detail",
+    "checks": {
+      "sql": {
+        "cases": ["visibility"]
+      }
+    }
+  },
+  {
+    "id": "ticket.timeline",
+    "checks": {
+      "sql": {
+        "cases": ["window"]
+      }
+    }
+  },
+  {
+    "id": "ticket.move",
+    "checks": {
+      "sql": {
+        "cases": ["column-scale", "contended-community"]
+      }
+    }
+  }
+]

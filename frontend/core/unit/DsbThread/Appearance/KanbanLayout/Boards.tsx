@@ -1,9 +1,10 @@
+import * as Icon from '@groupher/icons/site'
+
 import { INIT_KANBAN_BOARDS } from '~/const/dashboard'
 import { KANBAN_BOARD } from '~/const/thread'
 import usePrimaryColor from '~/hooks/usePrimaryColor'
 import useTrans from '~/hooks/useTrans'
 import useTwBelt from '~/hooks/useTwBelt'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TKanbanBoard } from '~/spec'
 
 import { FIELD } from '../../constant'
@@ -61,7 +62,7 @@ export default function Boards() {
                 rainbow(primaryColor, 'border'),
               )}
             >
-              <CheckedSVG
+              <Icon.Check
                 className={cn('size-3.5', activeBoardSet.has(value) ? fill('button.fg') : 'hidden')}
               />
             </div>

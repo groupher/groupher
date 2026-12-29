@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/CheckBold'
-import CloseCrossSVG from '~/icons/CloseCross'
 
 import useSalon, { cn } from '../salon/compare_dev'
 import HighWay from './HighWay'
@@ -22,7 +22,7 @@ export default function CompareDev() {
         <div className={s.greenDiffBar} />
 
         <div className={s.ourlabel}>
-          <CheckSVG className={cn(s.checkIcon, s.fillGreen)} />
+          <Icon.Check className={cn(s.checkIcon, s.fillGreen)} />
           {t('landing.compare.our_label')}
         </div>
 
@@ -33,7 +33,7 @@ export default function CompareDev() {
         <div className={s.redDiffBar} />
 
         <div className={s.theirlabel}>
-          <CloseCrossSVG className={cn(s.checkIcon, s.fillRed)} />
+          <Icon.Close className={cn(s.checkIcon, s.fillRed)} />
           {t('landing.compare.their_label')}
         </div>
         <HighWay />

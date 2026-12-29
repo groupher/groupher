@@ -1,0 +1,110 @@
+{
+  "status": "passed_supplied_workload",
+  "test_seed": 263052,
+  "test_result": "1 passed, 0 failures, 149.2 seconds",
+  "scope": "Analysis-only logical-hour recovery; immutable bulk backlog plus actual append/4 current producers; not real Interaction or one hour wall-clock pause",
+  "raw_file": ".playwright/interaction-a0/analysis-load-r2.json",
+  "raw_sha256": "e2f383310fe5b8a91e5750ec6e02393e24a49016c3d13c36a7ce8cb971e667fe",
+  "sources": {
+    "scripts/experiments/interaction-a0/stats.exs": "243c8c6fcad610dd1843b09879d220ba19646ff4abd68f95d25c91287eaa7c03",
+    "scripts/experiments/interaction-a0/stats-cost.exs": "6766d949c33e1d195b48a2fd881b6264653af8070081d7ca18e6a05e41eaa9ff",
+    "scripts/experiments/interaction-a0/analysis.exs": "d69fcbb7866842103cd1707e485be133b680ccec3b93b2f9a60ec5f5df5e9c40",
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "714c20576547f03bcc07e68880d95c9c8eb5a322f2275d5c5baec7adf28e6854",
+    "scripts/experiments/interaction-a0/runtime.exs": "ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1",
+    "backend/api/test/performance/interaction_a0/stats_cost_test.exs": "4c895aa1bd3710b29989a0cf655c9dd093baf81a78b9cd8e71bfa4bb33f222ff",
+    "backend/api/test/performance/interaction_a0/analysis_test.exs": "ef319c393a75628d9bd3cf1b52695f91c5809346640077fff9bddf79626c9d95",
+    "backend/api/test/performance/interaction_a0/analysis_archive_test.exs": "a19033d3241d0a6f93a46c5fa631c81de869e7237e542e706b2571519fe022c0",
+    "backend/api/test/performance/interaction_a0/analysis_load_test.exs": "d71efc6113d34a315261bf87c1dd7639f6305d15d24f568420cb144639d62224"
+  },
+  "rows": [
+    {
+      "strategy": "immediate",
+      "storage_before": 318914560,
+      "catchup_us": 58864709,
+      "backlog_events": 720000,
+      "logical_pause_seconds": 3600,
+      "historical_net": 432000,
+      "today_input": {
+        "events": 1000,
+        "elapsed_us": 5001470,
+        "requested_spacing_ms": 5
+      },
+      "final_yesterday": 432001,
+      "final_total": 433051,
+      "query_count": 83458,
+      "query_us": 50224671,
+      "query_time_samples": 83458,
+      "queue_us": 285496,
+      "queue_time_samples": 13623,
+      "storage_after": 511205376,
+      "metrics": {
+        "strategy": "immediate",
+        "target": 1797657087116354,
+        "consumed": 721051,
+        "cutoff": 48,
+        "batch": 500,
+        "poll_ms": 10,
+        "max_defer_ms": 500,
+        "base_backoff_ms": 20,
+        "max_backoff_ms": 200,
+        "oldest": null,
+        "retry_at": null,
+        "conflicts": 0,
+        "calculations": 1457,
+        "discarded": 0
+      },
+      "interval_count": 1457,
+      "maximum_interval_hours": 48
+    },
+    {
+      "strategy": "merged",
+      "storage_before": 511205376,
+      "catchup_us": 70758291,
+      "backlog_events": 720000,
+      "logical_pause_seconds": 3600,
+      "historical_net": 432000,
+      "today_input": {
+        "events": 1000,
+        "elapsed_us": 5147676,
+        "requested_spacing_ms": 5
+      },
+      "final_yesterday": 432001,
+      "final_total": 433051,
+      "query_count": 63632,
+      "query_us": 62810643,
+      "query_time_samples": 63632,
+      "queue_us": 306329,
+      "queue_time_samples": 8472,
+      "storage_after": 635199488,
+      "metrics": {
+        "strategy": "merged",
+        "target": 1797657154656925,
+        "consumed": 721051,
+        "cutoff": 48,
+        "batch": 500,
+        "poll_ms": 10,
+        "max_defer_ms": 500,
+        "base_backoff_ms": 20,
+        "max_backoff_ms": 200,
+        "oldest": null,
+        "retry_at": null,
+        "conflicts": 0,
+        "calculations": 128,
+        "discarded": 0
+      },
+      "interval_count": 128,
+      "maximum_interval_hours": 48
+    }
+  ],
+  "limitations": [
+    "total database CPU",
+    "exact connection occupancy",
+    "production retention cleanup",
+    "single ordered pair, not a stable strategy ranking",
+    "current producer emits 1000 events for about five seconds, not throughout the full historical catchup; longer continuous recovery remains to validate",
+    "zero discarded calculations does not test the scheduler backoff path"
+  ],
+  "before_index_plan": ".playwright/interaction-a0/analysis-load-r1-mid-backlog-plan.json",
+  "after_index_plan": ".playwright/interaction-a0/analysis-load-r2-prior-backlog-after-index.json"
+}

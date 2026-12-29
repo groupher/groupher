@@ -87,8 +87,8 @@ defmodule GroupherServer.Accounts.ProfileViewTracker.Record do
       error ->
         report_revalidation_failure(profile.id, Exception.message(error))
     catch
-      kind, reason ->
-        report_revalidation_failure(profile.id, {kind, reason})
+      error_type, reason ->
+        report_revalidation_failure(profile.id, {error_type, reason})
     end
 
     public_result(result)

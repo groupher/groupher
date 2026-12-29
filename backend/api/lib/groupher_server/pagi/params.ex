@@ -7,6 +7,10 @@ defmodule GroupherServer.Pagi.Params do
       GraphQL input -> Pagi.from_input/1 -> domain position -> ORM Pagi execution
   """
 
+  alias GroupherServer.Pagi
+  alias Pagi.ErrorCat
+  alias Helper.ORM.Pagi.Config
+
   defmodule Offset do
     @moduledoc """
     Forward offset pagination parameters.
@@ -47,7 +51,7 @@ defmodule GroupherServer.Pagi.Params do
 
   @doc "Normalizes canonical pagination input using the resource's effective size default."
   @spec from_input(input(), pos_integer()) :: {:ok, t() | nil} | {:error, term()}
-  def from_input(input, default_size \\ 20)
+  def from_input(input, default_size \\ Config.platform_default_size())
   def from_input(nil, _default_size), do: {:ok, nil}
   def from_input(%Offset{} = params, _default_size), do: {:ok, params}
   def from_input(%Cursor{} = params, _default_size), do: {:ok, params}
@@ -90,9 +94,6 @@ defmodule GroupherServer.Pagi.Params do
   def revision(%{offset: input}) when is_map(input), do: Map.get(input, :config_revision)
   def revision(%{cursor: input}) when is_map(input), do: Map.get(input, :config_revision)
   def revision(_input), do: nil
-  alias GroupherServer.{Pagi}
-  alias Pagi.ErrorCat
-  alias Helper.ORM.Pagi.Config
   @default_max_offset_page 10_000
 
   @doc "Validates position, size, depth and effective revision for every Pagi execution backend."

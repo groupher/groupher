@@ -1,0 +1,155 @@
+{
+  "scope": "single valid G3 hotspot diagnostic, autonomous minimal Stats; not repeated acceptance or all consumers",
+  "summary": ".playwright/interaction-a0/diagnostic-p2-g3-hotspot-c24-r1/summary.json",
+  "summary_sha256": "fc644365aeb2978f8fff8853ea820101c3bf4614df45cb5a573a846121a82447",
+  "raw_report_sha256": "5f574a20b17eb673bc4fc85c81e6de588e7744ba75ff52e90d5b9c9943c13441",
+  "manifest": {
+    "started_at": "2026-12-19T04:46:42.943058+00:00",
+    "sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+    "per_window_empty_database": true,
+    "database_reset_log": "database-reset.log",
+    "root": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher",
+    "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test",
+    "args": {
+      "group": "g3",
+      "case": "hotspot",
+      "concurrency": 24,
+      "requests": 36000,
+      "window_ms": 30000,
+      "label": "diagnostic-p2-g3-hotspot-c24-r1",
+      "cost": false,
+      "fixture": "prior_state"
+    },
+    "background": "continuous minimal Stats",
+    "test_sha256": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186",
+    "runtime_profile": "p2-ordinary-pools-full-g0-background",
+    "job_schema": "a0_boundary_jobs",
+    "pool_sizes": {
+      "foreground": 20,
+      "background": 2,
+      "oban_notifier_connections": 1
+    },
+    "environment": {
+      "INTERACTION_LOAD_FORMAL": "1",
+      "A0_GROUP": "g3",
+      "A0_COST": "0",
+      "A0_FIXTURE": "prior_state",
+      "INTERACTION_LOAD_DIAGNOSTIC": "0",
+      "INTERACTION_LOAD_CASES": "hotspot",
+      "INTERACTION_LOAD_MODE": "sustained",
+      "INTERACTION_LOAD_CONCURRENCY": "24",
+      "INTERACTION_LOAD_REQUESTS": "36000",
+      "INTERACTION_LOAD_WINDOW_MS": "30000",
+      "INTERACTION_LOAD_WARMUP_REQUESTS": "64",
+      "INTERACTION_LOAD_DISTRIBUTED_TARGETS": "64",
+      "INTERACTION_LOAD_TEST_TIMEOUT_MS": "1800000",
+      "SCENARIO_GRAPHQL_DIR": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/graphql",
+      "INTERACTION_LOAD_REPORT": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/diagnostic-p2-g3-hotspot-c24-r1/report.ndjson"
+    },
+    "experiment_sources": {
+      "scripts/experiments/interaction-a0/runtime.exs": "ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1",
+      "scripts/experiments/interaction-a0/cost.exs": "a06bbd5b2cc9160b84c712f40de79f34084377304a8d14f1c8ddd04e9b4e35ce",
+      "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+      "scripts/experiments/interaction-a0/boundary-background.exs": "84c22a223461ee603073b8a7871743eb7576e10fe1f2d88224ffb50c662939dc",
+      "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+      "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186"
+    },
+    "request_documents": {
+      "UpvotePost.graphql": "45f5837d3dce9f54db1af8762b90a7f3dc365fe833250ce7c711db0cc2b89b74",
+      "UndoUpvotePost.graphql": "e39482a6eceecef9be12273c743f9296f75a45646ee0865bc7eb05820333e0c0"
+    },
+    "finished_at": "2026-12-19T04:50:44.057021+00:00",
+    "exit_code": 0
+  },
+  "result": {
+    "ordinary_read_probes": [],
+    "sent_distinct_article_targets": 1,
+    "job_schema": "a0_boundary_jobs",
+    "load_mode": "sustained",
+    "requests_per_second": 381.2,
+    "requested_count": 36000,
+    "experiment_group": "g3",
+    "end_backlog": {
+      "source_events": 0,
+      "pending_units": 0
+    },
+    "warmup_requests": 64,
+    "completed_count": 11436,
+    "diagnostic": false,
+    "window_start_us": -576460693269203,
+    "successful_requests_per_second": 381.2,
+    "initial_backlog": {
+      "source_events": 0,
+      "pending_units": 0
+    },
+    "started_count": 11456,
+    "client_timeout_count": 0,
+    "native_event_acknowledgements": null,
+    "drain_requests_per_second": 381.36355914732087,
+    "in_flight": 20,
+    "aggregate_cost": null,
+    "time_unknown": 20,
+    "not_started_after_checkout_count": 4,
+    "drain_ms": 30039.577,
+    "fixture_profile": "prior_state",
+    "distinct_article_targets": 1,
+    "harness_drain_ms": 30483.416,
+    "mode": "hotspot",
+    "admitted_count": 11460,
+    "window_end_us": -576460663269203,
+    "drain_successful_per_second": 381.36355914732087,
+    "window_ms": 30000,
+    "outcome_matrix": {
+      "command.committed/CHANGED/1": 11456
+    },
+    "confirmed_changed_in_window": 11436,
+    "completed_after_window": 20,
+    "window_start_utc": "2026-12-19T04:47:41.901957Z",
+    "pool_exhausted_before_deadline": false,
+    "concurrency": 24,
+    "unresolved_count": 0,
+    "not_started_count": 24544,
+    "final_backlog": {
+      "source_events": 0,
+      "pending_units": 0
+    },
+    "runtime_profile": "p2-ordinary-pools-full-g0-background",
+    "background_drain_us": 384,
+    "background_mode": "continuous",
+    "failed_count": 0,
+    "client_exit_count": 0,
+    "ordinary_read_rate_hz": null,
+    "successful_count": 11436,
+    "changes_per_second": 381.2,
+    "latency_all_sent_including_drain": {
+      "total_us": {
+        "count": 11456,
+        "p50_ms": 41.519,
+        "p95_ms": 174.351,
+        "p99_ms": 391.984
+      },
+      "elapsed_us": {
+        "count": 11456,
+        "p50_ms": 32.668,
+        "p95_ms": 142.964,
+        "p99_ms": 347.606
+      },
+      "checkout_us": {
+        "count": 11456,
+        "p50_ms": 6.724,
+        "p95_ms": 22.118,
+        "p99_ms": 106.131
+      },
+      "connection_setup_us": {
+        "count": 11456,
+        "p50_ms": 0.84,
+        "p95_ms": 3.254,
+        "p99_ms": 17.606
+      }
+    },
+    "scope": "report-only baseline; not an architecture acceptance decision",
+    "source_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+    "tool_sha256": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186",
+    "background": "continuous minimal Stats"
+  }
+}

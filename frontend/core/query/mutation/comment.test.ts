@@ -11,6 +11,7 @@ import { commentQueries } from '../comment'
 import { articleQueryKeys, commentKeys, viewerQueryKeys } from '../key'
 import {
   commentUpvoteOperation,
+  commentEmotionOperation,
   deleteCommentOperation,
   createCommentOperation,
   insertPendingComment,
@@ -21,6 +22,7 @@ import {
   updateCommentEmotion,
   replyCommentOperation,
 } from './comment'
+import { writeCommentReactionReceipt } from './commentReactionReceipt'
 import { markChange, rollbackChanges } from './optimistic/effects'
 import { executeOptimisticOperation } from './optimistic/execute'
 
@@ -80,6 +82,49 @@ describe('comment query mutation helpers', () => {
     )
     expect(cancelTargets.every(({ exact }) => exact === true)).toBe(true)
     expect(authorityTargets.every((authorityTarget) => !('exact' in authorityTarget))).toBe(true)
+  })
+
+  it('toggles the newest overlapping viewer batch or confirmed receipt for the current account', () => {
+    const queryClient = new QueryClient()
+    const articleKey = 'home:POST:42'
+    const articlePath = { community: 'home', thread: THREAD.POST, innerId: '42' }
+    const target = {
+      comment: root,
+      scope,
+      articlePath,
+      articleKey,
+      commentInnerId: '1',
+      commentPath: { article: articlePath, innerId: '1' },
+    }
+    const context = { queryClient, accountScope: 'reaction-test', commandId: 'toggle' }
+    const state = { viewerHasUpvoted: true, emotionFlags: { HEART: true }, observedAt: 2 }
+    queryClient.setQueryData(
+      viewerQueryKeys.commentStates(context.accountScope, articleKey, ['1']),
+      {
+        '1': { viewerHasUpvoted: false, emotionFlags: { HEART: false }, observedAt: 1 },
+      },
+    )
+    queryClient.setQueryData(
+      viewerQueryKeys.commentStates(context.accountScope, articleKey, ['1', '2']),
+      { '1': state },
+    )
+    expect(commentUpvoteOperation.read(context, target)).toBe(true)
+    expect(commentEmotionOperation.read(context, { ...target, emotionName: 'HEART' })).toBe(true)
+    writeCommentReactionReceipt({
+      commandId: 'confirmed',
+      accountScope: context.accountScope,
+      articleKey,
+      commentRef: '1',
+      viewerState: {
+        ...state,
+        viewerHasUpvoted: false,
+        emotionFlags: { HEART: false },
+        observedAt: 3,
+      },
+    })
+    expect(commentUpvoteOperation.read(context, target)).toBe(false)
+    expect(commentEmotionOperation.read(context, { ...target, emotionName: 'HEART' })).toBe(false)
+    window.sessionStorage.clear()
   })
 
   it('keeps lifecycle authority targets free of cancellation filters', () => {

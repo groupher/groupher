@@ -1,6 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC, SVGProps } from 'react'
-
-import LinkOutsideSVG from '~/icons/LinkOutside'
 
 import useSalon from './salon/action'
 
@@ -11,18 +10,18 @@ type TProps = {
   external?: boolean
 }
 
-const MenuItem: FC<TProps> = ({ title, desc, Icon, external = false }) => {
+const MenuItem: FC<TProps> = ({ title, desc, Icon: LocalIconGlyph, external = false }) => {
   const s = useSalon()
 
   return (
     <button type='button' className={s.menuItem}>
       <span className={s.menuIconBox}>
-        <Icon className={s.menuIcon} />
+        <LocalIconGlyph className={s.menuIcon} />
       </span>
       <span className={s.menuText}>
         <span className={s.menuTitle}>
           {title}
-          {external && <LinkOutsideSVG className={s.menuExternalIcon} />}
+          {external && <Icon.OpenExternal className={s.menuExternalIcon} />}
         </span>
         <span className={s.menuDesc}>{desc}</span>
       </span>

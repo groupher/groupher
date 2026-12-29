@@ -16,9 +16,32 @@ if (!address || typeof address === 'string') throw new Error('worker_smoke_port_
 await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
 
 const baseUrl = `http://127.0.0.1:${address.port}`
-const child = spawn('cf', ['dev', '--mode', 'development', '--port', `${address.port}`], {
-  stdio: ['ignore', 'pipe', 'pipe'],
-})
+const child = spawn(
+  process.execPath,
+  [
+    'x',
+    '--bun',
+    '--no-install',
+    'cf',
+    'dev',
+    '--mode',
+    'development',
+    '--',
+    '--host',
+    '127.0.0.1',
+    '--port',
+    `${address.port}`,
+  ],
+  {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      IMPORT_PREVIEW_SECRET: 'smoke-test-preview-secret',
+      SERVICE_AUTH_CLIENT_ID: 'smoke-test',
+      SERVICE_AUTH_CLIENT_SECRET: 'smoke-test-secret',
+    },
+  },
+)
 let output = ''
 child.stdout.setEncoding('utf8').on('data', (chunk) => (output += chunk))
 child.stderr.setEncoding('utf8').on('data', (chunk) => (output += chunk))

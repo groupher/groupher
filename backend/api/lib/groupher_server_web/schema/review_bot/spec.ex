@@ -46,7 +46,7 @@ defmodule GroupherServerWeb.Schema.ReviewBot.Spec do
     field(:id, non_null(:id))
     @desc "Identifies the community that owns this policy, or is null for platform policy."
     field(:community_id, :id)
-    @desc "Identifies the kind of content governed by this policy."
+    @desc "Identifies the type of content governed by this policy."
     field(:subject_type, non_null(:review_bot_subject_type))
     @desc "Determines when reviewed content becomes visible."
     field(:review_mode, non_null(:review_bot_mode))

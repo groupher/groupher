@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "场景执行器报告",
+  "type": "object",
+  "required": [
+    "version",
+    "plan",
+    "commit",
+    "side",
+    "check",
+    "workflow",
+    "run",
+    "attempt",
+    "job",
+    "toolchain",
+    "lockfile",
+    "measurement",
+    "mode",
+    "durationMs",
+    "status",
+    "samples",
+    "artifact"
+  ],
+  "if": { "properties": { "check": { "const": "system" } } },
+  "then": {
+    "required": ["shard", "revision"],
+    "properties": {
+      "samples": {
+        "maxItems": 1,
+        "items": {
+          "required": ["steps"],
+          "properties": {
+            "status": { "enum": ["passed", "failed"] },
+            "failure": {
+              "type": "object",
+              "required": ["type"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "assertion",
+                    "error",
+                    "invalid_step",
+                    "incomplete",
+                    "interrupted",
+                    "timeout"
+                  ]
+                },
+                "step": { "type": "string" },
+                "stage": {
+                  "enum": ["environment", "seed-prepare", "seed-user", "session", "actor", "case"]
+                },
+                "diagnostic": {
+                  "enum": [
+                    "create-user",
+                    "login-user",
+                    "grant-owner",
+                    "create-community",
+                    "invite-admin",
+                    "accept-admin",
+                    "target-check",
+                    "command-exit",
+                    "invalid-json",
+                    "envelope-mismatch",
+                    "community-mismatch",
+                    "account-mismatch"
+                  ]
+                }
+              }
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["step", "status"],
+                "additionalProperties": false,
+                "properties": {
+                  "step": { "type": "string" },
+                  "status": { "enum": ["passed", "failed"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "environment": { "enum": ["local", "github"] },
+    "stage": { "enum": ["environment", "supervisor", "cleanup"] },
+    "seedRun": { "type": "string", "pattern": "^sys-[a-f0-9]{24}$" },
+    "instanceId": { "type": "string", "minLength": 1 },
+    "cleanup": { "enum": ["cleaned", "pending"] },
+    "blocked": { "type": "boolean" },
+    "shard": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
+    "revision": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
+    "version": { "const": 1 },
+    "plan": { "$ref": "#/$defs/hash" },
+    "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "side": { "enum": ["baseline", "candidate"] },
+    "check": { "enum": ["system", "e2e", "sql", "bundle", "load"] },
+    "workflow": { "type": "string" },
+    "job": { "type": "string" },
+    "run": { "type": "string" },
+    "attempt": { "type": "string" },
+    "toolchain": { "type": "object" },
+    "lockfile": { "$ref": "#/$defs/hash" },
+    "measurement": { "anyOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] },
+    "mode": { "enum": ["full", "selected"] },
+    "durationMs": { "type": "integer", "minimum": 0 },
+    "status": { "type": "integer" },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "status"],
+        "properties": {
+          "key": { "type": "string" },
+          "status": { "type": "string" },
+          "dimensions": { "type": "object" },
+          "metrics": { "type": "object" }
+        }
+      }
+    },
+    "artifact": { "$ref": "#/$defs/hash" }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

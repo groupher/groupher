@@ -1,13 +1,13 @@
 defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Monitor, Passport}
   alias GroupherServerWeb.Schema
 
   @query """
   query($community: String!, $filter: CommunityLogFilter) {
     pagedCommunityLogs(community: $community, filter: $filter) {
-      entries { eventId event level httpRequestId }
+      entries { eventId event level requestId }
       hasNextPage
     }
     communityLogStats(community: $community, filter: $filter) { retainedAfter buckets { day info warning error } }
@@ -19,7 +19,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      CMS.logs_record(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.committed",
@@ -49,7 +49,7 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      CMS.logs_record(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.completed",
@@ -73,13 +73,74 @@ defmodule GroupherServer.Test.Query.CMS.CommunityLoggerTest do
              Absinthe.run(@query, Schema, variables: variables, context: %{cur_user: member})
   end
 
+  test "兄弟字段及别名各自执行社区授权" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, stranger} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, other} = mock_community(stranger)
+
+    query = """
+    query($allowed: String!, $denied: String!) {
+      allowed: pagedCommunityLogs(community: $allowed) { hasNextPage }
+      denied: pagedCommunityLogs(community: $denied) { hasNextPage }
+      again: pagedCommunityLogs(community: $allowed) { hasNextPage }
+    }
+    """
+
+    assert {:ok, %{data: data, errors: [%{path: ["denied"]}]}} =
+             Absinthe.run(query, Schema,
+               variables: %{"allowed" => community.slug, "denied" => other.slug},
+               context: %{cur_user: owner}
+             )
+
+    assert data["allowed"] == %{"hasNextPage" => false}
+    assert data["again"] == data["allowed"]
+    assert data["denied"] == nil
+  end
+
+  test "同一 GraphQL operation 中两个社区和平台字段使用独立授权事实" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, another_owner} = db_insert(:user)
+    {:ok, platform} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    {:ok, other} = mock_community(another_owner)
+
+    Repo.insert!(%Passport.Model.GlobalPassport{
+      user_id: platform.id,
+      permissions: %{"logger.platform.read" => true}
+    })
+
+    query = """
+    query($one: String!, $two: String!) {
+      one: pagedCommunityLogs(community: $one) { hasNextPage }
+      two: pagedCommunityLogs(community: $two) { hasNextPage }
+      platform: pagedPlatformLogs { hasNextPage }
+      __typename
+    }
+    """
+
+    for {actor, allowed} <- [{owner, "one"}, {another_owner, "two"}, {platform, "platform"}] do
+      assert {:ok, %{data: data, errors: errors}} =
+               Absinthe.run(query, Schema,
+                 variables: %{"one" => community.slug, "two" => other.slug},
+                 context: %{cur_user: actor}
+               )
+
+      assert data[allowed] == %{"hasNextPage" => false}
+      assert is_binary(data["__typename"])
+      denied = ["one", "two", "platform"] -- [allowed]
+      assert Enum.sort(Enum.map(errors, &hd(&1.path))) == Enum.sort(denied)
+      assert Enum.all?(denied, &is_nil(data[&1]))
+    end
+  end
+
   test "外社区 ID 和不存在 ID 返回相同不可见结果" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
     {:ok, other} = mock_community(owner)
 
     {:ok, event} =
-      CMS.logs_record(%{
+      Monitor.record_log(%{
         community_id: other.id,
         component: "command",
         event: "command.completed",

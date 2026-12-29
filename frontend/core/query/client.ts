@@ -1,9 +1,9 @@
 import { activityQueries } from './activity'
-import { apiTokenQueries } from './apiToken'
 import { articleQueries } from './article'
 import { articleActivityQueries } from './articleActivity'
 import { commentQueries } from './comment'
 import { communityQueries } from './community'
+import { credentialQueries } from './credentials'
 import { dsbQueries } from './dsb'
 import { mentionsGraphQueries } from './mentionsGraph'
 import { pressQueries } from './press'
@@ -13,7 +13,7 @@ import { wallpaperQueries } from './wallpaper'
 import { wallpaperEditorQueries } from './wallpaperEditor'
 
 export const Q = {
-  apiToken: apiTokenQueries,
+  credential: credentialQueries,
   activity: activityQueries,
   article: articleQueries,
   articleActivity: articleActivityQueries,

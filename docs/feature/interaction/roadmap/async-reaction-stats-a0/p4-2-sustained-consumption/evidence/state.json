@@ -1,0 +1,25 @@
+{
+  "status": "stopped_invalid",
+  "windows": [
+    {
+      "index": 1,
+      "name": "hotspot",
+      "targets": 1,
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-2-formal-20261220-01/01-hotspot",
+      "status": "recorded",
+      "formal_started": true,
+      "exit_code": 0,
+      "drain_us": 26653354,
+      "integrity": true
+    },
+    {
+      "index": 2,
+      "name": "distributed",
+      "targets": 64,
+      "directory": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p4-2-formal-20261220-01/02-distributed",
+      "status": "invalid",
+      "formal_started": true,
+      "exit_code": 2
+    }
+  ]
+}

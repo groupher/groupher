@@ -5,7 +5,7 @@ describe('theme cookie domain', () => {
     'uses the default domain for $host',
     ({ host, domain }) => {
       expect(getThemeCookieDomain(host)).toBe(domain)
-      expect(getThemeCookieDomain(`dash.${host}`)).toBe(domain)
+      expect(getThemeCookieDomain(`ws.${host}`)).toBe(domain)
     },
   )
 

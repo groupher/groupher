@@ -51,7 +51,7 @@ export default function useCommentDeepLink(
   const targetQuery = useQuery({
     queryKey: [
       ...viewerQueryKeys.all,
-      accountScope ?? 'anonymous',
+      accountScope,
       'comment-deep-link',
       article.community,
       article.thread,
@@ -59,7 +59,10 @@ export default function useCommentDeepLink(
       target,
     ],
     enabled: !loading && Boolean(target && article.innerId && !inPage),
+    staleTime: 0,
     gcTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
     queryFn: async ({ signal }) => {
       const result = await browserGraphQLRequest(
         S.oneComment,
@@ -72,7 +75,10 @@ export default function useCommentDeepLink(
     },
   })
 
-  const loaded = targetQuery.data
+  const loaded =
+    targetQuery.isFetchedAfterMount && !targetQuery.isFetching && !targetQuery.isError
+      ? targetQuery.data
+      : null
   const overlay = !loading && loaded && target && !inPage ? loaded : null
 
   useEffect(() => {

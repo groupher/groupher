@@ -285,7 +285,7 @@ export const findExportedCallableDocumentationIssues = (source, options) => {
 
 const checkExportedCallables = () => {
   const sourceRoots = [
-    ...['core', 'community', 'dash', 'apply', 'widget', 'landing', 'inspire-me', 'mock-server'].map(
+    ...['core', 'community', 'workspace', 'apply', 'widget', 'landing', 'inspire-me', 'mock-server'].map(
       (app) => path.join(root, 'frontend', app),
     ),
     ...backendApps.map((app) => path.join(root, 'backend', app)),
@@ -430,8 +430,8 @@ const checkElixirSharedFunctions = () => {
     'backend/api/lib/groupher_server/cms/gate.ex',
     'backend/api/lib/groupher_server/cms/communities/lifecycle.ex',
     'backend/api/lib/groupher_server/cms/doc_tree/publish/lifecycle.ex',
-    'backend/api/lib/groupher_server/cms/passport/authorization.ex',
-    'backend/api/lib/groupher_server/cms/passport/catalog.ex',
+    'backend/api/lib/groupher_server/cms/gate/passport_access/authorization.ex',
+    'backend/api/lib/groupher_server/passport/catalog.ex',
     'backend/api/lib/groupher_server/cms/outbox/workflow.ex',
     ...walk(path.join(root, 'backend/api/lib/groupher_server/cms/outbox/workflow'), (file) =>
       file.endsWith('.ex'),
@@ -728,7 +728,7 @@ const documentationAppDirectories = [
   'auth',
   'community',
   'import',
-  'dash',
+  'workspace',
   'converter',
   'gateway',
   'posthouse',

@@ -98,7 +98,7 @@ defmodule GroupherServer.CMS.Communities.Admins.Commands.Remove do
   defp authorize_locked(_community, %CommunityAdmin{user_id: id}, %User{id: id}), do: {:ok, :pass}
 
   defp authorize_locked(community, _member, actor) do
-    with {:ok, scope} <- CMS.Passport.load_community_scope(actor, community),
+    with {:ok, scope} <- CMS.Gate.PassportAccess.community_scope(actor, community),
          true <- scope.global.is_root or scope.community.is_lord do
       {:ok, :pass}
     else

@@ -34,9 +34,9 @@ function fixture(repoRoot = REPO_ROOT) {
       return Response.json({
         services: [
           {
-            id: 'dash',
+            id: 'workspace',
             status: 'running',
-            portlessAppUrl: 'https://dash.groupher.localhost/home/overview',
+            portlessAppUrl: 'https://ws.groupher.localhost/home/overview',
           },
         ],
       })
@@ -47,8 +47,8 @@ function fixture(repoRoot = REPO_ROOT) {
 
 test('start uses the existing Hub API and preserves its default dependency mode', async () => {
   const { calls, request } = fixture()
-  await runHubCommand(['start', 'dash'], request)
-  assert.deepEqual(calls.at(-1), { path: '/api/services/dash/start', body: {} })
+  await runHubCommand(['start', 'workspace'], request)
+  assert.deepEqual(calls.at(-1), { path: '/api/services/workspace/start', body: {} })
 })
 
 test('a cold start chain has time beyond the Phoenix readiness window', async (t) => {
@@ -59,14 +59,14 @@ test('a cold start chain has time beyond the Phoenix readiness window', async (t
     return realTimeout(milliseconds)
   })
   const { request } = fixture()
-  await runHubCommand(['start', 'dash'], request)
+  await runHubCommand(['start', 'workspace'], request)
   assert.ok(timeouts.includes(240_000))
   assert.ok(timeouts.includes(5_000))
 })
 
 test('a Hub from another worktree cannot be controlled', async () => {
   const { calls, request } = fixture(tmpdir())
-  await assert.rejects(runHubCommand(['restart', 'dash'], request), /another worktree/)
+  await assert.rejects(runHubCommand(['restart', 'workspace'], request), /another worktree/)
   assert.equal(calls.length, 1)
 })
 
@@ -127,8 +127,8 @@ test('identity reports only a verified registered instance without starting serv
 test('URL lookup rechecks the environment and returns only the canonical URL', async () => {
   const { calls, request } = fixture()
   assert.equal(
-    await runHubCommand(['url', 'dash'], request),
-    'https://dash.groupher.localhost/home/overview',
+    await runHubCommand(['url', 'workspace'], request),
+    'https://ws.groupher.localhost/home/overview',
   )
   assert.equal(calls.at(-1)?.path, '/api/environment/ensure')
 })
@@ -137,7 +137,7 @@ test('Hub outage does not silently launch a replacement server', async () => {
   const request: typeof fetch = async () => {
     throw new Error('connection refused')
   }
-  await assert.rejects(runHubCommand(['start', 'dash'], request), /Start it with make dev/)
+  await assert.rejects(runHubCommand(['start', 'workspace'], request), /Start it with make dev/)
 })
 
 test('an old Hub SPA fallback is reported as an outdated API', async () => {
@@ -150,7 +150,7 @@ test('an old Hub SPA fallback is reported as an outdated API', async () => {
 
 test('invalid modes and unknown services do not reach process-control endpoints', async () => {
   const { calls, request } = fixture()
-  await assert.rejects(runHubCommand(['start', 'dash', '3103'], request), /Usage:/)
+  await assert.rejects(runHubCommand(['start', 'workspace', '3103'], request), /Usage:/)
   assert.equal(calls.length, 0)
   await assert.rejects(runHubCommand(['start', 'unknown'], request), /Unknown Dev Hub service/)
   assert.ok(calls.every(({ path }) => !path.endsWith('/start')))
@@ -159,7 +159,7 @@ test('invalid modes and unknown services do not reach process-control endpoints'
 test('a missing registered run does not fall back to an unscoped request', async () => {
   const { calls, request } = fixture()
   await assert.rejects(
-    run(['start', 'dash'], request, undefined, async () => {
+    run(['start', 'workspace'], request, undefined, async () => {
       throw new Error('No Hub is running')
     }),
     /No Hub is running/,

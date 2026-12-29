@@ -1,0 +1,20 @@
+{
+  "secondary_initial": "stopped",
+  "secondary_final": "stopped",
+  "public_down": true,
+  "owned_registry_run_exists": false,
+  "owned_23_ports_listening": false,
+  "primary_status_and_urls_unchanged": true,
+  "environment_configuration_modified": false,
+  "configuration_sha256_unchanged": {
+    "phoenix.env": "beffd93fdf2bed9568b7c92cebec0d040d41908d6ef748a4d49d2d33e945e958"
+  },
+  "seed_run": "review-monitor-1797649057636",
+  "seed_cleanup_status": "cleaned",
+  "seed_closed_users": 4,
+  "owned_browsers_cleaned": true,
+  "interrupted_seed_run": "e2e-monitor-a7284a2b-7",
+  "interrupted_closed_users": 4,
+  "preparation_command_elapsed_ms": 354081,
+  "preparation_wall_including_diagnosis_ms": 476107
+}

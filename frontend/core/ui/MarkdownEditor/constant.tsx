@@ -1,12 +1,4 @@
-import CodePhosphorSVG from '~/icons/CodePhosphor'
-import LinkSVG from '~/icons/Link'
-import ListSVG from '~/icons/ListBullets'
-import ListBulletsSVG from '~/icons/ListBullets'
-import ListChecksSVG from '~/icons/ListChecks'
-import ListNumbersSVG from '~/icons/ListNumbers'
-import QuotesSVG from '~/icons/Quotes'
-import TextBSVG from '~/icons/TextB'
-import TextItalicSVG from '~/icons/TextItalic'
+import * as Icon from '@groupher/icons/site'
 
 import type { TFormatConfig } from './spec'
 import { applyLinePrefix, applyOrderedList, applyWrap } from './utils'
@@ -23,27 +15,27 @@ export const FORMAT_CONFIGS: TFormatConfig[] = [
     action: (textarea, meta) => applyLinePrefix(textarea, '### ', meta.heading),
   },
   {
-    label: <TextBSVG className='size-4 fill-current' />,
+    label: <Icon.TextB className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.bold',
     action: (textarea, meta) => applyWrap(textarea, '**', '**', meta.bold),
   },
   {
-    label: <TextItalicSVG className='size-4 fill-current' />,
+    label: <Icon.TextItalic className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.italic',
     action: (textarea, meta) => applyWrap(textarea, '*', '*', meta.italic),
   },
   {
-    label: <QuotesSVG className='size-4 fill-current' />,
+    label: <Icon.Quotes className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.quote',
     action: (textarea, meta) => applyLinePrefix(textarea, '> ', meta.quote),
   },
   {
-    label: <CodePhosphorSVG className='size-4 fill-current' />,
+    label: <Icon.Code className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.code',
     action: (textarea, meta) => applyWrap(textarea, '`', '`', meta.code),
   },
   {
-    label: <LinkSVG className='size-4 fill-current' />,
+    label: <Icon.Link className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.link',
     action: (textarea, meta) => {
       const { selectionStart, selectionEnd, value } = textarea
@@ -58,22 +50,22 @@ export const FORMAT_CONFIGS: TFormatConfig[] = [
     },
   },
   {
-    label: <ListSVG className='size-4 fill-current' />,
+    label: <Icon.ListBullets className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.lists',
     action: (textarea, meta) => applyLinePrefix(textarea, '- ', meta.listItem),
   },
   {
-    label: <ListNumbersSVG className='size-4 fill-current' />,
+    label: <Icon.ListNumbers className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.ordered_list',
     action: (textarea, meta) => applyOrderedList(textarea, meta.listItem),
   },
   {
-    label: <ListBulletsSVG className='size-4 fill-current' />,
+    label: <Icon.ListBullets className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.unordered_list',
     action: (textarea, meta) => applyLinePrefix(textarea, '- ', meta.listItem),
   },
   {
-    label: <ListChecksSVG className='size-4 fill-current' />,
+    label: <Icon.ListChecks className='size-4 fill-current' />,
     hintKey: 'widgets.markdown_editor.toolbar.task_list',
     action: (textarea, meta) => applyLinePrefix(textarea, '- [ ] ', meta.taskItem),
   },

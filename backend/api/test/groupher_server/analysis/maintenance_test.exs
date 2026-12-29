@@ -12,7 +12,6 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
   alias Analysis.Model.{
     ArticleDailyMetric,
     ArticleHourlyMetric,
-    ArticleHourlySnapshot,
     ArticleParticipant,
     MetricEvent
   }
@@ -52,7 +51,7 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
         binding_id: binding.id,
         article_type: :post,
         article_id: article.id,
-        metric: :upvote_added,
+        metric: :comment_created,
         value: 1,
         actor_type: :all,
         is_authenticated: false,
@@ -81,7 +80,7 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
       binding_id: binding.id,
       article_type: :post,
       article_id: article.id,
-      metric: :upvote_added,
+      metric: :comment_created,
       value: 1,
       actor_type: :all,
       is_authenticated: false,
@@ -102,7 +101,7 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
   end
 
   @tag :independent_connections
-  test "retention reports remaining daily metrics, snapshots and participants when locked" do
+  test "retention reports remaining daily metrics and participants when locked" do
     Sandbox.unboxed_run(Repo, fn ->
       {community, article, _, _} = mock_article(:post)
 
@@ -110,19 +109,6 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
         binding = Repo.get_by!(ArticleBinding, article_id: article.id)
         now = DateTime.utc_now(:second)
         expired = now |> DateTime.add(-2200, :day) |> Helper.Datetime.beginning_of_day()
-
-        retained_snapshot =
-          Repo.insert!(%ArticleHourlySnapshot{
-            article_id: article.id,
-            article_type: :post,
-            metric: "upvote",
-            bucket_started_at: DateTime.add(expired, 1, :hour),
-            pending_count: 0,
-            candidate_revision: 2,
-            candidate_total: 2,
-            interaction_revision: 2,
-            total_after: 2
-          })
 
         fixtures = [
           {%ArticleDailyMetric{
@@ -135,17 +121,6 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
              actor_type: :all,
              value: 1
            }, fn -> Analysis.MetricArchive.expired?(now) end},
-          {%ArticleHourlySnapshot{
-             article_id: article.id,
-             article_type: :post,
-             metric: "upvote",
-             bucket_started_at: expired,
-             interaction_revision: 1,
-             pending_count: 0,
-             candidate_revision: 1,
-             candidate_total: 1,
-             total_after: 1
-           }, fn -> Analysis.HourlySnapshots.expired?(now) end},
           {%ArticleParticipant{article_id: article.id, counted: true, detached_at: expired},
            fn -> Analysis.Participation.expired?(now) end}
         ]
@@ -153,11 +128,17 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
         for {fixture, expired?} <- fixtures do
           row = Repo.insert!(fixture)
           assert_retained_while_locked(row, expired?)
-          _ = Maintenance.delete_expired()
-          refute Repo.get(fixture.__struct__, row.id)
-        end
+          # The test database may contain other retained fixtures. Verify
+          # the actual cleanup transaction and roll it back before releasing only our row.
+          assert {:error, :fixture_cleanup_probe} =
+                   Repo.transaction(fn ->
+                     for _ <- 1..20, do: Maintenance.delete_expired()
+                     refute Repo.get(fixture.__struct__, row.id)
+                     Repo.rollback(:fixture_cleanup_probe)
+                   end)
 
-        assert Repo.get(ArticleHourlySnapshot, retained_snapshot.id)
+          Repo.delete!(row)
+        end
       after
         assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
       end
@@ -187,8 +168,13 @@ defmodule GroupherServer.Test.Analysis.MaintenanceTest do
       assert_receive {:retention_row_locked, pid}, 5_000
       assert pid == locker.pid
       assert expired?.()
-      assert %{more?: true} = Maintenance.delete_expired()
-      assert Repo.get(schema, id)
+
+      assert {:error, :fixture_cleanup_probe} =
+               Repo.transaction(fn ->
+                 assert %{more?: true} = Maintenance.delete_expired()
+                 assert Repo.get(schema, id)
+                 Repo.rollback(:fixture_cleanup_probe)
+               end)
     after
       send(locker.pid, :release)
       assert {:ok, :pass} = Task.await(locker, 10_000)

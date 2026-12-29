@@ -41,7 +41,7 @@ Auth client 登记和真实签发已单独完成，见 [纯鉴权验证记录](m
 
 ```sh
 cd backend/api
-node scripts/mentions_graph_target_report.mjs /tmp/mentions-graph-before.json
+bun scripts/mentions_graph_target_report.mjs /tmp/mentions-graph-before.json
 ```
 
 在输出文件中核对 `database` 与旧库 `groupher_prod_seed_20261104` 完全一致。记录来源计数、缺失正文数、旧 Mention/水位数、旧 worker 的 worker/state 计数以及旧 Outbox event/status 计数。共享 worker 的计数不可当作可整队清除授权。此报告用于旧库回退盘点；新库不迁入这些来源。

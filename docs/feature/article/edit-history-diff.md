@@ -62,7 +62,7 @@ id uuid PK
 article_id uuid NOT NULL FK articles RESTRICT
 sequence bigint NOT NULL CHECK > 0
 actor_type text NOT NULL CHECK IN ('user', 'system')
-actor_id bigint NULL FK account.users RESTRICT
+actor_id bigint NULL FK accounts.users RESTRICT
 source text NOT NULL CHECK IN ('browser', 'import', 'system')
 service_ref text NULL                经验证的服务身份，不是用户身份
 actor_snapshot jsonb NOT NULL
@@ -96,7 +96,7 @@ CHECK ((actor_type = 'user' AND actor_id IS NOT NULL) OR
 - Snapshot 已有 UNIQUE(article_id, id)，本事件表同样声明该约束以支持自引用复合 FK。previous_event 必须是同 WorkingCopy 的较早非 publish 事件，在锁内验证，不允许环。
 - before / after Snapshot 必须属于事件 Article；编辑链 before_revision < after_revision，working_copy_id 非空；before_snapshot 的内容必须等于修改前完整内容，即使 no-op 推进过 revision 也不能错误断链。publish 的 before_snapshot 可以为空（首发），不要求 WorkingCopy 或 revision 存在。
 - create / fork 可无 before_snapshot；同 Article 历史 fork 有 source_snapshot_id。复制为新 Article identity 的 Docs fork 因来源 Snapshot 不属于目标 Article，记录无 source_snapshot_id 的 fork，贡献者结果明确为 unknown，不把 forker 当正文贡献者；source_snapshot_id 仍受同 Article 复合 FK 保护。restore 必须有 source_snapshot_id。previous_event_id 在锁内从同一 WorkingCopy 最后内容事件取得；publish 独立记录旧 Public，不把它串入编辑链。用数据库 CHECK 固定各 type 的必填组合。
-- source_community_id 仅说明实际站点入口，不决定历史归属或授权。删除没有消费者的 source_scope_type 自由文本列；首版不预建枚举或混合 workspace / system 分类。actor FK 与协作事件统一为 account.users RESTRICT，system actor 允许为空；当前账号物理删除保护继续生效，未来受控账号删除须显式处理引用和展示快照，不暗中改变为自动删除 / 置空策略。
+- source_community_id 仅说明实际站点入口，不决定历史归属或授权。删除没有消费者的 source_scope_type 自由文本列；首版不预建枚举或混合 workspace / system 分类。actor FK 与协作事件统一为 accounts.users RESTRICT，system actor 允许为空；当前账号物理删除保护继续生效，未来受控账号删除须显式处理引用和展示快照，不暗中改变为自动删除 / 置空策略。
 - 不在事件存正文副本、用户 token、生成格式全集。Snapshot 是内容权威，事件是操作归因权威，Community Activity 只记录真实站点活动；不能将它当作无站点归属文章的必需投影，也不能用它反推修改链。
 
 ## 4. 保存、恢复、发布的事务

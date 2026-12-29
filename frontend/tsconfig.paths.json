@@ -65,7 +65,7 @@
       "~/proxies/*": ["./core/app/proxies/*"],
       "~/tailwind": ["./core/tailwind"],
       "~/tailwind/*": ["./core/tailwind/*"],
-      "@dash/*": ["./dash/src/*"],
+      "@workspace/*": ["./workspace/src/*"],
       "@community/*": ["./community/src/*"]
     }
   }

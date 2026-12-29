@@ -1,0 +1,36 @@
+{
+  "name": "@groupher/api-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Groupher public API SDK for formal GraphQL operations and Publisher commands.",
+  "files": [
+    "dist",
+    "gql",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "bun x --bun --no-install tsc --project ./tsconfig.json",
+    "prepack": "pnpm run build",
+    "type-check": "bun ../../../scripts/ci/typecheck.mjs --project ./tsconfig.json",
+    "test": "bun x --bun --no-install vitest --config ./vitest.config.mts run",
+    "format": "bun x --bun --no-install oxfmt -c ../../../frontend/core/config/oxfmt.json ./src ./*.ts ./*.json",
+    "format:check": "bun x --bun --no-install oxfmt -c ../../../frontend/core/config/oxfmt.json --check ./src ./*.ts ./*.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

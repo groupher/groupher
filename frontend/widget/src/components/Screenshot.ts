@@ -22,10 +22,10 @@ export function renderScreenshot(
         ${
           item.screenshot.inner
             ? html`<span
-                class=${item.kind === 'point' ? 'shot-point' : 'shot-region'}
+                class=${item.type === 'point' ? 'shot-point' : 'shot-region'}
                 style=${`left:${100 * item.screenshot.inner.x}%;top:${100 * item.screenshot.inner.y}%;width:${100 * item.screenshot.inner.width}%;height:${100 * item.screenshot.inner.height}%`}
                 aria-hidden="true"
-                >${item.kind === 'point' ? index + 1 : nothing}</span
+                >${item.type === 'point' ? index + 1 : nothing}</span
               >`
             : nothing
         }

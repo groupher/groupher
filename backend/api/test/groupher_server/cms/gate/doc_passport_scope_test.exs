@@ -122,7 +122,7 @@ defmodule GroupherServer.Test.CMS.Gate.DocPassportScope do
   end
 
   defp community_passport_scope(actor, community, permissions) do
-    %GroupherServer.CMS.Passport.Scope.Community{
+    %GroupherServer.Passport.Scope.Community{
       actor_id: actor.id,
       community_id: community.id,
       global: %{is_root: false, permissions: %{}},
@@ -136,7 +136,7 @@ defmodule GroupherServer.Test.CMS.Gate.DocPassportScope do
   end
 
   defp article_passport_scope(actor, article) do
-    %GroupherServer.CMS.Passport.Scope.Article{
+    %GroupherServer.Passport.Scope.Article{
       actor_id: actor.id,
       article_id: article.id,
       owner_user_id: article.author.user_id,

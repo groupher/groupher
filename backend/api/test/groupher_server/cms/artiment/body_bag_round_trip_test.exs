@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.Artiment.BodyBagRoundTripTest do
     tsx = Path.join(root, "backend/auth/node_modules/.bin/tsx")
 
     script = ~S"""
-    import { publishArtiment } from './packages/content-publisher/index.ts';
+    import { publishArtiment } from './packages/publisher/index.ts';
     (async () => {
       const value = [{ type: 'tabs', children: [
         { type: 'tab', label: 'First', value: 'one', children: [{ type: 'p', children: [{ text: 'First tab content with sufficient text.' }] }] },
@@ -52,9 +52,9 @@ defmodule GroupherServer.CMS.Artiment.BodyBagRoundTripTest do
     assert public.html =~ "Second tab content"
 
     render_script = ~S"""
-    import React from './packages/content-publisher/node_modules/react/index.js';
-    import { renderToStaticMarkup } from './packages/content-publisher/node_modules/react-dom/server.node.js';
-    import { RichEditorStatic } from './packages/content-publisher/node_modules/@groupher/rich-editor/dist/static.js';
+    import React from './packages/publisher/node_modules/react/index.js';
+    import { renderToStaticMarkup } from './packages/publisher/node_modules/react-dom/server.node.js';
+    import { RichEditorStatic } from './packages/publisher/node_modules/@groupher/rich-editor/dist/static.js';
     const value = JSON.parse(process.argv[1]);
     console.log(renderToStaticMarkup(React.createElement(RichEditorStatic, { value })));
     """

@@ -10,6 +10,9 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   alias CMS.Model.{Article, Comment, CommentReply, Community}
   alias CMS.Tickets.Model.InteractionSource
   alias CMS.Tickets.{FeedbackProjection, Model.InteractionIntent, Model.FeedbackPath}
+  alias Helper.Constant.DBPrefix
+
+  @accounts_prefix DBPrefix.accounts()
 
   @doc "将文章或评论的直接互动投递给引用该来源的 Ticket。"
   def source_changed(resource, user_id, operation_ref \\ nil, initiator \\ nil)
@@ -23,6 +26,102 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       nil -> {:ok, :pass}
       key -> enqueue_source(key, user_id, operation_ref, initiator)
     end
+  end
+
+  @doc "在消费者事务中集合定位实际引用范围，并按当前来源和账号合并变化。"
+  def source_changes(events) do
+    comment_ids =
+      for event <- events,
+          event.target_type == :comment,
+          do: String.to_integer(event.stable_target_ref)
+
+    comment_keys =
+      if comment_ids == [],
+        do: %{},
+        else:
+          Repo.all(
+            from(s in InteractionSource,
+              where: s.comment_id in ^comment_ids,
+              select: {s.comment_id, s.id}
+            )
+          )
+          |> Map.new()
+
+    changes =
+      Enum.flat_map(events, fn event ->
+        key =
+          if event.target_type == :article,
+            do: event.article_ref,
+            else: Map.get(comment_keys, String.to_integer(event.stable_target_ref))
+
+        if key do
+          [
+            %{
+              source_id: key,
+              identity_ref: event.identity_ref,
+              operation_ref: event.operation_ref
+            }
+          ]
+        else
+          []
+        end
+      end)
+
+    ids = changes |> Enum.map(& &1.source_id) |> Enum.uniq()
+
+    if ids == [] do
+      {:ok, :pass}
+    else
+      published =
+        Repo.all(
+          from(p in FeedbackPath,
+            where: p.post_id in ^ids,
+            select: {p.post_id, p.community_id, p.ticket_id}
+          )
+        )
+
+      pending =
+        Repo.all(
+          from(c in InteractionIntent,
+            where: c.post_id in ^ids and is_nil(c.user_id),
+            select: {c.post_id, c.community_id, c.ticket_ids}
+          )
+        )
+        |> Enum.flat_map(fn {id, community, tickets} ->
+          Enum.map(tickets, &{id, community, &1})
+        end)
+
+      scopes = Enum.group_by(published ++ pending, fn {id, _community, _ticket} -> id end)
+
+      changes
+      |> Enum.uniq_by(&{&1.source_id, &1.identity_ref})
+      |> Enum.sort_by(&{&1.source_id, &1.identity_ref})
+      |> Enum.reduce_while({:ok, :pass}, fn change, _ ->
+        case enqueue_scopes(change, Map.get(scopes, change.source_id, [])) do
+          {:ok, _} = result -> {:cont, result}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp enqueue_scopes(change, scopes) do
+    scopes
+    |> Enum.group_by(fn {_, community, _} -> community end, &elem(&1, 2))
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.reduce_while({:ok, :pass}, fn {community, tickets}, _ ->
+      case enqueue(
+             community,
+             change.source_id,
+             change.identity_ref,
+             Enum.uniq(tickets),
+             change.operation_ref,
+             {:frozen, change.identity_ref}
+           ) do
+        {:ok, _} = result -> {:cont, result}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   defp enqueue_source(id, user_id, operation_ref, initiator \\ nil) do
@@ -57,7 +156,9 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   @doc "评论的公开资格改变时，同事务更新被直接回复的评论和该评论自身的绑定。"
   def comment_visibility_changed(comment, previous_state, operation_ref) do
     # 先处理可能需要锁 Ticket 的发布变更，再与普通互动一样追加待办。
-    with {:ok, :pass} <- refresh_comment_source(comment, previous_state, operation_ref) do
+    with {:ok, :pass} <- refresh_comment_source(comment, previous_state, operation_ref),
+         {:ok, _} <-
+           CMS.Tickets.NoticeFact.participant_changed(comment, previous_state, operation_ref) do
       reply_changed(comment, operation_ref)
     end
   end
@@ -177,7 +278,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
              'login', u.login, 'nickname', coalesce(u.nickname,u.login), 'avatar', u.avatar
            ) ELSE item END FROM unnest(s.preview_users) WITH ORDINALITY AS items(item,pos) ORDER BY pos
          )
-        FROM account.users u, cms.ticket_feedback_members m
+        FROM #{@accounts_prefix}.users u, cms.ticket_feedback_members m
        WHERE m.community_id = $2 AND m.user_id = $1 AND u.id = m.user_id AND
              s.community_id = m.community_id AND s.scope = m.scope AND
              EXISTS (SELECT 1 FROM unnest(s.preview_users) AS item WHERE (item->>'id')::bigint = $1)
@@ -226,7 +327,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       user_id: user_id,
       ticket_ids: Enum.uniq(ticket_ids),
       operation_ref: operation_ref,
-      initiator_key: initiator || initiator_key(operation_ref),
+      initiator_key: initiator_key(initiator, operation_ref),
       failed: false
     }
 
@@ -235,6 +336,10 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       {:ok, :pass}
     end
   end
+
+  defp initiator_key({:frozen, nil}, _operation_ref), do: nil
+  defp initiator_key({:frozen, id}, _operation_ref), do: Integer.to_string(id)
+  defp initiator_key(initiator, operation_ref), do: initiator || initiator_key(operation_ref)
 
   defp initiator_key(nil), do: nil
 
@@ -258,6 +363,39 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
       )
 
     if result.rows == [[change]], do: Jobs.ticket_feedback(community, change), else: {:ok, :pass}
+  end
+
+  @doc "为没有活跃任务的持久唤醒重新登记有限工作。"
+  def recover_wakeups do
+    active =
+      from(j in Oban.Job,
+        where:
+          j.queue == "ticket_feedback" and
+            j.state in ["available", "scheduled", "executing", "retryable"],
+        where:
+          fragment("?->>'change_id'", j.args) == fragment("?::text", parent_as(:wakeup).change_id)
+      )
+
+    rows =
+      Repo.all(
+        from(w in "ticket_feedback_wakeups",
+          prefix: "cms",
+          as: :wakeup,
+          join: i in InteractionIntent,
+          on: i.id == w.change_id,
+          where: not i.failed and not exists(active),
+          order_by: w.change_id,
+          limit: 100,
+          select: {type(w.community_id, :integer), type(w.change_id, :integer)}
+        )
+      )
+
+    Enum.reduce_while(rows, {:ok, 0}, fn {community, change}, {:ok, count} ->
+      case Jobs.ticket_feedback(community, change) do
+        {:ok, _} -> {:cont, {:ok, count + 1}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   @doc "Consumes committed changes for one source and re-arms concurrent writes."
@@ -292,7 +430,7 @@ defmodule GroupherServer.CMS.Tickets.InteractionIntents do
   rescue
     _exception ->
       require Logger
-      Logger.warning("Ticket feedback diagnostic event could not be persisted")
+      Logger.warning("Ticket feedback log could not be persisted")
       {:ok, :dropped}
   end
 

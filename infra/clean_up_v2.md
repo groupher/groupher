@@ -2,7 +2,7 @@
 
 > 状态：V2 实施完成（2026-08-27）
 >
-> 说明：第 2 节保留实施前残留结构快照；当前架构以代码和第 8 节验收结果为准。
+> 说明：第 2 节保留实施前残留结构快照，第 8 节记录当时验收结果；Dash 已升级为 [Workspace](../docs/workspace/README.md)，现行架构以当前代码及模块指南为准。
 >
 > 前置条件：`frontend/main`、`frontend/dashboard` 和真实 Next.js runtime 已完成退场；
 > Landing、Community、Dash、Apply、Inspire Me 均已使用 TanStack Start/Vite。

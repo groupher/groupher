@@ -32,7 +32,7 @@ Article
 
 普通 Article 的正文引用（Mention）同样是 Article 级事实：同一公开正文只解析、同步和保存一次。`mirror`/`move`/`unmirror` 不复制、重建或清除该 Article 的引用事实，也不重新发送 Mention 通知。引用的目标按正文中的明确公开 locator 解析为稳定资源身份；不能以当前展示 Community 重新解释同一链接。
 
-Community 的引用 Map 是读取投影：在请求的 Community 中用当前 binding、Lifecycle 和 public Gate 判断引用两端是否可见，再生成该 Community 的路径。binding 增减只改变投影可见性与缓存版本；Article 级正文或引用事实不随之改变。Comment 是挂在 Article 下的独立资源；其创建 Community 只记录操作发生的位置，不因父 Article 被 mirror 而复制 Comment 或 Comment Mention。Article MiniMap 可分页发现本篇可读 Comment 的显式引用及待同步状态，但父子归属不产生引用边；Comment 提及父 Article 是 Comment→Article，Article 自引用则过滤。Doc 与普通 Article 一样可以在多个 Community 有 binding；正文和 Review 目标按 Article 共享，Docs 目录位置与 Queue / Release 仍按各站点独立。Ticket 仍只有单 Community 身份。目标合同见 [Reference Map](roadmap/reference-map.md)。
+Community 的引用 Map 是读取投影：在请求的 Community 中用当前 binding、Lifecycle 和 public Gate 判断引用两端是否可见，再生成该 Community 的路径。binding 增减只改变投影可见性与相关缓存；Article 级正文或引用事实不随之改变。Comment 是挂在 Article 下的独立资源；其创建 Community 只记录操作发生的位置，不因父 Article 被 mirror 而复制 Comment 或 Comment Mention。Article MiniMap 可分页发现本篇可读 Comment 的显式引用，但父子归属不产生引用边；Comment 提及父 Article 是 Comment→Article，Article 自引用则过滤。Doc 与普通 Article 一样可以在多个 Community 有 binding；正文和 Review 目标按 Article 共享，Docs 目录位置与 Queue / Release 仍按各站点独立。Ticket 仍只有单 Community 身份。目标合同见 [当前引用与一跳图](roadmap/mentions.md)。
 
 `ArticleBinding` 的最小合同是：
 

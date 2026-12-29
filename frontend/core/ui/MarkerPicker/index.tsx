@@ -1,5 +1,6 @@
 'use client'
 
+import { getIconFilePath } from '@groupher/icons/iconhub'
 import { LazyMotion, domAnimation, m } from 'motion/react'
 import { type FC, useState } from 'react'
 
@@ -7,7 +8,6 @@ import { MARKER } from '~/const/marker'
 import useTheme from '~/hooks/useTheme'
 import MarkerRender from '~/render/MarkerRender'
 import type { TMarkerValue } from '~/spec'
-import { getIconFilePath } from '~/ui/IconHub/sprite'
 import Tooltip from '~/ui/Tooltip'
 
 import AppearancePanel from './AppearancePanel'

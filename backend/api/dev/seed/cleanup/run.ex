@@ -14,11 +14,8 @@ defmodule GroupherServer.Seed.Cleanup.Run do
   alias Helper.ORM.AdvisoryLock
   alias Accounts.Model.{OauthProvider, User}
 
-  alias CMS.Model.{
-    Community,
-    CommunityAdmin,
-    GlobalPassport
-  }
+  alias CMS.Model.{Community, CommunityAdmin}
+  alias GroupherServer.Passport.Model.GlobalPassport
 
   def report(run) do
     if Repo.in_transaction?() do

@@ -49,8 +49,8 @@ export function useAppController() {
     [hub.startService],
   )
   const openDrawer = useCallback(
-    (kind: 'metrics' | 'config' | 'dependencies' | 'external', serviceId: string) =>
-      setActiveDrawer({ kind, serviceId }),
+    (type: 'metrics' | 'config' | 'dependencies' | 'external', serviceId: string) =>
+      setActiveDrawer({ type, serviceId }),
     [],
   )
   const stopExternal = useCallback(
@@ -66,8 +66,8 @@ export function useAppController() {
     startTransition(() => setViewMode(mode))
   }, [])
 
-  const findDrawerService = (kind: 'metrics' | 'config' | 'dependencies' | 'external') =>
-    activeDrawer?.kind === kind
+  const findDrawerService = (type: 'metrics' | 'config' | 'dependencies' | 'external') =>
+    activeDrawer?.type === type
       ? hub.services.find((service) => service.id === activeDrawer.serviceId) || null
       : null
 
@@ -80,7 +80,7 @@ export function useAppController() {
     configService: findDrawerService('config'),
     dependencyService: findDrawerService('dependencies'),
     externalService: findDrawerService('external'),
-    diffScope: activeDrawer?.kind === 'git' ? activeDrawer.scope : null,
+    diffScope: activeDrawer?.type === 'git' ? activeDrawer.scope : null,
     setActiveDrawer,
     toggleTerminal,
     handleToggleService: toggleService,

@@ -1,0 +1,86 @@
+{
+  "status": "reproduced_real_domain_failure_isolation_defect",
+  "seed": 276219,
+  "test_result": "1 passed means successful reproduction and supplementary targeted recovery, not failure-isolation acceptance",
+  "elapsed_seconds": 7.7,
+  "before": {
+    "status": "observed_domain_failure_isolation_gap",
+    "poison": "3b303d2a-e7ee-44ff-9a3d-ef3c2e626e20",
+    "ordinary": "823a2823-1cfd-410c-97c0-79d94649546d",
+    "first_discarded_job": {
+      "id": 51,
+      "state": "discarded",
+      "max_attempts": 1,
+      "errors": [
+        {
+          "at": "2026-12-19T07:29:24.364356Z",
+          "attempt": 1,
+          "error": "** (Postgrex.Error) ERROR 23514 (check_violation) new row for relation \"a0_boundary_stats\" violates check constraint \"a0_poison_stats_target\"\n\n    table: a0_boundary_stats\n    constraint: a0_poison_stats_target\n\nFailing row contains (3b303d2a-e7ee-44ff-9a3d-ef3c2e626e20, \\x0000000000000000, 0, 0).\n    (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:1126: Ecto.Adapters.SQL.raise_sql_call_error/1\n    (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:997: Ecto.Adapters.SQL.insert_all/9\n    (ecto 3.15.0) lib/ecto/repo/schema.ex:85: Ecto.Repo.Schema.do_insert_all/6\n    /Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/scripts/experiments/interaction-a0/boundary-background.exs:232: anonymous fn/4 in InteractionA0.Background.publish/4\n    /Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/scripts/experiments/interaction-a0/boundary-background.exs:2: anonymous fn/1 in InteractionA0.BackgroundRepo.transaction/2\n    (ecto 3.15.0) lib/ecto/repo/transaction.ex:11: anonymous fn/3 in Ecto.Repo.Transaction.transact/4\n    (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:1514: anonymous fn/3 in Ecto.Adapters.SQL.checkout_or_transaction/4\n    (db_connection 2.10.3) lib/db_connection.ex:1787: DBConnection.run_transaction/5\n    (elixir 1.20.5) lib/enum.ex:1725: Enum.\"-map/2-lists^map/1-1-\"/2\n    /Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/scripts/experiments/interaction-a0/boundary-background.exs:447: InteractionA0.BackgroundWorker.perform/1\n    (oban 2.24.2) lib/oban/queues/executor.ex:145: Oban.Queues.Executor.perform/1\n    (oban 2.24.2) lib/oban/queues/executor.ex:77: Oban.Queues.Executor.call/1\n    (elixir 1.20.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2\n    (elixir 1.20.5) lib/task/supervised.ex:40: Task.Supervised.reply/4\n"
+        }
+      ],
+      "attempt": 1
+    },
+    "replacement_job": {
+      "id": 52,
+      "state": "retryable",
+      "max_attempts": 3,
+      "errors": [
+        {
+          "at": "2026-12-19T07:29:24.485093Z",
+          "attempt": 1,
+          "error": "** (Postgrex.Error) ERROR 23514 (check_violation) new row for relation \"a0_boundary_stats\" violates check constraint \"a0_poison_stats_target\"\n\n    table: a0_boundary_stats\n    constraint: a0_poison_stats_target\n\nFailing row contains (3b303d2a-e7ee-44ff-9a3d-ef3c2e626e20, \\x0000000000000000, 0, 0).\n    (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:1126: Ecto.Adapters.SQL.raise_sql_call_error/1\n    (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:997: Ecto.Adapters.SQL.insert_all/9\n    (ecto 3.15.0) lib/ecto/repo/schema.ex:85: Ecto.Repo.Schema.do_insert_all/6\n    /Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/scripts/experiments/interaction-a0/boundary-background.exs:232: anonymous fn/4 in InteractionA0.Background.publish/4\n    /Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/scripts/experiments/interaction-a0/boundary-background.exs:2: anonymous fn/1 in InteractionA0.BackgroundRepo.transaction/2\n    (ecto 3.15.0) lib/ecto/repo/transaction.ex:11: anonymous fn/3 in Ecto.Repo.Transaction.transact/4\n    (ecto_sql 3.15.0) lib/ecto/adapters/sql.ex:1514: anonymous fn/3 in Ecto.Adapters.SQL.checkout_or_transaction/4\n    (db_connection 2.10.3) lib/db_connection.ex:1787: DBConnection.run_transaction/5\n    (elixir 1.20.5) lib/enum.ex:1725: Enum.\"-map/2-lists^map/1-1-\"/2\n    /Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/scripts/experiments/interaction-a0/boundary-background.exs:447: InteractionA0.BackgroundWorker.perform/1\n    (oban 2.24.2) lib/oban/queues/executor.ex:145: Oban.Queues.Executor.perform/1\n    (oban 2.24.2) lib/oban/queues/executor.ex:77: Oban.Queues.Executor.call/1\n    (elixir 1.20.5) lib/task/supervised.ex:105: Task.Supervised.invoke_mfa/2\n    (elixir 1.20.5) lib/task/supervised.ex:40: Task.Supervised.reply/4\n"
+        }
+      ],
+      "attempt": 1
+    },
+    "pending_poison": 2,
+    "pending_ordinary": 1,
+    "stats_poison": null,
+    "stats_ordinary": null,
+    "interpretation": "discarded per-wakeup Oban job does not preserve a domain Failed fence; scanner creates a fresh stats job, poison first target prevents the ordinary target in that job from publishing"
+  },
+  "after": {
+    "status": "targeted_retry_recovered_after_fault_removed",
+    "sources": 3,
+    "pending_poison": 0,
+    "pending_ordinary": 0,
+    "stats_poison": 2,
+    "stats_ordinary": 1,
+    "recovery_us": 26178,
+    "new_business_input_after_retry": 0,
+    "note": "The original permanent-failure isolation gap remains uncorrected by this supplementary recovery."
+  },
+  "sources": {
+    "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "193a3d761cb13a2f67a71d6e378d7769bbe5b55d2af78f5b83938b13cef6b7e5",
+    "scripts/experiments/interaction-a0/runtime.exs": "7977aa65166e119728d2ef2ac8e474f8d17a6ec6212f4f25e24fd8ad0fb08586",
+    "backend/api/test/performance/interaction_a0/domain_failure_test.exs": "41524d8f8d6bd4e2dde9884e7512cf288e8ef7bb034872e47ab7547d41289234"
+  },
+  "artifacts": [
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r1-sources.json",
+      "sha256": "4e315f8e47b1f4d483864c4cf7ece42c01d54642f20de426b4d0efdf776e62fc"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r1.log",
+      "sha256": "5d5a4e2be748e43dca1f5591690a3994455522ff0225e42334e6c238b95fda1a"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r1.before-recovery.json",
+      "sha256": "7b02d8f8962bd01bdd1d7ee64003721baef053959a3accf6dedde5e6aeaab651"
+    },
+    {
+      "path": ".playwright/interaction-a0/domain-failure-r1.after-recovery.json",
+      "sha256": "4b36dbcc2e1ac9747e0cb55df403bc18971def00ad557713dff2144b95a8d6dd"
+    }
+  ],
+  "fault_injection": "Ecto migration CHECK excludes only a new experimental Stats target; actual publication transaction fails, while three real GraphQL writes and reliable source events remain committed.",
+  "configuration": "First job explicitly max_attempts=1 for quick terminal-state observation; scanner replacement retained normal max_attempts=3.",
+  "interpretation": [
+    "Current G4 has per-wakeup Oban terminal state, but no durable domain Failed fence excluding the target from future wakeups.",
+    "The poison target sorts first in one stats job, so its exception stops later ordinary targets in that job.",
+    "Source/todos remain durable; after removing the test constraint and explicitly retrying both job IDs, both targets recover without new business input.",
+    "The temporary CHECK was removed; production schema and business paths were not modified.",
+    "The defect is missing integration in this experimental G4, not evidence that the intended Failed/generation protocol is mathematically infeasible."
+  ]
+}

@@ -5,7 +5,7 @@ import type {
   TServiceConfigContent,
   TServiceConfigFile,
   TServiceConfigFileGroup,
-  TServiceConfigKind,
+  TServiceConfigType,
   TServiceConfigManifest,
 } from '../shared/contracts.ts'
 import { REPO_ROOT, type TServiceConfigDefinition, type TServiceDefinition } from './services.ts'
@@ -51,13 +51,13 @@ export class ServiceConfigReader {
     return {
       serviceId,
       serviceName: definition.name,
-      kind: definition.config?.kind || 'none',
+      type: definition.config?.type || 'none',
       environment:
-        definition.config?.kind === 'python-settings'
+        definition.config?.type === 'python-settings'
           ? null
           : definition.config?.environment || null,
       environmentKeys:
-        definition.config?.kind === 'python-settings' ? [...definition.config.environmentKeys] : [],
+        definition.config?.type === 'python-settings' ? [...definition.config.environmentKeys] : [],
       files: files.map(({ absolutePath: _absolutePath, sortOrder: _sortOrder, ...file }) => file),
     }
   }
@@ -85,7 +85,7 @@ export class ServiceConfigReader {
     return {
       serviceId,
       fileId,
-      content: redacted ? redactContent(source, definition.config?.kind || 'none') : source,
+      content: redacted ? redactContent(source, definition.config?.type || 'none') : source,
       redacted,
     }
   }
@@ -153,21 +153,21 @@ async function resolveConfigRoot(
 }
 
 async function listConfigNames(config: TServiceConfigDefinition, root: string): Promise<string[]> {
-  if (config.kind === 'python-settings') return [...config.files]
+  if (config.type === 'python-settings') return [...config.files]
 
   const entries = await readdir(root, { withFileTypes: true })
   return entries
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name)
     .filter((name) =>
-      config.kind === 'env-files'
+      config.type === 'env-files'
         ? name === '.env' || name.startsWith('.env.')
         : name.endsWith('.exs'),
     )
 }
 
 function classifyConfigFile(config: TServiceConfigDefinition, name: string): TConfigClassification {
-  if (config.kind === 'env-files') {
+  if (config.type === 'env-files') {
     const activeOrder = [
       `.env.${config.environment}.local`,
       '.env.local',
@@ -185,7 +185,7 @@ function classifyConfigFile(config: TServiceConfigDefinition, name: string): TCo
     return { group: 'other', active: false, sensitive: true, sortOrder: 100 }
   }
 
-  if (config.kind === 'elixir-config') {
+  if (config.type === 'elixir-config') {
     const activeOrder = [
       'config.exs',
       `${config.environment}.exs`,
@@ -204,9 +204,9 @@ function classifyConfigFile(config: TServiceConfigDefinition, name: string): TCo
   return { group: 'active', active: true, sensitive: false, sortOrder: 0 }
 }
 
-function redactContent(content: string, kind: TServiceConfigKind): string {
+function redactContent(content: string, type: TServiceConfigType): string {
   const lines = content.split(/\r?\n/)
-  if (kind === 'env-files') {
+  if (type === 'env-files') {
     return lines
       .map((line) =>
         line.replace(/^(\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*).*$/, `$1${REDACTED_VALUE}`),

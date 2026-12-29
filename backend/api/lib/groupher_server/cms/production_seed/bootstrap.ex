@@ -117,8 +117,8 @@ defmodule GroupherServer.CMS.ProductionSeed.Bootstrap do
     })
   end
 
-  defp owned?(manifest, kind, name, id) do
-    get_in(manifest, [kind, name]) == id or
-      Enum.any?(Repo.all(from(r in Run, select: r.manifest)), &(get_in(&1, [kind, name]) == id))
+  defp owned?(manifest, type, name, id) do
+    get_in(manifest, [type, name]) == id or
+      Enum.any?(Repo.all(from(r in Run, select: r.manifest)), &(get_in(&1, [type, name]) == id))
   end
 end

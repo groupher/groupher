@@ -1,0 +1,1319 @@
+{
+  "categories": ["navigation", "actions", "content", "editor", "status", "layout"],
+  "logoCategories": ["ai", "social", "dev", "platforms", "stores", "product"],
+  "entries": [
+    {
+      "name": "AddMember",
+      "category": "actions",
+      "description": "将成员直接加入团队",
+      "keywords": ["添加成员", "user plus"]
+    },
+    {
+      "name": "AlignBottomSimple",
+      "category": "layout",
+      "description": "AlignBottomSimple 图标",
+      "keywords": ["align-bottom-simple"]
+    },
+    {
+      "name": "AlignTopSimple",
+      "category": "layout",
+      "description": "AlignTopSimple 图标",
+      "keywords": ["align-top-simple"]
+    },
+    {
+      "name": "Archive",
+      "category": "actions",
+      "description": "Archive 图标",
+      "keywords": ["archive"]
+    },
+    {
+      "name": "ArrowBendUpLeft",
+      "category": "navigation",
+      "description": "ArrowBendUpLeft 图标",
+      "keywords": ["arrow-bend-up-left"]
+    },
+    {
+      "name": "ArrowClockwise",
+      "category": "navigation",
+      "description": "ArrowClockwise 图标",
+      "keywords": ["arrow-clockwise"]
+    },
+    {
+      "name": "ArrowCounterClockwise",
+      "category": "navigation",
+      "description": "ArrowCounterClockwise 图标",
+      "keywords": ["arrow-counter-clockwise"]
+    },
+    {
+      "name": "ArrowFatLineDown",
+      "category": "navigation",
+      "description": "ArrowFatLineDown 图标",
+      "keywords": ["arrow-fat-line-down"]
+    },
+    {
+      "name": "ArrowFatLineUp",
+      "category": "navigation",
+      "description": "ArrowFatLineUp 图标",
+      "keywords": ["arrow-fat-line-up"]
+    },
+    {
+      "name": "ArrowFatUp",
+      "category": "navigation",
+      "description": "ArrowFatUp 图标",
+      "keywords": ["arrow-fat-up"]
+    },
+    {
+      "name": "ArrowLeft",
+      "category": "navigation",
+      "description": "ArrowLeft 图标",
+      "keywords": ["arrow-left"]
+    },
+    {
+      "name": "ArrowRight",
+      "category": "navigation",
+      "description": "标示向右方向",
+      "keywords": ["箭头", "方向"]
+    },
+    {
+      "name": "ArrowsDownUp",
+      "category": "navigation",
+      "description": "ArrowsDownUp 图标",
+      "keywords": ["arrows-down-up"]
+    },
+    {
+      "name": "ArrowsOut",
+      "category": "navigation",
+      "description": "ArrowsOut 图标",
+      "keywords": ["arrows-out"]
+    },
+    {
+      "name": "ArrowsOutCardinal",
+      "category": "navigation",
+      "description": "ArrowsOutCardinal 图标",
+      "keywords": ["arrows-out-cardinal"]
+    },
+    {
+      "name": "ArrowsSplit",
+      "category": "navigation",
+      "description": "ArrowsSplit 图标",
+      "keywords": ["arrows-split"]
+    },
+    {
+      "name": "ArrowUp",
+      "category": "navigation",
+      "description": "ArrowUp 图标",
+      "keywords": ["arrow-up"]
+    },
+    {
+      "name": "ArrowUpRight",
+      "category": "navigation",
+      "description": "ArrowUpRight 图标",
+      "keywords": ["arrow-up-right"]
+    },
+    {
+      "name": "Article",
+      "category": "content",
+      "description": "Article 图标",
+      "keywords": ["article"]
+    },
+    {
+      "name": "Back",
+      "category": "navigation",
+      "description": "Back 图标",
+      "keywords": ["arrow-u-up-left"]
+    },
+    {
+      "name": "BellRinging",
+      "category": "actions",
+      "description": "BellRinging 图标",
+      "keywords": ["bell-ringing"]
+    },
+    {
+      "name": "BellSimple",
+      "category": "actions",
+      "description": "BellSimple 图标",
+      "keywords": ["bell-simple"]
+    },
+    {
+      "name": "Book",
+      "category": "content",
+      "description": "Book 图标",
+      "keywords": ["book"]
+    },
+    {
+      "name": "Bookmark",
+      "category": "status",
+      "description": "尚未收藏",
+      "keywords": ["收藏"],
+      "pair": "Bookmarked"
+    },
+    {
+      "name": "Bookmarked",
+      "category": "status",
+      "description": "已经收藏",
+      "keywords": ["已收藏"],
+      "pair": "Bookmark",
+      "filled": true
+    },
+    {
+      "name": "BookOpenText",
+      "category": "content",
+      "description": "BookOpenText 图标",
+      "keywords": ["book-open-text"]
+    },
+    {
+      "name": "BracketsCurly",
+      "category": "actions",
+      "description": "BracketsCurly 图标",
+      "keywords": ["brackets-curly"]
+    },
+    {
+      "name": "Broadcast",
+      "category": "actions",
+      "description": "Broadcast 图标",
+      "keywords": ["broadcast"]
+    },
+    {
+      "name": "Browsers",
+      "category": "actions",
+      "description": "Browsers 图标",
+      "keywords": ["browsers"]
+    },
+    {
+      "name": "Bug",
+      "category": "actions",
+      "description": "Bug 图标",
+      "keywords": ["bug"]
+    },
+    {
+      "name": "Buildings",
+      "category": "actions",
+      "description": "Buildings 图标",
+      "keywords": ["buildings"]
+    },
+    {
+      "name": "Calendar",
+      "category": "content",
+      "description": "Calendar 图标",
+      "keywords": ["calendar"]
+    },
+    {
+      "name": "CalendarPlus",
+      "category": "content",
+      "description": "CalendarPlus 图标",
+      "keywords": ["calendar-plus"]
+    },
+    {
+      "name": "CalendarSlash",
+      "category": "content",
+      "description": "CalendarSlash 图标",
+      "keywords": ["calendar-slash"]
+    },
+    {
+      "name": "Cards",
+      "category": "actions",
+      "description": "Cards 图标",
+      "keywords": ["cards"]
+    },
+    {
+      "name": "CaretDown",
+      "category": "navigation",
+      "description": "CaretDown 图标",
+      "keywords": ["caret-down"]
+    },
+    {
+      "name": "CaretDownUp",
+      "category": "navigation",
+      "description": "CaretDownUp 图标",
+      "keywords": ["caret-double-up"]
+    },
+    {
+      "name": "CaretLeft",
+      "category": "navigation",
+      "description": "CaretLeft 图标",
+      "keywords": ["caret-left"]
+    },
+    {
+      "name": "CaretRight",
+      "category": "navigation",
+      "description": "CaretRight 图标",
+      "keywords": ["caret-right"]
+    },
+    {
+      "name": "CaretUp",
+      "category": "navigation",
+      "description": "CaretUp 图标",
+      "keywords": ["caret-up"]
+    },
+    {
+      "name": "CaretUpDown",
+      "category": "navigation",
+      "description": "CaretUpDown 图标",
+      "keywords": ["caret-up-down"]
+    },
+    {
+      "name": "ChartBar",
+      "category": "actions",
+      "description": "ChartBar 图标",
+      "keywords": ["chart-bar"]
+    },
+    {
+      "name": "ChartLineUp",
+      "category": "actions",
+      "description": "ChartLineUp 图标",
+      "keywords": ["chart-line-up"]
+    },
+    {
+      "name": "ChatCenteredDots",
+      "category": "content",
+      "description": "ChatCenteredDots 图标",
+      "keywords": ["chat-centered-dots"]
+    },
+    {
+      "name": "ChatCircle",
+      "category": "content",
+      "description": "ChatCircle 图标",
+      "keywords": ["chat-circle"]
+    },
+    {
+      "name": "ChatCircleText",
+      "category": "content",
+      "description": "ChatCircleText 图标",
+      "keywords": ["chat-circle-text"]
+    },
+    {
+      "name": "ChatsCircle",
+      "category": "content",
+      "description": "ChatsCircle 图标",
+      "keywords": ["chats-circle"]
+    },
+    {
+      "name": "Check",
+      "category": "status",
+      "description": "Check 图标",
+      "keywords": ["check"]
+    },
+    {
+      "name": "CheckCircle",
+      "category": "status",
+      "description": "CheckCircle 图标",
+      "keywords": ["check-circle"]
+    },
+    {
+      "name": "CheckSquare",
+      "category": "status",
+      "description": "CheckSquare 图标",
+      "keywords": ["check-square"]
+    },
+    {
+      "name": "Close",
+      "category": "actions",
+      "description": "关闭当前面板",
+      "keywords": ["关闭", "dismiss", "cross"]
+    },
+    {
+      "name": "CloudCheck",
+      "category": "status",
+      "description": "CloudCheck 图标",
+      "keywords": ["cloud-check"]
+    },
+    {
+      "name": "Code",
+      "category": "editor",
+      "description": "Code 图标",
+      "keywords": ["code"]
+    },
+    {
+      "name": "Collapse",
+      "category": "navigation",
+      "description": "收起当前分组",
+      "keywords": ["收起"]
+    },
+    {
+      "name": "Command",
+      "category": "actions",
+      "description": "Command 图标",
+      "keywords": ["command"]
+    },
+    {
+      "name": "Copy",
+      "category": "actions",
+      "description": "复制当前内容",
+      "keywords": ["复制", "clipboard"]
+    },
+    {
+      "name": "Create",
+      "category": "actions",
+      "description": "创建新项目或内容",
+      "keywords": ["创建", "new"]
+    },
+    {
+      "name": "Cursor",
+      "category": "actions",
+      "description": "Cursor 图标",
+      "keywords": ["cursor"]
+    },
+    {
+      "name": "CursorClick",
+      "category": "actions",
+      "description": "CursorClick 图标",
+      "keywords": ["cursor-click"]
+    },
+    {
+      "name": "Database",
+      "category": "actions",
+      "description": "Database 图标",
+      "keywords": ["database"]
+    },
+    {
+      "name": "Delete",
+      "category": "actions",
+      "description": "删除选中的内容",
+      "keywords": ["删除", "trash", "remove"]
+    },
+    {
+      "name": "Desktop",
+      "category": "actions",
+      "description": "Desktop 图标",
+      "keywords": ["desktop"]
+    },
+    {
+      "name": "DiceFive",
+      "category": "actions",
+      "description": "DiceFive 图标",
+      "keywords": ["dice-five"]
+    },
+    {
+      "name": "Discussion",
+      "category": "status",
+      "description": "Discussion 图标",
+      "keywords": ["chats-circle"],
+      "pair": "DiscussionActive"
+    },
+    {
+      "name": "DiscussionActive",
+      "category": "status",
+      "description": "DiscussionActive 图标",
+      "keywords": ["chats-circle"],
+      "pair": "Discussion",
+      "filled": true
+    },
+    {
+      "name": "Download",
+      "category": "actions",
+      "description": "Download 图标",
+      "keywords": ["download"]
+    },
+    {
+      "name": "DownloadSimple",
+      "category": "actions",
+      "description": "DownloadSimple 图标",
+      "keywords": ["download-simple"]
+    },
+    {
+      "name": "DragHandle",
+      "category": "layout",
+      "description": "拖动项目调整顺序",
+      "keywords": ["拖动", "grip"]
+    },
+    {
+      "name": "DropHalfBottom",
+      "category": "actions",
+      "description": "DropHalfBottom 图标",
+      "keywords": ["drop-half-bottom"]
+    },
+    {
+      "name": "Edit",
+      "category": "editor",
+      "description": "编辑现有内容",
+      "keywords": ["编辑", "pencil"]
+    },
+    {
+      "name": "Envelope",
+      "category": "content",
+      "description": "Envelope 图标",
+      "keywords": ["envelope"]
+    },
+    {
+      "name": "Expand",
+      "category": "navigation",
+      "description": "展开当前分组",
+      "keywords": ["展开"]
+    },
+    {
+      "name": "Eye",
+      "category": "actions",
+      "description": "Eye 图标",
+      "keywords": ["eye"]
+    },
+    {
+      "name": "File",
+      "category": "content",
+      "description": "显示通用文件占位",
+      "keywords": ["文件", "file"]
+    },
+    {
+      "name": "FileImage",
+      "category": "content",
+      "description": "FileImage 图标",
+      "keywords": ["file-image"]
+    },
+    {
+      "name": "FilePlus",
+      "category": "content",
+      "description": "FilePlus 图标",
+      "keywords": ["file-plus"]
+    },
+    {
+      "name": "FileText",
+      "category": "content",
+      "description": "文本文件或文档",
+      "keywords": ["文件", "document"]
+    },
+    {
+      "name": "Flag",
+      "category": "content",
+      "description": "Flag 图标",
+      "keywords": ["flag"]
+    },
+    {
+      "name": "Flashlight",
+      "category": "actions",
+      "description": "Flashlight 图标",
+      "keywords": ["flashlight"]
+    },
+    {
+      "name": "FloppyDisk",
+      "category": "actions",
+      "description": "FloppyDisk 图标",
+      "keywords": ["floppy-disk"]
+    },
+    {
+      "name": "FolderPlus",
+      "category": "navigation",
+      "description": "FolderPlus 图标",
+      "keywords": ["folder-plus"]
+    },
+    {
+      "name": "FrameCorners",
+      "category": "layout",
+      "description": "FrameCorners 图标",
+      "keywords": ["frame-corners"]
+    },
+    {
+      "name": "Funnel",
+      "category": "actions",
+      "description": "Funnel 图标",
+      "keywords": ["funnel"]
+    },
+    {
+      "name": "GameController",
+      "category": "actions",
+      "description": "GameController 图标",
+      "keywords": ["game-controller"]
+    },
+    {
+      "name": "GearFine",
+      "category": "actions",
+      "description": "GearFine 图标",
+      "keywords": ["gear-fine"]
+    },
+    {
+      "name": "GitBranch",
+      "category": "actions",
+      "description": "GitBranch 图标",
+      "keywords": ["git-branch"]
+    },
+    {
+      "name": "GitMerge",
+      "category": "actions",
+      "description": "GitMerge 图标",
+      "keywords": ["git-merge"]
+    },
+    {
+      "name": "Globe",
+      "category": "content",
+      "description": "Globe 图标",
+      "keywords": ["globe"]
+    },
+    {
+      "name": "GlobeHemisphereWest",
+      "category": "content",
+      "description": "GlobeHemisphereWest 图标",
+      "keywords": ["globe-hemisphere-west"]
+    },
+    {
+      "name": "GridFour",
+      "category": "layout",
+      "description": "GridFour 图标",
+      "keywords": ["grid-four"]
+    },
+    {
+      "name": "Hash",
+      "category": "actions",
+      "description": "Hash 图标",
+      "keywords": ["hash"]
+    },
+    {
+      "name": "Heart",
+      "category": "actions",
+      "description": "Heart 图标",
+      "keywords": ["heart"]
+    },
+    {
+      "name": "Heartbeat",
+      "category": "actions",
+      "description": "Heartbeat 图标",
+      "keywords": ["heartbeat"]
+    },
+    {
+      "name": "Highlighter",
+      "category": "editor",
+      "description": "Highlighter 图标",
+      "keywords": ["highlighter"]
+    },
+    {
+      "name": "IdentificationBadge",
+      "category": "actions",
+      "description": "IdentificationBadge 图标",
+      "keywords": ["identification-badge"]
+    },
+    {
+      "name": "Image",
+      "category": "content",
+      "description": "Image 图标",
+      "keywords": ["image"]
+    },
+    {
+      "name": "ImageSquare",
+      "category": "content",
+      "description": "ImageSquare 图标",
+      "keywords": ["image-square"]
+    },
+    {
+      "name": "Info",
+      "category": "status",
+      "description": "Info 图标",
+      "keywords": ["info"]
+    },
+    {
+      "name": "InviteMember",
+      "category": "actions",
+      "description": "邀请成员并等待接受",
+      "keywords": ["邀请成员", "invite"]
+    },
+    {
+      "name": "Kanban",
+      "category": "actions",
+      "description": "Kanban 图标",
+      "keywords": ["kanban"]
+    },
+    {
+      "name": "Keyhole",
+      "category": "actions",
+      "description": "Keyhole 图标",
+      "keywords": ["keyhole"]
+    },
+    {
+      "name": "Layout",
+      "category": "layout",
+      "description": "Layout 图标",
+      "keywords": ["layout"]
+    },
+    {
+      "name": "Link",
+      "category": "content",
+      "description": "链接地址",
+      "keywords": ["超链接", "url"]
+    },
+    {
+      "name": "LinkSimple",
+      "category": "actions",
+      "description": "LinkSimple 图标",
+      "keywords": ["link-simple"]
+    },
+    {
+      "name": "List",
+      "category": "layout",
+      "description": "List 图标",
+      "keywords": ["list"]
+    },
+    {
+      "name": "ListBullets",
+      "category": "layout",
+      "description": "ListBullets 图标",
+      "keywords": ["list-bullets"]
+    },
+    {
+      "name": "ListChecks",
+      "category": "layout",
+      "description": "ListChecks 图标",
+      "keywords": ["list-checks"]
+    },
+    {
+      "name": "ListNumbers",
+      "category": "layout",
+      "description": "ListNumbers 图标",
+      "keywords": ["list-numbers"]
+    },
+    {
+      "name": "Lock",
+      "category": "actions",
+      "description": "Lock 图标",
+      "keywords": ["lock"]
+    },
+    {
+      "name": "MagnifyingGlass",
+      "category": "actions",
+      "description": "MagnifyingGlass 图标",
+      "keywords": ["magnifying-glass"]
+    },
+    {
+      "name": "MapPinPlus",
+      "category": "actions",
+      "description": "MapPinPlus 图标",
+      "keywords": ["map-pin-plus"]
+    },
+    {
+      "name": "Megaphone",
+      "category": "actions",
+      "description": "Megaphone 图标",
+      "keywords": ["megaphone"]
+    },
+    {
+      "name": "MegaphoneSimple",
+      "category": "actions",
+      "description": "MegaphoneSimple 图标",
+      "keywords": ["megaphone-simple"]
+    },
+    {
+      "name": "Moon",
+      "category": "status",
+      "description": "Moon 图标",
+      "keywords": ["moon"],
+      "pair": "MoonSelected"
+    },
+    {
+      "name": "MoonSelected",
+      "category": "status",
+      "description": "MoonSelected 图标",
+      "keywords": ["moon"],
+      "pair": "Moon",
+      "filled": true
+    },
+    {
+      "name": "More",
+      "category": "actions",
+      "description": "展开更多操作",
+      "keywords": ["更多", "ellipsis"]
+    },
+    {
+      "name": "NotePencil",
+      "category": "editor",
+      "description": "NotePencil 图标",
+      "keywords": ["note-pencil"]
+    },
+    {
+      "name": "OpenExternal",
+      "category": "navigation",
+      "description": "打开外部地址",
+      "keywords": ["外链", "external link"]
+    },
+    {
+      "name": "Palette",
+      "category": "actions",
+      "description": "Palette 图标",
+      "keywords": ["palette"]
+    },
+    {
+      "name": "Paperclip",
+      "category": "actions",
+      "description": "Paperclip 图标",
+      "keywords": ["paperclip"]
+    },
+    {
+      "name": "PaperPlaneTilt",
+      "category": "actions",
+      "description": "PaperPlaneTilt 图标",
+      "keywords": ["paper-plane-tilt"]
+    },
+    {
+      "name": "PencilSimple",
+      "category": "editor",
+      "description": "PencilSimple 图标",
+      "keywords": ["pencil-simple"]
+    },
+    {
+      "name": "Planet",
+      "category": "content",
+      "description": "Planet 图标",
+      "keywords": ["planet"]
+    },
+    {
+      "name": "PlugCharging",
+      "category": "actions",
+      "description": "PlugCharging 图标",
+      "keywords": ["plug-charging"]
+    },
+    {
+      "name": "Plugs",
+      "category": "actions",
+      "description": "Plugs 图标",
+      "keywords": ["plugs"]
+    },
+    {
+      "name": "Plus",
+      "category": "actions",
+      "description": "显示加号",
+      "keywords": ["加号", "plus"]
+    },
+    {
+      "name": "PlusCircle",
+      "category": "actions",
+      "description": "PlusCircle 图标",
+      "keywords": ["plus-circle"]
+    },
+    {
+      "name": "PlusSquare",
+      "category": "actions",
+      "description": "PlusSquare 图标",
+      "keywords": ["plus-square"]
+    },
+    {
+      "name": "Prohibit",
+      "category": "actions",
+      "description": "Prohibit 图标",
+      "keywords": ["prohibit"]
+    },
+    {
+      "name": "Pulse",
+      "category": "actions",
+      "description": "Pulse 图标",
+      "keywords": ["pulse"]
+    },
+    {
+      "name": "PushPin",
+      "category": "actions",
+      "description": "PushPin 图标",
+      "keywords": ["push-pin"]
+    },
+    {
+      "name": "PushPinSlash",
+      "category": "actions",
+      "description": "PushPinSlash 图标",
+      "keywords": ["push-pin-slash"]
+    },
+    {
+      "name": "PuzzlePiece",
+      "category": "actions",
+      "description": "PuzzlePiece 图标",
+      "keywords": ["puzzle-piece"]
+    },
+    {
+      "name": "QrCode",
+      "category": "actions",
+      "description": "QrCode 图标",
+      "keywords": ["qr-code"]
+    },
+    {
+      "name": "Question",
+      "category": "content",
+      "description": "Question 图标",
+      "keywords": ["question"]
+    },
+    {
+      "name": "Quotes",
+      "category": "actions",
+      "description": "Quotes 图标",
+      "keywords": ["quotes"]
+    },
+    {
+      "name": "Receipt",
+      "category": "actions",
+      "description": "Receipt 图标",
+      "keywords": ["receipt"]
+    },
+    {
+      "name": "Repeat",
+      "category": "actions",
+      "description": "Repeat 图标",
+      "keywords": ["repeat"]
+    },
+    {
+      "name": "Resize",
+      "category": "editor",
+      "description": "Resize 图标",
+      "keywords": ["resize"]
+    },
+    {
+      "name": "Robot",
+      "category": "actions",
+      "description": "Robot 图标",
+      "keywords": ["robot"]
+    },
+    {
+      "name": "Rss",
+      "category": "actions",
+      "description": "Rss 图标",
+      "keywords": ["rss"]
+    },
+    {
+      "name": "Settings",
+      "category": "actions",
+      "description": "打开设置",
+      "keywords": ["设置", "gear"]
+    },
+    {
+      "name": "Share",
+      "category": "actions",
+      "description": "Share 图标",
+      "keywords": ["share"]
+    },
+    {
+      "name": "ShareFat",
+      "category": "actions",
+      "description": "ShareFat 图标",
+      "keywords": ["share-fat"]
+    },
+    {
+      "name": "ShareNetwork",
+      "category": "actions",
+      "description": "ShareNetwork 图标",
+      "keywords": ["share-network"]
+    },
+    {
+      "name": "Shield",
+      "category": "actions",
+      "description": "Shield 图标",
+      "keywords": ["shield"]
+    },
+    {
+      "name": "ShieldCheck",
+      "category": "status",
+      "description": "ShieldCheck 图标",
+      "keywords": ["shield-check"]
+    },
+    {
+      "name": "ShieldStar",
+      "category": "actions",
+      "description": "ShieldStar 图标",
+      "keywords": ["shield-star"]
+    },
+    {
+      "name": "SidebarSimple",
+      "category": "layout",
+      "description": "SidebarSimple 图标",
+      "keywords": ["sidebar-simple"]
+    },
+    {
+      "name": "SignOut",
+      "category": "actions",
+      "description": "SignOut 图标",
+      "keywords": ["sign-out"]
+    },
+    {
+      "name": "Signpost",
+      "category": "navigation",
+      "description": "Signpost 图标",
+      "keywords": ["signpost"]
+    },
+    {
+      "name": "Spinner",
+      "category": "status",
+      "description": "Spinner 图标",
+      "keywords": ["spinner"]
+    },
+    {
+      "name": "SpinnerGap",
+      "category": "status",
+      "description": "SpinnerGap 图标",
+      "keywords": ["spinner-gap"]
+    },
+    {
+      "name": "SquaresFour",
+      "category": "layout",
+      "description": "SquaresFour 图标",
+      "keywords": ["squares-four"]
+    },
+    {
+      "name": "Stack",
+      "category": "actions",
+      "description": "Stack 图标",
+      "keywords": ["stack"]
+    },
+    {
+      "name": "Star",
+      "category": "actions",
+      "description": "Star 图标",
+      "keywords": ["star"]
+    },
+    {
+      "name": "Sun",
+      "category": "status",
+      "description": "Sun 图标",
+      "keywords": ["sun"],
+      "pair": "SunSelected"
+    },
+    {
+      "name": "SunSelected",
+      "category": "status",
+      "description": "SunSelected 图标",
+      "keywords": ["sun"],
+      "pair": "Sun",
+      "filled": true
+    },
+    {
+      "name": "Table",
+      "category": "layout",
+      "description": "Table 图标",
+      "keywords": ["table"]
+    },
+    {
+      "name": "Tag",
+      "category": "content",
+      "description": "Tag 图标",
+      "keywords": ["tag"]
+    },
+    {
+      "name": "Target",
+      "category": "actions",
+      "description": "Target 图标",
+      "keywords": ["target"]
+    },
+    {
+      "name": "TaskDone",
+      "category": "status",
+      "description": "TaskDone 图标",
+      "keywords": ["check-circle"]
+    },
+    {
+      "name": "TaskInProgress",
+      "category": "status",
+      "description": "TaskInProgress 图标",
+      "keywords": ["circle-half"]
+    },
+    {
+      "name": "TaskTodo",
+      "category": "status",
+      "description": "TaskTodo 图标",
+      "keywords": ["circle"]
+    },
+    {
+      "name": "Terminal",
+      "category": "actions",
+      "description": "Terminal 图标",
+      "keywords": ["terminal"]
+    },
+    {
+      "name": "TextAa",
+      "category": "editor",
+      "description": "TextAa 图标",
+      "keywords": ["text-aa"]
+    },
+    {
+      "name": "TextB",
+      "category": "editor",
+      "description": "TextB 图标",
+      "keywords": ["text-b"]
+    },
+    {
+      "name": "TextH",
+      "category": "editor",
+      "description": "TextH 图标",
+      "keywords": ["text-h"]
+    },
+    {
+      "name": "TextItalic",
+      "category": "editor",
+      "description": "TextItalic 图标",
+      "keywords": ["text-italic"]
+    },
+    {
+      "name": "TextStrikethrough",
+      "category": "editor",
+      "description": "TextStrikethrough 图标",
+      "keywords": ["text-strikethrough"]
+    },
+    {
+      "name": "Timer",
+      "category": "actions",
+      "description": "Timer 图标",
+      "keywords": ["timer"]
+    },
+    {
+      "name": "Trademark",
+      "category": "actions",
+      "description": "Trademark 图标",
+      "keywords": ["trademark"]
+    },
+    {
+      "name": "Translate",
+      "category": "actions",
+      "description": "Translate 图标",
+      "keywords": ["translate"]
+    },
+    {
+      "name": "TrendUp",
+      "category": "actions",
+      "description": "TrendUp 图标",
+      "keywords": ["trend-up"]
+    },
+    {
+      "name": "Upload",
+      "category": "actions",
+      "description": "上传文件",
+      "keywords": ["上传", "upload file"]
+    },
+    {
+      "name": "User",
+      "category": "content",
+      "description": "User 图标",
+      "keywords": ["user"]
+    },
+    {
+      "name": "UserCircle",
+      "category": "content",
+      "description": "UserCircle 图标",
+      "keywords": ["user-circle"]
+    },
+    {
+      "name": "Users",
+      "category": "content",
+      "description": "Users 图标",
+      "keywords": ["users"]
+    },
+    {
+      "name": "UsersThree",
+      "category": "content",
+      "description": "UsersThree 图标",
+      "keywords": ["users-three"]
+    },
+    {
+      "name": "Warning",
+      "category": "status",
+      "description": "Warning 图标",
+      "keywords": ["warning"]
+    },
+    {
+      "name": "Webhook",
+      "category": "navigation",
+      "description": "Webhook 图标",
+      "keywords": ["webhooks-logo"]
+    },
+    {
+      "name": "Wrench",
+      "category": "actions",
+      "description": "Wrench 图标",
+      "keywords": ["wrench"]
+    }
+  ],
+  "providers": {
+    "phosphor": {
+      "AddMember": "user-plus",
+      "AlignBottomSimple": "align-bottom-simple",
+      "AlignTopSimple": "align-top-simple",
+      "Archive": "archive",
+      "ArrowBendUpLeft": "arrow-bend-up-left",
+      "ArrowClockwise": "arrow-clockwise",
+      "ArrowCounterClockwise": "arrow-counter-clockwise",
+      "ArrowFatLineDown": "arrow-fat-line-down",
+      "ArrowFatLineUp": "arrow-fat-line-up",
+      "ArrowFatUp": "arrow-fat-up",
+      "ArrowLeft": "arrow-left",
+      "ArrowRight": "arrow-right",
+      "ArrowsDownUp": "arrows-down-up",
+      "ArrowsOut": "arrows-out",
+      "ArrowsOutCardinal": "arrows-out-cardinal",
+      "ArrowsSplit": "arrows-split",
+      "ArrowUp": "arrow-up",
+      "ArrowUpRight": "arrow-up-right",
+      "Article": "article",
+      "Back": "arrow-u-up-left",
+      "BellRinging": "bell-ringing",
+      "BellSimple": "bell-simple",
+      "Book": "book",
+      "Bookmark": "bookmark-simple",
+      "Bookmarked": "bookmark-simple:fill",
+      "BookOpenText": "book-open-text",
+      "BracketsCurly": "brackets-curly",
+      "Broadcast": "broadcast",
+      "Browsers": "browsers",
+      "Bug": "bug",
+      "Buildings": "buildings",
+      "Calendar": "calendar",
+      "CalendarPlus": "calendar-plus",
+      "CalendarSlash": "calendar-slash",
+      "Cards": "cards",
+      "CaretDown": "caret-down",
+      "CaretDownUp": "caret-double-up",
+      "CaretLeft": "caret-left",
+      "CaretRight": "caret-right",
+      "CaretUp": "caret-up",
+      "CaretUpDown": "caret-up-down",
+      "ChartBar": "chart-bar",
+      "ChartLineUp": "chart-line-up",
+      "ChatCenteredDots": "chat-centered-dots",
+      "ChatCircle": "chat-circle",
+      "ChatCircleText": "chat-circle-text",
+      "ChatsCircle": "chats-circle",
+      "Check": "check",
+      "CheckCircle": "check-circle",
+      "CheckSquare": "check-square",
+      "Close": "x",
+      "CloudCheck": "cloud-check",
+      "Code": "code",
+      "Collapse": "caret-up",
+      "Command": "command",
+      "Copy": "copy",
+      "Create": "plus",
+      "Cursor": "cursor",
+      "CursorClick": "cursor-click",
+      "Database": "database",
+      "Delete": "trash",
+      "Desktop": "desktop",
+      "DiceFive": "dice-five",
+      "Discussion": "chats-circle",
+      "DiscussionActive": "chats-circle:fill",
+      "Download": "download",
+      "DownloadSimple": "download-simple",
+      "DragHandle": "dots-six-vertical",
+      "DropHalfBottom": "drop-half-bottom",
+      "Edit": "pencil",
+      "Envelope": "envelope",
+      "Expand": "caret-down",
+      "Eye": "eye",
+      "File": "file",
+      "FileImage": "file-image",
+      "FilePlus": "file-plus",
+      "FileText": "file-text",
+      "Flag": "flag",
+      "Flashlight": "flashlight",
+      "FloppyDisk": "floppy-disk",
+      "FolderPlus": "folder-plus",
+      "FrameCorners": "frame-corners",
+      "Funnel": "funnel",
+      "GameController": "game-controller",
+      "GearFine": "gear-fine",
+      "GitBranch": "git-branch",
+      "GitMerge": "git-merge",
+      "Globe": "globe",
+      "GlobeHemisphereWest": "globe-hemisphere-west",
+      "GridFour": "grid-four",
+      "Hash": "hash",
+      "Heart": "heart",
+      "Heartbeat": "heartbeat",
+      "Highlighter": "highlighter",
+      "IdentificationBadge": "identification-badge",
+      "Image": "image",
+      "ImageSquare": "image-square",
+      "Info": "info",
+      "InviteMember": "user-plus",
+      "Kanban": "kanban",
+      "Keyhole": "keyhole",
+      "Layout": "layout",
+      "Link": "link",
+      "LinkSimple": "link-simple",
+      "List": "list",
+      "ListBullets": "list-bullets",
+      "ListChecks": "list-checks",
+      "ListNumbers": "list-numbers",
+      "Lock": "lock",
+      "MagnifyingGlass": "magnifying-glass",
+      "MapPinPlus": "map-pin-plus",
+      "Megaphone": "megaphone",
+      "MegaphoneSimple": "megaphone-simple",
+      "Moon": "moon",
+      "MoonSelected": "moon:fill",
+      "More": "dots-three",
+      "NotePencil": "note-pencil",
+      "OpenExternal": "arrow-square-out",
+      "Palette": "palette",
+      "Paperclip": "paperclip",
+      "PaperPlaneTilt": "paper-plane-tilt",
+      "PencilSimple": "pencil-simple",
+      "Planet": "planet",
+      "PlugCharging": "plug-charging",
+      "Plugs": "plugs",
+      "Plus": "plus",
+      "PlusCircle": "plus-circle",
+      "PlusSquare": "plus-square",
+      "Prohibit": "prohibit",
+      "Pulse": "pulse",
+      "PushPin": "push-pin",
+      "PushPinSlash": "push-pin-slash",
+      "PuzzlePiece": "puzzle-piece",
+      "QrCode": "qr-code",
+      "Question": "question",
+      "Quotes": "quotes",
+      "Receipt": "receipt",
+      "Repeat": "repeat",
+      "Resize": "resize",
+      "Robot": "robot",
+      "Rss": "rss",
+      "Settings": "sliders-horizontal",
+      "Share": "share",
+      "ShareFat": "share-fat",
+      "ShareNetwork": "share-network",
+      "Shield": "shield",
+      "ShieldCheck": "shield-check",
+      "ShieldStar": "shield-star",
+      "SidebarSimple": "sidebar-simple",
+      "SignOut": "sign-out",
+      "Signpost": "signpost",
+      "Spinner": "spinner",
+      "SpinnerGap": "spinner-gap",
+      "SquaresFour": "squares-four",
+      "Stack": "stack",
+      "Star": "star",
+      "Sun": "sun",
+      "SunSelected": "sun:fill",
+      "Table": "table",
+      "Tag": "tag",
+      "Target": "target",
+      "TaskDone": "check-circle",
+      "TaskInProgress": "circle-half",
+      "TaskTodo": "circle",
+      "Terminal": "terminal",
+      "TextAa": "text-aa",
+      "TextB": "text-b",
+      "TextH": "text-h",
+      "TextItalic": "text-italic",
+      "TextStrikethrough": "text-strikethrough",
+      "Timer": "timer",
+      "Trademark": "trademark",
+      "Translate": "translate",
+      "TrendUp": "trend-up",
+      "Upload": "upload-simple",
+      "User": "user",
+      "UserCircle": "user-circle",
+      "Users": "users",
+      "UsersThree": "users-three",
+      "Warning": "warning",
+      "Webhook": "webhooks-logo",
+      "Wrench": "wrench"
+    },
+    "lucide": {
+      "AddMember": "user-round-plus",
+      "ArrowRight": "arrow-right",
+      "Bookmark": "bookmark",
+      "Bookmarked": "bookmark-check",
+      "Close": "x",
+      "Collapse": "chevron-up",
+      "Copy": "copy",
+      "Create": "plus",
+      "Delete": "trash-2",
+      "DragHandle": "grip-vertical",
+      "Edit": "pencil",
+      "Expand": "chevron-down",
+      "File": "file",
+      "FileText": "file-text",
+      "InviteMember": "user-round-plus",
+      "Link": "link",
+      "More": "ellipsis",
+      "OpenExternal": "external-link",
+      "Plus": "plus",
+      "Settings": "sliders-horizontal",
+      "Upload": "upload"
+    }
+  }
+}

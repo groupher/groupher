@@ -67,19 +67,17 @@ export const articleCollectOperation = {
     articleInteractionAuthorityTargets(context, target.article),
   execute: requestArticleCollect,
   reconcile: (context, target, _next, result) => {
-    if (result.previewRequested)
-      requestMemberPreview(
-        context.queryClient,
-        context.accountScope,
-        articlePathOf(target.article),
-        { type: 'COLLECT', commandId: result.commandId },
-      )
-    applyArticleInteractionResult(
+    const { path: currentPath } = applyArticleInteractionResult(
       context.queryClient,
       context.accountScope,
       articlePathOf(target.article),
       result,
     )
+    if (result.previewRequested)
+      requestMemberPreview(context.queryClient, context.accountScope, currentPath, {
+        type: 'COLLECT',
+        commandId: result.commandId,
+      })
   },
 } satisfies TOptimisticOperation<TArticleCollectTarget, boolean, TArticleCollectResult>
 

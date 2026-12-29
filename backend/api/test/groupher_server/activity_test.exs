@@ -372,7 +372,9 @@ defmodule GroupherServer.Test.ActivityTest do
     article = Repo.get!(CMS.Model.Article, post.id)
 
     assert {:ok, _binding} =
-             Repo.transact(fn -> CMS.Articles.BindingPersist.mirror(article, destination) end)
+             Repo.transact(fn ->
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
+             end)
 
     assert {:ok, source_event} =
              Activity.log(Map.put(post, :community_id, community.id), :restored, actor: user)
@@ -696,24 +698,20 @@ defmodule GroupherServer.Test.ActivityTest do
       })
       |> Repo.insert!()
 
-    {:ok, scope} = CMS.build_community_passport_scope(manager, community)
+    {:ok, scope} = CMS.community_passport_scope(manager, community)
     admin |> CommunityAdmin.changeset(%{permissions: %{}}) |> Repo.update!()
 
     now = DateTime.utc_now(:second)
     selection = %{filter: %{occurred_after: DateTime.add(now, -1, :day), occurred_before: now}}
 
     assert {:ok, _} =
-             Activity.get_community_log_stats(community, manager, selection,
-               passport_scope: scope
-             )
+             Activity.community_log_stats(community, manager, selection, passport_scope: scope)
 
     assert {:error, %ErrorCat.Error{code: 4353}} =
-             Activity.get_community_log_stats(community, manager, %{filter: %{}})
+             Activity.community_log_stats(community, manager, %{filter: %{}})
 
     assert {:error, %ErrorCat.Error{code: 4353}} =
-             Activity.get_community_log_stats(community, manager, %{filter: %{}},
-               passport_scope: nil
-             )
+             Activity.community_log_stats(community, manager, %{filter: %{}}, passport_scope: nil)
 
     assert {:ok, _} =
              Activity.list_community_logs(
@@ -760,7 +758,7 @@ defmodule GroupherServer.Test.ActivityTest do
     })
     |> Repo.insert!()
 
-    {:ok, member_scope} = CMS.build_community_passport_scope(member, community)
+    {:ok, member_scope} = CMS.community_passport_scope(member, community)
 
     assert {:error, %ErrorCat.Error{code: 4353}} =
              Activity.list_community_logs(
@@ -785,7 +783,7 @@ defmodule GroupherServer.Test.ActivityTest do
     {other_community, _other_post, _other_attrs, _other_owner} = mock_article(:post)
 
     assert {:error, %ErrorCat.Error{code: 4353}} =
-             Activity.get_community_log_stats(other_community, manager, %{filter: %{}},
+             Activity.community_log_stats(other_community, manager, %{filter: %{}},
                passport_scope: scope
              )
 
@@ -935,7 +933,7 @@ defmodule GroupherServer.Test.ActivityTest do
     before = DateTime.add(start, 3, :day)
 
     assert {:ok, stats} =
-             Activity.get_community_log_stats(community, manager, %{
+             Activity.community_log_stats(community, manager, %{
                filter: %{
                  occurred_after: start,
                  occurred_before: before,
@@ -1010,12 +1008,12 @@ defmodule GroupherServer.Test.ActivityTest do
 
     manager = grant_audit_read(community, manager)
 
-    assert {:ok, detail} = Activity.get_community_log_event(community, manager, child.event_ref)
+    assert {:ok, detail} = Activity.community_log_event(community, manager, child.event_ref)
     assert detail.event_ref == child.event_ref
     assert detail.parent_event.event_ref == parent.event_ref
 
     assert {:ok, parent_detail} =
-             Activity.get_community_log_event(community, manager, parent.event_ref)
+             Activity.community_log_event(community, manager, parent.event_ref)
 
     assert [%{event_ref: child_ref}] = parent_detail.child_events
     assert child_ref == child.event_ref
@@ -1035,7 +1033,7 @@ defmodule GroupherServer.Test.ActivityTest do
              })
 
     assert {:error, _} =
-             Activity.get_community_log_stats(community, manager, %{
+             Activity.community_log_stats(community, manager, %{
                filter: %{
                  occurred_after: after_datetime,
                  occurred_before: DateTime.add(after_datetime, 367, :day)

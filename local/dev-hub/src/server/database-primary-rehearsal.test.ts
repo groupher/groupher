@@ -202,11 +202,16 @@ test(
         query(database === 'admin' ? 'postgres' : secondaryDb, sql)
       await assert.rejects(
         dropManagedDatabase(secondary, 'dev', registry, {}, path.join(base, 'reports'), dropQuery),
+        /Migrate the Accounts schema/,
+      )
+      query(secondaryDb, 'ALTER SCHEMA account RENAME TO accounts')
+      await assert.rejects(
+        dropManagedDatabase(secondary, 'dev', registry, {}, path.join(base, 'reports'), dropQuery),
         /cleanup is incomplete/,
       )
       query(
         secondaryDb,
-        `UPDATE account.oauth_providers SET raw = '{"run":"demo","alias":"owner","status":"closed","cleanup_status":"cleaned","cleanup_report":{"admins_to_remove":0,"coauthors":0,"global_grants_to_restore":0,"pending_requests":0,"blockers":[],"communities_to_archive":[]}}'`,
+        `UPDATE accounts.oauth_providers SET raw = '{"run":"demo","alias":"owner","status":"closed","cleanup_status":"cleaned","cleanup_report":{"admins_to_remove":0,"coauthors":0,"global_grants_to_restore":0,"pending_requests":0,"blockers":[],"communities_to_archive":[]}}'`,
       )
       const dropped = await dropManagedDatabase(
         secondary,

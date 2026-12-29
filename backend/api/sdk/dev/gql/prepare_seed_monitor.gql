@@ -1,0 +1,3 @@
+mutation PrepareSeedMonitor($run:String!,$alias:String!,$community:String!){
+  prepareSeedMonitor(run:$run,alias:$alias,community:$community)
+}

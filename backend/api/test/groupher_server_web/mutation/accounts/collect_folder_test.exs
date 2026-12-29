@@ -101,7 +101,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
       assert folder["lastUpdated"] != nil
 
       assert folder["meta"] == @meta |> Map.merge(%{"hasPost" => true, "postCount" => 1})
-      assert payload["articleStats"]["collectsCount"] == 1
+      assert payload["articleStats"]["collectsCount"] == 0
       assert payload["interactionState"]["viewerHasCollected"]
 
       {:ok, article_collect} =
@@ -133,7 +133,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
       assert folder["lastUpdated"] != nil
 
       assert folder["meta"] == @meta |> Map.merge(%{"hasBlog" => true, "blogCount" => 1})
-      assert payload["articleStats"]["collectsCount"] == 1
+      assert payload["articleStats"]["collectsCount"] == 0
       assert payload["interactionState"]["viewerHasCollected"]
 
       {:ok, article_collect} =
@@ -143,6 +143,47 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
 
       assert folder_in_article_collect.meta.has_blog
       assert folder_in_article_collect.meta.blog_count == 1
+    end
+
+    test "mixed Article folder counters preserve unrelated threads",
+         ~m(user user_conn community post blog)a do
+      {:ok, folder} = Accounts.CollectFolders.create(%{title: "mixed folder"}, user)
+
+      post_vars = %{
+        article: %{
+          inner_id: article_inner_id(post, community),
+          community: community.slug,
+          thread: "POST"
+        },
+        folderId: folder.id,
+        commandId: Ecto.UUID.generate()
+      }
+
+      blog_vars = %{
+        article: %{
+          inner_id: article_inner_id(blog, community),
+          community: community.slug,
+          thread: "BLOG"
+        },
+        folderId: folder.id,
+        commandId: Ecto.UUID.generate()
+      }
+
+      assert gq_mutation(user_conn, @query, post_vars)["folder"]["totalCount"] == 1
+      result = gq_mutation(user_conn, @query, blog_vars)["folder"]
+      assert result["totalCount"] == 2
+      assert result["meta"]["postCount"] == 1
+      assert result["meta"]["blogCount"] == 1
+
+      result =
+        gq_mutation(user_conn, S.Collect.m(:remove_from_collect), %{
+          post_vars
+          | commandId: Ecto.UUID.generate()
+        })["folder"]
+
+      assert result["totalCount"] == 1
+      assert result["meta"]["postCount"] == 0
+      assert result["meta"]["blogCount"] == 1
     end
 
     test "command id replay returns the current committed collect state",
@@ -180,7 +221,7 @@ defmodule GroupherServer.Test.Mutation.Accounts.CollectFolder do
       assert first["commandId"] == command_id
       assert replay["commandId"] == command_id
       assert replay["folder"]["totalCount"] == 1
-      assert replay["articleStats"]["collectsCount"] == 1
+      assert replay["articleStats"]["collectsCount"] == 0
 
       assert replay["articleStats"]["interactionRevision"] ==
                first["articleStats"]["interactionRevision"]

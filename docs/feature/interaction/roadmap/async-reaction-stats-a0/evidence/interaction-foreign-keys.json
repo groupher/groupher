@@ -1,0 +1,1631 @@
+[
+  {
+    "schema_name": "accounts",
+    "source_table": "achievements",
+    "conname": "user_achievements_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "browser_sessions",
+    "conname": "browser_sessions_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "collect_folder_entries",
+    "conname": "collect_folder_entries_article_binding_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "article_bindings",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_binding_id) REFERENCES cms.article_bindings(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "collect_folder_entries",
+    "conname": "collect_folder_entries_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "collect_folder_entries",
+    "conname": "collect_folder_entries_folder_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "collect_folders",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (folder_id) REFERENCES accounts.collect_folders(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "collect_folder_entry_backfill_failures",
+    "conname": "collect_folder_entry_backfill_failures_folder_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "collect_folders",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (folder_id) REFERENCES accounts.collect_folders(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "collect_folders",
+    "conname": "collect_folders_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "credentials",
+    "conname": "credentials_issuer_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (issuer_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "credentials",
+    "conname": "credentials_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "followers",
+    "conname": "users_followers_follower_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (follower_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "followers",
+    "conname": "users_followers_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "followings",
+    "conname": "users_followings_following_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (following_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "followings",
+    "conname": "users_followings_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "oauth_providers",
+    "conname": "oauth_providers_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "a",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id)"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "profile_view_dedupe_states",
+    "conname": "profile_view_dedupe_states_profile_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (profile_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "accounts",
+    "source_table": "socials",
+    "conname": "user_socials_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "alert_wall",
+    "source_table": "actions",
+    "conname": "actions_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "alert_wall",
+    "source_table": "user_reports",
+    "conname": "reports_reporter_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (reporter_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "analysis",
+    "source_table": "user_contributes",
+    "conname": "user_contributes_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "analysis_metric_events",
+    "conname": "analysis_metric_events_binding_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "article_bindings",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (binding_id) REFERENCES cms.article_bindings(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "analysis_metric_events",
+    "conname": "analysis_metric_events_stable_article_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "analysis_metric_events",
+    "conname": "analysis_metric_events_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_binding_tags",
+    "conname": "article_binding_tags_article_binding_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "article_bindings",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_binding_id) REFERENCES cms.article_bindings(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_binding_trash",
+    "conname": "article_binding_trash_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_binding_trash",
+    "conname": "article_binding_trash_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_binding_trash",
+    "conname": "article_binding_trash_binding_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "article_bindings",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (binding_id) REFERENCES cms.article_bindings(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_binding_trash",
+    "conname": "article_binding_trash_binding_scope_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "article_bindings",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (binding_id, community_id, article_id) REFERENCES cms.article_bindings(id, community_id, article_id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_bindings",
+    "conname": "article_bindings_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_bindings",
+    "conname": "article_bindings_article_thread_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id, thread) REFERENCES cms.articles(id, thread) ON UPDATE RESTRICT ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_bodies",
+    "conname": "article_bodies_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_events",
+    "conname": "article_co_author_events_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_events",
+    "conname": "article_co_author_events_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_events",
+    "conname": "article_co_author_events_subject_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (subject_user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_requests",
+    "conname": "article_co_author_requests_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_requests",
+    "conname": "article_co_author_requests_cancelled_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (cancelled_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_requests",
+    "conname": "article_co_author_requests_created_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (created_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_requests",
+    "conname": "article_co_author_requests_decided_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (decided_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_author_requests",
+    "conname": "article_co_author_requests_subject_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (subject_user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_co_authors",
+    "conname": "article_co_authors_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_collects",
+    "conname": "article_collects_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_collects",
+    "conname": "article_collects_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_daily_metrics",
+    "conname": "article_daily_metrics_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_emotion_baselines",
+    "conname": "article_emotion_baselines_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_events",
+    "conname": "article_events_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_events",
+    "conname": "article_events_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_history_owners",
+    "conname": "article_history_owners_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_hourly_metrics",
+    "conname": "article_hourly_metrics_stable_article_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_hourly_snapshots",
+    "conname": "article_hourly_snapshots_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_lifecycles",
+    "conname": "article_lifecycles_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_participants",
+    "conname": "article_participants_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_participants",
+    "conname": "article_participants_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_participation_facts",
+    "conname": "article_participation_facts_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_participation_hours",
+    "conname": "article_participation_hours_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_participation_summaries",
+    "conname": "article_participation_summaries_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_publics",
+    "conname": "article_publics_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_publics",
+    "conname": "article_publics_published_by_user_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (published_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_review_blocks",
+    "conname": "article_review_restrictions_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_snapshots",
+    "conname": "article_snapshots_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_snapshots",
+    "conname": "article_snapshots_captured_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (captured_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_stats",
+    "conname": "article_stats_stable_article_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_upvote_baselines",
+    "conname": "article_upvote_baselines_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_upvotes",
+    "conname": "article_upvotes_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_upvotes",
+    "conname": "article_upvotes_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_view_dedupe_states",
+    "conname": "article_view_dedupe_states_stable_article_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_viewer_states",
+    "conname": "article_viewer_states_stable_article_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_viewer_states",
+    "conname": "article_viewer_states_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_working_copies",
+    "conname": "article_working_copies_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_working_copies",
+    "conname": "article_working_copies_created_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (created_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "article_working_copies",
+    "conname": "article_working_copies_updated_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (updated_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "articles_users_emotions",
+    "conname": "articles_users_emotions_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "articles_users_emotions",
+    "conname": "articles_users_emotions_received_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (received_user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "articles_users_emotions",
+    "conname": "articles_users_emotions_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "artiment_reviews",
+    "conname": "review_requests_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "artiment_reviews",
+    "conname": "review_requests_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "artiment_reviews",
+    "conname": "review_requests_updated_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (updated_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "asset_replacement_plans",
+    "conname": "asset_replacement_plans_created_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (created_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "asset_uploads",
+    "conname": "asset_uploads_uploader_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (uploader_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "authors",
+    "conname": "cms_authors_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "blog_emotion_infos",
+    "conname": "blog_emotion_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "blog_reaction_infos",
+    "conname": "blog_reaction_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "changelog_emotion_infos",
+    "conname": "changelog_emotion_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "changelog_reaction_infos",
+    "conname": "changelog_reaction_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comment_bodies",
+    "conname": "comment_bodies_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comment_emotion_infos",
+    "conname": "comment_emotion_infos_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comment_lifecycles",
+    "conname": "comment_lifecycles_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comment_reaction_infos",
+    "conname": "comment_reaction_infos_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comment_review_blocks",
+    "conname": "comment_review_restrictions_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments",
+    "conname": "articles_comments_author_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (author_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments",
+    "conname": "articles_comments_reply_to_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (reply_to_comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments",
+    "conname": "comments_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments_replies",
+    "conname": "comments_replies_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments_replies",
+    "conname": "comments_replies_reply_to_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (reply_to_comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments_upvotes",
+    "conname": "comments_upvotes_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments_upvotes",
+    "conname": "comments_upvotes_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments_users_emotions",
+    "conname": "comments_users_emotions_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments_users_emotions",
+    "conname": "comments_users_emotions_received_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (received_user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "comments_users_emotions",
+    "conname": "comments_users_emotions_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "communities",
+    "conname": "communities_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "a",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id)"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "communities_admins",
+    "conname": "communities_admins_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "communities_subscribers",
+    "conname": "communities_subscribers_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_admin_requests",
+    "conname": "community_admin_requests_cancelled_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (cancelled_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_admin_requests",
+    "conname": "community_admin_requests_created_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (created_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_admin_requests",
+    "conname": "community_admin_requests_decided_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (decided_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_admin_requests",
+    "conname": "community_admin_requests_subject_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (subject_user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_application_events",
+    "conname": "community_application_events_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_application_logo_uploads",
+    "conname": "community_application_logo_uploads_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_applications",
+    "conname": "community_applications_reviewer_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (reviewer_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_applications",
+    "conname": "community_applications_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_assets",
+    "conname": "community_assets_uploader_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (uploader_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_slug_claims",
+    "conname": "community_slug_claims_claimed_by_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (claimed_by_user_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_widget_events",
+    "conname": "community_widget_events_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_widgets",
+    "conname": "community_widgets_created_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (created_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "community_widgets",
+    "conname": "community_widgets_updated_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (updated_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "doc_emotion_infos",
+    "conname": "doc_emotion_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "doc_publish_release_articles",
+    "conname": "doc_publish_release_articles_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "doc_publish_releases",
+    "conname": "doc_publish_releases_published_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (published_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "doc_reaction_infos",
+    "conname": "doc_reaction_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "doc_tree_events",
+    "conname": "doc_tree_events_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "doc_tree_nodes",
+    "conname": "doc_tree_nodes_doc_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (doc_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_post_publish_conflicts",
+    "conname": "docs_post_publish_conflicts_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_publication_notifications",
+    "conname": "docs_publication_notifications_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_publish_approval_contributors",
+    "conname": "docs_publish_approval_contributors_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_publish_approvals",
+    "conname": "docs_publish_approvals_approved_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (approved_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_queue_article_contributors",
+    "conname": "docs_queue_article_contributors_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_queue_articles",
+    "conname": "docs_queue_articles_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_queue_articles",
+    "conname": "docs_queue_articles_enqueued_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (enqueued_by_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "docs_queue_tree_contributors",
+    "conname": "docs_queue_tree_contributors_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "import_jobs",
+    "conname": "import_jobs_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "member_preview_batches",
+    "conname": "member_preview_batches_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "member_preview_batches",
+    "conname": "member_preview_batches_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "passport_conversion_runs",
+    "conname": "passport_conversion_runs_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "passports",
+    "conname": "cms_passports_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "a",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id)"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "pinned_articles",
+    "conname": "pinned_articles_article_binding_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "article_bindings",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_binding_id) REFERENCES cms.article_bindings(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "pinned_comments",
+    "conname": "pinned_comments_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "pinned_comments",
+    "conname": "pinned_comments_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "post_emotion_infos",
+    "conname": "post_emotion_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "post_reaction_infos",
+    "conname": "post_reaction_infos_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "post_solutions",
+    "conname": "post_solutions_accepted_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (accepted_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "post_solutions",
+    "conname": "post_solutions_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "post_solutions",
+    "conname": "post_solutions_comment_belongs_to_article_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id, article_id) REFERENCES cms.comments(id, article_id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "post_solutions",
+    "conname": "post_solutions_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "post_states",
+    "conname": "post_states_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "publish_requests",
+    "conname": "publish_requests_requested_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (requested_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "publish_requests",
+    "conname": "publish_requests_reviewed_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (reviewed_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "publish_throttles",
+    "conname": "publish_throttles_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_assignees",
+    "conname": "ticket_assignees_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_assignees",
+    "conname": "ticket_assignees_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_case_members",
+    "conname": "ticket_case_members_case_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (case_ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_case_members",
+    "conname": "ticket_case_members_user_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (user_ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_case_workers",
+    "conname": "ticket_case_workers_case_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (case_ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_case_workers",
+    "conname": "ticket_case_workers_worker_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (worker_ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_facets",
+    "conname": "ticket_facets_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_feedback_members",
+    "conname": "ticket_feedback_members_account_fk",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "a",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id)"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_feedback_sources",
+    "conname": "ticket_feedback_sources_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_feedback_sources",
+    "conname": "ticket_feedback_sources_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_sources",
+    "conname": "ticket_sources_comment_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "comments",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (comment_id) REFERENCES cms.comments(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_sources",
+    "conname": "ticket_sources_post_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (post_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_sources",
+    "conname": "ticket_sources_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (ticket_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_states",
+    "conname": "ticket_states_article_binding_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "article_bindings",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id, article_binding_id) REFERENCES cms.article_bindings(article_id, id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_states",
+    "conname": "ticket_states_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_tags",
+    "conname": "ticket_tags_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_updates",
+    "conname": "ticket_updates_author_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (author_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_updates",
+    "conname": "ticket_updates_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_workers",
+    "conname": "ticket_workers_parent_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (parent_ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "ticket_workers",
+    "conname": "ticket_workers_worker_ticket_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (worker_ticket_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "trash_actions",
+    "conname": "trash_actions_actor_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (actor_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "trashed_articles",
+    "conname": "trashed_articles_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "trashed_articles",
+    "conname": "trashed_articles_deleted_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (deleted_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "trashed_doc_articles",
+    "conname": "trashed_doc_articles_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "trashed_doc_articles",
+    "conname": "trashed_doc_articles_deleted_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (deleted_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "trashed_doc_tree_nodes",
+    "conname": "trashed_doc_tree_nodes_deleted_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (deleted_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  },
+  {
+    "schema_name": "cms",
+    "source_table": "trashed_doc_tree_nodes",
+    "conname": "trashed_doc_tree_nodes_doc_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (doc_id) REFERENCES cms.articles(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "messaging",
+    "source_table": "mentions",
+    "conname": "mentions_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "messaging",
+    "source_table": "mentions",
+    "conname": "mentions_from_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "a",
+    "definition": "FOREIGN KEY (from_user_id) REFERENCES accounts.users(id)"
+  },
+  {
+    "schema_name": "messaging",
+    "source_table": "mentions",
+    "conname": "mentions_to_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "a",
+    "definition": "FOREIGN KEY (to_user_id) REFERENCES accounts.users(id)"
+  },
+  {
+    "schema_name": "messaging",
+    "source_table": "notices",
+    "conname": "notifications_article_id_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (article_id) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "messaging",
+    "source_table": "notices",
+    "conname": "notifications_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "a",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id)"
+  },
+  {
+    "schema_name": "observer",
+    "source_table": "mcp_product_links",
+    "conname": "mcp_product_links_target_ref_fkey",
+    "referenced_schema": "cms",
+    "referenced_table": "articles",
+    "delete_action": "c",
+    "definition": "FOREIGN KEY (target_ref) REFERENCES cms.articles(id) ON DELETE CASCADE"
+  },
+  {
+    "schema_name": "passport",
+    "source_table": "global_passports",
+    "conname": "global_passports_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "public",
+    "source_table": "production_seed_logins",
+    "conname": "production_seed_logins_user_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "r",
+    "definition": "FOREIGN KEY (user_id) REFERENCES accounts.users(id) ON DELETE RESTRICT"
+  },
+  {
+    "schema_name": "review_bot",
+    "source_table": "review_bot_configs",
+    "conname": "review_bot_configs_updated_by_id_fkey",
+    "referenced_schema": "accounts",
+    "referenced_table": "users",
+    "delete_action": "n",
+    "definition": "FOREIGN KEY (updated_by_id) REFERENCES accounts.users(id) ON DELETE SET NULL"
+  }
+]

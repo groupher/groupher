@@ -1,0 +1,12 @@
+{
+  "seed": 447506,
+  "tests_passed": 6,
+  "failures": 0,
+  "elapsed_seconds": 11.9,
+  "scope": "real Fact backed G3/G4 add publishes one member and removal publishes zero; not load performance",
+  "files": {
+    "scripts/experiments/interaction-a0/boundary.exs": "bad6643f13a95c380e8cdbc1fe3ca2f9fc8a554f2419a5d92bc5bf2e2d9980d0",
+    "backend/api/test/performance/interaction_a0/boundary_test.exs": "5a37d9b2e0803990a81c462aa55f7360d5e3a97cdea8e359818755cc94a3f370",
+    "scripts/experiments/interaction-a0/boundary-background.exs": "cee0ddbf1920764f136d60aa56133010e6c795111ca6f8b437f4e548dc6d5e5a"
+  }
+}

@@ -1,11 +1,10 @@
 import { Combobox } from '@base-ui/react/combobox'
+import * as Icon from '@groupher/icons/site'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import SIZE from '~/const/size'
 import useTrans from '~/hooks/useTrans'
-import CloseSVG from '~/icons/CloseLight'
-import PlusSVG from '~/icons/Plus'
 import Img from '~/Img'
 import type { TUserSearchResult } from '~/spec'
 import useAccount from '~/stores/account/hooks'
@@ -127,7 +126,7 @@ export default function Adder() {
                       aria-label={`Remove ${user.nickname}`}
                       onClick={() => removeUser(user.login)}
                     >
-                      <CloseSVG className={s.removeIcon} />
+                      <Icon.Close className={s.removeIcon} />
                     </button>
                   </div>
                 ))}
@@ -174,7 +173,7 @@ export default function Adder() {
           配置权限 · {permissions.length}
         </Button>
         <Button disabled={addDisabled} loading={adding} onClick={onAdd}>
-          <PlusSVG className={s.plusIcon} />
+          <Icon.Plus className={s.plusIcon} />
           {t('dsb.admin.adder.action')}
         </Button>
       </div>

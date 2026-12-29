@@ -1,0 +1,176 @@
+defmodule GroupherServer.Test.CMS.Interactions.InteractionWorkTest do
+  use GroupherServer.TestMate, async: false
+  import Ecto.Query
+
+  alias GroupherServer.{Analysis, CMS, EventHub, Performance, Repo}
+  alias CMS.Interactions.Model.{ConsumerProgress, ConsumerTodo, InteractionEvent}
+  alias CMS.Outbox.{InteractionDispatcher, InteractionQueue, InteractionWork}
+  alias Performance.SqlCapture
+
+  setup do
+    scopes = Application.get_env(:groupher_server, :event_hub_live_scopes, [])
+
+    on_exit(fn ->
+      Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
+      EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [:interaction])
+    EventHub.install_registry!()
+    :ok
+  end
+
+  setup do
+    {_, article, _, actor} = mock_article(:post)
+    assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Interactions.undo_upvote(article, actor, Ecto.UUID.generate())
+    assert {:ok, 2} = InteractionDispatcher.dispatch()
+    %{article: article, actor: actor}
+  end
+
+  test "正式 Analysis 领取只交付一次，重复派发和消费不增加原动作", %{article: article} do
+    alias Analysis.Model.{InteractionAction, InteractionHour}
+    assert {:ok, count} = CMS.Interactions.Consumers.run(:analysis)
+    assert count >= 2
+    assert {:ok, _} = CMS.Interactions.Consumers.run(:analysis)
+    assert {:ok, _} = InteractionDispatcher.dispatch()
+
+    assert 2 ==
+             Repo.aggregate(
+               from(t in ConsumerTodo,
+                 where:
+                   t.target_ref == ^article.id and
+                     t.consumer == "analysis" and t.status == :done
+               ),
+               :count
+             )
+
+    assert 2 ==
+             Repo.aggregate(
+               from(a in InteractionAction, where: a.article_id == ^article.id),
+               :count
+             )
+
+    assert %{adds: 1, removes: 1, net: 0} = Repo.get_by!(InteractionHour, article_id: article.id)
+  end
+
+  test "领取身份、结果与代次严格一一对应，拒绝混入迟到、缺失或重复结果" do
+    assert {:ok, [first, second] = claims} = InteractionWork.claim(:todo, "analysis", 2)
+    assert {:error, :transaction_required} = InteractionWork.confirm(claims, [])
+    ok = %{claim: first.claim, result: {:ok, :completed}}
+    other = %{claim: second.claim, result: {:ok, :completed}}
+    late = %{other | claim: %{other.claim | generation: other.claim.generation + 1}}
+
+    for reports <- [[ok], [ok, ok], [ok, late], [ok, %{other | result: {:ok, {:covered, 1}}}]] do
+      assert {:error, _} =
+               Repo.transact_result(fn -> InteractionWork.confirm(claims, reports) end)
+
+      assert Enum.all?(claims, &(Repo.get!(ConsumerTodo, &1.row.id).status == :claimed))
+    end
+
+    assert {:error, :forced} =
+             Repo.transact_result(fn ->
+               assert {:ok, 2} = InteractionWork.confirm(claims, [other, ok])
+               {:error, :forced}
+             end)
+
+    assert {:ok, 2} = Repo.transact_result(fn -> InteractionWork.confirm(claims, [other, ok]) end)
+
+    assert {:error, :stale_interaction_claim} =
+             Repo.transact_result(fn -> InteractionWork.confirm(claims, [other, ok]) end)
+  end
+
+  test "失效后同代次不能再确认，重新领取不丢失原来源" do
+    assert {:ok, [first]} = InteractionWork.claim(:todo, "ticket", 1)
+
+    Repo.update_all(from(t in ConsumerTodo, where: t.id == ^first.row.id),
+      set: [lease_until: DateTime.add(DateTime.utc_now(:second), -1, :second)]
+    )
+
+    assert {:ok, 1} = InteractionWork.recover(:todo, "ticket", 1)
+    assert {:ok, [next]} = InteractionWork.claim(:todo, "ticket", 1)
+
+    assert next.claim.identity == first.claim.identity and
+             next.claim.generation > first.claim.generation
+
+    report = %{claim: first.claim, result: {:ok, :completed}}
+
+    assert {:error, :stale_interaction_claim} =
+             Repo.transact_result(fn -> InteractionWork.confirm([first], [report]) end)
+
+    assert Repo.get!(ConsumerTodo, next.row.id).status == :claimed
+  end
+
+  test "合并请求新增后仅能确认捕获上限，后来请求保留最早等待", %{article: article} do
+    original = Repo.get_by!(ConsumerProgress, target_ref: article.id, consumer: "preview")
+    progress = Repo.update!(Ecto.Changeset.change(original, consumer: "cache"))
+    assert {:ok, claims} = InteractionWork.claim(:progress, "cache", 25)
+    assert claim = Enum.find(claims, &(&1.row.id == progress.id))
+    assert claim.claim.requested == 1
+    Repo.update_all(from(p in ConsumerProgress, where: p.id == ^progress.id), inc: [requested: 1])
+    report = %{claim: claim.claim, result: {:ok, {:covered, 2}}}
+
+    assert {:error, :invalid_coverage} =
+             Repo.transact_result(fn -> InteractionWork.confirm([claim], [report]) end)
+
+    report = %{report | result: {:ok, {:covered, 1}}}
+
+    assert {:ok, :confirmed} =
+             Repo.transact_result(fn -> InteractionWork.confirm([claim], [report]) end)
+
+    assert %{requested: 2, applied: 1, status: :pending, oldest_pending_at: age} =
+             Repo.get!(ConsumerProgress, progress.id)
+
+    assert age == original.oldest_pending_at
+  end
+
+  test "批量 SQL 窗口保持集合领取和集合确认" do
+    {{:ok, claims}, issued} =
+      SqlCapture.capture(Ecto.UUID.generate(), "interaction_claim", fn ->
+        InteractionWork.claim(:todo, "analysis", 2)
+      end)
+
+    assert length(claims) == 2
+    reports = Enum.map(claims, &%{claim: &1.claim, result: {:ok, :completed}})
+
+    {{:ok, 2}, confirmed} =
+      SqlCapture.capture(Ecto.UUID.generate(), "interaction_confirm", fn ->
+        Repo.transact_result(fn -> InteractionWork.confirm(claims, reports) end)
+      end)
+
+    for row <- [issued, confirmed],
+        do: assert(row.status == "collected" and row.unattributed == 0)
+
+    assert length(issued.queries) == 1
+    assert Enum.count(confirmed.queries, &(&1.source == "interaction_todos")) == 2
+    assert {:error, :invalid_interaction_role} = InteractionWork.claim(:todo, "analysis", 501)
+    assert {:error, :invalid_interaction_role} = InteractionWork.claim(:progress, "cache", 26)
+  end
+
+  test "过期失败需要授权，清理默认关闭且不得清理未交付来源" do
+    assert {:ok, [claim]} = InteractionWork.claim(:todo, "analysis", 1)
+    Repo.update_all(from(t in ConsumerTodo, where: t.id == ^claim.row.id), set: [attempts: 7])
+    assert {:ok, :failed} = InteractionQueue.fail(claim.row, :injected)
+    failed = Repo.get!(ConsumerTodo, claim.row.id)
+    {:ok, user} = db_insert(:user)
+
+    assert {:error, :permission_denied} =
+             InteractionWork.retry(:todo, failed.id, failed.generation, user, "test")
+
+    Repo.insert!(
+      GroupherServer.Passport.Model.GlobalPassport.changeset(
+        %GroupherServer.Passport.Model.GlobalPassport{},
+        %{user_id: user.id, is_root: true}
+      )
+    )
+
+    assert {:ok, %{outcome: :requeued, retry: retry}} =
+             InteractionWork.retry(:todo, failed.id, failed.generation, user, "test")
+
+    assert {:ok, %{outcome: :already_retried, retry: ^retry}} =
+             InteractionWork.retry(:todo, failed.id, failed.generation, user, "test")
+
+    assert {:ok, _} = InteractionWork.prune(DateTime.utc_now(:second), 1)
+    assert Repo.get!(InteractionEvent, failed.event_id)
+  end
+end

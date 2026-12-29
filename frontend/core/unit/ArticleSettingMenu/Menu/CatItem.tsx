@@ -1,10 +1,9 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { toGTDLabelKey } from '~/fmt'
 import useTrans from '~/hooks/useTrans'
 import useViewingArticle from '~/hooks/useViewingArticle'
-import ArrowSVG from '~/icons/ArrowSimple'
-import CategorySVG from '~/icons/Category'
 
 import { ICON } from '../constant'
 import useSalon, { cn } from './salon'
@@ -29,17 +28,17 @@ const CatItem: FC<TProps> = ({ onClick }) => {
         <TheIcon />
         {t(toGTDLabelKey(article.cat))}
         <div className='grow' />
-        <ArrowSVG className={cn(s.icon, 'rotate-180')} />
+        <Icon.CaretLeft className={cn(s.icon, 'rotate-180')} />
       </button>
     )
   }
 
   return (
     <button type='button' className={s.menuItem} onClick={onClick}>
-      <CategorySVG className={cn(s.icon, 'ml-px ')} />
+      <Icon.SquaresFour className={cn(s.icon, 'ml-px ')} />
       {t('article.cat')}
       <div className='grow' />
-      <ArrowSVG className={cn(s.icon, 'rotate-180')} />
+      <Icon.CaretLeft className={cn(s.icon, 'rotate-180')} />
     </button>
   )
 }

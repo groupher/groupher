@@ -68,7 +68,7 @@ vi.mock('~/ui/Checker', () => ({
   default: () => null,
 }))
 
-vi.mock('~/icons/CheckBold', () => ({
+vi.mock('@groupher/icons/site/Check', () => ({
   default: ({ className }: { className?: string }) => (
     <svg data-testid='check-icon' className={className} />
   ),

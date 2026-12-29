@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import { m } from 'motion/react'
 
-import SidebarIcon from '~/icons/dsb/Sidebar'
 import type { TDocPublicTreeGroup } from '~/spec'
 
 import { TREE_TOC_LABEL, TREE_TOC_MOTION } from './constant'
@@ -30,7 +30,7 @@ export default function ItemList({ groups, onOpenTree, onSelect }: TProps) {
           title={TREE_TOC_LABEL.openTree}
           onClick={onOpenTree}
         >
-          <SidebarIcon className={s.openIcon} />
+          <Icon.SidebarSimple className={s.openIcon} />
         </button>
       </div>
 

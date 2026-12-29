@@ -6,11 +6,25 @@ Groupher Dev Hub 是 Groupher monorepo 的本地开发控制台。它把分散�
 
 ![Groupher Dev Hub 服务列表](./docs/dev-hub-overview.png)
 
+## Scenarios 本地历史
+
+从页头进入 Scenarios，查看当前 checkout 的默认输出 `.playwright/scenarios/runs/<计划前缀>-<时间戳>` 或直接导入的 `.playwright/scenarios/<运行目录>`。只读接口 `GET /api/scenarios` 复用 Hub 访问校验，[报告读取器](./src/server/scenario-reports.ts)核对计划摘要、候选版本、执行键和验收步骤。将托管产物的 `plan.json`、`summary.json` 和 `system` 目录复制到同一新目录即可浏览。浏览无需启动业务服务或连接业务库。
+
+Overview 按执行键计数，并预览原计划的执行范围。Cases 按业务 ID 筛选，Runs 查看尝试号、分片耗时、来源和未完成步骤。缺失、错版或含外部链接的报告计入不可用数。接口只返回展示字段，隐藏原始诊断、凭据和受管实例标识。
+
+通过状态要求计划、样本摘要、运行身份、必要步骤和清理结果一致。原始汇总与分片冲突时拒绝展示。摘要校验用于识别内容不一致，导入时仍须确认产物来源。运行 [报告回归](./src/server/scenario-reports.test.ts) 验证共享键、错版、空样本伪通过和链接拒绝。
+
+受管 secondary Hub 的 [场景控制接口](./src/server/scenario-control-routes.ts)接受同源请求和当前 `x-groupher-instance-id`。先向 `/api/scenarios/control/preview` 提交 `{"ids":["业务 ID"]}`，再用返回的 ID 调用 `POST /api/scenarios/control/<ID>/start`。用 `GET /api/scenarios/control/<ID>` 查看结果，向同一 ID 的 `/cancel` 发送 POST 请求取消。预览一分钟内可使用一次。仅允许完整、版本固定的本地 System 合同，同时最多运行一批。GitHub 专用合同保留在托管工作流。
+
+在 Scenarios 展开「运行本机 System 场景」，预览后确认启动。运行中可见已结算分片数，可取消并查看回收结果。取消会停止已登记的进程组并尝试回收本轮 Seed。清理未确认时保留原报告和回收记录，按[场景指南](../../docs/infra/tooling/acceptance/scenarios.md)处理。
+
+`post.publish` 提供本机 System 合同，使用 Seed 正式发布入口，随后由独立访客回读公开列表。它要求本 checkout 的、已登记且可通过证书校验的 secondary full Hub。点赞往返仍为 GitHub 专用。
+
 图中是列表视图：顶部汇总当前分支、代码改动和服务数量；中间按 Frontend / Backend 分组展示服务及技术栈；每个可运行服务都可以直接启动，运行后还能展开终端、查看指标或重启进程。右上角可以在列表视图和依赖关系图之间切换。
 
 ## 为什么需要 Dev Hub
 
-Groupher 不是单进程项目。日常开发可能同时涉及 Community、Dash、Landing、Dev Gateway、Phoenix、文档转换器以及本地研究工具。只靠多个终端手动管理会带来几个反复出现的问题：
+Groupher 不是单进程项目。日常开发可能同时涉及 Community、Workspace、Landing、Dev Gateway、Phoenix、文档转换器以及本地研究工具。只靠多个终端手动管理会带来几个反复出现的问题：
 
 - 每个服务的目录、启动命令、端口和环境变量都不同。
 - 很难快速判断端口对应的是 Dev Hub 管理的进程，还是外部已经启动的进程。
@@ -24,10 +38,10 @@ Groupher 不是单进程项目。日常开发可能同时涉及 Community、Dash
 
 ```bash
 pnpm devhub status
-pnpm devhub doctor --service dash --json
-pnpm devhub start dash
-pnpm devhub logs dash
-pnpm devhub url dash
+pnpm devhub doctor --service workspace --json
+pnpm devhub start workspace
+pnpm devhub logs workspace
+pnpm devhub url workspace
 ```
 
 `doctor --service <id>` 在环境报告中增加该服务的必需和可选启动依赖及其当前状态；
@@ -44,7 +58,7 @@ pnpm devhub url dash
 
 根 `pnpm dev:*`、各应用的公开 `dev` 脚本和 Make public target 都转交 Dev Hub；Hub
 内部通过 `:managed`/`.managed` 启动具体工具。不要绕过 Hub 直接运行 Vite、Phoenix、
-`cf dev`、Wrangler 或临时端口命令。需要新增开发 listener 时，先在
+`cf dev` 或临时端口命令。需要新增开发 listener 时，先在
 `local/dev-hub/src/server/services.ts` 登记固定端口、依赖和 Portless alias，再添加公共
 入口与静态清单测试。命名 E2E/parity runner 仅可保留其明确登记的隔离 listener。
 
@@ -145,7 +159,7 @@ flowchart LR
 
   UI <-- "REST + SSE" --> Server
   Server --> Manager["ServiceManager"]
-  Manager --> Processes["受管进程组<br/>Community / Dash / Phoenix / …"]
+  Manager --> Processes["受管进程组<br/>Community / Workspace / Phoenix / …"]
   Server --> Git["GitMonitor"]
   Server --> Config["ServiceConfigReader"]
   Server --> Metrics["MetricsStore + ProcessMetricsMonitor"]
@@ -184,7 +198,7 @@ flowchart LR
 | 服务        | 默认端口 | 角色                  | 主要技术                              |
 | ----------- | -------: | --------------------- | ------------------------------------- |
 | Community   |   `3007` | 社区前台              | TanStack Start、React、TypeScript     |
-| Dash        |   `3005` | 社区管理后台          | TanStack Start、React、TypeScript     |
+| Workspace   |   `3005` | 社区管理后台          | TanStack Start、React、TypeScript     |
 | Landing     |   `3002` | 官网与营销页面        | TanStack Start、React、TypeScript     |
 | Dev Gateway |   `3003` | 本地域名与路由入口    | Hono、Node.js、TypeScript             |
 | Inspire Me  |   `3010` | 本地反馈研究库        | TanStack Start、React、TypeScript     |
@@ -223,7 +237,7 @@ startPolicy: {
 }
 ```
 
-当前 `main` 和 `dashboard` 默认使用 `chain`，强依赖是 `gateway`、`auth` 和 `phoenix`，弱依赖是 `converter`。因此点击主 `Start` 会启动默认链路，菜单里显示 `Start chain (default)`；需要隔离调试时，可以从小三角菜单选择 `Start only this service`；需要把 converter 一起拉起时，选择 `Start all related`。
+当前 `community` 和 `workspace` 默认使用 `chain`，Workspace 的必需依赖是 `dev-gateway`、`auth`、`phoenix` 和 `assets-hub`，可选依赖是 `import` 和 `converter`。因此点击主 `Start` 会启动默认链路，菜单里显示 `Start chain (default)`；需要隔离调试时，可以从小三角菜单选择 `Start only this service`；需要把 converter 一起拉起时，选择 `Start all related`。
 
 ### 进程接管、重启与日志
 

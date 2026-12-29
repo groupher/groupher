@@ -6,6 +6,8 @@
 
 加 `--json` 时，成功响应包含 `environment`（checkout 路径）、`run`、`command`、`status` 和 `result`。清理返回 `blocked` 或 `partial` 时以非零状态退出，错误以 JSON 输出到 stderr。
 
+已有home社区的受控lord初始化统一使用 `pnpm seed user grant --run <run> --as <alias> --community home --role lord`。本地与CI均走私有 `/seed/graphql`，保留环境/数据库准入及synthetic run归属检查；不把普通Admin提升为lord，不与权限或其他scope混用。
+
 ## CI 场景测试
 
 GitHub Actions 的全链路 job 使用同一套 `pnpm seed` 命令。job 设置 `GROUPHER_E2E_SEED=1`，在本机标准 PostgreSQL 端口创建 `groupher_e2e_<GITHUB_RUN_ID>`。Phoenix 在 dev 编译模式验证私有请求密钥、loopback 地址、实际 Repo 与数据库身份。seed 通过本次 job 的 Phoenix、Auth 和 Community 运行，home 准备跳过壁纸上传。运行示例与覆盖范围见 [E2E 指南](../../../../docs/e2e/README.md)。
@@ -15,7 +17,7 @@ GitHub Actions 的全链路 job 使用同一套 `pnpm seed` 命令。job 设置 
 创建两个合成账号并取得各自的会话 token。显式授予 owner 本例需要的全局建社区、申请归档权限。创建社区后，owner 持有初始 lord 关系。最后列出本 run 的账号和当前成员关系。
 
 ```sh
-seed_run="demo-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+seed_run="demo-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 seed_slug="$seed_run"
 pnpm seed user create --run "$seed_run" --alias owner
 pnpm seed user create --run "$seed_run" --alias editor
@@ -82,7 +84,7 @@ case 在 `dev/seed/cases/` 组合原子动作，准备可复现的初始状态�
 该 case 创建 owner、editor、limited、一个新社区及已接受的管理员关系。用 editor 和 limited 在同一社区测试修改主题，前者具有 `dashboard.theme.update`，后者没有该权限。
 
 ```sh
-theme_run="theme-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+theme_run="theme-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 pnpm seed case theme-edit-permission --run "$theme_run" --community "$theme_run" --json
 pnpm seed user list --run "$theme_run" --json
 ```
@@ -99,10 +101,10 @@ pnpm seed cleanup run --run "$theme_run" --apply --json
 准备待接受的邀请，适合测试邀请的产品界面；使用 `invitee` 登录后，在 UI 中接受。若只需要一个已经接受的管理员，换用第二条 case 命令；两种状态使用不同的 run。邀请授予 `dashboard.theme.update`，记录的邀请 key 为 `case-invitation`。待接受 case 在邀请已被决定后重跑会报告状态冲突。
 
 ```sh
-invite_run="invite-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+invite_run="invite-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 pnpm seed case admin-invitation-pending --run "$invite_run" --community "$invite_run" --json
 
-admin_run="admin-$(node -p "require('node:crypto').randomBytes(5).toString('hex')")"
+admin_run="admin-$(bun -p "require('node:crypto').randomBytes(5).toString('hex')")"
 pnpm seed case admin-invitation-accepted --run "$admin_run" --community "$admin_run" --json
 pnpm seed cleanup run --run "$invite_run" --json
 pnpm seed cleanup run --run "$invite_run" --apply --json
@@ -128,3 +130,15 @@ pnpm seed home prepare --json
 后端原子 seed 测试位于 `backend/api/dev/seed/__test__/`，case 测试位于 `backend/api/dev/seed/cases/__test__/`，已纳入普通 `mix test`；Dev Hub 的 seed 命令测试位于 `local/dev-hub/src/server/seed/` 下各自的 `__test__/`，可用 `pnpm --filter @groupher/local-dev-hub test:seed` 单独运行，也包含在 Dev Hub 的 `pnpm test` 中。
 
 完整契约、权限与待完成的跨进程恢复见[本地 seed 设计](../../../../docs/architecture/local-seed-toolkit.md)。数据库登记、回收和双 worktree 验收见[多 worktree 方案](../../../../docs/architecture/dev-hub-multi-worktree.md)。
+
+## Monitor V3 原型样本
+
+在已经登记的 run 用户对目标社区具有 Lord 权限时执行：
+
+```bash
+pnpm seed case monitor-v3 --run monitor-v3 --as owner --community home --json
+```
+
+该私有操作仅在受托管开发库和 loopback seed 入口启用，不增加公共 GraphQL 字段。它创建 30 次真实凭据 Plug/Absinthe 三根字段请求（HTTP 200、一个根字段失败、三条准入决定、服务端生成长 Request ID），请求结束后立即撤销本次凭据；另外通过 Monitor 入口写入受控 Ticket 投影失败和 MCP 参数错误摘要。结果明确标记 `controlled-local-v1` 来源，不能当作生产流量或 Worker 真实传输的证明。
+
+Logs/MCP Findings 使用真实检测规则和持久化路径，其受控采集覆盖由本地 fixture 显式声明；MCP 同一真实摘要同时生成社区与平台检测，用于保留平台处置能力的本地验收，不能作为生产采集健康证明。API 不注入覆盖函数、不强制扫描，必须等待真实 Cron 在两个相隔 300 秒且采集覆盖完整的窗口中确认。返回 `api_confirmation_earliest_until` 只是窗口最早下界，不代表发布已经成功；Collector 重启后还须等完整 900 秒覆盖建立。重复同一命令复用已保存样本和身份，不重复创建凭据或记录。三来源结果均由正常授权 GraphQL 供前端读取，不拦截网络或返回 mock 数据。记录遵守正常留存策略，run 的普通关闭流程撤销测试用户会话，受控监控历史保留供本地复查。

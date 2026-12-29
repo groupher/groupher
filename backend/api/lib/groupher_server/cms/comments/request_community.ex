@@ -12,21 +12,23 @@ defmodule GroupherServer.CMS.Comments.RequestCommunity do
   alias CMS.Model.{ArticleBinding, Comment, Community}
 
   @doc "Resolves the current Community from the Comment request path or its unique Article binding."
-  def resolve(%Comment{request_community_slug: slug} = comment) when is_binary(slug) do
-    with {:ok, community} <- CMS.FrontDesk.community(slug, mode: :internal),
+  def resolve(comment, opts \\ [])
+
+  def resolve(%Comment{request_community_slug: slug} = comment, opts) when is_binary(slug) do
+    with {:ok, community} <- CMS.FrontDesk.community(slug, Keyword.put(opts, :mode, :internal)),
          {:ok, _binding} <- CMS.Articles.Bindings.fetch_binding(comment.article_id, community.id) do
       {:ok, community}
     end
   end
 
-  def resolve(%Comment{thread: :doc} = comment) do
+  def resolve(%Comment{thread: :doc} = comment, _opts) do
     case CMS.Articles.Bindings.all(comment) do
       {:ok, [%ArticleBinding{community: %Community{} = community}]} -> {:ok, community}
       _ -> {:error, CMS.Gate.ErrorCat.scope_context_missing()}
     end
   end
 
-  def resolve(%Comment{} = comment) do
+  def resolve(%Comment{} = comment, _opts) do
     case CMS.Articles.Bindings.all(comment) do
       {:ok, [%ArticleBinding{community: %Community{} = community}]} -> {:ok, community}
       _ -> {:error, CMS.Gate.ErrorCat.scope_context_missing()}

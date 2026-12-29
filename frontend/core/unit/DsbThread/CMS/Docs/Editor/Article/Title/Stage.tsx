@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { m } from 'motion/react'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PaperPlaneTiltSVG from '~/icons/PaperPlaneTilt'
 
 import { DOC_EDITOR_LABEL_KEY } from '../../constant'
 import { TITLE_STAGE_VIEW } from './constant'
@@ -42,7 +42,7 @@ const Stage: FC<TProps> = ({ view }) => {
     >
       <div className={s.wrapper}>
         {view === TITLE_STAGE_VIEW.PUBLISHED ? (
-          <PaperPlaneTiltSVG className={s.icon} />
+          <Icon.PaperPlaneTilt className={s.icon} />
         ) : (
           <span className={s.dot} aria-hidden='true' />
         )}

@@ -23,7 +23,7 @@ test('rejects remote Hub targets and deployment environments before doing work',
   assert.doesNotThrow(() => assertLocalTestTarget('http://127.0.0.1:4310', {}))
 })
 
-test('Dash needs explicit community and user; grants cannot mix scopes or privileged roles', () => {
+test('Workspace needs explicit community and user; grants cannot mix scopes or privileged roles', () => {
   const parse = (s: string) => parseLocalTestCommand(s.split(' '))
   assert.throws(() => parse('user open --run demo --as alice'), /community/)
   assert.throws(() => parse('user open --run demo --community home'), /as/)
@@ -193,7 +193,7 @@ test('user UI checks run/alias/community permission before operating the selecte
         run: 'demo',
         alias: 'outsider',
         community: 'demo-one',
-        app: 'dash',
+        app: 'workspace',
         operation: { op: 'snapshot' },
       },
       async () => Promise.reject(new Error('admin_required')),
@@ -211,4 +211,55 @@ test('allows an exact unnamed textbox for bounded editor input', () => {
     parseUserUIOperation('fill', { role: 'textbox', name: '', value: 'Queue body' }),
     { op: 'fill', role: 'textbox', name: '', value: 'Queue body' },
   )
+})
+
+test('受管UI CLI仅开放具名视口与无参数历史，保留既有seed case dispatch', () => {
+  for (const preset of ['desktop', 'tablet', 'narrow'])
+    assert.deepEqual(parseUserUIOperation('viewport', { preset }), { op: 'viewport', preset })
+  for (const op of ['back', 'forward']) assert.deepEqual(parseUserUIOperation(op, {}), { op })
+  assert.throws(() => parseUserUIOperation('viewport', { preset: 'narrow', width: '900' }))
+  assert.throws(() => parseUserUIOperation('back', { path: '/other' }))
+  assert.throws(() => parseUserUIOperation('viewport', { preset: 'custom' }))
+  assert.equal(
+    parseLocalTestCommand([
+      'user',
+      'ui',
+      '--run',
+      'demo',
+      '--as',
+      'owner',
+      '--community',
+      'home',
+      '--app',
+      'workspace',
+      '--op',
+      'viewport',
+      '--preset',
+      'narrow',
+    ]).options.preset,
+    'narrow',
+  )
+  assert.equal(
+    parseLocalTestCommand([
+      'case',
+      'monitor-v3',
+      '--run',
+      'demo',
+      '--as',
+      'owner',
+      '--community',
+      'home',
+    ]).command,
+    'case.monitor-v3',
+  )
+})
+
+test('主题模拟CLI仅开放两个具名模式，不接受任意媒体或脚本', () => {
+  for (const scheme of ['light', 'dark'])
+    assert.deepEqual(parseUserUIOperation('color-scheme', { scheme }), {
+      op: 'color-scheme',
+      scheme,
+    })
+  assert.throws(() => parseUserUIOperation('color-scheme', { scheme: 'system' }))
+  assert.throws(() => parseUserUIOperation('color-scheme', { scheme: 'dark', script: 'x' }))
 })

@@ -1,0 +1,227 @@
+{
+  "status": "six_valid_foreground_windows_one_round_only",
+  "captured_at": "2026-12-19T08:58:40.558270+00:00",
+  "case": "hotspot",
+  "concurrency": 4,
+  "repeat": 1,
+  "rows": [
+    {
+      "group": "g0-dev",
+      "changes_per_second": 166.9,
+      "total_p95_ms": 70.047,
+      "total_p99_ms": 139.224,
+      "started_count": 5011,
+      "failed_count": 0,
+      "unresolved_count": 0,
+      "end_backlog": {
+        "source_events": 2391,
+        "preview_targets": 1,
+        "pending_units": 2392
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0
+      },
+      "background_drain_us": 37584910,
+      "background_observed_us": 37584910,
+      "acceptance_status": "not_evaluated",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p3-g0-dev-hotspot-c4-r1/summary.json",
+      "sha256": "ebecb1ec8dd012ff62756e906c8be8fd938517e952ec2242247dc7a38e3a297d"
+    },
+    {
+      "group": "g0-sql",
+      "changes_per_second": 216.1,
+      "total_p95_ms": 44.062,
+      "total_p99_ms": 149.823,
+      "started_count": 6487,
+      "failed_count": 0,
+      "unresolved_count": 0,
+      "end_backlog": {
+        "source_events": 4008,
+        "preview_targets": 1,
+        "pending_units": 4009
+      },
+      "final_backlog": {
+        "source_events": 287,
+        "preview_targets": 1,
+        "pending_units": 288
+      },
+      "background_drain_us": null,
+      "background_observed_us": 60004949,
+      "acceptance_status": "negative_background_result",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher/.playwright/interaction-a0/p3-g0-sql-hotspot-c4-r1/summary.json",
+      "sha256": "db253ffd2199bc5778c30f961965b19b776c6fe50c48062ee8b26808042eda68"
+    },
+    {
+      "group": "g1",
+      "changes_per_second": 308.2,
+      "total_p95_ms": 36.892,
+      "total_p99_ms": 82.54,
+      "started_count": 9250,
+      "failed_count": 0,
+      "unresolved_count": 0,
+      "end_backlog": null,
+      "final_backlog": null,
+      "background_drain_us": null,
+      "background_observed_us": null,
+      "acceptance_status": "not_evaluated",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g1-hotspot-c4-r1/summary.json",
+      "sha256": "f8f7f0e65f5eacdc20a761485b2a26b71eb4a4b5579227e4de6063089cd9bd76"
+    },
+    {
+      "group": "g2",
+      "changes_per_second": 305.8333333333333,
+      "total_p95_ms": 35.203,
+      "total_p99_ms": 94.587,
+      "started_count": 9179,
+      "failed_count": 0,
+      "unresolved_count": 0,
+      "end_backlog": {
+        "source_events": 9179,
+        "pending_units": 9179,
+        "consumer_progress": null
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0,
+        "consumer_progress": null
+      },
+      "background_drain_us": 642746,
+      "background_observed_us": 642746,
+      "acceptance_status": "not_evaluated",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g2-hotspot-c4-r1/summary.json",
+      "sha256": "c06baeef27395bc326dcb019a986334e07afc30892cd53aba95abf0d6ed28572"
+    },
+    {
+      "group": "g3",
+      "changes_per_second": 296.8666666666667,
+      "total_p95_ms": 42.454,
+      "total_p99_ms": 81.102,
+      "started_count": 8910,
+      "failed_count": 0,
+      "unresolved_count": 0,
+      "end_backlog": {
+        "source_events": 0,
+        "pending_units": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        }
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "pending_units": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        }
+      },
+      "background_drain_us": 491,
+      "background_observed_us": 491,
+      "acceptance_status": "not_evaluated",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g3-hotspot-c4-r1/summary.json",
+      "sha256": "5866a0dbc090dd9e396443212fc83c56b0d355e6ade2b311e4243a0d87e70cf2"
+    },
+    {
+      "group": "g4",
+      "changes_per_second": 296.3666666666667,
+      "total_p95_ms": 32.612,
+      "total_p99_ms": 103.659,
+      "started_count": 8894,
+      "failed_count": 0,
+      "unresolved_count": 0,
+      "end_backlog": {
+        "source_events": 1,
+        "preview_targets": 0,
+        "pending_units": 1,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "final_backlog": {
+        "source_events": 0,
+        "preview_targets": 0,
+        "pending_units": 0,
+        "consumer_progress": {
+          "scope": "registered domain failures; process crashes before failure registration belong to Oban job errors",
+          "failure_count": 0,
+          "consumers": [
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "preview",
+              "reason_code": null,
+              "total_failures": 0
+            },
+            {
+              "failed": false,
+              "targets": 1,
+              "attempts": 0,
+              "consumer": "stats",
+              "reason_code": null,
+              "total_failures": 0
+            }
+          ],
+          "failed_targets": 0
+        },
+        "stats_todos": 0
+      },
+      "background_drain_us": 560229,
+      "background_observed_us": 560229,
+      "acceptance_status": "not_evaluated",
+      "raw_summary": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/p3-g4-hotspot-c4-r1/summary.json",
+      "sha256": "181850c4b9f58d9fb7cc65b497c842d1155457c6b14373ef4da1f31a7a2d474e"
+    }
+  ],
+  "limitations": [
+    "仅首轮，不是三组稳定对照或并发24预算结论",
+    "原版 G0-sql 60秒后台观察失败，排空耗时为 null",
+    "已完成窗口不等于全部验收通过；严格成本和可见性另验",
+    "G4 尚未接入全部业务消费者"
+  ]
+}

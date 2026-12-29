@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTrans from '~/hooks/useTrans'
-import CommentSVG from '~/icons/Comment'
-import UpvoteSVG from '~/icons/Upvote'
 import { mockUsers } from '~/mock'
 import Facepile from '~/ui/Facepile/LandingPage'
 
@@ -49,7 +49,7 @@ export default function Forum({ writing, updated }: { writing: boolean; updated:
       {list.map(({ title, body, tag, votes, replies, people }, i) => (
         <article key={title} className={updated && i === 0 ? 'mcp-result' : ''}>
           <div className='mcp-vote'>
-            <UpvoteSVG />
+            <Icon.ArrowUp />
             {votes}
           </div>
           <div className='mcp-thread'>
@@ -57,7 +57,7 @@ export default function Forum({ writing, updated }: { writing: boolean; updated:
               <b>{t(`landing.mcp.${title}` as const)}</b>
               {replies > 0 && (
                 <span aria-label={`${replies} ${t('landing.mcp.replies')}`}>
-                  <CommentSVG />
+                  <Icon.ChatCircle />
                   {replies}
                 </span>
               )}

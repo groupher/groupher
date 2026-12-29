@@ -1,9 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
-
-import ArchivedSVG from '~/icons/Archived'
-import InfoSVG from '~/icons/Info'
-import LockSVG from '~/icons/Lock'
-import NoticeSVG from '~/icons/Notice'
 
 import { TYPE } from './constant'
 import useSalon, { cn } from './salon/icon'
@@ -13,23 +9,23 @@ type TProps = {
   type: TType
 }
 
-const Icon: FC<TProps> = ({ type }) => {
+const LocalIconGlyph: FC<TProps> = ({ type }) => {
   const s = useSalon()
 
   switch (type) {
     case TYPE.ARCHIVED: {
-      return <ArchivedSVG className={cn(s.icon, s.lock)} />
+      return <Icon.Archive className={cn(s.icon, s.lock)} />
     }
     case TYPE.LOCK: {
-      return <LockSVG className={cn(s.icon, s.lock)} />
+      return <Icon.Lock className={cn(s.icon, s.lock)} />
     }
     case TYPE.INFO: {
-      return <InfoSVG className={s.icon} />
+      return <Icon.Info className={s.icon} />
     }
     default: {
-      return <NoticeSVG className={cn(s.icon, s.lock)} />
+      return <Icon.BellSimple className={cn(s.icon, s.lock)} />
     }
   }
 }
 
-export default Icon
+export default LocalIconGlyph

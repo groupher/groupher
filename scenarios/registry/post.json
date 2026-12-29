@@ -1,0 +1,240 @@
+[
+  {
+    "id": "post.create",
+    "checks": {
+      "sql": {
+        "cases": ["draft"]
+      }
+    }
+  },
+  {
+    "id": "post.edit",
+    "triggers": ["backend/api/lib/groupher_server/messaging"],
+    "requirements": [
+      { "name": "新增提及", "required": ["system"], "steps": [] },
+      { "name": "移除后回落", "required": ["system"], "steps": [] },
+      { "name": "撤权", "required": ["system"], "steps": [] }
+    ],
+    "checks": {
+      "sql": {
+        "cases": ["unpublished-revision"]
+      }
+    }
+  },
+  {
+    "id": "post.detail",
+    "checks": {
+      "e2e": {
+        "tests": [
+          "community.post.discussion",
+          "community.post.read",
+          "community.post.no-homepage",
+          "community.post.detail.ssr",
+          "community.post.detail.ssr.subscriber",
+          "community.post.detail.ssr.unavailable"
+        ]
+      },
+      "ssr": {
+        "cases": [
+          "community.post.detail.ssr",
+          "community.post.detail.ssr.subscriber",
+          "community.post.detail.ssr.unavailable"
+        ]
+      },
+      "bundle": {
+        "targets": ["community.post.detail"]
+      },
+      "load": {
+        "cases": ["community.post.read-distributed", "community.post.read-hotspot"]
+      },
+      "sql": {
+        "cases": ["read", "deleted-status"]
+      }
+    }
+  },
+  {
+    "id": "post.page",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.no-homepage"]
+      },
+      "sql": {
+        "cases": ["selection-scaling"]
+      }
+    },
+    "triggers": [
+      "frontend/core/schemas/pages/post.ts",
+      "frontend/core/schemas/pages/article.fragments.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
+  },
+  {
+    "id": "post.preview",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.read"]
+      }
+    }
+  },
+  {
+    "id": "post.publish",
+    "requirements": [
+      {
+        "name": "正式发布后访客回读",
+        "required": ["system"],
+        "steps": ["publish", "guest-readback"]
+      }
+    ],
+    "checks": {
+      "system": { "tests": ["post.publish.local-readback"] },
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      },
+      "sql": {
+        "cases": [
+          "direct-first",
+          "direct-replay",
+          "from-working-copy",
+          "republish",
+          "stale-snapshot"
+        ]
+      }
+    }
+  },
+  {
+    "id": "post.undo-upvote",
+    "requirements": [
+      {
+        "name": "Publisher 发布与独立读者定位",
+        "required": ["system"],
+        "steps": ["published-post"]
+      },
+      {
+        "name": "撤销、重放与独立读回",
+        "required": ["system"],
+        "steps": ["undo", "undo-replay", "undo-readback"]
+      },
+      {
+        "name": "后台排空后无隐式订阅或订阅外发",
+        "required": ["system"],
+        "steps": ["drained-no-subscription"]
+      }
+    ],
+    "checks": {
+      "system": { "tests": ["post.upvote.roundtrip"] },
+      "e2e": {
+        "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
+      },
+      "sql": {
+        "cases": ["first", "replay", "duplicate"]
+      }
+    }
+  },
+  {
+    "id": "post.upvote",
+    "requirements": [
+      {
+        "name": "Publisher 发布与独立读者定位",
+        "required": ["system"],
+        "steps": ["published-post"]
+      },
+      { "name": "游客拒写与状态不变", "required": ["system"], "steps": ["guest-denied"] },
+      {
+        "name": "点赞、重放与独立读回",
+        "required": ["system"],
+        "steps": ["vote", "vote-replay", "vote-readback"]
+      },
+      {
+        "name": "后台排空后无隐式订阅或订阅外发",
+        "required": ["system"],
+        "steps": ["vote-drained-no-subscription"]
+      }
+    ],
+    "checks": {
+      "system": { "tests": ["post.upvote.roundtrip"] },
+      "e2e": {
+        "tests": ["community.post.list.vote-roundtrip", "community.post.detail.vote-roundtrip"]
+      },
+      "bundle": {
+        "targets": ["community.post.detail"]
+      },
+      "sql": {
+        "cases": [
+          "first",
+          "replay",
+          "stable",
+          "duplicate",
+          "interleaved-replay",
+          "recovery",
+          "rich"
+        ]
+      }
+    }
+  },
+  {
+    "id": "post.emotion",
+    "checks": {
+      "sql": {
+        "cases": ["first", "matrix"]
+      }
+    }
+  },
+  {
+    "id": "post.trash",
+    "checks": {
+      "sql": {
+        "cases": ["first"]
+      }
+    }
+  },
+  {
+    "id": "post.restore",
+    "checks": {
+      "sql": {
+        "cases": ["first", "stale-entry"]
+      }
+    }
+  },
+  {
+    "id": "post.permanent-delete",
+    "checks": {
+      "sql": {
+        "cases": ["first", "asset-scope"]
+      }
+    }
+  },
+  {
+    "id": "post.collect",
+    "checks": {
+      "sql": {
+        "cases": ["first", "replay", "duplicate", "remove"]
+      }
+    }
+  },
+  {
+    "id": "post.track-view",
+    "triggers": [
+      "frontend/core/query/viewTracker.ts",
+      "frontend/core/hooks/useTrackArticleView.ts"
+    ],
+    "checks": {
+      "sql": {
+        "cases": ["first", "immediate-retry", "excluded-bot"]
+      }
+    }
+  },
+  {
+    "id": "article.interaction-states",
+    "checks": {
+      "sql": {
+        "cases": ["batch-scaling"]
+      }
+    },
+    "triggers": [
+      "frontend/core/query/viewer.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
+  }
+]

@@ -1,9 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { cn } from '~/css'
-import ArrowSVG from '~/icons/ArrowSimple'
-import EditSVG from '~/icons/EditPen'
-import MoreSVG from '~/icons/menu/MoreL'
 import Tooltip from '~/ui/Tooltip'
 
 import DeleteMenu from './DeleteMenu'
@@ -44,7 +42,7 @@ const GroupHead: FC<TGroupHeadProps> = ({
   const titleNode = onToggle ? (
     <button type='button' className={s.titleButton} onClick={onToggle}>
       {title}
-      <ArrowSVG className={cn(s.arrowIcon, collapsed && s.arrowCollapsed)} />
+      <Icon.CaretLeft className={cn(s.arrowIcon, collapsed && s.arrowCollapsed)} />
     </button>
   ) : (
     <div className={s.title}>{title}</div>
@@ -55,7 +53,7 @@ const GroupHead: FC<TGroupHeadProps> = ({
       {dragHandleNode}
       {titleNode}
       <div className='grow' />
-      {onEdit && <EditSVG className={s.editIcon} onClick={() => onEdit(title, currentIndex)} />}
+      {onEdit && <Icon.Edit className={s.editIcon} onClick={() => onEdit(title, currentIndex)} />}
       {onDelete && (
         <Tooltip
           content={<DeleteMenu onDelete={onDelete} />}
@@ -65,7 +63,7 @@ const GroupHead: FC<TGroupHeadProps> = ({
           hideOnClick
           noPadding
         >
-          <MoreSVG className={s.settingIcon} />
+          <Icon.More className={s.settingIcon} />
         </Tooltip>
       )}
     </div>

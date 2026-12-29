@@ -1,0 +1,20 @@
+{
+  "large_offset": {
+    "size": 100,
+    "operations": ["TicketAssigneeCandidates", "TicketTimelinePage"]
+  },
+  "zero_cost": {
+    "sizes": [1, 20, 100],
+    "operations": {
+      "ZeroCostSubscriptions": ["offset", "cursor"],
+      "ZeroCostKanban": ["offset"]
+    }
+  },
+  "ssr_cursor": {
+    "revision": 7,
+    "articles": {
+      "PagedPosts": "POST",
+      "PagedChangelogs": "CHANGELOG"
+    }
+  }
+}

@@ -4,6 +4,12 @@ fe.install:
 	pnpm install --frozen-lockfile
 
 # landing
+fe.dev.icons:
+	pnpm devhub start icons-gallery
+
+fe.dev.icons.managed:
+	pnpm --filter @groupher/icons-gallery run dev:managed
+
 fe.dev.landing:
 	pnpm devhub start landing
 
@@ -45,11 +51,11 @@ dev.dev:
 dev.app:
 	@bash local/dev-hub/scripts/install-app.sh
 
-fe.dev.dash:
-	pnpm devhub start dash
+fe.dev.workspace:
+	pnpm devhub start workspace
 
-fe.dev.dash.managed:
-	pnpm run dev:dash:managed
+fe.dev.workspace.managed:
+	pnpm run dev:workspace:managed
 
 fe.dev.apply:
 	pnpm devhub start apply
@@ -75,8 +81,8 @@ fe.dev.vgpu-poc:
 fe.dev.vgpu-poc.managed:
 	pnpm --filter @groupher/frontend-core run poc:vgpu:dev:managed
 
-fe.build.dash:
-	pnpm run build:prod:dash
+fe.build.workspace:
+	pnpm run build:prod:workspace
 
 fe.build.apply:
 	pnpm run build:prod:apply
@@ -189,6 +195,12 @@ be.assets-read-worker.start:
 be.assets-read-worker.start.managed:
 	pnpm --filter @groupher/assets-hub run dev:read-worker:managed
 
+be.mcp.start:
+	pnpm devhub start mcp
+
+be.mcp.start.managed:
+	pnpm --filter @groupher/mcp-server run dev:managed
+
 be.edge-router.start:
 	pnpm devhub start edge-router
 
@@ -264,7 +276,7 @@ status.validate:
 	pnpm --filter @groupher/status run deploy:dry-run
 
 status.deploy: status.validate
-	pnpm --filter @groupher/status exec wrangler d1 migrations apply groupher-status --remote
+	pnpm --filter @groupher/status run db:migrate:remote
 	pnpm --filter @groupher/status run deploy
 
 be.status:

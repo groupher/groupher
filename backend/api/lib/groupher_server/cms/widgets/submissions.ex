@@ -118,6 +118,7 @@ defmodule GroupherServer.CMS.Widgets.Submissions do
                   evidence.author,
                   params["commandId"],
                   community,
+                  false,
                   source
                 )
 

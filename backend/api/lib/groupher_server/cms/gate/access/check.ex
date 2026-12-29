@@ -284,6 +284,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
           context.comment
           |> Map.put(:community, context.community)
           |> Map.put(:request_community_slug, context.community.slug)
+          |> Map.put(:request_community_id, context.community.id)
 
         callback.(canonical)
       end

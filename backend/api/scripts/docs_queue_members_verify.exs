@@ -333,7 +333,7 @@ assert Repo.aggregate(
        ) == 2
 
 ids = [first.article_id, second.article_id]
-operation = %{"kind" => "dequeue", "article_ids" => Enum.sort(ids)}
+operation = %{"type" => "dequeue", "article_ids" => Enum.sort(ids)}
 
 assert {:error, {:discard_confirmation_required, %{documents: [dirty], confirmation: proof}}} =
          Repo.transact(fn -> Queue.remove_many(site, queue, 2, ids, operation) end)
@@ -343,7 +343,7 @@ assert dirty["exclusive_fields"] == ["title"]
 
 assert {:error, :stale_discard_confirmation} =
          Repo.transact(fn ->
-           Queue.remove_many(site, queue, 2, ids, %{operation | "kind" => "delete_node"}, proof)
+           Queue.remove_many(site, queue, 2, ids, %{operation | "type" => "delete_node"}, proof)
          end)
 
 first_d = Repo.get_by!(ArticleWorkingCopy, article_id: first.article_id, scope_kind: :default)
@@ -433,7 +433,7 @@ assert {:ok, :saved} =
 assert {:ok, %{queue: %{queue_revision: 7}}} =
          Repo.transact(fn ->
            Queue.remove_many(site, queue, 6, [fourth.article_id], %{
-             "kind" => "dequeue",
+             "type" => "dequeue",
              "article_ids" => [fourth.article_id]
            })
          end)

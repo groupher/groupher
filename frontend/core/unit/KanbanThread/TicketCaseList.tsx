@@ -9,6 +9,7 @@ import { toPagiGraphQLInput } from '~/lib/pagination/params'
 import { Link as PlatformLink } from '~/platform'
 import { isInternalTicketPageDenied, ticketQueries } from '~/query/ticket'
 import type { TTicketFilter } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import Button from '~/ui/Buttons/Button'
 
@@ -17,10 +18,13 @@ import useSalon from './salon/ticket_case_list'
 export default function TicketCaseList({ filter }: { filter: TTicketFilter }) {
   const s = useSalon()
   const { t } = useTrans()
+  const { accountScope } = useAccount()
   const { slug } = useCommunity()
   const [page, setPage] = useState(1)
   const pagi = toPagiGraphQLInput({ api: 'offset', page, size: 20 })
-  const query = useQuery(ticketQueries.internalPage(slug, { ...filter, type: 'CASE' }, pagi))
+  const query = useQuery(
+    ticketQueries.internalPage(slug, { ...filter, type: 'CASE' }, pagi, accountScope),
+  )
   const data = query.isSuccess ? query.data : undefined
   const pageInfo = data?.pageInfo
   const totalPages = pageInfo?.__typename === 'OffsetPageInfo' ? pageInfo.totalPages : 0

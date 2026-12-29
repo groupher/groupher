@@ -5,7 +5,11 @@ import { useEffect, useMemo } from 'react'
 
 import { THREAD } from '~/const/thread'
 import { CONFIRMED_COMMENT_RECEIPT_MAX_REFS } from '~/constant/cache'
-import { stripCommentViewerState, type TCommentViewerStates } from '~/lib/commentViewerState'
+import {
+  commentViewerStateFromResult,
+  stripCommentViewerState,
+  type TCommentViewerStates,
+} from '~/lib/commentViewerState'
 import type { TArticle, TComment } from '~/spec'
 import useAccount from '~/stores/account/hooks'
 
@@ -25,25 +29,16 @@ const mergeViewerState = (
   accountScope: string,
   articleKey: string,
   comment: TComment,
+  observedAt: number,
 ): void => {
   queryClient.setQueriesData<TCommentViewerStates>(
     { queryKey: viewerQueryKeys.commentStatePrefix(accountScope, articleKey) },
     (states) => {
       if (!states) return states
-      const emotionFlags = Object.fromEntries(
-        (comment.emotions || []).map((emotion) => [
-          String(emotion.type),
-          Boolean(emotion.viewerHasReacted),
-        ]),
-      )
-      return {
-        ...states,
-        [String(comment.innerId)]: {
-          ...(states[String(comment.innerId)] || { emotionFlags: {} }),
-          viewerHasUpvoted: comment.viewerHasUpvoted,
-          emotionFlags,
-        },
-      }
+      const key = String(comment.innerId)
+      const existing = states[key]
+      if ((existing?.observedAt || 0) > observedAt) return states
+      return { ...states, [key]: commentViewerStateFromResult(comment, observedAt) }
     },
   )
 }
@@ -109,6 +104,7 @@ export default function useCommentReceiptReconcile(article: TArticle | null | un
       scope?.thread || THREAD.POST,
       scope?.articleInnerId || '',
       receipts.refs,
+      accountScope || '',
     ),
   )
 
@@ -132,15 +128,7 @@ export default function useCommentReceiptReconcile(article: TArticle | null | un
       }
 
       const comment = rawComment as TComment
-      const publicRevision = comment.commentInteractionRevision
-      const reactionRevision = reactionReceipt?.publicProjection.commentInteractionRevision
-
-      if (
-        reactionReceipt &&
-        (typeof reactionRevision !== 'number' ||
-          typeof publicRevision !== 'number' ||
-          publicRevision >= reactionRevision)
-      ) {
+      if (reactionReceipt && query.data.observedAt > reactionReceipt.confirmedAt) {
         clearCommentReactionReceipt(accountScope, articleKey, commentRef)
       }
 
@@ -154,21 +142,23 @@ export default function useCommentReceiptReconcile(article: TArticle | null | un
         continue
       }
 
-      if (reactionReceipt && typeof reactionRevision === 'number') {
-        if (typeof publicRevision === 'number' && publicRevision < reactionRevision) {
-          mergeViewerState(queryClient, accountScope, articleKey, comment)
-          continue
-        }
-      }
-
       const publicValue = publicComment(comment)
       patchCommentEverywhere(queryClient, scope, commentRef, (current) => ({
         ...current,
         ...publicValue,
+        ...(typeof current.commentInteractionRevision === 'number' &&
+        typeof publicValue.commentInteractionRevision === 'number' &&
+        current.commentInteractionRevision > publicValue.commentInteractionRevision
+          ? {
+              commentInteractionRevision: current.commentInteractionRevision,
+              upvotesCount: current.upvotesCount,
+              emotions: current.emotions,
+            }
+          : {}),
         replies: current.replies,
         rootInnerId: current.rootInnerId,
       }))
-      mergeViewerState(queryClient, accountScope, articleKey, comment)
+      mergeViewerState(queryClient, accountScope, articleKey, comment, query.data.observedAt)
       if (
         feedReceipt &&
         (typeof feedRevision !== 'number' || confirmedArticle.commentsRevision >= feedRevision)

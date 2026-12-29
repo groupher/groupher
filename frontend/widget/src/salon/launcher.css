@@ -31,11 +31,7 @@ svg {
   grid-area: 1 / 1;
   width: 24px;
   height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: currentColor;
 }
 button[aria-expanded='false'] svg + svg,
 button[aria-expanded='true'] svg:first-child {

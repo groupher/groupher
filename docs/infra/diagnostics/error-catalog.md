@@ -177,7 +177,7 @@ namespace 重复检查只比较完整 tuple。range 冲突只比较数值区间�
     GroupherServer.CMS.Interactions.ErrorCat
     GroupherServer.CMS.Gate.ErrorCat
     GroupherServer.CMS.Gate.RateLimit.ErrorCat
-    GroupherServer.CMS.Passport.ErrorCat
+    GroupherServer.CMS.Gate.PassportAccess.ErrorCat
     GroupherServer.CMS.Assets.ErrorCat
     GroupherServerWeb.ErrorCat
 

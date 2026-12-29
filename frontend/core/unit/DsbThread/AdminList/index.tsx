@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import SettingSVG from '~/icons/Setting'
 import type { TSpace, TUser } from '~/spec'
 import Drawer from '~/ui/Drawer'
 import Facepile from '~/ui/Facepile'
@@ -32,7 +32,7 @@ const AdminList: FC<TProps> = ({ title = null, userList, ...spacing }) => {
       <div className={s.header}>
         <div className={s.title}>{resolvedTitle}</div>
         <button type='button' className={s.iconBox} onClick={() => setShowDrawer(true)}>
-          <SettingSVG
+          <Icon.Settings
             className={s.icon}
             onClick={() => {
               console.log('## call the drawer')

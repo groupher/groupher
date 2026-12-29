@@ -6,7 +6,7 @@ export const LOCAL_SERVICE_ENDPOINTS = {
   auth: 'http://127.0.0.1:3004',
   community: 'http://127.0.0.1:3007',
   import: 'http://127.0.0.1:8001',
-  dash: 'http://127.0.0.1:3005',
+  workspace: 'http://127.0.0.1:3005',
   converter: 'http://127.0.0.1:8000',
   devGateway: 'http://127.0.0.1:3003',
   landing: 'http://127.0.0.1:3002',
@@ -17,5 +17,5 @@ export const LOCAL_SERVICE_ENDPOINTS = {
 export const LOCAL_SERVICE_AUTH_ISSUER = 'https://auth.groupher.localhost'
 
 export const LOCAL_SERVICE_GRAPHQL_ENDPOINTS = {
-  phoenix: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/graphiql`,
+  phoenix: `${LOCAL_SERVICE_ENDPOINTS.phoenix}/graphql`,
 } as const

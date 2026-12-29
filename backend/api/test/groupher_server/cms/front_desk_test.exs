@@ -276,7 +276,9 @@ defmodule GroupherServer.Test.CMS.FrontDeskTest do
     {:ok, destination} = mock_community(author)
 
     assert {:ok, {:ok, _}} =
-             Repo.transaction(fn -> CMS.Articles.BindingPersist.mirror(article, destination) end)
+             Repo.transaction(fn ->
+               CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
+             end)
 
     destination_path = %{
       path

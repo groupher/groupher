@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { publishContent } from '../packages/content-publisher/index'
+import { publishContent } from '../packages/publisher/index'
 import { seedCommandId } from './production-seed-identity.mts'
 const [runId, output] = process.argv.slice(2)
 if (!runId || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(runId))

@@ -1,0 +1,1325 @@
+{
+  "status": "matrix_complete",
+  "updated_at": "2026-12-19T17:51:13.376264+00:00",
+  "completed": 162,
+  "remaining": 0,
+  "point_estimate_hours": 0,
+  "previous_estimate": {
+    "estimated_at": "2026-12-19T13:04:11.781157+00:00",
+    "completed": 70,
+    "remaining": 92,
+    "point_estimate_hours": 4.665573432638891,
+    "illustrative_range_hours": [
+      3.732458746111113,
+      6.531802805694446
+    ],
+    "windows": [
+      {
+        "group": "g0-dev",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 307.208245,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-dev",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 307.208245,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-dev",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 307.208245,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-dev",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 307.208245,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-dev",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 307.208245,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-dev",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 307.208245,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 1,
+        "seconds": 169.503319,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 2,
+        "seconds": 169.503319,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 169.503319,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 198.634864,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 198.634864,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 198.634864,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 196.913431,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 196.913431,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-dev",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 196.913431,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "distributed",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 329.1203765,
+        "method": "same_case_concurrency"
+      },
+      {
+        "group": "g0-sql",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 329.1203765,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-sql",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 329.1203765,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-sql",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 329.1203765,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-sql",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 329.1203765,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-sql",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 329.1203765,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-sql",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 329.1203765,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 1,
+        "seconds": 197.512487,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 2,
+        "seconds": 197.512487,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 197.512487,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 197.829984,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 197.829984,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 197.829984,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 197.526915,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 197.526915,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g0-sql",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 197.526915,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "distributed",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 157.221228,
+        "method": "same_case_concurrency"
+      },
+      {
+        "group": "g1",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 157.221228,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g1",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 157.221228,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g1",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 157.221228,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g1",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 157.221228,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g1",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 157.221228,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g1",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 157.221228,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 1,
+        "seconds": 123.591537,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 2,
+        "seconds": 123.591537,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 123.591537,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 127.454896,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 127.454896,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 127.454896,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 127.602392,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 127.602392,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g1",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 127.602392,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 170.969507,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g2",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 170.969507,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g2",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 170.969507,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g2",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 170.969507,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g2",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 170.969507,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g2",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 170.969507,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 1,
+        "seconds": 159.814537,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 2,
+        "seconds": 159.814537,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 159.814537,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 124.265885,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 124.265885,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 124.265885,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 124.70635,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 124.70635,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g2",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 124.70635,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 171.879681,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g3",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 171.879681,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g3",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 171.879681,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g3",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 171.879681,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g3",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 171.879681,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g3",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 171.879681,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 1,
+        "seconds": 136.717915,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 2,
+        "seconds": 136.717915,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 136.717915,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 119.830083,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 119.830083,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 119.830083,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 121.100093,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 121.100093,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g3",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 121.100093,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 218.702716,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g4",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 218.702716,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g4",
+        "case": "distributed",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 218.702716,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g4",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 218.702716,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g4",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 218.702716,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g4",
+        "case": "distributed",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 218.702716,
+        "method": "same_case_other_concurrency"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 1,
+        "seconds": 158.229368,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 2,
+        "seconds": 158.229368,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 4,
+        "repeat": 3,
+        "seconds": 158.229368,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 1,
+        "seconds": 121.374982,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 2,
+        "seconds": 121.374982,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 12,
+        "repeat": 3,
+        "seconds": 121.374982,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 1,
+        "seconds": 123.761706,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 2,
+        "seconds": 123.761706,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      },
+      {
+        "group": "g4",
+        "case": "hot_read",
+        "concurrency": 24,
+        "repeat": 3,
+        "seconds": 123.761706,
+        "method": "hotspot_proxy_for_unobserved_hot_read"
+      }
+    ],
+    "observed_durations": [
+      {
+        "label": "p3-g0-dev-hotspot-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T08:37:45.884932+00:00",
+        "manifest_started_at": "2026-12-19T08:38:35.918660+00:00",
+        "manifest_finished_at": "2026-12-19T08:40:35.388251+00:00",
+        "full_seconds": 169.503319,
+        "before_final_manifest_seconds": 50.033728
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T08:40:35.692185+00:00",
+        "manifest_started_at": "2026-12-19T08:41:28.035404+00:00",
+        "manifest_finished_at": "2026-12-19T08:43:49.757529+00:00",
+        "full_seconds": 194.065344,
+        "before_final_manifest_seconds": 52.343219
+      },
+      {
+        "label": "p3-g1-hotspot-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T08:43:50.087324+00:00",
+        "manifest_started_at": "2026-12-19T08:44:48.398240+00:00",
+        "manifest_finished_at": "2026-12-19T08:46:25.473141+00:00",
+        "full_seconds": 155.385817,
+        "before_final_manifest_seconds": 58.310916
+      },
+      {
+        "label": "p3-g2-hotspot-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T08:46:26.011829+00:00",
+        "manifest_started_at": "2026-12-19T08:47:31.310413+00:00",
+        "manifest_finished_at": "2026-12-19T08:49:09.998242+00:00",
+        "full_seconds": 163.986413,
+        "before_final_manifest_seconds": 65.298584
+      },
+      {
+        "label": "p3-g3-hotspot-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T08:49:10.405622+00:00",
+        "manifest_started_at": "2026-12-19T08:50:14.295268+00:00",
+        "manifest_finished_at": "2026-12-19T08:51:27.123537+00:00",
+        "full_seconds": 136.717915,
+        "before_final_manifest_seconds": 63.889646
+      },
+      {
+        "label": "p3-g4-hotspot-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T08:53:55.271057+00:00",
+        "manifest_started_at": "2026-12-19T08:54:55.878637+00:00",
+        "manifest_finished_at": "2026-12-19T08:56:33.500425+00:00",
+        "full_seconds": 158.229368,
+        "before_final_manifest_seconds": 60.60758
+      },
+      {
+        "label": "p3-g4-hotspot-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T08:58:37.759388+00:00",
+        "manifest_started_at": "2026-12-19T08:59:40.585306+00:00",
+        "manifest_finished_at": "2026-12-19T09:01:21.379113+00:00",
+        "full_seconds": 163.619725,
+        "before_final_manifest_seconds": 62.825918
+      },
+      {
+        "label": "p3-g3-hotspot-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T09:01:22.015659+00:00",
+        "manifest_started_at": "2026-12-19T09:02:12.096014+00:00",
+        "manifest_finished_at": "2026-12-19T09:03:53.048141+00:00",
+        "full_seconds": 151.032482,
+        "before_final_manifest_seconds": 50.080355
+      },
+      {
+        "label": "p3-g2-hotspot-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T09:03:53.413718+00:00",
+        "manifest_started_at": "2026-12-19T09:04:50.885917+00:00",
+        "manifest_finished_at": "2026-12-19T09:06:33.228255+00:00",
+        "full_seconds": 159.814537,
+        "before_final_manifest_seconds": 57.472199
+      },
+      {
+        "label": "p3-g1-hotspot-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T09:13:25.732656+00:00",
+        "manifest_started_at": "2026-12-19T09:14:16.127829+00:00",
+        "manifest_finished_at": "2026-12-19T09:15:29.324193+00:00",
+        "full_seconds": 123.591537,
+        "before_final_manifest_seconds": 50.395173
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T09:15:29.777659+00:00",
+        "manifest_started_at": "2026-12-19T09:16:22.300750+00:00",
+        "manifest_finished_at": "2026-12-19T09:18:48.827872+00:00",
+        "full_seconds": 199.050213,
+        "before_final_manifest_seconds": 52.523091
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T09:18:49.295185+00:00",
+        "manifest_started_at": "2026-12-19T09:19:46.488259+00:00",
+        "manifest_finished_at": "2026-12-19T09:21:47.631814+00:00",
+        "full_seconds": 178.336629,
+        "before_final_manifest_seconds": 57.193074
+      },
+      {
+        "label": "p3-g2-hotspot-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T09:21:47.976752+00:00",
+        "manifest_started_at": "2026-12-19T09:22:48.661412+00:00",
+        "manifest_finished_at": "2026-12-19T09:24:11.351841+00:00",
+        "full_seconds": 143.375089,
+        "before_final_manifest_seconds": 60.68466
+      },
+      {
+        "label": "p3-g3-hotspot-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T09:24:11.718051+00:00",
+        "manifest_started_at": "2026-12-19T09:25:02.781895+00:00",
+        "manifest_finished_at": "2026-12-19T09:26:15.586646+00:00",
+        "full_seconds": 123.868595,
+        "before_final_manifest_seconds": 51.063844
+      },
+      {
+        "label": "p3-g4-hotspot-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T09:28:05.174509+00:00",
+        "manifest_started_at": "2026-12-19T09:28:53.481915+00:00",
+        "manifest_finished_at": "2026-12-19T09:30:07.836290+00:00",
+        "full_seconds": 122.661781,
+        "before_final_manifest_seconds": 48.307406
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T09:30:08.204643+00:00",
+        "manifest_started_at": "2026-12-19T09:31:00.113021+00:00",
+        "manifest_finished_at": "2026-12-19T09:32:57.130345+00:00",
+        "full_seconds": 168.925702,
+        "before_final_manifest_seconds": 51.908378
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T09:34:35.619615+00:00",
+        "manifest_started_at": "2026-12-19T09:35:32.164443+00:00",
+        "manifest_finished_at": "2026-12-19T09:37:53.132102+00:00",
+        "full_seconds": 197.512487,
+        "before_final_manifest_seconds": 56.544828
+      },
+      {
+        "label": "p3-g1-hotspot-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T09:37:53.778071+00:00",
+        "manifest_started_at": "2026-12-19T09:38:41.631129+00:00",
+        "manifest_finished_at": "2026-12-19T09:39:54.363085+00:00",
+        "full_seconds": 120.585014,
+        "before_final_manifest_seconds": 47.853058
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c12-r1",
+        "run_directory_birth_utc": "2026-12-19T09:39:55.009244+00:00",
+        "manifest_started_at": "2026-12-19T09:40:42.310042+00:00",
+        "manifest_finished_at": "2026-12-19T09:43:07.093748+00:00",
+        "full_seconds": 192.084504,
+        "before_final_manifest_seconds": 47.300798
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c12-r1",
+        "run_directory_birth_utc": "2026-12-19T09:54:48.261158+00:00",
+        "manifest_started_at": "2026-12-19T09:55:42.836421+00:00",
+        "manifest_finished_at": "2026-12-19T09:58:10.624409+00:00",
+        "full_seconds": 202.363251,
+        "before_final_manifest_seconds": 54.575263
+      },
+      {
+        "label": "p3-g1-hotspot-c12-r1",
+        "run_directory_birth_utc": "2026-12-19T09:58:11.091036+00:00",
+        "manifest_started_at": "2026-12-19T09:59:03.954968+00:00",
+        "manifest_finished_at": "2026-12-19T10:00:18.545932+00:00",
+        "full_seconds": 127.454896,
+        "before_final_manifest_seconds": 52.863932
+      },
+      {
+        "label": "p3-g2-hotspot-c12-r1",
+        "run_directory_birth_utc": "2026-12-19T10:00:18.932306+00:00",
+        "manifest_started_at": "2026-12-19T10:01:10.171578+00:00",
+        "manifest_finished_at": "2026-12-19T10:02:23.198191+00:00",
+        "full_seconds": 124.265885,
+        "before_final_manifest_seconds": 51.239272
+      },
+      {
+        "label": "p3-g3-hotspot-c12-r1",
+        "run_directory_birth_utc": "2026-12-19T10:02:23.678868+00:00",
+        "manifest_started_at": "2026-12-19T10:03:13.400622+00:00",
+        "manifest_finished_at": "2026-12-19T10:04:23.508951+00:00",
+        "full_seconds": 119.830083,
+        "before_final_manifest_seconds": 49.721754
+      },
+      {
+        "label": "p3-g4-hotspot-c12-r1",
+        "run_directory_birth_utc": "2026-12-19T10:04:24.116179+00:00",
+        "manifest_started_at": "2026-12-19T10:05:14.302076+00:00",
+        "manifest_finished_at": "2026-12-19T10:06:25.491161+00:00",
+        "full_seconds": 121.374982,
+        "before_final_manifest_seconds": 50.185897
+      },
+      {
+        "label": "p3-g4-hotspot-c12-r2",
+        "run_directory_birth_utc": "2026-12-19T10:06:25.907584+00:00",
+        "manifest_started_at": "2026-12-19T10:07:18.987699+00:00",
+        "manifest_finished_at": "2026-12-19T10:08:55.003427+00:00",
+        "full_seconds": 149.095843,
+        "before_final_manifest_seconds": 53.080115
+      },
+      {
+        "label": "p3-g3-hotspot-c12-r2",
+        "run_directory_birth_utc": "2026-12-19T10:08:55.413789+00:00",
+        "manifest_started_at": "2026-12-19T10:09:42.271871+00:00",
+        "manifest_finished_at": "2026-12-19T10:10:53.573217+00:00",
+        "full_seconds": 118.159428,
+        "before_final_manifest_seconds": 46.858082
+      },
+      {
+        "label": "p3-g2-hotspot-c12-r2",
+        "run_directory_birth_utc": "2026-12-19T10:10:53.954515+00:00",
+        "manifest_started_at": "2026-12-19T10:11:48.384299+00:00",
+        "manifest_finished_at": "2026-12-19T10:13:05.592449+00:00",
+        "full_seconds": 131.637934,
+        "before_final_manifest_seconds": 54.429784
+      },
+      {
+        "label": "p3-g1-hotspot-c12-r2",
+        "run_directory_birth_utc": "2026-12-19T10:13:06.020136+00:00",
+        "manifest_started_at": "2026-12-19T10:13:52.318496+00:00",
+        "manifest_finished_at": "2026-12-19T10:15:02.744946+00:00",
+        "full_seconds": 116.72481,
+        "before_final_manifest_seconds": 46.29836
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c12-r2",
+        "run_directory_birth_utc": "2026-12-19T10:15:03.484996+00:00",
+        "manifest_started_at": "2026-12-19T10:15:55.257147+00:00",
+        "manifest_finished_at": "2026-12-19T10:18:21.314980+00:00",
+        "full_seconds": 197.829984,
+        "before_final_manifest_seconds": 51.772151
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c12-r2",
+        "run_directory_birth_utc": "2026-12-19T10:18:21.853445+00:00",
+        "manifest_started_at": "2026-12-19T10:19:15.170634+00:00",
+        "manifest_finished_at": "2026-12-19T10:21:40.488309+00:00",
+        "full_seconds": 198.634864,
+        "before_final_manifest_seconds": 53.317189
+      },
+      {
+        "label": "p3-g2-hotspot-c12-r3",
+        "run_directory_birth_utc": "2026-12-19T10:21:41.042772+00:00",
+        "manifest_started_at": "2026-12-19T10:22:31.570253+00:00",
+        "manifest_finished_at": "2026-12-19T10:23:45.235879+00:00",
+        "full_seconds": 124.193107,
+        "before_final_manifest_seconds": 50.527481
+      },
+      {
+        "label": "p3-g3-hotspot-c12-r3",
+        "run_directory_birth_utc": "2026-12-19T10:23:45.915025+00:00",
+        "manifest_started_at": "2026-12-19T10:24:37.796399+00:00",
+        "manifest_finished_at": "2026-12-19T10:25:51.530574+00:00",
+        "full_seconds": 125.615549,
+        "before_final_manifest_seconds": 51.881374
+      },
+      {
+        "label": "p3-g4-hotspot-c12-r3",
+        "run_directory_birth_utc": "2026-12-19T10:25:52.038669+00:00",
+        "manifest_started_at": "2026-12-19T10:26:39.556912+00:00",
+        "manifest_finished_at": "2026-12-19T10:27:51.975677+00:00",
+        "full_seconds": 119.937008,
+        "before_final_manifest_seconds": 47.518243
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c12-r3",
+        "run_directory_birth_utc": "2026-12-19T10:27:52.344690+00:00",
+        "manifest_started_at": "2026-12-19T10:28:45.564330+00:00",
+        "manifest_finished_at": "2026-12-19T10:31:12.745658+00:00",
+        "full_seconds": 200.400968,
+        "before_final_manifest_seconds": 53.21964
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c12-r3",
+        "run_directory_birth_utc": "2026-12-19T10:31:13.102519+00:00",
+        "manifest_started_at": "2026-12-19T10:32:03.491456+00:00",
+        "manifest_finished_at": "2026-12-19T10:34:29.293780+00:00",
+        "full_seconds": 196.191261,
+        "before_final_manifest_seconds": 50.388937
+      },
+      {
+        "label": "p3-g1-hotspot-c12-r3",
+        "run_directory_birth_utc": "2026-12-19T10:34:29.690707+00:00",
+        "manifest_started_at": "2026-12-19T10:35:24.363591+00:00",
+        "manifest_finished_at": "2026-12-19T10:36:38.982363+00:00",
+        "full_seconds": 129.291656,
+        "before_final_manifest_seconds": 54.672884
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c24-r1",
+        "run_directory_birth_utc": "2026-12-19T10:36:39.388036+00:00",
+        "manifest_started_at": "2026-12-19T10:37:30.844763+00:00",
+        "manifest_finished_at": "2026-12-19T10:39:56.301467+00:00",
+        "full_seconds": 196.913431,
+        "before_final_manifest_seconds": 51.456727
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c24-r1",
+        "run_directory_birth_utc": "2026-12-19T10:39:56.901033+00:00",
+        "manifest_started_at": "2026-12-19T10:40:46.829157+00:00",
+        "manifest_finished_at": "2026-12-19T10:43:14.427948+00:00",
+        "full_seconds": 197.526915,
+        "before_final_manifest_seconds": 49.928124
+      },
+      {
+        "label": "p3-g1-hotspot-c24-r1",
+        "run_directory_birth_utc": "2026-12-19T10:48:43.459184+00:00",
+        "manifest_started_at": "2026-12-19T10:49:28.017972+00:00",
+        "manifest_finished_at": "2026-12-19T10:50:41.589164+00:00",
+        "full_seconds": 118.12998,
+        "before_final_manifest_seconds": 44.558788
+      },
+      {
+        "label": "p3-g2-hotspot-c24-r1",
+        "run_directory_birth_utc": "2026-12-19T10:55:20.486493+00:00",
+        "manifest_started_at": "2026-12-19T10:56:05.800361+00:00",
+        "manifest_finished_at": "2026-12-19T10:57:15.425691+00:00",
+        "full_seconds": 114.939198,
+        "before_final_manifest_seconds": 45.313868
+      },
+      {
+        "label": "p3-g3-hotspot-c24-r1",
+        "run_directory_birth_utc": "2026-12-19T10:57:15.822746+00:00",
+        "manifest_started_at": "2026-12-19T10:58:04.257763+00:00",
+        "manifest_finished_at": "2026-12-19T10:59:16.567193+00:00",
+        "full_seconds": 120.744447,
+        "before_final_manifest_seconds": 48.435017
+      },
+      {
+        "label": "p3-g4-hotspot-c24-r1",
+        "run_directory_birth_utc": "2026-12-19T10:59:17.008019+00:00",
+        "manifest_started_at": "2026-12-19T11:00:06.188932+00:00",
+        "manifest_finished_at": "2026-12-19T11:01:20.769725+00:00",
+        "full_seconds": 123.761706,
+        "before_final_manifest_seconds": 49.180913
+      },
+      {
+        "label": "p3-g4-hotspot-c24-r2",
+        "run_directory_birth_utc": "2026-12-19T11:01:21.199076+00:00",
+        "manifest_started_at": "2026-12-19T11:02:14.327756+00:00",
+        "manifest_finished_at": "2026-12-19T11:03:51.319430+00:00",
+        "full_seconds": 150.120354,
+        "before_final_manifest_seconds": 53.12868
+      },
+      {
+        "label": "p3-g3-hotspot-c24-r2",
+        "run_directory_birth_utc": "2026-12-19T11:05:48.633255+00:00",
+        "manifest_started_at": "2026-12-19T11:06:38.472547+00:00",
+        "manifest_finished_at": "2026-12-19T11:07:49.733348+00:00",
+        "full_seconds": 121.100093,
+        "before_final_manifest_seconds": 49.839292
+      },
+      {
+        "label": "p3-g2-hotspot-c24-r2",
+        "run_directory_birth_utc": "2026-12-19T11:12:22.238603+00:00",
+        "manifest_started_at": "2026-12-19T11:13:14.943977+00:00",
+        "manifest_finished_at": "2026-12-19T11:14:30.322796+00:00",
+        "full_seconds": 128.084193,
+        "before_final_manifest_seconds": 52.705374
+      },
+      {
+        "label": "p3-g1-hotspot-c24-r2",
+        "run_directory_birth_utc": "2026-12-19T11:14:30.847645+00:00",
+        "manifest_started_at": "2026-12-19T11:15:28.207179+00:00",
+        "manifest_finished_at": "2026-12-19T11:16:44.444792+00:00",
+        "full_seconds": 133.597147,
+        "before_final_manifest_seconds": 57.359534
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c24-r2",
+        "run_directory_birth_utc": "2026-12-19T11:16:44.884548+00:00",
+        "manifest_started_at": "2026-12-19T11:17:43.250065+00:00",
+        "manifest_finished_at": "2026-12-19T11:20:16.784498+00:00",
+        "full_seconds": 211.89995,
+        "before_final_manifest_seconds": 58.365517
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c24-r2",
+        "run_directory_birth_utc": "2026-12-19T11:20:17.132614+00:00",
+        "manifest_started_at": "2026-12-19T11:21:04.262933+00:00",
+        "manifest_finished_at": "2026-12-19T11:23:28.745562+00:00",
+        "full_seconds": 191.612948,
+        "before_final_manifest_seconds": 47.130319
+      },
+      {
+        "label": "p3-g2-hotspot-c24-r3",
+        "run_directory_birth_utc": "2026-12-19T11:23:29.103594+00:00",
+        "manifest_started_at": "2026-12-19T11:24:17.791563+00:00",
+        "manifest_finished_at": "2026-12-19T11:25:33.809944+00:00",
+        "full_seconds": 124.70635,
+        "before_final_manifest_seconds": 48.687969
+      },
+      {
+        "label": "p3-g3-hotspot-c24-r3",
+        "run_directory_birth_utc": "2026-12-19T11:25:34.530573+00:00",
+        "manifest_started_at": "2026-12-19T11:26:26.600327+00:00",
+        "manifest_finished_at": "2026-12-19T11:27:40.541884+00:00",
+        "full_seconds": 126.011311,
+        "before_final_manifest_seconds": 52.069754
+      },
+      {
+        "label": "p3-g4-hotspot-c24-r3",
+        "run_directory_birth_utc": "2026-12-19T11:27:40.995233+00:00",
+        "manifest_started_at": "2026-12-19T11:28:30.811337+00:00",
+        "manifest_finished_at": "2026-12-19T11:29:44.686589+00:00",
+        "full_seconds": 123.691356,
+        "before_final_manifest_seconds": 49.816104
+      },
+      {
+        "label": "p3-g0-dev-hotspot-c24-r3",
+        "run_directory_birth_utc": "2026-12-19T11:29:45.289660+00:00",
+        "manifest_started_at": "2026-12-19T11:30:38.908444+00:00",
+        "manifest_finished_at": "2026-12-19T11:33:05.654170+00:00",
+        "full_seconds": 200.36451,
+        "before_final_manifest_seconds": 53.618784
+      },
+      {
+        "label": "p3-g0-sql-hotspot-c24-r3",
+        "run_directory_birth_utc": "2026-12-19T11:33:06.067959+00:00",
+        "manifest_started_at": "2026-12-19T11:33:56.169450+00:00",
+        "manifest_finished_at": "2026-12-19T11:36:21.477896+00:00",
+        "full_seconds": 195.409937,
+        "before_final_manifest_seconds": 50.101491
+      },
+      {
+        "label": "p3-g1-hotspot-c24-r3",
+        "run_directory_birth_utc": "2026-12-19T11:36:21.844067+00:00",
+        "manifest_started_at": "2026-12-19T11:37:14.249015+00:00",
+        "manifest_finished_at": "2026-12-19T11:38:29.446459+00:00",
+        "full_seconds": 127.602392,
+        "before_final_manifest_seconds": 52.404948
+      },
+      {
+        "label": "p4-g0-dev-distributed-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T11:59:13.544130+00:00",
+        "manifest_started_at": "2026-12-19T12:00:13.119294+00:00",
+        "manifest_finished_at": "2026-12-19T12:04:20.019243+00:00",
+        "full_seconds": 306.475113,
+        "before_final_manifest_seconds": 59.575164
+      },
+      {
+        "label": "p4-g0-sql-distributed-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T12:04:20.510871+00:00",
+        "manifest_started_at": "2026-12-19T12:05:17.317699+00:00",
+        "manifest_finished_at": "2026-12-19T12:09:43.386240+00:00",
+        "full_seconds": 322.875369,
+        "before_final_manifest_seconds": 56.806828
+      },
+      {
+        "label": "p4-g1-distributed-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T12:09:43.826601+00:00",
+        "manifest_started_at": "2026-12-19T12:10:42.051824+00:00",
+        "manifest_finished_at": "2026-12-19T12:12:21.583152+00:00",
+        "full_seconds": 157.756551,
+        "before_final_manifest_seconds": 58.225223
+      },
+      {
+        "label": "p4-g2-distributed-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T12:12:21.970021+00:00",
+        "manifest_started_at": "2026-12-19T12:13:19.746637+00:00",
+        "manifest_finished_at": "2026-12-19T12:15:12.939528+00:00",
+        "full_seconds": 170.969507,
+        "before_final_manifest_seconds": 57.776616
+      },
+      {
+        "label": "p4-g3-distributed-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T12:15:13.321778+00:00",
+        "manifest_started_at": "2026-12-19T12:16:16.291193+00:00",
+        "manifest_finished_at": "2026-12-19T12:18:05.201459+00:00",
+        "full_seconds": 171.879681,
+        "before_final_manifest_seconds": 62.969415
+      },
+      {
+        "label": "p4-g4-distributed-c4-r1",
+        "run_directory_birth_utc": "2026-12-19T12:18:05.555936+00:00",
+        "manifest_started_at": "2026-12-19T12:19:08.153662+00:00",
+        "manifest_finished_at": "2026-12-19T12:21:46.082786+00:00",
+        "full_seconds": 220.52685,
+        "before_final_manifest_seconds": 62.597726
+      },
+      {
+        "label": "p4-g4-distributed-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T12:21:46.503064+00:00",
+        "manifest_started_at": "2026-12-19T12:22:40.853862+00:00",
+        "manifest_finished_at": "2026-12-19T12:25:04.942455+00:00",
+        "full_seconds": 198.439391,
+        "before_final_manifest_seconds": 54.350798
+      },
+      {
+        "label": "p4-g3-distributed-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T12:25:05.298931+00:00",
+        "manifest_started_at": "2026-12-19T12:25:59.257691+00:00",
+        "manifest_finished_at": "2026-12-19T12:27:44.331223+00:00",
+        "full_seconds": 159.032292,
+        "before_final_manifest_seconds": 53.95876
+      },
+      {
+        "label": "p4-g2-distributed-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T12:27:44.735647+00:00",
+        "manifest_started_at": "2026-12-19T12:28:36.281695+00:00",
+        "manifest_finished_at": "2026-12-19T12:30:17.642624+00:00",
+        "full_seconds": 152.906977,
+        "before_final_manifest_seconds": 51.546048
+      },
+      {
+        "label": "p4-g1-distributed-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T12:30:18.019622+00:00",
+        "manifest_started_at": "2026-12-19T12:31:13.141911+00:00",
+        "manifest_finished_at": "2026-12-19T12:32:54.705527+00:00",
+        "full_seconds": 156.685905,
+        "before_final_manifest_seconds": 55.122289
+      },
+      {
+        "label": "p4-g0-sql-distributed-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T12:32:55.453034+00:00",
+        "manifest_started_at": "2026-12-19T12:33:47.399926+00:00",
+        "manifest_finished_at": "2026-12-19T12:38:30.818418+00:00",
+        "full_seconds": 335.365384,
+        "before_final_manifest_seconds": 51.946892
+      },
+      {
+        "label": "p4-g0-dev-distributed-c4-r2",
+        "run_directory_birth_utc": "2026-12-19T12:38:31.170152+00:00",
+        "manifest_started_at": "2026-12-19T12:39:29.778547+00:00",
+        "manifest_finished_at": "2026-12-19T12:43:38.378397+00:00",
+        "full_seconds": 307.208245,
+        "before_final_manifest_seconds": 58.608395
+      },
+      {
+        "label": "p4-g2-distributed-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T12:43:38.838060+00:00",
+        "manifest_started_at": "2026-12-19T12:45:02.447986+00:00",
+        "manifest_finished_at": "2026-12-19T12:46:50.327324+00:00",
+        "full_seconds": 191.489264,
+        "before_final_manifest_seconds": 83.609926
+      },
+      {
+        "label": "p4-g3-distributed-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T12:46:50.908991+00:00",
+        "manifest_started_at": "2026-12-19T12:47:48.304752+00:00",
+        "manifest_finished_at": "2026-12-19T12:49:54.966621+00:00",
+        "full_seconds": 184.05763,
+        "before_final_manifest_seconds": 57.395761
+      },
+      {
+        "label": "p4-g4-distributed-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T12:49:55.285920+00:00",
+        "manifest_started_at": "2026-12-19T12:50:55.178475+00:00",
+        "manifest_finished_at": "2026-12-19T12:53:33.988636+00:00",
+        "full_seconds": 218.702716,
+        "before_final_manifest_seconds": 59.892555
+      },
+      {
+        "label": "p4-g0-dev-distributed-c4-r3",
+        "run_directory_birth_utc": "2026-12-19T12:53:34.418531+00:00",
+        "manifest_started_at": "2026-12-19T12:54:37.563212+00:00",
+        "manifest_finished_at": "2026-12-19T12:59:30.394153+00:00",
+        "full_seconds": 355.975622,
+        "before_final_manifest_seconds": 63.144681
+      }
+    ],
+    "method": "directory birthtime to manifest finish; final manifest starts after database reset, so using manifest duration alone would omit reset time",
+    "limits": [
+      "各目录为运行器实际新建，不从其他checkout复制；birthtime与manifest起止顺序已核对。",
+      "包含数据库重建、准备、预热、30秒采样、排空及对账；不含窗间手动暂停与最终报告。",
+      "当前未结束窗口按完整窗口计入，未减已执行时间。",
+      "hot_read尚无正式耗时，以同并发热点为代理；估算范围不是统计置信区间。"
+    ]
+  },
+  "scope": "历史预估保留，当前矩阵已结束；最终交付检查另记。"
+}

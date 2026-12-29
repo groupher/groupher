@@ -53,8 +53,8 @@
   --container-pr: theme('spacing.12');
 }
 
-/* Dashboard */
-@utility container-dashboard {
+/* Workspace */
+@utility container-workspace {
   --container-pl: theme('spacing.20');
   --container-pr: theme('spacing.20');
 
@@ -72,9 +72,9 @@
   }
 }
 
-@utility container-dashboard-wrapper {
+@utility container-workspace-wrapper {
   margin-inline: auto;
-  max-width: var(--container-dashboard-width);
+  max-width: var(--container-workspace-width);
 }
 
 /* Community sidebar */

@@ -150,6 +150,18 @@ export const PATTERN_WALLPAPER = {
     image: '/wallpaper/picture/recordly-luisdelrio.webp',
     preview: '/wallpaper/picture-preview/recordly-luisdelrio.webp',
   },
+  'sports-park': {
+    image: '/wallpaper/picture/sports-park.webp',
+    preview: '/wallpaper/picture-preview/sports-park.webp',
+  },
+  'sports-riverside': {
+    image: '/wallpaper/picture/sports-riverside.webp',
+    preview: '/wallpaper/picture-preview/sports-riverside.webp',
+  },
+  'sports-triathlon': {
+    image: '/wallpaper/picture/sports-triathlon.webp',
+    preview: '/wallpaper/picture-preview/sports-triathlon.webp',
+  },
   'starry-tide': {
     image: '/wallpaper/picture/starry-tide.webp',
     preview: '/wallpaper/picture-preview/starry-tide.webp',

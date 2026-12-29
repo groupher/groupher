@@ -3,6 +3,7 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import type { ReactNode } from 'react'
 
 import { KANBAN_BOARD } from '~/const/thread'
@@ -10,10 +11,6 @@ import useKanbanTickets, { type TKanbanPage } from '~/hooks/useKanbanTickets'
 import useLayout from '~/hooks/useLayout'
 import useNameAlias from '~/hooks/useNameAlias'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import GtdDoneSVG from '~/icons/GtdDone'
-import GtdTodoSVG from '~/icons/GtdTodo'
-import GtdWipSVG from '~/icons/GtdWip'
 import type { TKanbanBoard, TTicketFilter } from '~/spec'
 
 import KanbanItem from '../KanbanItem'
@@ -50,7 +47,7 @@ export default function Sections({
       title: resolveTitle('todo', t('article.status.todo')),
       countClassName: s.todoText,
       headClassName: s.todoHead,
-      icon: <GtdTodoSVG className={s.todoIcon} />,
+      icon: <Icon.TaskTodo className={s.todoIcon} />,
       posts: todo,
     },
     [KANBAN_BOARD.WIP]: {
@@ -58,7 +55,7 @@ export default function Sections({
       title: resolveTitle('wip', t('article.status.wip')),
       countClassName: s.wipText,
       headClassName: s.wipHead,
-      icon: <GtdWipSVG className={s.wipIcon} />,
+      icon: <Icon.TaskInProgress className={s.wipIcon} />,
       posts: wip,
     },
     [KANBAN_BOARD.DONE]: {
@@ -66,7 +63,7 @@ export default function Sections({
       title: resolveTitle('done', t('article.status.done')),
       countClassName: s.doneText,
       headClassName: s.doneHead,
-      icon: <GtdDoneSVG className={s.doneIcon} />,
+      icon: <Icon.TaskDone className={s.doneIcon} />,
       posts: done,
     },
   }
@@ -86,7 +83,7 @@ export default function Sections({
               项
             </div>
             <div className='grow' />
-            <ArrowSVG className={s.arrowIcon} />
+            <Icon.CaretLeft className={s.arrowIcon} />
           </div>
           <div className={s.content}>
             {(section.posts.pageInfo?.__typename === 'OffsetPageInfo'

@@ -382,7 +382,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
     mutation_result =
       :user
       |> simu_conn(coauthor)
-      |> post("/graphiql",
+      |> post("/graphql",
         query: save_query,
         variables: %{
           articleId: fixture.article_id,

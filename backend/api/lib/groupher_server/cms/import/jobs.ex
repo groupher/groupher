@@ -124,7 +124,7 @@ defmodule GroupherServer.CMS.Import.Jobs do
   @doc "Returns the public Job projection scoped to one community."
   @spec get(Community.t(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
   def get(%Community{} = community, job_ref) do
-    case get_record(community.id, job_ref) do
+    case record(community.id, job_ref) do
       {:ok, job} -> {:ok, project(job)}
       error -> error
     end
@@ -140,9 +140,9 @@ defmodule GroupherServer.CMS.Import.Jobs do
   end
 
   @doc "Loads the internal Job record without projecting it for GraphQL."
-  @spec get_record(pos_integer(), Ecto.UUID.t()) ::
+  @spec record(pos_integer(), Ecto.UUID.t()) ::
           {:ok, Job.t()} | {:error, ErrorCat.error()}
-  def get_record(community_id, job_ref) do
+  def record(community_id, job_ref) do
     case Repo.get_by(Job, community_id: community_id, hash_id: job_ref) do
       %Job{} = job -> {:ok, job}
       nil -> {:error, ErrorCat.import_job_not_found()}

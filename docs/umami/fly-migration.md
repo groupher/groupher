@@ -178,7 +178,7 @@ Umami 使用外部 Neon PostgreSQL，因此第一阶段不创建 Fly Volume。Fl
 - `WEB_ANALYSIS_WEBSITE_ID` 保持不变。
 - `WEB_ANALYSIS_API_TOKEN` 继续只存在 Phoenix 服务端。
 - `Analysis.Web.Config.origin` 继续使用 `https://analysis.groupher.com`。
-- 原 `frontend/main/src/app/WebAnalysisScript.tsx` 已不在当前代码树中；恢复客户端采集前需重新确认注入入口，并继续使用正式源站而不是 `*.fly.dev`。
+- 公开 Community 路由从社区 Dashboard 读取 `umamiWebsiteId`。有站点 ID 时，[CommunityAnalytics](../../frontend/community/src/components/CommunityAnalytics.tsx) 从正式源站加载 tracker，记录首访和站内切页，并拦截其他社区 tracker 对当前页面的上报。浏览器验收可在网络面板检查 `/api/send` 的路径和站点 ID。
 
 ## 当前故障恢复
 

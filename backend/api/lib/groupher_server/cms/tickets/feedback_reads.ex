@@ -188,12 +188,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackReads do
 
     # The source may feed boards outside the community where the vote was cast.
     # Until the worker creates the scoped changes, use the published source paths.
-    upvotes =
-      select(
-        CMS.Interactions.Effects.pending_post_upvotes(),
-        [event],
-        map(event, [:resource_id, :status])
-      )
+    upvotes = CMS.Interactions.pending_ticket_changes()
 
     comments =
       select(
@@ -215,7 +210,7 @@ defmodule GroupherServer.CMS.Tickets.FeedbackReads do
       )
 
     failed_changes = where(changes, [c], c.failed)
-    failed_intents = where(intents, [e], e.status == :failed)
+    failed_intents = where(intents, [e], e.status == "failed")
 
     from(scope in values(scopes, types),
       as: :scope,

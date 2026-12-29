@@ -20,7 +20,6 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
     GroupherServer.Jobs.CMSOutboxComment,
     GroupherServer.Jobs.CMSOutboxCommunity,
     GroupherServer.Jobs.CMSOutboxDocs,
-    GroupherServer.Jobs.CMSOutboxInteraction,
     GroupherServer.Jobs.CMSOutboxPress,
     GroupherServer.Jobs.CMSOutboxSearch,
     GroupherServer.Jobs.CMSOutboxTicket
@@ -33,8 +32,8 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
   def validate_route(%{event: event, worker: worker}) do
     valid? =
       case {event, worker} do
-        {kind, "GroupherServer.Jobs.CMSOutboxArticle"}
-        when kind in [
+        {type, "GroupherServer.Jobs.CMSOutboxArticle"}
+        when type in [
                "article.published",
                "article.updated",
                "article.projections",
@@ -50,17 +49,16 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {"article.cdn_purge", "GroupherServer.Jobs.CMSOutboxCDN"} ->
           true
 
-        {kind, "GroupherServer.Jobs.CMSOutboxAsset"}
-        when kind in [
+        {type, "GroupherServer.Jobs.CMSOutboxAsset"}
+        when type in [
                "asset.provider_delete",
                "asset.application_upload_provider_delete"
              ] ->
           true
 
-        {kind, "GroupherServer.Jobs.CMSOutboxComment"}
-        when kind in [
+        {type, "GroupherServer.Jobs.CMSOutboxComment"}
+        when type in [
                "comment.changed",
-               "comment.created",
                "comment.post_created",
                "comment.replied",
                "comment.updated",
@@ -68,8 +66,8 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
              ] ->
           true
 
-        {kind, "GroupherServer.Jobs.CMSOutboxCommunity"}
-        when kind in [
+        {type, "GroupherServer.Jobs.CMSOutboxCommunity"}
+        when type in [
                "community.analysis_provision",
                "community.presentation_changed",
                "community.taxonomy_changed",
@@ -93,23 +91,14 @@ defmodule GroupherServer.CMS.Outbox.WorkerRegistry do
         {"cms.artiment_review", "GroupherServer.Jobs.CMSArtimentReview"} ->
           true
 
-        {"press.cache_invalidation", "GroupherServer.Jobs.CMSOutboxPress"} ->
+        {type, "GroupherServer.Jobs.CMSOutboxPress"}
+        when type in ["press.cache_invalidation", "press.config_invalidation"] ->
           true
 
-        {kind, "GroupherServer.Jobs.CMSOutboxTicket"}
-        when kind in [
+        {type, "GroupherServer.Jobs.CMSOutboxTicket"}
+        when type in [
                "ticket.notification",
                "ticket.cache_invalidation"
-             ] ->
-          true
-
-        {kind, "GroupherServer.Jobs.CMSOutboxInteraction"}
-        when kind in [
-               "interaction.upvote_changed",
-               "interaction.post_upvote_added",
-               "interaction.post_upvote_removed",
-               "interaction.collect_changed",
-               "interaction.emotion_changed"
              ] ->
           true
 

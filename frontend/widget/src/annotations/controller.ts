@@ -296,7 +296,7 @@ export class AnnotationController {
           },
         ]
       } else if (identityMatches) {
-        if (annotation.kind === 'element' || annotation.kind === 'point') {
+        if (annotation.type === 'element' || annotation.type === 'point') {
           const element = findAnnotationElement(annotation, this.watchBoundary)
           if (element) {
             live = true
@@ -312,8 +312,8 @@ export class AnnotationController {
                 ]
               : [rect]
           }
-        } else if (annotation.kind === 'region' && annotation.region) {
-          const root = objectRoot(annotation)
+        } else if (annotation.type === 'region' && annotation.region) {
+          const root = findAnnotationElement(annotation) && objectRoot(annotation)
           const rect = root && liveRegionRect(annotation.region, root)
           if (rect) {
             live = true
@@ -321,7 +321,7 @@ export class AnnotationController {
             const bounds = anchorRect(annotation.region.containerSelector, root)
             outer = bounds ? denormalizeRect(annotation.region.outer, bounds) : undefined
           }
-        } else if (annotation.kind === 'text' && annotation.text) {
+        } else if (annotation.type === 'text' && annotation.text) {
           const root = objectRoot(annotation)
           const rectsLive = root ? textRects(annotation.text, root) : null
           if (rectsLive?.length) {
@@ -573,7 +573,7 @@ export class AnnotationController {
       schemaVersion: 1,
       draftId: this.store.draft.key,
       author: ME,
-      kind: 'point',
+      type: 'point',
       note: '',
       createdAt: new Date().toISOString(),
       identity: annotationIdentity(context, element ?? document.body, this.options.getContext()),
@@ -625,13 +625,13 @@ export class AnnotationController {
       schemaVersion: 1,
       draftId: this.store.draft.key,
       author: ME,
-      kind: 'region',
+      type: 'region',
       note: '',
       createdAt: new Date().toISOString(),
       identity: annotationIdentity(context, element ?? document.body, this.options.getContext()),
       target: {
         name: '区域',
-        selector: selectorForContainer(container) || stableSelector(container),
+        selector: stableSelector(element ?? document.body),
       },
       viewport: selection,
       scroll: { x: window.scrollX, y: window.scrollY },
@@ -713,7 +713,7 @@ export class AnnotationController {
     const annotation = this.store.draft.annotations.find((item) => item.id === id)
     if (!annotation?.region) return
     const clamped = clampRect(outer, viewport())
-    const root = objectRoot(annotation)
+    const root = findAnnotationElement(annotation) && objectRoot(annotation)
     const bounds = root && anchorRect(annotation.region.containerSelector, root)
     const inner = root && liveRegionRect(annotation.region, root)
     if (!bounds || !inner) return
@@ -760,7 +760,7 @@ export class AnnotationController {
   }
 }
 
-/** 返回当前发帖或回复草稿的显示名称。 */
+/** 返回当前草稿目标的显示名称。 */
 export function targetLabel(target: DraftTarget): string {
   return target.label
 }

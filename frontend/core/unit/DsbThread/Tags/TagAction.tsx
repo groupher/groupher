@@ -1,8 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import EditSVG from '~/icons/EditPen'
-import SettingSVG from '~/icons/Setting'
 
 import useTags from '../logic/useTags'
 import useSalon from './salon/tag_action'
@@ -33,7 +32,7 @@ const TagAction: FC<TProps> = ({ tag, onSetting, onEdit }) => {
         onClick={onEdit}
         aria-label={t('dsb.aria.edit_tag')}
       >
-        <EditSVG className={s.icon} />
+        <Icon.Edit className={s.icon} />
       </button>
       <button
         type='button'
@@ -41,7 +40,7 @@ const TagAction: FC<TProps> = ({ tag, onSetting, onEdit }) => {
         onClick={openSetting}
         aria-label={t('dsb.aria.tag_settings')}
       >
-        <SettingSVG className={s.icon} />
+        <Icon.Settings className={s.icon} />
       </button>
     </div>
   )

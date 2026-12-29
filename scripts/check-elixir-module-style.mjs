@@ -15,6 +15,7 @@ import path from 'node:path'
 const root = path.resolve(import.meta.dirname, '..')
 const sourceRoot = path.join(root, 'backend/api/lib/groupher_server')
 const testRoot = path.join(root, 'backend/api/test')
+const archivedInteractionA0 = path.join(testRoot, 'performance/interaction_a0')
 const allElixirRoots = [
   path.join(root, 'backend/api/lib'),
   testRoot,
@@ -42,6 +43,8 @@ const forbiddenQualifiedErrorCat =
 const walk = (directory) =>
   fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(directory, entry.name)
+    // Frozen A0 experiment sources are reproduced at their recorded commits.
+    if (file === archivedInteractionA0) return []
     if (entry.isDirectory()) return walk(file)
     return file.endsWith('.ex') || file.endsWith('.exs') ? [file] : []
   })
@@ -76,7 +79,7 @@ for (const file of allElixirRoots.flatMap(walk)) {
     }
 
     const directive = /^  (use|require|import|alias)\b/.exec(line)
-    if (directive) moduleDirectives.push({ kind: directive[1], line: index + 1 })
+    if (directive) moduleDirectives.push({ type: directive[1], line: index + 1 })
   }
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -124,12 +127,12 @@ for (const file of allElixirRoots.flatMap(walk)) {
     }
   }
 
-  const firstUse = moduleDirectives.find((directive) => directive.kind === 'use')
+  const firstUse = moduleDirectives.find((directive) => directive.type === 'use')
   const firstUseLine = firstUse ? lines[firstUse.line - 1] : ''
   // The Articles factory macro expands caller functions that read these attrs,
   // so its `use` must remain below the factory defaults in Support.Factory.
   const useReadsCallerAttributes = firstUseLine.includes('Support.Factory.Articles')
-  if (firstUse && moduleDirectives[0].kind !== 'use' && !useReadsCallerAttributes) {
+  if (firstUse && moduleDirectives[0].type !== 'use' && !useReadsCallerAttributes) {
     fail(
       file,
       firstUse.line,
@@ -160,8 +163,8 @@ for (const file of allElixirRoots.flatMap(walk)) {
   const directiveRank = { require: 0, import: 1, alias: 2 }
   let highestRank = -1
   for (const directive of moduleDirectives) {
-    if (!(directive.kind in directiveRank)) continue
-    const rank = directiveRank[directive.kind]
+    if (!(directive.type in directiveRank)) continue
+    const rank = directiveRank[directive.type]
     if (rank < highestRank) {
       fail(file, directive.line, 'module directives must be ordered require, import, alias')
     }

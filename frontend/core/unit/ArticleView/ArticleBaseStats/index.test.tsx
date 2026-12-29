@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import ArticleBaseStats from '.'
 
 vi.mock('~/dom', () => ({ scrollToComments: vi.fn() }))
-vi.mock('~/icons/article/Viewed', () => ({
+vi.mock('@groupher/icons/site/Eye', () => ({
   default: () => <span data-testid='view-icon' />,
 }))
-vi.mock('~/icons/Comment', () => ({
+vi.mock('@groupher/icons/site/ChatCircle', () => ({
   default: () => <span data-testid='comment-icon' />,
 }))
 vi.mock('./salon', () => ({

@@ -34,12 +34,12 @@ defmodule GroupherServer.Test.CMS.Events.Notify.PostTest do
 
       assert {:ok, {:ok, _}} =
                Repo.transaction(fn ->
-                 CMS.Articles.BindingPersist.mirror(article, destination)
+                 CMS.Articles.BindingPersist.mirror(article, destination, Ecto.UUID.generate())
                end)
 
       assert {:ok, {:ok, :done}} =
                Repo.transaction(fn ->
-                 CMS.Articles.BindingPersist.unmirror(article, community)
+                 CMS.Articles.BindingPersist.unmirror(article, community, Ecto.UUID.generate())
                end)
 
       retained = %{Repo.get!(Comment, comment.id) | request_community_slug: destination.slug}

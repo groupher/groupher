@@ -48,3 +48,10 @@ hand-edit generated artifacts.
 `/health` follows the shared `health.v1` contract. Deploy commands inject
 `VITE_GIT_COMMIT_SHA`; uptime is measured from the Worker module start rather
 than Node process APIs.
+
+## 图标
+
+[反馈条目](src/components/FeedbackPage/PostItem.tsx)通过
+`@groupher/icons/site` 的 `Icon.OpenExternal`、`Icon.ChatCircle` 和 `Icon.CaretUp`
+渲染外链、评论和投票图形。图形随宿主构建，外链和票数的无障碍名称仍由外层元素提供。
+共用图标的维护与验收见[图标指南](../../docs/icon/README.md)。

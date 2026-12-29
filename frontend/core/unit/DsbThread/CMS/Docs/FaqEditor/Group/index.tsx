@@ -1,7 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import { useState } from 'react'
 
-import EditSVG from '~/icons/EditPen'
-import GrabDotsSVG from '~/icons/GrabDots'
 import useDocFaqActions from '~/stores/dsbShell/docFaq/actions'
 
 import { FAQ_EDITOR_COPY, FAQ_GROUP_MENU_ACTION, FAQ_SAVE_ZONE } from '../constant'
@@ -66,7 +65,7 @@ export default function Group({
                   {...attributes}
                   {...listeners}
                 >
-                  <GrabDotsSVG className='size-3.5' />
+                  <Icon.DragHandle className='size-3.5' />
                 </button>
               )}
               <div className={s.titleRow}>
@@ -107,7 +106,7 @@ export default function Group({
                         })
                       }
                     >
-                      <EditSVG className={s.editIcon} />
+                      <Icon.Edit className={s.editIcon} />
                     </button>
                   )}
                   <div className={s.actions}>

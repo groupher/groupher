@@ -1,6 +1,7 @@
+import * as Icon from '@groupher/icons/site'
+
 import useTheme from '~/hooks/useTheme'
 import useTrans from '~/hooks/useTrans'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TTransKey } from '~/spec'
 
 import MiniBars from '../MiniBars'
@@ -60,7 +61,7 @@ export default function PresetCard({
       <div className={s.card}>
         {active && (
           <span className={s.activeSign}>
-            <CheckedSVG className={s.checkIcon} />
+            <Icon.Check className={s.checkIcon} />
           </span>
         )}
 

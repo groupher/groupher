@@ -22,6 +22,9 @@ defmodule GroupherServer.FrontDesk do
 
   alias GroupherServer.Accounts
 
+  @doc "从已授权的选定版本提取指定字段。"
+  defdelegate project(source, fields), to: GroupherServer.CMS
+
   @doc "Loads a Community by id or public slug."
   def resolve_community(id) when is_integer(id), do: GroupherServer.CMS.resolve_community_ref(id)
 

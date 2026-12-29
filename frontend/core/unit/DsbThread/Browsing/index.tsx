@@ -11,9 +11,9 @@ export default function Browsing() {
   const s = useSalon()
   const { t } = useTrans()
   const crumbs = useDsbCrumbItems({
-    title: 'dsb.crumb.workplace',
+    title: 'dsb.settings.title',
     seg: DSB_ROUTE.BROWSING,
-    toSeg: DSB_COVERS.WORKPLACE,
+    toSeg: DSB_COVERS.SETTINGS,
   })
   return (
     <div className={cn(s.content, 'w-2/5')}>

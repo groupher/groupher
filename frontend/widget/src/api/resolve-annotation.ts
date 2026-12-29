@@ -49,7 +49,7 @@ function fromItem(item: PublishedItem): Annotation {
     id: JSON.stringify([item.comment_inner_id, item.id]),
     draftId: '',
     schemaVersion: 1,
-    kind: anchor?.type ?? 'point',
+    type: anchor?.type ?? 'point',
     note: item.note,
     author: {
       id: author.opaque_author_key ?? 'user:' + author.login,

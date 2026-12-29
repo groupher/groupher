@@ -5,7 +5,7 @@ defmodule Helper.ORM do
   ## Function Groups
 
   - Query and pagination:
-    `pagi/3`, `find/2`, `find/3`, `find_by/2`, `find_by/3`, `find_all/2`, `count/1`, `count/2`
+    `pagi/3`, `find/2`, `find/3`, `find_by/2`, `find_by/3`, `count/1`, `count/2`
   - Create and update:
     `create/2`, `update/2`, `update/3`, `find_update/2`, `find_update/3`, `update_by/3`,
     `update_embed/3`, `update_embed/4`, `replace_dsb_section/3`, `merge_dsb_section/3`
@@ -36,7 +36,7 @@ defmodule Helper.ORM do
   alias Accounts.Model.User
   alias CMS.Gate
   alias CMS.Model.{Community, CommunityDashboard}
-  alias Helper.{ORMAtom, QueryBuilder, T}
+  alias Helper.{ORMAtom, T}
   alias Helper.ORM.Pagi
 
   @doc """
@@ -198,11 +198,6 @@ defmodule Helper.ORM do
       result ->
         {:ok, result}
     end
-  end
-
-  @doc "Returns records matching a non-paginated filter. Use pagi/3 for a product page."
-  def find_all(queryable, filter) do
-    queryable |> QueryBuilder.filter_pack(filter) |> Repo.all() |> done()
   end
 
   @doc """

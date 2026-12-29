@@ -37,7 +37,7 @@ export function resolvePhoenixGraphqlEndpoint(
   const production = environment.NODE_ENV === 'production'
   const endpoint =
     environment.PHOENIX_GRAPHQL_ENDPOINT?.trim() ||
-    (production ? 'https://api.groupher.com/graphiql' : LOCAL_PHOENIX_GRAPHQL_ENDPOINT)
+    (production ? 'https://api.groupher.com/graphql' : LOCAL_PHOENIX_GRAPHQL_ENDPOINT)
   if (production && isLocalUrl(endpoint))
     throw new Error(
       'PHOENIX_GRAPHQL_ENDPOINT must not target a local development service in production.',

@@ -169,7 +169,7 @@ defmodule MentionsPerf.Dataset do
       doc: exemplar.(:doc).locator,
       comment: exemplar.(:comment).locator,
       summary: %{
-        kind:
+        type:
           if(catalog,
             do: "target-source-counts-relational-envelope",
             else: "controlled-relational-envelope"

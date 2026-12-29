@@ -48,11 +48,7 @@ jobs:
         with:
           install: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -63,20 +59,17 @@ jobs:
         run: pnpm --filter @groupher/press run db:migrate
 
   deploy:
-    name: Deploy Press and edge-router to production
+    name: Deploy Press to production
     needs: migrate
     if: ${{ always() && !cancelled() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: press-production
     env:
       PRESS_HYPERDRIVE_ID: ${{ vars.PRESS_HYPERDRIVE_ID }}
-      PHOENIX_GRAPHQL_ENDPOINT: ${{ vars.PHOENIX_GRAPHQL_ENDPOINT }}
       PHOENIX_PRESS_RESOURCE: ${{ vars.PHOENIX_PRESS_RESOURCE }}
       SERVICE_AUTH_ISSUER: ${{ vars.SERVICE_AUTH_ISSUER }}
       SERVICE_AUTH_JWKS_URL: ${{ vars.SERVICE_AUTH_JWKS_URL }}
       SERVICE_AUTH_TOKEN_ENDPOINT: ${{ vars.SERVICE_AUTH_TOKEN_ENDPOINT }}
-      API_SITE: ${{ vars.API_SITE }}
-      CUSTOM_DOMAIN_COMMUNITIES: ${{ vars.CUSTOM_DOMAIN_COMMUNITIES }}
       PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}
 
     steps:
@@ -88,11 +81,7 @@ jobs:
         with:
           install: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - uses: ./.github/actions/setup-bun-runtime
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -109,7 +98,6 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$PRESS_HYPERDRIVE_ID"
           test "$PRESS_HYPERDRIVE_ID" != "00000000-0000-0000-0000-000000000000"
-          test -n "$PHOENIX_GRAPHQL_ENDPOINT"
           test -n "$PHOENIX_PRESS_RESOURCE"
           test -n "$SERVICE_AUTH_ISSUER"
           test -n "$SERVICE_AUTH_JWKS_URL"
@@ -122,15 +110,12 @@ jobs:
             exit 1
           fi
 
-      - name: Validate Press and edge-router
+      - name: Validate Press
         run: |
           set -euo pipefail
           pnpm --filter @groupher/press run type-check
           pnpm --filter @groupher/press run test
           pnpm --filter @groupher/press run build
-          pnpm --filter @groupher/edge-router run type-check
-          pnpm --filter @groupher/edge-router run test
-          pnpm --filter @groupher/edge-router run build
 
       - name: Create protected Worker secrets file
         env:
@@ -141,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          node --input-type=module -e '
+          bun -e '
             import { writeFileSync } from "node:fs";
             const file = process.env.PRESS_SECRETS_FILE;
             const secrets = {
@@ -157,11 +142,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PRESS_SECRETS_FILE: ${{ runner.temp }}/press-worker-secrets.json
         run: pnpm --filter @groupher/press exec cf deploy --mode production --secrets-file "$PRESS_SECRETS_FILE"
-
-      - name: Deploy edge-router Service Binding
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm --filter @groupher/edge-router exec cf deploy --mode production
 
       - name: Remove temporary secret material
         if: always()

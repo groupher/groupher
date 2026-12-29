@@ -4,21 +4,18 @@
  *
  */
 
+import * as Icon from '@groupher/icons/site'
 import { useRouter } from '@tanstack/react-router'
 import { type FC, useEffect, useState } from 'react'
 
 import { ROUTE } from '~/const/route'
 import useTrans from '~/hooks/useTrans'
-import AddSVG from '~/icons/Add'
-import CmdSVG from '~/icons/Cmd'
-import DesktopSVG from '~/icons/Desktop'
-import LogoutSVG from '~/icons/Logout'
-import SettingSVG from '~/icons/Setting'
 import Img from '~/Img'
 import { signOut } from '~/oauth'
 import { Link } from '~/platform'
 import type { TSpace, TUser } from '~/spec'
 import ImgFallback from '~/ui/ImgFallback'
+import ThemeSwitch from '~/ui/ThemeSwitch'
 import Tooltip from '~/ui/Tooltip'
 import AccountConnections from '~/unit/AccountConnections'
 import AccountSessionDrawer from '~/unit/AccountSessionDrawer'
@@ -29,9 +26,11 @@ import useSalon, { cn } from './salon/logged_in_account'
 type TProps = {
   withName?: boolean
   user: TUser
+  workspace?: boolean
+  beforeLogout?: () => Promise<boolean>
 } & TSpace
 
-const LoggedInAccount: FC<TProps> = ({ user }) => {
+const LoggedInAccount: FC<TProps> = ({ user, workspace = false, beforeLogout }) => {
   const s = useSalon()
   const { t } = useTrans()
   const router = useRouter()
@@ -43,7 +42,7 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
   }, [])
   const [showReports, setShowReports] = useState(false)
 
-  const { avatar, nickname } = user
+  const { avatar, nickname, login } = user
 
   return (
     <>
@@ -58,13 +57,28 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
             <div className={s.baseInfo}>
               <div className={s.userName}>{nickname}</div>
             </div>
-            <div className={s.menuBar}>
-              <div className={s.menuTitle}>{t('account.menu.settings')}</div>
-              <SettingSVG className={s.icon} />
-            </div>
-            <div className={s.menuBar}>
-              <div className={s.menuTitle}>{t('account.menu.profile')}</div>
-            </div>
+            {workspace ? (
+              <>
+                <div className={s.menuBar}>
+                  <span>{t('account.menu.profile')}</span>
+                  <span className={s.loginBy}>@{login}</span>
+                </div>
+                <div className={s.menuBar}>
+                  <span>{t('dsb.workspace.personal_theme')}</span>
+                  <ThemeSwitch />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={s.menuBar}>
+                  <div className={s.menuTitle}>{t('account.menu.settings')}</div>
+                  <Icon.Settings className={s.icon} />
+                </div>
+                <div className={s.menuBar}>
+                  <div className={s.menuTitle}>{t('account.menu.profile')}</div>
+                </div>
+              </>
+            )}
             <button type='button' className={s.menuBar} onClick={() => setShowConnections(true)}>
               <span className={s.menuTitle}>{t('account.connections.title')}</span>
             </button>
@@ -75,7 +89,7 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
               onClick={() => setShowSessions(true)}
             >
               <span className={s.menuTitle}>Login &amp; devices</span>
-              <DesktopSVG className={s.icon} />
+              <Icon.Desktop className={s.icon} />
             </button>
             <button
               type='button'
@@ -91,13 +105,13 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
             </div>
             <div className={s.menuBar}>
               <div className={s.menuTitle}>{t('account.menu.shortcuts')}</div>
-              <CmdSVG className={s.icon} />
+              <Icon.Command className={s.icon} />
             </div>
             {/* <MenuBar>主题?</MenuBar> */}
             <Link href={ROUTE.APPLY} navigation='document' className={s.linkable}>
               <div className={s.menuBar}>
                 <div className={s.menuTitle}>{t('account.menu.create_community')}</div>
-                <AddSVG className={s.icon} />
+                <Icon.Create className={s.icon} />
               </div>
             </Link>
             <div className={s.divider} />
@@ -105,14 +119,17 @@ const LoggedInAccount: FC<TProps> = ({ user }) => {
               type='button'
               aria-label='Log out'
               className={cn(s.menuBar, s.warningActive)}
-              onClick={() => signOut(() => void router.invalidate())}
+              onClick={async () => {
+                if (beforeLogout && !(await beforeLogout())) return
+                await signOut(() => void router.invalidate())
+              }}
             >
               <span className={s.menuTitle}>{t('account.menu.logout')}</span>
-              <LogoutSVG className={s.logoutIcon} />
+              <Icon.SignOut className={s.logoutIcon} />
             </button>
           </div>
         }
-        placement='bottom-end'
+        placement={workspace ? 'top-start' : 'bottom-end'}
         trigger='click'
         noPadding
       >

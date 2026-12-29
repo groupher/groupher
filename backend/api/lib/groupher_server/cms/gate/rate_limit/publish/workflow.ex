@@ -83,7 +83,7 @@ defmodule GroupherServer.CMS.Gate.RateLimit.Publish.Workflow do
   def check_in_transaction(_user, _opts), do: {:error, :invalid_actor}
 
   defp system_root?(user_id) do
-    case CMS.Passport.system_root?(user_id) do
+    case GroupherServer.Passport.system_root?(user_id) do
       {:ok, true} -> true
       _ -> false
     end

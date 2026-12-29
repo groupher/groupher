@@ -70,7 +70,7 @@ describe('script-only installation', () => {
     modules[0].dispatchEvent(new Event('load'))
     await vi.waitFor(() => expect(toggle).toHaveBeenCalledWith(button))
     expect(window.__groupherWidgetCreateRuntime).toHaveBeenCalledWith(
-      new URL('https://widget.example/api/graphql?widgetId=' + id),
+      new URL('https://widget.example/api/widget/graphql?widgetId=' + id),
       root,
       'none',
       { pageKey: 'cart', title: '购物车' },
@@ -111,6 +111,34 @@ describe('script-only installation', () => {
     button.click()
     expect(dispose).toHaveBeenCalledOnce()
     expect(toggle).toHaveBeenCalledTimes(2)
+  })
+
+  it('supplies a path-only identity for a snippet copied from Dash', async () => {
+    const href = window.location.href
+    window.history.replaceState(null, '', '/customers/settings?token=private#dialog')
+    try {
+      install()
+      const getHost = () => document.querySelector('groupher-widget-host')
+      await vi.waitFor(() => expect(getHost()).not.toBeNull())
+      const root = getHost()!.shadowRoot!
+      window.__groupherWidgetCreateRuntime = vi.fn(() => ({
+        toggle: vi.fn(),
+        dispose: vi.fn(),
+        locate: vi.fn(),
+      }))
+      root.querySelector('button')!.click()
+      document.head.querySelector('script')!.dispatchEvent(new Event('load'))
+      await vi.waitFor(() =>
+        expect(window.__groupherWidgetCreateRuntime).toHaveBeenCalledWith(
+          expect.any(URL),
+          root,
+          'none',
+          { pageKey: '/customers/settings' },
+        ),
+      )
+    } finally {
+      window.history.replaceState(null, '', href)
+    }
   })
 
   it('rejects a different second installation and permits another click after a load error', async () => {

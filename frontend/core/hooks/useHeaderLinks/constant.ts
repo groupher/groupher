@@ -7,6 +7,6 @@ export const MORE_TAB = {
   TITLE_KEY: 'dsb.header.fixed_links.more',
   ABOUT_ID: 'more-tab:about',
   ABOUT_TITLE_KEY: 'about',
-  DASHBOARD_ID: 'more-tab:dashboard',
-  DASHBOARD_TITLE_KEY: 'dashboard',
+  WORKSPACE_ID: 'more-tab:workspace',
+  WORKSPACE_TITLE_KEY: 'workspace',
 } as const satisfies Record<string, string | TTransKey>

@@ -111,26 +111,26 @@ vi.mock('./salon/source_card', () => ({
     ),
 }))
 
-vi.mock('~/icons/CloseLight', () => ({
+vi.mock('@groupher/icons/site/Close', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
-vi.mock('~/icons/ArrowSimple', () => ({
+vi.mock('@groupher/icons/site/CaretLeft', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
-vi.mock('~/icons/ChevronDown', () => ({
+vi.mock('@groupher/icons/site/CaretDown', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
-vi.mock('~/icons/DownloadSimple', () => ({
+vi.mock('@groupher/icons/site/DownloadSimple', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
-vi.mock('~/icons/FileText', () => ({
+vi.mock('@groupher/icons/site/FileText', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
-vi.mock('~/icons/Link', () => ({ default: () => <svg aria-hidden='true' /> }))
-vi.mock('~/icons/social/Google', () => ({
+vi.mock('@groupher/icons/site/Link', () => ({ default: () => <svg aria-hidden='true' /> }))
+vi.mock('@groupher/icons/logos/Google', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
-vi.mock('~/icons/social/Notion', () => ({
+vi.mock('@groupher/icons/logos/Notion', () => ({
   default: () => <svg aria-hidden='true' />,
 }))
 

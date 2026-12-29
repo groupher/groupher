@@ -35,6 +35,64 @@ export const setPrivateCacheHeader = (): void => {
   setResponseHeader('cache-control', 'private, no-store')
 }
 
+type ScenarioSql = {
+  requestId: string
+  status: string
+  sqlCount: number
+  elapsedUs: number
+  unattributed: number
+}
+type ScenarioOperation = { name: string; scope: number; status: number; sql?: ScenarioSql }
+
+const scenarioRequests = new WeakMap<
+  Request,
+  {
+    scopes: Map<string, number>
+    operations: ScenarioOperation[]
+    overflow: boolean
+  }
+>()
+
+function scenarioRequest() {
+  if (process.env.SCENARIO_SSR_TRACE !== '1') return undefined
+  const request = getRequest()
+  return request.headers.get('x-groupher-scenario-trace') === '1' ? request : undefined
+}
+
+function traceScenarioGraphQL(
+  request: Request,
+  query: string,
+  variables: Record<string, unknown>,
+  response: Response,
+) {
+  let trace = scenarioRequests.get(request)
+  if (!trace) {
+    trace = { scopes: new Map(), operations: [], overflow: false }
+    scenarioRequests.set(request, trace)
+  }
+  if (trace.operations.length >= 64) {
+    trace.overflow = true
+  } else {
+    const key = JSON.stringify([query, variables])
+    const scope = trace.scopes.get(key) ?? trace.scopes.size + 1
+    trace.scopes.set(key, scope)
+    const sql = response.headers.get('x-groupher-scenario-sql')
+    trace.operations.push({
+      name: query.match(/\b(?:query|mutation)\s+(\w+)/)?.[1] ?? 'anonymous',
+      scope,
+      status: response.status,
+      ...(sql ? { sql: JSON.parse(sql) as ScenarioSql } : {}),
+    })
+  }
+  setResponseHeader(
+    'x-groupher-scenario-graphql',
+    JSON.stringify({
+      operations: trace.operations,
+      overflow: trace.overflow,
+    }),
+  )
+}
+
 /** Executes a bounded server-side GraphQL request for Community loaders. */
 export async function fetchGraphQL<TData>(
   query: string | DocumentNode | TypedDocumentNode<TData, Record<string, unknown>>,
@@ -42,16 +100,20 @@ export async function fetchGraphQL<TData>(
   token: string | null = null,
   options: { allowErrorCodes?: readonly number[] } = {},
 ): Promise<TGraphQLResponse<TData>> {
+  const scenario = scenarioRequest()
+  const document = typeof query === 'string' ? query : print(query)
   const response = await fetch(process.env.GRAPHQL_ENDPOINT || LOCAL_PHOENIX_GRAPHQL_ENDPOINT, {
     method: 'POST',
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
     headers: {
       'Content-Type': 'application/json',
+      ...(scenario ? { 'x-groupher-scenario-sql': '1' } : {}),
       ...(token ? { cookie: `${GROUPHER_AUTH_TOKEN_COOKIE}=${token}` } : {}),
     },
-    body: JSON.stringify({ query: typeof query === 'string' ? query : print(query), variables }),
+    body: JSON.stringify({ query: document, variables }),
   })
+  if (scenario) traceScenarioGraphQL(scenario, document, variables, response)
   let payload: TGraphQLResponse<TData>
   try {
     payload = (await response.json()) as TGraphQLResponse<TData>

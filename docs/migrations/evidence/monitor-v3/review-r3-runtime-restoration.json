@@ -1,0 +1,21 @@
+{
+  "secondary_initial": "stopped",
+  "secondary_final": "stopped",
+  "owned_registry_run_absent": true,
+  "owned_ports_checked": 23,
+  "owned_ports_listening": false,
+  "other_registry_runs_unchanged": true,
+  "primary_status_and_urls_unchanged": true,
+  "configuration_files_unchanged": true,
+  "configuration_sha256": {
+    "phoenix.env": "beffd93fdf2bed9568b7c92cebec0d040d41908d6ef748a4d49d2d33e945e958"
+  },
+  "run": "r3-monitor-1797741425510",
+  "cleanup_preview_and_apply": true,
+  "browsers_cleaned": true,
+  "run_closed": true,
+  "users_closed": 4,
+  "public_down": true,
+  "dev_migrations": 890,
+  "test_database_touched": false
+}

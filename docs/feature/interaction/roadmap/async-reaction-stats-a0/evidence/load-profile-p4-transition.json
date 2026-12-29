@@ -1,0 +1,66 @@
+{
+  "at": "2026-12-19T12:03:45.699533+00:00",
+  "status": "first_distributed_control_window_passed",
+  "p3_valid_windows_retained": 54,
+  "p3_invalid_preparation_excluded": "p3-g0-dev-distributed-c4-r1",
+  "p4_scope": "remaining108 distributed/hot_read windows, all6 groups per case/cell on one common source",
+  "changes": [
+    "distributed identity template: settle selected-group background for each target before preparing next",
+    "distributed warmup: serial64 actual requests, each settled before next; all6 groups same algorithm",
+    "preparation progress/failed backlog recorded in separateNDJSON",
+    "additive load_profile labels"
+  ],
+  "unchanged_measurement_functions": {
+    "run_window(mode) do": "body bytes unchanged; trailing comments excluded; run_window ignores additive report label only",
+    "collect_attempts(supervisor, fixtures, deadline) do": "body bytes unchanged; trailing comments excluded; run_window ignores additive report label only",
+    "warmup(supervisor, fixtures, mode) do": "body bytes unchanged; trailing comments excluded; run_window ignores additive report label only",
+    "probe_once(probe) do": "body bytes unchanged; trailing comments excluded; run_window ignores additive report label only",
+    "probe_loop(probe, deadline, rows) do": "body bytes unchanged; trailing comments excluded; run_window ignores additive report label only",
+    "await_owned_background(targets, deadline) do": "body bytes unchanged; trailing comments excluded; run_window ignores additive report label only",
+    "reconcile(attempt, fixture) do": "body bytes unchanged; trailing comments excluded; run_window ignores additive report label only"
+  },
+  "unchanged_runtime_source_files": [
+    "scripts/experiments/interaction-a0/runtime.exs",
+    "scripts/experiments/interaction-a0/boundary.exs",
+    "scripts/experiments/interaction-a0/boundary-background.exs",
+    "scripts/experiments/interaction-a0/boundary-failures.exs",
+    "scripts/experiments/interaction-a0/cost.exs",
+    "scripts/experiments/interaction-a0/prior-state.exs"
+  ],
+  "unchanged_runner": "only additive load_profile manifest label",
+  "budget_sha256": "efdb29345b56cb80872ea8437e8e1df5c13e97da79e47d52ee4d66000e88f1c7",
+  "failure_artifact": {
+    "path": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p3-g0-dev-distributed-c4-r1/preparation-owned-state.json",
+    "sha256": "a9c56f60e60b0c4b3f7e17f1f5ad98c18c2e0784400bb77959084a63ea493d79"
+  },
+  "p3_source_snapshots": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/comparison-matrix-p3/source-snapshots",
+  "p4_source_snapshots": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/comparison-matrix-p4/source-snapshots",
+  "source_changes": {
+    "backend/api/test/performance/interaction_a0/comparison_load_test.exs": {
+      "before": "eeeb1667cd296b1f9889783a0d805d94978c097ac1a7a2e7512f18e3d9d48b8d",
+      "after": "1c95c0dc495d06303246ebbed646b479afcbdacffd07ce3bcaad09e9ba68d6ff"
+    },
+    "scripts/experiments/interaction-a0/run-comparison.py": {
+      "before": "b36565ecf70b4677fd75bafd6860ff347f0fbe3e60bc60d712c4e180045823b6",
+      "after": "3adbcffff8686c6efda4c0a32d785ec344cca2283cb776a0edc8076a08d1e5df"
+    }
+  },
+  "limits": [
+    "仅准备阶段改变；旧失败尝试不计有效对照。",
+    "Native正式窗口死锁仍作为负面结果。",
+    "预算、30秒窗口、64预热总数、16000供给、64目标分布、Root20/Bg2及有效变化口径不变。"
+  ],
+  "first_formal_window": {
+    "label": "p4-g0-dev-distributed-c4-r1",
+    "foreground_validation": "passed",
+    "background_validation": {
+      "status": "passed"
+    },
+    "zero_backlog_identity_templates": 64,
+    "zero_backlog_warmup_requests": 64,
+    "summary": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-dev-control/groupher/.playwright/interaction-a0/p4-g0-dev-distributed-c4-r1/summary.json",
+    "summary_sha256": "6aab805c355d3b89ef6a63a7b3366f66de0f75e0b74dd617e1cb07049cea2a39",
+    "preparation_trace_sha256": "d7eee9707bb292976ae4fa46df21e2f1b519d0e20b4d298d1c962c0b4fbf2272"
+  },
+  "updated_at": "2026-12-19T12:18:58.781961+00:00"
+}

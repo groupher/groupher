@@ -1,9 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { KANBAN_CARD_LAYOUT } from '~/const/layout'
 import { cn } from '~/css'
-import CommentSVG from '~/icons/Comment'
-import UpvoteSVG from '~/icons/Upvote'
 
 import useSalon from '../salon/bg_colors_setter/kanban_item'
 
@@ -30,7 +29,7 @@ const KanbanItem: FC<TProps> = ({ layout, opacity = 'opacity-100', width = 'w-20
 
           <div className={s.footer}>
             <div className={s.footerLeft}>
-              <UpvoteSVG className={s.icon} />
+              <Icon.ArrowFatUp className={s.icon} />
               <div className={s.avatarList}>
                 <div className={s.userAvatar} />
                 <div className={cn(s.userAvatar, 'opacity-20')} />
@@ -38,7 +37,7 @@ const KanbanItem: FC<TProps> = ({ layout, opacity = 'opacity-100', width = 'w-20
               </div>
             </div>
             <div className={s.footerRight}>
-              <CommentSVG className={s.commentIcon} />
+              <Icon.ChatCircle className={s.commentIcon} />
               <div className={cn(s.barBase, s.tinyMetric)} />
             </div>
           </div>
@@ -52,7 +51,7 @@ const KanbanItem: FC<TProps> = ({ layout, opacity = 'opacity-100', width = 'w-20
 
           <div className={s.footer}>
             <div className={s.footerLeft}>
-              <UpvoteSVG className={s.icon} />
+              <Icon.ArrowFatUp className={s.icon} />
             </div>
             <div className={s.footerRight}>
               <div className={cn(s.barBase, s.simpleMetric)} />

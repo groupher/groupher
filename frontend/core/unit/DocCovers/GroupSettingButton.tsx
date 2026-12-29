@@ -1,6 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC, MouseEvent } from 'react'
-
-import SlidersHorizontalSVG from '~/icons/SlidersHorizontal'
 
 import type { TDocCoverCard } from './spec'
 
@@ -20,7 +19,7 @@ const GroupSettingButton: FC<TProps> = ({ section, className, iconClassName, onE
 
   return (
     <button type='button' aria-label='Edit cover group' className={className} onClick={handleClick}>
-      <SlidersHorizontalSVG className={iconClassName} />
+      <Icon.Settings className={iconClassName} />
     </button>
   )
 }

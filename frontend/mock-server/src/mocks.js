@@ -376,6 +376,7 @@ const makeDashboard = (slug = 'home') => {
 const makeCommunity = (slug = 'home') => {
   return {
     slug,
+    ref: `cm_mock_${slug}`,
     title: `Mock Community (${slug})`,
     desc: 'Mocked community for e2e',
     dashboard: makeDashboard(slug),
@@ -442,6 +443,11 @@ export const resolvers = {
       ),
     me: () => makeUser(),
     sessionState: () => ({ isValid: true, user: makeUser() }),
+    currentGlobalPassport: () => ({ isRoot: false, permissions: [] }),
+    currentCommunityAdmin: (_parent, { communityRef }) =>
+      communityRef === HOME_COMMUNITY.ref
+        ? { memberId: '1', revision: 1, isLord: true, permissions: [], user: makeUser() }
+        : null,
 
     community: (_parent, args) => {
       const slug = args?.slug ?? 'home'

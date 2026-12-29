@@ -2,10 +2,11 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
   @moduledoc """
   把 Receipt 的提交、回放、回滚或待确认结果关联到当前 HTTP 请求。
 
-      Receipt Runner -> CommandEvents -> CMS.Logs
+      Receipt Runner -> CommandEvents -> Monitor
   """
 
   require Logger
+  alias GroupherServer.Monitor
 
   @doc """
   按可信请求元数据记录一次命令结果。
@@ -22,7 +23,8 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
         attrs = %{
           event_id: Ecto.UUID.generate(),
           community_id: community_id,
-          http_request_id: request_id,
+          request_id: request_id,
+          initiator_type: "user",
           initiator_key: initiator_key,
           command_id: command_id,
           operation_ref: operation_ref,
@@ -35,12 +37,13 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
           outcome: outcome
         }
 
-        case GroupherServer.CMS.Logs.record(attrs) do
+        case Monitor.record_log(attrs) do
           {:ok, event} -> {:ok, event}
           {:error, _reason} -> dropped()
         end
 
       _ ->
+        Monitor.report_collection(:logs, :failure, %{reason: :request_metadata_missing})
         {:ok, :pass}
     end
   rescue
@@ -56,7 +59,7 @@ defmodule GroupherServer.CMS.Logs.CommandEvents do
 
   defp dropped do
     :telemetry.execute([:groupher, :logger, :dropped], %{count: 1}, %{component: :command})
-    Logger.warning("Community diagnostic command event dropped")
+    Logger.warning("Community command log dropped")
     {:ok, :dropped}
   end
 end

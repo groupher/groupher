@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import CopyPlusSVG from '~/icons/dsb/CopyPlus'
 
 import { openDocImport, prepareDocImport } from '../Editor/Import/events'
 import useDocsEditor from '../Editor/store/hooks'
@@ -26,7 +26,7 @@ const ImportContent: FC = () => {
       onPointerDown={disabled ? undefined : () => prepareDocImport(docId)}
       onClick={() => docId && openDocImport(docId)}
     >
-      <CopyPlusSVG className={s.icon(false)} />
+      <Icon.Copy className={s.icon(false)} />
     </button>
   )
 }

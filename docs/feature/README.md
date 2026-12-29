@@ -19,9 +19,13 @@
 - [`view-tracker/`](./view-tracker)：Article 有效阅读的身份识别、分类、去重与计数。
 - [Landing](landing/README.md) 记录公开首页的入口与演进。
 - [`lifecycle/`](./lifecycle)：资源状态、转换和 blocker。
+- [Messaging 用户消息](messaging/README.md)说明通知、提及与账户收件箱的当前路径和后续规划。
+
 - [`post/`](./post)：Post 合同、Solution 与 Merge。
 - [`tickets/`](./tickets)：工作状态、来源 Post、读写与可见性。
 - [`reporting/`](./reporting)：举报事实与审核聚合。
+- [Subs 主动订阅](subs/README.md)规划社区选项、资源与话题订阅，尚未实施。
+
 - [`search/`](./search)：搜索链路与重构。
 - [`spark/`](./spark)：跨渠道反馈信号的概念设计，尚未实施。
 - [`wallpaper/`](./wallpaper)：编辑、保存、SSR、渲染和导出。

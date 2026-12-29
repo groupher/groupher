@@ -1,20 +1,20 @@
+import CircleSVG from '@groupher/icons/landing/CircleDuo'
+import CloudSVG from '@groupher/icons/landing/CloudDuo'
+import DiamandSVG from '@groupher/icons/landing/DiamandDuo'
+import FingerSVG from '@groupher/icons/landing/FingerPrintDuo'
+import EmojiSVG from '@groupher/icons/landing/HeartDuo'
+import SearchSVG from '@groupher/icons/landing/SearchDuo'
+import SqaureSrewSVG from '@groupher/icons/landing/SqaureSrewDuo'
+import SquareSVG from '@groupher/icons/landing/SquareDuo'
+import StarSVG from '@groupher/icons/landing/StarDuo'
+import TriangleSVG from '@groupher/icons/landing/TriangleDuo'
+import UserSVG from '@groupher/icons/landing/UserDuo'
+import * as Icon from '@groupher/icons/site'
 import { useReducedMotion } from 'motion/react'
 import { includes, keys } from 'ramda'
 import { type FC, useState } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import APISVG from '~/icons/API'
-import CircleSVG from '~/icons/CircleDuo'
-import CloudSVG from '~/icons/CloudDuo'
-import DiamandSVG from '~/icons/DiamandDuo'
-import FingerSVG from '~/icons/FingerPrintDuo'
-import EmojiSVG from '~/icons/HeartDuo'
-import SearchSVG from '~/icons/SearchDuo'
-import SqaureSrewSVG from '~/icons/SqaureSrewDuo'
-import SquareSVG from '~/icons/SquareDuo'
-import StarSVG from '~/icons/StarDuo'
-import TriangleSVG from '~/icons/TriangleDuo'
-import UserSVG from '~/icons/UserDuo'
 
 import useInterval from '../../../../hooks/useInterval'
 import useSalon, { cn } from '../../salon/battery_bento/grid_blocks'
@@ -131,7 +131,7 @@ const GridBlocks: FC = () => {
 
         <div className={s.block}>
           <div className={s.iconBox}>
-            <APISVG className={cn(s.blockIcon, s.fillCyan, 'opacity-60')} />
+            <Icon.BracketsCurly className={cn(s.blockIcon, s.fillCyan, 'opacity-60')} />
           </div>
           <h3 className={s.title}>{t('landing.battery.development.title')}</h3>
           <div className={s.desc}>{t('landing.battery.development.desc')}</div>

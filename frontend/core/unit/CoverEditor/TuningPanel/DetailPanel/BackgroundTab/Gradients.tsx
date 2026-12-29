@@ -1,6 +1,7 @@
+import * as Icon from '@groupher/icons/site'
+
 import SIZE from '~/const/size'
 import { WALLPAPER_TYPE } from '~/const/wallpaper'
-import CheckedSVG from '~/icons/CheckBold'
 import type { TBgConfig } from '~/lib/bg'
 import ColorsPresetBall, { COLORS_PRESET_BALL_LAYOUT } from '~/ui/ColorsPresetBall'
 
@@ -40,7 +41,7 @@ export default function Gradients({ background }: TProps) {
             >
               {selected && (
                 <span className={s.activeSign}>
-                  <CheckedSVG className={s.checkIcon} />
+                  <Icon.Check className={s.checkIcon} />
                 </span>
               )}
 

@@ -11,7 +11,10 @@ defmodule GroupherServer.Test.CMS.Gate.PostCommentTest do
     {:ok, b} = mock_community(author)
     {:ok, actor} = db_insert(:user)
     post = Repo.get!(Article, public.id)
-    assert {:ok, b_binding} = Repo.transact(fn -> BindingPersist.mirror(post, b) end)
+
+    assert {:ok, b_binding} =
+             Repo.transact(fn -> BindingPersist.mirror(post, b, Ecto.UUID.generate()) end)
+
     a_binding = Repo.get_by!(ArticleBinding, article_id: public.id, community_id: a.id)
     Repo.update_all(from(s in PostState, where: s.article_id == ^post.id), set: [cat: :qa])
 
@@ -99,8 +102,8 @@ defmodule GroupherServer.Test.CMS.Gate.PostCommentTest do
 
     assert {:ok, _} =
              Repo.transact(fn ->
-               CMS.Passport.Store.grant_global_in_transaction(reviewer.id, nil, %{
-                 CMS.GateAction.review_platform_read() => true
+               GroupherServer.Passport.grant_global_in_transaction(reviewer.id, nil, %{
+                 GroupherServer.Passport.GateAction.review_platform_read() => true
                })
              end)
 

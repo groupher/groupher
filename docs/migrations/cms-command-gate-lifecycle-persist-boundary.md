@@ -305,15 +305,15 @@ Community row、Dashboard base-info 与 Outbox intent 必须同事务提交。
 只保留：
 
 ```text
-get_or_insert_dashboard
+ensure_dashboard
 replace_section
 update_content_shadow
 ```
 
 `Analysis.Web` 曾调用 `Dashboard.Writer.ensure_exist`。读取路径不应隐式依赖 Writer；现已改为：
 
-- `Dashboard.Persist.get_dashboard` 只读查询；
-- `Dashboard.Persist.get_or_insert_dashboard` 只允许 Command/setup 写路径调用。
+- `Dashboard.Persist.dashboard` 只读查询；
+- `Dashboard.Persist.ensure_dashboard` 只允许 Command/setup 写路径调用。
 
 普通 Analysis read 不应在查询过程中创建业务行。
 

@@ -48,8 +48,6 @@ vi.mock('~/ui/Buttons/Button', () => ({
   ),
 }))
 
-vi.mock('~/ui/IconHub', () => ({ default: () => null }))
-
 vi.mock('~/unit/DsbThread/SavingBar', () => ({
   default: ({ children, disabled, isTouched, onCancel, onConfirm }) => {
     if (!isTouched) return children ?? null

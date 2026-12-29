@@ -1,0 +1,74 @@
+[
+  {
+    "id": "comment.create",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      }
+    }
+  },
+  {
+    "id": "comment.emotion",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      },
+      "sql": {
+        "cases": ["first", "replay", "duplicate", "undo", "switch"]
+      }
+    }
+  },
+  {
+    "id": "comment.reply",
+    "checks": {
+      "e2e": {
+        "tests": ["community.post.discussion"]
+      }
+    }
+  },
+  {
+    "id": "comment.page",
+    "triggers": [
+      "frontend/core/unit/Comments",
+      "frontend/core/query/viewer.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ],
+    "checks": {
+      "sql": {
+        "cases": [
+          "author-scaling",
+          "offset-next-page",
+          "cursor-next-page",
+          "nested",
+          "deep-pagination",
+          "selection-scaling"
+        ]
+      },
+      "e2e": {
+        "tests": ["community.post.comment-page"]
+      }
+    }
+  },
+  {
+    "id": "comment.upvote",
+    "checks": {
+      "sql": {
+        "cases": ["first", "replay", "duplicate", "undo"]
+      }
+    }
+  },
+  {
+    "id": "comment.viewer-states",
+    "checks": {
+      "sql": {
+        "cases": ["batch-scaling"]
+      }
+    },
+    "triggers": [
+      "frontend/core/query/viewer.ts",
+      "frontend/core/lib/graphql/generated/graphql.ts",
+      "backend/api/lib"
+    ]
+  }
+]

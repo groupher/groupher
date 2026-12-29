@@ -33,6 +33,78 @@ config :groupher_server,
 
 production = config_env() in [:prod, :seed_prod]
 
+mcp_enabled =
+  case {config_env(), System.get_env("MCP_GRAPHQL_ENABLED", "false")} do
+    {:seed_prod, value} when value in ["true", "false"] -> false
+    {_, "false"} -> false
+    {_, "true"} -> true
+    _ -> raise "MCP_GRAPHQL_ENABLED must be true or false"
+  end
+
+config :groupher_server, :mcp_graphql_enabled, mcp_enabled
+
+if value = System.get_env("INTERACTION_RETENTION_SECONDS") do
+  case Integer.parse(value) do
+    {seconds, ""} when seconds > 0 ->
+      config :groupher_server, :interaction_retention_seconds, seconds
+
+    _ ->
+      raise "INTERACTION_RETENTION_SECONDS must be a positive integer"
+  end
+end
+
+mcp_limit =
+  case Integer.parse(System.get_env("MCP_REQUESTS_PER_MINUTE", "60")) do
+    {limit, ""} when limit in 1..2_147_483_647 -> limit
+    _ -> raise "MCP_REQUESTS_PER_MINUTE must be a positive integer"
+  end
+
+mcp_policy =
+  Enum.reduce(
+    [
+      allow_credentials: "MCP_ALLOW_CREDENTIALS",
+      deny_credentials: "MCP_DENY_CREDENTIALS",
+      allow_communities: "MCP_ALLOW_COMMUNITIES",
+      deny_communities: "MCP_DENY_COMMUNITIES"
+    ],
+    %{requests_per_minute: mcp_limit},
+    fn {field, key}, policy ->
+      case System.get_env(key) do
+        nil ->
+          policy
+
+        "" ->
+          Map.put(policy, field, [])
+
+        value ->
+          ids =
+            Enum.map(String.split(value, ","), fn item ->
+              case Integer.parse(String.trim(item)) do
+                {id, ""} when id > 0 -> id
+                _ -> raise "#{key} must contain comma-separated positive IDs"
+              end
+            end)
+
+          Map.put(policy, field, ids)
+      end
+    end
+  )
+
+config :groupher_server, :mcp_channel_policy, mcp_policy
+
+if config_env() == :prod and mcp_enabled do
+  for key <- ~w(SERVICE_AUTH_ISSUER SERVICE_AUTH_JWKS_URL) do
+    case URI.parse(System.fetch_env!(key)) do
+      %URI{scheme: "https", host: host, userinfo: nil, query: nil, fragment: nil}
+      when is_binary(host) and host != "" ->
+        :ok
+
+      _ ->
+        raise "#{key} must be an HTTPS URL to enable MCP"
+    end
+  end
+end
+
 config :groupher_server, GroupherServer.Analysis.Config,
   hourly_upvotes_enabled:
     System.get_env("ARTICLE_HOURLY_UPVOTES_ENABLED", if(production, do: "false", else: "true")) ==
@@ -87,6 +159,32 @@ end
 config :groupher_server, :ai,
   profiles: GroupherServer.AI.Config.profiles_from_env(System.get_env()),
   review_profile_id: System.get_env("REVIEW_BOT_PROFILE_ID")
+
+monitor_environment = System.get_env("MONITOR_ENVIRONMENT")
+
+if config_env() == :prod and
+     (is_nil(monitor_environment) or String.trim(monitor_environment) == "") do
+  raise "MONITOR_ENVIRONMENT is required in production"
+end
+
+if is_binary(monitor_environment) and String.trim(monitor_environment) != "" do
+  config :groupher_server, :monitor_environment, monitor_environment
+end
+
+# 数量声明只核验当前已连接且同环境的全部 Collector；缺节点时监控返回未知。
+case System.get_env("MONITOR_COLLECTION_EXPECTED_COUNT") do
+  nil ->
+    :ok
+
+  value ->
+    case Integer.parse(value) do
+      {count, ""} when count in 1..64 ->
+        config :groupher_server, :monitor_collection_expected_count, count
+
+      _ ->
+        raise "MONITOR_COLLECTION_EXPECTED_COUNT must be an integer from 1 to 64"
+    end
+end
 
 config :groupher_server, GroupherServerWeb.ServiceAuth.Verifier,
   issuer: System.get_env("SERVICE_AUTH_ISSUER") || service_auth_origin,
@@ -350,4 +448,26 @@ if config_env() in [:prod, :seed_prod] do
   #     env: "production"
   #   },
   #   included_environments: [:prod]
+end
+
+# 仅 Dev Hub 托管的单 Worker 可以声明本机完整覆盖；生产 isolate 不作此推断。
+if endpoint = System.get_env("MCP_PRODUCER_HEALTH_ENDPOINT") do
+  uri = URI.parse(endpoint)
+
+  unless is_binary(uri.host) and is_nil(uri.userinfo) and is_nil(uri.query) and
+           is_nil(uri.fragment) and
+           uri.scheme in if(production, do: ["https"], else: ["http", "https"]) do
+    raise "MCP_PRODUCER_HEALTH_ENDPOINT must be a valid service URL"
+  end
+
+  topology =
+    if config_env() == :dev and System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true" do
+      :single_managed_worker
+    else
+      :unverified
+    end
+
+  config :groupher_server, GroupherServer.Monitor.Mcp.ProducerHealth,
+    endpoint: endpoint,
+    topology: topology
 end

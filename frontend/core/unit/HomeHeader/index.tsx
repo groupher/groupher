@@ -1,24 +1,23 @@
-import { useMotionValueEvent, useScroll } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import DemoSVG from '@groupher/icons/landing/DemoTV'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 import { ROUTE } from '~/const/route'
-import DemoSVG from '~/icons/DemoTV'
 import { Link } from '~/platform'
 import Button from '~/ui/Buttons/Button'
 import ThemeSwitch from '~/ui/ThemeSwitch'
 
 import IntroLinks from './IntroLinks'
-import Panel from './Panel'
 import useSalon, { cn } from './salon'
 
 const HOVER_DELAY = 150
+const Panel = lazy(() => import('./Panel'))
 
-export default function HomeHeader() {
+export default function HomeHeader({ isHome = false }: { isHome?: boolean }) {
   const [activeMenu, setActiveMenu] = useState('')
+  const [hasOpenedMenu, setHasOpenedMenu] = useState(false)
   const timerRef = useRef<number | null>(null)
   const isInsideRef = useRef(false)
   const headerRef = useRef<HTMLElement>(null)
-  const { scrollY } = useScroll()
   const [isSticky, setIsSticky] = useState(false)
 
   useEffect(() => {
@@ -27,9 +26,12 @@ export default function HomeHeader() {
     }
   }, [])
 
-  useMotionValueEvent(scrollY, 'change', (latest) => {
-    setIsSticky(latest > 400)
-  })
+  useEffect(() => {
+    const update = () => setIsSticky(window.scrollY > 400)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
 
   const cancelClose = () => {
     if (timerRef.current) {
@@ -55,7 +57,12 @@ export default function HomeHeader() {
     scheduleClose()
   }
 
-  const s = useSalon({ extend: !!activeMenu, isSticky })
+  const selectMenu = (menu: string) => {
+    if (menu) setHasOpenedMenu(true)
+    setActiveMenu(menu)
+  }
+
+  const s = useSalon({ isHome, extend: !!activeMenu, isSticky })
 
   return (
     <header ref={headerRef} className={s.header}>
@@ -66,16 +73,21 @@ export default function HomeHeader() {
         aria-hidden='true'
       >
         <IntroLinks
+          isHome={isHome}
           activeMenu={activeMenu}
-          setActiveMenu={setActiveMenu}
+          setActiveMenu={selectMenu}
           onLinkHover={cancelClose}
         />
 
-        <Panel
-          active={activeMenu}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-        />
+        {hasOpenedMenu && (
+          <Suspense fallback={null}>
+            <Panel
+              active={activeMenu}
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
+            />
+          </Suspense>
+        )}
 
         <div className={s.extraInfo}>
           <ThemeSwitch />

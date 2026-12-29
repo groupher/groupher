@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Model.CommunityAsset do
   community storage as soon as it exists here, regardless of whether any article
   currently references it.
 
-      account.users
+      accounts.users
            |
            v
       community_assets  <----  communities

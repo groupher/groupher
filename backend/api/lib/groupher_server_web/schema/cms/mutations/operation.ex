@@ -16,8 +16,8 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
   use Helper.GqlSchemaSuite
 
   import GroupherServerWeb.Schema.Helper.Mutations
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.Passport
+  alias Passport.GateAction, as: Action
 
   object :cms_operation_mutations do
     @desc "Create a stable Article and its default mutable WorkingCopy"
@@ -204,6 +204,18 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Operation do
       middleware(M.FrontDesk, :community)
 
       resolve(&R.CMS.Communities.unset_category/3)
+    end
+
+    @desc "本人选择、暂停、恢复或取消社区公开 Post 首发站内提醒。"
+    field :update_community_subscription, :community_subscription_update do
+      arg(:community, non_null(:string))
+      arg(:command_id, non_null(:id))
+      arg(:action, non_null(:community_subscription_action))
+      arg(:subscription_id, non_null(:id))
+      arg(:revision, non_null(:integer))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.update_community_subscription/3)
     end
 
     @desc "subscribe a community so it can appear in sidebar"

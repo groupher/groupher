@@ -1,4 +1,4 @@
-import { graphql } from '~/graphql/authoring'
+import { graphql } from '~/graphql/monitor-authoring'
 
 export const pagedCommunityLogs = graphql(`
   query PagedCommunityLogs($community: String!, $filter: CommunityLogFilter, $cursor: String) {
@@ -10,7 +10,7 @@ export const pagedCommunityLogs = graphql(`
         event
         level
         outcome
-        httpRequestId
+        requestId
         operationRef
         jobId
         attempt
@@ -19,6 +19,10 @@ export const pagedCommunityLogs = graphql(`
         errorCode
       }
       retainedAfter
+      groups {
+        period
+        count
+      }
       hasNextPage
       endCursor
     }
@@ -62,13 +66,87 @@ export const communityLog = graphql(`
       event
       level
       outcome
-      httpRequestId
+      requestId
       operationRef
       jobId
       attempt
       phase
       durationMs
       errorCode
+    }
+  }
+`)
+
+export const pagedCommunityFindings = graphql(`
+  query PagedCommunityFindings(
+    $community: String!
+    $filter: CommunityFindingFilter
+    $cursor: String
+  ) {
+    pagedCommunityFindings(community: $community, filter: $filter, cursor: $cursor) {
+      entries {
+        ...MonitorFindingFields
+      }
+      total
+      groups {
+        period
+        count
+      }
+      hasNextPage
+      endCursor
+    }
+  }
+`)
+
+export const communityFinding = graphql(`
+  query CommunityFinding($community: String!, $findingId: ID!) {
+    communityFinding(community: $community, findingId: $findingId) {
+      ...MonitorFindingFields
+    }
+  }
+`)
+
+export const communityFindingEvidence = graphql(`
+  query CommunityFindingEvidence(
+    $community: String!
+    $findingId: ID!
+    $snapshotToken: String!
+    $filter: CommunityFindingEvidenceFilter
+    $cursor: String
+  ) {
+    communityFindingEvidence(
+      community: $community
+      findingId: $findingId
+      snapshotToken: $snapshotToken
+      filter: $filter
+      cursor: $cursor
+    ) {
+      evidenceComplete
+      evidenceExpired
+      hasNextPage
+      endCursor
+      entries {
+        eventId
+        occurredAt
+        component
+        event
+        level
+        outcome
+        phase
+        errorCode
+        operationRef
+        requestId
+        jobId
+        attempt
+        detectedStatus
+        currentStatus
+        recheckedAt
+        inputs {
+          ticketId
+          operationRef
+          currentStatus
+        }
+      }
     }
   }
 `)

@@ -17,6 +17,11 @@ defmodule GroupherServer.AlertWall.Query do
   alias AlertWall.Model.{Item, UserReport}
   alias CMS.Model.Community
 
+  @default_page_size 50
+
+  @doc "Returns the default size when the entire pagination input is omitted."
+  def default_page_size, do: @default_page_size
+
   @doc "Lists items visible to an authorized platform or community reviewer."
   def list_items(scope, filter, actor, pagi \\ nil) do
     with {:ok, community_id, permission} <- normalize_scope(scope),
@@ -242,7 +247,7 @@ defmodule GroupherServer.AlertWall.Query do
 
   defp apply_report_filter(query, _filter), do: query
 
-  defp default_pagi, do: %{offset: %{page: 1, size: 50}}
+  defp default_pagi, do: %{offset: %{page: 1, size: @default_page_size}}
 
   defp normalize_scope(%{type: :platform}), do: {:ok, nil, "review.platform.read"}
 

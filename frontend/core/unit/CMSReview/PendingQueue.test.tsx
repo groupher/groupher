@@ -5,6 +5,7 @@ import PendingQueue from './PendingQueue'
 
 const state = vi.hoisted(() => ({ request: vi.fn() }))
 
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: state.request }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 vi.mock('~/query/invalidation', () => ({ invalidatePrefix: vi.fn() }))

@@ -27,7 +27,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceCreate do
       when is_integer(revision) and revision >= 0 and is_map(attrs) do
     with {:ok, queue} <- Queue.advance(community, queue, %{tree_lock_version: revision}, []),
          {:ok, input} <- normalize(attrs),
-         {:ok, content} <- create_content(community, input, actor),
+         {:ok, content} <- create_content(community, input, actor, operation_ref),
          rows <- WorkspacePersist.lock_nodes(community),
          node <- node(input, content),
          {:ok, result} <-
@@ -76,11 +76,11 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceCreate do
 
   defp normalize(_), do: {:error, :invalid_tree_input}
 
-  defp create_content(community, %{type: :page, title: title}, actor) do
-    CMS.Docs.Content.create_workspace(community, %{title: title}, actor)
+  defp create_content(community, %{type: :page, title: title}, actor, operation_ref) do
+    CMS.Docs.Content.create_workspace(community, %{title: title}, actor, operation_ref)
   end
 
-  defp create_content(_, _, _), do: {:ok, nil}
+  defp create_content(_, _, _, _), do: {:ok, nil}
 
   defp node(input, content) do
     %{

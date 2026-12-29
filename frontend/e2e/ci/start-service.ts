@@ -17,12 +17,12 @@ async function main() {
   const state = await prepareLocalEnvironment(REPO_ROOT)
   const { env } = resolveLocalEnvironment(id, state, definition)
   const auth = `http://auth.groupher.localhost:${scenarioPorts.auth}`
-  const graphql = `http://127.0.0.1:${scenarioPorts.phoenix}/graphiql`
+  const graphql = `http://127.0.0.1:${scenarioPorts.phoenix}/graphql`
   const commands: Record<keyof typeof scenarioPorts, [string, string[], string]> = {
     phoenix: ['mix', ['phx.server'], 'backend/api'],
     auth: ['pnpm', ['exec', 'tsx', 'src/server.ts'], 'backend/auth'],
     community: ['pnpm', ['run', 'dev:managed'], 'frontend/community'],
-    dash: ['pnpm', ['run', 'dev:managed'], 'frontend/dash'],
+    workspace: ['pnpm', ['run', 'dev:managed'], 'frontend/workspace'],
   }
   const [command, args, cwd] = commands[id]
   const child = spawn(command, args, {
@@ -36,6 +36,7 @@ async function main() {
       DB_HOST: process.env.DB_HOST,
       DB_POOL_SIZE: process.env.DB_POOL_SIZE,
       E2E_AUTH_STACK: '1',
+      SCENARIO_SSR_TRACE: '1',
       AUTH_URL: auth,
       NEXT_PUBLIC_AUTH_ENDPOINT: `${auth}/api/auth`,
       SERVICE_AUTH_ISSUER: auth,

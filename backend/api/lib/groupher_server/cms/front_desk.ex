@@ -33,6 +33,9 @@ defmodule GroupherServer.CMS.FrontDesk do
 
   @max_batch 100
 
+  @doc "从已授权的选定版本提取指定字段。"
+  defdelegate project(source, fields), to: CMS.FrontDesk.Project
+
   @doc "Reads one resource status by locator, or a bounded batch by resolved identities."
   def artiment_status(community, refs) when is_list(refs) and length(refs) <= @max_batch do
     CMS.Artiment.Status.read_many(community, refs)
@@ -51,11 +54,6 @@ defmodule GroupherServer.CMS.FrontDesk do
 
   @doc "Builds a link to one Comment below its parent resource path."
   defdelegate comment_url(parent, comment_inner_id), to: CommentFrontDesk, as: :url
-
-  @doc "Reads a Comment reached through a stored Community Mention."
-  defdelegate mentioned_comment(community_slug, locator, actor),
-    to: CommentFrontDesk,
-    as: :read_mentioned
 
   @doc "Reads one Community by id, public slug, or explicit {:ref, stable_ref} locator."
   def community(ref), do: Community.read(ref)
@@ -213,8 +211,12 @@ defmodule GroupherServer.CMS.FrontDesk do
       end
 
     with {:ok, article} <- article(stable_ref, mode: :internal) do
-      CMS.Articles.Bindings.get_by_id(article, binding_id, community_id)
+      CMS.Articles.Bindings.by_id(article, binding_id, community_id)
     end
+  end
+
+  def resolve_binding(%CMS.Model.Article{id: article_id}, %CMS.Model.Community{id: community_id}) do
+    CMS.Articles.Bindings.fetch_binding(article_id, community_id)
   end
 
   def resolve_binding(article_ref, community_ref) do

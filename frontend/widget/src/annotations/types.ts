@@ -1,8 +1,8 @@
 /** Local, first-stage annotation contract. Persisted verbatim in IndexedDB. */
 
-export type AnnotationKind = 'point' | 'element' | 'region' | 'text'
+export type AnnotationType = 'point' | 'element' | 'region' | 'text'
 
-export const annotationLabels: Record<AnnotationKind, string> = {
+export const annotationLabels: Record<AnnotationType, string> = {
   point: '位置',
   region: '区域',
   element: '元素',
@@ -106,7 +106,7 @@ export type Annotation = {
   imageRef?: string
   draftId: string
   author: AnnotationAuthor
-  kind: AnnotationKind
+  type: AnnotationType
   note: string
   createdAt: string
   identity: AnnotationIdentity
@@ -133,8 +133,8 @@ export type Annotation = {
 }
 
 export type DraftTarget =
-  | { kind: 'post'; key: 'post:new'; label: string }
-  | { kind: 'comment'; key: `comment:${string}`; label: string }
+  | { type: 'post'; key: 'post:new'; label: string }
+  | { type: 'comment'; key: `comment:${string}`; label: string }
 
 export type DraftAttachment = {
   visibility?: 'inherit' | 'admins_only'

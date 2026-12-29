@@ -1,0 +1,59 @@
+{
+  "scope": "source-only; no external Search writes or live account/content changes",
+  "sources": [
+    {
+      "path": "backend/api/lib/groupher_server/cms/articles/trash.ex",
+      "sha256": "ee1a5fc84bc3d25a313a8d5a68ac6b2f75045d75c3e061d8bdd8a2fea4afe29d"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/search_artiments/indexer.ex",
+      "sha256": "094da283da0377b40f0564f62916cb1feabdac41beb2e75314de5efb4b0e3a6c"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/snapshot/query.ex",
+      "sha256": "19c23ab9d3f77c3269d4f45e9b0af3e1d139f296fb8a63760bead3ce926ef46b"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/snapshot/projection.ex",
+      "sha256": "22ddd7e9bb6e8cec529834ba5128b335951a6839008c7421d3a32f7962b9f056"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/snapshot/refresh.ex",
+      "sha256": "020ef3ec766e419f6c5d64b01e2d35855e286ed65993ed651c407767367dd067"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/cms/snapshot/cache.ex",
+      "sha256": "10308b860345e55f0c5dab684b44579d9f6058a00e79ada2c086e13b89930df0"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/snapshot_refresh.ex",
+      "sha256": "6e595002de7d74a6d4debe9d84f456153656511d731427617492a03228937221"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/contribution_cache.ex",
+      "sha256": "eb8fccd31e5140d2030fe62bf922b3d4343d63fb616d68206e3d387bdf06efdc"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/comments.ex",
+      "sha256": "3db570a515ed2c71e446c99e6d3ab312222a232883c447c8319a9804d9de86ad"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/jobs/community_findings.ex",
+      "sha256": "91a63d90eca4c43d96523c8c8c9255c879a67489c3d20776b38f05a88ef7afc8"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/contribution/effects.ex",
+      "sha256": "514855870c5d246a51002e96d9275a99baf3d097f89723646004e378313a4e59"
+    },
+    {
+      "path": "backend/api/lib/groupher_server/analysis/contribution/query.ex",
+      "sha256": "be876f7b1c5052c495d4c38dbe15344b00ae1b1cb97743a09facdb60cff801f9"
+    }
+  ],
+  "findings": [
+    "Trash永久删除在Repo.delete(canonical)后enqueue_delete；Job参数只有thread/id；Indexer.delete_article再查当前ArticleBinding拼接key。Binding若已级联删除，现有参数不能证明覆盖所有历史远端键，未远端复现。",
+    "SnapshotRefresh的Article summary仅id/inner_id/title/slug/thread/updated_at；Comment是正文摘要及目标身份，不含Reaction Count。不能把所有snapshot cache笼统列作Stats Count订阅。",
+    "ContributionCache只读UserContribute/CommunityContribute日期记录，不等于点赞计数缓存；CommunityFindings只读Receipt/诊断，Comments Job有限subscribe_community效果。"
+  ],
+  "lock_hold_us": null
+}

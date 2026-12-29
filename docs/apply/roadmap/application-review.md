@@ -821,7 +821,7 @@ backend/api/lib/groupher_server/cms/
 CMS.CommunityApplications.current(user)
 CMS.CommunityApplications.latest_failed(user)
 CMS.CommunityApplications.history(user, filter)
-CMS.CommunityApplications.get_owned(public_ref, user)
+CMS.CommunityApplications.owned(public_ref, user)
 CMS.CommunityApplications.review_queue(filter, reviewer)
 CMS.CommunityApplications.review_detail(public_ref, reviewer)
 CMS.CommunityApplications.can_apply(user)

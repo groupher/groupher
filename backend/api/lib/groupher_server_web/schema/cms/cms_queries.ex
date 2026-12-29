@@ -17,8 +17,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
   use Helper.GqlSchemaSuite
   import GroupherServerWeb.Schema.Helper.Queries
 
-  alias GroupherServer.CMS
-  alias CMS.GateAction, as: Action
+  alias GroupherServer.{CMS, Passport}
+  alias Passport.GateAction, as: Action
 
   object :cms_queries do
     @desc "社区诊断日志"
@@ -27,7 +27,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:filter, :community_log_filter)
       arg(:cursor, :string)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.list/3)
     end
@@ -37,7 +37,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
       arg(:filter, :community_log_filter)
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.stats/3)
     end
@@ -48,9 +48,45 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:filter, :community_log_filter)
       arg(:event_id, non_null(:id))
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.logger_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.logger_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Logs.detail/3)
+    end
+
+    @desc "当前社区的诊断发现"
+    field :paged_community_findings, :community_findings do
+      arg(:community, non_null(:string))
+      arg(:filter, :community_finding_filter)
+      arg(:cursor, :string)
+      arg(:first, :integer)
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.findings/3)
+    end
+
+    @desc "当前社区的诊断发现详情"
+    field :community_finding, :community_finding do
+      arg(:community, non_null(:string))
+      arg(:finding_id, non_null(:id))
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.finding/3)
+    end
+
+    @desc "当前社区发现的诊断证据"
+    field :community_finding_evidence, :community_finding_evidence do
+      arg(:community, non_null(:string))
+      arg(:finding_id, non_null(:id))
+      arg(:filter, :community_finding_evidence_filter)
+      arg(:snapshot_token, non_null(:string))
+      arg(:cursor, :string)
+      arg(:first, :integer)
+      middleware(M.Authorize, :login)
+      middleware(M.Passport, action: Action.logger_read())
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Logs.evidence/3)
     end
 
     @desc "Admin candidates excluding current members and pending requests"
@@ -65,7 +101,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Paged Community Admin memberships"
     field :paged_community_admins, non_null(:community_admin_page) do
       arg(:community_ref, non_null(:string))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
       resolve(&R.CMS.CommunityAdmins.admins/3)
@@ -75,7 +111,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :paged_community_admin_members, non_null(:community_admin_directory_page) do
       arg(:community_ref, non_null(:string))
       arg(:filter, :user_list_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       resolve(&R.CMS.CommunityAdmins.members/3)
     end
@@ -83,7 +119,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Paged Admin requests visible to the current user"
     field :paged_community_admin_requests, non_null(:community_admin_request_page) do
       arg(:community_ref, non_null(:string))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
       resolve(&R.CMS.CommunityAdmins.requests/3)
@@ -108,7 +144,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Paged current co-authors for one Article; requires article.author.manage"
     field :paged_article_co_authors, non_null(:article_co_author_page) do
       arg(:article_id, non_null(:id))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
       resolve(&R.CMS.ArticleCoAuthors.members/3)
@@ -126,7 +162,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Paged Article co-author requests visible to the manager or current subject"
     field :paged_article_co_author_requests, non_null(:article_co_author_request_page) do
       arg(:article_id, non_null(:id))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
       resolve(&R.CMS.ArticleCoAuthors.requests/3)
@@ -144,7 +180,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :community_article_trash_items, non_null(:community_article_trash_page) do
       arg(:community_ref, non_null(:string))
       arg(:thread, non_null(:community_article_trash_thread))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
       resolve(&R.CMS.CommunityTrash.page/3)
@@ -299,7 +335,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Safe product ArticleLog for one readable Article"
     field :article_logs, non_null(:article_log_page) do
       arg(:article, non_null(:article_path_input))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.FrontDesk, :article)
       resolve(&R.CMS.Activity.article_logs/3)
@@ -339,7 +375,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:to, non_null(:datetime))
       arg(:method, :article_interaction_kind)
       arg(:emotion, :article_emotion)
-      arg(:pagi, :pagi_input)
+      pagi()
       middleware(M.Authorize, :login)
       resolve(&R.CMS.Analysis.article_interaction_members/3)
     end
@@ -357,10 +393,10 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :community_activity, non_null(:community_activity_page) do
       arg(:community, non_null(:string))
       arg(:selection, non_null(:community_activity_selection_input))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.audit_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.audit_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity/3)
     end
@@ -371,7 +407,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:selection, non_null(:community_activity_selection_input))
 
       middleware(M.Authorize, :login)
-      middleware(M.Passport, action: Action.audit_read(), pass_scope: true)
+      middleware(M.Passport, action: Action.audit_read())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Activity.community_activity_stats/3)
     end
@@ -421,7 +457,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Reviewer-scoped Community Application queue"
     field :paged_community_applications, non_null(:community_application_page) do
       arg(:filter, non_null(:community_applications_filter))
-      arg(:pagi, :pagi_input)
+      pagi()
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.community_application_review())
       resolve(&R.CMS.CommunityApplications.paged_community_applications/3)
@@ -438,7 +474,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :trashed_articles, :trash_page do
       arg(:community, non_null(:string))
       arg(:thread, non_null(:thread))
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :trash_filter)
 
       middleware(M.Authorize, :login)
@@ -665,7 +701,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :paged_community_assets, :community_asset_page do
       arg(:community, non_null(:string))
       arg(:filter, :community_asset_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.asset_upload())
@@ -698,7 +734,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :community_asset_refs, :article_asset_ref_page do
       arg(:community, non_null(:string))
       arg(:asset_id, non_null(:id))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.asset_upload())
@@ -737,16 +773,31 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "communities with pagination info"
     field :paged_communities, :community_page do
       arg(:filter, :communities_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       resolve(&R.CMS.Communities.paged_communities/3)
+    end
+
+    @desc "本人在当前社区可选择的公开 Post 站内提醒。"
+    field :community_subscription_choice, :community_subscription_choice do
+      arg(:community, non_null(:string))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Communities.community_subscription_choice/3)
+    end
+
+    @desc "仅分页读取本人当前有权访问的社区订阅。"
+    field :paged_own_community_subscriptions, :community_page do
+      pagi()
+      middleware(M.Authorize, :login)
+      resolve(&R.CMS.Communities.paged_own_community_subscriptions/3)
     end
 
     @desc "paged subscribers of a community"
     field :paged_community_subscribers, :user_page do
       arg(:community, non_null(:string))
       arg(:filter, :user_list_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       resolve(&R.CMS.Communities.paged_community_subscribers/3)
     end
@@ -835,20 +886,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.Comments.comment_body/3)
     end
 
-    @desc "Reads one Comment reached through a stored Mention, even when its parent body is restricted"
-    field :mentioned_comment, :mentioned_comment_content do
-      arg(:community, non_null(:string))
-      arg(:locator, non_null(:mentions_graph_locator_input))
-
-      resolve(&R.CMS.Comments.mentioned_comment/3)
-    end
-
     @desc "Comment Lite page using the shared offset/cursor pagination contract"
     field :comment_page, non_null(:comment_page) do
       arg(:article, non_null(:article_path_input))
       arg(:mode, :comments_mode, default_value: :replies)
       arg(:filter, :comment_page_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.FrontDesk, :article)
       resolve(&R.CMS.Comments.comment_page/3)
@@ -857,7 +900,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "get paged article comments participants"
     field :paged_comments_participants, :user_page do
       arg(:article, non_null(:article_path_input))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       middleware(M.FrontDesk, :article)
       resolve(&R.CMS.Comments.paged_comments_participants/3)
@@ -867,25 +910,27 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :comment_reply_page, non_null(:comment_reply_page) do
       arg(:comment, non_null(:comment_path_input))
       arg(:filter, :comment_page_filter)
-      arg(:pagi, :pagi_input)
+      pagi()
       middleware(M.FrontDesk, :comment)
       resolve(&R.CMS.Comments.comment_reply_page/3)
     end
 
     @desc "mentions created by an artiment"
-    field :mentions, :artiment_mention_page do
+    field :mentions, non_null(:artiment_mention_page) do
       arg(:community, non_null(:string))
       arg(:source, non_null(:mentions_graph_locator_input))
-      arg(:pagi, :pagi_input)
+      arg(:after, :string)
+      arg(:first, :integer, default_value: 20)
 
       resolve(&R.CMS.ArtimentMentions.mentions/3)
     end
 
     @desc "artiments mentioning an internal target"
-    field :mentioned_by, :artiment_mention_page do
+    field :mentioned_by, non_null(:artiment_mention_page) do
       arg(:community, non_null(:string))
       arg(:target, non_null(:mention_target_input))
-      arg(:pagi, :pagi_input)
+      arg(:after, :string)
+      arg(:first, :integer, default_value: 20)
 
       resolve(&R.CMS.ArtimentMentions.mentioned_by/3)
     end
@@ -906,18 +951,11 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       resolve(&R.CMS.ArtimentStatus.read/3)
     end
 
-    @desc "Reads the revision of the mention graph around a focused resource."
-    field :mentions_graph_revision, non_null(:id) do
-      arg(:community, non_null(:string))
-      arg(:focus, non_null(:mentions_graph_locator_input))
-      resolve(&R.CMS.ArtimentMentions.mentions_graph_revision/3)
-    end
-
     @desc "Pages article comments associated with a focused mention graph resource."
     field :mentions_graph_article_comments, non_null(:mentions_graph_article_comments_page) do
       arg(:community, non_null(:string))
       arg(:focus, non_null(:mentions_graph_locator_input))
-      arg(:after, :id)
+      arg(:after, :string)
       arg(:first, :integer, default_value: 20)
       resolve(&R.CMS.ArtimentMentions.mentions_graph_article_comments/3)
     end
@@ -937,7 +975,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:window_end, non_null(:datetime))
       arg(:unscheduled, :boolean, default_value: false)
       arg(:filter, :ticket_filter)
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.timeline/3)
     end
@@ -962,7 +1000,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :ticket_feedback_sources, non_null(:feedback_source_page) do
       arg(:community, non_null(:string))
       arg(:ticket_number, :integer)
-      arg(:pagi, :pagi_input)
+      pagi()
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.feedback_sources/3)
     end
@@ -973,7 +1011,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:ticket_number, :integer)
       arg(:source, :feedback_source_input)
       arg(:reason, :feedback_reason)
-      arg(:pagi, :pagi_input)
+      pagi()
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.feedback_participants/3)
     end
@@ -984,7 +1022,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:ticket_number, :integer)
       arg(:source, :feedback_source_input)
       arg(:user_ref, non_null(:id))
-      arg(:pagi, :pagi_input)
+      pagi()
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.feedback_participant_sources/3)
     end
@@ -993,7 +1031,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :ticket_feedback_source_tickets, non_null(:feedback_ticket_page) do
       arg(:community, non_null(:string))
       arg(:source, non_null(:feedback_source_input))
-      arg(:pagi, :pagi_input)
+      pagi()
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.feedback_source_tickets/3)
     end
@@ -1001,7 +1039,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Public User Ticket Kanban columns"
     field :ticket_kanban, non_null(:ticket_kanban_columns) do
       arg(:community, non_null(:string))
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.grouped_public/3)
     end
@@ -1010,7 +1048,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :ticket_kanban_internal, non_null(:ticket_kanban_columns) do
       arg(:community, non_null(:string))
       arg(:filter, :ticket_filter)
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.grouped_internal/3)
@@ -1020,20 +1058,16 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     field :ticket_page, non_null(:ticket_page) do
       arg(:community, non_null(:string))
       arg(:filter, :ticket_filter)
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.page_public/3)
     end
 
     @desc "One internal User Ticket page"
     field :ticket_page_internal, non_null(:ticket_page) do
-      complexity(fn args, child ->
-        1 + max(get_in(args, [:pagi, :offset, :size]) || 20, 1) * child
-      end)
-
       arg(:community, non_null(:string))
       arg(:filter, :ticket_filter)
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.ticket_read_internal())
       middleware(M.FrontDesk, :community)
@@ -1045,7 +1079,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
       arg(:inner_id, non_null(:integer))
       middleware(M.FrontDesk, :community)
-      resolve(&R.CMS.Tickets.get_public/3)
+      resolve(&R.CMS.Tickets.public_ticket/3)
     end
 
     @desc "One internal User, Worker or Case Ticket"
@@ -1054,7 +1088,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
-      resolve(&R.CMS.Tickets.get_internal/3)
+      resolve(&R.CMS.Tickets.internal_ticket/3)
     end
 
     @desc "Internally visible User Tickets linked to one Post"
@@ -1071,7 +1105,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       arg(:community, non_null(:string))
       arg(:query, non_null(:string))
       arg(:type, :ticket_type_enum)
-      arg(:pagi, :pagi_input)
+      pagi(CMS.ticket_default_page_size())
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.search_internal/3)
@@ -1095,7 +1129,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Article Lite page using the shared offset/cursor pagination contract"
     field :post_page, non_null(:post_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :post_filter)
       arg(:thread, :post_thread, default_value: :post)
 
@@ -1104,7 +1138,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Changelog Lite page using the shared offset/cursor pagination contract"
     field :changelog_page, non_null(:changelog_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :changelog_filter)
       arg(:thread, :changelog_thread, default_value: :changelog)
 
@@ -1113,7 +1147,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Blog Lite page using the shared pagination contract"
     field :blog_page, non_null(:blog_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :article_page_filter)
       arg(:thread, :blog_thread, default_value: :blog)
       resolve(&R.CMS.Articles.article_page/3)
@@ -1121,7 +1155,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Doc Lite page using the shared pagination contract"
     field :doc_page, non_null(:doc_page) do
-      arg(:pagi, :pagi_input)
+      pagi()
       arg(:filter, :article_page_filter)
       arg(:thread, :doc_thread, default_value: :doc)
       resolve(&R.CMS.Articles.article_page/3)
@@ -1130,9 +1164,18 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Search Article and Comment content through the unified Artiment index"
     field :search_artiments, non_null(:search_artiment_page) do
       arg(:query, non_null(:search_artiments_query_input))
-      arg(:pagi, :pagi_input)
+      pagi()
 
       resolve(&R.CMS.Search.search_artiments/3)
+    end
+
+    @desc "Search public articles in the owned index for one community."
+    field :search_owned_articles, :owned_article_search_page do
+      arg(:text, non_null(:string))
+      arg(:community_ref, non_null(:string))
+      arg(:thread, non_null(:article_thread))
+      pagi(20)
+      resolve(&R.CMS.Search.search_owned_articles/3)
     end
 
     article_reacted_users_query(:upvote, &R.CMS.Interactions.upvoted_users/3)

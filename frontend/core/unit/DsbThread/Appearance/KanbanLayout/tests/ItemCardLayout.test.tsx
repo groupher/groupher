@@ -54,13 +54,13 @@ vi.mock('../../../SavingBar', () => ({
   default: ({ field }: { field: string }) => <div data-testid='saving-bar'>{field}</div>,
 }))
 
-vi.mock('~/icons/Comment', () => ({
+vi.mock('@groupher/icons/site/ChatCircle', () => ({
   default: ({ className }: { className?: string }) => (
     <svg data-testid='comment-icon' className={className} />
   ),
 }))
 
-vi.mock('~/icons/Upvote', () => ({
+vi.mock('@groupher/icons/site/ArrowFatUp', () => ({
   default: ({ className }: { className?: string }) => (
     <svg data-testid='upvote-icon' className={className} />
   ),

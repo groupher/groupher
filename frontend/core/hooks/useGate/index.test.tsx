@@ -40,6 +40,11 @@ describe('useGate', () => {
       expect(result.current.can(GATE_ACTION.COMMUNITY_APPLICATION_REVIEW)).toBe(true),
     )
     expect(result.current.can(GATE_ACTION.COMMUNITY_APPLICATION_APPROVE)).toBe(false)
+    expect(request).toHaveBeenCalledWith(
+      expect.anything(),
+      {},
+      { accountScope: 'user:alice', signal: expect.any(AbortSignal) },
+    )
   })
 
   it('uses current Community Admin permission facts', async () => {
@@ -67,6 +72,11 @@ describe('useGate', () => {
       expect(result.current.can(GATE_ACTION.DOC_QUEUE_PUBLISH, context)).toBe(true),
     )
     expect(result.current.can(GATE_ACTION.COMMUNITY_APPLICATION_APPROVE, context)).toBe(false)
+    expect(request).toHaveBeenCalledWith(
+      expect.anything(),
+      { communityRef: 'community-ref' },
+      { accountScope: 'user:alice', signal: expect.any(AbortSignal) },
+    )
   })
 
   it('lets the current Global root act in a Community scope', async () => {

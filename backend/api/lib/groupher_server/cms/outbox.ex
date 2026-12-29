@@ -23,9 +23,6 @@ defmodule GroupherServer.CMS.Outbox do
   alias CMS.Outbox.{Event, WorkerRegistry}
 
   @lease_seconds 120
-  @post_upvote_added "interaction.post_upvote_added"
-  @post_upvote_removed "interaction.post_upvote_removed"
-  @post_upvote_events [@post_upvote_added, @post_upvote_removed]
 
   @doc "Checks a persisted intent against its current owner's payload contract before recovery."
   def validate_event_contract(%Event{contract_version: 1} = event) do
@@ -147,6 +144,9 @@ defmodule GroupherServer.CMS.Outbox do
   transient. A failed terminal-state write is returned as its persistence or
   stale-lease error, never as successful exhaustion.
 
+  A raised exception during Press configuration delivery preserves the claim:
+  the next execution can freeze an expired lease without sending again.
+
   ## Examples
 
       CMS.Outbox.execute(event_id, fn event -> {:ok, event.id} end, on_error: :classify)
@@ -180,8 +180,6 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp claim(event_id, lock_ref) do
-    now = DateTime.utc_now(:second)
-
     Repo.transaction(fn ->
       case Repo.one(from(event in Event, where: event.id == ^event_id, lock: "FOR UPDATE")) do
         nil ->
@@ -197,19 +195,36 @@ defmodule GroupherServer.CMS.Outbox do
           Repo.rollback(:outbox_event_failed)
 
         %Event{status: :running} = event ->
-          if lease_expired?(event, now) do
-            {:ok, claim_row(event, lock_ref, now)}
-          else
-            {:busy, remaining_lease(event, now)}
+          now = DateTime.utc_now(:second)
+
+          cond do
+            not lease_expired?(event, now) ->
+              {:busy, remaining_lease(event, now)}
+
+            event.data["directed"] == "v1" ->
+              freeze_expired(event, :external_unknown)
+
+            event.event == "press.config_invalidation" ->
+              freeze_expired(event, :press_outcome_unknown)
+
+            true ->
+              {:ok, claim_row(event, lock_ref, now)}
           end
 
         %Event{} = event ->
-          {:ok, claim_row(event, lock_ref, now)}
+          {:ok, claim_row(event, lock_ref, DateTime.utc_now(:second))}
       end
     end)
     |> case do
       {:ok, result} -> result
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp freeze_expired(event, reason) do
+    case freeze_delivery(event.id, event.locked_by, reason) do
+      {:ok, :pass} -> {:ok, :done}
+      error -> error
     end
   end
 
@@ -227,8 +242,15 @@ defmodule GroupherServer.CMS.Outbox do
           {:error, reason} -> {:error, reason}
         end
 
+      {:error, {:pre_dispatch, reason}} when :erlang.map_get("directed", event.data) == "v1" ->
+        action_failure(event.id, lock_ref, reason, on_error, {:error, reason})
+
       {:error, reason} = error ->
-        action_failure(event.id, lock_ref, reason, on_error, error)
+        if event.data["directed"] == "v1" do
+          action_failure(event.id, lock_ref, :external_unknown, on_error, error)
+        else
+          action_failure(event.id, lock_ref, reason, on_error, error)
+        end
 
       other ->
         reason = {:invalid_outbox_result, other}
@@ -236,13 +258,17 @@ defmodule GroupherServer.CMS.Outbox do
     end
   rescue
     exception ->
-      action_failure(
-        event.id,
-        lock_ref,
-        {:exception, exception.__struct__},
-        on_error,
+      if event.event == "press.config_invalidation" or event.data["directed"] == "v1" do
         {:error, exception}
-      )
+      else
+        action_failure(
+          event.id,
+          lock_ref,
+          {:exception, exception.__struct__},
+          on_error,
+          {:error, exception}
+        )
+      end
   end
 
   defp action_failure(
@@ -256,6 +282,14 @@ defmodule GroupherServer.CMS.Outbox do
     case defer(event_id, lock_ref, reason, seconds) do
       {:ok, :pass} -> {:snooze, seconds}
       {:error, persist_reason} -> {:error, persist_reason}
+    end
+  end
+
+  defp action_failure(event_id, lock_ref, reason, _, _)
+       when reason in [:press_outcome_unknown, :press_target_changed, :external_unknown] do
+    case freeze_delivery(event_id, lock_ref, reason) do
+      {:ok, :pass} -> {:error, CMS.ErrorCat.outbox_delivery_exhausted()}
+      error -> error
     end
   end
 
@@ -281,6 +315,33 @@ defmodule GroupherServer.CMS.Outbox do
       end
 
     action_failure(event_id, lock_ref, reason, mode, original_error)
+  end
+
+  defp freeze_delivery(event_id, lock_ref, reason) do
+    now = DateTime.utc_now(:second)
+
+    query =
+      from(event in Event,
+        where:
+          event.id == ^event_id and event.status == :running and
+            event.locked_by == ^lock_ref and
+            (event.event == "press.config_invalidation" or
+               (event.event in ["asset.provider_delete", "cms.artiment_review"] and
+                  event.data["directed"] == "v1"))
+      )
+
+    {updated, _} =
+      Repo.update_all(query,
+        set: [
+          status: :failed,
+          last_error_code: error_code(reason),
+          last_error_at: now,
+          updated_at: now
+        ],
+        inc: [failure_generation: 1]
+      )
+
+    if updated == 1, do: {:ok, :pass}, else: {:error, :stale_lock}
   end
 
   defp complete(event_id, lock_ref) do
@@ -411,7 +472,7 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp deferred_wakeup(attrs, event, worker) do
-    deferred? = event in @post_upvote_events or Map.get(attrs, :defer_wakeup, false)
+    deferred? = Map.get(attrs, :defer_wakeup, false)
 
     case deferred? do
       false ->
@@ -509,7 +570,7 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp payload_projection(event, data) when event in ["mention.notify"] do
-    GroupherServer.CMS.ArtimentMentions.Effects.payload_projection(event, data)
+    GroupherServer.CMS.Mentions.Effects.payload_projection(event, data)
   end
 
   defp payload_projection(event, data)
@@ -520,7 +581,6 @@ defmodule GroupherServer.CMS.Outbox do
   defp payload_projection(event, data)
        when event in [
               "comment.changed",
-              "comment.created",
               "comment.deleted",
               "comment.post_created",
               "comment.replied",
@@ -555,17 +615,7 @@ defmodule GroupherServer.CMS.Outbox do
   end
 
   defp payload_projection(event, data)
-       when event in [
-              "interaction.collect_changed",
-              "interaction.emotion_changed",
-              @post_upvote_added,
-              @post_upvote_removed,
-              "interaction.upvote_changed"
-            ] do
-    GroupherServer.CMS.Interactions.Effects.payload_projection(event, data)
-  end
-
-  defp payload_projection(event, data) when event in ["press.cache_invalidation"] do
+       when event in ["press.cache_invalidation", "press.config_invalidation"] do
     GroupherServer.CMS.Press.Effects.payload_projection(event, data)
   end
 

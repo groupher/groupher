@@ -115,7 +115,7 @@ defmodule GroupherServer.Analysis.Web do
 
     with {:ok, community_analysis} <- prepare_community(community, provider),
          website_id when is_binary(website_id) <- community_analysis.umami_website_id do
-      Cache.get_or_fetch(
+      Cache.fetch_or_store(
         :common,
         "analysis.active.#{website_id}",
         [expire_sec: @active_cache_seconds],
@@ -357,9 +357,14 @@ defmodule GroupherServer.Analysis.Web do
 
   defp cached_visitor_locations(key, loader) do
     result =
-      Cache.get_or_fetch(:common, key, [expire_sec: @visitor_location_error_cache_seconds], fn ->
-        {:ok, loader.()}
-      end)
+      Cache.fetch_or_store(
+        :common,
+        key,
+        [expire_sec: @visitor_location_error_cache_seconds],
+        fn ->
+          {:ok, loader.()}
+        end
+      )
 
     case result do
       {:ok, {:ok, payload}} ->

@@ -15,7 +15,7 @@ defmodule GroupherServer.ReviewBot.Config do
           {:ok, %{system: ReviewBotConfig.t(), community: ReviewBotConfig.t() | nil}}
           | {:error, term()}
   def configs_for_target(nil, subject_type) when subject_type in [:article, :comment] do
-    with {:ok, system} <- get_config(nil, subject_type) do
+    with {:ok, system} <- config(nil, subject_type) do
       {:ok, %{system: system, community: nil}}
     end
   end
@@ -50,7 +50,7 @@ defmodule GroupherServer.ReviewBot.Config do
           {:ok, ReviewBotConfig.t()} | {:error, term()}
   def config_for_community(community_id, subject_type)
       when is_integer(community_id) and subject_type in [:article, :comment] do
-    get_config(community_id, subject_type)
+    config(community_id, subject_type)
   end
 
   def config_for_community(_community_id, _subject_type) do
@@ -69,7 +69,7 @@ defmodule GroupherServer.ReviewBot.Config do
       when is_list(community_ids) and subject_type in [:article, :comment] do
     ids = community_ids |> Enum.uniq() |> Enum.sort()
 
-    with {:ok, system} <- get_config(nil, subject_type),
+    with {:ok, system} <- config(nil, subject_type),
          configs <-
            Repo.all(
              from(config in ReviewBotConfig,
@@ -103,7 +103,7 @@ defmodule GroupherServer.ReviewBot.Config do
           version: 1
         }
 
-        case get_config(community_id, subject_type) do
+        case config(community_id, subject_type) do
           {:ok, config} ->
             {:cont, {:ok, [config | configs]}}
 
@@ -127,7 +127,7 @@ defmodule GroupherServer.ReviewBot.Config do
     {:error, ReviewBot.ErrorCat.invalid_config()}
   end
 
-  defp get_config(community_id, subject_type) do
+  defp config(community_id, subject_type) do
     query = from(config in ReviewBotConfig, where: config.subject_type == ^subject_type)
 
     query =

@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { num2Percent } from '~/helper'
-import LoadingGapSVG from '~/icons/LoadingGap'
 import Img from '~/Img'
 
 import useSalon, { cn } from '../../salon/battery_bento/bundle_size/panel'
@@ -27,7 +27,7 @@ const Panel: FC<TProps> = ({ hovering }) => {
                 <Img src={item.icon} className={item.iconSize || 'size-3'} />
               </div>
               <h4 className={cn(s.title, $good && s.textGreen)}>{item.title}</h4>
-              {hovering && index > 3 && <LoadingGapSVG className={s.loading} />}
+              {hovering && index > 3 && <Icon.SpinnerGap className={s.loading} />}
               <div className='grow' />
               <h4 className={cn(s.size, $good && s.textGreen, hovering && $suck && s.textRed)}>
                 {item.size}

@@ -1,42 +1,41 @@
-import { GATE_ACTION } from '@groupher/contracts/gate'
-import { useLocation } from '@tanstack/react-router'
-import { type FC, useState } from 'react'
+import * as Icon from '@groupher/icons/site'
+import type { FC } from 'react'
 
-import { DSB_ROUTE } from '~/const/route'
-import useGate from '~/hooks/useGate'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
-import BindSVG from '~/icons/Bind'
-import InfoSVG from '~/icons/Info'
-import ManagementSVG from '~/icons/Management'
-import PulseSVG from '~/icons/Pulse'
 import { dsbRoutes, Link, parseDsbPathname } from '~/platform'
-import type { TDsbPath } from '~/spec'
 import useCommunity from '~/stores/community/hooks'
 
-import { DSB_MENU_ICON, MENU_VIEW } from '../constant'
+import { DSB_MENU_ICON } from '../constant'
 import type { TDsbMenuGroup } from '../spec'
 import ActiveMark from './ActiveMark'
-import { dispatchMenuView, type TMenuView } from './events'
+import { activeMenuItem, resolveMenuTarget } from './navigation'
 import useSalon, { cn } from './salon/group'
-import { THREAD_MENU_CONFIG, THREAD_MENU_ROUTE_VIEW } from './ThreadMenu/registry'
+import useConfirmedWorkspaceLocation from './useConfirmedWorkspaceLocation'
+import useWorkspaceMenuAccess from './useWorkspaceMenuAccess'
 
 type TProps = {
-  activeMainTab: TDsbPath
   group: TDsbMenuGroup
+  fold: boolean
+  onFold: (fold: boolean) => void
 }
 
-const Group: FC<TProps> = ({ activeMainTab, group }) => {
-  const { slug: community, ref } = useCommunity()
-  const gate = useGate({ community: { slug: community, ref: ref ?? '' } })
-  const { pathname, searchStr } = useLocation()
+const Group: FC<TProps> = ({ group, fold, onFold }) => {
+  const { slug: community } = useCommunity()
+  const { pathname, searchStr } = useConfirmedWorkspaceLocation()
   const routeMeta = parseDsbPathname(pathname)
   const currentCommunity = routeMeta?.community ?? community
-  const [foldState, setFoldState] = useState<boolean | null>(null)
-  const fold = foldState ?? group.initFold
   const { t } = useTrans()
 
   const s = useSalon({ fold })
+  const { canAccess } = useWorkspaceMenuAccess()
+  const visibleChildren = group.children.flatMap((item) => {
+    const itemPath = resolveMenuTarget(item.slug, canAccess)
+    return itemPath ? [{ item, itemPath }] : []
+  })
+  if (!visibleChildren.length) return null
+  const overviewPath = canAccess(group.overviewSlug)
+    ? group.overviewSlug
+    : visibleChildren[0].itemPath
 
   return (
     <div className={s.wrapper}>
@@ -44,91 +43,74 @@ const Group: FC<TProps> = ({ activeMainTab, group }) => {
         <Link
           route={dsbRoutes.section({
             community: currentCommunity,
-            section: group.overviewSlug,
+            section: overviewPath,
+            search: {
+              lang: new URLSearchParams(searchStr).get('lang'),
+              mode: new URLSearchParams(searchStr).get('mode'),
+            },
           })}
           navigation='router'
           className={s.folderLink}
-          preserveSearch
+          preserveSearch={false}
         >
           <div className={s.iconBox}>
-            {group.icon === DSB_MENU_ICON.BASIC && <InfoSVG className={s.menuIcon} />}
+            {group.icon === DSB_MENU_ICON.BASIC && <Icon.Info className={s.menuIcon} />}
             {group.icon === DSB_MENU_ICON.CMS && (
-              <ManagementSVG className={cn(s.menuIcon, 'size-4 -mt-px')} />
+              <Icon.GearFine className={cn(s.menuIcon, 'size-4 -mt-px')} />
             )}
-            {group.icon === DSB_MENU_ICON.ANALYSIS && <PulseSVG className={s.menuIcon} />}
-            {group.icon === DSB_MENU_ICON.BIND && <BindSVG className={s.menuIcon} />}
+            {group.icon === DSB_MENU_ICON.MONITORING && <Icon.Pulse className={s.menuIcon} />}
+            {group.icon === DSB_MENU_ICON.ANALYSIS && <Icon.Pulse className={s.menuIcon} />}
+            {group.icon === DSB_MENU_ICON.BIND && <Icon.Link className={s.menuIcon} />}
           </div>
           <h3 className={s.title}>{t(group.title)}</h3>
         </Link>
         <button
           type='button'
           className={s.foldBtn}
-          aria-label={fold ? t('tags.fold.expand') : t('tags.fold.collapse')}
+          aria-label={t(fold ? 'dsb.workspace.expand_group' : 'dsb.workspace.collapse_group', {
+            group: t(group.title),
+          })}
           aria-expanded={!fold}
-          onClick={() => setFoldState(!fold)}
+          onClick={() => onFold(!fold)}
         >
-          <ArrowSVG className={s.arrowIcon} />
+          <Icon.CaretLeft className={s.arrowIcon} />
         </button>
       </div>
 
       {!fold && (
         <div className={s.menu}>
-          {group.children
-            .filter(
-              (item) =>
-                item.slug !== DSB_ROUTE.LOGS ||
-                gate.can(GATE_ACTION.LOGGER_READ, {
-                  scope: 'community',
-                  community: currentCommunity,
-                }),
+          {visibleChildren.map(({ item, itemPath }) => {
+            const isActive = activeMenuItem(pathname, item.slug, item.exact)
+            const itemRoute = dsbRoutes.section({
+              community: currentCommunity,
+              section: itemPath,
+              search: {
+                lang: new URLSearchParams(searchStr).get('lang'),
+                mode: new URLSearchParams(searchStr).get('mode'),
+              },
+            })
+
+            return (
+              <Link
+                key={item.slug}
+                route={itemRoute}
+                navigation='router'
+                className={cn(s.item, isActive && s.itemActive)}
+                aria-current={isActive ? 'page' : undefined}
+                preserveSearch={false}
+              >
+                {isActive && (
+                  <ActiveMark
+                    scope='main'
+                    bgClassName={s.itemActiveBg}
+                    barClassName={s.itemActiveBar}
+                  />
+                )}
+
+                <span className={s.itemLabel}>{t(item.title)}</span>
+              </Link>
             )
-            .map((item) => {
-              const subPath = item.slug === DSB_ROUTE.OVERVIEW ? '' : item.slug
-              const submenuView =
-                THREAD_MENU_ROUTE_VIEW[item.slug as keyof typeof THREAD_MENU_ROUTE_VIEW]
-              const submenuConfig = submenuView ? THREAD_MENU_CONFIG[submenuView] : null
-              const itemPath = submenuConfig?.entryPath ?? subPath
-              const isActive = item.slug === activeMainTab
-              const itemRoute = dsbRoutes.section({
-                community: currentCommunity,
-                section: itemPath,
-              })
-
-              return (
-                <Link
-                  key={item.slug}
-                  route={itemRoute}
-                  navigation='router'
-                  className={cn(s.item, isActive && s.itemActive)}
-                  aria-current={isActive ? 'page' : undefined}
-                  preserveSearch
-                  onClick={() => {
-                    if (submenuConfig) {
-                      dispatchMenuView({
-                        subTab: submenuConfig.entrySlug,
-                        returnTo: `${pathname}${searchStr}`,
-                        view: submenuView as TMenuView,
-                      })
-                    } else {
-                      dispatchMenuView({
-                        mainTab: item.slug,
-                        view: MENU_VIEW.MAIN,
-                      })
-                    }
-                  }}
-                >
-                  {isActive && (
-                    <ActiveMark
-                      scope='main'
-                      bgClassName={s.itemActiveBg}
-                      barClassName={s.itemActiveBar}
-                    />
-                  )}
-
-                  <span className={s.itemLabel}>{t(item.title)}</span>
-                </Link>
-              )
-            })}
+          })}
         </div>
       )}
     </div>

@@ -45,6 +45,33 @@ defmodule GroupherServer.CMS.Wallpaper do
   @doc "Returns retained history for the selected theme."
   def wallpaper_history(community_id, theme), do: Query.wallpaper_history(community_id, theme)
 
+  @doc "Returns authorized editable Wallpaper settings for the selected community."
+  def editor_settings(community_id, actor) do
+    with {:ok, _community} <- editor_access(community_id, actor) do
+      {:ok, Query.wallpaper_settings(community_id)}
+    end
+  end
+
+  @doc "Returns retained Wallpaper history only to a configuration editor."
+  def editor_history(community_id, theme, actor) do
+    with {:ok, _community} <- editor_access(community_id, actor) do
+      {:ok, Query.wallpaper_history(community_id, theme)}
+    end
+  end
+
+  defp editor_access(community_id, %User{} = actor) do
+    case CMS.Gate.access_check(actor, :dashboard_update, %Community{id: community_id}) do
+      {:ok, community} ->
+        {:ok, community}
+
+      {:error, %CMS.Gate.Decision{} = decision} ->
+        {:error,
+         CMS.Gate.Decision.primary_error(decision) || CMS.Gate.ErrorCat.permission_denied()}
+    end
+  end
+
+  defp editor_access(_community_id, _actor), do: {:error, CMS.Gate.ErrorCat.permission_denied()}
+
   @doc "Publishes one current-theme Snapshot, or a canonical NONE Snapshot."
   def publish(%Community{} = community, input, %User{} = user) do
     Publish.execute(community, input, user)

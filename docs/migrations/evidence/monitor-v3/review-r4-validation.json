@@ -1,0 +1,102 @@
+{
+  "status": "complete",
+  "baseline": "10e0442a6f7f6be0866d7088b828ff203b001732",
+  "source_manifest": {
+    "baseline": "10e0442a6f7f6be0866d7088b828ff203b001732",
+    "files": {
+      "backend/api/lib/groupher_server/monitor/findings/mcp_scheduler.ex": "f2c3a8ff15eaec5baadb5a3c756d550660115683e9b9ef00bc25bd5fe1bb874c",
+      "backend/api/lib/groupher_server/monitor/source_health.ex": "87eef864a7225059f525616fd8670f926a5ff07470834e5f4caf4c3b96be297c",
+      "backend/api/lib/groupher_server/monitor/summary.ex": "caa547330d486ee9f1ad87aa06d953a1c4ae94a3a93a20c96d7e33b0c5876139",
+      "backend/api/test/groupher_server/monitor/mcp_frontier_round4_test.exs": "d5a5bd7ba28c99b14add0a2176e9a4026bbf94a48a751bb1ea73a6a6fb72ff8e",
+      "backend/mcp/src/producer-delivery.test.ts": "02d2c9283cd24c0505b9e843dafbf699e79185e8dd60289902147d0fe629a2f1",
+      "backend/mcp/test/fixtures/producer-window-frontiers.json": "c5b0916f083dfc220e8fd369f8bc6a8c3424b20a27835f512d2b5b50479962b4"
+    },
+    "created_at": "2026-12-20T05:38:47.512670+00:00"
+  },
+  "red": {
+    "initial": {
+      "total": 11,
+      "passed": 2,
+      "failed": 9
+    },
+    "final_tests_on_baseline": {
+      "total": 18,
+      "passed": 7,
+      "failed": 11
+    }
+  },
+  "focused_final": {
+    "passed": 19,
+    "failed": 0,
+    "seconds": 3.2,
+    "includes_scope_permission": true
+  },
+  "monitor_integrated": {
+    "passed": 189,
+    "failed": 0,
+    "seconds": 76.9,
+    "includes_performance": true,
+    "runtime_sources_match_final": true,
+    "note": "随后仅整理测试alias及SQL采样字段，最终19项与空库完整回归使用最终测试版本"
+  },
+  "worker": {
+    "files": 4,
+    "passed": 17,
+    "failed": 0,
+    "seconds": 2.03,
+    "typecheck_exit_code": 0
+  },
+  "static": {
+    "style_exit_code": 0,
+    "context_exit_code": 0,
+    "compile_warnings_as_errors_exit_code": 0,
+    "docs_check_exit_code": 0
+  },
+  "raw_logs": {
+    "r4-frontier-baseline-red.log": "7ff532ceff63dc0460805b4c5e7193703ae862cea778b7c82c0bea4eddc39046",
+    "r4-final-tests-baseline-red.log": "0fcdf4845242d5cea689f2f5e8cde50f00e60c57e9c768a8a911deaeb4aaaabb",
+    "r4-first-green.log": "16caac4c95b08f155ac20e8e83a84b7b8ecc5a50e858d210c82cc8a417056687",
+    "r4-frontier-focused.log": "7e636a994f828e87031d5048e36841b507987bacd8ae9f3d6e36360cf2a498b3",
+    "r4-focused-final.log": "b7d82d895be29876aa30632c943b531f1c0c0f7023590e1a2c645cb2931e9672",
+    "r4-monitor-integrated.log": "f7402085a888477408e82609ec0b4a03c0f3981b5b53c3a314683974b9563312",
+    "r4-worker-final.log": "d0d717e0d6cf812a098b4cbc834d76d20269b6c66f3b9567ab126b61db75f874",
+    "r4-worker-typecheck.log": "15870e76ad14b4ed52ebb71ebe8e9d691e15ad585cdc38e239bb80fbf2980068",
+    "r4-style-final.log": "2aac4cd02115aef1e2500d8e31013ac5c24dd67acaa5ba4cc96df692543dcea9",
+    "r4-context.log": "6be30e5b512994c93bfed6aa7bf14fd624cc930198532c779cb082ee3a989537",
+    "r4-compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "r4-docs-check.log": "a40705cd3d378d096cfeac90b431796510e3ca1b76eff1b7e2dc3624d3ba7364",
+    "r4-full-backend.log": "d35e3e1d88ab3f9259bc27b23a71c22503ca9eabb1bf81f82601b2e7b7178038",
+    "r4-docs-final.log": "5153cfc9ea997d779f8808c0574a285767722794f8aea7ffc6a1b9c38958130e"
+  },
+  "pushed": false,
+  "shared_runtime_changed": false,
+  "deferred": ["100/1000社区规模基准", "dev/Bun集成", "部署与生产容量校准"],
+  "red_test_differences": "最终测试相对第二次18例红测仅整理alias并扩展SQL采样输出，业务断言未变",
+  "full_backend": {
+    "baseline": "10e0442a6f7f6be0866d7088b828ff203b001732",
+    "source_manifest": "r4-candidate-source.json",
+    "fresh_owned_test_database": true,
+    "pool_size": 5,
+    "max_cases": 4,
+    "erlang_schedulers": "4:4",
+    "elapsed_seconds": 650.818,
+    "exit_code": 0,
+    "source_unchanged": true,
+    "passed": 3628,
+    "failures": 0,
+    "skipped": 45,
+    "excluded": 56,
+    "total": 3729,
+    "exunit_seconds": 644.4,
+    "skip_exclude_unchanged_from_baseline": true
+  },
+  "runtime_verification": "review-r4-runtime.json",
+  "local_code_commits": [
+    {
+      "sha": "2f31bc1a850d83a769f3a90270dc969882477312",
+      "title": "feat(be): preserve MCP delivery frontiers across windows"
+    }
+  ],
+  "all_6_committed_sources_match_validated_versions": true,
+  "evidence_commit": "本次第2笔提交，完整SHA及干净Git状态记录于提交后r4-final-git-status.json和交付回复"
+}

@@ -1,0 +1,59 @@
+# Subs 主动订阅
+
+> 状态：planned
+
+[产品与领域设计](roadmap/design.md) · [匹配、通知与可靠性](roadmap/matching.md) · [分阶段实施计划](../../migrations/subs.md) · [EventHub 设计](../../architecture/roadmap/event-hub.md)
+
+用户在一个社区内选择关心的动态、资源或话题。`GroupherServer.Subs` 负责用户主动建立的关系、选项、匹配和渠道选择，Messaging 负责实际提醒安排。首次 Match 通过 EventHub 登记交接；公开 Post 的原资格复核和候选扫描目前仅在隔离环境装配。公开 Post 的单独站内订阅已有隔离消费验证；产品入口及[恢复暂停项](roadmap/matching.md#新候选与旧资格恢复)仍待接入。
+
+## 当前可用路径
+
+```text
+GraphQL --> CMS.Communities.Subscriptions.Commands
+             +-- Gate / Receipt
+             +-- Persist --> CommunitySubscriber
+             +-- Communities.Count
+             '-- Accounts profile
+```
+
+- [订阅命令](../../../backend/api/lib/groupher_server/cms/communities/subscriptions/commands/subscribe.ex)和[取消命令](../../../backend/api/lib/groupher_server/cms/communities/subscriptions/commands/unsubscribe.ex)通过事务管线处理社区关系。[Persist](../../../backend/api/lib/groupher_server/cms/communities/subscriptions/persist.ex)只负责关系读写。当前计数和资料更新与命令耦合。
+- [订阅测试](../../../backend/api/test/groupher_server/cms/communities/subscribe/subscribe_test.exs)覆盖 Setup、订阅状态、人数、成员 ID 和订阅者分页。迁移还须覆盖真实 GraphQL 命令、Receipt 重放及现有[社区列表查询](../../../frontend/core/schemas/pages/community.ts)。
+- 会话、评论和互动均不创建订阅。Home 的默认推荐独立查询公开社区，主动订阅可撤销。现有关系不能证明用户选择过某类提醒或邮件。见 [S1.1 切换记录](../../migrations/subs-s1-1.md)。
+
+## S2.1 隔离命令
+
+[Subs 门面](../../../backend/api/lib/groupher_server/subs.ex)和[本人命令](../../../backend/api/lib/groupher_server/subs/commands/update_community.ex)仅在独立测试环境显式开启 `subs_community_commands` 时可用。首批只支持公开 Post 新讨论与站内渠道。真实入口继续使用 CMS。隔离模式阻止旧关系写入，新命令拒绝已有旧关系的社区。详见[迁移排演](../../migrations/evidence/subs-rule-domains.md)及[原生用例](../../../backend/api/test/groupher_server/cms/communities/subscribe/subs_community_commands_test.exs)。
+
+提交本人社区选择时，受信用户从调用方传入。请求只含 `action`、`subscription_id`、`revision`。首次选择用 `select` 和两个零值，暂停、恢复或取消使用本人原关系及当前修订。命令凭据保留原身份、修订和边界，重放重新核验当前读权限。暂停保留条件和人数，恢复切换区间，取消再订使用新关系与新条件。
+
+社区创建命令在隔离模式下建立规则域。模块更新在相同事务中变更域状态。模块关闭停止资格，重开增加域代次与起点，保留本人暂停和条件。来源事务按稳定社区 ref 共享锁定完整域集合，选择变化排他锁定。生效边界仅证明规则区间，原授权、绑定和发生仍由来源核验。
+
+## S2.2 隔离持久化
+
+[Match 入口](../../../backend/api/lib/groupher_server/subs/persist/matches.ex)在调用方已有的事务中接收可信公开 Post 原发生。调用方须先由 CMS 核验原 P1、连续绑定实例、原选版以及匿名和收件人的当前读权限，并传播错误使事务回滚。Subs 共享锁定原规则域，复核本人条件、独立代次和生效边界后，按 `(condition_id, scope_ref, occurrence_ref)` 插入。重试返回首次 Match；原目标、选版、操作等身份冲突时拒绝。事件只带 Match 与最小事实引用，继承原操作及业务时间，与 Match 同事务提交。
+
+[11500 排演和验收](../../migrations/evidence/subs-matches.md)使用夹具表示 P1；[CMS 联合验收](../../migrations/evidence/cms-post-publication-joint.md)从真实发布命令取得 P1 和原来源，每页重新核验原范围，原子提交 Match、续页和 WorkItem 完成。事件声明和监听器只装配到显式测试 registry，生产 registry 保持为空。[站内交付验收](../../migrations/evidence/subs-matches.md#08-联验与后续接口)从真实 Match 复核原资格，再以同一 P1 投影单独订阅，并按原范围授权读回。存在同人直接提及凭据时暂缓，等待独立授权、渠道和撤销依据。
+
+## 接入顺序
+
+先完成主动关系与社区选项，再接具体资源、话题匹配和渠道。资源订阅不依赖全文检索。话题以重构后的 Search 为设计前提，调用前需落实匹配和版本就绪合同。EventHub 的执行框架、数据库恢复与切换规则见[执行合同](../../architecture/roadmap/event-hub-execution.md)，不在 Subs 内另建队列。
+
+## S2.3 隔离社区选择与本人管理
+
+[社区选择框](../../../frontend/core/unit/CommunitySubscription/index.tsx)接入社区默认、侧栏和封面布局。公开社区详情只提供环境能力位 `subscriptionChoicesEnabled`。默认关闭，未登录或能力关闭时不请求个人选择。仅在显式隔离测试中使用 [GraphQL 操作](../../../frontend/core/schemas/pages/community.ts) 和 [私有查询键](../../../frontend/core/query/communitySubscription.ts)。按账号与社区隔离选择、重试身份和列表。切换账号时卸载原对话框，退出登录清除个人缓存。确认操作后重新读取当前选择和人数。
+
+`communitySubscriptionChoice` 核验本人及可读社区，缺少可用域时返回空。只开放公开 Post 首发站内通知。模块关闭后保留已有选项，可暂停或取消，禁止首次选择和恢复。`updateCommunitySubscription` 只接受社区、命令 ID、动作、关系 ID 和预期修订。重放读回原回执和当前选择。`pagedOwnCommunitySubscriptions` 仅返回本人仍有权访问的关系，`pagedCommunitySubscribers` 仅返回社区成员。暂停保留关系和人数，取消解除关系。隔离环境的社区详情与列表按当前关系计算本人状态，批量查询每页一次。
+
+现役 CMS 入口和账户资料仍由原关系提供。隔离验收禁止旧写入口，已有旧关系的社区不能转成新授权。资料统计、历史关系处置、正式生产启用和跨渠道消息联验仍须单独验收。
+
+[原生命令及 GraphQL 回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/subs_community_commands_test.exs)覆盖本人命令重放、跨账号拒绝、模块关闭与双向分页。隔离库种子 24，首发联合、订阅、绑定实例、消息归因及直接偏好共 94 项通过，21.2 秒。本人关系按一或两个社区查询均执行一次 SELECT。两条记录、页长 20 时，本人和订阅者 GraphQL 分页分别执行 3 和 12 条 SQL，耗时 5.233 和 11.587 ms。仅记录小样本调用，未执行压力测试。
+
+[前端组件用例](../../../frontend/core/unit/CommunitySubscription/index.test.tsx)用受控 GraphQL 响应覆盖环境关闭、账号切换和退出、重试身份、暂停恢复、取消和分页。真实浏览器登录与退出仍待联验。
+
+## S3.1 公开 Post 隔离选项
+
+[本人命令](../../../backend/api/lib/groupher_server/subs/commands/update_post.ex)只在两个隔离开关 `subs_community_commands` 和 `post_publication_joint` 同时开启时接受新评论与解答变化。每次写入校验原公开绑定、本人 Gate 和规则域。原操作重放只返回原回执与当前有权读取的选择。社区关系的资源范围为零，Post 选择使用原逻辑实例，按选项独立变更。暂停恢复更换生效区间，取消后再选使用新条件。社区人数、本人社区列表和成员查询只计社区关系。
+
+[原生来源回归](../../../backend/api/test/groupher_server/cms/communities/subscribe/post_resource_source_test.exs)核对两条新评论各自的创建意图和删除后的可见性。审核中的创建意图不能证明首次可见。解答状态依据实际 Activity 识别采纳、替换与撤销，重复操作和空变化不生成新发生。[范围夹具](../../../backend/api/test/groupher_server/cms/communities/subscribe/resource_scan_test.exs)以完整游标验证跨页子项，多目标站内投递及私有成员授权仍待联验。
+
+[资源联验](../../migrations/evidence/subs-post-resources.md#首次可见与站内依据)只在显式隔离模式下接顶层评论首次可见。扫描按原绑定和规则域固定范围，单目标按条件 ID 续页。直接角色及提及复用同一次评论发生。站内凭据在撤销、删除及原绑定关闭后重新核验。[解答状态联验](../../migrations/evidence/subs-post-resources.md#解答状态站内联验)使用真实命令和原 Activity 交接站内提醒。统一收件箱读侧接线与真实私有发生仍待联合验收。

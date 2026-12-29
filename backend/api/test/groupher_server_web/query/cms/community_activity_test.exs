@@ -65,22 +65,37 @@ defmodule GroupherServer.Test.Query.CMS.CommunityActivityTest do
 
   test "stats reuses a supplied scope without loading Passport facts again" do
     {community, _post, _attrs, owner} = mock_article(:post)
-    {:ok, scope} = CMS.build_community_passport_scope(owner, community)
+    {:ok, scope} = CMS.community_passport_scope(owner, community)
     now = DateTime.utc_now(:second)
     selection = %{filter: %{occurred_after: DateTime.add(now, -1, :day), occurred_before: now}}
 
     {loaded, loaded_queries} =
-      capture_queries(fn -> Activity.get_community_log_stats(community, owner, selection) end)
+      capture_queries(fn -> Activity.community_log_stats(community, owner, selection) end)
 
     {reused, reused_queries} =
       capture_queries(fn ->
-        Activity.get_community_log_stats(community, owner, selection, passport_scope: scope)
+        Activity.community_log_stats(community, owner, selection, passport_scope: scope)
       end)
 
     assert {:ok, loaded_result} = loaded
     assert {:ok, ^loaded_result} = reused
 
-    assert length(loaded_queries) > length(reused_queries)
+    assert length(loaded_queries) == 3
+    assert length(reused_queries) == 1
+
+    if System.get_env("MONITOR_SQL_PROFILE") == "1" do
+      profile("activity load", loaded_queries)
+      profile("activity provided", reused_queries)
+    end
+  end
+
+  defp profile(label, queries) do
+    measurements =
+      Enum.map(queries, fn {sql, native} ->
+        %{sql: sql, microseconds: System.convert_time_unit(native, :native, :microsecond)}
+      end)
+
+    IO.puts("#{label} #{Jason.encode!(measurements)}")
   end
 
   defp capture_queries(fun) do
@@ -92,8 +107,8 @@ defmodule GroupherServer.Test.Query.CMS.CommunityActivityTest do
       :telemetry.attach(
         handler,
         event,
-        fn _event, _measurements, metadata, {pid, tag} ->
-          send(pid, {tag, metadata.query})
+        fn _event, measurements, metadata, {pid, tag} ->
+          send(pid, {tag, {metadata.query, measurements.total_time}})
         end,
         {self(), ref}
       )

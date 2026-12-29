@@ -26,7 +26,7 @@ defmodule GroupherServer.Accounts.Model.CollectFolder do
   alias Accounts.Model.{CollectFolderEntry, Embeds, User}
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
 
   @required_fields ~w(user_id title)a
   @optional_fields ~w(index total_count private desc last_updated)a

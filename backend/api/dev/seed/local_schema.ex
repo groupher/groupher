@@ -37,6 +37,13 @@ defmodule GroupherServer.Seed.LocalSchema do
   end
 
   mutation do
+    field :prepare_seed_monitor, :seed_result do
+      arg(:run, non_null(:string))
+      arg(:alias, non_null(:string))
+      arg(:community, non_null(:string))
+      resolve(&execute("case.monitor-v3", &1, &2))
+    end
+
     field :create_seed_user, :seed_result do
       arg(:run, non_null(:string))
       arg(:alias, non_null(:string))
@@ -51,13 +58,24 @@ defmodule GroupherServer.Seed.LocalSchema do
       resolve(fn args, _ ->
         app = if args[:community], do: "community", else: "token"
 
-        with {:ok, session} <- command("user.login", Map.put(strings(args), "app", app)),
-             do: {:ok, Map.take(session, [:login, :accessToken, :accessExpiresAt])}
+        with {:ok, session} <- command("user.login", Map.put(strings(args), "app", app)) do
+          {:ok, Map.take(session, [:login, :accessToken, :accessExpiresAt])}
+        end
       end)
     end
 
     field :prepare_seed_home, :seed_result do
       resolve(fn _, _ -> command("home.prepare", %{"run" => "home"}) end)
+    end
+
+    field :grant_seed_community_lord, :seed_result do
+      arg(:run, non_null(:string))
+      arg(:alias, non_null(:string))
+      arg(:community, non_null(:string))
+
+      resolve(fn args, _ ->
+        command("user.grant", Map.put(strings(args), "role", "lord"))
+      end)
     end
 
     field :grant_seed_global_permissions, :seed_result do

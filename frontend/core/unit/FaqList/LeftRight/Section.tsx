@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import { includes } from 'ramda'
 import type { FC } from 'react'
 
-import ArrowSVG from '~/icons/ArrowSimple'
 import Markdown from '~/render/Markdown'
 import type { TFAQSection } from '~/spec'
 
@@ -21,7 +21,7 @@ const Section: FC<TProps> = ({ item, openedIds, toggle }) => {
     <div className={s.wrapper}>
       <button type='button' className={s.header} onClick={() => toggle(item.id)}>
         <div className={s.title}>{item.title}</div>
-        <ArrowSVG
+        <Icon.CaretLeft
           className={s.arrowIcon}
           style={{
             transform: isOpened ? 'rotate(90deg)' : 'rotate(270deg)',

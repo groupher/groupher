@@ -219,25 +219,36 @@ defmodule GroupherServer.Test.Query.Account.Basic do
 
       response =
         user_conn
-        |> post("/graphiql", query: @query, variables: %{})
+        |> post("/graphql", query: @query, variables: %{})
         |> json_response(200)
 
       assert get_in(response, ["errors", Access.at(0), "extensions", "code"]) ==
                "TOKEN_INVALID"
     end
 
-    test "user should subscribe home community if not subscribed before", ~m(user)a do
+    test "Home session preserves explicit choices across login and withdrawal", ~m(user)a do
       {:ok, owner} = db_insert(:user)
-      community = create_community!(owner, %{slug: "home"})
+      home = create_community!(owner, %{slug: "home"})
+      conn = simu_conn(:user, user)
 
-      user_conn = simu_conn(:user, user)
-      _results = user_conn |> gq_query(@query)
+      for _ <- 1..2 do
+        assert %{"isValid" => true} = gq_query(conn, @query)
+        refute Repo.get_by(CommunitySubscriber, community_id: home.id, user_id: user.id)
+        assert Repo.get!(CMS.Model.Community, home.id).subscribers_count == 0
+        assert Repo.get!(Accounts.Model.User, user.id).subscribed_communities_count == 0
+      end
 
-      {:ok, record} =
-        ORM.find_by(CommunitySubscriber, %{community_id: community.id, user_id: user.id})
+      assert {:ok, _} = CMS.Communities.subscribe(home, user, Ecto.UUID.generate())
+      record = Repo.get_by!(CommunitySubscriber, community_id: home.id, user_id: user.id)
+      assert %{"isValid" => true} = gq_query(conn, @query)
+      assert Repo.get!(CommunitySubscriber, record.id) == record
+      assert Repo.get!(CMS.Model.Community, home.id).subscribers_count == 1
 
-      assert record.user_id == user.id
-      assert record.community_id == community.id
+      assert {:ok, _} = CMS.Communities.unsubscribe(home, user, Ecto.UUID.generate())
+      assert %{"isValid" => true} = gq_query(conn, @query)
+      refute Repo.get_by(CommunitySubscriber, community_id: home.id, user_id: user.id)
+      assert Repo.get!(CMS.Model.Community, home.id).subscribers_count == 0
+      assert Repo.get!(Accounts.Model.User, user.id).subscribed_communities_count == 0
     end
   end
 end

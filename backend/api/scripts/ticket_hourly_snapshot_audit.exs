@@ -62,9 +62,9 @@ for window <- windows do
   expected_counts = %{
     # seed_votes 为每篇帖子用真实命令建立一个赞，剩下的旧点赞夹具批量插入。
     upvote_added:
-      length(ids) + Enum.count(samples, &(&1["kind"] == "upvote" and &1["reaction_changed"])),
-    upvote_removed: Enum.count(samples, &(&1["kind"] == "undo" and &1["reaction_changed"])),
-    comment_created: Enum.count(samples, &(&1["kind"] == "comment" and &1["status"] == "ok"))
+      length(ids) + Enum.count(samples, &(&1["type"] == "upvote" and &1["reaction_changed"])),
+    upvote_removed: Enum.count(samples, &(&1["type"] == "undo" and &1["reaction_changed"])),
+    comment_created: Enum.count(samples, &(&1["type"] == "comment" and &1["status"] == "ok"))
   }
 
   actual_counts =

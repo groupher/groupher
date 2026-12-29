@@ -1,6 +1,6 @@
 import { find } from 'ramda'
 
-import { LANGS_OPTIONS } from '~/const/i18n'
+import { LANGS_OPTIONS } from '~/const/languageOptions'
 import useTrans from '~/hooks/useTrans'
 import type { TSelectOption } from '~/spec'
 import Input from '~/ui/Input'

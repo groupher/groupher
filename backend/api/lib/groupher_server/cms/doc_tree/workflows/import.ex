@@ -47,7 +47,7 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import do
   @spec apply(Community.t(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
   def apply(%Community{} = community, job_ref) do
     Transaction.run(fn ->
-      case Jobs.get_record(community.id, job_ref) do
+      case Jobs.record(community.id, job_ref) do
         {:ok, %Job{status: :completed} = job} -> Jobs.project(job)
         {:ok, job} -> admit_and_lock(community, job)
         {:error, reason} -> Repo.rollback(reason)
@@ -235,7 +235,8 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import do
   defp write_item(community, id, attrs, actor, event) do
     case Repo.get(Article, id) do
       nil ->
-        with {:ok, created} <- CMS.Docs.Content.create_workspace(community, attrs, actor) do
+        with {:ok, created} <-
+               CMS.Docs.Content.create_workspace(community, attrs, actor, event.operation_ref) do
           History.record_initial_in_transaction(
             created.article,
             created.working_copy,
@@ -247,6 +248,11 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import do
 
       %Article{thread: :doc} ->
         with {:ok, :pass} <- CMS.DocTree.Commands.QueueAccess.authorize(community, id, actor),
+             {:ok, :verified} <-
+               CMS.Articles.BindingInstances.verify_community_bindings_in_transaction(
+                 community.id,
+                 [id]
+               ),
              {:ok, state} <- DefaultCopy.load(community, id),
              true <- state.lifecycle.state in [:draft, :published],
              {:ok, copy} <- editable_copy(community, state, actor) do

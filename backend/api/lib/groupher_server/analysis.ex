@@ -17,6 +17,50 @@ defmodule GroupherServer.Analysis do
   alias __MODULE__.ArticleInsights
 
   @doc """
+  检查完成周的累计修正工作。
+
+  ## Examples
+
+      Analysis.interaction_repair_pending?()
+  """
+  defdelegate interaction_repair_pending?(),
+    to: GroupherServer.Analysis.InteractionCheckpoints,
+    as: :pending?
+
+  @doc """
+  推进有界的互动累计检查点修正。
+
+  ## Examples
+
+      Analysis.repair_interactions()
+  """
+  defdelegate repair_interactions(),
+    to: GroupherServer.Analysis.InteractionCheckpoints,
+    as: :repair
+
+  @doc """
+  在可靠互动消费者事务中登记动作并聚合。
+
+  ## Examples
+
+      Analysis.record_interactions(events)
+  """
+  defdelegate record_interactions(events),
+    to: GroupherServer.Analysis.InteractionAggregation,
+    as: :record
+
+  @doc """
+  身份脱离时取得独立于账号身份的单篇历史参与标识。
+
+  ## Examples
+
+      Analysis.interaction_participant_key(article.id, user.id)
+  """
+  defdelegate interaction_participant_key(article_id, user_id),
+    to: GroupherServer.Analysis.Participation,
+    as: :participant_key
+
+  @doc """
   Groups a public source's effective interactions by account for authorized directory readers.
 
   ## Examples
@@ -88,9 +132,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_article_insights_trend_by_public_filter(...)
+      iex> GroupherServer.Analysis.article_insights_trend_by_public_filter(...)
   """
-  defdelegate get_article_insights_trend_by_public_filter(arg1, arg2, arg3),
+  defdelegate article_insights_trend_by_public_filter(arg1, arg2, arg3),
     to: GroupherServer.Analysis.ArticleInsights,
     as: :trend_by_public_filter
 
@@ -115,34 +159,6 @@ defmodule GroupherServer.Analysis do
   defdelegate web_provision_community(arg1),
     to: GroupherServer.Analysis.Web,
     as: :provision_community
-
-  @doc """
-  Resolves Post metric attribution before the producer takes its target row lock.
-
-  ## Examples
-
-      {:ok, context} = Analysis.metric_event_prepare_post_action(post.id, community.id, actor.id, :upvote)
-  """
-  defdelegate metric_event_prepare_post_action(article_id, community_id, user_id, action),
-    to: GroupherServer.Analysis.MetricEvent,
-    as: :prepare_post_action
-
-  @doc """
-  Appends the Post vote snapshot using its prepared attribution.
-
-  ## Examples
-
-      Analysis.metric_event_append_post_upvote(context, :add, operation_ref, vote.id, projection)
-  """
-  defdelegate metric_event_append_post_upvote(
-                context,
-                operation,
-                operation_ref,
-                fact_id,
-                projection
-              ),
-              to: GroupherServer.Analysis.MetricEvent,
-              as: :append_post_upvote
 
   @doc """
   Delegates Analysis.MetricEvent.append_article_action/3 through the Analysis Context boundary.
@@ -185,6 +201,17 @@ defmodule GroupherServer.Analysis do
   defdelegate metric_event_reassign_binding(binding_id, community_id),
     to: GroupherServer.Analysis.MetricEvent,
     as: :reassign_binding
+
+  @doc """
+  Locks Analysis binding attribution before a binding move or merge.
+
+  ## Examples
+
+      Analysis.lock_metric_binding_changes()
+  """
+  defdelegate lock_metric_binding_changes(),
+    to: GroupherServer.Analysis.MetricArchive,
+    as: :lock_binding_changes!
 
   @doc """
   Merges Analysis facts into an existing destination ArticleBinding.
@@ -271,27 +298,27 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_summary(...)
+      iex> GroupherServer.Analysis.web_summary(...)
   """
-  defdelegate get_web_summary(arg1), to: GroupherServer.Analysis.Web, as: :summary
+  defdelegate web_summary(arg1), to: GroupherServer.Analysis.Web, as: :summary
 
   @doc """
   Delegates Analysis.Web.summary/2 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_summary(...)
+      iex> GroupherServer.Analysis.web_summary(...)
   """
-  defdelegate get_web_summary(arg1, arg2), to: GroupherServer.Analysis.Web, as: :summary
+  defdelegate web_summary(arg1, arg2), to: GroupherServer.Analysis.Web, as: :summary
 
   @doc """
   Delegates Analysis.Web.tracking_website_id/1 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_tracking_website_id(...)
+      iex> GroupherServer.Analysis.web_tracking_website_id(...)
   """
-  defdelegate get_web_tracking_website_id(arg1),
+  defdelegate web_tracking_website_id(arg1),
     to: GroupherServer.Analysis.Web,
     as: :tracking_website_id
 
@@ -300,9 +327,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_visitor_location_map(...)
+      iex> GroupherServer.Analysis.web_visitor_location_map(...)
   """
-  defdelegate get_web_visitor_location_map(arg1),
+  defdelegate web_visitor_location_map(arg1),
     to: GroupherServer.Analysis.Web,
     as: :visitor_location_map
 
@@ -311,18 +338,18 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_trends_overview(...)
+      iex> GroupherServer.Analysis.web_trends_overview(...)
   """
-  defdelegate get_web_trends_overview(arg1), to: GroupherServer.Analysis.Web, as: :trends_overview
+  defdelegate web_trends_overview(arg1), to: GroupherServer.Analysis.Web, as: :trends_overview
 
   @doc """
   Delegates Analysis.Web.trends_overview/2 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_trends_overview(...)
+      iex> GroupherServer.Analysis.web_trends_overview(...)
   """
-  defdelegate get_web_trends_overview(arg1, arg2),
+  defdelegate web_trends_overview(arg1, arg2),
     to: GroupherServer.Analysis.Web,
     as: :trends_overview
 
@@ -331,9 +358,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_active_web_visitors_for_dashboard(...)
+      iex> GroupherServer.Analysis.active_web_visitors_for_dashboard(...)
   """
-  defdelegate get_active_web_visitors_for_dashboard(arg1),
+  defdelegate active_web_visitors_for_dashboard(arg1),
     to: GroupherServer.Analysis.Web,
     as: :active_for_dashboard
 
@@ -342,9 +369,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_page_trends(...)
+      iex> GroupherServer.Analysis.web_page_trends(...)
   """
-  defdelegate get_web_page_trends(arg1, arg2, arg3),
+  defdelegate web_page_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_pages
 
@@ -353,9 +380,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_source_trends(...)
+      iex> GroupherServer.Analysis.web_source_trends(...)
   """
-  defdelegate get_web_source_trends(arg1, arg2, arg3),
+  defdelegate web_source_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_sources
 
@@ -364,9 +391,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_environment_trends(...)
+      iex> GroupherServer.Analysis.web_environment_trends(...)
   """
-  defdelegate get_web_environment_trends(arg1, arg2, arg3),
+  defdelegate web_environment_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_environment
 
@@ -375,9 +402,9 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_location_trends(...)
+      iex> GroupherServer.Analysis.web_location_trends(...)
   """
-  defdelegate get_web_location_trends(arg1, arg2, arg3),
+  defdelegate web_location_trends(arg1, arg2, arg3),
     to: GroupherServer.Analysis.Web,
     as: :trend_location
 
@@ -386,20 +413,31 @@ defmodule GroupherServer.Analysis do
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_traffic_trends(...)
+      iex> GroupherServer.Analysis.web_traffic_trends(...)
   """
-  defdelegate get_web_traffic_trends(arg1), to: GroupherServer.Analysis.Web, as: :trend_traffic
+  defdelegate web_traffic_trends(arg1), to: GroupherServer.Analysis.Web, as: :trend_traffic
 
   @doc """
   Delegates Analysis.Web.trend_traffic/2 through the Analysis Context boundary.
 
   ## Examples
 
-      iex> GroupherServer.Analysis.get_web_traffic_trends(...)
+      iex> GroupherServer.Analysis.web_traffic_trends(...)
   """
-  defdelegate get_web_traffic_trends(arg1, arg2),
+  defdelegate web_traffic_trends(arg1, arg2),
     to: GroupherServer.Analysis.Web,
     as: :trend_traffic
+
+  @doc """
+  在调用方事务中解除互动历史的可识别账号关联。
+
+  ## Examples
+
+      Analysis.detach_interaction_identity(user.id)
+  """
+  defdelegate detach_interaction_identity(user_id),
+    to: GroupherServer.Analysis.Participation,
+    as: :detach_account
 
   @doc """
   Returns period participation counts at an authorized article path.

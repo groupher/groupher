@@ -64,7 +64,7 @@ test('uses the verified Bearer and claims dispatch before publishing a draft', a
   const events: string[] = []
   await createLocalArticle(
     'groupher.localhost',
-    new URL('http://127.0.0.1:4001/graphiql'),
+    new URL('http://127.0.0.1:4001/graphql'),
     'alice-token',
     { ...draft, command: { ...draft.command, payload: { ...draft.command.payload, tagIds: [] } } },
     async () => {

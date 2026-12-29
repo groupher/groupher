@@ -1,8 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { BROADCAST_LAYOUT } from '~/const/layout'
-import CrossSVG from '~/icons/CloseCross'
-import NotifySVG from '~/icons/Trumpet'
 
 import useBroadcast from '../../../logic/useBroadcast'
 import useSalon, { cn } from '../../salon/templates/global/default'
@@ -27,11 +26,11 @@ const Default: FC<TProps> = ({ onSelect = null }) => {
       }}
     >
       <div className={s.notifyBar}>
-        <NotifySVG className={s.icon} />
+        <Icon.MegaphoneSimple className={s.icon} />
         <div className={cn(s.bar, 'w-32 ml-2')} />
         <div className='grow' />
         <div className={cn(s.bar, 'w-14 mr-1')} />
-        <CrossSVG className={s.icon} />
+        <Icon.Close className={s.icon} />
       </div>
     </button>
   )

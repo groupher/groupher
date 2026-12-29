@@ -23,7 +23,7 @@ defmodule GroupherServer.Analysis.Contribution.Model.CommunityContribute do
   alias CMS.Model.Community
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.statistics()
+  @schema_prefix DBPrefix.analysis()
 
   @type t :: %CommunityContribute{}
   schema "community_contributes" do

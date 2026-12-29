@@ -1,0 +1,161 @@
+{
+  "scope": "single valid G4 hotspot diagnostic, autonomous Dispatcher Stats Preview; not repeated acceptance or all formal consumers",
+  "summary": ".playwright/interaction-a0/diagnostic-p2-g4-hotspot-c24-r1/summary.json",
+  "summary_sha256": "43199156f7aae5ef769b0ee84db3ed83dcb8e5d8c940d6906749a93f0ad10118",
+  "raw_report_sha256": "7e19a1e212a6710fc60a1c98a1b9b9dec1b0261b05adb45b3387bddfcb5b337b",
+  "manifest": {
+    "started_at": "2026-12-19T04:51:37.775747+00:00",
+    "sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+    "per_window_empty_database": true,
+    "database_reset_log": "database-reset.log",
+    "root": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher",
+    "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_test",
+    "args": {
+      "group": "g4",
+      "case": "hotspot",
+      "concurrency": 24,
+      "requests": 36000,
+      "window_ms": 30000,
+      "label": "diagnostic-p2-g4-hotspot-c24-r1",
+      "cost": false,
+      "fixture": "prior_state"
+    },
+    "background": "continuous isolated Dispatcher Stats Preview",
+    "test_sha256": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186",
+    "runtime_profile": "p2-ordinary-pools-full-g0-background",
+    "job_schema": "a0_boundary_jobs",
+    "pool_sizes": {
+      "foreground": 20,
+      "background": 2,
+      "oban_notifier_connections": 1
+    },
+    "environment": {
+      "INTERACTION_LOAD_FORMAL": "1",
+      "A0_GROUP": "g4",
+      "A0_COST": "0",
+      "A0_FIXTURE": "prior_state",
+      "INTERACTION_LOAD_DIAGNOSTIC": "0",
+      "INTERACTION_LOAD_CASES": "hotspot",
+      "INTERACTION_LOAD_MODE": "sustained",
+      "INTERACTION_LOAD_CONCURRENCY": "24",
+      "INTERACTION_LOAD_REQUESTS": "36000",
+      "INTERACTION_LOAD_WINDOW_MS": "30000",
+      "INTERACTION_LOAD_WARMUP_REQUESTS": "64",
+      "INTERACTION_LOAD_DISTRIBUTED_TARGETS": "64",
+      "INTERACTION_LOAD_TEST_TIMEOUT_MS": "1800000",
+      "SCENARIO_GRAPHQL_DIR": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/graphql",
+      "INTERACTION_LOAD_REPORT": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/diagnostic-p2-g4-hotspot-c24-r1/report.ndjson"
+    },
+    "experiment_sources": {
+      "scripts/experiments/interaction-a0/runtime.exs": "ccd6b787b361f985234aad87838763263d3120c8955d2603f39fc9f489524ee1",
+      "scripts/experiments/interaction-a0/cost.exs": "a06bbd5b2cc9160b84c712f40de79f34084377304a8d14f1c8ddd04e9b4e35ce",
+      "scripts/experiments/interaction-a0/boundary.exs": "d559f3c30251b9d2d66f1a43355170d2dba7572dcd6a5c435250da10c8084f40",
+      "scripts/experiments/interaction-a0/boundary-background.exs": "84c22a223461ee603073b8a7871743eb7576e10fe1f2d88224ffb50c662939dc",
+      "scripts/experiments/interaction-a0/prior-state.exs": "c73400e25eadc2993164a35a119fea561ac8af79f870308f9555426662eb4ab7",
+      "backend/api/test/performance/interaction_a0/comparison_load_test.exs": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186"
+    },
+    "request_documents": {
+      "UpvotePost.graphql": "45f5837d3dce9f54db1af8762b90a7f3dc365fe833250ce7c711db0cc2b89b74",
+      "UndoUpvotePost.graphql": "e39482a6eceecef9be12273c743f9296f75a45646ee0865bc7eb05820333e0c0"
+    },
+    "finished_at": "2026-12-19T04:55:45.306299+00:00",
+    "exit_code": 0
+  },
+  "result": {
+    "ordinary_read_probes": [],
+    "sent_distinct_article_targets": 1,
+    "job_schema": "a0_boundary_jobs",
+    "load_mode": "sustained",
+    "requests_per_second": 384.7,
+    "requested_count": 36000,
+    "experiment_group": "g4",
+    "end_backlog": {
+      "source_events": 0,
+      "preview_targets": 0,
+      "pending_units": 0,
+      "stats_todos": 0
+    },
+    "warmup_requests": 64,
+    "completed_count": 11541,
+    "diagnostic": false,
+    "window_start_us": -576460693244043,
+    "successful_requests_per_second": 384.7,
+    "initial_backlog": {
+      "source_events": 0,
+      "preview_targets": 0,
+      "pending_units": 0,
+      "stats_todos": 0
+    },
+    "started_count": 11561,
+    "client_timeout_count": 0,
+    "native_event_acknowledgements": null,
+    "drain_requests_per_second": 384.9640456035048,
+    "in_flight": 20,
+    "aggregate_cost": null,
+    "time_unknown": 20,
+    "not_started_after_checkout_count": 4,
+    "drain_ms": 30031.376,
+    "fixture_profile": "prior_state",
+    "distinct_article_targets": 1,
+    "harness_drain_ms": 30633.815,
+    "mode": "hotspot",
+    "admitted_count": 11565,
+    "window_end_us": -576460663244043,
+    "drain_successful_per_second": 384.9640456035048,
+    "window_ms": 30000,
+    "outcome_matrix": {
+      "command.committed/CHANGED/1": 11561
+    },
+    "confirmed_changed_in_window": 11541,
+    "completed_after_window": 20,
+    "window_start_utc": "2026-12-19T04:52:38.014773Z",
+    "pool_exhausted_before_deadline": false,
+    "concurrency": 24,
+    "unresolved_count": 0,
+    "not_started_count": 24439,
+    "final_backlog": {
+      "source_events": 0,
+      "preview_targets": 0,
+      "pending_units": 0,
+      "stats_todos": 0
+    },
+    "runtime_profile": "p2-ordinary-pools-full-g0-background",
+    "background_drain_us": 7417,
+    "background_mode": "continuous",
+    "failed_count": 0,
+    "client_exit_count": 0,
+    "ordinary_read_rate_hz": null,
+    "successful_count": 11541,
+    "changes_per_second": 384.7,
+    "latency_all_sent_including_drain": {
+      "total_us": {
+        "count": 11561,
+        "p50_ms": 41.53,
+        "p95_ms": 164.627,
+        "p99_ms": 370.201
+      },
+      "elapsed_us": {
+        "count": 11561,
+        "p50_ms": 32.779,
+        "p95_ms": 138.828,
+        "p99_ms": 350.852
+      },
+      "checkout_us": {
+        "count": 11561,
+        "p50_ms": 6.688,
+        "p95_ms": 22.151,
+        "p99_ms": 78.536
+      },
+      "connection_setup_us": {
+        "count": 11561,
+        "p50_ms": 0.851,
+        "p95_ms": 3.406,
+        "p99_ms": 18.337
+      }
+    },
+    "scope": "report-only baseline; not an architecture acceptance decision",
+    "source_sha": "27025a9753034cdaa73a4b31097c2248b8844998",
+    "tool_sha256": "92975f59e7c158b3b43f15542fdd4f7557b3c11cce9595e452030f4bd316d186",
+    "background": "continuous isolated Dispatcher Stats Preview"
+  }
+}

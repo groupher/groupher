@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Mutation.ArticleBinding.Changelog do
   use GroupherServer.TestMate
 
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
-  alias CMS.Passport.ErrorCat, as: PassportErrorCat
+  alias CMS.Gate.PassportAccess.ErrorCat, as: PassportErrorCat
 
   setup do
     {community, changelog, _, user} = mock_article(:changelog)

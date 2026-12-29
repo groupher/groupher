@@ -1,0 +1,41 @@
+{
+  "scope": "logical one-hour pause fixture, not wall-clock hour; no automatic recovery scheduler",
+  "rows": [
+    {
+      "events": 612,
+      "strategy": "immediate",
+      "calculations": 13,
+      "discarded": 12,
+      "period_hours": 24,
+      "recovery_us": 239438,
+      "final_total": 360
+    },
+    {
+      "events": 612,
+      "strategy": "immediate",
+      "calculations": 13,
+      "discarded": 12,
+      "period_hours": 168,
+      "recovery_us": 393700,
+      "final_total": 360
+    },
+    {
+      "events": 612,
+      "strategy": "merged",
+      "calculations": 1,
+      "discarded": 0,
+      "period_hours": 24,
+      "recovery_us": 106541,
+      "final_total": 360
+    },
+    {
+      "events": 612,
+      "strategy": "merged",
+      "calculations": 1,
+      "discarded": 0,
+      "period_hours": 168,
+      "recovery_us": 99442,
+      "final_total": 360
+    }
+  ]
+}

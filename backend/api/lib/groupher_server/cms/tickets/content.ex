@@ -29,14 +29,15 @@ defmodule GroupherServer.CMS.Tickets.Content do
   }
 
   @doc "Creates a Ticket Article and its default WorkingCopy in the caller transaction."
-  def create_workspace(%Community{} = community, attrs, %Author{} = author, _opts \\ []) do
+  def create_workspace(%Community{} = community, attrs, %Author{} = author, operation_ref) do
     with {:ok, user} <- user_for_author(author),
          {:ok, article} <-
            CMS.Articles.Identity.create_loaded(
              community,
              :ticket,
              attrs,
-             author
+             author,
+             operation_ref
            ),
          work_attrs <- Map.merge(attrs, %{scope_type: :default, scope_id: article.id}),
          {:ok, working_copy} <- Store.create_loaded(article, work_attrs, user, community.id) do
@@ -90,7 +91,7 @@ defmodule GroupherServer.CMS.Tickets.Content do
 
   @doc "Loads the current Ticket WorkingCopy or independently clones the selected Snapshot."
   def ensure_workspace(%Article{thread: :ticket} = article, %Author{} = author, opts) do
-    case get_workspace(article) do
+    case workspace(article) do
       {:ok, working_copy} ->
         {:ok, working_copy}
 
@@ -98,7 +99,7 @@ defmodule GroupherServer.CMS.Tickets.Content do
         with %ArticleLifecycle{state: :published, version: version} <-
                Repo.get_by(ArticleLifecycle, article_id: article.id),
              true <- version == Keyword.fetch!(opts, :expected_lifecycle_version),
-             {:ok, snapshot} <- get_public_snapshot(article),
+             {:ok, snapshot} <- public_snapshot(article),
              {:ok, user} <- user_for_author(author),
              {:ok, working_copy} <-
                Snapshotter.fork_snapshot_in_transaction(
@@ -119,7 +120,7 @@ defmodule GroupherServer.CMS.Tickets.Content do
   def ensure_workspace(%Article{}, %Author{}, _opts), do: {:error, :invalid_ticket_identity}
 
   @doc "Returns the default Ticket WorkingCopy without creating one."
-  def get_workspace(%Article{thread: :ticket, id: article_id}) do
+  def workspace(%Article{thread: :ticket, id: article_id}) do
     case Repo.get_by(ArticleWorkingCopy,
            article_id: article_id,
            scope_type: :default,
@@ -130,10 +131,10 @@ defmodule GroupherServer.CMS.Tickets.Content do
     end
   end
 
-  def get_workspace(%Article{}), do: {:error, :invalid_ticket_identity}
+  def workspace(%Article{}), do: {:error, :invalid_ticket_identity}
 
   @doc "Returns the immutable Snapshot currently selected for a Ticket."
-  def get_public_snapshot(%Article{thread: :ticket, id: article_id}) do
+  def public_snapshot(%Article{thread: :ticket, id: article_id}) do
     case Repo.get(ArticlePublic, article_id) do
       %ArticlePublic{snapshot_id: snapshot_id} when is_binary(snapshot_id) ->
         case Repo.get_by(ArticleSnapshot, id: snapshot_id, article_id: article_id) do
@@ -146,7 +147,7 @@ defmodule GroupherServer.CMS.Tickets.Content do
     end
   end
 
-  def get_public_snapshot(%Article{}), do: {:error, :invalid_ticket_identity}
+  def public_snapshot(%Article{}), do: {:error, :invalid_ticket_identity}
 
   @doc "Saves an existing Ticket WorkingCopy after checking its Ticket Lifecycle version."
   def save_workspace(%Article{thread: :ticket} = article, attrs, %Author{} = author, opts) do
@@ -227,7 +228,7 @@ defmodule GroupherServer.CMS.Tickets.Content do
 
   @doc "Returns shared content fields for internal Ticket projections."
   def working_copy_content(%Article{thread: :ticket} = article) do
-    with {:ok, %ArticleWorkingCopy{} = working_copy} <- get_workspace(article) do
+    with {:ok, %ArticleWorkingCopy{} = working_copy} <- workspace(article) do
       {:ok,
        %{
          body: working_copy,

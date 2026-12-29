@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { ROUTE } from '~/const/route'
-import ArrowSVG from '~/icons/ArrowSimple'
 import { Link } from '~/platform'
 
 import { HEAD_MENU } from './constant'
@@ -9,13 +9,14 @@ import LandingBrand from './LandingBrand'
 import useSalon, { cn } from './salon'
 
 type TProps = {
+  isHome: boolean
   activeMenu: string
   setActiveMenu: (menu: string) => void
   onLinkHover?: () => void
 }
 
-const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
-  const s = useSalon()
+const IntroLinks: FC<TProps> = ({ isHome, activeMenu, setActiveMenu, onLinkHover }) => {
+  const s = useSalon({ isHome })
 
   const handleHover = (menu: string) => {
     if (onLinkHover) onLinkHover()
@@ -24,9 +25,13 @@ const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
 
   return (
     <>
-      <Link href='/' navigation='router' className={s.brand} onMouseEnter={onLinkHover}>
+      {isHome ? (
         <LandingBrand />
-      </Link>
+      ) : (
+        <Link href='/' navigation='router' className={s.brand} onMouseEnter={onLinkHover}>
+          <LandingBrand />
+        </Link>
+      )}
 
       <div className={s.links}>
         <button
@@ -34,7 +39,7 @@ const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
           className={cn(s.stackLink, activeMenu === HEAD_MENU.PRODUCT && s.linkActive)}
           onMouseEnter={() => handleHover(HEAD_MENU.PRODUCT)}
         >
-          解决方案 <ArrowSVG className={s.arrowIcon} />
+          解决方案 <Icon.CaretLeft className={s.arrowIcon} />
         </button>
 
         <button
@@ -42,7 +47,7 @@ const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
           className={cn(s.stackLink, activeMenu === HEAD_MENU.COMMUNITY && s.linkActive)}
           onMouseEnter={() => handleHover(HEAD_MENU.COMMUNITY)}
         >
-          社区 <ArrowSVG className={s.arrowIcon} />
+          社区 <Icon.CaretLeft className={s.arrowIcon} />
         </button>
 
         <button
@@ -50,7 +55,7 @@ const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
           className={cn(s.stackLink, activeMenu === HEAD_MENU.DOCS && s.linkActive)}
           onMouseEnter={() => handleHover(HEAD_MENU.DOCS)}
         >
-          文档 <ArrowSVG className={s.arrowIcon} />
+          文档 <Icon.CaretLeft className={s.arrowIcon} />
         </button>
 
         <Link
@@ -76,7 +81,7 @@ const IntroLinks: FC<TProps> = ({ activeMenu, setActiveMenu, onLinkHover }) => {
           className={cn(s.stackLink, activeMenu === HEAD_MENU.ABOUT && s.linkActive)}
           onMouseEnter={() => handleHover(HEAD_MENU.ABOUT)}
         >
-          关于 <ArrowSVG className={s.arrowIcon} />
+          关于 <Icon.CaretLeft className={s.arrowIcon} />
         </button>
       </div>
     </>

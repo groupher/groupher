@@ -82,8 +82,7 @@ defmodule GroupherServerWeb.Endpoint do
       "http://localhost:3000",
       "http://localhost:3001",
       "http://localhost:3002",
-      ~r{^https://([a-z0-9-]+\.)?groupher\.localhost$},
-      ~r{\Ahttps://(?:[a-z0-9-]+\.)*groupher\.com\z}
+      {GroupherServerWeb.Middleware.BrowserCsrf, :cors_origin?, []}
     ],
     # origins: "*",
     allow_headers: [
@@ -92,12 +91,18 @@ defmodule GroupherServerWeb.Endpoint do
       "special",
       "accept",
       "origin",
-      "x-requested-with"
+      "x-requested-with",
+      "x-groupher-client",
+      "x-groupher-client-version"
     ],
     allow_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_credentials: true,
     max_age: 600
   )
 
-  plug(GroupherServerWeb.Router)
+  if Application.compile_env(:groupher_server, :scenario_http_sql_trace, false) do
+    plug(GroupherServer.Performance.SqlTrace)
+  else
+    plug(GroupherServerWeb.Router)
+  end
 end

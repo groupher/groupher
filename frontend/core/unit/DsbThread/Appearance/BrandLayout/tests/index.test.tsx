@@ -57,7 +57,7 @@ vi.mock('../../../SavingBar', () => ({
   default: ({ field }: { field: string }) => <div data-testid='saving-bar'>{field}</div>,
 }))
 
-vi.mock('~/icons/Brand', () => ({
+vi.mock('@groupher/icons/site/Trademark', () => ({
   default: ({ className }: { className?: string }) => (
     <svg data-testid='brand-icon' className={className} />
   ),

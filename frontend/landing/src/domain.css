@@ -1,4 +1,27 @@
 @layer components {
+  .landing-stickers svg {
+    filter: drop-shadow(0 2px 2px rgb(30 41 59 / 18%));
+  }
+
+  [data-theme='dark'] .landing-stickers {
+    --landing-sticker-rim: #dad8de;
+    --landing-sticker-forum-card: #424048;
+    --landing-sticker-keyline: transparent;
+    --landing-sticker-paper: #34313a;
+    --landing-sticker-line: #a09aaa;
+    --landing-sticker-ink: #eeebf2;
+    --landing-sticker-board: #39363f;
+    --landing-sticker-task: #514b5b;
+    --landing-sticker-default-accent: #a877e7;
+    --landing-sticker-fold: #76717f;
+    --landing-sticker-tab: #aa813a;
+    --landing-sticker-highlight: #e9bd57;
+  }
+
+  [data-theme='dark'] .landing-stickers svg {
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 24%));
+  }
+
   .letter-paper::before,
   .letter-paper::after {
     content: '';

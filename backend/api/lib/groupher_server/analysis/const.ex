@@ -27,6 +27,9 @@ defmodule GroupherServer.Analysis.Const do
   @spec metrics() :: [atom()]
   def metrics, do: @metrics
 
+  @doc "Raw metric producers remain responsible for views and comments; reactions use InteractionEvent."
+  def raw_metrics, do: [:article_view, :comment_created, :comment_deleted]
+
   @doc """
   Returns actor types plus the non-actor all aggregate dimension.
 

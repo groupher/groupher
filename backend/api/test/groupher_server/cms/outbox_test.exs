@@ -89,19 +89,19 @@ defmodule GroupherServer.Test.CMS.OutboxTest do
     assert {:error, :outbox_worker_required} = send_event(Map.delete(attrs, :worker))
   end
 
-  test "accepts the payload contract required by the comment created worker" do
+  test "accepts the payload contract required by the comment reply worker" do
     attrs = %{
-      event: "comment.created",
+      event: "comment.replied",
       worker: GroupherServer.Jobs.CMSOutboxComment,
       resource_type: "comment",
       resource_id: 42,
       operation_ref: Ecto.UUID.generate(),
-      dedupe_key: "comment.created:42",
+      dedupe_key: "comment.replied:42",
       data: %{article_id: Ecto.UUID.generate(), actor_id: 7, community_id: 9}
     }
 
     assert {:ok, event} = send_event(attrs)
-    assert event.event == "comment.created"
+    assert event.event == "comment.replied"
 
     assert event.data == %{
              "article_id" => attrs.data.article_id,

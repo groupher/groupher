@@ -1,9 +1,9 @@
 'use client'
 
+import * as Icon from '@groupher/icons/site'
 import { useRef } from 'react'
 
 import Button from '~/ui/Buttons/Button'
-import IconHub from '~/ui/IconHub'
 
 import { ASSETS_HUB_ACCEPT_MIME, ASSETS_HUB_LABEL } from '../constant'
 import useSalon from './salon/upload_button'
@@ -21,7 +21,7 @@ export default function UploadButton({ busy, onUpload }: TProps) {
     <>
       <Button loading={busy} disabled={busy} size='small' onClick={() => inputRef.current?.click()}>
         <span className={s.buttonContent}>
-          <IconHub provider='lucide' icon='upload' size={3.25} />
+          <Icon.Upload className='size-3.25 shrink-0' />
           {ASSETS_HUB_LABEL.UPLOAD}
         </span>
       </Button>

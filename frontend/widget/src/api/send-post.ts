@@ -50,7 +50,7 @@ export function submissionPath(url: URL, allowed: string[]): string {
 /** 使用草稿的命令 ID 确认上传并提交帖子或回复。 */
 export async function sendPost(endpoint: URL, store: DraftStore): Promise<void> {
   const draft = store.draft
-  const reply = draft.target.kind === 'comment'
+  const reply = draft.target.type === 'comment'
   const ids = reply ? /^comment:([1-9]\d*)(?::([1-9]\d*))?$/.exec(draft.target.key) : null
   if (reply && !ids) throw new Error('回复目标无效。')
   if (!draft.body.trim()) throw new Error(reply ? '请填写回复正文。' : '请填写帖子正文。')
@@ -158,7 +158,7 @@ export async function sendPost(endpoint: URL, store: DraftStore): Promise<void> 
       imageUploadRef: mark.imageUploadRef,
       thumbnailUploadRef: mark.thumbnailUploadRef,
       anchor: {
-        type: item.kind,
+        type: item.type,
         selector: item.target.selector,
         boundaries: item.target.boundaries,
         relativeSelector: item.target.relativeSelector,

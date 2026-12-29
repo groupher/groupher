@@ -4,6 +4,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
   use GroupherServer.TestMate
 
   alias GroupherServer.{CMS, Test}
+  alias Test.PostUpvoteFixture
   alias Test.MemberPreviewFixture
   alias CMS.Comments.InteractionResponse
   alias CMS.Model.CommentUserEmotion
@@ -58,6 +59,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
         Enum.find(paged_comments.entries, &(&1.id == first_comment.id))
       end
 
+      PostUpvoteFixture.project!(community)
       target = read_target.()
       assert target.emotions.downvote_count == 1
       assert target.emotions.viewer_has_downvoteed
@@ -177,6 +179,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :downvote, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :downvote, user2, Ecto.UUID.generate())
 
+      PostUpvoteFixture.project!(community)
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
       emotions = parent_comment.emotions
 
@@ -204,6 +207,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :downvote, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :downvote, user2, Ecto.UUID.generate())
 
+      PostUpvoteFixture.project!(community)
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
       emotions = parent_comment.emotions
 
@@ -222,6 +226,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, _} =
         CMS.Interactions.undo_emotion(parent_comment, :downvote, user2, Ecto.UUID.generate())
 
+      PostUpvoteFixture.project!(community)
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
       emotions = parent_comment.emotions
       assert emotions.downvote_count == 0
@@ -248,6 +253,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :downvote, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :downvote, user, Ecto.UUID.generate())
 
+      PostUpvoteFixture.project!(community)
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
 
       assert parent_comment.emotions.downvote_count == 1
@@ -277,8 +283,12 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
 
       parent_comment = %{parent_comment | request_community_slug: community.slug}
 
-      {:ok, records} =
-        ORM.find_all(CommentUserEmotion, %{comment_id: parent_comment.id, user_id: user.id})
+      records =
+        Repo.all(
+          from(e in CommentUserEmotion,
+            where: e.comment_id == ^parent_comment.id and e.user_id == ^user.id
+          )
+        )
 
       assert Enum.sort(Enum.map(records, & &1.emotion)) == ["downvote", "heart"]
 
@@ -313,6 +323,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :beer, user2, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :beer, user3, Ecto.UUID.generate())
 
+      PostUpvoteFixture.project!(community)
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
       emotions = parent_comment.emotions
 
@@ -344,6 +355,7 @@ defmodule GroupherServer.Test.CMS.Comments.BlogCommentEmotions do
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :heart, user, Ecto.UUID.generate())
       {:ok, _} = CMS.Interactions.emotion(parent_comment, :orz, user, Ecto.UUID.generate())
 
+      PostUpvoteFixture.project!(community)
       {:ok, parent_comment} = InteractionResponse.one(parent_comment, user)
       emotions = parent_comment.emotions
 

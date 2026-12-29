@@ -3,8 +3,8 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
-  alias CMS.Logs.Model.Event
+  alias GroupherServer.{CMS, Monitor, Repo}
+  alias Monitor.Logs.Model.Event
 
   test "命令事件丢弃有可见 warning 且不阻断原事务" do
     import ExUnit.CaptureLog
@@ -18,14 +18,14 @@ defmodule GroupherServer.Test.CMS.LogsTest do
                  end)
       end)
 
-    assert output =~ "Community diagnostic command event dropped"
+    assert output =~ "Community command log dropped"
     Logger.reset_metadata()
   end
 
   test "校验错误使用声明错误并记为 invalid，而非权限拒绝" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
-    {:ok, scope} = CMS.build_community_passport_scope(owner, community)
+    {:ok, scope} = CMS.community_passport_scope(owner, community)
 
     for id <- [0, -1, "1", false] do
       assert {:error, %{code: 4588}} =
@@ -43,7 +43,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     audits =
       Repo.all(
-        from(a in CMS.Logs.Model.ReadAudit,
+        from(a in Monitor.Logs.Model.ReadAudit,
           where: a.community_id == ^community.id,
           select: a.outcome
         )
@@ -73,7 +73,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              end)
 
     assert Repo.aggregate(
-             from(i in CMS.Logs.Model.Input, where: i.event_id == ^event.event_id),
+             from(i in Monitor.Logs.Model.Input, where: i.event_id == ^event.event_id),
              :count,
              :id
            ) == 12_000
@@ -133,6 +133,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
       assert event.phase == phase
       assert event.level == level
       assert event.event == "command." <> outcome
+      assert event.initiator_type == "user"
       assert event.operation_ref == nil
       assert event.error_code == Integer.to_string(reason.code)
     end
@@ -169,7 +170,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         handler,
         event,
         fn _, _, metadata, _ ->
-          if self() == caller and String.contains?(metadata.query, "logger_events") do
+          if self() == caller and String.contains?(metadata.query, "log_events") do
             cond do
               String.starts_with?(metadata.query, "INSERT") -> send(caller, {ref, :event_write})
               String.starts_with?(metadata.query, "SELECT") -> send(caller, {ref, :event_read})
@@ -183,7 +184,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     try do
       assert {:ok, %{event_id: id}} =
                Repo.transact(fn ->
-                 CMS.logs_record(%{
+                 Monitor.record_log(%{
                    community_id: community.id,
                    component: "command",
                    event: "command.completed",
@@ -203,13 +204,13 @@ defmodule GroupherServer.Test.CMS.LogsTest do
   test "首版不接受没有采集源的 HTTP component，HTTP ID 筛选仍可用" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
-    {:ok, scope} = CMS.build_community_passport_scope(owner, community)
+    {:ok, scope} = CMS.community_passport_scope(owner, community)
 
     assert {:error, %{code: 4588}} =
              CMS.logs_read(community, owner, :stats, %{component: "http"}, scope)
 
     assert {:error, %Ecto.Changeset{}} =
-             CMS.logs_record(%{
+             Monitor.record_log(%{
                community_id: community.id,
                component: "http",
                event: "http.completed",
@@ -218,18 +219,18 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              })
 
     {:ok, event} =
-      CMS.logs_record(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.completed",
         level: "info",
         outcome: "completed",
-        http_request_id: "http-filter",
+        request_id: "http-filter",
         occurred_at: DateTime.add(DateTime.utc_now(), -60, :second)
       })
 
     assert {:ok, %{entries: [found]}} =
-             CMS.logs_read(community, owner, :list, %{http_request_id: "http-filter"}, scope)
+             CMS.logs_read(community, owner, :list, %{request_id: "http-filter"}, scope)
 
     assert found.event_id == event.event_id
   end
@@ -257,7 +258,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              )
 
     assert %{community_id: id, operation_ref: ref} =
-             Repo.get_by!(Event, http_request_id: request_id)
+             Repo.get_by!(Event, request_id: request_id)
 
     assert id == community.id
     assert is_binary(ref)
@@ -298,7 +299,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
                context: %{cur_user: actor}
              )
 
-    assert %{community_id: id} = Repo.get_by!(Event, http_request_id: request_id)
+    assert %{community_id: id} = Repo.get_by!(Event, request_id: request_id)
     assert id == community.id
     Logger.reset_metadata()
   end
@@ -309,11 +310,11 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     ref = Ecto.UUID.generate()
 
     {:ok, request} =
-      CMS.logs_record(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "command",
         event: "command.committed",
-        http_request_id: "related-request",
+        request_id: "related-request",
         level: "info",
         outcome: "committed",
         operation_ref: ref
@@ -348,7 +349,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         end
       end)
 
-    {:ok, scope} = CMS.build_community_passport_scope(owner, community)
+    {:ok, scope} = CMS.community_passport_scope(owner, community)
 
     for event <- [request, batch] do
       {:ok, detail} =
@@ -359,7 +360,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
           %{
             event_id: event.event_id,
             ticket_id: hd(input.ticket_ids),
-            http_request_id: event.http_request_id,
+            request_id: event.request_id,
             job_id: event.job_id,
             before: DateTime.add(DateTime.utc_now(), 1, :second)
           },
@@ -388,7 +389,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
                           5
                         )
 
-               assert Repo.get_by!(CMS.Logs.Model.Input, event_id: event.event_id).ticket_id ==
+               assert Repo.get_by!(Monitor.Logs.Model.Input, event_id: event.event_id).ticket_id ==
                         ticket
 
                {:error, :abort}
@@ -408,13 +409,15 @@ defmodule GroupherServer.Test.CMS.LogsTest do
              end)
 
     assert event.attempt == 2
-    assert Repo.get_by!(CMS.Logs.Model.Input, event_id: event.event_id).change_id == 301
+
+    assert Repo.get_by!(Monitor.Logs.Model.Input, event_id: event.event_id).change_id ==
+             301
   end
 
   test "事务外写入使用普通语句，约束错误返回 changeset" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
       assert {:error, %Ecto.Changeset{}} =
-               CMS.logs_record(%{
+               Monitor.record_log(%{
                  community_id: -1,
                  component: "command",
                  event: "command.failed",
@@ -424,6 +427,54 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     end)
   end
 
+  test "同一任务尝试的阶段重投保留原输入，真正重试独立记录" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, community} = mock_community(owner)
+    initial_ticket = Ecto.UUID.generate()
+    later_ticket = Ecto.UUID.generate()
+    initial = %{id: 301, operation_ref: nil, initiator_key: nil, ticket_ids: [initial_ticket]}
+    changed = %{initial | ticket_ids: [later_ticket]}
+
+    assert {:ok, {first, replay, retry}} =
+             Repo.transact(fn ->
+               with {:ok, first} <-
+                      CMS.Logs.record_batch(
+                        community.id,
+                        [initial],
+                        %{job_id: 42, attempt: 1, outcome: "failed"},
+                        "failed",
+                        5
+                      ),
+                    {:ok, replay} <-
+                      CMS.Logs.record_batch(
+                        community.id,
+                        [changed],
+                        %{job_id: 42, attempt: 1, outcome: "failed"},
+                        "failed",
+                        6
+                      ),
+                    {:ok, retry} <-
+                      CMS.Logs.record_batch(
+                        community.id,
+                        [changed],
+                        %{job_id: 42, attempt: 2, outcome: "failed"},
+                        "failed",
+                        7
+                      ) do
+                 {:ok, {first, replay, retry}}
+               end
+             end)
+
+    assert first == replay
+    refute first.event_id == retry.event_id
+
+    assert Repo.get_by!(Monitor.Logs.Model.Input, event_id: first.event_id).ticket_id ==
+             initial_ticket
+
+    assert Repo.get_by!(Monitor.Logs.Model.Input, event_id: retry.event_id).ticket_id ==
+             later_ticket
+  end
+
   test "同秒事件分页按完整排序键继续，日统计与原始条数一致" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
@@ -431,7 +482,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     for _ <- 1..51 do
       {:ok, _} =
-        CMS.logs_record(%{
+        Monitor.record_log(%{
           community_id: community.id,
           occurred_at: time,
           component: "command",
@@ -441,7 +492,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         })
     end
 
-    {:ok, scope} = CMS.build_community_passport_scope(owner, community)
+    {:ok, scope} = CMS.community_passport_scope(owner, community)
     {:ok, first} = CMS.logs_read(community, owner, :list, %{}, scope)
     {:ok, second} = CMS.logs_read(community, owner, :list, %{cursor: first.end_cursor}, scope)
     assert length(first.entries) == 50
@@ -460,7 +511,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     {:ok, community} = mock_community(owner)
 
     {:ok, event} =
-      CMS.logs_record(%{
+      Monitor.record_log(%{
         community_id: community.id,
         component: "ticket_projection",
         event: "projection.completed",
@@ -472,7 +523,7 @@ defmodule GroupherServer.Test.CMS.LogsTest do
     t8 = Ecto.UUID.generate()
 
     for {key, ticket, change} <- [{"alice", t7, 1}, {"bob", t8, 2}] do
-      Repo.insert!(%CMS.Logs.Model.Input{
+      Repo.insert!(%Monitor.Logs.Model.Input{
         community_id: community.id,
         event_id: event.event_id,
         initiator_key: key,
@@ -483,14 +534,20 @@ defmodule GroupherServer.Test.CMS.LogsTest do
 
     assert [matched] =
              Repo.all(
-               CMS.Logs.Query.scoped(community.id, %{initiator_key: "alice", ticket_id: t7})
+               Monitor.Logs.Query.scoped(community.id, %{
+                 initiator_key: "alice",
+                 ticket_id: t7
+               })
              )
 
     assert matched.event_id == event.event_id
 
     assert [] ==
              Repo.all(
-               CMS.Logs.Query.scoped(community.id, %{initiator_key: "alice", ticket_id: t8})
+               Monitor.Logs.Query.scoped(community.id, %{
+                 initiator_key: "alice",
+                 ticket_id: t8
+               })
              )
   end
 
@@ -541,11 +598,12 @@ defmodule GroupherServer.Test.CMS.LogsTest do
       command_id: Ecto.UUID.generate()
     }
 
-    assert {:ok, first} = CMS.logs_record(attrs)
+    assert {:ok, first} = Monitor.record_log(attrs)
 
     assert {:ok, duplicate} =
              Repo.transact(fn ->
-               with {:ok, event} <- CMS.logs_record(Map.put(attrs, :outcome, "recovered")) do
+               with {:ok, event} <-
+                      Monitor.record_log(Map.put(attrs, :outcome, "recovered")) do
                  assert Repo.get(Event, event.event_id) == first
                  {:ok, event}
                end
@@ -560,10 +618,30 @@ defmodule GroupherServer.Test.CMS.LogsTest do
         occurred_at: DateTime.utc_now() |> DateTime.truncate(:second)
     }
 
-    assert {:ok, retained} = CMS.logs_record(current)
-    cutoff = DateTime.utc_now() |> DateTime.add(-30, :day)
-    assert {:ok, %{events: _count, audits: _audits}} = CMS.logs_prune(cutoff, 1000)
+    assert {:ok, retained} = Monitor.record_log(current)
+    audit_at = DateTime.utc_now() |> DateTime.add(-35, :day) |> DateTime.truncate(:second)
+
+    audit =
+      Repo.insert!(%Monitor.Logs.Model.ReadAudit{
+        environment: first.environment,
+        community_id: community.id,
+        actor_id: owner.id,
+        action: "list",
+        outcome: "allowed",
+        occurred_at: audit_at
+      })
+
+    event_cutoff = DateTime.utc_now() |> DateTime.add(-30, :day)
+    audit_cutoff = DateTime.utc_now() |> DateTime.add(-45, :day)
+
+    assert {:ok, %{events: _count, audits: _audits}} =
+             Monitor.prune_logs(event_cutoff, audit_cutoff, 1000)
+
     assert is_nil(Repo.get(Event, first.event_id))
     assert Repo.get(Event, retained.event_id)
+    assert Repo.get(Monitor.Logs.Model.ReadAudit, audit.event_id)
+
+    assert {:ok, _} = Monitor.prune_logs(event_cutoff, event_cutoff, 1000)
+    refute Repo.get(Monitor.Logs.Model.ReadAudit, audit.event_id)
   end
 end

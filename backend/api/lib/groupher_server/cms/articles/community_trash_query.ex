@@ -78,9 +78,9 @@ defmodule GroupherServer.CMS.Articles.CommunityTrashQuery do
   end
 
   def authorize(%Community{} = community, actor, thread) when thread in @ordinary do
-    with {:ok, scope} <- CMS.Passport.load_community_scope(actor, community),
+    with {:ok, scope} <- CMS.Gate.PassportAccess.community_scope(actor, community),
          {:ok, true} <-
-           CMS.Passport.allowed?(actor, scope, "community.article.trash.read", thread) do
+           GroupherServer.Passport.allowed?(actor, scope, "community.article.trash.read", thread) do
       {:ok, :pass}
     else
       _ -> {:error, CMS.Gate.ErrorCat.permission_denied()}

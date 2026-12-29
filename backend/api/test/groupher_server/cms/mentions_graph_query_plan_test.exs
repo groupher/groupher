@@ -2,28 +2,34 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryPlanTest do
   @moduledoc "Checks the bounded current-edge lookup used by graph pagination."
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Repo}
-  alias CMS.Model.Mentions.Endpoint
+  alias GroupherServer.Repo
+  alias CMS.Model.{Article, Mentions.Relation}
 
   test "source edge window uses its pagination index" do
     {_community, article, _attrs, _user} = mock_article(:post)
-    source = Repo.get_by!(Endpoint, type: :post, article_id: article.id)
 
-    plan =
-      Repo.transaction(fn ->
-        Repo.query!("SET LOCAL enable_seqscan = off")
+    query =
+      from(edge in Relation,
+        where: edge.source_article_id == ^article.id,
+        order_by: [desc: edge.first_seen_at, desc: edge.id],
+        limit: 20,
+        select: edge.id
+      )
 
-        Repo.query!(
-          "EXPLAIN SELECT id FROM cms.mention_current_edges " <>
-            "WHERE source_endpoint_id = $1 ORDER BY edge_key LIMIT 20",
-          [Ecto.UUID.dump!(source.id)]
-        ).rows
-      end)
+    assert {:ok, plan} =
+             Repo.transaction(fn ->
+               "off" =
+                 Repo.one!(
+                   from(a in Article,
+                     where: a.id == ^article.id,
+                     select: fragment("set_config('enable_seqscan', 'off', true)")
+                   )
+                 )
 
-    assert {:ok, rows} = plan
+               assert {:ok, plan} = Repo.explain(:all, query, wrap_in_transaction: false)
+               plan
+             end)
 
-    assert Enum.any?(rows, fn [line] ->
-             String.contains?(line, "mention_current_edge_source_window_index")
-           end)
+    assert String.contains?(plan, "mention_relations_source_article_id_page")
   end
 end

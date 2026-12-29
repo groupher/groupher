@@ -9,7 +9,7 @@ import { useState } from 'react'
 import Button from '~/ui/Buttons/Button'
 import HomeHeader from '~/unit/HomeHeader'
 
-import useSalon, { cn } from './salon'
+import useSalon from './salon'
 
 export default function BookDemo() {
   const s = useSalon()
@@ -24,14 +24,13 @@ export default function BookDemo() {
         <p className={s.p}>
           如果你的团队还想进一步了解 Groupher 以确定它是否能满足需求，我们很乐意提供帮助！
         </p>
-        <p className={cn(s.p, 'mb-10')}>我们会在约定时间以线上会议的形式提供使用前的各种咨询。</p>
+        <p className={`${s.p} mb-10`}>我们会在约定时间以线上会议的形式提供使用前的各种咨询。</p>
         <p className={s.p}>
-          {showV && (
+          {showV ? (
             <>
               请添加微信：<span className='bold-sm'>mydearxym</span>
             </>
-          )}
-          {!showV && (
+          ) : (
             <Button ghost onClick={() => setShowV(true)}>
               预约演示
             </Button>

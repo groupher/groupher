@@ -8,7 +8,6 @@ const LANDING_WALLPAPER_PATTERN_INTENSITY = 16
 export const HOME_COMMUNITY = {
   home: 'groupher',
   slug: 'home',
-  logo: '/groupher.png',
 }
 
 const LANDING_COMMUNITY = {

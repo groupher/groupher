@@ -27,8 +27,8 @@ defmodule GroupherServer.CMS.Trash do
   @default_batch_size 50
 
   @doc "Returns action through the `Trash` boundary."
-  @spec get_action(Ecto.UUID.t()) :: T.domain_res(TrashAction.t())
-  def get_action(ref) do
+  @spec action(Ecto.UUID.t()) :: T.domain_res(TrashAction.t())
+  def action(ref) do
     case Repo.get_by(TrashAction, hash_id: ref) do
       %TrashAction{} = action -> {:ok, action}
       nil -> {:error, CMS.Articles.ErrorCat.not_exist("TrashAction")}
@@ -72,7 +72,7 @@ defmodule GroupherServer.CMS.Trash do
   end
 
   def permanently_delete_action(ref, actor, opts) when is_binary(ref) do
-    with {:ok, action} <- get_action(ref) do
+    with {:ok, action} <- action(ref) do
       permanently_delete_action(action, actor, opts)
     end
   end
@@ -86,7 +86,7 @@ defmodule GroupherServer.CMS.Trash do
           keyword()
         ) :: T.domain_res(map())
   def permanently_delete_action_in_scope(ref, community_id, thread, %User{} = actor, opts \\ []) do
-    with {:ok, action} <- get_action(ref),
+    with {:ok, action} <- action(ref),
          true <- action.community_id == community_id,
          {:ok, ^thread} <- action_thread(action) do
       case permanently_delete_action_in_scope_loaded(

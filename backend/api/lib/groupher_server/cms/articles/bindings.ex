@@ -20,6 +20,6 @@ defmodule GroupherServer.CMS.Articles.Bindings do
     to: GroupherServer.CMS.Articles.Bindings.Persist
 
   @doc "Resolves one binding id for the supplied stable Article, optionally checking Community."
-  defdelegate get_by_id(article, binding_id, community_id),
+  defdelegate by_id(article, binding_id, community_id),
     to: GroupherServer.CMS.Articles.Bindings.Persist
 end

@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-12-19T13:10:05.586214+00:00",
+  "completed_windows": 72,
+  "required_windows": 162,
+  "distributed_c4_three_rounds": true,
+  "frozen_hashes_matched": 23,
+  "local_markdown_links": "passed",
+  "git_diff_check_exit": 0,
+  "matrix_complete": false,
+  "goal_complete": false,
+  "review_notified": false,
+  "negative_observations": "SQL baseline third background failed; G4/SQL third p95 ratio 1.181911, retained without replacing with median"
+}

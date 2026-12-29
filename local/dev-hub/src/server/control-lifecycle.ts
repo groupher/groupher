@@ -68,10 +68,11 @@ type TAliasCleanup = (environment: TEnvironment, run: TRun, directory: string) =
 const cleanupAliases: TAliasCleanup = async (environment, run, directory) => {
   if (environment.role !== 'secondary' || run.mode !== 'full') return
   if (!run.servicePorts) throw new Error('Cannot verify ownership of the missing service ports.')
+  const assigned = run.servicePorts
   const definitions = isolatedServiceDefinitions(
-    SERVICE_DEFINITIONS,
+    SERVICE_DEFINITIONS.filter((service) => !service.port || Object.hasOwn(assigned, service.id)),
     environment.slug,
-    run.servicePorts,
+    assigned,
     databaseTargetForEnvironment(environment, 'dev'),
   ).filter((service) => ISOLATED_CORE_SERVICE_IDS.has(service.id) && service.command)
   await new PortlessManager(definitions, undefined, directory).removeOwnedAliases()
@@ -96,9 +97,10 @@ async function finishStoppedRun(
       await delay(50)
     }
   }
+  // 端口仍由原run保留。外部别名命令不持有共享登记锁，提交前再次核验身份及端口。
+  await cleanup(environment, run, directory)
   await releaseRun(directory, identity, run.instanceId, {
     servicePorts: hubServicePorts(environment, run),
-    beforeRelease: () => cleanup(environment, run, directory),
   })
 }
 
@@ -121,14 +123,15 @@ export async function releaseExitingHub(
   identity: TCheckoutIdentity,
   directory: string,
   instanceId: string,
+  cleanup: TAliasCleanup = cleanupAliases,
 ): Promise<void> {
   const { environment, run } = await readRegisteredState(directory, identity)
   if (!run || run.instanceId !== instanceId) throw new Error('Exiting Hub no longer owns its run.')
   if (run.phase === 'starting') return
+  await cleanup(environment, run, directory)
   await releaseRun(directory, identity, instanceId, {
     exiting: true,
     servicePorts: hubServicePorts(environment, run),
-    beforeRelease: () => cleanupAliases(environment, run, directory),
   })
 }
 
@@ -192,8 +195,6 @@ export async function upControlOnly(
       child = spawn(
         process.execPath,
         [
-          '--import',
-          'tsx',
           options.entryPath ||
             fileURLToPath(
               new URL(

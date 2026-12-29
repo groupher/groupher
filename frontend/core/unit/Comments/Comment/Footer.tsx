@@ -1,9 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import { UPVOTE_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import CheckSVG from '~/icons/CheckBold'
-import UserBadge from '~/icons/UserBadge'
 import useCommentEmotion from '~/query/mutation/useCommentEmotion'
 import useCommentUpvote from '~/query/mutation/useCommentUpvote'
 import { authWarn } from '~/signal'
@@ -48,14 +47,14 @@ const Footer: FC<TProps> = ({ data, apiMode }) => {
         <div className={s.extra}>
           {isSolution && (
             <span className={s.anwser}>
-              <CheckSVG className={s.checkIcon} />
+              <Icon.Check className={s.checkIcon} />
               {t('comment.footer.solution')}
             </span>
           )}
 
           {isArticleAuthorUpvoted && (
             <div className={s.authorUpvote}>
-              <UserBadge className={s.upvoteIcon} />
+              <Icon.IdentificationBadge className={s.upvoteIcon} />
               {t('comment.footer.author_upvoted')}
             </div>
           )}

@@ -13,7 +13,155 @@ defmodule GroupherServer.Messaging do
   """
 
   alias GroupherServer.Messaging
-  alias Messaging.{Commands, Inbox, Mentions, Notifications, Notify}
+  alias Messaging.{Commands, Inbox, Mentions, Notifications, NotificationStore, Notify}
+
+  @doc """
+  按 CMS 已核实的原评论、回复或编辑发生更新展示。
+
+  ## Examples
+
+      Messaging.reconcile_comment_notice_in_transaction(confirmed_fact)
+  """
+  def reconcile_comment_notice_in_transaction(%{proof: :withdrawn} = fact) do
+    NotificationStore.withdraw(fact)
+  end
+
+  def reconcile_comment_notice_in_transaction(%{proof: :hidden} = fact) do
+    NotificationStore.visibility(fact)
+  end
+
+  def reconcile_comment_notice_in_transaction(%{proof: :confirmed} = fact) do
+    NotificationStore.reconcile(fact)
+  end
+
+  @doc """
+  在已核验的隔离事务内交接实际解答变化及原 Match 的站内依据。
+
+  ## Examples
+
+      Messaging.record_solution_notice_in_transaction(%{
+        recipient_id: match.recipient_id,
+        match_ref: match.match_ref,
+        actor_id: actor.id,
+        scope: {:binding, match.scope_ref},
+        target_ref: match.target_ref,
+        occurred_at: match.occurred_at,
+        source: {:resource_change, match.resource_occurrence, %{}},
+        proof: :subscription_withdrawn
+      })
+  """
+  defdelegate record_solution_notice_in_transaction(fact), to: NotificationStore
+
+  @doc """
+  评论原事务批量冻结直接站内设置。
+
+  ## Examples
+
+      Messaging.comment_channels_in_transaction([recipient.id])
+  """
+  defdelegate comment_channels_in_transaction(ids), to: Messaging.DirectPreferences
+
+  @doc """
+  在原评论权限核验事务中复核已登记的站内设置。
+
+  ## Examples
+
+      Messaging.comment_channel_in_transaction(event.payload)
+  """
+  defdelegate comment_channel_in_transaction(data), to: Messaging.DirectPreferences
+
+  @doc """
+  隔离联验中按已核准的原 Post、直接渠道与订阅证据统一归因。
+
+  ## Examples
+
+      Messaging.reconcile_isolated_post_in_transaction(fact, recipient, direct, subscriptions)
+  """
+  defdelegate reconcile_isolated_post_in_transaction(fact, recipient, direct, subscriptions),
+    to: Messaging.PostInbox,
+    as: :reconcile_in_transaction
+
+  @doc """
+  隔离任务确认原逻辑范围终止后，撤销整个 Post 发生。
+
+  ## Examples
+
+      Messaging.withdraw_isolated_post_in_transaction(fact, recipient)
+  """
+  defdelegate withdraw_isolated_post_in_transaction(fact, recipient),
+    to: Messaging.PostInbox,
+    as: :withdraw_in_transaction
+
+  @doc """
+  受信本人设置直接提及站内偏好。
+
+  ## Examples
+
+      Messaging.update_direct_preferences(actor, command_id, %{enabled: true, generation: 0})
+  """
+  defdelegate update_direct_preferences(actor, command_id, params),
+    to: Commands.UpdateDirectPreferences,
+    as: :execute
+
+  @doc """
+  首发事务冻结原提及的站内渠道证明。
+
+  ## Examples
+
+      Messaging.capture_direct_mention_proofs_in_transaction(fact, receipts)
+  """
+  defdelegate capture_direct_mention_proofs_in_transaction(fact, receipts),
+    to: Messaging.DirectPreferences,
+    as: :capture_in_transaction
+
+  @doc """
+  批量验证原提及站内资格。
+
+  ## Examples
+
+      Messaging.direct_mention_evidence_in_transaction([{fact, receipt}])
+  """
+  defdelegate direct_mention_evidence_in_transaction(pairs),
+    to: Messaging.DirectPreferences,
+    as: :evidence_in_transaction
+
+  @doc """
+  仅在隔离发布事务内投影已由来源核验的 Post 站内订阅事实。
+
+  ## Examples
+
+      Messaging.reconcile_isolated_post_subscription_in_transaction(verified_fact)
+  """
+  defdelegate reconcile_isolated_post_subscription_in_transaction(fact), to: NotificationStore
+
+  @doc """
+  隔离事务内仅撤销原 Match 对应的站内依据。
+
+  ## Examples
+
+      Messaging.withdraw_isolated_post_subscription_in_transaction(verified_fact, match_ref)
+  """
+  defdelegate withdraw_isolated_post_subscription_in_transaction(fact, match_ref),
+    to: NotificationStore
+
+  @doc """
+  在原调用方事务内认领已核准的关注事实。调用方先按账户 ID 升序锁定双方，
+  核实原关系、创建与删除证据，再传入原创建事件的稳定载荷。
+
+  ## Examples
+
+      Messaging.record_follow_fact_in_transaction(confirmed_fact, original_payload)
+  """
+  defdelegate record_follow_fact_in_transaction(fact, original), to: NotificationStore
+
+  @doc """
+  按已核实的 Ticket 业务发生写入或终止单条站内展示。
+
+  ## Examples
+
+      Messaging.record_ticket_notice_in_transaction(confirmed_ticket)
+  """
+  defdelegate record_ticket_notice_in_transaction(fact), to: NotificationStore
 
   @doc """
   Stores mention messages derived from an artiment and its parsed mentions.
@@ -65,6 +213,48 @@ defmodule GroupherServer.Messaging do
       Messaging.revoke_notice(notification_attrs, user)
   """
   def revoke_notice(attrs, from_user), do: Commands.RevokeNotice.run(attrs, from_user)
+
+  @doc """
+  在调用者事务中登记通知，返回结果及需合并更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.record_notice_in_transaction(notification_attrs, user)
+  """
+  def record_notice_in_transaction(attrs, from_user) do
+    Commands.SendNotice.record_in_transaction(attrs, from_user)
+  end
+
+  @doc """
+  同事务登记同一分组通知的可靠成员集合，返回需更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.record_notice_group_in_transaction(notification_attrs, deliveries)
+  """
+  def record_notice_group_in_transaction(attrs, deliveries) do
+    Commands.SendNotice.record_group_in_transaction(attrs, deliveries)
+  end
+
+  @doc """
+  在调用者事务中撤销通知成员，返回结果及需合并更新邮箱的收件人。
+
+  ## Examples
+
+      Messaging.revoke_notice_in_transaction(notification_attrs, user)
+  """
+  def revoke_notice_in_transaction(attrs, from_user) do
+    Commands.RevokeNotice.record_in_transaction(attrs, from_user)
+  end
+
+  @doc """
+  在身份脱离事务内移除已投递互动通知成员，返回需同步邮箱的收件人。
+
+  ## Examples
+
+      Messaging.detach_interaction_actor(user)
+  """
+  defdelegate detach_interaction_actor(actor), to: Messaging.Notices.Persist
 
   @doc """
   Returns the current user's paged direct-mention inbox.

@@ -1,9 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
-
-import BoldSVG from '~/icons/editor/Bold'
-import HighlightSVG from '~/icons/editor/Highlight'
-import LinkSVG from '~/icons/editor/Link'
-import StrikeSVG from '~/icons/editor/Strike'
 
 import useSalon, { cn } from '../../salon/battery_bento/rich_content/inline_tool_box'
 
@@ -17,19 +13,19 @@ const InlineToolBox: FC<TProps> = ({ hovering }) => {
   return (
     <div className={cn(s.wrapper, hovering && s.hover)}>
       <div className={s.item}>
-        <BoldSVG className={s.icon} />
+        <Icon.TextB className={s.icon} />
       </div>
 
       <div className={s.item}>
-        <StrikeSVG className={s.icon} />
+        <Icon.TextStrikethrough className={s.icon} />
       </div>
 
       <div className={s.item}>
-        <LinkSVG className={s.icon} />
+        <Icon.Link className={s.icon} />
       </div>
 
       <div className={cn(s.item, s.itemActive)}>
-        <HighlightSVG className={cn(s.icon, s.iconActive)} />
+        <Icon.Highlighter className={cn(s.icon, s.iconActive)} />
       </div>
     </div>
   )

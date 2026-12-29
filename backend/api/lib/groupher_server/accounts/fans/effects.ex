@@ -11,6 +11,8 @@ defmodule GroupherServer.Accounts.Fans.Effects do
   alias GroupherServer.{Accounts, FrontDesk, Jobs}
   alias Accounts.{Events, Model}
   alias Accounts.Achievements.Commands.Achieve
+  alias Accounts.Fans.Fact
+  alias Helper.ORM.AdvisoryLock
   alias Model.User
 
   @doc """
@@ -22,20 +24,25 @@ defmodule GroupherServer.Accounts.Fans.Effects do
   """
   @spec record_achievement(User.t(), :inc | :dec) :: {:ok, term()} | {:error, term()}
   def record_achievement(%User{} = target_user, operation) do
-    Achieve.apply_in_transaction(%User{id: target_user.id}, operation, :follow)
+    with {:ok, :acquired} <- AdvisoryLock.acquire!("achievement:user:#{target_user.id}") do
+      Achieve.apply_in_transaction(%User{id: target_user.id}, operation, :follow)
+    end
   end
 
   @doc """
-  Enqueues a semantic follow event in the caller's transaction.
+  从本次关系事实登记唯一的账户通知任务。
 
   ## Examples
 
-      Accounts.Fans.Effects.enqueue_event(:follow, follower, target_user)
+      Accounts.Fans.Effects.enqueue_event(fact)
   """
-  @spec enqueue_event(:follow | :undo_follow, User.t(), User.t()) ::
-          {:ok, term()} | {:error, term()}
-  def enqueue_event(event, %User{} = user, %User{} = target_user) do
-    Jobs.account_event(event, target_user.id, user.id)
+  @spec enqueue_event(Fact.t()) :: {:ok, term()} | {:error, term()}
+  def enqueue_event(%Fact{type: :user_followed, payload: payload}) do
+    Jobs.account_event(:follow, payload.recipient, payload.actor)
+  end
+
+  def enqueue_event(%Fact{type: :user_unfollowed, payload: payload}) do
+    Jobs.account_event(:undo_follow, payload.recipient, payload.actor)
   end
 
   @doc """

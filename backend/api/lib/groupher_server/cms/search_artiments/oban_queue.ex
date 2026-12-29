@@ -53,8 +53,8 @@ defmodule GroupherServer.CMS.SearchArtiments.ObanQueue do
       report_failure(job, Exception.format(:error, error, __STACKTRACE__))
       {:ok, :pass}
   catch
-    kind, reason ->
-      report_failure(job, Exception.format(kind, reason, __STACKTRACE__))
+    error_type, reason ->
+      report_failure(job, Exception.format(error_type, reason, __STACKTRACE__))
       {:ok, :pass}
   end
 

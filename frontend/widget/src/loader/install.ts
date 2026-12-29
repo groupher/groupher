@@ -1,4 +1,4 @@
-import { WIDGET_EVENT } from '@groupher/contracts/widget'
+import { WIDGET_EVENT, WIDGET_GRAPHQL_ROUTE } from '@groupher/contracts/widget'
 
 import type { Appearance } from './appearance'
 import { createLauncher } from './launcher'
@@ -61,15 +61,14 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
   }
 
   const moduleUrl = new URL(asset, script.src)
-  const endpoint = new URL('/api/graphql', script.src)
-  endpoint.searchParams.set('widgetId', widgetId)
+  const endpoint = new URL(`${WIDGET_GRAPHQL_ROUTE}?widgetId=${widgetId}`, script.src)
   let loading = false
   let disposed = false
   let runtime: WidgetRuntime | undefined
   const initialPageKey = script.dataset.pageKey?.trim()
-  let latestContext: WidgetPageContext | null | undefined = initialPageKey
-    ? { pageKey: initialPageKey }
-    : undefined
+  let latestContext: WidgetPageContext | null = {
+    pageKey: initialPageKey || window.location.pathname,
+  }
 
   const validContext = (payload: unknown): payload is WidgetPageContext | null => {
     if (payload === null) return true

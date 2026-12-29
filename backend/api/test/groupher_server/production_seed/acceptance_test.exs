@@ -1,8 +1,8 @@
 defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
   use GroupherServer.TestMate, async: false
+  alias GroupherServer.{Accounts, CMS, Passport, Repo}
   alias CMS.ProductionSeed
-  alias GroupherServer.{Accounts, CMS, Repo}
-  alias CMS.Model.GlobalPassport
+  alias Passport.Model.GlobalPassport
   alias ProductionSeed.{Run, LoginGrant, Logins}
   alias Accounts.Model.{User, OauthProvider, BrowserSession}
 
@@ -118,7 +118,8 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
   end
 
   test "expiry and unknown aliases cannot create sessions", %{database: db} do
-    {:ok, _} = ProductionSeed.bootstrap("first", db)
+    {:ok, manifest} = ProductionSeed.bootstrap("first", db)
+    user_id = manifest["users"]["author"]
     assert {:error, :seed_unknown_alias} = Logins.issue("first", "random", db)
     {:ok, grant} = Logins.issue("first", "author", db)
 
@@ -127,7 +128,7 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
     |> Repo.update!()
 
     assert {:error, :seed_invalid_credential} = Logins.redeem(grant.credential)
-    refute Repo.exists?(BrowserSession)
+    refute Repo.exists?(from(s in BrowserSession, where: s.user_id == ^user_id))
   end
 
   test "Node artifact seeds six node types and retries without duplicates", %{database: db} do
@@ -290,8 +291,12 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
   end
 
   test "public GraphQL callers cannot redeem an issued credential", %{database: db} do
-    {:ok, _} = ProductionSeed.bootstrap("first", db)
+    {:ok, manifest} = ProductionSeed.bootstrap("first", db)
+    user_id = manifest["users"]["author"]
     {:ok, grant} = Logins.issue("first", "author", db)
+    login_grant = Repo.get_by!(LoginGrant, user_id: user_id)
+    {:ok, outsider} = db_insert(:user)
+    assert {:ok, _} = Accounts.Profiles.BrowserSessions.create(outsider)
 
     query =
       "mutation($credential: String!) { redeemProductionSeedLogin(credential: $credential) { accessToken } }"
@@ -301,7 +306,8 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
                variables: %{"credential" => grant.credential}
              )
 
-    refute Repo.exists?(BrowserSession)
+    refute Repo.exists?(from(s in BrowserSession, where: s.user_id == ^user_id))
+    assert %{consumed_at: nil, session_ref: nil} = Repo.get!(LoginGrant, login_grant.id)
   end
 
   test "unexpected typed global grants are reported and never erased", %{database: db} do
@@ -376,8 +382,9 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
     run = Repo.get_by!(Run, run_id: run_id)
     user_id = get_in(run.manifest, ["users", alias_name])
 
-    (Repo.get_by(CMS.Model.GlobalPassport, user_id: user_id) || %CMS.Model.GlobalPassport{})
-    |> CMS.Model.GlobalPassport.changeset(%{user_id: user_id, is_root: true})
+    (Repo.get_by(GroupherServer.Passport.Model.GlobalPassport, user_id: user_id) ||
+       %GroupherServer.Passport.Model.GlobalPassport{})
+    |> GroupherServer.Passport.Model.GlobalPassport.changeset(%{user_id: user_id, is_root: true})
     |> Repo.insert_or_update!()
   end
 

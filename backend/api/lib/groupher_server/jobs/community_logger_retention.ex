@@ -1,8 +1,8 @@
 defmodule GroupherServer.Jobs.CommunityLoggerRetention do
   @moduledoc """
-  分批清理社区诊断事件和读取审计。
+  分批清理社区日志事件和读取审计。
 
-      Oban cron -> CMS.logs_prune -> 事件及审计表
+      Oban cron -> Monitor -> 事件及审计表
   """
   use Oban.Worker,
     queue: :default,
@@ -18,13 +18,17 @@ defmodule GroupherServer.Jobs.CommunityLoggerRetention do
   """
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    days = Application.fetch_env!(:groupher_server, :logger_retention_days)
-    cutoff = DateTime.utc_now() |> DateTime.add(-days, :day)
+    now = DateTime.utc_now()
+    event_days = Application.fetch_env!(:groupher_server, :logger_retention_days)
+    audit_days = Application.fetch_env!(:groupher_server, :logger_read_audit_retention_days)
+    event_cutoff = DateTime.add(now, -event_days, :day)
+    audit_cutoff = DateTime.add(now, -audit_days, :day)
 
-    case GroupherServer.CMS.logs_prune(cutoff, 1000) do
-      {:ok, %{more?: true}} -> {:snooze, 1}
-      {:ok, %{more?: false}} -> {:ok, :pass}
-      {:error, reason} -> {:error, reason}
+    with {:ok, logs} <-
+           GroupherServer.Monitor.prune_logs(event_cutoff, audit_cutoff, 1000),
+         {:ok, api} <-
+           GroupherServer.Monitor.prune_api_events(DateTime.add(now, -30, :day), 1000) do
+      if logs.more? or api.more?, do: {:snooze, 1}, else: {:ok, :pass}
     end
   end
 end

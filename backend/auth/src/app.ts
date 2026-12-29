@@ -22,6 +22,7 @@ import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { serialize } from 'hono/utils/cookie'
 
+import { isMcpLoginResume } from '../redirect-url'
 import {
   appendPhoenixTokenCookie,
   startOauthLink,
@@ -50,6 +51,7 @@ import {
   type TLinkedOauthAccount,
 } from './auth'
 import { createLinkIntent, decodeLinkState, encodeLinkState } from './link-intent'
+import { mcpSignInPage } from './mcp-sign-in-page'
 import { OAUTH_PROVIDERS, oauthProvider, type TOauthProvider } from './oauth-providers'
 import { createMemoryRateLimiter, type TRateLimitBinding } from './rate-limit'
 import { issueServiceToken, serviceJwks } from './service-auth'
@@ -102,13 +104,13 @@ const AUTH_CORE_ACTIONS = new Set([
 const FIRST_PARTY_AUTH_HOSTS = new Set([
   'groupher.com',
   'community.groupher.com',
-  'dash.groupher.com',
+  'ws.groupher.com',
 ])
 
 const LOCAL_AUTH_HOSTS = new Set([
   'groupher.localhost',
   'community.groupher.localhost',
-  'dash.groupher.localhost',
+  'ws.groupher.localhost',
 ])
 
 const isAllowedLocalAuthOrigin = (url: URL): boolean => {
@@ -118,7 +120,7 @@ const isAllowedLocalAuthOrigin = (url: URL): boolean => {
   const managed = process.env.DEV_HUB_MANAGED_ENVIRONMENT === 'true' && root !== ''
   const hosts = managed
     ? /^groupher(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.localhost$/.test(root)
-      ? new Set([root, `community.${root}`, `dash.${root}`])
+      ? new Set([root, `community.${root}`, `ws.${root}`])
       : new Set<string>()
     : LOCAL_AUTH_HOSTS
   return hosts.has(url.hostname) && (url.port === '' || url.port === '443')
@@ -191,6 +193,13 @@ export const mapBrowserSessionError = (
       error.code === AUTH_ERROR.OAUTH_LAST_LOGIN_METHOD
     ) {
       return { code: error.code, status: 409 }
+    }
+    if (
+      error.upstreamStatus === 401 ||
+      error.upstreamStatus === 403 ||
+      error.upstreamStatus === 503
+    ) {
+      return { code: error.code ?? fallbackCode, status: error.upstreamStatus }
     }
   }
 
@@ -299,6 +308,12 @@ export const createApp = ({
 
   app.use(AUTH_ROUTE.ROOT, authCors)
   app.use(AUTH_ROUTE.WILDCARD, authCors)
+
+  app.get('/', (context) => {
+    if (new URL(context.req.url).origin !== 'https://auth.groupher.com') return context.notFound()
+    context.header('Cache-Control', 'no-store')
+    return context.redirect('https://groupher.com/', 302)
+  })
 
   app.get('/health', (context) => context.json(createHealthResponse({ service: 'auth' })))
 
@@ -860,7 +875,12 @@ export const createApp = ({
       )
       if (cookie) {
         const candidate = new URL(decodeURIComponent(cookie))
-        if (isAllowedAuthOrigin(candidate.origin) && !candidate.username && !candidate.password) {
+        if (
+          (isAllowedAuthOrigin(candidate.origin) ||
+            isMcpLoginResume(candidate, process.env.AUTH_COOKIE_DOMAIN)) &&
+          !candidate.username &&
+          !candidate.password
+        ) {
           target = candidate.toString()
         }
       }
@@ -935,6 +955,11 @@ export const createApp = ({
     let session: Awaited<ReturnType<typeof completeRegistration>> | undefined
     try {
       const summary = await readRegistration(ref)
+      const resume = URL.parse(summary.returnTo || '')
+      const mcpReturnTo =
+        resume && isMcpLoginResume(resume, process.env.AUTH_COOKIE_DOMAIN)
+          ? resume.toString()
+          : undefined
       session = await completeRegistration(ref, body.login, {
         userAgentSummary: context.req.header('user-agent')?.slice(0, 255),
       })
@@ -946,11 +971,48 @@ export const createApp = ({
       headers.delete('location')
       headers.set('content-type', 'application/json')
       headers.append('set-cookie', clearCookie())
-      return new Response(JSON.stringify({ done: true }), { status: 200, headers })
+      return new Response(JSON.stringify({ done: true, returnTo: mcpReturnTo }), {
+        status: 200,
+        headers,
+      })
     } catch {
       if (session) await revokeSession(session.browserSessionRef).catch(() => undefined)
       return context.json({ code: 'REGISTRATION_FAILED' }, 400, noStore())
     }
+  })
+
+  app.get('/api/auth/signin', async (context) => {
+    const request = context.req.raw
+    const url = new URL(request.url)
+    const callbacks = url.searchParams.getAll('callbackUrl')
+    const callback = callbacks.length === 1 ? URL.parse(callbacks[0]) : null
+    if (!callback || !isMcpLoginResume(callback, process.env.AUTH_COOKIE_DOMAIN)) {
+      return authHandler(request)
+    }
+
+    try {
+      const [csrf, providers] = await Promise.all([
+        authHandler(new Request(new URL('/api/auth/csrf', url), { headers: request.headers })),
+        listProviders(),
+      ])
+      if (csrf.ok) {
+        const { csrfToken } = (await csrf.json()) as { csrfToken?: unknown }
+        if (typeof csrfToken === 'string' && csrfToken.length > 0) {
+          return mcpSignInPage(
+            request,
+            callback.href,
+            providers
+              .filter(({ state }) => state === 'open' || state === 'existing')
+              .map(({ provider }) => provider),
+            csrfToken,
+            csrf.headers.getSetCookie(),
+          )
+        }
+      }
+    } catch {
+      // Keep the MCP return address intact when sign-in dependencies are unavailable.
+    }
+    return mcpSignInPage(request, callback.href, [])
   })
 
   app.on(['GET', 'POST'], AUTH_ROUTE.ROOT, (context) => authHandler(context.req.raw))

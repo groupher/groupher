@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.Snapshot.Query do
   alias CMS.Gate.Context.Scope.Doc, as: DocContext
   alias CMS.Model.{ArticleBinding, Comment, CommentLifecycle}
 
-  @doc "Loads summaries for one snapshot kind and returns them keyed by id."
+  @doc "Loads summaries for one snapshot type and returns them keyed by id."
   @spec load_summaries(:user | :article | :comment, atom() | nil, [term()]) :: map()
   def load_summaries(_kind, _thread, []), do: %{}
 
@@ -89,10 +89,11 @@ defmodule GroupherServer.CMS.Snapshot.Query do
 
   defp comment_summary(thread, %Comment{} = comment, _state) do
     comment = Repo.preload(comment, :body)
+    {:ok, %{digest: digest}} = CMS.FrontDesk.project(comment.body, [:digest])
 
     %{
       id: comment.id,
-      body_digest: String.slice(comment.body.digest, 0, 120),
+      body_digest: String.slice(digest, 0, 120),
       article_id: comment.article_id,
       thread: thread,
       updated_at: comment.updated_at

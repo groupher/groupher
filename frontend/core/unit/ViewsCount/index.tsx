@@ -1,6 +1,6 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
-import ViewedSVG from '~/icons/article/Viewed'
 import type { TSpace } from '~/spec'
 
 import useSalon, { cn } from './salon'
@@ -17,7 +17,7 @@ const ViewsCount: FC<TProps> = ({ count, ...spacing }) => {
 
   return isHighLight ? (
     <div className={cn(s.wrapper, s.highLight)}>
-      <ViewedSVG className={s.viewIcon} />
+      <Icon.Eye className={s.viewIcon} />
       <div
         className={cn(s.count, count === undefined && 'view-count-slot-list')}
         aria-label='views'
@@ -27,7 +27,7 @@ const ViewsCount: FC<TProps> = ({ count, ...spacing }) => {
     </div>
   ) : (
     <div className={s.wrapper}>
-      <ViewedSVG className={s.viewIcon} />
+      <Icon.Eye className={s.viewIcon} />
       <div
         className={cn(s.count, count === undefined && 'view-count-slot-list')}
         aria-label='views'

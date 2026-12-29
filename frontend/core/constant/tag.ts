@@ -1,5 +1,6 @@
+import { getIconFilePath } from '@groupher/icons/iconhub'
+
 import type { TMarkerValue } from '~/spec'
-import { getIconFilePath } from '~/ui/IconHub/sprite'
 
 import { MARKER } from './marker'
 

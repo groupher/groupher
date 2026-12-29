@@ -1,0 +1,10 @@
+GroupAggregate  (cost=0.39..6855.35 rows=5 width=16) (actual time=4.727..20.406 rows=5 loops=1)
+  Group Key: consumer
+  Buffers: shared hit=290 read=174 dirtied=35
+  ->  Index Only Scan using interaction_todos_unfinished_target_index on interaction_todos  (cost=0.39..6854.31 rows=198 width=8) (actual time=2.007..20.337 rows=88 loops=1)
+        Heap Fetches: 710
+        Buffers: shared hit=290 read=174 dirtied=35
+Planning:
+  Buffers: shared hit=215
+Planning Time: 3.651 ms
+Execution Time: 20.525 ms

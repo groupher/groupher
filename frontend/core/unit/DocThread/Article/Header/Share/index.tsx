@@ -1,5 +1,5 @@
-import ArrowSimpleSVG from '~/icons/ArrowSimple'
-import ShareNetworkSVG from '~/icons/ShareNetwork'
+import * as Icon from '@groupher/icons/site'
+
 import Tooltip from '~/ui/Tooltip'
 
 import { SHARE_ACTIONS } from '../constant'
@@ -24,9 +24,9 @@ export default function Share() {
       }
     >
       <button type='button' className={s.actionBtn}>
-        <ShareNetworkSVG className={s.actionIcon} />
+        <Icon.ShareNetwork className={s.actionIcon} />
         <span className={s.actionText}>Share</span>
-        <ArrowSimpleSVG className={s.actionArrow} />
+        <Icon.CaretLeft className={s.actionArrow} />
       </button>
     </Tooltip>
   )

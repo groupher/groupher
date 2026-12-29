@@ -1,4 +1,4 @@
-import fixture from '../fixtures/pagination-default-v1.json'
+import fixture from '../fixtures/pagination-default-v1.json' with { type: 'json' }
 
 /** Shared transport shape for the platform pagination fallback. */
 export type TPaginationDefaultV1 = {

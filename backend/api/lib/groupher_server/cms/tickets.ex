@@ -30,9 +30,9 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Returns a Gate-scoped feedback directory page."
-  def feedback_page(kind, community, args, actor \\ nil) do
+  def feedback_page(type, community, args, actor \\ nil) do
     CMS.Tickets.FeedbackReads.snapshot(fn ->
-      CMS.Tickets.FeedbackDirectory.page(kind, community, args, actor)
+      CMS.Tickets.FeedbackDirectory.page(type, community, args, actor)
     end)
   end
 
@@ -41,6 +41,9 @@ defmodule GroupherServer.CMS.Tickets do
 
   @doc "Reads both directions of an internal Ticket dependency."
   defdelegate dependencies(community, id, actor), to: Query
+
+  @doc "Returns the static page size for Ticket offset reads."
+  defdelegate default_page_size(), to: Query
 
   @doc "Pages public User Tickets for one Community."
   def page_public(%Community{} = community, filter \\ %{}, pagi \\ nil) do
@@ -53,11 +56,11 @@ defmodule GroupherServer.CMS.Tickets do
   end
 
   @doc "Returns the public User Ticket selected by its Community number."
-  def public_ticket(%Community{} = community, inner_id), do: Query.get_public(community, inner_id)
+  def public_ticket(%Community{} = community, inner_id), do: Query.public(community, inner_id)
 
   @doc "Returns one internal Ticket after read_internal Gate admission."
   def internal_ticket(%Community{} = community, ticket_id, %User{} = actor) do
-    Query.get_internal(community, ticket_id, actor)
+    Query.internal(community, ticket_id, actor)
   end
 
   @doc "Pages internal Activity for one Ticket after Ticket Gate admission."

@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.Comments.Query do
         -> GraphQL / Comments facade
         -> CMS.Comments
         -> Query
-        -> Gate scope -> QueryBuilder / Pagi -> Repo -> PageProjection
+        -> Gate scope -> Pagi -> Repo -> PageProjection
         -> persisted summary (no read-side repair)
   """
 
@@ -23,7 +23,7 @@ defmodule GroupherServer.CMS.Comments.Query do
     Comments.Query.Contract
   }
 
-  alias CMS.{Dashboard.PagiMode, FrontDesk, QueryBuilder}
+  alias CMS.{Dashboard.PagiMode, FrontDesk}
   alias Accounts.Model.User
   alias CMS.Gate.Context.Scope.Comment, as: CommentContext
   alias CMS.Gate.Context.Scope.Article, as: ArticleContext
@@ -281,7 +281,6 @@ defmodule GroupherServer.CMS.Comments.Query do
            |> where([comment], comment.author_id == ^user_id),
          query <- if(thread, do: where(query, [comment], comment.thread == ^thread), else: query),
          query <- restrict_to_visible_parent_bindings(query, actor, thread),
-         query <- QueryBuilder.filter_pack(query, Map.delete(filter, :sort)),
          {:ok, paged} <-
            ORM.pagi(query, pagi,
              for: Comment,

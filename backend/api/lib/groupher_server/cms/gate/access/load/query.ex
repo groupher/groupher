@@ -164,8 +164,8 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
   end
 
   defp community_passport_scopes(%User{} = actor, community) do
-    with {:ok, global} <- CMS.Passport.load_global_scope(actor),
-         {:ok, scoped_community} <- CMS.Passport.load_community_scope(actor, community) do
+    with {:ok, global} <- GroupherServer.Passport.global_scope(actor),
+         {:ok, scoped_community} <- CMS.Gate.PassportAccess.community_scope(actor, community) do
       {:ok, %{global: global, community: scoped_community}}
     else
       {:error, _reason} -> {:error, ErrorCat.permission_denied()}
@@ -177,7 +177,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
   end
 
   defp article_passport_scope(%User{} = actor, %Article{} = article) do
-    CMS.Passport.load_article_scope(actor, article)
+    CMS.Gate.PassportAccess.article_scope(actor, article)
   end
 
   defp article_passport_scope(_actor, _article), do: {:ok, nil}
@@ -315,7 +315,7 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
   end
 
   defp access_scopes(%User{} = actor, community, article) do
-    case CMS.Passport.load_access_scopes(actor, community, article) do
+    case CMS.Gate.PassportAccess.access_scopes(actor, community, article) do
       {:ok, scopes} -> {:ok, scopes}
       {:error, _reason} -> {:error, ErrorCat.permission_denied()}
     end

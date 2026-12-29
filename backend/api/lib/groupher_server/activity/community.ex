@@ -12,9 +12,9 @@ defmodule GroupherServer.Activity.Community do
 
   @contracts %{
     docs_approval_policy_changed: Event.contract([:before, :after], [], [:community_log]),
-    blocker_created: Event.contract([], [:kind, :ref, :reason], [:community_log]),
-    blocker_released: Event.contract([], [:kind, :ref, :reason], [:community_log]),
-    blocker_terminated: Event.contract([], [:kind, :ref, :reason], [:community_log]),
+    blocker_created: Event.contract([], [:type, :ref, :reason], [:community_log]),
+    blocker_released: Event.contract([], [:type, :ref, :reason], [:community_log]),
+    blocker_terminated: Event.contract([], [:type, :ref, :reason], [:community_log]),
     setup_failed: Event.contract([], [:stage, :reason_code, :state], [:community_log]),
     setup_retried: Event.contract([], [:stage, :state], [:community_log]),
     activated: Event.contract([], [:state], [:community_log]),
@@ -170,7 +170,7 @@ defmodule GroupherServer.Activity.Community do
 
       Activity.Community.project(log, :community_log)
   """
-  def project(log, surface), do: Event.project(__MODULE__, log, surface)
+  def project(log, surface), do: Event.project(__MODULE__, normalize_legacy_kind(log), surface)
 
   @doc """
   Lists the Community actions exposed on a public Activity surface.
@@ -212,4 +212,21 @@ defmodule GroupherServer.Activity.Community do
       target_snapshot: %{}
     }
   end
+
+  defp normalize_legacy_kind(%{action: action, metadata: metadata} = log)
+       when action in [:blocker_created, :blocker_released, :blocker_terminated] and
+              is_map(metadata) do
+    case metadata do
+      %{kind: kind} ->
+        %{log | metadata: metadata |> Map.delete(:kind) |> Map.put(:type, kind)}
+
+      %{"kind" => kind} ->
+        %{log | metadata: metadata |> Map.delete("kind") |> Map.put("type", kind)}
+
+      _ ->
+        log
+    end
+  end
+
+  defp normalize_legacy_kind(log), do: log
 end

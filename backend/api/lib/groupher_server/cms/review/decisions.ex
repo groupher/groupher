@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.Review.Decisions do
   import Ecto.Query
 
   alias GroupherServer.{AlertWall, CMS, Repo}
-  alias CMS.ArtimentMentions.MentionsGraph.Revision, as: Revision
+  alias CMS.Articles.PostPublicationJoint
   alias CMS.Articles.WorkingCopy.History.Query, as: ArticleHistory
   alias CMS.Model.{ArticleCoAuthor, ArticlePublic, Author}
   alias CMS.Review.Const
@@ -35,7 +35,7 @@ defmodule GroupherServer.CMS.Review.Decisions do
 
   defp do_apply_in_transaction(target_key, scope_key, action, actor, operation_ref) do
     with true <- Repo.in_transaction?(),
-         {:ok, context} <- CMS.Review.load_for_update(target_key, scope_key),
+         {:ok, context} <- CMS.Review.Target.target_for_review_transition(target_key, scope_key),
          {:ok, :pass} <- require_platform_scope_for_shared_comment(context, scope_key),
          {:ok, :pass} <- reject_author_review(context, actor),
          attrs <- request_scope(context),
@@ -44,7 +44,9 @@ defmodule GroupherServer.CMS.Review.Decisions do
          {:ok, :pass} <- update_restrictions(context, action, requests, actor, operation_ref),
          {:ok, :pass} <- update_wall(attrs, action, operation_ref),
          {:ok, :pass} <- CMS.Review.Requests.supersede_scope_in_transaction(attrs, operation_ref),
-         {:ok, :pass} <- bump_graph(context) do
+         {:ok, _} <- PostPublicationJoint.finish_review(context, operation_ref),
+         {:ok, _} <- CMS.Comments.NoticeFact.finish_review(context, operation_ref),
+         {:ok, _} <- CMS.SearchArtiments.SourceJoint.review(context, operation_ref) do
       {:ok, :pass}
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
@@ -58,13 +60,13 @@ defmodule GroupherServer.CMS.Review.Decisions do
          scope_key
        )
        when thread in @shared_comment_threads and scope_key != "platform" do
-    {:error, CMS.Passport.ErrorCat.permission_denied()}
+    {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
   end
 
   defp require_platform_scope_for_shared_comment(_context, _scope_key), do: {:ok, :pass}
 
   defp reject_author_review(%{type: :comment, target: %{author_id: author_id}}, %{id: author_id}) do
-    {:error, CMS.Passport.ErrorCat.permission_denied()}
+    {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
   end
 
   defp reject_author_review(
@@ -74,7 +76,7 @@ defmodule GroupherServer.CMS.Review.Decisions do
        when is_binary(article_id) and is_integer(user_id) do
     case Repo.get(Author, author_id) do
       %Author{user_id: ^user_id} ->
-        {:error, CMS.Passport.ErrorCat.permission_denied()}
+        {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
 
       _ ->
         reject_article_contributor_review(article_id, user_id)
@@ -85,7 +87,7 @@ defmodule GroupherServer.CMS.Review.Decisions do
        when not is_nil(author_id) and is_integer(user_id) do
     case Repo.get(Author, author_id) do
       %Author{user_id: ^user_id} ->
-        {:error, CMS.Passport.ErrorCat.permission_denied()}
+        {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
 
       _ ->
         {:ok, :pass}
@@ -104,12 +106,12 @@ defmodule GroupherServer.CMS.Review.Decisions do
       )
 
     if Repo.exists?(coauthor_query) do
-      {:error, CMS.Passport.ErrorCat.permission_denied()}
+      {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
     else
       case Repo.get(ArticlePublic, article_id) do
         %ArticlePublic{snapshot_id: snapshot_id} ->
           case ArticleHistory.contributor_to_snapshot?(article_id, snapshot_id, user_id) do
-            {:ok, true} -> {:error, CMS.Passport.ErrorCat.permission_denied()}
+            {:ok, true} -> {:error, CMS.Gate.PassportAccess.ErrorCat.permission_denied()}
             {:ok, false} -> {:ok, :pass}
             {:error, _reason} -> {:error, CMS.ErrorCat.invalid_review_block()}
           end
@@ -138,8 +140,6 @@ defmodule GroupherServer.CMS.Review.Decisions do
   defp request_scope(%{type: :comment, target: comment, scope_key: scope_key}) do
     %{type: :comment, comment_id: comment.id, community_id: scope_community_id(scope_key)}
   end
-
-  defp request_scope(_context), do: %{}
 
   defp update_restrictions(context, action, requests, actor, operation_ref) do
     CMS.Comments.Summary.for_lifecycle(context.lifecycle, operation_ref, fn ->
@@ -209,10 +209,6 @@ defmodule GroupherServer.CMS.Review.Decisions do
   end
 
   defp restriction_scope(context), do: context.scope_key
-
-  defp bump_graph(%{type: :comment}), do: Revision.bump()
-  defp bump_graph(%{target: %{id: _article_id}}), do: Revision.bump()
-  defp bump_graph(_), do: {:ok, :pass}
 
   defp wall_target(%{type: :article, article_id: id, community_id: community_id}) do
     %{owner: :cms, target_type: :article, target_id: id, community_id: community_id}

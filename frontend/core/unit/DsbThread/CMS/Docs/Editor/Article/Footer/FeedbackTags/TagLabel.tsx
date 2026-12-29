@@ -1,6 +1,5 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
-
-import CheckedSVG from '~/icons/CheckBold'
 
 import useSalon from './salon/tag_label'
 
@@ -17,7 +16,7 @@ const TagLabel: FC<TProps> = ({ label, active, onClick }) => {
     <button type='button' className={s.wrapper} aria-pressed={active} onClick={onClick}>
       {active && (
         <span className={s.activeSign}>
-          <CheckedSVG className={s.checkIcon} />
+          <Icon.Check className={s.checkIcon} />
         </span>
       )}
       {label}

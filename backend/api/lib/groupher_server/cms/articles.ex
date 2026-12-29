@@ -380,7 +380,7 @@ defmodule GroupherServer.CMS.Articles do
   @spec trashed_article(Ecto.UUID.t(), Community.t(), atom(), term()) ::
           T.domain_res(CMS.Model.TrashedArticle.t())
   def trashed_article(ref, %Community{id: community_id}, thread, actor) do
-    Trash.get_in_scope(ref, community_id, thread, actor)
+    Trash.in_scope(ref, community_id, thread, actor)
   end
 
   @doc "Sinks one stable Article through the shared Gate and aggregate lock."

@@ -1,5 +1,6 @@
+import * as Logo from '@groupher/icons/logos'
+
 import useTrans from '~/hooks/useTrans'
-import GithubSVG from '~/icons/social/Github'
 
 import useSalon from '../salon/tech_stacks/github_card'
 
@@ -11,7 +12,7 @@ export default function GithubCard() {
 
   return (
     <div className={s.wrapper}>
-      <GithubSVG className={s.githubIcon} />
+      <Logo.GitHub className={s.githubIcon} />
 
       <div className={s.topping}>
         <div className={s.githubTitle} style={s.gradientTextStyle}>

@@ -1,0 +1,60 @@
+mutation EmotionToDoc($article: ArticlePathInput!, $emotion: ArticleEmotion!, $commandId: ID!) {
+  emotionToDoc(article: $article, emotion: $emotion, commandId: $commandId) {
+    commandId
+    previewRequested
+    reactionOutcome
+    articleStats {
+      ...ArticleStatsFields
+    }
+    interactionState {
+      ...ArticleInteractionStateFields
+    }
+  }
+}
+
+fragment ArticleStatsFields on ArticleStats {
+  community
+  thread
+  innerId
+  views
+  viewsRevision
+  upvotesCount
+  commentsCount
+  collectsCount
+  commentsParticipants {
+    ref
+    login
+    nickname
+    avatar
+  }
+  commentsParticipantsCount
+  interactionRevision
+  commentsRevision
+  emotionCounts {
+    type
+    count
+  }
+  snapshotAt
+}
+
+fragment ArticleInteractionStateFields on ArticleInteractionState {
+  community
+  thread
+  innerId
+  interactionRevision
+  viewerHasUpvoted
+  publishedUpvotesCount
+  publishedViewerHasUpvoted
+  viewerHasCollected
+  collectRevision
+  publishedCollectsCount
+  publishedViewerHasCollected
+  emotionStates {
+    type
+    revision
+    publishedCount
+    viewerHasReacted
+    publishedViewerHasReacted
+  }
+  viewerEmotion
+}

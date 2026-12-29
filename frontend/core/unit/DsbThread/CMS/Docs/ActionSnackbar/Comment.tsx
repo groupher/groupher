@@ -1,7 +1,7 @@
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import ChatCircleTextSVG from '~/icons/ChatCircleText'
 
 import { DOC_ACTION_LABEL_KEY } from './constant'
 import useSalon from './salon/comment'
@@ -13,7 +13,7 @@ const Comment: FC = () => {
 
   return (
     <button type='button' className={s.button} aria-label={label} title={label}>
-      <ChatCircleTextSVG className={s.icon} />
+      <Icon.ChatCircleText className={s.icon} />
     </button>
   )
 }

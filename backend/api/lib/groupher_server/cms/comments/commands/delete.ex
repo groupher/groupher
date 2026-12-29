@@ -19,7 +19,16 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
 
   alias Accounts.Model.User
   alias CMS.FrontDesk
-  alias CMS.Comments.{Lifecycle, ErrorCat, Persist, Solution}
+
+  alias CMS.Comments.{
+    Lifecycle,
+    ErrorCat,
+    Persist,
+    ResourceSolution,
+    ResourceSubscription,
+    Solution
+  }
+
   alias CMS.Comments.Commands.CommentConfirmation, as: Confirmation
   alias CMS.Comments.Effects
   alias CMS.Model.{Article, Comment, Community, PinnedComment}
@@ -50,11 +59,24 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
 
   receipt_pipeline execute_pipeline(comment, actor, command_id, community) do
     gate(fn candidate ->
-      CMS.Gate.check_comment_in_transaction(actor, :delete, candidate, community)
+      with {:ok, _} <- prepare_resource(candidate, community) do
+        CMS.Gate.check_comment_in_transaction(actor, :delete, candidate, community)
+      end
     end)
 
     change(fn {canonical, article}, operation_ref ->
-      delete_new(canonical, article, actor, command_id, operation_ref)
+      with {:ok, result} <- delete_new(canonical, article, actor, command_id, operation_ref),
+           {:ok, _} <-
+             ResourceSolution.capture(
+               article,
+               canonical,
+               actor,
+               community,
+               operation_ref,
+               :deletion
+             ) do
+        {:ok, result}
+      end
     end)
 
     confirm(fn result -> {:ok, confirmation(result)} end)
@@ -81,6 +103,12 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
     confirm(fn result -> {:ok, confirmation(result)} end)
     present(fn confirmation -> delete_result(confirmation, comment.id, community) end)
   end
+
+  defp prepare_resource(%Comment{thread: :post} = comment, community) do
+    ResourceSubscription.prepare(comment.article_id, community.id)
+  end
+
+  defp prepare_resource(_, _), do: {:ok, :outside}
 
   defp delete_result(%Confirmation{data: data}, comment_id, community) do
     delete_result(%{command_id: data["command_id"]}, comment_id, community)
@@ -134,9 +162,14 @@ defmodule GroupherServer.CMS.Comments.Commands.Delete do
              operation_ref
            ),
          {:ok, _} <- Lifecycle.transition(comment.id, :deleted, operation_ref),
+         {:ok, :terminated} <- CMS.Interactions.terminate("comment", [comment.id]),
          {:ok, deleted} <- Persist.tombstone(comment, @delete_hint),
+         {:ok, _} <- CMS.Mentions.remove_in_transaction({:comment, comment.id}),
+         {:ok, _} <- CMS.Comments.NoticeFact.recheck_in_transaction(comment, operation_ref, :all),
          {:ok, _} <- record_article_metric(article, operation_ref, :comment_deleted),
-         {:ok, _} <- enqueue_delete_effects(comment, article, actor, operation_ref) do
+         {:ok, _} <- enqueue_delete_effects(comment, article, actor, operation_ref),
+         {:ok, _} <-
+           CMS.SearchArtiments.SourceJoint.comment(article, comment, operation_ref, :delete) do
       {:ok, %{comment: deleted, article: article, command_id: command_id}}
     end
   end

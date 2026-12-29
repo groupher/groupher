@@ -1,0 +1,42 @@
+[
+  {
+    "file": "backend/api/lib/groupher_server/accounts/collect_folders/commands/add.ex",
+    "sha256": "76ae0d3e600868195dc89ad4200d8a9e24264c7bee1208a98486270ddb82dc9b",
+    "evidence": "source inspection only; no measured lock duration"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/accounts/collect_folders/commands/remove.ex",
+    "sha256": "3f4f5bdbafe6eb3d914c883131a3c47d7f0cb0b8dc88b2ecbef3c32fad70893c",
+    "evidence": "source inspection only; no measured lock duration"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/accounts/collect_folders/commands/delete.ex",
+    "sha256": "6630205b7d271fd10e1b212996b7d0749cff9672c0c2e46abe9f0465c8c2c078",
+    "evidence": "source inspection only; no measured lock duration"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/articles/trash.ex",
+    "sha256": "ee1a5fc84bc3d25a313a8d5a68ac6b2f75045d75c3e061d8bdd8a2fea4afe29d",
+    "evidence": "source inspection only; no measured lock duration"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/comments/commands/delete.ex",
+    "sha256": "4fce5908cf35ed42b01f1291fa88cb908f993cf3290a4ee59a582660ee7d3e26",
+    "evidence": "source inspection only; no measured lock duration"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/interactions/persist.ex",
+    "sha256": "e74b5e9cdf69a6a3e23f2bd7f8908157b1719223ebab76082e00e7db1073c6e7",
+    "evidence": "source inspection only; no measured lock duration"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/outbox/dispatcher.ex",
+    "sha256": "61cb79b242a571b363fccebcf34ae65cf5c196ea2c63a879e26b3e7840c03938",
+    "evidence": "source inspection only; no measured lock duration"
+  },
+  {
+    "file": "backend/api/lib/groupher_server/cms/outbox/worker_registry.ex",
+    "sha256": "9b725937037435785984bb88a05302ec95f8e18b61f5b528034b7faa175efdbd",
+    "evidence": "source inspection only; no measured lock duration"
+  }
+]

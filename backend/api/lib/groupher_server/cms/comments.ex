@@ -27,7 +27,7 @@ defmodule GroupherServer.CMS.Comments do
   }
 
   alias __MODULE__.Solution
-  alias GroupherServer.{Accounts, CMS}
+  alias GroupherServer.{Accounts, Analysis, CMS}
 
   alias Accounts.Model.User
 
@@ -59,11 +59,6 @@ defmodule GroupherServer.CMS.Comments do
   @spec comment_view(Comment.t(), User.t() | nil) :: T.domain_res(Comment.t())
   def comment_view(%Comment{} = comment, viewer \\ nil) do
     InteractionResponse.one(comment, viewer)
-  end
-
-  @doc "Reads one Comment reached through a stored Mention, without reading its parent body."
-  def mentioned_comment(community, locator, viewer \\ nil) do
-    FrontDesk.mentioned_comment(community, locator, viewer)
   end
 
   @doc "Returns one bounded Article-scoped Comment reconciliation batch."
@@ -321,6 +316,38 @@ defmodule GroupherServer.CMS.Comments do
       |> CommandResult.build()
     end
   end
+
+  @doc "Creates a comment and records the non-Post contribution in the command transaction."
+  def create_contributing_comment(thread, article, body, %User{} = user, command_id) do
+    thread
+    |> Create.create(article, body, user, command_id, true)
+    |> CommandResult.build()
+    |> revalidate_contribution(user, thread != :post)
+  end
+
+  @doc "Replies and records the contribution in the command transaction."
+  def reply_with_contribution(
+        %Comment{} = comment,
+        body,
+        %User{} = user,
+        command_id,
+        community_slug
+      )
+      when is_binary(community_slug) do
+    with {:ok, %Community{} = community} <- FrontDesk.community(community_slug) do
+      comment
+      |> Create.reply(body, user, command_id, community, true)
+      |> CommandResult.build()
+      |> revalidate_contribution(user, true)
+    end
+  end
+
+  defp revalidate_contribution({:ok, _result} = success, user, true) do
+    Analysis.revalidate_comment_user(user.id)
+    success
+  end
+
+  defp revalidate_contribution(result, _user, _enabled), do: result
 
   @doc "Pins the supplied comment using the actor and command identity."
   @spec pin_comment(Comment.t() | T.id(), User.t(), Ecto.UUID.t()) ::

@@ -1,0 +1,4044 @@
+{
+  "code_candidate": "94401c13b9fb4ead51ee10a94e7250c5b0768338",
+  "reports": [
+    {
+      "run": "interaction-upstream-native-r2",
+      "report_sha256": "ab42349b6d56e8e9c4b2b9a4b2143447738e191c867843f39b3a8c4f90a56aa8",
+      "commit": "94401c13b9fb4ead51ee10a94e7250c5b0768338",
+      "revision": "9cd465a66148f1f8564277fb73830c147050be893e46bfdb707307b966fee29c",
+      "plan": "aeb714129575880293872a33a7577e2ecf8afd5c1738d7840f60422407ce5c4c",
+      "status": 0,
+      "samples": [
+        {
+          "key": "post.upvote/first",
+          "operation": "UpvotePost",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 24,
+            "query-us": 102664,
+            "queue-us": 7550,
+            "rows": 34,
+            "select-count": 25,
+            "sql-count": 30,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "post.upvote/replay",
+          "operation": "UpvotePost",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "4baef5801cbcb82a92ed5d406579a37f35a724a60139080d8b1a435e5f8f1d06",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 5,
+            "query-us": 10582,
+            "queue-us": 1243,
+            "rows": 29,
+            "select-count": 24,
+            "sql-count": 26,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "post.undo-upvote/first",
+          "operation": "UndoUpvotePost",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+          "metrics": {
+            "author-query-growth": 4,
+            "decode-us": 9,
+            "query-us": 14210,
+            "queue-us": 18720,
+            "rows": 35,
+            "select-count": 26,
+            "sql-count": 31,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "post.undo-upvote/replay",
+          "operation": "UndoUpvotePost",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "421e746c2685d8c86c46193fed09901b366e29a73c08d431dfef06cb27d33c63",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 4,
+            "query-us": 9871,
+            "queue-us": 1310,
+            "rows": 30,
+            "select-count": 25,
+            "sql-count": 27,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.upvote/first",
+          "operation": "UpvoteComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "51747d442422a7fd6cfb54215d5a93648e05db283f78d82fa798e68ce11e21e6",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 27,
+            "query-us": 60805,
+            "queue-us": 5268,
+            "rows": 44,
+            "select-count": 33,
+            "sql-count": 39,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.upvote/replay",
+          "operation": "UpvoteComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "51747d442422a7fd6cfb54215d5a93648e05db283f78d82fa798e68ce11e21e6",
+          "metrics": {
+            "author-query-growth": 1,
+            "decode-us": 11,
+            "query-us": 19521,
+            "queue-us": 985,
+            "rows": 16,
+            "select-count": 9,
+            "sql-count": 11,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.upvote/duplicate",
+          "operation": "UpvoteComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "51747d442422a7fd6cfb54215d5a93648e05db283f78d82fa798e68ce11e21e6",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 11,
+            "query-us": 32738,
+            "queue-us": 840,
+            "rows": 37,
+            "select-count": 29,
+            "sql-count": 33,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.upvote/undo",
+          "operation": "UndoUpvoteComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "cb8c9331de7e3b10870a7a76ff92531b11ea99523b5d5908c9fe87596b7a463c",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 19,
+            "query-us": 33311,
+            "queue-us": 994,
+            "rows": 43,
+            "select-count": 33,
+            "sql-count": 38,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.emotion/first",
+          "operation": "EmotionToComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "51cce0010cec13cd887b6d197476f3423385d9534a086e2d2d3067641c8d7867",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 14,
+            "query-us": 36176,
+            "queue-us": 888,
+            "rows": 47,
+            "select-count": 36,
+            "sql-count": 42,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.emotion/replay",
+          "operation": "EmotionToComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "51cce0010cec13cd887b6d197476f3423385d9534a086e2d2d3067641c8d7867",
+          "metrics": {
+            "author-query-growth": 1,
+            "decode-us": 8,
+            "query-us": 18967,
+            "queue-us": 801,
+            "rows": 16,
+            "select-count": 9,
+            "sql-count": 11,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.emotion/duplicate",
+          "operation": "EmotionToComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "51cce0010cec13cd887b6d197476f3423385d9534a086e2d2d3067641c8d7867",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 63,
+            "query-us": 289060,
+            "queue-us": 10305,
+            "rows": 40,
+            "select-count": 32,
+            "sql-count": 36,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "comment.emotion/undo",
+          "operation": "UndoEmotionToComment",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in"
+          },
+          "document": "66086caa172086f990ab4d9e681302dd625caa2e54307d6b9c661b55556b6dbf",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 28,
+            "query-us": 37595,
+            "queue-us": 922,
+            "rows": 46,
+            "select-count": 36,
+            "sql-count": 41,
+            "transactions": 2
+          }
+        }
+      ]
+    },
+    {
+      "run": "interaction-upstream-background",
+      "report_sha256": "001b01fa466274f568c2b388818942394f25e76fe4d349ee19961e29454f904e",
+      "commit": "94401c13b9fb4ead51ee10a94e7250c5b0768338",
+      "revision": "9cd465a66148f1f8564277fb73830c147050be893e46bfdb707307b966fee29c",
+      "plan": "5f245e21aff65667c6a979b14a31beb71b396890323550ad5a2091874c255804",
+      "status": 0,
+      "samples": [
+        {
+          "key": "background.outbox/dispatch-backlog",
+          "operation": "OutboxDispatcher",
+          "status": "collected",
+          "dimensions": {
+            "backlog": 120,
+            "batch": 1,
+            "handedOff": 100
+          },
+          "metrics": {
+            "author-query-growth": 0,
+            "decode-us": 11,
+            "query-us": 69067,
+            "queue-us": 23,
+            "rows": 301,
+            "select-count": 2,
+            "sql-count": 4,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "background.outbox/dispatch-backlog",
+          "operation": "OutboxDispatcher",
+          "status": "collected",
+          "dimensions": {
+            "backlog": 20,
+            "batch": 2,
+            "handedOff": 20
+          },
+          "metrics": {
+            "author-query-growth": 0,
+            "decode-us": 2,
+            "query-us": 3351,
+            "queue-us": 15,
+            "rows": 61,
+            "select-count": 2,
+            "sql-count": 4,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "background.outbox/dispatch-backlog",
+          "operation": "OutboxDispatcher",
+          "status": "collected",
+          "dimensions": {
+            "backlog": 0,
+            "batch": 3,
+            "handedOff": 0
+          },
+          "metrics": {
+            "author-query-growth": 0,
+            "decode-us": 0,
+            "query-us": 904,
+            "queue-us": 14,
+            "rows": 0,
+            "select-count": 1,
+            "sql-count": 1,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "background.oban/schedule-repair",
+          "operation": "OutboxScheduleCheck",
+          "status": "collected",
+          "dimensions": {
+            "phase": "scheduled",
+            "fixtureMissing": 0
+          },
+          "metrics": {
+            "author-query-growth": 0,
+            "decode-us": 0,
+            "query-us": 925,
+            "queue-us": 25,
+            "rows": 0,
+            "scheduler-scanned": 0,
+            "select-count": 1,
+            "sql-count": 1,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "background.oban/schedule-repair",
+          "operation": "OutboxScheduleCheck",
+          "status": "collected",
+          "dimensions": {
+            "phase": "repair",
+            "fixtureMissing": 4
+          },
+          "metrics": {
+            "author-query-growth": 0,
+            "decode-us": 7,
+            "query-us": 4598,
+            "queue-us": 11,
+            "rows": 12,
+            "select-count": 13,
+            "sql-count": 17,
+            "transactions": 2
+          }
+        },
+        {
+          "key": "background.projection/post-upvote-publication",
+          "operation": "InteractionPublication",
+          "status": "collected",
+          "dimensions": {
+            "sources": 1,
+            "phase": "first",
+            "roles": 3
+          },
+          "metrics": {
+            "author-query-growth": 5,
+            "decode-us": 40,
+            "query-us": 62955,
+            "queue-us": 1783,
+            "rows": 61,
+            "select-count": 34,
+            "sql-count": 66,
+            "transactions": 16
+          }
+        },
+        {
+          "key": "background.projection/post-upvote-publication",
+          "operation": "InteractionPublication",
+          "status": "collected",
+          "dimensions": {
+            "sources": 1,
+            "phase": "idle",
+            "roles": 3
+          },
+          "metrics": {
+            "author-query-growth": 0,
+            "decode-us": 0,
+            "query-us": 4528,
+            "queue-us": 88,
+            "rows": 0,
+            "select-count": 8,
+            "sql-count": 12,
+            "transactions": 10
+          }
+        }
+      ]
+    },
+    {
+      "run": "interaction-upstream-n-plus-one",
+      "report_sha256": "c292e221f0fe820a4b7876f388b58a9809eb809a49f68f522d82fb16561583dc",
+      "commit": "94401c13b9fb4ead51ee10a94e7250c5b0768338",
+      "revision": "9cd465a66148f1f8564277fb73830c147050be893e46bfdb707307b966fee29c",
+      "plan": "6336e74b79754c8d19ca5aeb7fb192259bd24b37efd12e02bcdc07526c46608a",
+      "status": 0,
+      "samples": [
+        {
+          "key": "comment.page/author-scaling",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 10,
+            "identity": "guest",
+            "api": "offset",
+            "configRevision": 0,
+            "authors": 5
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 46,
+            "query-us": 60709,
+            "queue-us": 12632,
+            "rows": 141,
+            "select-count": 40,
+            "sql-count": 40,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/author-scaling",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 50,
+            "identity": "guest",
+            "api": "offset",
+            "configRevision": 0,
+            "authors": 5
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 45,
+            "query-us": 71793,
+            "queue-us": 27225,
+            "rows": 580,
+            "select-count": 39,
+            "sql-count": 39,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/offset-next-page",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 10,
+            "identity": "guest",
+            "page": 1,
+            "api": "offset",
+            "configRevision": 0,
+            "authors": 5
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 31,
+            "query-us": 224063,
+            "queue-us": 4596,
+            "rows": 141,
+            "select-count": 40,
+            "sql-count": 40,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/offset-next-page",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 10,
+            "identity": "guest",
+            "page": 2,
+            "api": "offset",
+            "configRevision": 0,
+            "authors": 5
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 35,
+            "query-us": 114266,
+            "queue-us": 40739,
+            "rows": 137,
+            "select-count": 35,
+            "sql-count": 35,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/cursor-next-page",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 10,
+            "identity": "guest",
+            "page": 1,
+            "api": "cursor",
+            "configRevision": 1,
+            "authors": 5
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 20,
+            "query-us": 44591,
+            "queue-us": 3780,
+            "rows": 142,
+            "select-count": 39,
+            "sql-count": 39,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/cursor-next-page",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 10,
+            "identity": "guest",
+            "page": 2,
+            "api": "cursor",
+            "configRevision": 1,
+            "authors": 5
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 12,
+            "query-us": 35660,
+            "queue-us": 3938,
+            "rows": 136,
+            "select-count": 34,
+            "sql-count": 34,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/nested",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 2,
+            "replies": 1,
+            "identity": "guest",
+            "api": "offset",
+            "configRevision": 0,
+            "pinned": 1,
+            "requestedSize": 10,
+            "authors": 5
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 5,
+            "decode-us": 65,
+            "query-us": 248189,
+            "queue-us": 7853,
+            "rows": 78,
+            "select-count": 46,
+            "sql-count": 46,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "post.page/selection-scaling",
+          "operation": "PagedPosts",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "guest",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "pagi.offset.size"
+          },
+          "document": "bcc1a93f2b39ed64c153be8fba4fb39cafcfed068e99ddacad005e85c75d4d74",
+          "metrics": {
+            "author-query-growth": 1,
+            "decode-us": 10,
+            "query-us": 22149,
+            "queue-us": 309,
+            "rows": 7,
+            "select-count": 9,
+            "sql-count": 9,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "post.page/selection-scaling",
+          "operation": "PagedPosts",
+          "status": "collected",
+          "dimensions": {
+            "size": 20,
+            "identity": "guest",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "pagi.offset.size"
+          },
+          "document": "bcc1a93f2b39ed64c153be8fba4fb39cafcfed068e99ddacad005e85c75d4d74",
+          "metrics": {
+            "author-query-growth": 1,
+            "decode-us": 7,
+            "query-us": 21576,
+            "queue-us": 290,
+            "rows": 64,
+            "select-count": 9,
+            "sql-count": 9,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "doc.page/selection-scaling",
+          "operation": "PagedDocs",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "guest",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "pagi.offset.size"
+          },
+          "document": "df8494a1250b0264dfeed0536bce015959fb7e30029710fe51e0beff2f3deca2",
+          "metrics": {
+            "author-query-growth": 1,
+            "decode-us": 9,
+            "query-us": 29758,
+            "queue-us": 379,
+            "rows": 7,
+            "select-count": 9,
+            "sql-count": 9,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "doc.page/selection-scaling",
+          "operation": "PagedDocs",
+          "status": "collected",
+          "dimensions": {
+            "size": 20,
+            "identity": "guest",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "pagi.offset.size"
+          },
+          "document": "df8494a1250b0264dfeed0536bce015959fb7e30029710fe51e0beff2f3deca2",
+          "metrics": {
+            "author-query-growth": 1,
+            "decode-us": 6,
+            "query-us": 29671,
+            "queue-us": 315,
+            "rows": 64,
+            "select-count": 9,
+            "sql-count": 9,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/selection-scaling",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "guest",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "pagi.offset.size"
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 5,
+            "decode-us": 33,
+            "query-us": 32125,
+            "queue-us": 2541,
+            "rows": 54,
+            "select-count": 44,
+            "sql-count": 44,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.page/selection-scaling",
+          "operation": "PagedComments",
+          "status": "collected",
+          "dimensions": {
+            "size": 20,
+            "identity": "guest",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "pagi.offset.size"
+          },
+          "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+          "metrics": {
+            "author-query-growth": 5,
+            "decode-us": 56,
+            "query-us": 34057,
+            "queue-us": 2695,
+            "rows": 567,
+            "select-count": 44,
+            "sql-count": 44,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "article.interaction-states/batch-scaling",
+          "operation": "ArticleInteractionStates",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "paths"
+          },
+          "document": "530181c56d0c97833155cada8b09b762e7870f2d47b564934a39d9f849269be4",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 6,
+            "query-us": 6551,
+            "queue-us": 1240,
+            "rows": 21,
+            "select-count": 16,
+            "sql-count": 16,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "article.interaction-states/batch-scaling",
+          "operation": "ArticleInteractionStates",
+          "status": "collected",
+          "dimensions": {
+            "size": 20,
+            "identity": "signed-in",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "paths"
+          },
+          "document": "530181c56d0c97833155cada8b09b762e7870f2d47b564934a39d9f849269be4",
+          "metrics": {
+            "author-query-growth": 2,
+            "decode-us": 5,
+            "query-us": 7422,
+            "queue-us": 1177,
+            "rows": 344,
+            "select-count": 16,
+            "sql-count": 16,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.viewer-states/batch-scaling",
+          "operation": "CommentViewerStates",
+          "status": "collected",
+          "dimensions": {
+            "size": 1,
+            "identity": "signed-in",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "commentInnerIds"
+          },
+          "document": "e035aae8f583c0d1af2789f71ca0267b4b8b623d22e7f160a969e15e4732719c",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 5,
+            "query-us": 9072,
+            "queue-us": 1205,
+            "rows": 26,
+            "select-count": 24,
+            "sql-count": 24,
+            "transactions": 0
+          }
+        },
+        {
+          "key": "comment.viewer-states/batch-scaling",
+          "operation": "CommentViewerStates",
+          "status": "collected",
+          "dimensions": {
+            "size": 20,
+            "identity": "signed-in",
+            "fixture": "n-plus-one-v1",
+            "scalePath": "commentInnerIds"
+          },
+          "document": "e035aae8f583c0d1af2789f71ca0267b4b8b623d22e7f160a969e15e4732719c",
+          "metrics": {
+            "author-query-growth": 3,
+            "decode-us": 7,
+            "query-us": 11318,
+            "queue-us": 1055,
+            "rows": 235,
+            "select-count": 24,
+            "sql-count": 24,
+            "transactions": 0
+          }
+        }
+      ]
+    }
+  ],
+  "n_plus_one": {
+    "summary_sha256": "4c4763e374b4660ce561865b2e714472eefe5c04b7cf3a18db5ba2fb1d31842d",
+    "blocking": false,
+    "errors": [],
+    "groups": [
+      {
+        "key": "comment.page/selection-scaling",
+        "records": [1, 20],
+        "operation": "PagedComments",
+        "identity": "guest",
+        "sql": [44, 44],
+        "selects": [44, 44],
+        "classification": "growth-review",
+        "sources": [
+          {
+            "source": "comment_bodies",
+            "verb": "SELECT",
+            "counts": [3, 3],
+            "delta": 0,
+            "increases": 3,
+            "decreases": 3,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 2,
+            "decreases": 2,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "counts": [8, 8],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "comment_bodies",
+            "verb": "SELECT",
+            "fingerprint": "ba692852800c9c7a1c891b26f7261bc34efe8cb78ea00b9d27c24c866809f358",
+            "counts": [0, 3],
+            "bindings": [0, 2],
+            "delta": 3,
+            "classification": "growth-review"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "143f71dde6024e1821273a82b08a49918485473c4ee4e469b7d389783c41b05b",
+            "counts": [0, 2],
+            "bindings": [0, 1],
+            "delta": 2,
+            "classification": "growth-review"
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "4901f356fab724ebea70b55182a441461364988160990b38bfa3f3645dcbf78c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "160db418485e6b614c68436ed4a36b743902faa57c32bc99a044da4f41a22fcb",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "1ce4a21794127a3c9a8ed539120fd295316b9d8382aa84bef9b14c44dcba920a",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "2647e8789743718b6e82299af3b3467de79513f0164b5e9d567b910f090282e4",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "36b568b11d579d78b8328b53621bc7778dcefe4c047ea7ac533c79bd6484d20c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "698b25a12d14d1426f0da79eac876b4e581e60a725783b76adf85a541339526e",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "6eeefdf45992fbf38cb552181b6fe9ebaec8fa1a0f3d330c068a5e76f6a2ec60",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "b0d0cc28f5e9449e6104a9638d0e6a5a096210781a21790dd9e1e2f4917b721e",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "e2e89b821eb68b336fbc827d3663f2764e3a5c4afacdf3998f477a49da8f3720",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396",
+            "counts": [4, 4],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [5, 5],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [5, 5],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+            "counts": [4, 2],
+            "bindings": [2, 1],
+            "delta": -2,
+            "classification": "bounded"
+          },
+          {
+            "source": "comment_bodies",
+            "verb": "SELECT",
+            "fingerprint": "b85c995f8b9a320720a8e39a9f4a6896e2b02546e4e74149c67aa42fe2d40830",
+            "counts": [3, 0],
+            "bindings": [2, 0],
+            "delta": -3,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "comment.viewer-states/batch-scaling",
+        "records": [1, 20],
+        "operation": "CommentViewerStates",
+        "identity": "signed-in",
+        "sql": [24, 24],
+        "selects": [24, 24],
+        "classification": "repeated",
+        "sources": [
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [3, 3],
+            "delta": 0,
+            "increases": 1,
+            "decreases": 1,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "counts": [3, 3],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "143f71dde6024e1821273a82b08a49918485473c4ee4e469b7d389783c41b05b",
+            "counts": [0, 1],
+            "bindings": [0, 1],
+            "delta": 1,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "4901f356fab724ebea70b55182a441461364988160990b38bfa3f3645dcbf78c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "8a559d5465f0ec12ea5213762cb3c0be79a0383a9a23f994883d16a1ed411831",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [2, 2],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [2, 2],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+            "counts": [2, 1],
+            "bindings": [2, 1],
+            "delta": -1,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "doc.page/selection-scaling",
+        "records": [1, 20],
+        "operation": "PagedDocs",
+        "identity": "guest",
+        "sql": [9, 9],
+        "selects": [9, 9],
+        "classification": "bounded",
+        "sources": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [4, 4],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "0ed9fe92da86edfb35d2863aa9edfb10d28ef83871f80e3996847a7022b0cc51",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "84076b16c32cc8e66457d8608e8cf5ba729884ba81e9d0bf64224a79c19d698d",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "a91f39aa97429c474e345da7fa4606ed06ab4f3c1412e4ff022ef72c5cefbb67",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "cb35eb2067c520ce0210f6793d9d13c9432a83b5305be0cfe6422e2837a2d2f7",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "407cd853bcd5a0e0e09694fff72602016a87e4cfcbf6fa3b5e73fdbed215575c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "post.page/selection-scaling",
+        "records": [1, 20],
+        "operation": "PagedPosts",
+        "identity": "guest",
+        "sql": [9, 9],
+        "selects": [9, 9],
+        "classification": "bounded",
+        "sources": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [4, 4],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "0ed9fe92da86edfb35d2863aa9edfb10d28ef83871f80e3996847a7022b0cc51",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "94e3f7b09a6bcb23d877624717974ad8e332accd551bbec84d204263a0e77d5e",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "9a3c14046f62d63c814d76a1e8ed4c7d974a9b8e16c722f0624fa67dcd9bf2d2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "b3df07b6ab2e5e847638ecc2dc3204f4c38d56d96cb5b7e2183f97d5357543f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "407cd853bcd5a0e0e09694fff72602016a87e4cfcbf6fa3b5e73fdbed215575c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "article.interaction-states/batch-scaling",
+        "records": [1, 20],
+        "operation": "ArticleInteractionStates",
+        "identity": "signed-in",
+        "sql": [16, 16],
+        "selects": [16, 16],
+        "classification": "bounded",
+        "sources": [
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 1,
+            "decreases": 1,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 1,
+            "decreases": 1,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [4, 4],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "1b81be452dfa19f4cbae49f2d46071b7571c664180735bda04f0f18f09dd5e90",
+            "counts": [0, 1],
+            "bindings": [0, 1],
+            "delta": 1,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "143f71dde6024e1821273a82b08a49918485473c4ee4e469b7d389783c41b05b",
+            "counts": [0, 1],
+            "bindings": [0, 1],
+            "delta": 1,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "ae206a7cfeb9fde9db63bcd29b67c8bf048929d67cd188a14c6b7cbf51de0028",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "fingerprint": "37aedcf64f31485252a3a813c795c4fcf158ef85a49ad78a1050fd324a26ac2c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "fingerprint": "be059132f90c62c2d0ed0201b9f444c90bf956fce654843f390b5fff95badd62",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "d1a5b59c227a0ca2087b1a59d9b8e24d1fc0353691995703b5fbc304df81297b",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "407cd853bcd5a0e0e09694fff72602016a87e4cfcbf6fa3b5e73fdbed215575c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "e6e141b697396035cd462b561df6ab8084b70b681f51457a6877ddb457c11228",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "fingerprint": "8e4d21f84fe76fafc050ae558e340d8ebd65252939307fd9dd422569433a730c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+            "counts": [1, 0],
+            "bindings": [1, 0],
+            "delta": -1,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+            "counts": [1, 0],
+            "bindings": [1, 0],
+            "delta": -1,
+            "classification": "bounded"
+          }
+        ]
+      }
+    ]
+  },
+  "final_candidate_n_plus_one": {
+    "code_candidate": "090c0ccb48f586a6491d95d1e2217f8f55a8f307",
+    "report_sha256": "aabdf323f8032b4527dfcb9b139fd32d9a62e432cbf5020ff628ea694965bc38",
+    "summary_sha256": "3dd402646a1382eaa7d01040cdefd998d28653408e3916baf65a4223221e7436",
+    "revision": "ce2c1e4e347798a4ca746f9cc3d99befd5c1fca4aeb34a23a4d9c003bac8553b",
+    "plan": "4239e8b367fe888910c0f2fe9a6e86a357f8cbe44d03957e5a3eced3386df2fd",
+    "blocking": false,
+    "errors": [],
+    "groups": [
+      {
+        "key": "comment.page/selection-scaling",
+        "records": [1, 20],
+        "operation": "PagedComments",
+        "identity": "guest",
+        "sql": [44, 44],
+        "selects": [44, 44],
+        "classification": "growth-review",
+        "sources": [
+          {
+            "source": "comment_bodies",
+            "verb": "SELECT",
+            "counts": [3, 3],
+            "delta": 0,
+            "increases": 3,
+            "decreases": 3,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 2,
+            "decreases": 2,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "counts": [8, 8],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [5, 5],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "comment_bodies",
+            "verb": "SELECT",
+            "fingerprint": "ba692852800c9c7a1c891b26f7261bc34efe8cb78ea00b9d27c24c866809f358",
+            "counts": [0, 3],
+            "bindings": [0, 2],
+            "delta": 3,
+            "classification": "growth-review"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "143f71dde6024e1821273a82b08a49918485473c4ee4e469b7d389783c41b05b",
+            "counts": [0, 2],
+            "bindings": [0, 1],
+            "delta": 2,
+            "classification": "growth-review"
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "4901f356fab724ebea70b55182a441461364988160990b38bfa3f3645dcbf78c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "689c8c18ce99807d20c6d73d56e7304027fa28f287d91f1a767d4b1a4413b861",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "160db418485e6b614c68436ed4a36b743902faa57c32bc99a044da4f41a22fcb",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "1ce4a21794127a3c9a8ed539120fd295316b9d8382aa84bef9b14c44dcba920a",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "2647e8789743718b6e82299af3b3467de79513f0164b5e9d567b910f090282e4",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "36b568b11d579d78b8328b53621bc7778dcefe4c047ea7ac533c79bd6484d20c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "698b25a12d14d1426f0da79eac876b4e581e60a725783b76adf85a541339526e",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "6eeefdf45992fbf38cb552181b6fe9ebaec8fa1a0f3d330c068a5e76f6a2ec60",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "b0d0cc28f5e9449e6104a9638d0e6a5a096210781a21790dd9e1e2f4917b721e",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "e2e89b821eb68b336fbc827d3663f2764e3a5c4afacdf3998f477a49da8f3720",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396",
+            "counts": [4, 4],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [5, 5],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [5, 5],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+            "counts": [4, 2],
+            "bindings": [2, 1],
+            "delta": -2,
+            "classification": "bounded"
+          },
+          {
+            "source": "comment_bodies",
+            "verb": "SELECT",
+            "fingerprint": "b85c995f8b9a320720a8e39a9f4a6896e2b02546e4e74149c67aa42fe2d40830",
+            "counts": [3, 0],
+            "bindings": [2, 0],
+            "delta": -3,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "comment.viewer-states/batch-scaling",
+        "records": [1, 20],
+        "operation": "CommentViewerStates",
+        "identity": "signed-in",
+        "sql": [24, 24],
+        "selects": [24, 24],
+        "classification": "repeated",
+        "sources": [
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [3, 3],
+            "delta": 0,
+            "increases": 1,
+            "decreases": 1,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "counts": [3, 3],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 1,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "143f71dde6024e1821273a82b08a49918485473c4ee4e469b7d389783c41b05b",
+            "counts": [0, 1],
+            "bindings": [0, 1],
+            "delta": 1,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_asset_refs",
+            "verb": "SELECT",
+            "fingerprint": "425e7a76e43586b6fa03e4d9982d550c2598c0181f240aef97145a2bc3382516",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "4fcb8611790663e8c0e8e48b16939cc1ca07520cc0d24f7fa8f0dc807aa3695d",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "fingerprint": "32c677d1235b353f646f4fc88b032420e2658f1abd25cfea22c34c4157a6ca8f",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "fingerprint": "fa2715831860eaffbc59ef1a5648cbd7c786cd5740f851109b70f8a01f7093bd",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_stats",
+            "verb": "SELECT",
+            "fingerprint": "8e04526d4b125dcecb07378a02581a0ce3d0237ed1818cf2eedbd68346322e33",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "4901f356fab724ebea70b55182a441461364988160990b38bfa3f3645dcbf78c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "455b12a5fccaed472a4f8606d89c454d2eede2b581f0425f4966f5d95d282116",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "7e35591fa36274d681b8f4be678466bbbbd3d29112f69762dbff00d5c96d98a1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "comments",
+            "verb": "SELECT",
+            "fingerprint": "8a559d5465f0ec12ea5213762cb3c0be79a0383a9a23f994883d16a1ed411831",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "0ddee616f077e769e00fbb160a7cdcdbf8cd21798d36bd6f5024d8f4e3f4f396",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [2, 2],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [2, 2],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "repeated"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "3f8ec50d88180e615a271a0e7869814254e5c4bc672b981101e0ccd70337f029",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "f7f0e491a9f7ce2c0e653ca280ff623d250ae9993a794d76c96a291db5d32a59",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "fingerprint": "6bfe6e78637f6e68d93bdfe31d75714053a997d6467485d15f772149dcdf03f5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_solutions",
+            "verb": "SELECT",
+            "fingerprint": "b784535d78a31e611103425341691db425052bddd128562ec72c5c939fe2c5e0",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "post_states",
+            "verb": "SELECT",
+            "fingerprint": "8fc017b2ff7e65e25757e7ab9b94854d71f1f85e390ac6727d90c056a530ee47",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+            "counts": [2, 1],
+            "bindings": [2, 1],
+            "delta": -1,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "doc.page/selection-scaling",
+        "records": [1, 20],
+        "operation": "PagedDocs",
+        "identity": "guest",
+        "sql": [9, 9],
+        "selects": [9, 9],
+        "classification": "bounded",
+        "sources": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [4, 4],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "0ed9fe92da86edfb35d2863aa9edfb10d28ef83871f80e3996847a7022b0cc51",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "84076b16c32cc8e66457d8608e8cf5ba729884ba81e9d0bf64224a79c19d698d",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "a91f39aa97429c474e345da7fa4606ed06ab4f3c1412e4ff022ef72c5cefbb67",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "cb35eb2067c520ce0210f6793d9d13c9432a83b5305be0cfe6422e2837a2d2f7",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "407cd853bcd5a0e0e09694fff72602016a87e4cfcbf6fa3b5e73fdbed215575c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "post.page/selection-scaling",
+        "records": [1, 20],
+        "operation": "PagedPosts",
+        "identity": "guest",
+        "sql": [9, 9],
+        "selects": [9, 9],
+        "classification": "bounded",
+        "sources": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [4, 4],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "0ed9fe92da86edfb35d2863aa9edfb10d28ef83871f80e3996847a7022b0cc51",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "94e3f7b09a6bcb23d877624717974ad8e332accd551bbec84d204263a0e77d5e",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "9a3c14046f62d63c814d76a1e8ed4c7d974a9b8e16c722f0624fa67dcd9bf2d2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "b3df07b6ab2e5e847638ecc2dc3204f4c38d56d96cb5b7e2183f97d5357543f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "407cd853bcd5a0e0e09694fff72602016a87e4cfcbf6fa3b5e73fdbed215575c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "b3ec45dfbe3b0f5e3740067e5439bb58bf74da835cc3484f407a184757b603d1",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          }
+        ]
+      },
+      {
+        "key": "article.interaction-states/batch-scaling",
+        "records": [1, 20],
+        "operation": "ArticleInteractionStates",
+        "identity": "signed-in",
+        "sql": [16, 16],
+        "selects": [16, 16],
+        "classification": "bounded",
+        "sources": [
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 1,
+            "decreases": 1,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 1,
+            "decreases": 1,
+            "fixedRepeated": 0,
+            "possibleShapeChange": true
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "counts": [4, 4],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "counts": [2, 2],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "counts": [1, 1],
+            "delta": 0,
+            "increases": 0,
+            "decreases": 0,
+            "fixedRepeated": 0,
+            "possibleShapeChange": false
+          }
+        ],
+        "fingerprints": [
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "1b81be452dfa19f4cbae49f2d46071b7571c664180735bda04f0f18f09dd5e90",
+            "counts": [0, 1],
+            "bindings": [0, 1],
+            "delta": 1,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "143f71dde6024e1821273a82b08a49918485473c4ee4e469b7d389783c41b05b",
+            "counts": [0, 1],
+            "bindings": [0, 1],
+            "delta": 1,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "ae206a7cfeb9fde9db63bcd29b67c8bf048929d67cd188a14c6b7cbf51de0028",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_publics",
+            "verb": "SELECT",
+            "fingerprint": "37aedcf64f31485252a3a813c795c4fcf158ef85a49ad78a1050fd324a26ac2c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "article_snapshot_posts",
+            "verb": "SELECT",
+            "fingerprint": "be059132f90c62c2d0ed0201b9f444c90bf956fce654843f390b5fff95badd62",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "8f0c3f6d34694691d5459761883c1e038eb76c34a1f3b6b629ed830a45c16d75",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "9457f4fba9bc1d396a67d4bbc36436f8541238ee6091d583878da275180b698f",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "b526dcf0d68a36c16db397499f3a6c5a69c67905e18e546b5186638514291d33",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "articles",
+            "verb": "SELECT",
+            "fingerprint": "d1a5b59c227a0ca2087b1a59d9b8e24d1fc0353691995703b5fbc304df81297b",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "communities",
+            "verb": "SELECT",
+            "fingerprint": "d94ab0cbabb7032d44fddbbdab7c93d43404b244fd595a4bfb5ef2286d27edf5",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_dashboards",
+            "verb": "SELECT",
+            "fingerprint": "e97d37ff57d2ae0c9079c766bd194e7940ad7198bef36029bcefb72a53d97250",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_lifecycles",
+            "verb": "SELECT",
+            "fingerprint": "0a2d4fc5cbcee7201c555bcf1fc1e7e7f826171ad1db316e5d369b553b0e85f2",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "407cd853bcd5a0e0e09694fff72602016a87e4cfcbf6fa3b5e73fdbed215575c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "community_tags",
+            "verb": "SELECT",
+            "fingerprint": "e6e141b697396035cd462b561df6ab8084b70b681f51457a6877ddb457c11228",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "pinned_articles",
+            "verb": "SELECT",
+            "fingerprint": "8e4d21f84fe76fafc050ae558e340d8ebd65252939307fd9dd422569433a730c",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "f19ec408b644b1af2c9c90ba76b2d4074aa163f43803778b200eb134329f8fb4",
+            "counts": [1, 1],
+            "bindings": [1, 1],
+            "delta": 0,
+            "classification": "bounded"
+          },
+          {
+            "source": "authors",
+            "verb": "SELECT",
+            "fingerprint": "a886ef18d01967cc1cb5f19876e7361c481c120850a1eea6e373ae6647d1a9cf",
+            "counts": [1, 0],
+            "bindings": [1, 0],
+            "delta": -1,
+            "classification": "bounded"
+          },
+          {
+            "source": "users",
+            "verb": "SELECT",
+            "fingerprint": "28b96e7dbdfd5c22a25bf21dcd0b16a14ad93a5d21fd9e8c385327df04940380",
+            "counts": [1, 0],
+            "bindings": [1, 0],
+            "delta": -1,
+            "classification": "bounded"
+          }
+        ]
+      }
+    ],
+    "samples": [
+      {
+        "key": "comment.page/author-scaling",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 45,
+          "query-us": 121499,
+          "queue-us": 13344,
+          "rows": 141,
+          "select-count": 40,
+          "sql-count": 40,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/author-scaling",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 50,
+          "identity": "guest",
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 27,
+          "query-us": 114228,
+          "queue-us": 2787,
+          "rows": 580,
+          "select-count": 39,
+          "sql-count": 39,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/offset-next-page",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 1,
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 44,
+          "query-us": 150474,
+          "queue-us": 35838,
+          "rows": 141,
+          "select-count": 40,
+          "sql-count": 40,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/offset-next-page",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 2,
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 23,
+          "query-us": 78779,
+          "queue-us": 2543,
+          "rows": 137,
+          "select-count": 35,
+          "sql-count": 35,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/cursor-next-page",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 1,
+          "api": "cursor",
+          "configRevision": 1,
+          "authors": 5
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 20,
+          "query-us": 65342,
+          "queue-us": 3858,
+          "rows": 142,
+          "select-count": 39,
+          "sql-count": 39,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/cursor-next-page",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 2,
+          "api": "cursor",
+          "configRevision": 1,
+          "authors": 5
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 18,
+          "query-us": 72783,
+          "queue-us": 3199,
+          "rows": 136,
+          "select-count": 34,
+          "sql-count": 34,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/nested",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 2,
+          "replies": 1,
+          "identity": "guest",
+          "api": "offset",
+          "configRevision": 0,
+          "pinned": 1,
+          "requestedSize": 10,
+          "authors": 5
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 5,
+          "decode-us": 24,
+          "query-us": 76917,
+          "queue-us": 5220,
+          "rows": 78,
+          "select-count": 46,
+          "sql-count": 46,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "post.page/selection-scaling",
+        "operation": "PagedPosts",
+        "status": "collected",
+        "dimensions": {
+          "size": 1,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "document": "bcc1a93f2b39ed64c153be8fba4fb39cafcfed068e99ddacad005e85c75d4d74",
+        "metrics": {
+          "author-query-growth": 1,
+          "decode-us": 13,
+          "query-us": 46150,
+          "queue-us": 1806,
+          "rows": 7,
+          "select-count": 9,
+          "sql-count": 9,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "post.page/selection-scaling",
+        "operation": "PagedPosts",
+        "status": "collected",
+        "dimensions": {
+          "size": 20,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "document": "bcc1a93f2b39ed64c153be8fba4fb39cafcfed068e99ddacad005e85c75d4d74",
+        "metrics": {
+          "author-query-growth": 1,
+          "decode-us": 8,
+          "query-us": 31465,
+          "queue-us": 325,
+          "rows": 64,
+          "select-count": 9,
+          "sql-count": 9,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "doc.page/selection-scaling",
+        "operation": "PagedDocs",
+        "status": "collected",
+        "dimensions": {
+          "size": 1,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "document": "df8494a1250b0264dfeed0536bce015959fb7e30029710fe51e0beff2f3deca2",
+        "metrics": {
+          "author-query-growth": 1,
+          "decode-us": 8,
+          "query-us": 37950,
+          "queue-us": 413,
+          "rows": 7,
+          "select-count": 9,
+          "sql-count": 9,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "doc.page/selection-scaling",
+        "operation": "PagedDocs",
+        "status": "collected",
+        "dimensions": {
+          "size": 20,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "document": "df8494a1250b0264dfeed0536bce015959fb7e30029710fe51e0beff2f3deca2",
+        "metrics": {
+          "author-query-growth": 1,
+          "decode-us": 19,
+          "query-us": 42018,
+          "queue-us": 346,
+          "rows": 64,
+          "select-count": 9,
+          "sql-count": 9,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/selection-scaling",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 1,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 5,
+          "decode-us": 29,
+          "query-us": 117052,
+          "queue-us": 5957,
+          "rows": 54,
+          "select-count": 44,
+          "sql-count": 44,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.page/selection-scaling",
+        "operation": "PagedComments",
+        "status": "collected",
+        "dimensions": {
+          "size": 20,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "document": "ae7805e9c65366768bfcb0567517c4eb7ef38221f5362a7d32dd8aed4e3b57d7",
+        "metrics": {
+          "author-query-growth": 5,
+          "decode-us": 83,
+          "query-us": 192846,
+          "queue-us": 4380,
+          "rows": 567,
+          "select-count": 44,
+          "sql-count": 44,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "article.interaction-states/batch-scaling",
+        "operation": "ArticleInteractionStates",
+        "status": "collected",
+        "dimensions": {
+          "size": 1,
+          "identity": "signed-in",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "paths"
+        },
+        "document": "530181c56d0c97833155cada8b09b762e7870f2d47b564934a39d9f849269be4",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 5,
+          "query-us": 7389,
+          "queue-us": 1343,
+          "rows": 21,
+          "select-count": 16,
+          "sql-count": 16,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "article.interaction-states/batch-scaling",
+        "operation": "ArticleInteractionStates",
+        "status": "collected",
+        "dimensions": {
+          "size": 20,
+          "identity": "signed-in",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "paths"
+        },
+        "document": "530181c56d0c97833155cada8b09b762e7870f2d47b564934a39d9f849269be4",
+        "metrics": {
+          "author-query-growth": 2,
+          "decode-us": 5,
+          "query-us": 8777,
+          "queue-us": 1376,
+          "rows": 344,
+          "select-count": 16,
+          "sql-count": 16,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.viewer-states/batch-scaling",
+        "operation": "CommentViewerStates",
+        "status": "collected",
+        "dimensions": {
+          "size": 1,
+          "identity": "signed-in",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "commentInnerIds"
+        },
+        "document": "e035aae8f583c0d1af2789f71ca0267b4b8b623d22e7f160a969e15e4732719c",
+        "metrics": {
+          "author-query-growth": 3,
+          "decode-us": 5,
+          "query-us": 12803,
+          "queue-us": 1132,
+          "rows": 26,
+          "select-count": 24,
+          "sql-count": 24,
+          "transactions": 0
+        }
+      },
+      {
+        "key": "comment.viewer-states/batch-scaling",
+        "operation": "CommentViewerStates",
+        "status": "collected",
+        "dimensions": {
+          "size": 20,
+          "identity": "signed-in",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "commentInnerIds"
+        },
+        "document": "e035aae8f583c0d1af2789f71ca0267b4b8b623d22e7f160a969e15e4732719c",
+        "metrics": {
+          "author-query-growth": 3,
+          "decode-us": 37,
+          "query-us": 13593,
+          "queue-us": 1105,
+          "rows": 235,
+          "select-count": 24,
+          "sql-count": 24,
+          "transactions": 0
+        }
+      }
+    ]
+  }
+}

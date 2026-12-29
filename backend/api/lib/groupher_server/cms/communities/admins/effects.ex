@@ -45,34 +45,11 @@ defmodule GroupherServer.CMS.Communities.Admins.Effects do
          true <- request.community_id == community.id,
          {:ok, actor_data} <- actor_data(actor),
          true <- Enum.all?(recipients, &(is_integer(&1) and &1 > 0)) do
-      recipients
-      |> Enum.uniq()
-      |> Enum.sort()
-      |> Enum.reduce_while({:ok, []}, fn recipient, {:ok, sent} ->
-        dedupe_key = DedupeKey.encode([request.id, request.revision, event, recipient])
-
-        case CMS.Outbox.send(%{
-               event: "community.admin_request",
-               worker: GroupherServer.Jobs.CMSOutboxAdminRequest,
-               resource_type: "community_admin_request",
-               resource_id: request.id,
-               operation_ref: operation_ref,
-               dedupe_key: dedupe_key,
-               data: %{
-                 community_ref: community.slug,
-                 request_id: request.id,
-                 request_revision: request.revision,
-                 request_type: "community_admin",
-                 request_action: Atom.to_string(request.type),
-                 event_type: event,
-                 recipient_id: recipient,
-                 actor: actor_data
-               }
-             }) do
-          {:ok, intent} -> {:cont, {:ok, [intent | sent]}}
-          {:error, _} = error -> {:halt, error}
-        end
-      end)
+      if CMS.RequestFacts.enabled?() do
+        CMS.RequestFacts.capture(request, event, actor_data, recipients, operation_ref)
+      else
+        enqueue_outbox(community, request, event, actor_data, recipients, operation_ref)
+      end
     else
       false -> {:error, :invalid_admin_request_effect}
       {:error, _} = error -> error
@@ -80,6 +57,37 @@ defmodule GroupherServer.CMS.Communities.Admins.Effects do
   end
 
   def request_notice(_, _, _, _, _, _), do: {:error, :invalid_admin_request_effect}
+
+  defp enqueue_outbox(community, request, event, actor_data, recipients, operation_ref) do
+    recipients
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, []}, fn recipient, {:ok, sent} ->
+      dedupe_key = DedupeKey.encode([request.id, request.revision, event, recipient])
+
+      case CMS.Outbox.send(%{
+             event: "community.admin_request",
+             worker: GroupherServer.Jobs.CMSOutboxAdminRequest,
+             resource_type: "community_admin_request",
+             resource_id: request.id,
+             operation_ref: operation_ref,
+             dedupe_key: dedupe_key,
+             data: %{
+               community_ref: community.slug,
+               request_id: request.id,
+               request_revision: request.revision,
+               request_type: "community_admin",
+               request_action: Atom.to_string(request.type),
+               event_type: event,
+               recipient_id: recipient,
+               actor: actor_data
+             }
+           }) do
+        {:ok, intent} -> {:cont, {:ok, [intent | sent]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
 
   defp actor_data(%User{id: id}) when is_integer(id) and id > 0 do
     {:ok, %{type: :user, user_id: id}}

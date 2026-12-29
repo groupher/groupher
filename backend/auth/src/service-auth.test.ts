@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto'
 
-import { exportJWK, generateKeyPair, jwtVerify } from 'jose'
+import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { issueServiceToken, serviceJwks } from './service-auth'
@@ -50,6 +50,44 @@ const tokenRequest = (overrides: Record<string, string> = {}) => {
 }
 
 describe('service identity issuer', () => {
+  it.each([
+    ['workspace', 'import:internal-api', 'docs:import:proxy'],
+    ['assets-read-worker', 'phoenix:assets-api', 'assets:origin:read'],
+  ])('isolates %s worker credentials from other audiences', async (name, audience, scope) => {
+    const target = 'https://api.groupher.test/worker'
+    const worker = {
+      ...JSON.parse(environment.SERVICE_AUTH_CLIENTS_JSON)[0],
+      clientId: name,
+      clientRef: name,
+      serviceName: name,
+      allowedAudiences: [audience],
+      allowedScopes: [scope],
+    }
+    const config = {
+      ...environment,
+      SERVICE_AUTH_CLIENTS_JSON_WORKERS: JSON.stringify([worker]),
+      SERVICE_AUTH_RESOURCES_JSON: JSON.stringify({
+        [resource]: 'phoenix:press-api',
+        [target]: audience,
+      }),
+    }
+    const request = (url: string) => {
+      const req = tokenRequest({ resource: url, scope })
+      req.headers.set(
+        'authorization',
+        'Basic ' + Buffer.from(name + ':' + secret).toString('base64'),
+      )
+      return req
+    }
+    await expect(issueServiceToken(request(target), config)).resolves.toMatchObject({ scope })
+    await expect(issueServiceToken(request(resource), config)).resolves.toMatchObject({
+      error: 'invalid_target',
+    })
+    await expect(issueServiceToken(tokenRequest(), config)).resolves.toMatchObject({
+      scope: 'press:article:read',
+    })
+  })
+
   it('rotates the named Import client without changing other service registrations', async () => {
     const importResource = 'https://api.groupher.com/import'
     const importSecret = 'new-import-secret'
@@ -273,5 +311,93 @@ describe('service identity issuer', () => {
       error: 'invalid_client',
       status: 401,
     })
+  })
+})
+
+it('exchanges only a verified MCP proof using its dedicated service registration', async () => {
+  const mcpResource = 'https://api.groupher.test/mcp/graphql'
+  const mcpAuthorization = 'Basic ' + Buffer.from('mcp-production:' + secret).toString('base64')
+  const proofIssuer = 'https://mcp.groupher.test'
+  const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true })
+  const env = {
+    ...environment,
+    MCP_OAUTH_PROOF_ISSUER: proofIssuer,
+    MCP_OAUTH_PROOF_JWK: JSON.stringify(await exportJWK(publicKey)),
+    SERVICE_AUTH_RESOURCES_JSON: JSON.stringify({
+      ...JSON.parse(environment.SERVICE_AUTH_RESOURCES_JSON),
+      [mcpResource]: 'phoenix:mcp-graphql',
+    }),
+    SERVICE_AUTH_CLIENTS_JSON_MCP: JSON.stringify([
+      {
+        ...JSON.parse(environment.SERVICE_AUTH_CLIENTS_JSON)[0],
+        allowedAudiences: ['phoenix:mcp-graphql'],
+        allowedScopes: ['mcp:query'],
+        clientId: 'mcp-production',
+        clientRef: 'client_test_mcp',
+        serviceName: 'mcp',
+      },
+    ]),
+  }
+  const proof = (audience: string) =>
+    new SignJWT({
+      credential_id: 9,
+      authorization_id: 'consent-1',
+      client_id: 'external-client',
+      purpose: 'query',
+    })
+      .setProtectedHeader({ alg: 'ES256', typ: 'groupher-mcp-proof+jwt' })
+      .setIssuer(proofIssuer)
+      .setAudience(audience)
+      .setSubject('A'.repeat(43))
+      .setIssuedAt()
+      .setExpirationTime('20s')
+      .sign(privateKey)
+  const mcpRequest = (fields: Record<string, string>) => {
+    const request = tokenRequest({ resource: mcpResource, ...fields })
+    request.headers.set('authorization', mcpAuthorization)
+    return request
+  }
+  const exchange = (subjectToken: string) =>
+    mcpRequest({
+      grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+      subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+      subject_token: subjectToken,
+    })
+
+  await expect(issueServiceToken(tokenRequest(), env)).resolves.toMatchObject({
+    scope: 'press:article:read',
+    token_type: 'Bearer',
+  })
+  await expect(issueServiceToken(exchange('opaque-oauth-token'), env)).resolves.toMatchObject({
+    error: 'invalid_grant',
+  })
+  await expect(issueServiceToken(exchange(await proof('wrong')), env)).resolves.toMatchObject({
+    error: 'invalid_grant',
+  })
+  await expect(issueServiceToken(mcpRequest({}), env)).resolves.toMatchObject({
+    error: 'invalid_grant',
+  })
+  const result = await issueServiceToken(exchange(await proof('auth:mcp-delegation')), env)
+  if ('error' in result) throw new Error(result.error)
+  const jwks = await serviceJwks(env)
+  const { payload } = await jwtVerify(
+    result.access_token,
+    async () => {
+      const { importJWK } = await import('jose')
+      return importJWK(jwks.keys[0], 'RS256')
+    },
+    { audience: 'phoenix:mcp-graphql' },
+  )
+  expect(result.expires_in).toBeGreaterThan(0)
+  expect(result.expires_in).toBeLessThanOrEqual(20)
+  expect(payload).toMatchObject({
+    sub: 'service:mcp',
+    scope: 'mcp:query',
+    mcp_delegation: {
+      user_subject: 'A'.repeat(43),
+      credential_id: 9,
+      authorization_id: 'consent-1',
+      client_id: 'external-client',
+    },
   })
 })

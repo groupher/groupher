@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { findIndex, reverse } from 'ramda'
 import { type FC, useEffect, useRef, useState } from 'react'
 
 import { sortByColor } from '~/helper'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TTag } from '~/spec'
 
 import FileItem from './FileItem'
@@ -68,7 +68,7 @@ const Folder: FC<TProps> = ({
         <div className={s.title}>
           <div className={s.folderTitle}>{title}</div>
 
-          <ArrowSVG className={s.arrowIcon} />
+          <Icon.CaretLeft className={s.arrowIcon} />
         </div>
       </button>
 

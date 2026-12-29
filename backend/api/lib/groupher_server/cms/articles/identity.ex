@@ -8,6 +8,7 @@ defmodule GroupherServer.CMS.Articles.Identity do
   Docs identity and Lifecycle creation belong to Docs.Content.
   """
   alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.BindingInstances
   alias CMS.Model.{Article, ArticleBinding, ArticleLifecycle, Author, Community, PostState}
 
   @doc "Creates identity rows inside the caller's transaction."
@@ -16,6 +17,7 @@ defmodule GroupherServer.CMS.Articles.Identity do
         thread,
         attrs,
         %Author{} = author,
+        operation_ref,
         visibility \\ :public
       )
       when thread in [:post, :blog, :changelog, :ticket] do
@@ -28,10 +30,11 @@ defmodule GroupherServer.CMS.Articles.Identity do
            }
            |> Article.changeset(%{thread: thread, author_id: author.id})
            |> Repo.insert(),
-         {:ok, _binding} <-
+         {:ok, binding} <-
            %ArticleBinding{}
            |> ArticleBinding.changeset(%{article_id: article.id, community_id: community.id})
            |> Repo.insert(),
+         {:ok, _instance} <- BindingInstances.open_in_transaction(binding, operation_ref),
          {:ok, _lifecycle} <-
            %ArticleLifecycle{}
            |> ArticleLifecycle.changeset(%{

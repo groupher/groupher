@@ -1,3 +1,4 @@
+import CommunityAnalytics from '@community/components/CommunityAnalytics'
 import CommunityBoundary from '@community/components/CommunityBoundary'
 import CommunityShell from '@community/components/CommunityShell'
 import { loadCommunity, loadCommunityRequestContext } from '@community/server/community'
@@ -40,7 +41,12 @@ export const Route = createFileRoute('/$community')({
       })
     }
     if (!data.community.slug) throw notFound()
-    return { head: projectCommunityHead(data), locale, requestContext }
+    return {
+      head: projectCommunityHead(data),
+      locale,
+      requestContext,
+      websiteId: data.community.dashboard?.umamiWebsiteId ?? undefined,
+    }
   },
   head: ({ loaderData, matches }) => ({
     meta: [
@@ -92,7 +98,7 @@ export const Route = createFileRoute('/$community')({
 })
 
 function CommunityLayout() {
-  const { locale, requestContext } = Route.useLoaderData()
+  const { locale, requestContext, websiteId } = Route.useLoaderData()
   const { community } = Route.useParams()
   const { renderedAt, theme } = useLoaderData({ from: '__root__' })
   return (
@@ -103,6 +109,7 @@ function CommunityLayout() {
       initialNow={renderedAt}
       theme={theme}
     >
+      <CommunityAnalytics websiteId={websiteId} />
       <PaginationDeviceContext.Provider value={requestContext.mobilePagination}>
         <CommunityShell>
           <Outlet />

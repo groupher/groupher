@@ -19,10 +19,13 @@ defmodule GroupherServer.Test.CMS.Communities.Categories do
     test "public category facade routes command-aware writes through the receipt pipeline",
          ~m(user community)a do
       Repo.insert!(
-        CMS.Model.GlobalPassport.changeset(%CMS.Model.GlobalPassport{}, %{
-          user_id: user.id,
-          permissions: %{"category.create" => true}
-        })
+        GroupherServer.Passport.Model.GlobalPassport.changeset(
+          %GroupherServer.Passport.Model.GlobalPassport{},
+          %{
+            user_id: user.id,
+            permissions: %{"category.create" => true}
+          }
+        )
       )
 
       assert {:ok, category} =

@@ -195,7 +195,7 @@ defmodule GroupherServer.CMS.Wallpaper.Workflow do
   end
 
   defp publish_transaction(%PublishContext{} = context, capability) do
-    case Persist.get_publish_receipt(context.community.id, context.command_id) do
+    case Persist.publish_receipt(context.community.id, context.command_id) do
       %WallpaperPublishReceipt{
         request_digest: request_digest,
         request_digest_version: @request_digest_version
@@ -397,7 +397,7 @@ defmodule GroupherServer.CMS.Wallpaper.Workflow do
   defp new_snapshot_ref!, do: "wsnap_" <> Utils.uid(24)
 
   defp existing_publish_receipt(community_id, key, digest) do
-    case Persist.get_publish_receipt(community_id, key) do
+    case Persist.publish_receipt(community_id, key) do
       %WallpaperPublishReceipt{
         request_digest: ^digest,
         request_digest_version: @request_digest_version

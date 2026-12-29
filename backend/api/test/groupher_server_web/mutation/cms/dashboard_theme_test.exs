@@ -4,7 +4,7 @@ defmodule GroupherServer.Test.Mutation.CMS.DashboardTheme do
   use GroupherServer.TestMate
 
   alias Accounts.Profiles.ErrorCat, as: ProfileErrorCat
-  alias CMS.Passport.ErrorCat, as: PassportErrorCat
+  alias CMS.Gate.PassportAccess.ErrorCat, as: PassportErrorCat
 
   setup do
     {:ok, user} = db_insert(:user)

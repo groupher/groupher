@@ -1,9 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import * as Icon from '@groupher/icons/site'
 import { memo, type ReactNode, useCallback, useRef } from 'react'
 
 import { cn } from '~/css'
-import GrabDotsSVG from '~/icons/GrabDots'
 
 import useSalon from '../salon/sortable_link_item'
 import type { TLinkDndType } from './spec'
@@ -81,7 +81,7 @@ const SortableItem = memo(function SortableItem({
           {...attributes}
           {...listeners}
         >
-          <GrabDotsSVG className='size-4' />
+          <Icon.DragHandle className='size-4' />
         </button>
       )}
 

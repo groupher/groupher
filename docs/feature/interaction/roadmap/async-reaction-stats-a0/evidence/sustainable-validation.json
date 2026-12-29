@@ -1,0 +1,51 @@
+{
+  "captured_at": "2026-12-19T09:58:49.686409+00:00",
+  "sustainable": "seed228425 1passed311.8s;300634589us input",
+  "readback": "exact current Fact/Bitmap set16",
+  "documentation": "passed",
+  "git_diff_check": "passed",
+  "frozen_matrix_sources": "unchanged across three roots",
+  "matrix_state": {
+    "status": "running",
+    "completed": [
+      "p3-g0-dev-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g1-hotspot-c4-r1",
+      "p3-g2-hotspot-c4-r1",
+      "p3-g3-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r1",
+      "p3-g4-hotspot-c4-r2",
+      "p3-g3-hotspot-c4-r2",
+      "p3-g2-hotspot-c4-r2",
+      "p3-g1-hotspot-c4-r2",
+      "p3-g0-sql-hotspot-c4-r2",
+      "p3-g0-dev-hotspot-c4-r2",
+      "p3-g2-hotspot-c4-r3",
+      "p3-g3-hotspot-c4-r3",
+      "p3-g4-hotspot-c4-r3",
+      "p3-g0-dev-hotspot-c4-r3",
+      "p3-g0-sql-hotspot-c4-r3",
+      "p3-g1-hotspot-c4-r3",
+      "p3-g0-dev-hotspot-c12-r1",
+      "p3-g0-sql-hotspot-c12-r1",
+      "p3-g1-hotspot-c12-r1"
+    ],
+    "supply": 16000,
+    "negative_results": [
+      "p3-g0-sql-hotspot-c4-r1",
+      "p3-g0-sql-hotspot-c4-r2",
+      "p3-g0-sql-hotspot-c4-r3",
+      "p3-g0-dev-hotspot-c12-r1",
+      "p3-g0-sql-hotspot-c12-r1"
+    ],
+    "fixture_profile": "prior_state",
+    "normal_cost_instrumentation": false,
+    "active": "p3-g2-hotspot-c12-r1",
+    "started_at": "2026-12-19T10:00:18.860041+00:00",
+    "next": "p3-g0-sql-hotspot-c12-r1"
+  },
+  "new_issue": "foreground segment throughput declines 344.23 to222.19/s; cause unassigned",
+  "next": "main DB reset already started before same-DB probe could be reserved; no same-DB comparison claimed. Continue source/SQL audit of declining foreground rate.",
+  "goal_complete": false,
+  "updated_at": "2026-12-19T10:00:19.478604+00:00"
+}

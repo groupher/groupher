@@ -1,0 +1,8 @@
+Index Scan using oban_interaction_wakeup_index on oban_jobs  (cost=0.15..8.17 rows=1 width=32) (actual time=0.018..0.018 rows=0 loops=1)
+  Index Cond: (inserted_at > (CURRENT_TIMESTAMP - '00:01:00'::interval))
+  Filter: (worker = ANY ('{GroupherServer.Jobs.InteractionDispatch,GroupherServer.Jobs.InteractionConsume}'::text[]))
+  Buffers: shared hit=3 read=1
+Planning:
+  Buffers: shared hit=308 read=16
+Planning Time: 4.444 ms
+Execution Time: 0.031 ms

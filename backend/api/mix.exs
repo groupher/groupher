@@ -13,6 +13,10 @@ defmodule GroupherServer.Mixfile do
       dialyzer: [plt_add_deps: :app_tree, ignore_warnings: ".dialyzer_ignore.exs"],
       test_coverage: [tool: ExCoveralls],
       test_paths: ["test", "dev/seed/__test__", "dev/seed/cases/__test__"],
+      # A0 snapshots preserve mutually exclusive experimental implementations.
+      # Loading them together redefines modules before ExUnit can exclude tags.
+      test_load_filters: [&current_test_file?/1],
+      test_ignore_filters: [~r{^test/performance/interaction_a0/}],
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
@@ -47,6 +51,11 @@ defmodule GroupherServer.Mixfile do
     ]
   end
 
+  defp current_test_file?(file) do
+    String.ends_with?(file, "_test.exs") and
+      not String.starts_with?(file, "test/performance/interaction_a0/")
+  end
+
   # Specifies which paths to compile per environment.
   defp elixirc_paths(:test), do: ["lib", "test"]
   defp elixirc_paths(:seed_prod), do: ["lib", "test/support"]
@@ -72,7 +81,7 @@ defmodule GroupherServer.Mixfile do
       {:plug_cowboy, "~> 2.9.0"},
       {:plug, "~> 1.20"},
       # GraphQl tool
-      {:absinthe, "~> 1.11"},
+      {:absinthe, "~> 1.14.2"},
       # Plug support for Absinthe
       {:absinthe_plug, "~> 1.6.1"},
       # CORS
@@ -139,17 +148,17 @@ defmodule GroupherServer.Mixfile do
       "test.coverage.short": ["coveralls"],
       "doc.report": ["inch.report"],
       "lint.context": [
-        "cmd node --test ../../scripts/check-backend-context-v2.test.mjs",
-        "cmd node ../../scripts/check-backend-context-v2.mjs --fully-strict",
-        "cmd node --test ../../scripts/check-cms-query-boundary.test.mjs",
-        "cmd node ../../scripts/check-cms-query-boundary.mjs",
-        "cmd node --test ../../scripts/check-cms-facade-boundary.test.mjs",
-        "cmd node ../../scripts/check-cms-facade-boundary.mjs"
+        "cmd bun test --timeout 120000 ../../scripts/check-backend-context-v2.test.mjs",
+        "cmd bun ../../scripts/check-backend-context-v2.mjs --fully-strict",
+        "cmd bun test --timeout 120000 ../../scripts/check-cms-query-boundary.test.mjs",
+        "cmd bun ../../scripts/check-cms-query-boundary.mjs",
+        "cmd bun test --timeout 120000 ../../scripts/check-cms-facade-boundary.test.mjs",
+        "cmd bun ../../scripts/check-cms-facade-boundary.mjs"
       ],
       "lint.style": [
-        "cmd node --test ../../scripts/check-backend-raw-sql.test.mjs",
+        "cmd bun test --timeout 120000 ../../scripts/check-backend-raw-sql.test.mjs",
         "cmd elixir scripts/check_raw_sql.exs",
-        "cmd node ../../scripts/check-elixir-module-style.mjs",
+        "cmd bun ../../scripts/check-elixir-module-style.mjs",
         "cmd elixir scripts/rewrite_wrapped_inline_do.exs --check lib test"
       ],
       lint: [

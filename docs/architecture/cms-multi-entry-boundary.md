@@ -15,11 +15,11 @@
 多入口不增加一个万能 `DomainCommand` framework。目标结构是：
 
 ```text
-GraphQL Resolver ----\
-CLI Command ----------\
-MCP Tool --------------> CMS public facade -> concrete use case -> domain internals
-Plugin Capability ----/                              |
-                                                     `-> CMS.Command when required
+MCP Tool -> MCP 固定查询客户端 -> /mcp/graphql -> GraphQL Resolver
+GraphQL Resolver / CLI Command / Plugin Capability
+  -> CMS public facade -> concrete use case -> domain internals
+                                 |
+                                 `-> CMS.Command when required
 ```
 
 各层职责：
@@ -369,16 +369,14 @@ Repo update。
 
 ### 7.3 MCP
 
+产品 MCP 选用独立 TS 服务承接协议。本地 stdio 和远程 HTTP 复用同一条业务调用路径。
+
 ```text
-tool arguments
-  -> schema validation / confirmation
-  -> session actor
-  -> CMS.Articles.update_draft(...)
-  -> domain result to tool result
+MCP 工具 → MCP 固定查询客户端 → Phoenix /mcp/graphql → 字段准入与 Passport
+         → GraphQL resolver → CMS public facade → 具体用例
 ```
 
-MCP 是面向模型发现和调用的 API adapter，不是第二套领域服务。Tool 应暴露
-`update_article_draft`、`publish_article` 等窄领域动作，避免通用 `update_record(fields)`。
+第二批通过社区分析只读字段验证受限 actor 与用户当前权限。工具开放范围由 [MCP 授权合同](../mcp/authorization.md)维护；领域状态和业务规则仍由 CMS 用例管理。
 
 ### 7.4 Plugin
 

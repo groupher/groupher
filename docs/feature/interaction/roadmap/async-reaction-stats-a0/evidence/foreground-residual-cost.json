@@ -1,0 +1,638 @@
+{
+  "derived_at": "2026-12-19T13:34:02.190640+00:00",
+  "source_scope": "current guard G4 1000-change cost observations; RootRepo statements only, independent background uses BackgroundRepo",
+  "rows": [
+    {
+      "case": "hotspot",
+      "changes": 1000,
+      "foreground_sql_count": 34000,
+      "source_labels": [
+        {
+          "source_label": "articles",
+          "sql_count": 1000,
+          "query_us_known_sum": 1307619,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 30980,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "users",
+          "sql_count": 4000,
+          "query_us_known_sum": 1303446,
+          "query_time_samples": 4000,
+          "queue_us_known_sum": 564917,
+          "queue_time_samples": 4000
+        },
+        {
+          "source_label": "communities",
+          "sql_count": 2000,
+          "query_us_known_sum": 1048859,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 28232,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "unattributed-source",
+          "sql_count": 4000,
+          "query_us_known_sum": 935173,
+          "query_time_samples": 4000,
+          "queue_us_known_sum": 12334,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_upvotes",
+          "sql_count": 2000,
+          "query_us_known_sum": 859236,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 15092,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_stats",
+          "sql_count": 2000,
+          "query_us_known_sum": 671363,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 30647,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "command_receipts",
+          "sql_count": 2000,
+          "query_us_known_sum": 648921,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "community_dashboards",
+          "sql_count": 1000,
+          "query_us_known_sum": 559628,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 29161,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_reaction_infos",
+          "sql_count": 1000,
+          "query_us_known_sum": 544845,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 18176,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_publics",
+          "sql_count": 1000,
+          "query_us_known_sum": 464055,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 19093,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "a0_boundary_events",
+          "sql_count": 1000,
+          "query_us_known_sum": 462231,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "community_tags",
+          "sql_count": 2000,
+          "query_us_known_sum": 396696,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 26233,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "log_events",
+          "sql_count": 1000,
+          "query_us_known_sum": 363461,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "community_lifecycles",
+          "sql_count": 1000,
+          "query_us_known_sum": 360651,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 33192,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_emotion_infos",
+          "sql_count": 1000,
+          "query_us_known_sum": 279414,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 18860,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "authors",
+          "sql_count": 1000,
+          "query_us_known_sum": 271027,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 14582,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_asset_refs",
+          "sql_count": 1000,
+          "query_us_known_sum": 270679,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 13689,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "a0_boundary_publications",
+          "sql_count": 1000,
+          "query_us_known_sum": 258548,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 15780,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_bindings",
+          "sql_count": 1000,
+          "query_us_known_sum": 186423,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 15329,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_snapshot_posts",
+          "sql_count": 1000,
+          "query_us_known_sum": 182755,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 12343,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_lifecycles",
+          "sql_count": 1000,
+          "query_us_known_sum": 172866,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 13126,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_states",
+          "sql_count": 1000,
+          "query_us_known_sum": 168217,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 11969,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "pinned_articles",
+          "sql_count": 1000,
+          "query_us_known_sum": 162392,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 11923,
+          "queue_time_samples": 1000
+        }
+      ],
+      "raw_result": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-hotspot-1000-r1/result.json",
+      "raw_sha256": "b2ab8706390532e0817d577cb9e7ed91ed7b6cda32ee51180c62d889b8aa29a1"
+    },
+    {
+      "case": "distributed",
+      "changes": 1000,
+      "foreground_sql_count": 34000,
+      "source_labels": [
+        {
+          "source_label": "users",
+          "sql_count": 4000,
+          "query_us_known_sum": 2257511,
+          "query_time_samples": 4000,
+          "queue_us_known_sum": 96539,
+          "queue_time_samples": 4000
+        },
+        {
+          "source_label": "articles",
+          "sql_count": 1000,
+          "query_us_known_sum": 1439046,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 42651,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "unattributed-source",
+          "sql_count": 4000,
+          "query_us_known_sum": 1065047,
+          "query_time_samples": 4000,
+          "queue_us_known_sum": 16376,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_stats",
+          "sql_count": 2000,
+          "query_us_known_sum": 894322,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 67567,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "communities",
+          "sql_count": 2000,
+          "query_us_known_sum": 870749,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 42236,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "article_upvotes",
+          "sql_count": 2000,
+          "query_us_known_sum": 848317,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 20342,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_reaction_infos",
+          "sql_count": 1000,
+          "query_us_known_sum": 695711,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 45711,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "community_dashboards",
+          "sql_count": 1000,
+          "query_us_known_sum": 632842,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 34032,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "community_tags",
+          "sql_count": 2000,
+          "query_us_known_sum": 618778,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 32414,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "command_receipts",
+          "sql_count": 2000,
+          "query_us_known_sum": 574834,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "log_events",
+          "sql_count": 1000,
+          "query_us_known_sum": 525622,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "community_lifecycles",
+          "sql_count": 1000,
+          "query_us_known_sum": 490895,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 37391,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_publics",
+          "sql_count": 1000,
+          "query_us_known_sum": 440274,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 18639,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_asset_refs",
+          "sql_count": 1000,
+          "query_us_known_sum": 422318,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 33451,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "a0_boundary_events",
+          "sql_count": 1000,
+          "query_us_known_sum": 329554,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "authors",
+          "sql_count": 1000,
+          "query_us_known_sum": 326063,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 16433,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "a0_boundary_publications",
+          "sql_count": 1000,
+          "query_us_known_sum": 309582,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 17552,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_emotion_infos",
+          "sql_count": 1000,
+          "query_us_known_sum": 289382,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 20933,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_snapshot_posts",
+          "sql_count": 1000,
+          "query_us_known_sum": 242569,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 14834,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_bindings",
+          "sql_count": 1000,
+          "query_us_known_sum": 217101,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 20068,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_lifecycles",
+          "sql_count": 1000,
+          "query_us_known_sum": 205790,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 15274,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_states",
+          "sql_count": 1000,
+          "query_us_known_sum": 174021,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 14738,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "pinned_articles",
+          "sql_count": 1000,
+          "query_us_known_sum": 162418,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 15545,
+          "queue_time_samples": 1000
+        }
+      ],
+      "raw_result": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-distributed-1000-r1/result.json",
+      "raw_sha256": "4c56496b0bd09b62ee54a18fe9124ba6f3bdd7ddfb53d5965dc4e377641c5e9b"
+    },
+    {
+      "case": "mixed",
+      "changes": 1000,
+      "foreground_sql_count": 34000,
+      "source_labels": [
+        {
+          "source_label": "users",
+          "sql_count": 4000,
+          "query_us_known_sum": 1406069,
+          "query_time_samples": 4000,
+          "queue_us_known_sum": 189220,
+          "queue_time_samples": 4000
+        },
+        {
+          "source_label": "articles",
+          "sql_count": 1000,
+          "query_us_known_sum": 1168932,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 30815,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "unattributed-source",
+          "sql_count": 4000,
+          "query_us_known_sum": 1153764,
+          "query_time_samples": 4000,
+          "queue_us_known_sum": 13907,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "command_receipts",
+          "sql_count": 2000,
+          "query_us_known_sum": 799566,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "article_upvotes",
+          "sql_count": 2000,
+          "query_us_known_sum": 794617,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 14431,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_reaction_infos",
+          "sql_count": 1000,
+          "query_us_known_sum": 779732,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 44055,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "communities",
+          "sql_count": 2000,
+          "query_us_known_sum": 746428,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 29212,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "article_stats",
+          "sql_count": 2000,
+          "query_us_known_sum": 679189,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 34324,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "article_publics",
+          "sql_count": 1000,
+          "query_us_known_sum": 584614,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 20019,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "community_tags",
+          "sql_count": 2000,
+          "query_us_known_sum": 494580,
+          "query_time_samples": 2000,
+          "queue_us_known_sum": 27381,
+          "queue_time_samples": 2000
+        },
+        {
+          "source_label": "post_emotion_infos",
+          "sql_count": 1000,
+          "query_us_known_sum": 407234,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 21114,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "community_dashboards",
+          "sql_count": 1000,
+          "query_us_known_sum": 382072,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 34959,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "authors",
+          "sql_count": 1000,
+          "query_us_known_sum": 354575,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 14125,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_bindings",
+          "sql_count": 1000,
+          "query_us_known_sum": 338766,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 15683,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "log_events",
+          "sql_count": 1000,
+          "query_us_known_sum": 306516,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "a0_boundary_events",
+          "sql_count": 1000,
+          "query_us_known_sum": 262985,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": null,
+          "queue_time_samples": 0
+        },
+        {
+          "source_label": "community_lifecycles",
+          "sql_count": 1000,
+          "query_us_known_sum": 233277,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 32510,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_snapshot_posts",
+          "sql_count": 1000,
+          "query_us_known_sum": 227255,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 15205,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_asset_refs",
+          "sql_count": 1000,
+          "query_us_known_sum": 219199,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 12779,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "a0_boundary_publications",
+          "sql_count": 1000,
+          "query_us_known_sum": 170432,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 13852,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "article_lifecycles",
+          "sql_count": 1000,
+          "query_us_known_sum": 147751,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 13968,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "pinned_articles",
+          "sql_count": 1000,
+          "query_us_known_sum": 130159,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 13232,
+          "queue_time_samples": 1000
+        },
+        {
+          "source_label": "post_states",
+          "sql_count": 1000,
+          "query_us_known_sum": 129184,
+          "query_time_samples": 1000,
+          "queue_us_known_sum": 13110,
+          "queue_time_samples": 1000
+        }
+      ],
+      "raw_result": "/Users/xieyiming/.codex/worktrees/interaction-async-a0/groupher/.playwright/interaction-a0/whole-cost-progress-g4-mixed-1000-r1/result.json",
+      "raw_sha256": "70046e009f07854b94050e64be6d0b8054aa33faa29162cec3cf105ae46a531e"
+    }
+  ],
+  "g1_hotspot_three_round_medians": {
+    "4": {
+      "median_changes_per_second": 308.2,
+      "median_request_p50_ms": 8.635,
+      "median_request_p95_ms": 30.524,
+      "median_request_p99_ms": 107.479,
+      "median_checkout_p95_ms": 0.075,
+      "background_passed_rounds": 0,
+      "background_failed_rounds": 0,
+      "normal_auto_drain_within_10s_rounds": null,
+      "ordinary_read_count": 0,
+      "median_ordinary_read_p50_ms": null,
+      "median_ordinary_read_p95_ms": null,
+      "median_ordinary_read_p99_ms": null,
+      "median_ordinary_read_checkout_p95_ms": null
+    },
+    "12": {
+      "median_changes_per_second": 443.46666666666664,
+      "median_request_p50_ms": 17.931,
+      "median_request_p95_ms": 65.623,
+      "median_request_p99_ms": 215.4,
+      "median_checkout_p95_ms": 0.195,
+      "background_passed_rounds": 0,
+      "background_failed_rounds": 0,
+      "normal_auto_drain_within_10s_rounds": null,
+      "ordinary_read_count": 0,
+      "median_ordinary_read_p50_ms": null,
+      "median_ordinary_read_p95_ms": null,
+      "median_ordinary_read_p99_ms": null,
+      "median_ordinary_read_checkout_p95_ms": null
+    },
+    "24": {
+      "median_changes_per_second": 436.23333333333335,
+      "median_request_p50_ms": 37.916,
+      "median_request_p95_ms": 151.678,
+      "median_request_p99_ms": 328.974,
+      "median_checkout_p95_ms": 18.58,
+      "background_passed_rounds": 0,
+      "background_failed_rounds": 0,
+      "normal_auto_drain_within_10s_rounds": null,
+      "ordinary_read_count": 0,
+      "median_ordinary_read_p50_ms": null,
+      "median_ordinary_read_p95_ms": null,
+      "median_ordinary_read_p99_ms": null,
+      "median_ordinary_read_checkout_p95_ms": null
+    }
+  },
+  "limits": [
+    "Ecto query_time包含语句内等待与驱动观测，不是纯服务端CPU；并发语句总和不是墙钟。",
+    "source_label来自现有采样标签，不保证与单一函数或唯一SQL文本一一对应；unattributed-source保留。",
+    "源标签耗时只作剩余成本定位，不能用c4成本样本给c24吞吐平台分配精确因果比例。",
+    "不同阶段分位数不可相加；checkout是连接获取阶段，非完整连接占用。"
+  ]
+}

@@ -1,4 +1,4 @@
-defmodule GroupherServer.Test.CMS.Passport.CommunityFactsGraphqlTest do
+defmodule GroupherServer.Test.CMS.Gate.PassportAccess.CommunityFactsGraphqlTest do
   @moduledoc false
   use GroupherServer.TestMate, async: false
 

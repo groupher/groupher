@@ -1,0 +1,469 @@
+{
+  "windows": [],
+  "errors": 0,
+  "database": "groupher_groupher_d6af7f10_d6af7f107ce11860_dev",
+  "pairs": 3,
+  "background_pool": 2,
+  "recovery_ms": 600334,
+  "foreground_pool": 12,
+  "duration_seconds": 3600,
+  "workload": "mixed_dispatcher_downtime",
+  "prior_source_count": 273258,
+  "prior_pending": 0,
+  "lanes": 4,
+  "mismatches": 38,
+  "samples": [
+    {
+      "elapsed_ms": 125,
+      "roles": {
+        "source": 0,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 60216,
+      "roles": {
+        "source": 217,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 120531,
+      "roles": {
+        "source": 441,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 180676,
+      "roles": {
+        "source": 661,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 240828,
+      "roles": {
+        "source": 885,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 300953,
+      "roles": {
+        "source": 1098,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 361162,
+      "roles": {
+        "source": 1321,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 421361,
+      "roles": {
+        "source": 1537,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 481538,
+      "roles": {
+        "source": 1761,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 541639,
+      "roles": {
+        "source": 1981,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 601735,
+      "roles": {
+        "source": 2204,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 661855,
+      "roles": {
+        "source": 2431,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 722012,
+      "roles": {
+        "source": 2651,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 782105,
+      "roles": {
+        "source": 2875,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 842210,
+      "roles": {
+        "source": 3095,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 902352,
+      "roles": {
+        "source": 3315,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 962481,
+      "roles": {
+        "source": 3531,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1022598,
+      "roles": {
+        "source": 3752,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1082726,
+      "roles": {
+        "source": 3976,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1143035,
+      "roles": {
+        "source": 4196,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1203211,
+      "roles": {
+        "source": 4424,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1263322,
+      "roles": {
+        "source": 4644,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1323491,
+      "roles": {
+        "source": 4860,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1383708,
+      "roles": {
+        "source": 5084,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1444033,
+      "roles": {
+        "source": 5308,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1504145,
+      "roles": {
+        "source": 5524,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1564266,
+      "roles": {
+        "source": 5744,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1624384,
+      "roles": {
+        "source": 5968,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1684683,
+      "roles": {
+        "source": 6195,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1744796,
+      "roles": {
+        "source": 6410,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1804911,
+      "roles": {
+        "source": 6634,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1865025,
+      "roles": {
+        "source": 6854,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1925279,
+      "roles": {
+        "source": 7074,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 1985669,
+      "roles": {
+        "source": 7298,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2045771,
+      "roles": {
+        "source": 7518,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2105862,
+      "roles": {
+        "source": 7738,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2165964,
+      "roles": {
+        "source": 7954,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2226073,
+      "roles": {
+        "source": 8178,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2286173,
+      "roles": {
+        "source": 8394,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2346283,
+      "roles": {
+        "source": 8614,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2406389,
+      "roles": {
+        "source": 8834,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2466501,
+      "roles": {
+        "source": 9058,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2526653,
+      "roles": {
+        "source": 9278,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2586789,
+      "roles": {
+        "source": 9497,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2646878,
+      "roles": {
+        "source": 9718,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2706974,
+      "roles": {
+        "source": 9938,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2767110,
+      "roles": {
+        "source": 10157,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2827279,
+      "roles": {
+        "source": 10377,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2887400,
+      "roles": {
+        "source": 10601,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 2947535,
+      "roles": {
+        "source": 10817,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3007827,
+      "roles": {
+        "source": 11041,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3067925,
+      "roles": {
+        "source": 11257,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3128053,
+      "roles": {
+        "source": 11485,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3188143,
+      "roles": {
+        "source": 11701,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3248305,
+      "roles": {
+        "source": 11920,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3308503,
+      "roles": {
+        "source": 12140,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3368587,
+      "roles": {
+        "source": 12362,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3428734,
+      "roles": {
+        "source": 12579,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3488857,
+      "roles": {
+        "source": 12799,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3548995,
+      "roles": {
+        "source": 13015,
+        "ticket_feedback": 0
+      }
+    },
+    {
+      "elapsed_ms": 3600199,
+      "roles": {
+        "source": 13203,
+        "ticket_feedback": 0
+      }
+    }
+  ],
+  "stopped_ms": 3600887,
+  "confirmed": 13203,
+  "recovered": false,
+  "lane_interval_ms": 1000,
+  "before_restart": {
+    "source": 13203,
+    "ticket_feedback": 0
+  },
+  "within_recovery_budget": false,
+  "after_recovery": {
+    "source": 13204,
+    "ticket_feedback": 0
+  },
+  "visibility_samples": [
+    {
+      "ok": true,
+      "action": "undoUpvotePost",
+      "request_us": 29728,
+      "stats_lower_us": 4926488,
+      "stats_upper_us": null,
+      "preview_lower_us": 4934718,
+      "preview_upper_us": null,
+      "probe_errors": 0
+    }
+  ]
+}

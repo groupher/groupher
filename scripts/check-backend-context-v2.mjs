@@ -12,7 +12,7 @@ const grantConstants = new Set(
   JSON.parse(readFileSync(path.join(repoRoot, 'packages/contracts/gate.contract.json'), 'utf8'))
     .permissions.map(({ action }) => action.replaceAll('.', '_')),
 )
-const isGrantConstant = (module, name) => module === 'CMS.GateAction' && grantConstants.has(name)
+const isGrantConstant = (module, name) => module === 'Passport.GateAction' && grantConstants.has(name)
 const modes = new Set(['strict', 'report_only'])
 const contextPattern = /^[a-z][a-z0-9_]*$/
 const fixedRootFiles = new Set([

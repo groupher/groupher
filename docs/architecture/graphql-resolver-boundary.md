@@ -124,7 +124,7 @@ P0 表示当前 resolver 已拥有业务用例、幂等恢复、授权或跨 own
 
 | 当前入口                                   | 当前问题                                                                                              | 目标 owner                                       | 状态                  |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------- |
-| `Accounts.session_state/3`                 | session query 内调用 `subscribe_default_ifnot/1`，读取入口隐式产生订阅写入                            | Accounts session/bootstrap use case              | ✅ R3 Accounts 已迁出 |
+| `Accounts.session_state/3`                 | 会话读取登录状态和委托身份，默认推荐独立查询                                                          | Accounts session/bootstrap use case              | ✅ R3 Accounts 已迁出 |
 | `Accounts.present_collect/3`               | collect 写入后加载 Community、匹配 Artiment、读取 ArticleStats 和 viewer state，再拼 mutation payload | `Accounts.CollectFolders` command result builder | ✅ R3 Accounts 已迁出 |
 | `CMS.community_application_state/3`        | 分别调用 `current`、`latest_failed`、`can_apply` 组成一个产品状态                                     | `CMS.CommunityApplications.state/1` Query        | ✅ R3 已迁出          |
 | `CMS.move_doc_to_draft/3`                  | 写入后在 resolver 硬编码 `publish_state`                                                              | DocTree command result builder                   | ✅ R3 已迁出          |
@@ -344,7 +344,7 @@ Accounts resolver 函数拆入 `Profiles`、`Sessions`、`Relationships`、`Mail
 | browser session、OAuth identity                                                                       | `Resolvers.Accounts.Sessions`                                |
 | fans、collect folders/entries                                                                         | `Resolvers.Accounts.Relationships`                           |
 | mailbox                                                                                               | `Resolvers.Accounts.Mailbox`                                 |
-| `current_global_passport`                                                                             | `Resolvers.CMS.Passport`                                     |
+| `current_global_passport`                                                                             | `Resolvers.CMS.Gate.PassportAccess`                          |
 | Import，包括 canImportDocs 能力查询                                                                   | `Resolvers.CMS.Import`                                       |
 | `command_id` 等通用 command payload field                                                             | `Resolvers.CMS.CommandPayload`                               |
 | Article logs、Community Activity                                                                      | `Resolvers.CMS.Activity`                                     |

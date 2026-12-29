@@ -36,7 +36,7 @@ assert(Number.isInteger(port) && port > 0 && port < 65536, 'Invalid WIDGET_TEST_
 const allowed = `https://customer.localhost:${port}`
 const denied = `https://unregistered.localhost:${port}`
 assert(platform.origin !== allowed && platform.origin !== denied)
-const endpoint = new URL('/api/graphql', platform)
+const endpoint = new URL('/api/widget/graphql', platform)
 endpoint.searchParams.set('widgetId', widgetId)
 const loaderUrl = new URL('/widget/v1.js', platform).href
 const pageHtml = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Widget customer acceptance</title>

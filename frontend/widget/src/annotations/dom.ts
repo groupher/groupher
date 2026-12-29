@@ -455,3 +455,12 @@ export function isVisible(element: Element): boolean {
   const rect = element.getBoundingClientRect()
   return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== 'hidden'
 }
+
+const COLORS = ['#2f6fed', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490']
+
+/** 根据标注内容选择覆盖层颜色。 */
+export function colorFor(id: string): string {
+  let hash = 0
+  for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) >>> 0
+  return COLORS[hash % COLORS.length]
+}

@@ -1,0 +1,379 @@
+defmodule GroupherServer.Subs.TopicMatches do
+  @moduledoc """
+  隔离首发来源的站内话题匹配。只处理能够证明原版本的条件，不能核实的条目保持待查。
+
+      P1 -> CMS 锁与当前授权 -> Search M1 -> 条件首次身份 -> 原事务交接
+  """
+
+  import Ecto.Query
+
+  alias GroupherServer.{CMS, EventHub, Repo, Search, Subs}
+  alias CMS.Articles.{PostPublicationJoint, PostPublicationScan}
+  alias CMS.Model.{ArticleEvent, PostPublication}
+  alias Subs.Model.Match
+  alias Subs.TopicRules
+
+  @doc "仅从隔离首发事实读取候选，调用者须持有事务并处理待查结果。"
+  def claim_page(registry, source_id, cursor) when is_integer(cursor) and cursor >= 0 do
+    with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
+         {:ok, root} <-
+           EventHub.source_event(
+             PostPublicationJoint.registry!(),
+             source_id,
+             :post_first_visible,
+             1
+           ),
+         {:ok, fact, domain} <- PostPublicationScan.locked_source(root),
+         true <-
+           domain.post_generation == fact.post_generation and
+             domain.post_enabled_from_boundary == fact.post_enabled_from_boundary and
+             is_integer(fact.rule_boundary) and fact.rule_boundary <= domain.boundary,
+         {:ok, candidates} <- Subs.Query.topic_candidates(fact, cursor),
+         {:ok, page} <- TopicRules.page(candidates, cursor, 9_223_372_036_854_775_807),
+         {:ok, results} <- match(fact, page.items),
+         {:ok, claims} <- save(registry, root, fact, page.items, results) do
+      {:ok, %{claims: claims, next: page.next}}
+    else
+      false -> {:error, :topic_source_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "按本人条件变更取有界一页原依据，原交接缺失时保留待查项。"
+  def recheck_page(registry, event_id, cursor) do
+    with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
+         true <- is_nil(cursor) or Ecto.UUID.cast(cursor) == {:ok, cursor},
+         {:ok, event} <- EventHub.source_event(registry, event_id, :subs_post_topic_choice_changed, 1),
+         true <- event.meta.suboperation_ref == to_string(event.payload.condition_id) do
+      load_recheck_page(event.payload, cursor)
+    else
+      _ -> {:error, :topic_recheck_unverified}
+    end
+  end
+
+  defp load_recheck_page(scope, cursor) do
+    limit = TopicRules.batch_limit()
+    first_ref = cursor || "00000000-0000-0000-0000-000000000000"
+
+    rows =
+      Repo.all(
+        from(m in Match,
+          left_join: e in EventHub.Model.Event,
+          on:
+            e.type == "subs_post_topic_matched" and e.payload_version == 1 and
+              e.causation_id == m.source_event_id and e.suboperation_ref == type(m.match_ref, :string),
+          where: m.authorization_type == :public_post_topic and m.condition_id == ^scope.condition_id,
+          where: m.subscription_id == ^scope.subscription_id and m.recipient_id == ^scope.recipient_id,
+          where: m.community_ref == ^scope.community_ref and m.rule_boundary < ^scope.boundary,
+          where: m.match_ref > ^first_ref,
+          order_by: m.match_ref,
+          limit: ^(limit + 1),
+          select: %{match_ref: m.match_ref, event_id: e.id}
+        )
+      )
+
+    {page, remaining} = Enum.split(rows, limit)
+    next = if remaining != [], do: List.last(page).match_ref
+    {:ok, %{items: page, next: next}}
+  end
+
+  @doc "从原话题交接重新核验当前收件人、活动期和固定输入。"
+  def verify(registry, event_id) do
+    with true <- Subs.Config.topics_enabled?() and Repo.in_transaction?(),
+         {:ok, event} <- EventHub.source_event(registry, event_id, :subs_post_topic_matched, 1),
+         %Match{authorization_type: :public_post_topic} = saved <-
+           Repo.get(Match, event.payload.match_ref),
+         true <- Subs.TopicEvents.valid_record?(event, saved),
+         {:ok, root} <-
+           EventHub.source_event(
+             PostPublicationJoint.registry!(),
+             saved.source_event_id,
+             :post_first_visible,
+             1
+           ),
+         {:ok, %{fact: fact} = evidence} <- PostPublicationScan.locked_evidence(root),
+         true <- original?(saved, fact) do
+      recheck_source(saved, evidence)
+    else
+      _ -> {:ok, :pending}
+    end
+  end
+
+  defp recheck_source(_, %{status: :terminated}), do: {:ok, :terminated}
+
+  defp recheck_source(saved, %{status: status, fact: fact, domain: {:ok, domains}})
+       when status in [:public, :unavailable] do
+    with {:ok, domain} <- Map.fetch(domains, saved.community_ref),
+         {:ok, rows} <- Subs.Query.topics(saved.community_ref, saved.recipient_id) do
+      row = Enum.find(rows, &(&1.condition_id == saved.condition_id))
+      recheck(saved, fact, domain, row, status)
+    else
+      _ -> {:ok, :pending}
+    end
+  end
+
+  defp recheck_source(_, _), do: {:ok, :pending}
+
+  defp original?(saved, fact) do
+    keys = [
+      :community_ref,
+      :target_ref,
+      :scope_ref,
+      :occurrence_ref,
+      :selection_ref,
+      :operation_ref,
+      :rule_boundary,
+      :post_generation,
+      :occurred_at
+    ]
+
+    Map.take(saved, keys) == Map.take(fact, keys)
+  end
+
+  defp recheck(saved, fact, domain, row, status) do
+    cond do
+      is_nil(row) or domain.post_generation != saved.post_generation or
+          domain.post_enabled_from_boundary != saved.post_enabled_from_boundary ->
+        {:ok, :terminated}
+
+      row.subscription_id != saved.subscription_id or row.active_period != saved.active_period or
+        row.channel_generation != saved.channel_generation or
+          row.channel_start != saved.channel_start ->
+        {:ok, :terminated}
+
+      row.paused ->
+        {:ok, :suspended}
+
+      row.condition_start != saved.condition_start ->
+        {:ok, :terminated}
+
+      status == :public and uninterrupted_selection?(saved.occurrence_ref) ->
+        recheck_match(saved, fact, row)
+
+      true ->
+        {:ok, :pending}
+    end
+  end
+
+  @doc "按原 P1 的发布操作取得选版历史，缺原发布记录时不提供证明。"
+  def selection_history_query do
+    later_publishes =
+      from(e in ArticleEvent,
+        where:
+          e.article_id == parent_as(:origin_selection).article_id and e.type == :publish and
+            e.sequence > parent_as(:origin_selection).sequence
+      )
+
+    from(publication in PostPublication,
+      join: selection in ArticleEvent,
+      as: :origin_selection,
+      on:
+        selection.article_id == publication.target_ref and selection.type == :publish and
+          selection.operation_ref == publication.selection_operation_ref and
+          selection.after_snapshot_id == publication.selection_ref and
+          selection.source_community_id == publication.community_id,
+      select: %{occurrence_ref: publication.occurrence_ref, republished: exists(subquery(later_publishes))}
+    )
+  end
+
+  defp uninterrupted_selection?(occurrence_ref) do
+    history =
+      from(proof in subquery(selection_history_query()),
+        where: proof.occurrence_ref == ^occurrence_ref,
+        select: proof.republished
+      )
+
+    Repo.one(history) == false
+  end
+
+  defp recheck_match(saved, fact, row) do
+    key = to_string(row.condition_id)
+    row = Map.put(row, :recipient_id, row.recipient)
+
+    case match(fact, [row]) do
+      {:ok, %{^key => {:ok, {:matched, proof}}}} ->
+        if coverage(row, proof, fact) == :verified and
+             proof.condition_digest == saved.topic_evidence["condition_digest"] do
+          {:ok, :eligible}
+        else
+          {:ok, :pending}
+        end
+
+      {:ok, %{^key => {:ok, {:not_matched, proof}}}} ->
+        if coverage(row, proof, fact) == :verified do
+          {:ok, :suspended}
+        else
+          {:ok, :pending}
+        end
+
+      _ ->
+        {:ok, :pending}
+    end
+  end
+
+  defp match(_, []), do: {:ok, %{}}
+
+  defp match(fact, rows) do
+    resource = %{
+      type: :article,
+      thread: :post,
+      article_id: fact.target_ref,
+      scope_ref: fact.scope_ref,
+      community_ref: fact.community_ref,
+      snapshot_id: fact.selection_ref
+    }
+
+    ctx = %Search.Ctx{
+      registry: %{},
+      entry: :match,
+      purpose: :subscription_match,
+      actor: nil,
+      communities: [fact.community_ref],
+      anchor: fact.occurred_at
+    }
+
+    candidates =
+      Enum.map(rows, fn row ->
+        %{key: to_string(row.condition_id), actor: row.recipient_id, query: row.topic_query}
+      end)
+
+    Search.match_many(resource, candidates, ctx)
+  end
+
+  defp save(registry, root, fact, rows, results) do
+    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
+      case decide(fact, row, results[to_string(row.condition_id)]) do
+        {:ok, %{identity: _}} ->
+          {:ok, {:matched, proof}} = results[to_string(row.condition_id)]
+
+          case persist(registry, root, fact, row, proof) do
+            {:ok, saved} -> {:cont, {:ok, Map.put(acc, row.condition_id, saved)}}
+            {:error, _} = error -> {:halt, error}
+          end
+
+        {:ok, status} ->
+          {:cont, {:ok, Map.put(acc, row.condition_id, status)}}
+      end
+    end)
+  end
+
+  defp decide(fact, row, {:ok, {outcome, proof}}) do
+    rule = %{
+      authorization: :eligible,
+      field_status: :available,
+      community: fact.community_ref,
+      recipient: row.recipient_id,
+      condition: row.condition_id,
+      scope: fact.scope_ref,
+      period: row.active_period,
+      start: row.condition_start,
+      inbox_start: row.channel_start
+    }
+
+    current = %{
+      authorization: :eligible,
+      community: proof.community_ref,
+      recipient: proof.recipient_id,
+      condition: row.condition_id,
+      scope: fact.scope_ref,
+      target: fact.target_ref,
+      period: row.active_period,
+      boundary: fact.rule_boundary,
+      author: fact.author_id,
+      occurrence: fact.occurrence_ref,
+      occurred_at: fact.occurred_at,
+      revision: 1,
+      trigger?: true,
+      outcome: outcome,
+      coverage: coverage(row, proof, fact)
+    }
+
+    TopicRules.decide(rule, current, [current])
+  end
+
+  defp decide(_, _, _), do: {:ok, :pending}
+
+  defp coverage(row, proof, fact) do
+    with {:ok, canonical} <-
+           TopicRules.validate(row.topic_query, fact.community_ref, row.recipient_id),
+         true <- :crypto.hash(:sha256, canonical) == row.topic_digest,
+         true <- proof.resource_key == {:article, :post, fact.target_ref, fact.scope_ref},
+         true <- proof.snapshot_id == fact.selection_ref and proof.anchor == fact.occurred_at,
+         true <- row.topic_semantics == proof.matching_semantics_version,
+         [%{"filter" => filter}] <- row.topic_query["sources"],
+         true <- frozen_fields?(filter) do
+      :verified
+    else
+      _ -> :unverified
+    end
+  end
+
+  # 首发快照只证明固定字段。标签、状态和其他可变输入缺权威连续历史时不得认领。
+  defp frozen_fields?(%{"and" => children}), do: Enum.all?(children, &frozen_fields?/1)
+  defp frozen_fields?(%{"field" => field}), do: field in ["title", "type", "thread"]
+
+  defp persist(registry, root, fact, row, proof) do
+    attrs = %{
+      match_ref: Ecto.UUID.generate(),
+      community_ref: fact.community_ref,
+      recipient_id: row.recipient_id,
+      subscription_id: row.subscription_id,
+      condition_id: row.condition_id,
+      condition_option_type: :post_topic,
+      authorization_type: :public_post_topic,
+      resource_scope_ref: 0,
+      scope_ref: fact.scope_ref,
+      target_ref: fact.target_ref,
+      occurrence_ref: fact.occurrence_ref,
+      selection_ref: fact.selection_ref,
+      source_event_id: root.id,
+      operation_ref: fact.operation_ref,
+      occurred_at: fact.occurred_at,
+      rule_boundary: fact.rule_boundary,
+      post_generation: fact.post_generation,
+      post_enabled_from_boundary: fact.post_enabled_from_boundary,
+      active_period: row.active_period,
+      channel_generation: row.channel_generation,
+      condition_start: row.condition_start,
+      channel_start: row.channel_start,
+      subscription_revision: row.subscription_revision,
+      topic_snapshot_id: proof.snapshot_id,
+      topic_revision: 1,
+      topic_evidence: %{
+        "condition_digest" => proof.condition_digest,
+        "semantics" => proof.matching_semantics_version,
+        "scope_ref" => fact.scope_ref,
+        "authority" => "public_post",
+        "coverage" => "first_publication"
+      }
+    }
+
+    case Repo.insert_all(Match, [attrs], on_conflict: :nothing, returning: true) do
+      {1, [saved]} -> Subs.TopicEvents.publish(registry, saved)
+      {0, []} -> existing(attrs)
+    end
+  end
+
+  defp existing(attrs) do
+    query =
+      from(m in Match,
+        where:
+          m.condition_id == ^attrs.condition_id and m.scope_ref == ^attrs.scope_ref and
+            m.target_ref == ^attrs.target_ref and m.authorization_type == :public_post_topic
+      )
+
+    case Repo.one(query) do
+      %Match{} = saved ->
+        keys = Map.keys(attrs) -- [:match_ref, :subscription_revision]
+
+        if Map.take(saved, keys) == Map.take(attrs, keys) do
+          {:ok, saved}
+        else
+          {:error, :match_conflict}
+        end
+
+      nil ->
+        {:error, :match_conflict}
+    end
+  end
+end

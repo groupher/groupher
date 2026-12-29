@@ -1,0 +1,76 @@
+{
+  "source": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-sql/groupher",
+  "target": "/Users/xieyiming/.codex/worktrees/interaction-a0-g0-cost/groupher",
+  "rows": [
+    {
+      "file": "pnpm-lock.yaml",
+      "equal": true,
+      "sha256": "ba884d1064d670fac4e5dbf101ec182086bd45b27463a68c51e46d61fcb12893"
+    },
+    {
+      "file": "pnpm-workspace.yaml",
+      "equal": true,
+      "sha256": "01e39886bde9431d1eefe916d9331eba665effad2743faf76968185997cce13b"
+    },
+    {
+      "file": "package.json",
+      "equal": true,
+      "sha256": "f5879f0a7f828419c85e91eb717a711f6575faac53b4be8d7ca3896ee63c2067"
+    },
+    {
+      "file": "local/dev-hub/package.json",
+      "equal": true,
+      "sha256": "b971bcaae832b68149906e3447ad5ea8b646e44660c6bee138a15790371a6512"
+    },
+    {
+      "file": "backend/api/mix.lock",
+      "equal": true,
+      "sha256": "90c6ad74d067bcee066c5a6d16a2cd10d7d0d5b89703a3e7b7848572ce476d65"
+    },
+    {
+      "file": "backend/api/mix.exs",
+      "equal": true,
+      "sha256": "344971a7a95f94ccb7f39eeafc9616bcec3b95f8b2d75b9c647fb51a61320a23"
+    },
+    {
+      "file": "backend/api/config/ci.exs",
+      "equal": true,
+      "sha256": "8f4cab2f55a161dc6bb88d41e6776b4fb6109b09f3a180cbcb9fc9b60d09a9ab"
+    },
+    {
+      "file": "backend/api/config/config.exs",
+      "equal": true,
+      "sha256": "8e73df75d40842b9823830bfdb10c9a4f8b9a0362551095992d9bf6d4573d9f6"
+    },
+    {
+      "file": "backend/api/config/dev.exs",
+      "equal": true,
+      "sha256": "e7499bd32bcda026ee2c9a3084e9fd79d767a1b42552e574a46186cef459e1c6"
+    },
+    {
+      "file": "backend/api/config/linked_checkout_guard.exs",
+      "equal": true,
+      "sha256": "ed79f5c87f3d9be9646339294286d19c7a83d9fc75764dfac5569fd71fde8cb2"
+    },
+    {
+      "file": "backend/api/config/prod.exs",
+      "equal": true,
+      "sha256": "ca23761eb4b02dcab8004a90b4f42bca089efa1657dbca0054210368d3d38e41"
+    },
+    {
+      "file": "backend/api/config/runtime.exs",
+      "equal": true,
+      "sha256": "e8aca112e5e7e55b277654606085ae5f1c98585b5dd3ff6e1c212e121823dcd1"
+    },
+    {
+      "file": "backend/api/config/seed_prod.exs",
+      "equal": true,
+      "sha256": "0370f0b2f205969846d638d36bfe0add998587ca39944a99cc633efdfebd6e4e"
+    },
+    {
+      "file": "backend/api/config/test.exs",
+      "equal": true,
+      "sha256": "7fc8ebb420793ecc4ddb7d2e6920163cfdb35bf62130aba40f7516769aec4962"
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
+import * as Icon from '@groupher/icons/site'
 import type { FC } from 'react'
 
 import useTrans from '~/hooks/useTrans'
-import PlusSVG from '~/icons/Plus'
 import useDsbShell from '~/stores/dsbShell/hooks'
 import Button from '~/ui/Buttons/Button'
 import { FIELD } from '~/unit/DsbThread/constant'
@@ -49,7 +49,7 @@ const Group: FC = () => {
             left={-1}
             onClick={editor.triggerGroupAdd}
           >
-            <PlusSVG className={s.plusIcon} />
+            <Icon.Plus className={s.plusIcon} />
             {t('dsb.footer.editors.group')}
           </Button>
         )}
@@ -161,7 +161,7 @@ const Group: FC = () => {
                             space={1}
                             left={0.5}
                           >
-                            <PlusSVG className={s.plusIcon} />
+                            <Icon.Plus className={s.plusIcon} />
                             {t('dsb.footer.editors.link')}
                           </Button>
                         )}

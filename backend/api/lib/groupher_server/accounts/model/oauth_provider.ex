@@ -22,7 +22,7 @@ defmodule GroupherServer.Accounts.Model.OauthProvider do
   alias Accounts.Model.User
   alias Helper.Constant.DBPrefix
 
-  @schema_prefix DBPrefix.account()
+  @schema_prefix DBPrefix.accounts()
   @required_fields ~w(provider_id provider user_id)a
   @optional_fields ~w(login nickname avatar email locale link country city company bio public_ref)a
 

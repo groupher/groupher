@@ -13,8 +13,8 @@ defmodule GroupherServer.AlertWall.Authorization do
       actor,
       community,
       permission,
-      &CMS.build_community_passport_scope/2,
-      &CMS.passport_allowed?/3
+      &CMS.community_passport_scope/2,
+      &GroupherServer.Passport.allowed?/3
     )
   end
 

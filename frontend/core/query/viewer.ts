@@ -13,7 +13,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 
 import { graphql } from '~/graphql/authoring'
 import { browserGraphQLRequest } from '~/graphql/client'
-import type { TCommentViewerStates } from '~/lib/commentViewerState'
+import { nextCommentObservation, type TCommentViewerStates } from '~/lib/commentViewerState'
 import type { ArticlePathInput } from '~/lib/graphql/generated/graphql'
 import { sessionState } from '~/schemas/pages/user'
 import type { TArticleViewerState, TCommentsState, TThread } from '~/spec'
@@ -44,7 +44,19 @@ const articleInteractionStates = graphql(`
       innerId
       interactionRevision
       viewerHasUpvoted
+      publishedUpvotesCount
+      publishedViewerHasUpvoted
       viewerHasCollected
+      collectRevision
+      publishedCollectsCount
+      publishedViewerHasCollected
+      emotionStates {
+        type
+        revision
+        publishedCount
+        viewerHasReacted
+        publishedViewerHasReacted
+      }
       viewerEmotion
     }
   }
@@ -56,9 +68,13 @@ const commentViewerStates = graphql(`
     commentViewerStates(article: $article, commentInnerIds: $commentInnerIds) {
       innerId
       viewerHasUpvoted
+      publishedUpvotesCount
+      publishedViewerHasUpvoted
       emotions {
         type
         viewerHasReacted
+        publishedCount
+        publishedViewerHasReacted
       }
     }
   }
@@ -208,16 +224,62 @@ export type TArticleInteractionState = {
   thread: string
   innerId: string
   interactionRevision: number
+  publishedUpvotesCount: number
+  publishedViewerHasUpvoted: boolean
+  observedAt: number
   viewerHasUpvoted: boolean
   viewerHasCollected: boolean
   viewerEmotion?: TArticleViewerState['viewerEmotion']
+  collectRevision?: number
+  publishedCollectsCount?: number
+  publishedViewerHasCollected?: boolean
+  emotionStates?: TArticleViewerState['emotionStates']
+}
+
+let lastInteractionObservation = 0
+
+/** Orders requests and confirmations within the current browser independently of public revisions. */
+export const nextArticleInteractionObservation = (): number => {
+  lastInteractionObservation = Math.max(Date.now(), lastInteractionObservation + 1)
+  return lastInteractionObservation
+}
+
+const mergeInteractionState = (
+  existing: TArticleInteractionState,
+  incoming: TArticleInteractionState,
+): TArticleInteractionState => {
+  const newerPrivate = existing.observedAt > incoming.observedAt ? existing : incoming
+  const newerPair =
+    existing.interactionRevision >= incoming.interactionRevision ? existing : incoming
+  const newerCollect =
+    (existing.collectRevision ?? -1) >= (incoming.collectRevision ?? -1) ? existing : incoming
+  const emotionStates = newerPrivate.emotionStates?.map((emotion) => {
+    const prior = existing.emotionStates?.find((state) => state.type === emotion.type)
+    const next = incoming.emotionStates?.find((state) => state.type === emotion.type)
+    const pair = prior && (!next || prior.revision >= next.revision) ? prior : next
+    return pair ? { ...pair, viewerHasReacted: emotion.viewerHasReacted } : emotion
+  })
+  return {
+    ...newerPrivate,
+    ...(newerCollect.collectRevision === undefined
+      ? {}
+      : {
+          collectRevision: newerCollect.collectRevision,
+          publishedCollectsCount: newerCollect.publishedCollectsCount,
+          publishedViewerHasCollected: newerCollect.publishedViewerHasCollected,
+        }),
+    ...(emotionStates ? { emotionStates } : {}),
+    interactionRevision: newerPair.interactionRevision,
+    publishedUpvotesCount: newerPair.publishedUpvotesCount,
+    publishedViewerHasUpvoted: newerPair.publishedViewerHasUpvoted,
+  }
 }
 
 /**
  * Patches committed private Interaction state without allowing revision regression.
  *
- * Equal-revision field disagreement retains the current value and marks the query stale because it
- * violates the owner revision contract; missing batches are never created as mutation side effects.
+ * Equal-revision public pair disagreement marks the query stale. Newer private observations
+ * update independently; missing batches are never created as mutation side effects.
  */
 export const cacheArticleInteractionState = (
   queryClient: QueryClient,
@@ -237,16 +299,11 @@ export const cacheArticleInteractionState = (
       (current) => {
         if (!current?.[state.articleKey]) return current
         const existing = current[state.articleKey]
-        if (existing.interactionRevision > state.interactionRevision) return current
-        if (existing.interactionRevision === state.interactionRevision) {
-          const same =
-            existing.viewerHasUpvoted === state.viewerHasUpvoted &&
-            existing.viewerHasCollected === state.viewerHasCollected &&
-            existing.viewerEmotion === state.viewerEmotion
-          conflict = !same
-          return current
-        }
-        return { ...current, [state.articleKey]: state }
+        conflict =
+          existing.interactionRevision === state.interactionRevision &&
+          (existing.publishedUpvotesCount !== state.publishedUpvotesCount ||
+            existing.publishedViewerHasUpvoted !== state.publishedViewerHasUpvoted)
+        return { ...current, [state.articleKey]: mergeInteractionState(existing, state) }
       },
       { updatedAt },
     )
@@ -261,6 +318,7 @@ const fetchArticleInteractionStates = async (
   signal?: AbortSignal,
 ): Promise<Record<string, TArticleInteractionState>> => {
   const normalized = normalizeArticlePaths(articles)
+  const observedAt = nextArticleInteractionObservation()
   const responses = await Promise.all(
     chunk(normalized, viewerBatchSize).map((batch) =>
       browserGraphQLRequest(articleInteractionStates, { paths: batch }, { signal }),
@@ -275,6 +333,7 @@ const fetchArticleInteractionStates = async (
           {
             ...article,
             articleKey: key,
+            observedAt,
             innerId: String(article.innerId),
             interactionRevision: article.interactionRevision,
             viewerHasUpvoted: article.viewerHasUpvoted,
@@ -290,8 +349,10 @@ const fetchArticleInteractionStates = async (
 const fetchCommentViewerStates = async (
   article: ArticlePathInput,
   commentInnerIds: readonly string[],
+  accountScope: string,
   signal?: AbortSignal,
 ): Promise<TCommentViewerStates> => {
+  const observedAt = nextCommentObservation()
   const normalizedIds = [...new Set(commentInnerIds.map(String))].sort()
   const responses = await Promise.all(
     chunk(normalizedIds, viewerBatchSize).map((ids) =>
@@ -301,7 +362,7 @@ const fetchCommentViewerStates = async (
           article,
           commentInnerIds: ids,
         },
-        { signal },
+        { signal, accountScope },
       ),
     ),
   )
@@ -309,13 +370,26 @@ const fetchCommentViewerStates = async (
   for (const data of responses) {
     for (const comment of data.commentViewerStates) {
       const emotionFlags: TCommentViewerStates[string]['emotionFlags'] = {}
+      const emotionPairs: NonNullable<TCommentViewerStates[string]['emotionPairs']> = {}
       for (const emotion of comment.emotions) {
         if (emotion.type !== 'UPVOTE') {
           emotionFlags[emotion.type] = emotion.viewerHasReacted ?? false
+          if (
+            typeof emotion.publishedCount === 'number' &&
+            typeof emotion.publishedViewerHasReacted === 'boolean'
+          )
+            emotionPairs[emotion.type] = {
+              count: emotion.publishedCount,
+              included: emotion.publishedViewerHasReacted,
+            }
         }
       }
       states[String(comment.innerId)] = {
         emotionFlags,
+        emotionPairs,
+        observedAt,
+        publishedUpvotesCount: comment.publishedUpvotesCount ?? undefined,
+        publishedViewerHasUpvoted: comment.publishedViewerHasUpvoted ?? undefined,
         viewerHasUpvoted: comment.viewerHasUpvoted ?? undefined,
       }
     }
@@ -345,6 +419,16 @@ const articleInteractionStateOptions = (
     ),
     queryFn: ({ signal }) => fetchArticleInteractionStates(normalized, signal),
     enabled: !!accountScope && normalized.length > 0,
+    structuralSharing: (previous, incoming) => {
+      const old = previous as Record<string, TArticleInteractionState> | undefined
+      const current = incoming as Record<string, TArticleInteractionState>
+      return Object.fromEntries(
+        Object.entries(current).map(([key, state]) => [
+          key,
+          old?.[key] ? mergeInteractionState(old[key], state) : state,
+        ]),
+      )
+    },
     staleTime: 0,
     gcTime: 30_000,
   })
@@ -365,8 +449,20 @@ const commentStates = (
   return queryOptions({
     queryKey: viewerQueryKeys.commentStates(accountScope, articleKeyValue, normalizedIds),
     queryFn: ({ signal }) =>
-      accountScope ? fetchCommentViewerStates(normalizedArticle, normalizedIds, signal) : {},
+      accountScope
+        ? fetchCommentViewerStates(normalizedArticle, normalizedIds, accountScope, signal)
+        : {},
     enabled: !!accountScope && normalizedIds.length > 0,
+    structuralSharing: (previous, incoming) => {
+      const old = previous as TCommentViewerStates | undefined
+      const next = incoming as TCommentViewerStates
+      return Object.fromEntries(
+        Object.entries(next).map(([id, state]) => [
+          id,
+          (old?.[id]?.observedAt || 0) > (state.observedAt || 0) ? old![id] : state,
+        ]),
+      )
+    },
     staleTime: 30_000,
   })
 }

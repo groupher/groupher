@@ -1,8 +1,8 @@
+import * as Icon from '@groupher/icons/site'
 import { type FC, useState } from 'react'
 
 import { HEADER_LAYOUT } from '~/const/layout'
 import useTrans from '~/hooks/useTrans'
-import ArrowSVG from '~/icons/ArrowSimple'
 import type { TLinkItem } from '~/spec'
 import Button from '~/ui/Buttons/Button'
 
@@ -67,7 +67,7 @@ const Templates: FC<TProps> = ({ links }) => {
         {!isLayoutTouched && !saving && (
           <Button size='small' ghost noBorder onClick={() => setShowAll(!showAll)}>
             {showAll ? t('dsb.header.templates.collapse') : t('dsb.header.templates.switch')}
-            <ArrowSVG className={cn(s.arrowIcon, showAll ? 'rotate-90' : 'rotate-180')} />
+            <Icon.CaretLeft className={cn(s.arrowIcon, showAll ? 'rotate-90' : 'rotate-180')} />
           </Button>
         )}
       </div>

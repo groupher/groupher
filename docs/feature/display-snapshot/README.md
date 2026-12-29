@@ -33,7 +33,7 @@ Snapshot 在 CMS read flow 内批量收集这些副本的内部 ID，用权威�
 
 Snapshot 只负责 denormalized display data：
 
-- 用户展示信息的权威来源是 `account.users`；
+- 用户展示信息的权威来源是 `accounts.users`；
 - 文章展示信息的权威来源是对应 thread 的公开 article 表；
 - 评论展示信息的权威来源是 `comments`；
 - Snapshot cache 只是短期加速层，不是新的事实来源。
@@ -132,7 +132,7 @@ N+1 cache lookup / job / query。
 - pool: `:snapshot`；
 - 最大项数：50,000；
 - 默认 TTL：5 分钟；
-- key: `snapshot:{kind}:{thread?}:{internal_id}`。
+- key: `snapshot:{type}:{thread?}:{internal_id}`。
 
 stale-first miss 通过 `GroupherServer.Jobs.SnapshotRefresh` 投递 Oban 任务，worker 调用
 `CMS.Snapshot.perform_refresh/3` 批量读取权威数据并写入 cache。该路径是 best-effort：

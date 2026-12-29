@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WidgetContent, WidgetView } from '../src/api/contract'
 import { GROUPHER_WIDGET_TAG, GroupherWidgetElement } from '../src/element/GroupherWidget'
 
-const end = new URL('https://widget.example/api/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw')
+const end = new URL('https://widget.example/api/widget/graphql?widgetId=w_AAECAwQFBgcICQoLDA0ODw')
 const content = (view: WidgetView): WidgetContent => ({
   view,
   viewAllUrl: 'https://widget.example/community/' + view,

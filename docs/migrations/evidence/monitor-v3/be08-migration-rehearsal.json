@@ -1,0 +1,101 @@
+{
+  "target": "groupher_groupher_f9fb3a1b_f9fb3a1bf91ac25b_test",
+  "repo_head": "6865e4e6bd52835190e81939adf1a9fb8aec4165",
+  "backup_sha256": "609e6a8c3ae464df354a8907c8959f1fbdaef5e68e49ca2cbe3b643a86e659b8",
+  "baseline_migrations": 869,
+  "final_migrations": 887,
+  "applied_versions": [
+    20261202030000, 20261202050000, 20261208182000, 20261214001200, 20261217000100, 20261217000200,
+    20261217000300, 20261217000400, 20261217000500, 20261217000600, 20261217000700, 20261218000100,
+    20261218000200, 20261218000300, 20261218000400, 20261218000500, 20261218000600, 20261218000700
+  ],
+  "migration_source_sha256": {
+    "20261202030000_create_community_widgets.exs": "4a77b0870cacbce1a7c35bd1a252086917a19a6b759dfb53dc02c030973917ab",
+    "20261202050000_create_widget_request_buckets.exs": "19f573702b28f136f16db95205fe9ea678441f8f4f0d0faa74bb272ef1346da4",
+    "20261208182000_add_widget_appearance.exs": "517fed37039ecebbb8d31e3d673d0f66e04ab23c948b7b122be87f1ec49ce16b",
+    "20261214001200_track_detector_ingestion_cutoff.exs": "af9d3750ca79d4ee18d9baca23c84b3338b052d2a37c3d982b934eec487d29c7",
+    "20261217000100_scope_observer_sources.exs": "a043713843b8a510297ef0c8f54a60be4179e4c1b053a924464f75821191f366",
+    "20261217000200_create_observer_api_requests.exs": "ed7b89e690bb6456bc0750c8dd9e2d808c0f1dc7c2eebcd86e2f751b676b14b7",
+    "20261217000300_describe_observer_findings.exs": "221280df7c8a98b6f3137532f57d792996d8d546e172097b2ce420bff44d8b7f",
+    "20261217000400_tag_observer_raw_environment.exs": "1b21dba0a860528da7034a23137918675f287f4a3d10695bd83bf194071cb956",
+    "20261217000500_enforce_observer_environment.exs": "6d3d6fdb835946417a61587a9673e16260cdf92f447062fc306f6ed23d06701d",
+    "20261217000600_attribute_observer_api_requests.exs": "5d47e4f744d017ca572cfcb3364b8c880581198b2746d197f3b5037e96ead436",
+    "20261217000700_meter_observer_api_requests.exs": "1783789e768075f62cab3eaeeda1dba34b0e8bbbbd4df57ad326fde95c9087b4",
+    "20261218000100_rename_observer_log_tables.exs": "37036b51640ddc88e83ef497f260d04c561d993b42e25801878b4b58682401a2",
+    "20261218000200_rename_observer_to_monitor.exs": "b0d78e9325866d63ae5512ec2326146a576ee16b752f45519a9c7521b10d56b2",
+    "20261218000300_complete_monitor_api_facts.exs": "974de36fe7afcdfe171c35eb879b9bf92457b61071d443a9ca2d5af6aa34da11",
+    "20261218000400_monitor_detector_attempts.exs": "23a8748a47e7c1494ec7e49c5c531555fc64e4544294c346f55a3d064e5b90f4",
+    "20261218000500_monitor_detector_validity.exs": "420cea8c4a7d41c7e7c916ddd87c41feab56b747c0201154e67773527084614d",
+    "20261218000600_monitor_log_request_identity.exs": "792549bbb48f9c112bac69f401afad034071430cc6166dc10cba0b11f3d3ef7c",
+    "20261218000700_monitor_completed_window.exs": "e2eef14edfb81c84eca625fbdace303fbcb53d66189dfb81878c37207d1766ec"
+  },
+  "old_11_tables_preserved_on_upgrade": true,
+  "rollback_success_count": 8,
+  "protected_rollback_version": 20261217000600,
+  "rollback_guard_expected": true,
+  "protected_point_migrations": 879,
+  "backup_restored_migrations": 869,
+  "exact_baseline_migration_list_restored": true,
+  "restore_seconds": 2.5478931670077145,
+  "original_table_fingerprints_restored": true,
+  "fresh_scope_reproduction": {
+    "before": "2/3 passed; same line61 failure",
+    "after": "3/3 passed; only fixture coverage injection"
+  },
+  "final_fields_usage_stats_detector_replay": {
+    "passed": 40,
+    "seconds": 7.9
+  },
+  "api_scale": {
+    "rows": 100000,
+    "passed": 1,
+    "seconds": 47.2
+  },
+  "clean_final_test": {
+    "migration_seconds": 29.339021958061494,
+    "migration_count": 887,
+    "monitor_tables": 12,
+    "all_monitor_tables_empty": true,
+    "database": "groupher_groupher_f9fb3a1b_f9fb3a1bf91ac25b_test"
+  },
+  "dev_untouched": true,
+  "pending_final_backend_suite": true,
+  "hub_restored": {
+    "repoRoot": "/Users/xieyiming/.codex/worktrees/monitor-v3/groupher",
+    "apiOrigin": "http://127.0.0.1:4321",
+    "instanceId": "8b0b6fbe-72e5-4e14-adbf-e9462e886c29",
+    "role": "secondary",
+    "mode": "full",
+    "apiVersion": 1
+  },
+  "hub_product_services": "held before Phoenix/dash by parent request",
+  "missing_schema_audit_rejected": true,
+  "first_full_backend_run": {
+    "passed": 3553,
+    "failed": 4,
+    "skipped": 45,
+    "excluded": 56,
+    "seconds": 717.1,
+    "status": "not passed; focused triage before final rerun"
+  },
+  "fresh_two_fixture_triage": {
+    "admission_migrations": 887,
+    "admission_monitor_tables": 12,
+    "admission_monitor_rows": 0,
+    "before": {
+      "passed": 0,
+      "failed": 2,
+      "seconds": 4.2
+    },
+    "after": {
+      "passed": 13,
+      "failed": 0,
+      "seconds": 13.9
+    },
+    "changes": [
+      "safe warning target prefix only; redaction assertions retained",
+      "controlled Logs coverage fixture only; all permission/evidence assertions retained"
+    ],
+    "production_changes": false
+  }
+}

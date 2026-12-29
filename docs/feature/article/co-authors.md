@@ -57,8 +57,8 @@ permissions 仅允许目录内可授予的 Article 键和 boolean 值，false �
 ```text
 id uuid PK
 article_id uuid NOT NULL FK articles RESTRICT
-subject_user_id bigint NOT NULL FK account.users RESTRICT
-created_by_id bigint NOT NULL FK account.users RESTRICT
+subject_user_id bigint NOT NULL FK accounts.users RESTRICT
+created_by_id bigint NOT NULL FK accounts.users RESTRICT
 type text NOT NULL CHECK IN ('invite', 'apply')
 status text NOT NULL DEFAULT 'pending'
   CHECK IN ('pending', 'decided', 'cancelled', 'expired')
@@ -66,9 +66,9 @@ decision text NULL CHECK IN ('accept', 'reject')
 proposed_permissions jsonb NOT NULL
 approved_permissions jsonb NULL
 revision bigint NOT NULL DEFAULT 1 CHECK > 0
-decided_by_id bigint NULL FK account.users RESTRICT
+decided_by_id bigint NULL FK accounts.users RESTRICT
 decided_at timestamptz NULL
-cancelled_by_id bigint NULL FK account.users RESTRICT
+cancelled_by_id bigint NULL FK accounts.users RESTRICT
 cancelled_at timestamptz NULL
 expires_at timestamptz NOT NULL
 reason text NULL
@@ -166,7 +166,7 @@ AcceptRequest / Receipt commandId
 
 授权事件独立记录 article、subject 稳定身份、actor、UTC 时间、operation_ref、request_id、before / after permissions、加入 / 移除 / exit / grant / revoke 原因。内容修改必须执行 Diff 基座合同。
 
-事件表固定为 cms.article_co_author_events：id uuid PK、article_id uuid FK articles RESTRICT、subject_user_id bigint FK account.users RESTRICT、member_id uuid NULL（非 FK，记录本次成员实例）、actor_type text（user / system）、actor_id bigint NULL FK account.users RESTRICT、type text（join / remove / exit / grant / revoke / request_create / request_decide / request_cancel / request_expire）、before_permissions / after_permissions jsonb、request_id uuid NULL FK article_co_author_requests RESTRICT、operation_ref uuid、operation_index integer、occurred_at timestamptz、inserted_at timestamptz，字段除 request_id / actor_id / member_id 外 NOT NULL；user actor 必须有 actor_id，system actor 的 actor_id 为空，UNIQUE(operation_ref, operation_index)，INDEX(article_id, occurred_at, id)。请求创建 / 终结也记事件，无成员变化时 before / after 相同。数据库声明 type、actor_type、actor 与 member_id 组合 CHECK，不只靠 changeset 约束；成员变更事件必须带 member_id，请求事件允许其为空。事件不可更新；member_id 保留已删除关系的身份但不建立外键，执行成功的全局 article.permanent_delete 按 Diff 基座 §6.1 显式清理；本站删除 / 成员移除不得触发。无站点归属的成员 / 授权事件只进该领域事件表，不要求 Community Activity，也不为此伪造站点；现有真实社区活动如需显示，只能使用明确、授权后的独立投影。通知意图由领域 Effects 写 Outbox，Command 调用该 Effects；Persist 不直接发消息。
+事件表固定为 cms.article_co_author_events：id uuid PK、article_id uuid FK articles RESTRICT、subject_user_id bigint FK accounts.users RESTRICT、member_id uuid NULL（非 FK，记录本次成员实例）、actor_type text（user / system）、actor_id bigint NULL FK accounts.users RESTRICT、type text（join / remove / exit / grant / revoke / request_create / request_decide / request_cancel / request_expire）、before_permissions / after_permissions jsonb、request_id uuid NULL FK article_co_author_requests RESTRICT、operation_ref uuid、operation_index integer、occurred_at timestamptz、inserted_at timestamptz，字段除 request_id / actor_id / member_id 外 NOT NULL；user actor 必须有 actor_id，system actor 的 actor_id 为空，UNIQUE(operation_ref, operation_index)，INDEX(article_id, occurred_at, id)。请求创建 / 终结也记事件，无成员变化时 before / after 相同。数据库声明 type、actor_type、actor 与 member_id 组合 CHECK，不只靠 changeset 约束；成员变更事件必须带 member_id，请求事件允许其为空。事件不可更新；member_id 保留已删除关系的身份但不建立外键，执行成功的全局 article.permanent_delete 按 Diff 基座 §6.1 显式清理；本站删除 / 成员移除不得触发。无站点归属的成员 / 授权事件只进该领域事件表，不要求 Community Activity，也不为此伪造站点；现有真实社区活动如需显示，只能使用明确、授权后的独立投影。通知意图由领域 Effects 写 Outbox，Command 调用该 Effects；Persist 不直接发消息。
 
 ## 5. Review、GraphQL 与 Dash
 

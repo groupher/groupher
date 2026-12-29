@@ -37,6 +37,9 @@ defmodule RewriteWrappedInlineDo do
 
         File.dir?(root) ->
           Path.wildcard(Path.join(root, "**/*.{ex,exs}"))
+          |> Enum.reject(fn file ->
+            String.starts_with?(Path.relative_to_cwd(file), "test/performance/interaction_a0/")
+          end)
 
         true ->
           raise ArgumentError, "source path does not exist: #{root}"
