@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { BROADCAST_ARTICLE_LAYOUT } from '~/const/layout'
 import useBroadcast from '~/hooks/useBroadcast'
 import { Q } from '~/query'
+import { articlePathOf } from '~/query/articlePath'
 import ArticleBody from '~/render/ArtimentBody'
 import useCommunity from '~/stores/community/hooks'
 import GotoTop from '~/ui/GotoTop'
@@ -87,7 +88,7 @@ export default function PostViewer({ isFullView = true }: TProps) {
         <div className={s.subTitle}>{article.innerId}</div>
       </div>
       <ArticleInfo article={article} stats={stats} viewerState={viewerState} />
-      {article.thread === 'POST' && <PostSubscription innerId={postInnerId} />}
+      {articlePathOf(article).thread === 'POST' && <PostSubscription innerId={postInnerId} />}
       <div className='mt-3'>
         <PostTicketProgress progress={ticketProgress} cat={article.cat} />
       </div>
