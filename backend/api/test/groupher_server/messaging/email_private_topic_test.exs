@@ -223,6 +223,92 @@ defmodule GroupherServer.Test.Messaging.EmailPrivateTopicTest do
     refute_received {:email_delivery, _, _}
   end
 
+  test "独立标签命中冻结本人邮件授权，重放不追认关闭后的原凭据", f do
+    {match, topic, event, _, _} = tag_match(f)
+    source = {:subscription, match.match_ref, match.scope_ref}
+
+    verify = fn ->
+      Repo.transact_result(fn ->
+        Subs.email_delivery_in_transaction(match.match_ref, f.actor.id)
+      end)
+    end
+
+    assert {:ok, %{condition_id: condition}} = verify.()
+    assert condition == topic.condition_id
+
+    assert {:ok, {generation, generation}} =
+             Repo.transact_result(fn ->
+               Messaging.email_source_channel_in_transaction(f.actor.id, source)
+             end)
+
+    assert generation > 0
+
+    assert {:ok, nil} =
+             Repo.transact_result(fn ->
+               Messaging.email_source_channel_in_transaction(f.owner.id, source)
+             end)
+
+    assert {:ok, %{claims: claims}} = claim(f.registry, event.id)
+    assert claims[topic.condition_id].match_ref == match.match_ref
+    disabled = channel(f, topic, :disable_email)
+    assert channel(f, disabled, :enable_email).email_enabled
+    assert {:error, :email_not_authorized} = verify.()
+    refute_received {:email_delivery, _, _}
+  end
+
+  defp tag_match(f) do
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               f.site,
+               :post,
+               mock_attrs(:community_tag),
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    query = %{
+      "version" => 1,
+      "communities" => [f.site.ref],
+      "sources" => [
+        %{
+          "resource" => "artiment",
+          "filter" => %{"field" => "tag", "op" => "eq", "value" => tag.slug}
+        }
+      ]
+    }
+
+    request = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
+
+    assert {:ok, %{current: [topic]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), request)
+
+    topic = channel(f, topic, :enable_email)
+
+    attrs =
+      mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}, community_tags: []})
+
+    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner)
+    first = Repo.get_by!(CMS.Model.PostPublication, target_ref: article.id)
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, command)
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, command)
+
+    event =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_tags",
+        business_key: Jason.encode!([first.occurrence_ref, 2])
+      )
+
+    assert {:ok, %{claims: claims}} = claim(f.registry, event.id)
+    match = claims[topic.condition_id]
+    assert match.source_event_id == event.id
+    assert match.operation_ref == event.operation_ref
+    assert match.occurred_at == event.occurred_at
+    assert match.topic_evidence["actor_id"] == f.owner.id
+    assert match.topic_evidence["tag_revision"] == 2
+    {match, topic, event, article, tag}
+  end
+
   defp channel(f, topic, action) do
     assert {:ok, %{current: [current]}} =
              Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), %{
