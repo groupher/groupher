@@ -2,6 +2,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
   @moduledoc "正式选版与原版本索引的联合功能回归。"
   use GroupherServer.TestMate, async: false
 
+  import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Repo, Search, Subs}
   alias CMS.Model.{ArticleWorkingCopy, BindingInstance}
   alias EventHub.Model.Event
@@ -680,8 +681,23 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     # 回滚测试保存点，使后续标签命令保留原事务的写权限。
     assert {:error, {:checked, result}} =
              Repo.transaction(fn ->
-               Repo.query!("SET LOCAL transaction_read_only = on")
-               assert [["on"]] = Repo.query!("SHOW transaction_read_only").rows
+               settings = from(m in Match, where: m.match_ref == ^anchor.match_ref)
+
+               assert "on" =
+                        Repo.one!(
+                          from(m in settings,
+                            select:
+                              fragment("set_config(?, ?, true)", "transaction_read_only", "on")
+                          )
+                        )
+
+               assert "on" =
+                        Repo.one!(
+                          from(m in settings,
+                            select: fragment("current_setting(?)", "transaction_read_only")
+                          )
+                        )
+
                result = Subs.verify_post_topic_reads_in_transaction(recipient, [anchor])
                Repo.rollback({:checked, result})
              end)

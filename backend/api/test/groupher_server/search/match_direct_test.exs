@@ -344,7 +344,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert pending.requested_snapshot_id == unknown.snapshot_id
   end
 
-  test "真实设撤及维护追加观察，标签改名造成缺口时不续写", fixture do
+  test "真实设撤及维护追加观察，停采期间改名造成缺口时不续写", fixture do
     key = :isolated_tag_match_facts
     Application.put_env(:groupher_server, key, true)
     on_exit(fn -> Application.delete_env(:groupher_server, key) end)
@@ -385,14 +385,96 @@ defmodule GroupherServer.Search.MatchDirectTest do
     before_gap = history.()
     assert length(before_gap) == 4
 
+    Application.put_env(:groupher_server, key, false)
+
     assert {:ok, _} =
              CMS.Communities.update_tag(tag.id, %{slug: "tag-gap"}, owner, Ecto.UUID.generate())
 
+    Application.put_env(:groupher_server, key, true)
     assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, Ecto.UUID.generate())
     assert history.() == before_gap
 
     assert {:pending, :coverage_unverified} =
              Test.BindingMatchFacts.interval(before_gap, 1, 4, :unverified)
+  end
+
+  test "正式标签改名与撤下按原绑定连续登记并核验原操作" do
+    keys = [:event_hub_live_scopes, :event_hub_live_topics]
+    previous = Map.new(keys, &{&1, Application.fetch_env(:groupher_server, &1)})
+
+    on_exit(fn ->
+      for {key, value} <- previous do
+        case value do
+          {:ok, old} -> Application.put_env(:groupher_server, key, old)
+          :error -> Application.delete_env(:groupher_server, key)
+        end
+      end
+
+      GroupherServer.EventHub.install_registry!()
+    end)
+
+    Application.put_env(:groupher_server, :event_hub_live_scopes, [
+      :direct_mentions,
+      :post_subscriptions,
+      :search
+    ])
+
+    Application.put_env(:groupher_server, :event_hub_live_topics, true)
+    GroupherServer.EventHub.install_registry!()
+    {:ok, owner} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    attrs =
+      mock_attrs(:post, %{community_id: site.id, author: %{user: owner}, community_tags: [tag.id]})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("initial")))
+
+    assert {:ok, %{article: article}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    fact = Repo.get_by!(CMS.Model.PostPublication, target_ref: article.id)
+
+    history = fn ->
+      Repo.transact_result(fn ->
+        CMS.post_topic_tag_history_in_transaction(fact.occurrence_ref)
+      end)
+    end
+
+    assert {:ok, %{head: 1, rows: [baseline]}} = history.()
+    assert baseline.tags == [%{"id" => tag.id, "slug" => tag.slug}]
+    rename = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Communities.update_tag(tag.id, %{slug: "renamed-topic"}, owner, rename)
+    assert {:ok, _} = CMS.Communities.update_tag(tag.id, %{slug: "renamed-topic"}, owner, rename)
+    assert {:ok, %{head: 2, rows: [^baseline, renamed]}} = history.()
+    assert renamed.tags == [%{"id" => tag.id, "slug" => "renamed-topic"}]
+
+    assert renamed.operation_ref ==
+             Repo.get_by!(CMS.Model.CommandReceipt, command_id: rename).operation_ref
+
+    remove = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, owner, remove)
+    assert {:ok, %{head: 3, rows: [^baseline, ^renamed, removed]}} = history.()
+    assert removed.tags == []
+
+    # 撤下使用 direct_pipeline，操作身份来自原事件。
+    event = Repo.get!(GroupherServer.EventHub.Model.Event, removed.event_id)
+    assert removed.operation_ref == event.operation_ref
+    assert removed.operation_ref != renamed.operation_ref
+
+    assert Enum.all?([baseline, renamed, removed], &(&1.snapshot_id == fact.selection_ref))
+    assert Enum.all?([renamed, removed], &(&1.type == "tags" and &1.event_id != nil))
   end
 
   test "MEH-09：实例锁内采集设撤标签，按步骤去重并拒绝缺口", fixture do
