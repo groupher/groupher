@@ -2,13 +2,11 @@ import { randomUUID } from 'node:crypto'
 
 import type { Page, Response } from '@playwright/test'
 
-import {
-  GROUPHER_AUTH_CSRF_HEADER,
-  GROUPHER_AUTH_CSRF_VALUE,
-  GROUPHER_AUTH_TOKEN_COOKIE,
-} from '../../../../packages/contracts/src/auth'
+import { GROUPHER_AUTH_TOKEN_COOKIE } from '../../../../packages/contracts/src/auth'
 import { inboxEvidence, privateEditEvidence } from '../../ci/inbox-evidence'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
+import { assertDenied, data, session } from '../../fixtures/member-graphql'
+import { privateMember } from '../../fixtures/private-member'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
 
@@ -19,35 +17,6 @@ const scopes = {
 
 type Stream = keyof typeof scopes
 type Row = { id: string; read: boolean; readRef: string | null }
-
-async function graphql<T>(page: Page, query: string, variables: object = {}) {
-  return (await page.evaluate(
-    async ({ query, variables, csrf, value }) => {
-      const response = await fetch('/graphql', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [csrf]: value },
-        body: JSON.stringify({ query, variables }),
-      })
-      return { status: response.status, body: await response.json() }
-    },
-    { query, variables, csrf: GROUPHER_AUTH_CSRF_HEADER, value: GROUPHER_AUTH_CSRF_VALUE },
-  )) as {
-    status: number
-    body: { data?: T; errors?: Array<{ path?: string[]; extensions?: { code?: number } }> }
-  }
-}
-
-async function data<T>(page: Page, query: string, variables: object = {}) {
-  const response = await graphql<T>(page, query, variables)
-  expect(response.status).toBe(200)
-  const errors = (response.body.errors ?? []).map(({ path, extensions }) => ({
-    path,
-    code: extensions?.code,
-  }))
-  expect(errors, query.match(/(?:query|mutation) (\w+)/)?.[1]).toEqual([])
-  expect(response.body.data).toBeTruthy()
-  return response.body.data!
-}
 
 type Topic = {
   subscriptionId: string
@@ -162,15 +131,6 @@ async function publishDockerEdit(
   return { publishedAt, command: variables.command }
 }
 
-async function session(page: Page) {
-  return (
-    await data<{ sessionState: { isValid: boolean; user: { login: string } | null } }>(
-      page,
-      'query InboxSession { sessionState { isValid user { login } } }',
-    )
-  ).sessionState
-}
-
 async function entries(page: Page, stream: Stream) {
   const field = scopes[stream].field
   const result = await data<
@@ -202,12 +162,6 @@ async function settledEntries(page: Page, stream: Stream, count: number, timeout
     )
     .toEqual({ pending: false, hasNext: false, size: count })
   return rows
-}
-
-async function assertDenied(page: Page, query: string, variables: object) {
-  const { status, body } = await graphql(page, query, variables)
-  expect(status === 401 || status === 403 || Boolean(body.errors?.length)).toBe(true)
-  expect(Object.values(body.data ?? {}).every((value) => value === null)).toBe(true)
 }
 
 const mark =
@@ -485,55 +439,6 @@ async function privatePostLink(page: Page, list: URL, title: string) {
   } finally {
     page.off('response', collectErrors)
   }
-}
-
-async function privateMember({ users, sites }: Parameters<Parameters<typeof test>[2]>[0]) {
-  const home = new URL('/home/post', sites.community).href
-  const owner = await users.open('owner')
-  const recipient = await users.open('member')
-  await visitSignedIn(owner, home)
-  await visitSignedIn(recipient, home)
-  const reader = (await session(recipient)).user
-  expect(reader).toBeTruthy()
-  const memberIdentity = users.memberIdentity()
-  expect(memberIdentity.login).toBe(reader!.login)
-  expect(memberIdentity.id, 'Private membership requires a run-owned member ID').toBeDefined()
-  expect(String(memberIdentity.id)).toMatch(/^[1-9]\d*$/)
-  const community = users.community
-  const mutation = `mutation InboxMembership($community: String!, $command: ID!,
-      $action: PrivateMembershipAction!, $user: ID!, $member: ID!, $boundary: Int!) {
-      updatePrivateMembership(community: $community, commandId: $command, action: $action,
-        userId: $user, memberId: $member, boundary: $boundary) { memberId boundary currentBoundary }
-    }`
-  const change = async (action: 'PRIVATE' | 'GRANT' | 'REVOKE', boundary: number, member = '0') => {
-    const variables = {
-      community,
-      action,
-      boundary,
-      member,
-      command: randomUUID(),
-      user: action === 'PRIVATE' ? '0' : String(memberIdentity.id),
-    }
-    const result = await data<{
-      updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
-    }>(owner, mutation, variables)
-    expect(result.updatePrivateMembership).toMatchObject({
-      boundary: boundary + 1,
-      currentBoundary: boundary + 1,
-    })
-    return result.updatePrivateMembership
-  }
-  const readCommunity =
-    'query InboxPrivate($slug: String!) { community(slug: $slug, incViews: false) { slug } }'
-  await change('PRIVATE', 0)
-  await assertDenied(recipient, readCommunity, { slug: community })
-  const member = await change('GRANT', 1)
-  expect(member.memberId).not.toBe('0')
-  expect(await data(recipient, readCommunity, { slug: community })).toEqual({
-    community: { slug: community },
-  })
-
-  return { owner, recipient, community, member, change, readCommunity, reader }
 }
 
 test(
