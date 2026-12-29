@@ -25,10 +25,9 @@ defmodule GroupherServer.Search.CommentIndexTest do
     :ok
   end
 
+  # Rebuild 遍历全库绑定及修订，只在独立的 Search 演练库运行。
+  @tag :search_cutover
   test "同词评论接受增量与重建，旧正文、评论终局和父文章撤回立即失效" do
-    # Rebuild 遍历整个索引。只在本测试自动回滚的 Sandbox 内隔离来源集合。
-    Repo.delete_all(Document)
-    Repo.delete_all(BindingInstance)
     {community, article, _, owner} = mock_article(:post)
     {_, stable_article, _, _} = mock_article(:post, community, owner)
     assert {:ok, author} = db_insert(:user)
