@@ -50,46 +50,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
   end
 
   test "真实绑定标签撤下再恢复不能复活原首发理由", f do
-    assert {:ok, tag} =
-             CMS.Communities.create_tag(
-               f.site,
-               :post,
-               mock_attrs(:community_tag),
-               f.owner,
-               Ecto.UUID.generate()
-             )
-
-    query = %{
-      "version" => 1,
-      "communities" => [f.site.ref],
-      "sources" => [
-        %{
-          "resource" => "artiment",
-          "filter" => %{"field" => "tag", "op" => "eq", "value" => tag.slug}
-        }
-      ]
-    }
-
-    request = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
-
-    assert {:ok, %{current: [topic]}} =
-             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), request)
-
-    attrs =
-      mock_attrs(:post, %{
-        community_id: f.site.id,
-        author: %{user: f.owner},
-        community_tags: [tag.id]
-      })
-
-    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner)
-    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: f.site.id)
-
-    first =
-      Repo.get_by!(Event,
-        type: "subs_post_topic_selection",
-        business_key: key(binding.id, article.id)
-      )
+    {tag, topic, article, first} = tag_fixture(f, true)
 
     assert {:ok, %{claims: claims}} = claim(f.registry, first.id)
 
@@ -121,7 +82,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
 
     for {command, revision, expected} <- [
           {&CMS.Communities.unset_tag/4, 2, :skip},
-          {&CMS.Communities.set_tag/4, 3, :pending}
+          {&CMS.Communities.set_tag/4, 3, :skip}
         ] do
       operation = Ecto.UUID.generate()
       assert {:ok, _} = command.(article, tag.id, f.owner, operation)
@@ -145,6 +106,117 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     end
 
     assert Repo.get_by!(Match, condition_id: topic.condition_id).match_ref == match.match_ref
+  end
+
+  test "标签首次命中使用变更原发生与独立读证，重放不重复", f do
+    {tag, topic, article, first} = tag_fixture(f, false)
+    condition = %{"field" => "tag", "op" => "in", "value" => [tag.slug, "second"]}
+
+    query = %{
+      "version" => 1,
+      "communities" => [f.site.ref],
+      "sources" => [%{"resource" => "artiment", "filter" => condition}]
+    }
+
+    request = %{
+      action: :select,
+      subscription_id: topic.subscription_id,
+      revision: topic.revision,
+      condition_id: 0,
+      query: query
+    }
+
+    assert {:ok, %{current: [_, second]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), request)
+
+    assert {:ok, %{claims: initial}} = claim(f.registry, first.id)
+    assert initial[topic.condition_id] == :skip
+    refute Map.has_key?(initial, second.condition_id)
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, command)
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, command)
+
+    event =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_tags",
+        business_key: Jason.encode!([first.payload["publication_ref"], 2])
+      )
+
+    assert {:ok, %{claims: claims}} = claim(f.registry, event.id)
+
+    assert %Match{
+             topic_revision: 1,
+             topic_evidence: %{"coverage" => "tag_history", "tag_revision" => 2}
+           } =
+             match = claims[topic.condition_id]
+
+    assert %Match{} = other = claims[second.condition_id]
+    refute other.match_ref == match.match_ref
+    assert other.source_event_id == match.source_event_id
+    assert other.operation_ref == match.operation_ref
+    assert other.occurred_at == match.occurred_at
+    assert other.topic_evidence["tag_revision"] == match.topic_evidence["tag_revision"]
+
+    assert {:ok, :eligible} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(other) end)
+
+    assert match.source_event_id == event.id and match.occurrence_ref == event.id
+    assert match.operation_ref == event.operation_ref and match.occurred_at == event.occurred_at
+    assert match.selection_ref == first.payload["selection_ref"]
+    assert match.topic_evidence["actor_id"] == f.owner.id
+    assert match.topic_evidence["tag_digest"] == event.payload["tag_digest"]
+    assert {:ok, %{claims: ^claims}} = claim(f.registry, first.id)
+    assert {:ok, %{claims: ^claims}} = claim(f.registry, event.id)
+
+    assert {:ok, :eligible} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    anchor = %{
+      match_ref: match.match_ref,
+      scope_ref: match.scope_ref,
+      occurrence_type: :tag,
+      occurrence_ref: event.operation_ref,
+      actor_id: f.owner.id,
+      occurred_at: event.occurred_at,
+      generation: match.channel_generation
+    }
+
+    verify = fn value ->
+      Repo.transact_result(fn ->
+        Subs.verify_post_topic_reads_in_transaction(f.actor.id, [value])
+      end)
+    end
+
+    assert {:ok, rows} = verify.(anchor)
+    assert rows[match.match_ref].eligibility == :eligible
+    assert {:error, :topic_unverified} = verify.(%{anchor | occurrence_type: :edit})
+    assert {:error, :topic_unverified} = verify.(%{anchor | occurrence_ref: event.id})
+    assert {:ok, _} = CMS.Communities.unset_tag(article, tag.id, f.owner, Ecto.UUID.generate())
+
+    assert {:ok, :suspended} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    assert {:ok, rows} = verify.(anchor)
+    assert rows[match.match_ref].eligibility == :suspended
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, Ecto.UUID.generate())
+    assert {:ok, %{claims: latest}} = claim(f.registry, event.id)
+    assert latest[topic.condition_id] == :skip
+    assert latest[second.condition_id] == :skip
+    assert {:ok, rows} = verify.(anchor)
+    assert rows[match.match_ref].eligibility == :suspended
+    assert Repo.get_by!(Match, condition_id: topic.condition_id).match_ref == match.match_ref
+
+    assert {:ok, _} =
+             CMS.Dashboard.update_for_operations(
+               f.site,
+               :enable,
+               %{post: false},
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
   end
 
   test "编辑首次全文命中等待原版索引，重放不重复认领", f do
@@ -397,6 +469,51 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
 
     assert {:ok, %{entries: []}} =
              GroupherServer.Messaging.inbox_page(f.actor.id, :notification, 10, nil)
+  end
+
+  defp tag_fixture(f, tagged?) do
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               f.site,
+               :post,
+               mock_attrs(:community_tag),
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    query = %{
+      "version" => 1,
+      "communities" => [f.site.ref],
+      "sources" => [
+        %{
+          "resource" => "artiment",
+          "filter" => %{"field" => "tag", "op" => "eq", "value" => tag.slug}
+        }
+      ]
+    }
+
+    request = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
+
+    assert {:ok, %{current: [topic]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), request)
+
+    attrs =
+      mock_attrs(:post, %{
+        community_id: f.site.id,
+        author: %{user: f.owner},
+        community_tags: if(tagged?, do: [tag.id], else: [])
+      })
+
+    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner)
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: f.site.id)
+
+    first =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_selection",
+        business_key: key(binding.id, article.id)
+      )
+
+    {tag, topic, article, first}
   end
 
   defp private_edit(f, mode \\ :deliver) do

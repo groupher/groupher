@@ -97,7 +97,8 @@ defmodule GroupherServer.Subs.TopicTagHistory do
          true <- event.meta.operation_ref == row.operation_ref,
          true <- event.meta.suboperation_ref == to_string(fact.scope_ref),
          true <- event.meta.occurred_at == row.occurred_at do
-      entry = %{row: row, version: nil, event_id: event.id}
+      version = tag_version(prior.version, event)
+      entry = %{row: row, version: version, event_id: event.id}
       attach(registry, rest, history, fact, ids, [entry | entries])
     else
       _ -> {:error, :topic_source_unverified}
@@ -120,6 +121,19 @@ defmodule GroupherServer.Subs.TopicTagHistory do
   end
 
   defp attach(_, _, _, _, _, _), do: {:error, :topic_source_unverified}
+
+  defp tag_version(previous, event) do
+    fact =
+      Map.merge(previous.fact, %{
+        occurrence_ref: event.id,
+        operation_ref: event.meta.operation_ref,
+        occurred_at: event.meta.occurred_at,
+        rule_boundary: event.payload.boundary,
+        author_id: event.payload.actor_id
+      })
+
+    %{previous | root: event, fact: fact}
+  end
 
   @doc "按核实的当前搜索结果交叉校验末端，保留连续命中的最早有效原发生。"
   def decide(row, [_ | _] = entries, {outcome, proof}) do

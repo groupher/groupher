@@ -110,6 +110,13 @@ defmodule GroupherServer.Subs.TopicInbox do
     end
   end
 
+  defp withdraw(
+         fact,
+         %Match{topic_evidence: %{"coverage" => "tag_history", "actor_id" => actor}} = match
+       ) do
+    withdraw_fact(fact, match, actor, {:tag, match.operation_ref, %{}})
+  end
+
   defp withdraw(fact, %Match{topic_revision: revision} = match)
        when is_integer(revision) and revision > 1 do
     with %GroupherServer.CMS.Model.ArticleEvent{actor_id: actor} <-

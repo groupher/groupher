@@ -193,7 +193,7 @@ defmodule GroupherServer.Subs.TopicScan do
            Repo.get(Match, payload.match_ref),
          true <-
            source_id == root.id or
-             (match.topic_revision > 1 and
+             ((match.topic_revision > 1 or match.topic_evidence["coverage"] == "tag_history") and
                 match.topic_evidence["publication_ref"] == fact.occurrence_ref),
          {:ok, _} <- Subs.TopicInbox.recover_in_transaction(fact, domain, match) do
       CMS.verify_post_subscription_recovery_deadline(root)

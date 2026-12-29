@@ -76,7 +76,7 @@ defmodule GroupherServer.Subs.TopicReads do
         join: p1 in Event,
         on:
           p1.id == m.source_event_id and
-            p1.type in ["post_first_visible", "subs_post_topic_selection"] and
+            p1.type in ["post_first_visible", "subs_post_topic_selection", "subs_post_topic_tags"] and
             p1.payload_version == 1,
         left_join: edit in CMS.Model.ArticleEvent,
         on:
@@ -86,7 +86,7 @@ defmodule GroupherServer.Subs.TopicReads do
         join: history in subquery(Subs.TopicMatches.selection_history_query()),
         on:
           (p1.type == "post_first_visible" and history.occurrence_ref == m.occurrence_ref) or
-            (p1.type == "subs_post_topic_selection" and
+            (p1.type in ["subs_post_topic_selection", "subs_post_topic_tags"] and
                type(history.occurrence_ref, :string) ==
                  fragment("? ->> 'publication_ref'", p1.payload)),
         where:
@@ -171,9 +171,34 @@ defmodule GroupherServer.Subs.TopicReads do
       anchor.occurrence_ref == match.occurrence_ref and anchor.actor_id == fact.author_id
   end
 
+  defp valid_actor?(match, anchor, _, %{type: "subs_post_topic_tags"} = event, _) do
+    Map.get(anchor, :occurrence_type) == :tag and anchor.occurrence_ref == match.operation_ref and
+      anchor.actor_id == event.payload["actor_id"] and
+      anchor.actor_id == match.topic_evidence["actor_id"]
+  end
+
   defp valid_actor?(match, anchor, _, event, current) do
     Map.get(anchor, :occurrence_type) == :edit and anchor.occurrence_ref == match.operation_ref and
       anchor.actor_id == current.edit_actor and current.edit_sequence == event.payload["sequence"]
+  end
+
+  defp valid_source?(%{type: "subs_post_topic_tags"} = event, match, fact) do
+    payload = event.payload
+    evidence = match.topic_evidence
+
+    evidence["coverage"] == "tag_history" and
+      match.occurrence_ref == event.id and match.operation_ref == event.operation_ref and
+      event.suboperation_ref == to_string(fact.scope_ref) and
+      event.business_key == Jason.encode!([fact.occurrence_ref, payload["revision"]]) and
+      payload["publication_ref"] == fact.occurrence_ref and
+      payload["selection_ref"] == match.selection_ref and
+      payload["boundary"] == match.rule_boundary and
+      payload["target_ref"] == fact.target_ref and payload["scope_ref"] == fact.scope_ref and
+      payload["community_ref"] == fact.community_ref and
+      payload["post_generation"] == fact.post_generation and
+      evidence["tag_revision"] == payload["revision"] and
+      evidence["tag_digest"] == payload["tag_digest"] and
+      is_nil(payload["private_boundary"]) and is_nil(match.member_id)
   end
 
   defp valid_source?(%{type: "subs_post_topic_selection"} = event, match, fact) do
