@@ -274,6 +274,18 @@ function generatedOperation(generated, name) {
   return row
 }
 
+function directOffsetRows(generated) {
+  const { operations, sizes } = requiredPagination.direct_offset
+  return operations.flatMap((name) => {
+    const row = generatedOperation(generated, name)
+    return sizes.map((size) => ({
+      ...row,
+      scenario: `direct-offset-${size}`,
+      variables: { ...row.variables, pagi: offset(size).offset },
+    }))
+  })
+}
+
 // 预算边界以实际生成文档为准，最大页用来观测公开合同可表达的请求。
 function paginationBoundaries(generated) {
   const boundaries = JSON.parse(read(`${fixtures}/pagination-budget-boundaries.json`))
@@ -368,6 +380,7 @@ const internal = Object.keys(requiredInternalOperations).flatMap(internalRows)
 const rows = deduplicate([
   ...generated,
   ...paginationBoundaries(generated),
+  ...directOffsetRows(generated),
   ...ssrRows(generated),
   ...internal,
   ...fixtureRows(),

@@ -6,6 +6,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
   alias GroupherServer.{Accounts, CMS, Monitor, Test}
   alias Accounts.Profiles.BrowserSessions
+  alias GroupherServerWeb.GraphQL.ComplexityReplay
 
   @public_reads Map.new(
                   ~w(community.read community_tag.stats.read post.read blog.read changelog.read doc.read article.stats.read comment.read ticket.read ticket.feedback.read),
@@ -34,8 +35,8 @@ defmodule GroupherServerWeb.CredentialsTest do
   """
 
   @paged """
-  query PagedCredentials($mode: CredentialMode) {
-    pagedCredentials(mode: $mode) {
+  query PagedCredentials($mode: CredentialMode, $pagi: OffsetPagiInput, $community: String) {
+    pagedCredentials(mode: $mode, pagi: $pagi, community: $community) {
       totalCount
       entries { id mode prefix status isOwner grants { community { slug } permissions } canRevokeCredential unmanagedGrantCount }
     }
@@ -130,6 +131,55 @@ defmodule GroupherServerWeb.CredentialsTest do
       |> put_req_header("origin", "https://ws.groupher.localhost")
 
     ~m(owner community conn)a
+  end
+
+  test "credential pagination preserves browser identity and clamps sizes", ~m(conn community)a do
+    for name <- ["Reporting", "Monitoring"] do
+      assert %{"credential" => %{"id" => _}} =
+               gq_query(conn, @create, %{
+                 mode: "API",
+                 name: name,
+                 expiresAt: DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601(),
+                 grants: [
+                   %{
+                     community: community.slug,
+                     permissions: Jason.encode!(%{"analysis.web.read" => true})
+                   }
+                 ]
+               })
+    end
+
+    assert {:ok, %{score: _}} =
+             measure_graphql_sql(:credential_complexity, fn ->
+               ComplexityReplay.analyze(@paged, %{}, "PagedCredentials")
+             end)
+
+    for {size, expected} <- [{nil, 2}, {-1, 1}, {1, 1}, {20, 2}, {100, 2}, {101, 2}] do
+      assert %{"totalCount" => 2, "entries" => entries} =
+               measure_graphql_sql({:credential_page, size}, fn ->
+                 gq_query(conn, @paged, %{mode: "API", pagi: %{size: size}})
+               end)
+
+      assert length(entries) == expected
+    end
+
+    assert %{"errors" => [_ | _]} =
+             build_conn()
+             |> post("/graphql", query: @paged)
+             |> json_response(200)
+
+    {:ok, outsider} = db_insert(:user)
+    {:ok, session} = BrowserSessions.create(outsider)
+
+    outsider_conn =
+      build_conn()
+      |> put_req_cookie("groupher-auth.token", session.access_token)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("x-groupher-csrf", "1")
+      |> put_req_header("origin", "https://ws.groupher.localhost")
+
+    assert %{"totalCount" => 0, "entries" => []} =
+             gq_query(outsider_conn, @paged, %{mode: "API", community: community.slug})
   end
 
   test "每个正式社区根按同一 Passport 声明裁决，Lord 缺 Grant 也拒绝", ~m(community owner)a do
@@ -3317,6 +3367,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     try do
       {wall_us, result} = :timer.tc(request)
       queries = collect_usage_queries(id, [])
+      if scenario == :credential_complexity, do: assert(queries == [])
 
       if scenario in [
            "McpAnalysisActiveVisitors",

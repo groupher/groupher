@@ -2,7 +2,7 @@ defmodule GroupherServerWeb.Middleware.BrowserCsrf do
   @moduledoc """
   在普通 GraphQL 入口验证浏览器 Cookie 身份的 mutation 请求。
 
-  复用 Absinthe.Plug 的请求归一化，检查同一批文档和 operationName。
+  复用 Absinthe.Plug 的请求归一化，检查提交的文档和 operationName。
 
       Cookie 请求 -> Absinthe 请求归一化 -> CSRF 决策 -> Context
   """

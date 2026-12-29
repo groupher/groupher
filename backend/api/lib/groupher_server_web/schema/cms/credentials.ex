@@ -2,9 +2,11 @@ defmodule GroupherServerWeb.Schema.CMS.Credentials do
   @moduledoc """
   Unified API/MCP credential management fields for authenticated browser sessions.
 
-      Dash -> credential management -> Credential + Grant
+      Workspace -> credential management -> Credential + Grant
   """
   use Helper.GqlSchemaSuite
+  alias GroupherServer.Auth
+  alias GroupherServerWeb.GraphQL.PagiCost
   alias GroupherServerWeb.Resolvers.Credentials
 
   enum :credential_type do
@@ -90,6 +92,7 @@ defmodule GroupherServerWeb.Schema.CMS.Credentials do
       arg(:community, :string)
       arg(:status, :credential_status)
       arg(:pagi, :offset_pagi_input)
+      complexity(PagiCost.for_offset(&Auth.credential_page_size/1))
       middleware(M.Authorize, :login)
       resolve(&Credentials.page/3)
     end
