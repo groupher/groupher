@@ -6,6 +6,89 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
   alias CMS.Model.PostPublication
   alias EventHub.Model.Event
 
+  test "私有 QA 的成员本人可编辑、删除，作者可采纳，回复可重放" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, author} = db_insert(:user)
+    {:ok, member} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+    params = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+    assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), params)
+
+    for {user, boundary} <- [{author, 1}, {member, 2}] do
+      grant = %{params | action: :grant, user_id: user.id, boundary: boundary}
+      assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+    end
+
+    attrs =
+      mock_attrs(:post, %{community_id: site.id, author: %{user: author}})
+      |> Map.put(:cat, :qa)
+      |> Map.delete(:body)
+      |> Map.put(:body_bag, mock_body_bag(mock_rich_text("private QA")))
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, author,
+               command_id: Ecto.UUID.generate()
+             )
+
+    assert {:ok, comment} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article_inner_id(post, site),
+               mock_comment("private answer"),
+               member,
+               Ecto.UUID.generate()
+             )
+
+    path = comment_path(site, post, :post, comment)
+    args = %{comment: path, commandId: Ecto.UUID.generate(), body: mock_comment("reply")}
+    owner_conn = simu_conn(:user, owner)
+    member_conn = simu_conn(:user, member)
+    author_conn = simu_conn(:user, author)
+
+    assert mutation_error?(member_conn, S.Comment.m(:accept_solution), args)
+    assert mutation_error?(simu_conn(:guest), S.Comment.m(:reply_comment), args)
+
+    reply = gq_mutation(owner_conn, S.Comment.m(:reply_comment), args)
+    assert %{"comment" => %{"innerId" => _}} = reply
+    assert reply == gq_mutation(owner_conn, S.Comment.m(:reply_comment), args)
+
+    assert Repo.aggregate(from(c in CMS.Model.Comment, where: c.article_id == ^post.id), :count) ==
+             2
+
+    block =
+      Repo.insert!(%CMS.Model.CommentReviewBlock{
+        comment_id: comment.id,
+        type: :ai_suspect_hold,
+        source_ref: "private-answer-#{comment.id}",
+        source: :request,
+        applied_at: DateTime.utc_now(:second)
+      })
+
+    assert mutation_error?(member_conn, S.Comment.m(:update_comment), args)
+    Repo.delete!(block)
+
+    edit = %{args | commandId: Ecto.UUID.generate(), body: mock_comment("updated answer")}
+
+    assert %{"comment" => %{"body" => %{"html" => html}}} =
+             gq_mutation(member_conn, S.Comment.m(:update_comment), edit)
+
+    assert html =~ "updated answer"
+
+    assert %{"isSolution" => true} =
+             gq_mutation(author_conn, S.Comment.m(:accept_solution), %{
+               args
+               | commandId: Ecto.UUID.generate()
+             })
+
+    assert %{"comment" => %{"innerId" => _}} =
+             gq_mutation(member_conn, S.Comment.m(:delete_comment), %{
+               args
+               | commandId: Ecto.UUID.generate()
+             })
+  end
+
   test "原私有首发固定成员，撤销后原发生不能重新授予" do
     keys = [:event_hub_live_scopes, :event_hub_live_topics]
     previous = Enum.map(keys, &{&1, Application.fetch_env(:groupher_server, &1)})

@@ -658,6 +658,11 @@ defmodule GroupherServer.CMS do
   @doc "Builds the public Community query used by relation-backed collections."
   defdelegate communities_public_query(), to: GroupherServer.CMS.Communities, as: :public_query
 
+  @doc "按当前查看者的成员资格和社区生命周期生成列表范围。"
+  defdelegate communities_public_query(viewer),
+    to: GroupherServer.CMS.Communities,
+    as: :public_query
+
   @doc "Defines a typed CMS command Confirmation through the public CMS contract."
   defmacro command_confirmation(opts) do
     quote do
