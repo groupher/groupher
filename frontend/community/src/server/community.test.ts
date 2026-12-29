@@ -1,7 +1,14 @@
 import { GROUPHER_AUTH_TOKEN_COOKIE } from '@groupher/contracts/auth'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { loadCommunity, refreshCommunity, loadPosts, loadPost } from './community'
+import {
+  loadCommunity,
+  refreshCommunity,
+  loadPosts,
+  loadPost,
+  loadDoc,
+  loadDocTree,
+} from './community'
 
 const state = vi.hoisted(() => ({ cookie: '', headers: new Headers() }))
 vi.mock('@tanstack/react-start', () => ({
@@ -61,5 +68,29 @@ it.each(['', 'revoked'])('拒绝结果不缓存 %s', async (identity) => {
     Response.json({ data: { community: null }, errors: [{ extensions: { code: 5504 } }] }),
   )
   expect(await loadCommunity({ data: { community: 'home' } })).toBeNull()
+  expect(state.headers.get('cache-control')).toBe('private, no-store')
+})
+
+it('私有正文使用成员身份，匿名树不可见时保持空导航', async () => {
+  state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=member'
+  const request = vi.fn(async (_url: string, _init: { headers: { cookie?: string } }) =>
+    Response.json({ data: { docPublicTree: null }, errors: [{ extensions: { code: 5504 } }] }),
+  )
+  request.mockResolvedValueOnce(Response.json({ data: { doc: { innerId: '23' } } }))
+  vi.stubGlobal('fetch', request)
+  const data = { community: 'home', innerId: '23' }
+  expect(await loadDoc({ data })).toEqual({ innerId: '23' })
+  expect(await loadDocTree({ data })).toBeNull()
+  expect(request.mock.calls[0][1].headers.cookie).toBe(state.cookie)
+  expect(request.mock.calls[1][1].headers.cookie).toBeUndefined()
+  expect(state.headers.get('cache-control')).toBe('private, no-store')
+})
+
+it('撤权后正文拒绝且不缓存', async () => {
+  state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=revoked'
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ data: { doc: null }, errors: [{ extensions: { code: 6008 } }] }),
+  )
+  expect(await loadDoc({ data: { community: 'home', innerId: '23' } })).toBeNull()
   expect(state.headers.get('cache-control')).toBe('private, no-store')
 })

@@ -309,9 +309,16 @@ const loadDocTree = createServerFn({ method: 'GET', strict: false })
   .validator((data: { community: string }) => data)
   .handler(async ({ data }) => {
     setCommunityPageCacheHeaders(data.community, [CACHE_TAG.docTreeCache(data.community)])
-    const result = await fetchGraphQL<ResultOf<typeof docPublicTree>>(docPublicTree, {
-      community: data.community,
-    })
+    // 导航树只允许匿名公开投影，私有社区的已授权正文可独立阅读。
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof docPublicTree>>(
+        docPublicTree,
+        { community: data.community },
+        null,
+        { allowErrorCodes: [5504] },
+      ),
+    )
+    if (!result.data?.docPublicTree) setPrivateCacheHeader()
     return result.data?.docPublicTree as unknown as TDocPublicTree | null
   })
 
@@ -321,14 +328,17 @@ const loadDoc = createServerFn({ method: 'GET', strict: false })
     setCommunityPageCacheHeaders(data.community, [
       CACHE_TAG.articleCache(data.community, THREAD.DOC, data.innerId),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof doc>>(
-      doc,
-      {
-        article: { community: data.community, innerId: data.innerId, thread: THREAD.DOC },
-      },
-      null,
-      { allowErrorCodes: [6008] },
+    const token = getAuthToken()
+    if (token) setPrivateCacheHeader()
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof doc>>(
+        doc,
+        { article: { community: data.community, innerId: data.innerId, thread: THREAD.DOC } },
+        token,
+        { allowErrorCodes: [6008] },
+      ),
     )
+    if (!result.data?.doc) setPrivateCacheHeader()
     return (result.data?.doc ?? null) as unknown as TDoc | null
   })
 
