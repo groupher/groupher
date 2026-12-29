@@ -16,6 +16,17 @@ defmodule GroupherServer.CMS do
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
   alias __MODULE__.Import.ServicePrincipal
 
+  @doc """
+  在原实例事务中读取已核验的连续标签修订。
+
+  ## Examples
+
+      CMS.post_topic_tag_history_in_transaction(publication_ref)
+  """
+  defdelegate post_topic_tag_history_in_transaction(ref),
+    to: __MODULE__.Articles.Tags.MatchFacts,
+    as: :history
+
   @doc "读取并核对指向原 Post 首发的恢复证据。"
   defdelegate recover_post_subscription_source(registry, event),
     to: __MODULE__.Articles.PostRecovery,

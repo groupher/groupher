@@ -935,7 +935,7 @@
     "subs/match_rechecks": { "EventHub.persist": 2 },
     "subs/persist/matches": { "EventHub.persist": 1 },
     "subs/resource_events": { "EventHub.persist": 5 },
-    "subs/topic_events": { "EventHub.persist": 3 },
+    "subs/topic_events": { "EventHub.persist": 4 },
     "subs/topic_scan": { "EventHub.persist": 1 },
     "cms/articles/commands/move": { "Indexer.enqueue_upsert": 1 },
     "cms/articles/trash": {
