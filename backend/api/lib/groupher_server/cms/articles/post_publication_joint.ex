@@ -238,13 +238,14 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
       |> Enum.reduce_while({:ok, :registered}, fn {fact, revision}, result ->
         with {:ok, boundary} <- selection_boundary(fact, selection),
              revision = Map.put(revision, :private_boundary, boundary),
-             {:ok, _} <-
+             {:ok, event} <-
                source.selection_changed_in_transaction(
                  fact,
                  selection,
                  selection.operation_ref,
                  revision
-               ) do
+               ),
+             {:ok, _} <- CMS.Articles.Tags.MatchFacts.selection(fact, selection, event) do
           {:cont, result}
         else
           {:error, _} = error -> {:halt, error}

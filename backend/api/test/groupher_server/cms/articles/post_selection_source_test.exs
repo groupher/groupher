@@ -214,6 +214,28 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
     assert first.payload["binding_revision"] == second.payload["binding_revision"]
     assert second.payload["resource_revision"] == second.payload["article_revision"]
 
+    history = fn ->
+      Repo.transact_result(fn ->
+        CMS.Articles.Tags.MatchFacts.history(fact.occurrence_ref)
+      end)
+    end
+
+    assert {:ok, %{head: 2, rows: [publication, edit]}} = history.()
+    assert publication.type == "publication"
+    assert publication.event_id == first.id
+    assert publication.private_boundary == initial
+    assert edit.type == "selection"
+    assert edit.event_id == second.id
+    assert edit.private_boundary == current
+    assert edit.snapshot_id == second.payload["selection_ref"]
+
+    assert {:error, :rollback} =
+             Repo.transact_result(fn ->
+               Repo.delete!(edit)
+               assert {:error, :topic_source_unverified} = history.()
+               {:error, :rollback}
+             end)
+
     for {event, boundary} <- [{first, initial}, {second, current}] do
       selection =
         Repo.get_by!(ArticleEvent,
