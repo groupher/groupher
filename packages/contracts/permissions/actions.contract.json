@@ -699,6 +699,14 @@
       "requires_thread": {}
     },
     {
+      "action": "mcp.content.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
       "action": "mcp.insights.manage",
       "scope": "global",
       "grantable": true,

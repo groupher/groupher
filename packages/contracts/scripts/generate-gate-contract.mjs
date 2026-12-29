@@ -6,7 +6,7 @@ import { validateGateContract } from './validate-gate-contract.mjs'
 
 const root = new URL('../', import.meta.url)
 const repo = new URL('../../', root)
-const source = JSON.parse(await readFile(new URL('gate.contract.json', root), 'utf8'))
+const source = JSON.parse(await readFile(new URL('permissions/actions.contract.json', root), 'utf8'))
 const tsTarget = new URL('src/gate.generated.ts', root)
 const exTarget = new URL('../../backend/api/lib/groupher_server/passport/gate_action.ex', root)
 
@@ -116,7 +116,7 @@ defmodule GroupherServer.Passport.GateAction do
   @moduledoc """
   Generated action names and permission metadata shared by Phoenix and frontend Gate.
 
-      gate.contract.json
+      permissions/actions.contract.json
         -> TypeScript GATE_ACTION / GATE_PERMISSION
         -> Phoenix GateAction
         -> Passport Catalog

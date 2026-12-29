@@ -86,6 +86,7 @@ export const GATE_ACTION = {
   LOGGER_READ: 'logger.read',
   LOGGER_USER_READ: 'logger.user.read',
   MCP_COMMUNITY_READ: 'mcp.community.read',
+  MCP_CONTENT_READ: 'mcp.content.read',
   MCP_INSIGHTS_MANAGE: 'mcp.insights.manage',
   MCP_INSIGHTS_READ: 'mcp.insights.read',
   POST_LOCK_COMMENT: 'post.lock_comment',
@@ -729,6 +730,13 @@ export const GATE_PERMISSION: Record<TGateAction, TGatePermission> = {
     requires_thread: {},
   },
   'mcp.community.read': {
+    scope: 'community',
+    grantable: true,
+    owner_only: false,
+    requires: [],
+    requires_thread: {},
+  },
+  'mcp.content.read': {
     scope: 'community',
     grantable: true,
     owner_only: false,

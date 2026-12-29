@@ -3,7 +3,7 @@ defmodule GroupherServer.Passport.GateAction do
   @moduledoc """
   Generated action names and permission metadata shared by Phoenix and frontend Gate.
 
-      gate.contract.json
+      permissions/actions.contract.json
         -> TypeScript GATE_ACTION / GATE_PERMISSION
         -> Phoenix GateAction
         -> Passport Catalog
@@ -96,6 +96,7 @@ defmodule GroupherServer.Passport.GateAction do
     "logger.read",
     "logger.user.read",
     "mcp.community.read",
+    "mcp.content.read",
     "mcp.insights.manage",
     "mcp.insights.read",
     "post.lock_comment",
@@ -734,6 +735,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "mcp.content.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
     "mcp.insights.manage" => %{
       scope: :global,
       grantable: true,
@@ -1278,6 +1286,10 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `mcp.community.read` Gate action name."
   @spec mcp_community_read() :: String.t()
   def mcp_community_read, do: "mcp.community.read"
+
+  @doc "Returns the stable `mcp.content.read` Gate action name."
+  @spec mcp_content_read() :: String.t()
+  def mcp_content_read, do: "mcp.content.read"
 
   @doc "Returns the stable `mcp.insights.manage` Gate action name."
   @spec mcp_insights_manage() :: String.t()
