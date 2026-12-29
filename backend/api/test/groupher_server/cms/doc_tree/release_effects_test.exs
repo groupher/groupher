@@ -403,12 +403,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   end
 
   test "Docs directory release and Outbox intent roll back together under one operation" do
-    {:ok, actor} =
-      db_insert(:user, %{
-        login: "release-" <> Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)
-      })
-
-    {:ok, community} = mock_community(actor)
+    {actor, community} = release_owner()
     lord = Repo.get_by!(CommunityAdmin, user_id: actor.id, community_id: community.id)
     Repo.update!(Ecto.Changeset.change(lord, is_lord: true))
     operation_ref = Ecto.UUID.generate()
@@ -1317,13 +1312,16 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     EventHub.install_registry!()
   end
 
-  defp prepare_release(kind) when kind in [:publication, :private_publication] do
-    {:ok, actor} =
-      db_insert(:user, %{
-        login: "release-" <> Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)
-      })
+  defp release_owner do
+    # unboxed_run 的提交可跨固定 seed 保留，账号和社区共用独立标识。
+    slug = "release-" <> Base.encode16(:crypto.strong_rand_bytes(9), case: :lower)
+    {:ok, actor} = db_insert(:user, %{login: slug})
+    {:ok, community} = mock_community(actor, %{slug: slug, aka: slug, title: slug})
+    {actor, community}
+  end
 
-    {:ok, community} = mock_community(actor)
+  defp prepare_release(kind) when kind in [:publication, :private_publication] do
+    {actor, community} = release_owner()
     lord = Repo.get_by!(CommunityAdmin, user_id: actor.id, community_id: community.id)
     Repo.update!(Ecto.Changeset.change(lord, is_lord: true))
 
