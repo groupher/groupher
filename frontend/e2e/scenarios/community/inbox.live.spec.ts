@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { Page } from '@playwright/test'
+import type { Page, Response } from '@playwright/test'
 
 import {
   GROUPHER_AUTH_CSRF_HEADER,
@@ -570,15 +570,15 @@ test(
 test(
   'a private Post subscriber reads a new comment and loses the old subscription on rejoining',
   { annotation: { type: 'e2e-key', description: 'community.account.inbox-private-post' } },
-  async ({ users, sites }) => {
+  async ({ users, sites, page: guest }) => {
     test.setTimeout(240_000)
     const { owner, recipient, community, member, change, readCommunity } = await privateMember({
       users,
       sites,
     })
-    await preparePostList(owner, sites.community, community)
     const { title, markdown } = await publishPost(owner, community)
-    await recipient.goto(new URL(`/${community}/post`, sites.community).href)
+    const list = await recipient.goto(new URL(`/${community}/post`, sites.community).href)
+    expect(list?.status(), 'Private Post list must be accessible to the granted member').toBe(200)
     const href = await recipient
       .getByRole('link', { name: title, exact: true })
       .getAttribute('href')
@@ -601,8 +601,16 @@ test(
       .locator('..')
     const subscribe = controls.getByRole('button', { name: '订阅', exact: true })
     const empty = { postSubscriptionChoice: { current: null } }
-    await recipient.goto(url)
+    const expectPrivateDenial = async (page: Page, response: Response | null) => {
+      expect(response?.status()).toBe(404)
+      await expect(page.getByRole('heading', { name: 'Not found', exact: true })).toBeVisible()
+      await expect(page.getByTestId('article-body')).toHaveCount(0)
+      await expect(page.getByRole('region', { name: '帖子订阅' })).toHaveCount(0)
+      expect(await response!.text()).not.toContain(markdown)
+    }
+    expect((await recipient.goto(url))?.status()).toBe(200)
     await expect(recipient.getByTestId('article-body')).toHaveText(markdown)
+    await expectPrivateDenial(guest, await guest.goto(url))
     expect(await choice()).toEqual(empty)
     await subscribe.click()
     await expect(controls.getByRole('button', { name: '取消订阅' })).toBeVisible()
@@ -638,9 +646,10 @@ test(
     await change('REVOKE', 2, member.memberId)
     await assertDenied(recipient, readCommunity, { slug: community })
     await assertDenied(recipient, detail, { id: row.id })
+    await expectPrivateDenial(recipient, await recipient.reload())
     const renewed = await change('GRANT', 3)
     expect(renewed.memberId).not.toBe(member.memberId)
-    await recipient.goto(url)
+    expect((await recipient.goto(url))?.status()).toBe(200)
     await expect(recipient.getByTestId('article-body')).toHaveText(markdown)
     await expect(subscribe).toBeVisible()
     expect(await choice()).toEqual(empty)
