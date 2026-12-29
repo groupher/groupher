@@ -482,8 +482,9 @@ defmodule GroupherServer.CMS.Tickets.Query do
     end
   end
 
-  def post_progress(_community, _post_inner_ids, _viewer),
-    do: {:error, ErrorCat.invalid_ticket_content()}
+  def post_progress(_community, _post_inner_ids, _viewer) do
+    {:error, ErrorCat.invalid_ticket_content()}
+  end
 
   defp progress_scope(community, nil) do
     CMS.Gate.scope(TicketState, nil, :list, TicketContext.public(community))
