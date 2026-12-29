@@ -177,16 +177,21 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
           on: l.community_id == c.id,
           left_join: trash in ArticleBindingTrash,
           on: trash.binding_id == i.physical_binding_id,
+          left_join: domain in "private_communities",
+          prefix: "cms",
+          on: domain.community_id == c.id,
           where: i.id in ^ids,
-          select: {i, c, l.version, is_nil(trash.id) and is_nil(i.closed_at)}
+          select: {i, c, l.version, is_nil(trash.id) and is_nil(i.closed_at), domain.boundary}
         )
       )
 
     communities = Repo.preload(Enum.map(rows, &elem(&1, 1)), :dashboard) |> Map.new(&{&1.id, &1})
-    scopes = Map.new(rows, fn {i, _, _, _} -> {i.id, i} end)
-    versions = Map.new(rows, fn {_, c, version, _} -> {c.id, version} end)
+    scopes = Map.new(rows, fn {i, _, _, _, _} -> {i.id, i} end)
+    versions = Map.new(rows, fn {_, c, version, _, _} -> {c.id, version} end)
 
-    visibility = Map.new(rows, fn {i, _, _, open} -> {i.id, if(open, do: 1, else: 2)} end)
+    visibility = Map.new(rows, fn {i, _, _, open, _} -> {i.id, if(open, do: 1, else: 2)} end)
+
+    boundaries = Map.new(rows, fn {i, _, _, _, boundary} -> {i.id, boundary} end)
 
     with true <- map_size(scopes) == length(ids),
          {:ok, :current} <- CMS.Articles.CoAuthors.Query.verify_community_versions(versions),
@@ -195,7 +200,8 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
              data = event.payload
              instance = Map.fetch!(scopes, data.scope_ref)
 
-             instance.article_id == data.article_ref and
+             is_nil(boundaries[instance.id]) == is_nil(data[:private_boundary]) and
+               instance.article_id == data.article_ref and
                instance.community_ref == data.community_ref and
                instance.physical_binding_id == data.physical_binding_id
            end) do
@@ -205,8 +211,7 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
           proof = %{to_string(scope.community_id) => versions[scope.community_id]}
 
           proof =
-            if event.payload[:private_boundary] do
-              {:ok, boundary} = CMS.Communities.PrivateMembers.boundary(scope.community_id)
+            if boundary = boundaries[scope.id] do
               Map.put(proof, "private:#{scope.community_id}", boundary)
             else
               proof
