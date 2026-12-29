@@ -341,7 +341,18 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     Application.put_env(:groupher_server, :event_hub_live_scopes, [:ticket_notice])
     EventHub.install_registry!()
 
+    assemblies = Application.get_env(:groupher_server, :event_hub_test_assemblies)
+    Application.put_env(:groupher_server, :event_hub_test_assemblies, [
+      EventHub.registry!().event_names,
+      CMS.Articles.PostPublicationJoint.registry!().event_names
+    ])
+
     on_exit(fn ->
+      case assemblies do
+        nil -> Application.delete_env(:groupher_server, :event_hub_test_assemblies)
+        value -> Application.put_env(:groupher_server, :event_hub_test_assemblies, value)
+      end
+
       Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
       EventHub.install_registry!()
     end)
