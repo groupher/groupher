@@ -109,6 +109,7 @@ defmodule GroupherServer.Subs.TopicReads do
              boundary: d.boundary,
              republished: history.republished,
              semantics: c.topic_semantics,
+             topic_digest: c.topic_digest,
              topic_query: c.topic_query
            }}
       )
@@ -262,7 +263,7 @@ defmodule GroupherServer.Subs.TopicReads do
 
       is_integer(match.topic_evidence["tag_revision"]) and
           Subs.TopicTagHistory.supported?(current.topic_query) ->
-        {:ok, status} = Subs.TopicMatches.verify_delivery(match)
+        {:ok, status} = Subs.TopicMatches.read_tag_eligibility(match, current, proof)
         status
 
       not Subs.TopicRules.selection_covered?(current.topic_query) ->
