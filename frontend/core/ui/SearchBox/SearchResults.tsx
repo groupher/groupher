@@ -20,12 +20,14 @@ export default function SearchResults({ community, accountScope, onClose }: TPro
   const [text, setText] = useState('')
   const [previousScope, setPreviousScope] = useState(accountScope)
 
-  // Session resolution may finish while the user is typing. Only reset the draft
-  // when leaving a known account. The query key always includes the current scope.
+  // 首次识别身份时保留已提交的关键词，由新的账户查询键重新请求。
+  // 退出或切换已知账户时同时清除草稿和结果。
   if (previousScope !== accountScope) {
     setPreviousScope(accountScope)
-    setText('')
-    if (previousScope) setInput('')
+    if (previousScope) {
+      setText('')
+      setInput('')
+    }
   }
   const [thread, setThread] = useState<TArticleThread>('POST')
   const query = useInfiniteQuery(articleSearch(community, thread, text, accountScope))
