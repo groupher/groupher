@@ -78,6 +78,8 @@ describe('stores/account/provider', () => {
     })
     const oldKey = viewerQueryKeys.myReports('user:e2e', 1)
     const inbox = [...viewerQueryKeys.all, 'user:e2e', 'inbox', 'MENTION', 20]
+    const privateStats = ['article', 'article-stats', 'home', 'POST', '42', 'user:e2e']
+    queryClient.setQueryData(privateStats, { views: 8 })
     const previous = inboxOperationKey('user:e2e', 'MENTION')
     const next = inboxOperationKey('user:another', 'MENTION')
     sessionStorage.setItem(previous, 'old-operation')
@@ -104,6 +106,7 @@ describe('stores/account/provider', () => {
     await waitFor(() => expect(result.current.accountScope).toBe('user:another'))
     await waitFor(() => expect(queryClient.getQueryData(oldKey)).toBeUndefined())
     expect(queryClient.getQueryData(inbox)).toBeUndefined()
+    expect(queryClient.getQueryData(privateStats)).toBeUndefined()
     expect(sessionStorage.getItem(previous)).toBeNull()
     expect(sessionStorage.getItem(next)).toBe('new-operation')
     act(() => {

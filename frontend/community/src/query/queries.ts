@@ -263,8 +263,8 @@ export const communityQueries = {
       queryFn: () =>
         loadArticleStats({ data: { community, thread, innerIds: innerIds.map(String) } }),
       staleTime: ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
-      gcTime: 10 * 60_000,
-      meta: { hydration: 'public' },
+      gcTime: 0,
+      meta: { hydration: 'private' },
       structuralSharing: articleStatsBatchStructuralSharing(queryClient, queryKey),
     })
   },
@@ -284,8 +284,8 @@ export const communityQueries = {
         return stats[0] ?? null
       },
       staleTime: ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
-      gcTime: 10 * 60_000,
-      meta: { hydration: 'public' },
+      gcTime: 0,
+      meta: { hydration: 'private' },
       structuralSharing: (previous, incoming) =>
         incoming
           ? articleStatsStructuralSharing(queryClient, queryKey)(

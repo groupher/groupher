@@ -35,6 +35,10 @@ describe('Community query freshness', () => {
     const query = communityQueries.stats(queryClient, 'home', THREAD.POST, ['1'])
 
     expect(query.staleTime).toBe(600_000)
+    expect(query.meta?.hydration).toBe('private')
+    expect(communityQueries.stat(queryClient, 'home', THREAD.POST, '1').meta?.hydration).toBe(
+      'private',
+    )
     expect(query.structuralSharing).toBeTypeOf('function')
   })
 
