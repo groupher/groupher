@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.Outbox.Dispatcher do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Jobs, Repo}
-  alias CMS.Outbox.{Event, WorkerRegistry}
+  alias CMS.Outbox.{Event, PollInterval, WorkerRegistry}
 
   @batch_size 100
   @poll_ms 250
@@ -26,26 +26,47 @@ defmodule GroupherServer.CMS.Outbox.Dispatcher do
   @impl true
   def init([]) do
     send(self(), :dispatch)
-    {:ok, nil}
+    {:ok, @poll_ms}
   end
 
   @impl true
-  def handle_info(:dispatch, state) do
-    delay =
-      case dispatch() do
+  def handle_info(:dispatch, empty_delay) do
+    {delay, next_empty_delay} =
+      case poll() do
         {:ok, @batch_size} ->
-          0
+          {0, @poll_ms}
+
+        {:ok, 0} ->
+          {empty_delay, PollInterval.next_empty(empty_delay)}
 
         {:ok, _count} ->
-          @poll_ms
+          {@poll_ms, @poll_ms}
 
         {:error, reason} ->
           Logger.error("CMS Outbox batch dispatch failed: #{inspect(reason)}")
-          @error_backoff_ms
+          {@error_backoff_ms, @poll_ms}
       end
 
     Process.send_after(self(), :dispatch, delay)
-    {:noreply, state}
+    {:noreply, next_empty_delay}
+  end
+
+  # A positive hint still requires the locked query. A commit after a negative
+  # hint remains durable and will be visible to the next poll.
+  defp poll do
+    if Repo.exists?(due_events()) do
+      dispatch()
+    else
+      {:ok, 0}
+    end
+  rescue
+    error in [DBConnection.ConnectionError, Postgrex.Error, RuntimeError] -> {:error, error}
+  end
+
+  defp due_events do
+    from(event in Event,
+      where: event.wakeup_pending and event.available_at <= ^DateTime.utc_now(:second)
+    )
   end
 
   @doc "Queues one bounded batch. A rollback leaves every selected event available to another dispatcher."
@@ -54,8 +75,7 @@ defmodule GroupherServer.CMS.Outbox.Dispatcher do
     Repo.transact_result(fn ->
       events =
         Repo.all(
-          from(event in Event,
-            where: event.wakeup_pending and event.available_at <= ^DateTime.utc_now(:second),
+          from(event in due_events(),
             order_by: [asc: event.available_at, asc: event.id],
             select: {event.id, event.worker},
             limit: @batch_size,

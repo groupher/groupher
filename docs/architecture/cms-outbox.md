@@ -34,7 +34,7 @@ Jobs.CMSOutbox<Domain>.perform(job)
                  -> done / retrying / failed
 ```
 
-普通 Post 的顶层评论使用延后调度。业务事务写入带 `wakeup_pending` 的 Outbox 事件后就可以完成回执。后台每 250 ms 在有索引的待办上批量领取，根据已登记的 worker 路由写入 Oban，并在同一事务清除标志。多个节点跳过已锁住的待办。领取事务中断时，该批仍可重做。评论审核的初始状态和限制在写入评论时就生效，审核任务由已登记的 worker 接手。
+[普通 Post 的顶层评论](../../backend/api/lib/groupher_server/cms/comments/effects.ex) 使用延后调度。业务事务写入带 `wakeup_pending` 的 Outbox 事件后就可以完成回执。[Dispatcher](../../backend/api/lib/groupher_server/cms/outbox/dispatcher.ex) 检查是否存在到期待办，空队列只执行一次存在性查询。连续空批从 250 ms 开始逐次翻倍，最多等待 4 秒。发现工作时恢复 250 ms 基础间隔。有工作时在事务中重新检查条件并锁定最多 100 条事件，根据已登记的 worker 路由写入 Oban，并在同一事务清除标志。满批立即续领。空查询之后提交的待办由下一轮检查发现。多个节点跳过已锁住的待办。领取事务中断时，该批仍可重做。[派发测试](../../backend/api/test/groupher_server/cms/outbox_dispatcher_test.exs) 覆盖空闲后提交、重启、回滚及并发交接。评论审核的初始状态和限制在写入评论时就生效，审核任务由已登记的 worker 接手。
 
 普通 Post 的顶层评论在提交时写入一条 `comment.post_created`，携带请求绑定、评论发生时间、审核策略和摘要变化。同一事件的投影事务生成审核及提及通知的子任务、登记 Ticket 和搜索工作，并保存处理进度。GraphQL 发表的顶层 Post 评论还在该事务按原发生日期登记用户贡献并刷新资料摘要。事件检查点与贡献写入一起提交，命令回执重放与后台重试都只记一次。提交后刷新用户缓存和公开页面缓存。Ticket 在消费者接手前也会识别这条事件。
 

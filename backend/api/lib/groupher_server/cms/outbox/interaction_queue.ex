@@ -154,20 +154,27 @@ defmodule GroupherServer.CMS.Outbox.InteractionQueue do
     )
   end
 
+  @doc "按消费者探测到期待办及过期租约。"
+  def ready_todo_query(consumer, now) do
+    from(t in due_todos(now), where: t.consumer == ^consumer)
+  end
+
+  defp due_todos(now) do
+    from(t in ConsumerTodo,
+      where:
+        (t.status == :pending and t.available_at <= ^now) or
+          (t.status == :claimed and t.lease_until <= ^now),
+      select: 1
+    )
+  end
+
   @doc "用每个候选消费者的有界存在探针，一次读取全部已就绪角色。"
   def ready_consumers([], _now), do: {:ok, MapSet.new()}
 
   def ready_consumers(consumers, now) do
     roles = Enum.map(consumers, &%{consumer: &1})
 
-    pending =
-      from(t in ConsumerTodo,
-        where:
-          t.consumer == parent_as(:role).consumer and
-            ((t.status == :pending and t.available_at <= ^now) or
-               (t.status == :claimed and t.lease_until <= ^now)),
-        select: 1
-      )
+    pending = from(t in due_todos(now), where: t.consumer == parent_as(:role).consumer)
 
     ready =
       Repo.all(
