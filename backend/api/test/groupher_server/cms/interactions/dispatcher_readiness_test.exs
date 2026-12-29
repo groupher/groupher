@@ -19,6 +19,21 @@ defmodule GroupherServer.Test.CMS.Interactions.DispatcherReadinessTest do
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+    # 历史探测同样会看到后来插入的 Job。在 Sandbox 内将已有互动任务移出
+    # 最早探测的去重窗口，保留本用例新登记的 Job，事务结束后自动回滚。
+    workers =
+      Enum.map([Jobs.InteractionDispatch, Jobs.InteractionConsume], &Oban.Worker.to_string/1)
+
+    cutoff = DateTime.add(@before_queue, -60, :second)
+
+    Repo.update_all(
+      from(j in Oban.Job,
+        where: j.worker in ^workers and j.inserted_at > ^cutoff,
+        where: j.state in ~w(available scheduled executing retryable)
+      ),
+      set: [inserted_at: cutoff]
+    )
+
     :ok
   end
 
@@ -137,10 +152,10 @@ defmodule GroupherServer.Test.CMS.Interactions.DispatcherReadinessTest do
         now = @before_queue
         expires = DateTime.add(now, 1, :second)
         progress = insert_progress(unquote(role), expires)
-        refute unquote(role) in ready(now)
-        assert unquote(role) in ready(expires)
+        assert ready_publications(now) == []
+        assert ready_publications(expires) == [unquote(role)]
         Repo.update!(Ecto.Changeset.change(progress, applied: progress.requested))
-        refute unquote(role) in ready(expires)
+        assert ready_publications(expires) == []
       end
     end
 
@@ -199,6 +214,10 @@ defmodule GroupherServer.Test.CMS.Interactions.DispatcherReadinessTest do
 
   defp record_query(_, _, _, owner) do
     if self() == owner, do: send(owner, :query)
+  end
+
+  defp ready_publications(now) do
+    Enum.filter(ready(now), &(&1 in ~w(preview search cache ticket_repair)))
   end
 
   defp ready(now) do
