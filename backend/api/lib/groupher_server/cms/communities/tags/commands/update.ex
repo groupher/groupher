@@ -48,7 +48,7 @@ defmodule GroupherServer.CMS.Communities.Tags.Commands.Update do
     end)
 
     change(fn candidate, operation_ref ->
-      Mutation.update(candidate.id, attrs, operation_ref: operation_ref)
+      Mutation.update(candidate.id, attrs, operation_ref: operation_ref, actor_id: actor.id)
     end)
 
     confirm(fn updated ->

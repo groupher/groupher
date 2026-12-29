@@ -77,6 +77,48 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
     assert {:error, :invalid_payload} = decode.(Map.put(payload, "occurrence_type", "unknown"))
   end
 
+  test "停流期间撤下再加回同一标签也不能恢复旧覆盖" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("initial")))
+
+    attrs = Map.put(attrs, :community_tags, [tag.id])
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+
+    history = fn ->
+      Repo.transact_result(fn -> CMS.Articles.Tags.MatchFacts.history(fact.occurrence_ref) end)
+    end
+
+    assert {:ok, %{head: 1, rows: [%{tags: [%{"id" => id}]}]}} = history.()
+    assert id == tag.id
+    Application.put_env(:groupher_server, :event_hub_live_topics, false)
+    EventHub.install_registry!()
+    assert {:ok, _} = CMS.Communities.unset_tag(post, tag.id, owner, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Communities.set_tag(post, tag.id, owner, Ecto.UUID.generate())
+    Application.put_env(:groupher_server, :event_hub_live_topics, true)
+    EventHub.install_registry!()
+    assert {:error, :topic_source_unverified} = history.()
+  end
+
   test "审核放行沿用原发表选版和私有边界，审核期间新增成员不改变来源" do
     {:ok, owner} = db_insert(:user)
     {:ok, reader} = db_insert(:user)
@@ -213,6 +255,28 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
     assert first.payload["article_revision"] < second.payload["article_revision"]
     assert first.payload["binding_revision"] == second.payload["binding_revision"]
     assert second.payload["resource_revision"] == second.payload["article_revision"]
+
+    history = fn ->
+      Repo.transact_result(fn ->
+        CMS.Articles.Tags.MatchFacts.history(fact.occurrence_ref)
+      end)
+    end
+
+    assert {:ok, %{head: 2, rows: [publication, edit]}} = history.()
+    assert publication.type == "publication"
+    assert publication.event_id == first.id
+    assert publication.private_boundary == initial
+    assert edit.type == "selection"
+    assert edit.event_id == second.id
+    assert edit.private_boundary == current
+    assert edit.snapshot_id == second.payload["selection_ref"]
+
+    assert {:error, :rollback} =
+             Repo.transact_result(fn ->
+               Repo.delete!(edit)
+               assert {:error, :topic_source_unverified} = history.()
+               {:error, :rollback}
+             end)
 
     for {event, boundary} <- [{first, initial}, {second, current}] do
       selection =
