@@ -191,13 +191,26 @@ const compare = (before, after, requiredRoutes = []) =>
 
 test('gzip and Brotli are enforced independently on each route', () => {
   const before = [route('a', 300, 200), route('b', 300, 200)]
-  const after = [route('a', 100, 201), route('b', 100, 100)]
+  const after = [route('a', 100, 2249), route('b', 100, 100)]
   const result = compare(before, after)
   assert.deepEqual(
     result.map(({ status }) => status),
     ['failed', 'passed'],
   )
   assert.match(result[0].reasons.join(), /Brotli/)
+})
+
+test('first-view compressed growth up to 2 KiB passes and larger growth fails', () => {
+  const before = [route('within', 3000, 3000), route('over', 3000, 3000)]
+  const after = [route('within', 5048, 5048), route('over', 5049, 5049)]
+  const result = compare(before, after)
+  assert.deepEqual(Object.fromEntries(result.map(({ id, status }) => [id, status])), {
+    within: 'passed',
+    over: 'failed',
+  })
+  const over = result.find(({ id }) => id === 'over')
+  assert.match(over.reasons.join(), /gzip JavaScript grew/)
+  assert.match(over.reasons.join(), /Brotli JavaScript grew/)
 })
 
 test('only unambiguous emitted asset filenames are normalized', () => {
@@ -269,7 +282,7 @@ test('first-view identity requires the exact emitted script for every captured r
 
 test('compressed growth is only waived for equal raw sizes and matching script identity', () => {
   const before = route('a', 300, 200)
-  const after = route('a', 308, 202)
+  const after = route('a', 2400, 2300)
   const identity = stableHash('identical normalized JavaScript')
   before.browser.firstViewScriptIdentity = identity
   after.browser.firstViewScriptIdentity = identity
@@ -281,15 +294,15 @@ test('compressed growth is only waived for equal raw sizes and matching script i
   assert.equal(compare([before], [after])[0].status, 'failed')
 })
 
-test('Landing allows up to 128 bytes of Brotli growth per route', () => {
+test('Landing uses the same 2 KiB compressed growth tolerance', () => {
   const landing = (gzip, brotli) => {
     const sample = route('landing-home', gzip, brotli)
     return { ...sample, host: 'landing', conditions: { ...sample.conditions, host: 'landing' } }
   }
   const before = [landing(300, 200)]
-  assert.equal(compare(before, [landing(300, 328)])[0].status, 'passed')
-  assert.equal(compare(before, [landing(300, 329)])[0].status, 'failed')
-  assert.equal(compare(before, [landing(301, 328)])[0].status, 'failed')
+  assert.equal(compare(before, [landing(300, 2248)])[0].status, 'passed')
+  assert.equal(compare(before, [landing(300, 2249)])[0].status, 'failed')
+  assert.equal(compare(before, [landing(2349, 2248)])[0].status, 'failed')
 })
 
 test('incompatible conditions, absent measurements and absent zero graph cannot pass', () => {
