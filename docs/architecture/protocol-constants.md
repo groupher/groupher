@@ -43,7 +43,7 @@ UI 文案通常应保持原样；跨文件、跨 package、跨前后端共享的
 | Docs Import path family                | ✓ 已收口 | `packages/route-contract/src/index.ts`                    |
 | Public cache tag grammar               | ✓ 已收口 | `packages/contracts/public-cache.contract.json`           |
 | ViewTracker human visibility threshold | ✓ 已收口 | `packages/contracts/view-counting.contract.json`          |
-| Gate Action                            | ✓ 已收口 | `packages/contracts/gate.contract.json`                   |
+| Gate Action                            | ✓ 已收口 | `packages/contracts/permissions/actions.contract.json`    |
 | 测试协议字符串                         | ✓ 已审计 | 消费测试引用 contract；稳定值断言保留字面值               |
 | Constant / spec 文件职责               | ✓ 已整理 | 公开类型位于各目录 `spec.d.ts`                            |
 
@@ -198,7 +198,7 @@ packages/contracts/auth.contract.json
 
 前端 Gate、Phoenix Gate 和 Passport Registry 使用的 action 名称已进入同一生成和 freshness
 机制，不再由 TypeScript 与 Elixir 分别手写。完整 action 目录位于
-`packages/contracts/gate.contract.json`，生成 TypeScript `GATE_ACTION` 和 Phoenix
+`packages/contracts/permissions/actions.contract.json`，生成 TypeScript `GATE_ACTION` 和 Phoenix
 `CMS.GateAction`；后端完整性测试保证 contract 与 Passport Registry action 集合相等。职责、
 文件结构和导入规则见 [`contracts.md`](./contracts.md#gate-action-contract)。
 

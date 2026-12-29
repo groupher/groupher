@@ -1,8 +1,8 @@
 # Batch 0 · 业务能力与工具发现
 
-> 设计提案，尚未实现。基线为 dev 的 `48a907c69`。现行入口见 [MCP 指南](../README.md)和[授权合同](../authorization.md)。
+> 已实现显式注册和隔离发现实验，发现入口默认关闭。下文保留实验设计。基线为 dev 的 `48a907c69`。现行入口见 [MCP 指南](../README.md)和[授权合同](../authorization.md)。
 
-> **实施前置**：先完成 [Phase 0 · 后端统一导出 GraphQL 操作合同](../../architecture/roadmap/graphql-operation-contracts.md) 的 P0.1 至 P0.4，再进入 0A。本文只负责 MCP 渠道的注册、发现与执行。
+> **当前交接**：绑定从 Phoenix 导出固定文档、输入约束、返回投影、资源范围、读写类型、业务动作和渠道要求。现有 53 项工具已按[合同补全与验收](../../architecture/roadmap/graphql-operation-contracts.md#合同补全与验收)完成本地迁移，沿用已完成的实验基线。本文只负责 MCP 渠道的注册、发现与执行。
 
 ## 为什么在扩展前做这个决定
 
@@ -57,7 +57,7 @@ proposed
                                                              minimal projection
 ```
 
-从 [server.ts](../../../backend/mcp/src/server.ts) 的注册循环到 [manifest.ts](../../../backend/mcp/src/manifest.ts)、[tools.ts](../../../backend/mcp/src/tools.ts) 和 [client.ts](../../../backend/mcp/src/client.ts) 可追踪现有请求。源站负责[固定文档匹配](../../../backend/api/lib/groupher_server_web/mcp_graphql/operation.ex)和[策略校验](../../../backend/api/lib/groupher_server_web/mcp_graphql/policy.ex)。图中显式写入属于后续阶段。
+从 [server.ts](../../../backend/mcp/src/server.ts) 的注册循环到 [manifest.ts](../../../backend/mcp/src/manifest.ts)、[tools.ts](../../../backend/mcp/src/tools.ts) 和 [client.ts](../../../backend/mcp/src/client.ts) 可追踪现有请求。源站负责`固定文档匹配`和[策略校验](../../../backend/api/lib/groupher_server_web/mcp_graphql/policy.ex)。图中显式写入属于后续阶段。
 
 ## content 到底覆盖什么
 
@@ -79,7 +79,7 @@ excluded -> ticket records | draft | docs workspace | private notes
 
 首版不搜 Ticket 实体，公开工单也走专属入口。公开帖子提及工单只能命中帖子可见文字。Docs 只读已发布版本。评论与父文章均须可见。搜索结果只给类型、标题、限长片段、可读路径及续页信息，全文另取。
 
-建议输入为必填 community、非空 text，可选 types、threads 与分页。类型限定 ARTICLE / COMMENT，thread 取上图交集，非法值拒绝。候选授权上限 `mcp.content.read` 尚未接入，分析权限不隐含此权限。由后端从已授权 slug 解析 communityRef，调用方不能提交任意 scope。对照 [Search 指南](../../feature/search/README.md)和 [Schema](../../../backend/api/schema.graphql) 的 searchArtiments。开放前必须验证全文检索、命中归属、逐项可见性及公开版本一致性，不能把索引快照直接返回。撤下内容不得通过片段或计数泄露。任一条件未满足时不注册该能力。
+建议输入为必填 community、非空 text，可选 types、threads 与分页。类型限定 ARTICLE / COMMENT，thread 取上图交集，非法值拒绝。授权上限 `mcp.content.read` 已用于 1B，分析权限不隐含此权限。由后端从已授权 slug 解析 communityRef，调用方不能提交任意 scope。对照 [Search 指南](../../feature/search/README.md)和 [Schema](../../../backend/api/schema.graphql) 的 searchArtiments。开放前必须验证全文检索、命中归属、逐项可见性及公开版本一致性，不能把索引快照直接返回。撤下内容不得通过片段或计数泄露。任一条件未满足时不注册该能力。
 
 ## 注册表与入口选择
 
@@ -254,7 +254,9 @@ publish / delete / change visibility
         +-- version conflict  -> reread before deciding
 ```
 
-当前 MCP 只读。架构支持后续 Command，本版写入设计只接显式入口，高风险操作始终显式。普通写入是否需要独立的按需入口另行决策。显式工具让客户端能展示具体动作。需要确认的操作必须沿用业务确认机制，工具名或模型填写的布尔值不能替代确认。结果未知时不得换 commandId 自动重放。通用 run_query、批处理和未来沙箱均不接受写入。
+默认 MCP 工具目录只读。本地手动凭据可通过 [本地工单命令开关](../../../backend/mcp/README.md#本地工单命令) 验证显式 Command。托管 OAuth 写入需要单独的用户同意与委托，具有高风险的命令始终使用显式入口。普通写入是否需要独立的按需入口另行决策。显式工具让客户端能展示具体动作。需要确认的操作必须沿用业务确认机制，工具名或模型填写的布尔值不能替代确认。结果未知时不得换 commandId 自动重放。通用 run_query、批处理和未来沙箱均不接受写入。
+
+Case 创建需要有效的 BodyBag。现有 Publisher 的操作清单只覆盖 Article、Docs 和 Comment，现有产品路由使用登录会话取得委托身份。Case 与 MCP 正文写入要补充明确的 Publisher 操作映射和 MCP 凭据委托。MCP 工具接收 Markdown，由 [Content Publisher](../../architecture/content-publisher.md) 生成正文、派生摘要及 HTML，再进入固定的领域命令。工单草稿与 Worker 创建沿用现有命令的后端内容来源，可先走本地手动凭据验收。
 
 只有实测分页往返占主要成本时，再评估以下受控读取。先实现有限算子，逐步验证每步授权、页数、行数、耗时、返回字节上限与截断提示。某步失去授权立即停止。若未来需要沙箱，只向它提供注册表中已授权的只读调用接口，不提供凭据、网络或任意 GraphQL。
 
@@ -285,9 +287,17 @@ list_articles -> bounded pages -> filter -> rank -> top 10 -> model
 
 隔离环境的 HTTP 和 OAuth 验收通过。SQL 单次采样中，身份授权为 4 条，未读取社区 Passport。两条 Grant 为 7 条，其中全局 Passport 和社区管理事实各读取一次。样本为本地 fixture，未用于生产容量估算。
 
+### 1B 显式公开内容
+
+`get_community`、`list_articles`、`get_article` 由 Phoenix 导出三份固定文档。专用查询字段使用顶层 community 统一核对 Grant，避免社区目标分散到列表过滤或文章路径中。四种板块仍走现有 CMS 的公开分页和详情读入口。列表返回 Article Lite 摘要与共享分页信息，详情使用已加载的公开快照及 Markdown。即便凭据所属用户可以编辑，也按匿名公开 Scope 读取。
+
+省略分页时沿用社区默认配置。显式分页使用 offset 或 cursor，单页上限 20，提供 configRevision 时由现有分页合同校验。未提供时从当前社区配置补齐。正文截断需要返回明确标志。未授予该凭据的社区、草稿、私有字段与任意 GraphQL 均不在开放范围。
+
+隔离 Phoenix 与托管 OAuth 验收覆盖四种文章板块、跨社区拒绝、纯分析凭据拒绝、无公开编号的草稿及分页上限。默认 stdio 与 HTTP 列表只新增这三项。SQL 单次样本中，社区信息为 9 条，四种列表为 11 至 12 条，各自按页批量读取。详情为 19 至 20 条，沿用公开详情的关联加载，正文来自已定位的公开快照。样本请求耗时分别为约 14 ms、25 至 59 ms、7 至 84 ms。
+
 ### 合同、监控和配额
 
-[合同生成器](../../../backend/mcp/test/generate-tools-contract.ts) 当前从同一 manifest 派生工具和监控合同。拆分后对外合同反映 SDK 实际入口，监控合同保留可识别的业务能力。同步更新 [跨端测试](../../../backend/api/test/groupher_server_web/mcp_manifest_contract_test.exs) 与 [请求样本](../../../backend/mcp/test/manifest-requests.ts)，逐个验证能力及每个受控分支产生的文档、变量和拒绝改名或投影变化的行为。不要只断言 run_query 已注册。
+[合同生成器](../../../backend/mcp/test/generate-tools-contract.ts) 当前从同一 manifest 派生工具和监控合同。拆分后对外合同反映 SDK 实际入口，监控合同保留可识别的业务能力。同步更新 `跨端测试` 与 `请求样本`，逐个验证能力及每个受控分支产生的文档、变量和拒绝改名或投影变化的行为。不要只断言 run_query 已注册。
 
 ```text
 call_id A -> find_queries -> permission lookup -> one discovery observation

@@ -1,0 +1,4510 @@
+{
+  "Query.sessionState": {
+    "action": "identity.read",
+    "effect": "read",
+    "limits": {},
+    "locator": [],
+    "profile": "delegated",
+    "scope": "identity",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": null,
+    "returns": "SessionState",
+    "arguments": [],
+    "types": {
+      "SessionState": ["user:User", "isValid:Boolean"],
+      "User": ["login:String!"],
+      "String": "scalar",
+      "Boolean": "scalar"
+    }
+  },
+  "Query.authorizedCommunities": {
+    "action": "identity.read",
+    "effect": "read",
+    "limits": {},
+    "locator": [],
+    "profile": "delegated",
+    "scope": "identity",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": null,
+    "returns": "[AuthorizedCommunity!]!",
+    "arguments": [],
+    "types": {
+      "AuthorizedCommunity": ["slug:String!", "title:String!", "capabilities:[String!]!"],
+      "String": "scalar"
+    }
+  },
+  "Query.articleStats": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "innerIds": {
+        "item": {
+          "localId": true
+        },
+        "max": 20,
+        "min": 1
+      },
+      "thread": {
+        "only": ["post", "blog", "changelog", "doc"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "[ArticleStats!]!",
+    "arguments": ["community:String!", "thread:Thread!", "innerIds:[ID!]!"],
+    "types": {
+      "ArticleStats": [
+        "innerId:ID!",
+        "views:Int!",
+        "upvotesCount:Int!",
+        "commentsCount:Int!",
+        "collectsCount:Int!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "String": "scalar",
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ]
+    }
+  },
+  "Query.analysisWebSummary": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisWebSummary",
+    "arguments": ["community:String!", "days:Int = 7"],
+    "types": {
+      "AnalysisWebSummary": [
+        "status:String",
+        "provider:String",
+        "pathScope:String",
+        "range:AnalysisWebRange",
+        "summary:AnalysisWebCountSummary",
+        "timeseries:[AnalysisWebTimeseriesPoint]",
+        "topPages:[AnalysisWebPageMetric]",
+        "topReferrers:[AnalysisWebReferrerMetric]",
+        "error:String"
+      ],
+      "String": "scalar",
+      "AnalysisWebRange": ["days:Int", "startAt:BigInt", "endAt:BigInt", "bucket:String"],
+      "Int": "scalar",
+      "BigInt": "scalar",
+      "AnalysisWebCountSummary": [
+        "pageviews:Int",
+        "visitors:Int",
+        "visits:Int",
+        "bounces:Int",
+        "totalTime:Int"
+      ],
+      "AnalysisWebTimeseriesPoint": ["date:String", "pageviews:Int", "visits:Int"],
+      "AnalysisWebPageMetric": [
+        "path:String",
+        "title:String",
+        "pageviews:Int",
+        "visitors:Int",
+        "visits:Int",
+        "bounces:Int",
+        "totalTime:Int"
+      ],
+      "AnalysisWebReferrerMetric": ["referrer:String", "visitors:Int"]
+    }
+  },
+  "Query.analysisTrendsOverview": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": true,
+      "summary": {
+        "days": [1, 90]
+      }
+    },
+    "profile": "reporting",
+    "scope": "community",
+    "channels": ["api", "manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisTrendsOverview",
+    "arguments": ["community:String!", "days:Int = 7"],
+    "types": {
+      "AnalysisTrendsOverview": [
+        "status:String",
+        "provider:String",
+        "range:AnalysisWebRange",
+        "summary:AnalysisWebOverviewSummary",
+        "chart:AnalysisTrendChart",
+        "errors:[AnalysisWebError]"
+      ],
+      "String": "scalar",
+      "AnalysisWebRange": ["days:Int", "startAt:BigInt", "endAt:BigInt", "bucket:String"],
+      "Int": "scalar",
+      "BigInt": "scalar",
+      "AnalysisWebOverviewSummary": [
+        "pageviews:AnalysisWebMetric",
+        "visitors:AnalysisWebMetric",
+        "visits:AnalysisWebMetric",
+        "bounceRate:AnalysisWebMetric",
+        "visitDuration:AnalysisWebMetric"
+      ],
+      "AnalysisWebMetric": ["value:Float", "previousValue:Float", "changeRate:Float"],
+      "Float": "scalar",
+      "AnalysisTrendChart": ["bucket:String", "points:[AnalysisTrendChartPoint]"],
+      "AnalysisTrendChartPoint": ["timestamp:BigInt", "views:Int", "visits:Int"],
+      "AnalysisWebError": [
+        "code:String",
+        "message:String",
+        "section:String",
+        "providerStatus:String"
+      ]
+    }
+  },
+  "Query.analysisActiveVisitors": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisWebActive",
+    "arguments": ["community:String!"],
+    "types": {
+      "AnalysisWebActive": ["visitors:Int!"],
+      "Int": "scalar",
+      "String": "scalar"
+    }
+  },
+  "Query.analysisTrendPages": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": true,
+      "summary": {
+        "days": [1, 90],
+        "dimension": ["ENTRY", "EXIT", "PATH", "QUERY", "TITLE"]
+      }
+    },
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisTrendPagesSection",
+    "arguments": ["community:String!", "days:Int = 7", "dimension:AnalysisTrendPagesDimension!"],
+    "types": {
+      "AnalysisTrendPagesSection": [
+        "status:String",
+        "items:[AnalysisWebPageDimensionMetric]",
+        "error:AnalysisWebError"
+      ],
+      "String": "scalar",
+      "AnalysisWebPageDimensionMetric": [
+        "value:String",
+        "label:String",
+        "metrics:AnalysisWebMetricValues"
+      ],
+      "AnalysisWebMetricValues": [
+        "visitors:Int",
+        "visits:Int",
+        "views:Int",
+        "bounceRate:Float",
+        "visitDuration:Float"
+      ],
+      "Int": "scalar",
+      "Float": "scalar",
+      "AnalysisWebError": [
+        "code:String",
+        "message:String",
+        "section:String",
+        "providerStatus:String"
+      ],
+      "AnalysisTrendPagesDimension": ["PATH", "ENTRY", "EXIT", "TITLE", "QUERY"]
+    }
+  },
+  "Query.analysisTrendSources": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": false,
+      "summary": {
+        "days": [1, 90],
+        "dimension": ["CHANNEL", "DOMAIN", "REFERRER"]
+      }
+    },
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisTrendSourcesSection",
+    "arguments": ["community:String!", "days:Int = 7", "dimension:AnalysisTrendSourcesDimension!"],
+    "types": {
+      "AnalysisTrendSourcesSection": [
+        "status:String",
+        "items:[AnalysisWebSourceDimensionMetric]",
+        "error:AnalysisWebError"
+      ],
+      "String": "scalar",
+      "AnalysisWebSourceDimensionMetric": [
+        "value:String",
+        "label:String",
+        "metrics:AnalysisWebCountMetricValues"
+      ],
+      "AnalysisWebCountMetricValues": ["visitors:Int", "visits:Int", "views:Int"],
+      "Int": "scalar",
+      "AnalysisWebError": [
+        "code:String",
+        "message:String",
+        "section:String",
+        "providerStatus:String"
+      ],
+      "AnalysisTrendSourcesDimension": ["REFERRER", "CHANNEL", "DOMAIN"]
+    }
+  },
+  "Query.analysisTrendEnvironment": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisTrendEnvironmentSection",
+    "arguments": [
+      "community:String!",
+      "days:Int = 7",
+      "dimension:AnalysisTrendEnvironmentDimension!"
+    ],
+    "types": {
+      "AnalysisTrendEnvironmentSection": [
+        "status:String",
+        "items:[AnalysisWebDimensionMetric]",
+        "error:AnalysisWebError"
+      ],
+      "String": "scalar",
+      "AnalysisWebDimensionMetric": [
+        "value:String",
+        "label:String",
+        "metrics:AnalysisWebDimensionMetricValues"
+      ],
+      "AnalysisWebDimensionMetricValues": [
+        "visitors:Int",
+        "visits:Int",
+        "views:Int",
+        "percentage:Float"
+      ],
+      "Int": "scalar",
+      "Float": "scalar",
+      "AnalysisWebError": [
+        "code:String",
+        "message:String",
+        "section:String",
+        "providerStatus:String"
+      ],
+      "AnalysisTrendEnvironmentDimension": ["BROWSER", "OS", "DEVICE", "LANGUAGE", "SCREEN"]
+    }
+  },
+  "Query.analysisTrendLocation": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisTrendLocationSection",
+    "arguments": ["community:String!", "days:Int = 7", "dimension:AnalysisTrendLocationDimension!"],
+    "types": {
+      "AnalysisTrendLocationSection": [
+        "status:String",
+        "items:[AnalysisWebLocationMetric]",
+        "error:AnalysisWebError"
+      ],
+      "String": "scalar",
+      "AnalysisWebLocationMetric": [
+        "value:String",
+        "label:String",
+        "code:String",
+        "metrics:AnalysisWebDimensionMetricValues"
+      ],
+      "AnalysisWebDimensionMetricValues": [
+        "visitors:Int",
+        "visits:Int",
+        "views:Int",
+        "percentage:Float"
+      ],
+      "Int": "scalar",
+      "Float": "scalar",
+      "AnalysisWebError": [
+        "code:String",
+        "message:String",
+        "section:String",
+        "providerStatus:String"
+      ],
+      "AnalysisTrendLocationDimension": ["COUNTRY", "REGION", "CITY"]
+    }
+  },
+  "Query.analysisTrendTraffic": {
+    "action": "analysis.web.read",
+    "effect": "read",
+    "limits": {
+      "days": {
+        "max": 90,
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "observation": {
+      "feedback": false,
+      "summary": {
+        "days": [1, 90]
+      }
+    },
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "analysis.web.read",
+    "returns": "AnalysisTrendTrafficSection",
+    "arguments": ["community:String!", "days:Int = 7"],
+    "types": {
+      "AnalysisTrendTrafficSection": [
+        "status:String",
+        "timezone:String",
+        "cells:[AnalysisWebTrafficCell]",
+        "error:AnalysisWebError"
+      ],
+      "String": "scalar",
+      "AnalysisWebTrafficCell": [
+        "weekday:Int",
+        "hour:Int",
+        "visitors:Int",
+        "visits:Int",
+        "views:Int"
+      ],
+      "Int": "scalar",
+      "AnalysisWebError": [
+        "code:String",
+        "message:String",
+        "section:String",
+        "providerStatus:String"
+      ]
+    }
+  },
+  "Query.docPublicTree": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "DocPublicTree",
+    "arguments": ["community:String!"],
+    "types": {
+      "DocPublicTree": ["tabs:[DocPublicTreeNode]"],
+      "DocPublicTreeNode": [
+        "id:ID",
+        "parentNodeId:ID",
+        "type:DocTreeNodeType",
+        "title:String",
+        "href:String",
+        "groups:[DocPublicTreeNode]",
+        "pages:[DocPublicTreeNode]",
+        "pins:[DocPublicTreeNode]"
+      ],
+      "ID": "scalar",
+      "DocTreeNodeType": ["TAB", "GROUP", "PAGE", "LINK", "PIN"],
+      "String": "scalar"
+    }
+  },
+  "Query.docCover": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "view": {
+        "only": ["public"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "DocCover",
+    "arguments": ["community:String!", "view:DocCoverView = PUBLIC"],
+    "types": {
+      "DocCover": ["cards:[DocCoverCard!]!", "pinnedDocs:[DocCoverPinnedDoc!]!"],
+      "DocCoverCard": ["title:String!", "items:[DocCoverCardItem!]!"],
+      "String": "scalar",
+      "DocCoverCardItem": ["title:String!", "href:String!"],
+      "DocCoverPinnedDoc": ["href:String!", "doc:Doc!"],
+      "Doc": [
+        "id:ID!",
+        "innerId:ID",
+        "title:String",
+        "body:ArtimentBody!",
+        "digest:String",
+        "articleStats:ArticleStats",
+        "coverUrl:String",
+        "coverUrlDark:String",
+        "meta:ArticleMeta"
+      ],
+      "ID": "scalar",
+      "ArtimentBody": ["markdown:String!", "truncated:Boolean!", "digest:String!"],
+      "Boolean": "scalar",
+      "ArticleStats": [
+        "innerId:ID!",
+        "views:Int!",
+        "upvotesCount:Int!",
+        "commentsCount:Int!",
+        "collectsCount:Int!"
+      ],
+      "Int": "scalar",
+      "ArticleMeta": ["thread:Thread"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ],
+      "DocCoverView": ["PUBLIC", "DASHBOARD"]
+    }
+  },
+  "Query.community": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "incViews": {
+        "only": [false]
+      }
+    },
+    "locator": ["slug"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "Community",
+    "arguments": ["slug:String!", "incViews:Boolean = true"],
+    "types": {
+      "Community": ["threads:[ArticleThread!]!", "title:String!", "desc:String", "slug:String!"],
+      "ArticleThread": ["POST", "BLOG", "CHANGELOG", "DOC"],
+      "String": "scalar",
+      "Boolean": "scalar"
+    }
+  },
+  "Query.communityTagGroups": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "thread": {
+        "only": ["post", "blog", "changelog", "doc"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "[CommunityTagGroup]",
+    "arguments": ["community:String!", "thread:Thread = POST"],
+    "types": {
+      "CommunityTagGroup": ["title:String", "tags:[CommunityTag]"],
+      "String": "scalar",
+      "CommunityTag": ["title:String!", "slug:String!"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ]
+    }
+  },
+  "Query.communityTagStats": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "slug": {
+        "max": 100,
+        "min": 1
+      },
+      "thread": {
+        "only": ["post", "blog", "changelog", "doc"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "CommunityTagStat",
+    "arguments": ["community:String!", "thread:Thread!", "slug:String!"],
+    "types": {
+      "CommunityTagStat": ["contentsCount:Int", "todayContentsCount:Int"],
+      "Int": "scalar",
+      "String": "scalar",
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ]
+    }
+  },
+  "Query.commentBody": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "comment": {
+        "article": {
+          "innerId": {
+            "localId": true
+          },
+          "thread": {
+            "only": ["post", "blog", "changelog", "doc"]
+          }
+        },
+        "innerId": {
+          "localId": true
+        }
+      }
+    },
+    "locator": ["comment", "article", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "CommentEditorContent",
+    "arguments": ["comment:CommentPathInput!"],
+    "types": {
+      "CommentEditorContent": ["innerId:ID", "body:CommentEditorBody!", "bodyVersion:Int!"],
+      "ID": "scalar",
+      "CommentEditorBody": ["markdown:String", "truncated:Boolean!", "digest:String"],
+      "String": "scalar",
+      "Boolean": "scalar",
+      "Int": "scalar",
+      "CommentPathInput": ["article:ArticlePathInput!", "innerId:ID!"],
+      "ArticlePathInput": ["innerId:ID!", "community:String!", "thread:Thread!"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ]
+    }
+  },
+  "Query.commentPage": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["post", "blog", "changelog", "doc"]
+        }
+      },
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      }
+    },
+    "locator": ["article", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "CommentPage!",
+    "arguments": [
+      "article:ArticlePathInput!",
+      "mode:CommentsMode = REPLIES",
+      "filter:CommentPageFilter",
+      "pagi:PagiInput"
+    ],
+    "types": {
+      "CommentPage": ["pinnedEntries:[Comment!]!", "entries:[Comment!]!", "pageInfo:PageInfo!"],
+      "Comment": ["innerId:ID", "body:ArtimentBody!"],
+      "ID": "scalar",
+      "ArtimentBody": ["markdown:String!", "truncated:Boolean!", "digest:String!"],
+      "String": "scalar",
+      "Boolean": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "Int": "scalar",
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "ArticlePathInput": ["innerId:ID!", "community:String!", "thread:Thread!"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ],
+      "CommentsMode": ["REPLIES", "TIMELINE"],
+      "CommentPageFilter": ["sort:CommentPageSortEnum"],
+      "CommentPageSortEnum": ["ASC_INSERTED", "DESC_INSERTED"],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.commentReplyPage": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "comment": {
+        "article": {
+          "innerId": {
+            "localId": true
+          },
+          "thread": {
+            "only": ["post", "blog", "changelog", "doc"]
+          }
+        },
+        "innerId": {
+          "localId": true
+        }
+      },
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      }
+    },
+    "locator": ["comment", "article", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "CommentReplyPage!",
+    "arguments": ["comment:CommentPathInput!", "filter:CommentPageFilter", "pagi:PagiInput"],
+    "types": {
+      "CommentReplyPage": ["entries:[CommentReply!]!", "pageInfo:PageInfo!"],
+      "CommentReply": ["innerId:ID", "body:ArtimentBody!"],
+      "ID": "scalar",
+      "ArtimentBody": ["markdown:String!", "truncated:Boolean!", "digest:String!"],
+      "String": "scalar",
+      "Boolean": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "Int": "scalar",
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CommentPathInput": ["article:ArticlePathInput!", "innerId:ID!"],
+      "ArticlePathInput": ["innerId:ID!", "community:String!", "thread:Thread!"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ],
+      "CommentPageFilter": ["sort:CommentPageSortEnum"],
+      "CommentPageSortEnum": ["ASC_INSERTED", "DESC_INSERTED"],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticketTimeline": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "window": {
+        "days": 90,
+        "start": "windowStart",
+        "stop": "windowEnd"
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "TicketTimelinePage!",
+    "arguments": [
+      "community:String!",
+      "windowStart:DateTime!",
+      "windowEnd:DateTime!",
+      "unscheduled:Boolean = false",
+      "filter:TicketFilter",
+      "pagi:PagiInput"
+    ],
+    "types": {
+      "TicketTimelinePage": ["entries:[TicketTimelineRow!]!", "hasNextPage:Boolean!"],
+      "TicketTimelineRow": [
+        "id:ID!",
+        "title:String!",
+        "status:TicketStatusEnum!",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime"
+      ],
+      "ID": "scalar",
+      "String": "scalar",
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "DateTime": "scalar",
+      "Boolean": "scalar",
+      "TicketFilter": [
+        "type:TicketTypeEnum",
+        "status:TicketStatusEnum",
+        "assigneeLogin:String",
+        "priority:Int",
+        "tagIds:[Int]",
+        "versions:[String]",
+        "operatingSystems:[String]",
+        "modules:[String]",
+        "createdAfter:DateTime",
+        "createdBefore:DateTime",
+        "updatedAfter:DateTime",
+        "updatedBefore:DateTime",
+        "plannedAfter:DateTime",
+        "plannedBefore:DateTime"
+      ],
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "Int": "scalar",
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticketDependenciesInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "id": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "ticket.read_internal",
+    "returns": "[TicketDependency!]!",
+    "arguments": ["community:String!", "id:ID!"],
+    "types": {
+      "TicketDependency": [
+        "predecessorId:ID!",
+        "predecessorEndpoint:TicketEndpoint!",
+        "predecessorTitle:String!",
+        "successorId:ID!",
+        "successorEndpoint:TicketEndpoint!",
+        "successorTitle:String!",
+        "waiting:Boolean!"
+      ],
+      "ID": "scalar",
+      "TicketEndpoint": ["START", "FINISH"],
+      "String": "scalar",
+      "Boolean": "scalar"
+    }
+  },
+  "Query.ticketBoardFeedback": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "TicketBoardFeedback!",
+    "arguments": ["community:String!"],
+    "types": {
+      "TicketBoardFeedback": [
+        "ticketsCount:Int!",
+        "sourceCount:Int!",
+        "participation:FeedbackParticipation!"
+      ],
+      "Int": "scalar",
+      "FeedbackParticipation": ["state:FeedbackState!", "participantsCount:Int"],
+      "FeedbackState": ["READY", "PENDING", "UNAVAILABLE"],
+      "String": "scalar"
+    }
+  },
+  "Query.ticketFeedbackSources": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "ticketNumber": {
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "FeedbackSourcePage!",
+    "arguments": ["community:String!", "ticketNumber:Int", "pagi:PagiInput"],
+    "types": {
+      "FeedbackSourcePage": [
+        "state:FeedbackState!",
+        "entries:[FeedbackSource!]",
+        "pageInfo:PageInfo",
+        "totalCount:Int"
+      ],
+      "FeedbackState": ["READY", "PENDING", "UNAVAILABLE"],
+      "FeedbackSource": [
+        "parentThread:TicketSourceArticleThread!",
+        "parentNumber:Int!",
+        "parentSlug:String",
+        "commentNumber:Int",
+        "sourceType:TicketSourceTypeEnum!",
+        "sourceRef:ID!",
+        "title:String!",
+        "upvotesCount:Int",
+        "commentsCount:Int",
+        "views:Int"
+      ],
+      "TicketSourceArticleThread": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET"],
+      "Int": "scalar",
+      "String": "scalar",
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "ID": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticketFeedbackSourceTickets": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "source": {
+        "sourceRef": {
+          "max": 128,
+          "min": 1
+        }
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "FeedbackTicketPage!",
+    "arguments": ["community:String!", "source:FeedbackSourceInput!", "pagi:PagiInput"],
+    "types": {
+      "FeedbackTicketPage": [
+        "state:FeedbackState!",
+        "entries:[FeedbackTicket!]",
+        "pageInfo:PageInfo",
+        "totalCount:Int"
+      ],
+      "FeedbackState": ["READY", "PENDING", "UNAVAILABLE"],
+      "FeedbackTicket": ["innerId:Int!", "title:String!"],
+      "Int": "scalar",
+      "String": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "FeedbackSourceInput": ["sourceType:TicketSourceTypeEnum!", "sourceRef:ID!"],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "ID": "scalar",
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticketKanban": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "views": {
+      "Ticket": ["digest", "innerId", "plainText", "status", "title"]
+    },
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "TicketKanbanColumns!",
+    "arguments": ["community:String!", "pagi:PagiInput"],
+    "types": {
+      "TicketKanbanColumns": ["todo:TicketPage!", "wip:TicketPage!", "done:TicketPage!"],
+      "TicketPage": ["entries:[Ticket!]!", "pageInfo:PageInfo!"],
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticketKanbanInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "only": ["type", "status"]
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "ticket.read_internal",
+    "returns": "TicketKanbanColumns!",
+    "arguments": ["community:String!", "filter:TicketFilter", "pagi:PagiInput"],
+    "types": {
+      "TicketKanbanColumns": ["todo:TicketPage!", "wip:TicketPage!", "done:TicketPage!"],
+      "TicketPage": ["entries:[Ticket!]!", "pageInfo:PageInfo!"],
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "TicketFilter": [
+        "type:TicketTypeEnum",
+        "status:TicketStatusEnum",
+        "assigneeLogin:String",
+        "priority:Int",
+        "tagIds:[Int]",
+        "versions:[String]",
+        "operatingSystems:[String]",
+        "modules:[String]",
+        "createdAfter:DateTime",
+        "createdBefore:DateTime",
+        "updatedAfter:DateTime",
+        "updatedBefore:DateTime",
+        "plannedAfter:DateTime",
+        "plannedBefore:DateTime"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticketPage": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "forbidden": true
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "views": {
+      "Ticket": ["digest", "innerId", "plainText", "status", "title"]
+    },
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "TicketPage!",
+    "arguments": ["community:String!", "filter:TicketFilter", "pagi:PagiInput"],
+    "types": {
+      "TicketPage": ["entries:[Ticket!]!", "pageInfo:PageInfo!"],
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "TicketFilter": [
+        "type:TicketTypeEnum",
+        "status:TicketStatusEnum",
+        "assigneeLogin:String",
+        "priority:Int",
+        "tagIds:[Int]",
+        "versions:[String]",
+        "operatingSystems:[String]",
+        "modules:[String]",
+        "createdAfter:DateTime",
+        "createdBefore:DateTime",
+        "updatedAfter:DateTime",
+        "updatedBefore:DateTime",
+        "plannedAfter:DateTime",
+        "plannedBefore:DateTime"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticketPageInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "only": ["type", "status"]
+      },
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "ticket.read_internal",
+    "returns": "TicketPage!",
+    "arguments": ["community:String!", "filter:TicketFilter", "pagi:PagiInput"],
+    "types": {
+      "TicketPage": ["entries:[Ticket!]!", "pageInfo:PageInfo!"],
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "TicketFilter": [
+        "type:TicketTypeEnum",
+        "status:TicketStatusEnum",
+        "assigneeLogin:String",
+        "priority:Int",
+        "tagIds:[Int]",
+        "versions:[String]",
+        "operatingSystems:[String]",
+        "modules:[String]",
+        "createdAfter:DateTime",
+        "createdBefore:DateTime",
+        "updatedAfter:DateTime",
+        "updatedBefore:DateTime",
+        "plannedAfter:DateTime",
+        "plannedBefore:DateTime"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.ticket": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "innerId": {
+        "min": 1
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "public",
+    "views": {
+      "Ticket": ["digest", "innerId", "plainText", "status", "title"]
+    },
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "Ticket",
+    "arguments": ["community:String!", "innerId:Int!"],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Query.ticketInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "id": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "ticket.read_internal",
+    "returns": "Ticket",
+    "arguments": ["community:String!", "id:ID!"],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Query.postTicketLinksInternal": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "postId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "ticket.read_internal",
+    "returns": "[Ticket!]!",
+    "arguments": ["community:String!", "postId:ID!"],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Query.ticketSearch": {
+    "action": "ticket.read_internal",
+    "effect": "read",
+    "limits": {
+      "pagi": {
+        "offset": {
+          "only": ["size", "page"],
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset"]
+      },
+      "query": {
+        "max": 120,
+        "min": 1,
+        "nonblank": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "ticket.read_internal",
+    "returns": "TicketPage!",
+    "arguments": ["community:String!", "query:String!", "type:TicketTypeEnum", "pagi:PagiInput"],
+    "types": {
+      "TicketPage": ["entries:[Ticket!]!", "pageInfo:PageInfo!"],
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"]
+    }
+  },
+  "Query.postPage": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["post"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "PostPage!",
+    "arguments": ["pagi:PagiInput", "filter:PostFilter", "thread:PostThread = POST"],
+    "types": {
+      "PostPage": ["entries:[PostLite!]!", "pageInfo:PageInfo!"],
+      "PostLite": ["id:ID!", "thread:PostThread!", "innerId:ID!", "title:String!", "digest:String"],
+      "ID": "scalar",
+      "PostThread": ["POST"],
+      "String": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "Int": "scalar",
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"],
+      "PostFilter": [
+        "when:WhenEnum",
+        "communityTag:String",
+        "cat:ArticleCatEnum",
+        "order:ArticleOrderEnum",
+        "communityTags:[String]",
+        "community:String",
+        "sort:ArticleSortEnum"
+      ],
+      "WhenEnum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"],
+      "ArticleCatEnum": ["IDEA", "BUG", "QA", "DISCUSSION"],
+      "ArticleOrderEnum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"],
+      "ArticleSortEnum": [
+        "MOST_VIEWS",
+        "LEAST_VIEWS",
+        "ASC_INSERTED",
+        "DESC_INSERTED",
+        "ASC_ACTIVE",
+        "DESC_ACTIVE"
+      ]
+    }
+  },
+  "Query.changelogPage": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["changelog"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "ChangelogPage!",
+    "arguments": ["pagi:PagiInput", "filter:ChangelogFilter", "thread:ChangelogThread = CHANGELOG"],
+    "types": {
+      "ChangelogPage": ["entries:[ChangelogLite!]!", "pageInfo:PageInfo!"],
+      "ChangelogLite": [
+        "id:ID!",
+        "thread:ChangelogThread!",
+        "innerId:ID!",
+        "title:String!",
+        "digest:String"
+      ],
+      "ID": "scalar",
+      "ChangelogThread": ["CHANGELOG"],
+      "String": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "Int": "scalar",
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"],
+      "ChangelogFilter": [
+        "when:WhenEnum",
+        "communityTag:String",
+        "cat:ArticleCatEnum",
+        "order:ArticleOrderEnum",
+        "communityTags:[String]",
+        "community:String",
+        "sort:ArticleSortEnum"
+      ],
+      "WhenEnum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"],
+      "ArticleCatEnum": ["IDEA", "BUG", "QA", "DISCUSSION"],
+      "ArticleOrderEnum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"],
+      "ArticleSortEnum": [
+        "MOST_VIEWS",
+        "LEAST_VIEWS",
+        "ASC_INSERTED",
+        "DESC_INSERTED",
+        "ASC_ACTIVE",
+        "DESC_ACTIVE"
+      ]
+    }
+  },
+  "Query.blogPage": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["blog"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "BlogPage!",
+    "arguments": ["pagi:PagiInput", "filter:ArticlePageFilter", "thread:BlogThread = BLOG"],
+    "types": {
+      "BlogPage": ["entries:[BlogLite!]!", "pageInfo:PageInfo!"],
+      "BlogLite": ["id:ID!", "thread:BlogThread!", "innerId:ID!", "title:String!", "digest:String"],
+      "ID": "scalar",
+      "BlogThread": ["BLOG"],
+      "String": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "Int": "scalar",
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"],
+      "ArticlePageFilter": [
+        "when:WhenEnum",
+        "communityTag:String",
+        "cat:ArticleCatEnum",
+        "order:ArticleOrderEnum",
+        "communityTags:[String]",
+        "community:String",
+        "sort:ArticleSortEnum"
+      ],
+      "WhenEnum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"],
+      "ArticleCatEnum": ["IDEA", "BUG", "QA", "DISCUSSION"],
+      "ArticleOrderEnum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"],
+      "ArticleSortEnum": [
+        "MOST_VIEWS",
+        "LEAST_VIEWS",
+        "ASC_INSERTED",
+        "DESC_INSERTED",
+        "ASC_ACTIVE",
+        "DESC_ACTIVE"
+      ]
+    }
+  },
+  "Query.docPage": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "filter": {
+        "communityTag": {
+          "max": 100,
+          "min": 1
+        },
+        "only": ["community", "when", "order", "communityTag"],
+        "required": true
+      },
+      "pagi": {
+        "cursor": {
+          "after": {
+            "max": 2048
+          },
+          "configRevision": {
+            "min": 0
+          },
+          "first": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "offset": {
+          "configRevision": {
+            "min": 0
+          },
+          "page": {
+            "max": 50,
+            "min": 1
+          },
+          "size": {
+            "max": 20,
+            "min": 1,
+            "required": true
+          }
+        },
+        "only": ["offset", "cursor"]
+      },
+      "thread": {
+        "only": ["doc"]
+      }
+    },
+    "locator": ["filter", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "DocPage!",
+    "arguments": ["pagi:PagiInput", "filter:ArticlePageFilter", "thread:DocThread = DOC"],
+    "types": {
+      "DocPage": ["entries:[DocLite!]!", "pageInfo:PageInfo!"],
+      "DocLite": ["id:ID!", "thread:DocThread!", "innerId:ID!", "title:String!", "digest:String"],
+      "ID": "scalar",
+      "DocThread": ["DOC"],
+      "String": "scalar",
+      "PageInfo": [
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!",
+        "member:OffsetPageInfo",
+        "member:CursorPageInfo"
+      ],
+      "Boolean": "scalar",
+      "OffsetPageInfo": [
+        "page:Int!",
+        "size:Int!",
+        "totalCount:Int!",
+        "totalPages:Int!",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "Int": "scalar",
+      "CursorPageInfo": [
+        "startCursor:String",
+        "endCursor:String",
+        "hasPreviousPage:Boolean!",
+        "hasNextPage:Boolean!"
+      ],
+      "PagiInput": ["offset:OffsetPagiInput", "cursor:ForwardCursorPagiInput"],
+      "OffsetPagiInput": ["page:Int", "size:Int", "configRevision:Int"],
+      "ForwardCursorPagiInput": ["first:Int", "after:String", "configRevision:Int"],
+      "ArticlePageFilter": [
+        "when:WhenEnum",
+        "communityTag:String",
+        "cat:ArticleCatEnum",
+        "order:ArticleOrderEnum",
+        "communityTags:[String]",
+        "community:String",
+        "sort:ArticleSortEnum"
+      ],
+      "WhenEnum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"],
+      "ArticleCatEnum": ["IDEA", "BUG", "QA", "DISCUSSION"],
+      "ArticleOrderEnum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"],
+      "ArticleSortEnum": [
+        "MOST_VIEWS",
+        "LEAST_VIEWS",
+        "ASC_INSERTED",
+        "DESC_INSERTED",
+        "ASC_ACTIVE",
+        "DESC_ACTIVE"
+      ]
+    }
+  },
+  "Query.post": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["post"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "Post!",
+    "arguments": ["article:ArticlePathInput!"],
+    "types": {
+      "Post": [
+        "id:ID!",
+        "innerId:ID",
+        "title:String",
+        "body:ArtimentBody!",
+        "digest:String",
+        "articleStats:ArticleStats",
+        "coverUrl:String",
+        "coverUrlDark:String",
+        "meta:ArticleMeta"
+      ],
+      "ID": "scalar",
+      "String": "scalar",
+      "ArtimentBody": ["markdown:String!", "truncated:Boolean!", "digest:String!"],
+      "Boolean": "scalar",
+      "ArticleStats": [
+        "innerId:ID!",
+        "views:Int!",
+        "upvotesCount:Int!",
+        "commentsCount:Int!",
+        "collectsCount:Int!"
+      ],
+      "Int": "scalar",
+      "ArticleMeta": ["thread:Thread"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ],
+      "ArticlePathInput": ["innerId:ID!", "community:String!", "thread:Thread!"]
+    }
+  },
+  "Query.blog": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["blog"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "Blog!",
+    "arguments": ["article:ArticlePathInput!"],
+    "types": {
+      "Blog": [
+        "id:ID!",
+        "innerId:ID",
+        "title:String",
+        "body:ArtimentBody!",
+        "digest:String",
+        "articleStats:ArticleStats",
+        "coverUrl:String",
+        "coverUrlDark:String",
+        "meta:ArticleMeta"
+      ],
+      "ID": "scalar",
+      "String": "scalar",
+      "ArtimentBody": ["markdown:String!", "truncated:Boolean!", "digest:String!"],
+      "Boolean": "scalar",
+      "ArticleStats": [
+        "innerId:ID!",
+        "views:Int!",
+        "upvotesCount:Int!",
+        "commentsCount:Int!",
+        "collectsCount:Int!"
+      ],
+      "Int": "scalar",
+      "ArticleMeta": ["thread:Thread"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ],
+      "ArticlePathInput": ["innerId:ID!", "community:String!", "thread:Thread!"]
+    }
+  },
+  "Query.changelog": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["changelog"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "Changelog!",
+    "arguments": ["article:ArticlePathInput!"],
+    "types": {
+      "Changelog": [
+        "id:ID!",
+        "innerId:ID",
+        "title:String",
+        "body:ArtimentBody!",
+        "digest:String",
+        "articleStats:ArticleStats",
+        "coverUrl:String",
+        "coverUrlDark:String",
+        "meta:ArticleMeta"
+      ],
+      "ID": "scalar",
+      "String": "scalar",
+      "ArtimentBody": ["markdown:String!", "truncated:Boolean!", "digest:String!"],
+      "Boolean": "scalar",
+      "ArticleStats": [
+        "innerId:ID!",
+        "views:Int!",
+        "upvotesCount:Int!",
+        "commentsCount:Int!",
+        "collectsCount:Int!"
+      ],
+      "Int": "scalar",
+      "ArticleMeta": ["thread:Thread"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ],
+      "ArticlePathInput": ["innerId:ID!", "community:String!", "thread:Thread!"]
+    }
+  },
+  "Query.doc": {
+    "action": "mcp.content.read",
+    "effect": "read",
+    "limits": {
+      "article": {
+        "innerId": {
+          "localId": true
+        },
+        "thread": {
+          "only": ["doc"]
+        }
+      }
+    },
+    "locator": ["article", "community"],
+    "profile": "delegated",
+    "scope": "public",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.content.read",
+    "returns": "Doc!",
+    "arguments": ["article:ArticlePathInput!"],
+    "types": {
+      "Doc": [
+        "id:ID!",
+        "innerId:ID",
+        "title:String",
+        "body:ArtimentBody!",
+        "digest:String",
+        "articleStats:ArticleStats",
+        "coverUrl:String",
+        "coverUrlDark:String",
+        "meta:ArticleMeta"
+      ],
+      "ID": "scalar",
+      "String": "scalar",
+      "ArtimentBody": ["markdown:String!", "truncated:Boolean!", "digest:String!"],
+      "Boolean": "scalar",
+      "ArticleStats": [
+        "innerId:ID!",
+        "views:Int!",
+        "upvotesCount:Int!",
+        "commentsCount:Int!",
+        "collectsCount:Int!"
+      ],
+      "Int": "scalar",
+      "ArticleMeta": ["thread:Thread"],
+      "Thread": [
+        "POST",
+        "BLOG",
+        "CHANGELOG",
+        "DOC",
+        "KANBAN",
+        "ACCOUNT",
+        "ABOUT",
+        "DASHBOARD",
+        "USER"
+      ],
+      "ArticlePathInput": ["innerId:ID!", "community:String!", "thread:Thread!"]
+    }
+  },
+  "Query.communityLogsSummary": {
+    "action": "logger.read",
+    "effect": "read",
+    "limits": {
+      "window": {
+        "days": 30,
+        "start": "from",
+        "stop": "until"
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "logger.read",
+    "returns": "MonitorSourceSummary",
+    "arguments": ["community:String!", "from:DateTime!", "until:DateTime!"],
+    "types": {
+      "MonitorSourceSummary": [
+        "source:String!",
+        "sourceHealth:MonitorSourceHealth!",
+        "activeTotal:Int!"
+      ],
+      "String": "scalar",
+      "MonitorSourceHealth": [
+        "state:MonitorSourceHealthState!",
+        "verified:Boolean!",
+        "reportScope:MonitorCoverageScope!"
+      ],
+      "MonitorSourceHealthState": ["OBSERVED", "NOT_OBSERVED", "UNAVAILABLE"],
+      "Boolean": "scalar",
+      "MonitorCoverageScope": ["NODE", "CLUSTER"],
+      "Int": "scalar",
+      "DateTime": "scalar"
+    }
+  },
+  "Query.communityMcpSummary": {
+    "action": "mcp.community.read",
+    "effect": "read",
+    "limits": {
+      "window": {
+        "days": 30,
+        "start": "from",
+        "stop": "until"
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "mcp.community.read",
+    "returns": "MonitorSourceSummary",
+    "arguments": ["community:String!", "from:DateTime!", "until:DateTime!"],
+    "types": {
+      "MonitorSourceSummary": [
+        "source:String!",
+        "sourceHealth:MonitorSourceHealth!",
+        "activeTotal:Int!"
+      ],
+      "String": "scalar",
+      "MonitorSourceHealth": [
+        "state:MonitorSourceHealthState!",
+        "verified:Boolean!",
+        "reportScope:MonitorCoverageScope!"
+      ],
+      "MonitorSourceHealthState": ["OBSERVED", "NOT_OBSERVED", "UNAVAILABLE"],
+      "Boolean": "scalar",
+      "MonitorCoverageScope": ["NODE", "CLUSTER"],
+      "Int": "scalar",
+      "DateTime": "scalar"
+    }
+  },
+  "Query.communityApiSummary": {
+    "action": "api.monitor.read",
+    "effect": "read",
+    "limits": {
+      "window": {
+        "days": 30,
+        "start": "from",
+        "stop": "until"
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "channels": ["manual_mcp", "oauth"],
+    "existingGrant": "api.monitor.read",
+    "returns": "MonitorSourceSummary",
+    "arguments": ["community:String!", "from:DateTime!", "until:DateTime!"],
+    "types": {
+      "MonitorSourceSummary": [
+        "source:String!",
+        "sourceHealth:MonitorSourceHealth!",
+        "activeTotal:Int!"
+      ],
+      "String": "scalar",
+      "MonitorSourceHealth": [
+        "state:MonitorSourceHealthState!",
+        "verified:Boolean!",
+        "reportScope:MonitorCoverageScope!"
+      ],
+      "MonitorSourceHealthState": ["OBSERVED", "NOT_OBSERVED", "UNAVAILABLE"],
+      "Boolean": "scalar",
+      "MonitorCoverageScope": ["NODE", "CLUSTER"],
+      "Int": "scalar",
+      "DateTime": "scalar"
+    }
+  },
+  "Mutation.createTicketFromPost": {
+    "action": "ticket.create",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "digest": {
+        "max": 2000
+      },
+      "postId": {
+        "uuid": true
+      },
+      "title": {
+        "max": 200
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.create",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "postId:ID!",
+      "title:String",
+      "digest:String"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.createWorkerTicket": {
+    "action": "ticket.create",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "digest": {
+        "max": 2000
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "parentId": {
+        "uuid": true
+      },
+      "title": {
+        "max": 200
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.create",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "parentId:ID!",
+      "expectedWorkflowVersion:Int!",
+      "title:String",
+      "digest:String"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.transitionTicket": {
+    "action": "ticket.transition",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "id": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.transition",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "id:ID!",
+      "status:TicketStatusEnum!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.moveTicket": {
+    "action": "ticket.transition",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "id": {
+        "uuid": true
+      },
+      "rank": {
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.transition",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "id:ID!",
+      "status:TicketStatusEnum",
+      "rank:Int!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.setTicketDependency": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "id": {
+        "uuid": true
+      },
+      "predecessorId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.update",
+    "returns": "Ticket",
+    "arguments": [
+      "community:String!",
+      "commandId:ID!",
+      "id:ID!",
+      "predecessorId:ID!",
+      "predecessorEndpoint:TicketEndpoint!",
+      "successorEndpoint:TicketEndpoint!",
+      "present:Boolean!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "TicketEndpoint": ["START", "FINISH"],
+      "Boolean": "scalar"
+    }
+  },
+  "Mutation.updateTicket": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "any": ["priority", "plannedStartAt", "plannedEndAt"],
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "id": {
+        "uuid": true
+      },
+      "plannedEndAt": {
+        "nullable": true
+      },
+      "plannedStartAt": {
+        "nullable": true
+      },
+      "priority": {
+        "max": 3,
+        "min": 0
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.update",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "id:ID!",
+      "priority:Int",
+      "plannedStartAt:DateTime",
+      "plannedEndAt:DateTime",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.ensureTicketDraft": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedLifecycleVersion": {
+        "min": 0
+      },
+      "id": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.update",
+    "returns": "Ticket",
+    "arguments": ["commandId:ID!", "community:String!", "id:ID!", "expectedLifecycleVersion:Int!"],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.addTicketUpdate": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "body": {
+        "max": 4000,
+        "min": 1,
+        "nonblank": true
+      },
+      "commandId": {
+        "uuid": true
+      },
+      "expectedLifecycleVersion": {
+        "forbidden": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "id": {
+        "uuid": true
+      },
+      "supersedesId": {
+        "uuid": true
+      },
+      "visibility": {
+        "only": ["internal"]
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.update",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "id:ID!",
+      "body:String!",
+      "visibility:TicketUpdateVisibilityEnum!",
+      "supersedesId:ID",
+      "expectedLifecycleVersion:Int",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.linkTicketSource": {
+    "action": "ticket.link_source",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "sourceId": {
+        "forbidden": true
+      },
+      "sourcePath": {
+        "commentNumber": {
+          "min": 1
+        },
+        "parentNumber": {
+          "min": 1
+        },
+        "required": true
+      },
+      "ticketId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "sources",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.link_source",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "ticketId:ID!",
+      "type:TicketSourceTypeEnum!",
+      "sourceId:ID",
+      "sourcePath:TicketSourcePathInput",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "TicketSourcePathInput": [
+        "parentThread:TicketSourceArticleThread!",
+        "parentNumber:Int!",
+        "commentNumber:Int"
+      ],
+      "TicketSourceArticleThread": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET"]
+    }
+  },
+  "Mutation.unlinkTicketSource": {
+    "action": "ticket.link_source",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "sourceId": {
+        "uuid": true
+      },
+      "ticketId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "sources",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.link_source",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "ticketId:ID!",
+      "sourceId:ID!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.addTicketCaseMember": {
+    "action": "ticket.manage_case",
+    "effect": "write",
+    "limits": {
+      "caseId": {
+        "uuid": true
+      },
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "ticketId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.manage_case",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "caseId:ID!",
+      "ticketId:ID!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.removeTicketCaseMember": {
+    "action": "ticket.manage_case",
+    "effect": "write",
+    "limits": {
+      "caseId": {
+        "uuid": true
+      },
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "ticketId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.manage_case",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "caseId:ID!",
+      "ticketId:ID!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.addTicketCaseWorker": {
+    "action": "ticket.manage_case",
+    "effect": "write",
+    "limits": {
+      "caseId": {
+        "uuid": true
+      },
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "workerId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.manage_case",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "caseId:ID!",
+      "workerId:ID!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.setTicketAssignees": {
+    "action": "ticket.assign",
+    "effect": "write",
+    "limits": {
+      "assigneeLogins": {
+        "item": {
+          "max": 100,
+          "min": 1,
+          "nonblank": true
+        },
+        "max": 50
+      },
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "ticketId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "assignees",
+        "digest",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "title",
+        "type",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.assign",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "ticketId:ID!",
+      "assigneeLogins:[String!]!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.setTicketTags": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "tagIds": {
+        "item": {
+          "min": 1
+        },
+        "max": 50
+      },
+      "ticketId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.update",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "ticketId:ID!",
+      "tagIds:[Int!]!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"]
+    }
+  },
+  "Mutation.setTicketFacets": {
+    "action": "ticket.update",
+    "effect": "write",
+    "limits": {
+      "commandId": {
+        "uuid": true
+      },
+      "community": {
+        "max": 128,
+        "min": 1,
+        "nonblank": true
+      },
+      "expectedWorkflowVersion": {
+        "min": 0
+      },
+      "facets": {
+        "item": {
+          "key": {
+            "max": 100,
+            "min": 1,
+            "nonblank": true
+          },
+          "value": {
+            "max": 200,
+            "min": 1,
+            "nonblank": true
+          }
+        },
+        "max": 50
+      },
+      "ticketId": {
+        "uuid": true
+      }
+    },
+    "locator": ["community"],
+    "profile": "delegated",
+    "scope": "community",
+    "views": {
+      "Ticket": [
+        "digest",
+        "facets",
+        "id",
+        "innerId",
+        "lifecycleVersion",
+        "plannedEndAt",
+        "plannedStartAt",
+        "priority",
+        "publicationState",
+        "rank",
+        "status",
+        "tags",
+        "title",
+        "type",
+        "updates",
+        "workflowVersion",
+        "workingCopyRevision"
+      ]
+    },
+    "channels": ["manual_mcp"],
+    "existingGrant": "ticket.update",
+    "returns": "Ticket",
+    "arguments": [
+      "commandId:ID!",
+      "community:String!",
+      "ticketId:ID!",
+      "facets:[TicketFacetInput!]!",
+      "expectedWorkflowVersion:Int!"
+    ],
+    "types": {
+      "Ticket": [
+        "id:ID!",
+        "innerId:Int",
+        "type:TicketTypeEnum!",
+        "status:TicketStatusEnum!",
+        "publicationState:TicketPublicationState!",
+        "priority:Int!",
+        "lifecycleVersion:Int",
+        "workflowVersion:Int",
+        "workingCopyRevision:Int",
+        "rank:Int!",
+        "title:String!",
+        "digest:String!",
+        "plainText:String!",
+        "publicationPreview:String",
+        "draftContent:TicketContent",
+        "plannedStartAt:DateTime",
+        "plannedEndAt:DateTime",
+        "assignees:[TicketAssignee!]!",
+        "tags:[TicketTagRef!]!",
+        "facets:[TicketFacet!]!",
+        "sources:[TicketSourceRef!]!",
+        "updates:[TicketUpdate!]!"
+      ],
+      "ID": "scalar",
+      "Int": "scalar",
+      "TicketTypeEnum": ["USER", "WORKER", "CASE"],
+      "TicketStatusEnum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"],
+      "TicketPublicationState": ["DRAFT", "PUBLISHED"],
+      "String": "scalar",
+      "TicketContent": ["title:String!", "digest:String!", "body:String!"],
+      "DateTime": "scalar",
+      "TicketAssignee": ["user:CommonUser!"],
+      "CommonUser": ["login:String!"],
+      "TicketTagRef": ["id:Int!", "title:String!", "slug:String!", "color:String"],
+      "TicketFacet": ["key:String!", "value:String!"],
+      "TicketSourceRef": [
+        "id:ID!",
+        "type:TicketSourceTypeEnum!",
+        "parentNumber:Int",
+        "commentNumber:Int"
+      ],
+      "TicketSourceTypeEnum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"],
+      "TicketUpdate": [
+        "id:ID!",
+        "body:String!",
+        "visibility:TicketUpdateVisibilityEnum!",
+        "supersedesId:ID"
+      ],
+      "TicketUpdateVisibilityEnum": ["PUBLIC", "INTERNAL"],
+      "TicketFacetInput": ["key:String!", "value:String!"]
+    }
+  }
+}

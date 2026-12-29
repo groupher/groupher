@@ -4,7 +4,7 @@
 >
 > 更新：2026-10-17
 
-后续方案见 [Phase 0 · 后端统一导出 GraphQL 操作合同](roadmap/graphql-operation-contracts.md)。该方案尚未实施，现行共享协议继续按下文维护。
+当前公开合同见 [Public Contract V2](../migrations/public-contract-v2.md)。
 
 ## 目的
 
@@ -38,11 +38,9 @@ language-neutral contract
 
 `packages/route-contract` 继续拥有公共 URL 和路由构造；`@groupher/contracts` 不复制其职责。
 
-## MCP 派生产物
+## 公开合同派生产物
 
-[工具合同](../../packages/contracts/mcp/tools.contract.json)由 MCP manifest 生成，供 Workspace 展示和测试读取。修改工具后运行 `pnpm --filter @groupher/mcp-server generate:tools`，同步更新该文件和 Phoenix 入库合同。两份 JSON 均为只读派生产物。
-
-后端测试工作流用 `mix mcp.export_operations --check` 和 `mix graphql.export_ticket_operation --check` 核对后端导出的 TypeScript 绑定，用 MCP 测试入口核对两份 JSON。所有检查均在写入生成物前执行。
+业务 Schema 导出[公开 SDL](../../packages/contracts/operations/public.graphql)和[操作元数据](../../packages/contracts/operations/operations.generated.json)。MCP 从二者生成[工具合同](../../packages/contracts/mcp/tools.contract.json)，供 Workspace 展示。使用 `pnpm contracts:generate` 更新，`pnpm contracts:check` 只读校验。权限动作定义见[权限合同](../../packages/contracts/permissions/actions.contract.json)。
 
 ## 文件模型
 
@@ -100,7 +98,7 @@ export const DASH_GATE_ACTIONS = [GATE_ACTION.DOC_UPDATE] as const
 ### 当前结构
 
 ```text
-packages/contracts/gate.contract.json
+packages/contracts/permissions/actions.contract.json
   ├─ generated TypeScript GATE_ACTION + TGateAction
   └─ generated Elixir GateAction module
 

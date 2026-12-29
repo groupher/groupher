@@ -1,6 +1,6 @@
 # Passport 权限与 GraphQL 根字段清单
 
-[社区 API token 五批落地方案](community-api-tokens.md)的实施前快照。基线提交为 2026-12-01 的 `5eee1b0bc`，清单核查日为 2026-12-02。根字段来自[签入的 SDL](../../backend/api/schema.graphql)，权限来自[共享 Passport 合同](../../packages/contracts/gate.contract.json)。清单对照 Absinthe 字段声明、各 thread 实际启用的宏及已核查的领域检查。实施时如有新增或改名，须重新核对对应行。
+[社区 API token 五批落地方案](community-api-tokens.md)的实施前快照。基线提交为 2026-12-01 的 `5eee1b0bc`，清单核查日为 2026-12-02。根字段来自[签入的 SDL](../../backend/api/schema.graphql)，权限来自[共享 Passport 合同](../../packages/contracts/permissions/actions.contract.json)。清单对照 Absinthe 字段声明、各 thread 实际启用的宏及已核查的领域检查。实施时如有新增或改名，须重新核对对应行。
 
 ## 统计
 

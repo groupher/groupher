@@ -6,7 +6,7 @@
 >
 > 当前进度：后端表、迁移、`Accounts.Credentials`、Actor/Passport、统一管理 GraphQL、Dash 第三方凭据页和 API/MCP 入口已切换到 Credential/Grant；旧 `api_tokens`/`mcp_authorizations` 表、字段、模型和页面已删除。P1 grant mutation 错误映射、失败审计、Dash 权限/空 grant/错误展示、MCP 固定操作拒绝审计与迁移/索引细节已处理；统一模型已验收 Dash 签发与撤销、五个工具的 stdio 调用和 Phoenix 用户撤权。已在本地隔离库验证旧 API 凭据切换、备份恢复、来源迁移与额度 SQL。首版验收以统一凭据模型为准。[演练记录](../migrations/evidence/mcp-credentials/2026-12-12.md)
 >
-> 关系：MCP 的工具发现、固定查询和字段准入继续以 [MCP 授权与字段准入合同](../mcp/authorization.md) 为准。本文只替换凭据和 Passport 上限的数据来源，不改变 MCP 的固定操作合同。
+> 关系：MCP 的工具发现、动态选集和字段准入继续以 [MCP 授权与字段准入合同](../mcp/authorization.md) 为准。本文只替换凭据和 Passport 上限的数据来源，不改变 MCP 的固定操作合同。
 
 ## 改造前的问题与限制
 
@@ -89,7 +89,7 @@ Passport
 - [Passport](../../backend/api/lib/groupher_server/passport.ex)
 - [Credential 模型](../../backend/api/lib/groupher_server/accounts/model/credential.ex)
 - [CredentialGrant 模型](../../backend/api/lib/groupher_server/accounts/model/credential_grant.ex)
-- [统一凭据管理](../../backend/api/lib/groupher_server/accounts/credentials.ex)
+- [凭据管理与渠道校验](../../backend/api/lib/groupher_server/auth/credential_management.ex)由 Auth 负责。Accounts 保存凭据并在事务内锁定 CMS 的社区成员事实。
 
 由于 credential 只有一个 `community_id`，认证阶段只能构造一个社区上下文；Passport 本身按 `{:community, community_id}` 判定，可以接受任意社区，但没有“这个 credential 在别的社区也有 grant”的数据。
 
@@ -201,7 +201,7 @@ Authorization: Bearer <secret>
   `UPDATE credentials SET last_used_at = now() WHERE id = ? AND (last_used_at IS NULL OR last_used_at <= now() - interval '5 minutes')`。
   本节点缺少采样时立即尝试写库，已有采样用单调时钟比较间隔。条件更新成功执行后才缓存采样时间；数据库异常保留重试机会。
   写失败不影响请求，也不参与授权判定；多实例并发不会产生高频写。
-- `AuthorizeApiField` 根据 API 根字段声明和请求社区匹配预载 grant，用同一条记录判定准入并交给 `CredentialFieldAudit`。MCP 通过固定操作准入后，在 resolver 前关联其 action 与 grant。Passport 判定用户当前权限并传递拒绝原因。字段结束后由 `CredentialFieldAudit` 写结果。入口提前拒绝的请求由对应入口记录，普通网页请求跳过凭据审计。
+- `AuthorizeApiField` 根据 API 根字段声明和请求社区匹配预载 grant，用同一条记录判定准入并交给 `CredentialFieldAudit`。MCP 通过公开合同准入后，在 resolver 前关联其 action 与 grant。Passport 判定用户当前权限并传递拒绝原因。字段结束后由 `CredentialFieldAudit` 写结果。入口提前拒绝的请求由对应入口记录，普通网页请求跳过凭据审计。
 - 每个受保护 root field 写一条 `credential_access_events`，记录 request ID、credential、命中的 grant（没有则为空）、社区、action、reason 和 allow/deny；不按字段树逐层写。`action` 统一为命中的 Passport grant action（如 `analysis.web.read`），不是 GraphQL 字段名；身份摘要记 `action=identity.read`。无效 secret、固定操作校验失败（社区不匹配、operation 不在 allowlist）也记 deny；固定操作的 malformed/batch 请求按 400 拒绝，不记成授权拒绝。它是请求级审计，不替代管理事件。
 
 | 请求事件路径                      | result / reason                                   | action 与关联                                      |
@@ -248,7 +248,7 @@ Authorization: Bearer <secret>
 
 ### API 与 MCP 统一
 
-- `ApiToken` 和 `McpAuthorization` 合并为 `Credential`；两个入口只在 `mode`、路由和固定操作合同上不同，认证、grant、Passport、撤销和审计共用。
+- `ApiToken` 和 `McpAuthorization` 合并为 `Credential`；两个入口只在 `mode`、路由和公开范围上不同，认证、grant、Passport、撤销和审计共用。
 - 修一次 Passport 上限逻辑，两个渠道同时生效；新增一个 action 不需要再分别改两套凭据字段。
 - 渠道隔离由 `mode` 保证：API 凭据不能走 MCP 入口，MCP 凭据不能走 API 入口，仍然保持“凭据不能串用”。
 
@@ -598,7 +598,7 @@ type Mutation {
 - 入口集成测试：`/graphql` 与 `/mcp/graphql` 的多社区请求。
 - 迁移测试：新表约束、旧表删除、旧 token 认证失败、`down` 拒绝回滚。
 
-现有回归入口：[统一凭据测试](../../backend/api/test/groupher_server_web/credentials_test.exs)、[MCP 固定操作测试](../../backend/api/test/groupher_server_web/mcp_operation_test.exs)。
+现有回归入口：[统一凭据测试](../../backend/api/test/groupher_server_web/credentials_test.exs)、[公开合同测试](../../backend/api/test/groupher_server_web/schema/public_contract_test.exs)。
 
 ## 实施顺序
 

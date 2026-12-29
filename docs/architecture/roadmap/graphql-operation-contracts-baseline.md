@@ -12,11 +12,11 @@
 
 四项分析均要求 community，凭据范围、Grant 和当前用户权限以[现行授权合同](../../mcp/authorization.md)为准。days 省略时默认 7，只接受 1 至 90 的整数。页面与来源维度使用不同枚举。current_user 返回扁平的 login。
 
-| 渠道   | 操作与选集归属                                                                                                                                                    | 权限                          | 现有产物或验证                                                                                           |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
-| MCP    | [TS manifest](../../../backend/mcp/src/manifest.ts) 与 [Phoenix 允许清单](../../../backend/api/lib/groupher_server_web/mcp_graphql/operation.ex) 分别持有固定请求 | 有效凭据及分析授权            | [跨端样本测试](../../../backend/api/test/groupher_server_web/mcp_manifest_contract_test.exs)覆盖五项登记 |
-| 浏览器 | [CreateTicketFromPost](../../../frontend/core/schemas/pages/ticket.ts) 引用共享 TicketFields                                                                      | 登录、ticket.create、社区校验 | [Codegen](../../../codegen.ts) 生成类型                                                                  |
-| Widget | [Phoenix 注册表](../../../backend/api/lib/groupher_server_web/widget/operations.ex) 持有 Bootstrap 和 Post、Kanban、Changelog、Doc 四个视图的固定选集             | 安装 ID、来源和启用视图       | 客户端传操作 ID 与空变量                                                                                 |
+| 渠道   | 操作与选集归属                                                                                                                                        | 权限                          | 现有产物或验证                          |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------- |
+| MCP    | [TS manifest](../../../backend/mcp/src/manifest.ts) 与 `Phoenix 允许清单` 分别持有固定请求                                                            | 有效凭据及分析授权            | `跨端样本测试`覆盖五项登记              |
+| 浏览器 | [CreateTicketFromPost](../../../frontend/core/schemas/pages/ticket.ts) 引用共享 TicketFields                                                          | 登录、ticket.create、社区校验 | [Codegen](../../../codegen.ts) 生成类型 |
+| Widget | [Phoenix 注册表](../../../backend/api/lib/groupher_server_web/widget/operations.ex) 持有 Bootstrap 和 Post、Kanban、Changelog、Doc 四个视图的固定选集 | 安装 ID、来源和启用视图       | 客户端传操作 ID 与空变量                |
 
 MCP 生成器输出工具 JSON 与 Phoenix 监控 JSON。工具 JSON 由 Workspace 的 Tools 和 Feedback 消费。监控 JSON 由 Monitor.Call 编译期读取，监控合同测试从应用 priv 目录读取。目录迁移应同步更新生成器、消费者和 MCP README。
 

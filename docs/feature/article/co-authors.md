@@ -90,7 +90,7 @@ INDEX(expires_at, id) WHERE status = 'pending'
 
 ## 3. 权限与读取
 
-所有 thread 共用 Article 目录，每篇独立授权。下表各项的 scope 均为 `article`，`grantable` 和 `owner_only` 均为 `true`。owner 凭文章所有权取得动作，成员凭本篇的授权取得动作。下表七项均已登记。本篇统计权控制 Insights 数字，名单权及其依赖控制具体账号的查询与翻页。[Gate 合同](../../../packages/contracts/gate.contract.json) · [文章互动的小时统计](../analysis/roadmap/article-interaction-hourly-metrics.md)
+所有 thread 共用 Article 目录，每篇独立授权。下表各项的 scope 均为 `article`，`grantable` 和 `owner_only` 均为 `true`。owner 凭文章所有权取得动作，成员凭本篇的授权取得动作。下表七项均已登记。本篇统计权控制 Insights 数字，名单权及其依赖控制具体账号的查询与翻页。[Gate 合同](../../../packages/contracts/permissions/actions.contract.json) · [文章互动的小时统计](../analysis/roadmap/article-interaction-hourly-metrics.md)
 
 | Permission                           | 操作                                                                                                     | 授予依赖                                                        |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
