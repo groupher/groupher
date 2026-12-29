@@ -64,10 +64,10 @@ defmodule GroupherServer.Subs.Query do
   end
 
   @doc "分页仅返回本人仍有权查看的社区，暂停保留关系。"
-  def page_own(%User{id: id}, pagi) do
+  def page_own(%User{id: id} = actor, pagi) do
     if Subs.Config.enabled?() do
       query =
-        from(c in CMS.communities_public_query(),
+        from(c in CMS.communities_public_query(actor),
           where: c.ref in subquery(from(r in subquery(own_refs(id)), select: r.community_ref))
         )
 
