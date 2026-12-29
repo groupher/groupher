@@ -1604,6 +1604,10 @@ defmodule GroupherServer.CMS.Tickets.Persist do
     {:ok, :pass}
   end
 
+  defp ensure_update_lifecycle(:internal, _article, _expected_lifecycle_version) do
+    {:error, ErrorCat.invalid_ticket_content()}
+  end
+
   defp ensure_update_lifecycle(:public, %Article{} = article, expected_lifecycle_version)
        when is_integer(expected_lifecycle_version) do
     with {:ok, lifecycle} <- lock_ticket_lifecycle(article),

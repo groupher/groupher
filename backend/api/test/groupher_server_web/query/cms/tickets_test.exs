@@ -63,6 +63,26 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     {:ok, ~m(community post published_ticket actor guest_conn internal_conn)a}
   end
 
+  test "内部更新携带生命周期版本时返回业务错误且不改变工单版本", ctx do
+    ticket = ctx.published_ticket
+
+    assert {:error, _} =
+             CMS.Tickets.add_update(
+               ctx.community,
+               ticket.id,
+               "Internal update",
+               :internal,
+               nil,
+               ticket.lifecycle_version,
+               ticket.workflow_version,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, current} = CMS.Tickets.internal_ticket(ctx.community, ticket.id, ctx.actor)
+    assert current.workflow_version == ticket.workflow_version
+  end
+
   test "anonymous Post progress query executes through the real Ticket Gate", context do
     result =
       gq_query(context.guest_conn, S.Ticket.q(:post_progress), %{

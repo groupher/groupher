@@ -104,14 +104,9 @@ export function createDiscoveryExperiment(
           summary.description.toLowerCase().includes(normalized) ||
           terms.some((term) => normalized.includes(term)))
 
-      const item = exact
-        ? name === sourcesName
-          ? definition
-          : undefined
-        : matches
-          ? summary
-          : undefined
-      return { registryVersion: await version, items: allowed && item ? [item] : [] }
+      const found = exact ? name === sourcesName : matches
+      const item = exact || mode === 'full' ? definition : summary
+      return { registryVersion: await version, items: allowed && found ? [item] : [] }
     },
 
     run(input: z.infer<typeof runSchema>, observation?: PhoenixObservation) {
