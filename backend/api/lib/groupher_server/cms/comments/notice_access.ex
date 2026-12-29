@@ -204,6 +204,14 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
           scope = scopes[event.payload.scope_ref]
           proof = %{to_string(scope.community_id) => versions[scope.community_id]}
 
+          proof =
+            if event.payload[:private_boundary] do
+              {:ok, boundary} = CMS.Communities.PrivateMembers.boundary(scope.community_id)
+              Map.put(proof, "private:#{scope.community_id}", boundary)
+            else
+              proof
+            end
+
           # 隐藏期间被 Gate 排除的成员也要保留原绑定状态，恢复时才能重建扫描。
           proof =
             if source_thread(event.payload) in [:post, :blog, :changelog] do
@@ -293,8 +301,29 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
 
       types = %{comment: :integer, binding: :integer}
 
+      owner =
+        if Enum.any?(group, fn {_, event} -> event.payload[:private_boundary] end) do
+          Repo.get(User, communities[id].user_id)
+        end
+
       with %Ecto.Query{} = query <- CMS.Gate.scope(Comment, viewer, :read, context),
-           %Ecto.Query{} = public <- CMS.Gate.scope(Comment, nil, :read, context) do
+           %Ecto.Query{} = public <- CMS.Gate.scope(Comment, owner, :read, context) do
+        public =
+          if owner do
+            from(c in public,
+              where:
+                not exists(
+                  from(b in CMS.Model.CommentReviewBlock,
+                    where:
+                      b.comment_id == parent_as(:gate_comment_lifecycle).comment_id and
+                        is_nil(b.resolved_at)
+                  )
+                )
+            )
+          else
+            public
+          end
+
         query =
           if thread in [:doc, :blog, :changelog] do
             where(query, [gate_comment_lifecycle: life], life.state == :visible)
@@ -357,7 +386,8 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       with {:ok, marker} <- current.markers[data.comment_id],
            true <- marker_valid?(event, marker),
            {:ok, allowed} <- mention_allowed?(row, event, mentions) do
-        if allowed and not current.detached and MapSet.member?(current.actors, data.actor_id) and
+        if allowed and membership?(scope, data) and not current.detached and
+             MapSet.member?(current.actors, data.actor_id) and
              is_nil(scope.closed_at) and
              Enum.all?(
                target_ids(data),
@@ -373,6 +403,13 @@ defmodule GroupherServer.CMS.Comments.NoticeAccess do
       end
     end)
   end
+
+  defp membership?(scope, %{private_boundary: boundary, private_member_id: id} = data) do
+    CMS.Communities.PrivateMembers.verify(scope.community_id, data.recipient_id, boundary, id) ==
+      {:ok, :eligible}
+  end
+
+  defp membership?(_, _), do: true
 
   defp marker_valid?(event, marker) do
     data = event.payload

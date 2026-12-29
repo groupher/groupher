@@ -101,7 +101,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
       source: source
     }
 
-    with {:ok, state} <- state(data, meta, instance) do
+    with {:ok, state} <- delivery_state(data, meta, instance) do
       case state do
         :closed ->
           Messaging.reconcile_comment_notice_in_transaction(%{input | proof: :withdrawn})
@@ -228,12 +228,26 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
 
   defp original_direct(fact, direct, recipient) do
     with true <- direct.payload.recipient_id == recipient,
-         {:ok, :visible} <- state(direct.payload, direct.meta, fact.instance) do
+         {:ok, :visible} <- delivery_state(direct.payload, direct.meta, fact.instance) do
       evidence(direct.payload, direct.meta, :comment)
     else
       _ -> {:error, :resource_unverified}
     end
   end
+
+  defp delivery_state(%{private_member_id: id, private_boundary: boundary} = data, meta, instance) do
+    case CMS.Communities.PrivateMembers.verify(
+           instance.community_id,
+           data.recipient_id,
+           boundary,
+           id
+         ) do
+      {:ok, :eligible} -> state(data, meta, instance)
+      {:error, _} -> {:ok, :closed}
+    end
+  end
+
+  defp delivery_state(data, meta, instance), do: state(data, meta, instance)
 
   defp state(data, meta, instance) do
     comment = Repo.get(Comment, data.comment_id)
@@ -297,6 +311,22 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
           :read,
           CommentContext.for_thread(comment.thread, community_id: instance.community_id)
         )
+
+      public =
+        if viewer do
+          from(c in public,
+            where:
+              not exists(
+                from(b in CMS.Model.CommentReviewBlock,
+                  where:
+                    b.comment_id == parent_as(:gate_comment_lifecycle).comment_id and
+                      is_nil(b.resolved_at)
+                )
+              )
+          )
+        else
+          public
+        end
 
       visible =
         Repo.all(
