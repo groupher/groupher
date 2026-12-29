@@ -14,8 +14,9 @@ defmodule Mix.Tasks.Graphql.ExportPublicContract do
 
     monitor =
       operations
-      |> Jason.decode!()
-      |> Map.new(fn {name, entry} -> {name, entry["observation"] || %{}} end)
+      |> Jason.decode!(objects: :ordered_objects)
+      |> Enum.map(fn {name, entry} -> {name, entry["observation"] || %{}} end)
+      |> Jason.OrderedObject.new()
       |> Jason.encode!(pretty: true)
 
     outputs = [
