@@ -113,11 +113,20 @@ async function servePrerender(context, browserUrl, host, artifacts) {
     if (
       host === 'widget' &&
       browserUrl.hostname === 'icon-bundle-artifact.invalid' &&
-      request.resourceType() === 'fetch' &&
-      url.searchParams.get('widgetId') === widgetFixtureId
+      request.resourceType() === 'fetch'
     ) {
-      const fixture = widgetFixture(request)
-      if (fixture) return route.fulfill({ json: fixture })
+      if (
+        url.pathname === `/api/widgets/${widgetFixtureId}/session/account` &&
+        request.method() === 'POST' &&
+        request.postDataJSON()?.issue === false
+      ) {
+        // The anonymous demo checks for a signed-in account without issuing a credential.
+        return route.fulfill({ status: 204 })
+      }
+      if (url.searchParams.get('widgetId') === widgetFixtureId) {
+        const fixture = widgetFixture(request)
+        if (fixture) return route.fulfill({ json: fixture })
+      }
     }
 
     if (url.pathname.startsWith('/icons/')) {
