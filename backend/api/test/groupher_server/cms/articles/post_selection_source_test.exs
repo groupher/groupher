@@ -77,6 +77,48 @@ defmodule GroupherServer.Test.CMS.Articles.PostSelectionSourceTest do
     assert {:error, :invalid_payload} = decode.(Map.put(payload, "occurrence_type", "unknown"))
   end
 
+  test "停流期间撤下再加回同一标签也不能恢复旧覆盖" do
+    {:ok, owner} = db_insert(:user)
+    {:ok, site} = mock_community(owner)
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               site,
+               :post,
+               mock_attrs(:community_tag),
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    attrs =
+      attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("initial")))
+
+    attrs = Map.put(attrs, :community_tags, [tag.id])
+
+    assert {:ok, %{article: post}} =
+             CMS.Articles.create_and_publish_article(site, :post, attrs, owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    fact = Repo.get_by!(PostPublication, target_ref: post.id)
+
+    history = fn ->
+      Repo.transact_result(fn -> CMS.Articles.Tags.MatchFacts.history(fact.occurrence_ref) end)
+    end
+
+    assert {:ok, %{head: 1, rows: [%{tags: [%{"id" => id}]}]}} = history.()
+    assert id == tag.id
+    Application.put_env(:groupher_server, :event_hub_live_topics, false)
+    EventHub.install_registry!()
+    assert {:ok, _} = CMS.Communities.unset_tag(post, tag.id, owner, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Communities.set_tag(post, tag.id, owner, Ecto.UUID.generate())
+    Application.put_env(:groupher_server, :event_hub_live_topics, true)
+    EventHub.install_registry!()
+    assert {:error, :topic_source_unverified} = history.()
+  end
+
   test "审核放行沿用原发表选版和私有边界，审核期间新增成员不改变来源" do
     {:ok, owner} = db_insert(:user)
     {:ok, reader} = db_insert(:user)

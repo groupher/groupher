@@ -40,14 +40,14 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
 
         %BindingMatchFact{tags: ^current, revision: revision, type: type}
         when type in ["baseline", "publish", "tags"] ->
-          if covered?(instance.id, fact) do
+          if instance.tag_revision == revision and covered?(instance.id, fact) do
             insert(attrs, revision + 1, 1, "publish", current)
           else
             {:ok, :unverified}
           end
 
         _ ->
-          {:ok, :unverified}
+          invalidate(instance)
       end
     else
       {:error, _} = error -> error
@@ -166,7 +166,7 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
 
   @doc "改名和删除前固定原标签涉及的绑定及其完整标签集合。"
   def affected(%{thread: :post} = tag) do
-    if match?({:ok, %{post_topics: true}}, EventHub.live_registry(:post_subscriptions)) do
+    if enabled?() or has_history?(tag.id) do
       bindings =
         Repo.all(
           from(b in CMS.Model.ArticleBinding,
@@ -192,6 +192,16 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
 
   def affected(_), do: {:ok, []}
 
+  defp has_history?(tag_id) do
+    Repo.exists?(
+      from(a in CMS.Model.ArticleBindingTag,
+        join: i in BindingInstance,
+        on: i.physical_binding_id == a.article_binding_id,
+        where: a.tag_id == ^tag_id and is_nil(i.closed_at) and not is_nil(i.tag_revision)
+      )
+    )
+  end
+
   @doc "改名或删除后只登记实际变化，任一失败回滚原命令。"
   def refresh(rows, opts) do
     Enum.reduce_while(rows, {:ok, :recorded}, fn {instance, binding, previous}, result ->
@@ -206,18 +216,15 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
 
   @doc "在读旧标签之前锁定当前实例。"
   def lock(binding) do
-    if binding.thread == :post and
-         (match?(
-            {:ok, %{post_topics: true}},
-            GroupherServer.EventHub.live_registry(:post_subscriptions)
-          ) or
-            (@test_build and
-               Application.get_env(:groupher_server, :isolated_tag_match_facts, false))) do
+    if binding.thread == :post do
+      active = enabled?()
+
       case Repo.one(
              from(i in BindingInstance,
                where:
                  i.physical_binding_id == ^binding.id and i.article_id == ^binding.article_id and
                    i.community_id == ^binding.community_id and is_nil(i.closed_at),
+               where: ^active or not is_nil(i.tag_revision),
                lock: "FOR UPDATE"
              )
            ) do
@@ -227,6 +234,11 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
     else
       {:ok, :disabled}
     end
+  end
+
+  defp enabled? do
+    match?({:ok, %{post_topics: true}}, EventHub.live_registry(:post_subscriptions)) or
+      (@test_build and Application.get_env(:groupher_server, :isolated_tag_match_facts, false))
   end
 
   @doc "保存同一操作的前置基线和变更结果。已知缺口不续写。"
@@ -239,7 +251,7 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
       record_change(instance, previous, current, operation, opts[:actor_id])
     else
       true -> {:ok, :unchanged}
-      :error -> {:ok, :unverified}
+      :error -> invalidate(instance)
     end
   end
 
@@ -279,8 +291,18 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
         changed(instance, attrs, revision + 1, current)
 
       _ ->
-        {:ok, :unverified}
+        invalidate(instance)
     end
+  end
+
+  defp invalidate(%BindingInstance{tag_revision: nil}), do: {:ok, :unverified}
+
+  defp invalidate(instance) do
+    Repo.update_all(from(i in BindingInstance, where: i.id == ^instance.id),
+      set: [tag_revision: nil]
+    )
+
+    {:ok, :unverified}
   end
 
   defp changed(instance, attrs, revision, tags) do
@@ -289,7 +311,9 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
            registry.events[:subs_post_topic_tags],
          %CMS.Model.PostPublication{} = fact <-
            Repo.get_by(CMS.Model.PostPublication, scope_ref: instance.id),
-         true <- covered?(instance.id, fact) and is_integer(attrs.actor_id),
+         true <-
+           is_integer(instance.tag_revision) and covered?(instance.id, fact) and
+             is_integer(attrs.actor_id),
          {:ok, domains} <- Subs.available_boundaries_in_transaction([instance.community_ref]),
          %{post_generation: generation, boundary: boundary} <- domains[instance.community_ref],
          true <- generation == fact.post_generation,
@@ -310,9 +334,20 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
         _ -> {:error, :topic_source_unverified}
       end
     else
-      {:error, :event_hub_disabled} -> insert(attrs, revision, 1, "tags", tags)
-      {:error, _} = error -> error
-      _ -> insert(attrs, revision, 1, "tags", tags)
+      {:error, :event_hub_disabled} when is_nil(instance.tag_revision) ->
+        insert(attrs, revision, 1, "tags", tags)
+
+      {:error, :event_hub_disabled} ->
+        invalidate(instance)
+
+      {:error, _} = error ->
+        error
+
+      _ when is_nil(instance.tag_revision) ->
+        insert(attrs, revision, 1, "tags", tags)
+
+      _ ->
+        invalidate(instance)
     end
   end
 
