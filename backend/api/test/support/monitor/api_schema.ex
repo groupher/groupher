@@ -5,8 +5,7 @@ defmodule GroupherServer.Test.MonitorApiSchema do
 
   query do
     field :first, :string do
-      meta(:public_contract, true)
-      meta(:public_profile, :reporting)
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:mood, :string, default_value: "ok")
       middleware(M.Authorize, :login)
@@ -15,8 +14,7 @@ defmodule GroupherServer.Test.MonitorApiSchema do
     end
 
     field :second, :string do
-      meta(:public_contract, true)
-      meta(:public_profile, :reporting)
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:mood, :string, default_value: "ok")
       middleware(M.Authorize, :login)
@@ -25,8 +23,7 @@ defmodule GroupherServer.Test.MonitorApiSchema do
     end
 
     field :third, :string do
-      meta(:public_contract, true)
-      meta(:public_profile, :reporting)
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:mood, :string, default_value: "ok")
       middleware(M.Authorize, :login)
@@ -35,7 +32,11 @@ defmodule GroupherServer.Test.MonitorApiSchema do
     end
   end
 
-  defdelegate middleware(chain, field, object), to: GroupherServerWeb.Schema
+  def middleware(chain, field, object) do
+    # 直接引用业务 Schema，确保编译期展开最新的根守卫。
+    GroupherServerWeb.Schema.middleware(chain, field, object)
+  end
+
   defdelegate context(context), to: GroupherServerWeb.Schema
   defdelegate plugins(), to: GroupherServerWeb.Schema
 end

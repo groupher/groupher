@@ -78,5 +78,21 @@
         "tests": ["workspace.monitor.settings-return"]
       }
     }
+  },
+  {
+    "id": "monitor.credential-options",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.credential-options"]
+      }
+    }
+  },
+  {
+    "id": "monitor.credential-lifecycle",
+    "checks": {
+      "e2e": {
+        "tests": ["workspace.monitor.credential-lifecycle"]
+      }
+    }
   }
 ]

@@ -7,6 +7,7 @@ import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
+import { exerciseApiToken } from '../../fixtures/api-token-lifecycle'
 import { hub, seed, seedAs } from '../../fixtures/seed'
 
 type Alias = 'owner' | 'only-mcp' | 'no-access' | 'platform-api-only'
@@ -589,14 +590,35 @@ test(
   },
 )
 
-test('API and MCP expose independent community grant options', async ({ monitor }) => {
-  const api = await monitor.open('owner', '/home/third-part/api-tokens?lang=en')
-  await expect(api.getByRole('checkbox', { name: 'analysis.web.read' })).toBeVisible()
-  await expect(api.getByRole('checkbox', { name: 'ticket.read_internal' })).toHaveCount(0)
+test(
+  'API and MCP expose independent community grant options',
+  {
+    annotation: { type: 'e2e-key', description: 'workspace.monitor.credential-options' },
+  },
+  async ({ monitor }) => {
+    const api = await monitor.open('owner', '/home/third-part/api-tokens?lang=en')
+    await expect(api.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
+    await expect(api.getByRole('checkbox', { name: 'Read internal tickets' })).toBeVisible()
 
-  const mcp = await monitor.open('owner', '/home/third-part/mcp-authorizations?lang=en')
-  await mcp.getByText('Advanced', { exact: true }).click()
-  await mcp.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect(mcp.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
-  await expect(mcp.getByRole('checkbox', { name: 'ticket.read_internal' })).toBeVisible()
-})
+    const zh = await monitor.open('owner', '/home/third-part/api-tokens?lang=zh')
+    await expect(zh.getByRole('checkbox', { name: '读取网站分析数据' })).toBeVisible()
+    await expect(zh.getByRole('checkbox', { name: '读取内部工单' })).toBeVisible()
+    const mcp = await monitor.open('owner', '/home/third-part/mcp-authorizations?lang=en')
+    await mcp.getByText('Advanced', { exact: true }).click()
+    await mcp.getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(mcp.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
+    await expect(mcp.getByRole('checkbox', { name: 'Read internal tickets' })).toBeVisible()
+  },
+)
+
+test(
+  'API token lifecycle through the managed workspace',
+  {
+    annotation: { type: 'e2e-key', description: 'workspace.monitor.credential-lifecycle' },
+  },
+  async ({ monitor, request }) => {
+    const page = await monitor.open('owner', '/home/third-part/api-tokens?lang=en')
+    const root = process.env.CI === 'true' ? 'http://127.0.0.1:4001' : await hub('url', 'phoenix')
+    await exerciseApiToken(page, request, new URL('/graphql', root).href)
+  },
+)
