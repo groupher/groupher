@@ -108,7 +108,8 @@ defmodule GroupherServer.Subs.TopicReads do
              condition_start: c.active_from_boundary,
              boundary: d.boundary,
              republished: history.republished,
-             semantics: c.topic_semantics
+             semantics: c.topic_semantics,
+             topic_query: c.topic_query
            }}
       )
     )
@@ -223,6 +224,7 @@ defmodule GroupherServer.Subs.TopicReads do
       current.condition_start != match.condition_start -> :terminated
       current.boundary < match.rule_boundary -> :pending
       current.semantics != match.topic_evidence["semantics"] -> :pending
+      not Subs.TopicRules.selection_covered?(current.topic_query) -> :pending
       proof.status != :public -> :pending
       proof.current_selection_ref != match.topic_snapshot_id -> :pending
       current.republished and match.topic_evidence["coverage"] == "first_publication" -> :pending

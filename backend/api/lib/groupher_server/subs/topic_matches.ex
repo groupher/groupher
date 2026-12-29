@@ -802,8 +802,7 @@ defmodule GroupherServer.Subs.TopicMatches do
            proof.recipient_id == row.recipient_id and proof.community_ref == fact.community_ref,
          true <- proof.snapshot_id == fact.selection_ref and proof.anchor == fact.occurred_at,
          true <- row.topic_semantics == proof.matching_semantics_version,
-         [%{"filter" => filter}] <- row.topic_query["sources"],
-         true <- frozen_fields?(filter),
+         true <- TopicRules.selection_covered?(row.topic_query),
          true <- version_covered?(row, proof, fact) do
       :verified
     else
@@ -831,10 +830,6 @@ defmodule GroupherServer.Subs.TopicMatches do
     Map.has_key?(fact, :article_revision) and Map.take(proof, keys) == Map.take(fact, keys) and
       is_binary(proof[:body_hash]) and is_integer(proof[:index_watermark])
   end
-
-  # 首发快照只证明固定字段。标签、状态和其他可变输入缺权威连续历史时不得认领。
-  defp frozen_fields?(%{"and" => children}), do: Enum.all?(children, &frozen_fields?/1)
-  defp frozen_fields?(%{"field" => field}), do: field in ["title", "type", "thread"]
 
   defp persist(registry, root, fact, row, proof) do
     attrs = %{

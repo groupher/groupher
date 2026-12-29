@@ -60,6 +60,17 @@ defmodule GroupherServer.Subs.TopicRules do
   defp fields(%{"field" => field}), do: [field]
   defp fields(_), do: []
 
+  @doc "选版只覆盖固定输入，标签等可变字段须另有连续变更证明。"
+  def selection_covered?(%{"sources" => [%{"filter" => filter}]}), do: fixed_filter?(filter)
+  def selection_covered?(_), do: false
+
+  defp fixed_filter?(%{"and" => children}) when is_list(children) and children != [] do
+    Enum.all?(children, &fixed_filter?/1)
+  end
+
+  defp fixed_filter?(%{"field" => field}), do: field in ["title", "type", "thread"]
+  defp fixed_filter?(_), do: false
+
   defdelegate validate(input, community, recipient), to: Search, as: :validate_topic
 
   def decide(%{authorization: :revoked}, _, _), do: {:ok, :terminated}
