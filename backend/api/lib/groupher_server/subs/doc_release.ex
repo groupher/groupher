@@ -5,7 +5,7 @@ defmodule GroupherServer.Subs.DocRelease do
       Doc 封存发布 -> 绑定与规则域 -> 本人条件 -> Match 读证
   """
 
-  alias GroupherServer.{CMS, EventHub, Subs}
+  alias GroupherServer.{CMS, EventHub, Repo, Subs}
 
   @doc "只在原 Doc 发布仍有效时核对当前规则域。"
   def locked(source) do
@@ -19,6 +19,8 @@ defmodule GroupherServer.Subs.DocRelease do
   def fact(%{payload: data, meta: meta}) do
     %{
       option_type: :doc_release,
+      community_id: Repo.get!(CMS.Model.BindingInstance, data.scope_ref).community_id,
+      private_boundary: Map.get(data, :private_boundary),
       actor_id: data.actor_id,
       target_ref: data.target_ref,
       scope_ref: data.scope_ref,
