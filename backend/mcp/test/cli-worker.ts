@@ -20,19 +20,19 @@ function fixtureWorker(resource: URL) {
       if (consent.userId !== viewer) return null
       return {
         async query<T>(document: string): Promise<T> {
-          const field = document.match(/^\s*query .*?\{\s*(\w+)/s)?.[1]
+          const field = document.match(/^\s*(?:query\b[^{}]*)?\{\s*(\w+)/s)?.[1]
           if (!field) throw new Error('Unexpected operation')
           const results: Record<string, unknown> = {
-            mcpAuthorizedCommunities: [],
+            authorizedCommunities: [{slug: 'home', title: 'Home', capabilities: ['analysis.web.read']}],
             sessionState: { isValid: true, user: { login: 'cli-fixture' } },
             analysisTrendsOverview: {
               status: 'ok',
               range: { days: 7, startAt: '0', endAt: '604800000' },
               summary: { pageviews: { value: 42 }, visitors: { value: 12 } },
             },
-            analysisTrendPages: { status: 'ok', items: [] },
-            analysisTrendSources: { status: 'ok', items: [] },
-            analysisTrendTraffic: { status: 'ok', timezone: 'UTC', cells: [] },
+            analysisTrendPages: { status: 'ok', items: [], error: null },
+            analysisTrendSources: { status: 'ok', items: [], error: null },
+            analysisTrendTraffic: { status: 'ok', timezone: 'UTC', cells: [], error: null },
           }
           return { [field]: results[field] } as T
         },

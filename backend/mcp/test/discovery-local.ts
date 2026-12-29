@@ -44,10 +44,11 @@ if (mode === 'server') {
 
     const { tools } = await client.listTools()
     const names = tools.map(({ name }) => name)
-    for (const name of ['find_queries', 'run_query']) {
+    if (mode === 'revoked') assert.deepEqual(names.sort(), ['authorized_communities', 'session_state'])
+    if (mode !== 'revoked') for (const name of ['find_queries', 'run_query']) {
       assert.equal(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint, true)
     }
-    assert(names.includes('find_queries') && names.includes('run_query'))
+    if (mode !== 'revoked') assert(names.includes('find_queries') && names.includes('run_query'))
     assert(!names.includes(sourcesName))
 
     const find = () =>
@@ -73,7 +74,7 @@ if (mode === 'server') {
     if (mode === 'quotas') {
       const found = await find()
       assert(!found.isError)
-      assert.match(JSON.stringify(found), /community_analysis_sources/)
+      assert.match(JSON.stringify(found), /analysis_trend_sources/)
       const discoveryLimited = await find()
       assert(discoveryLimited.isError)
       assert.match(JSON.stringify(discoveryLimited), /rate limit reached/)

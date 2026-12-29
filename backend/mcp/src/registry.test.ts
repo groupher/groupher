@@ -1,49 +1,30 @@
 import { expect, it } from 'vitest'
 
 import { TOOL_MANIFEST } from './manifest.ts'
-import { OPERATIONS } from './operations.generated.ts'
-import { buildCapabilityRegistry, CAPABILITY_REGISTRY, DISCOVERY_INDEX } from './registry.ts'
+import operations from '../../../packages/contracts/operations/operations.generated.json' with {type:'json'}
 
-it('derives the six direct tools from the Phoenix bindings without exposing discovery', () => {
-  expect(DISCOVERY_INDEX).toEqual([])
-  expect(TOOL_MANIFEST.map(({ name }) => name)).toEqual([
-    'current_user',
-    'list_authorized_communities',
-    'community_analysis_overview',
-    'community_analysis_pages',
-    'community_analysis_sources',
-    'community_analysis_traffic',
-  ])
-
+it('derives the catalog from all approved roots and no additional operation', () => {
+  expect(TOOL_MANIFEST.map(tool => tool.operation)).toEqual(Object.keys(operations))
+  expect(new Set(TOOL_MANIFEST.map(tool => tool.name)).size).toBe(TOOL_MANIFEST.length)
   for (const tool of TOOL_MANIFEST) {
-    expect(tool.annotations.readOnlyHint).toBe(true)
-    expect(tool.document).toBe(OPERATIONS[tool.operation].document)
-    expect(tool.permissions).toEqual(OPERATIONS[tool.operation].permissions)
+    expect(tool.annotations.readOnlyHint).toBe(tool.effect === 'read')
+    expect(tool.defaultSelection).toBeTruthy()
   }
 })
 
-it('rejects missing bindings, duplicate names and duplicate operations', () => {
-  const [first, second, ...rest] = CAPABILITY_REGISTRY
-  expect(() => buildCapabilityRegistry([first, ...rest])).toThrow('Unbound Phoenix operations')
-  expect(() => buildCapabilityRegistry([first, { ...second, name: first.name }, ...rest])).toThrow(
-    'Duplicate MCP capability',
-  )
-  expect(() =>
-    buildCapabilityRegistry([first, { ...second, operation: first.operation }, ...rest]),
-  ).toThrow('Duplicate Phoenix operation binding')
-})
+it('declares hosted OAuth only for reads and keeps manual-only writes free of OAuth scopes', () => {
+  for (const tool of TOOL_MANIFEST) {
+    const channels = tool.channels.map(({ name }) => name)
+    expect(channels).toEqual(
+      tool.effect === 'read' ? ['manual_stdio', 'hosted_oauth'] : ['manual_stdio'],
+    )
 
-it('rejects a binding whose declared scope disagrees with its permissions', () => {
-  const [identity, ...rest] = CAPABILITY_REGISTRY
-  expect(() => buildCapabilityRegistry([{ ...identity, scope: 'community' }, ...rest])).toThrow(
-    'Capability scope does not match Phoenix permissions',
-  )
-})
+    for (const channel of tool.channels) {
+      expect(channel.oauthScopes).toEqual(channel.name === 'hosted_oauth' ? ['mcp:read'] : [])
+      expect(channel.clientFlags.length).toBe(tool.effect === 'write' ? 1 : 0)
+      expect(channel.originFlags.length).toBe(tool.effect === 'write' ? 1 : 0)
+    }
 
-it('rejects an identity capability marked discoverable at runtime', () => {
-  const [identity, ...rest] = CAPABILITY_REGISTRY
-  const invalid = { ...identity, exposure: 'discoverable' } as (typeof CAPABILITY_REGISTRY)[number]
-  expect(() => buildCapabilityRegistry([invalid, ...rest])).toThrow(
-    'Invalid discovery scope or effect',
-  )
+    expect(tool.requiredActions.length).toBe(tool.scope === 'identity' ? 0 : 1)
+  }
 })

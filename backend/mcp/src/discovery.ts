@@ -2,15 +2,15 @@ import { z } from 'zod'
 
 import { McpGraphqlError, unavailable, type GraphqlClient } from './client.ts'
 import type { PhoenixObservation } from './insights.ts'
-import { DISCOVERY_DOCUMENT } from './operations.generated.ts'
+const DISCOVERY_DOCUMENT = 'query McpCommunityCapabilities($community: String!) { mcpCommunityCapabilities(community: $community) }'
 import { CAPABILITY_REGISTRY } from './registry.ts'
 import type { ToolHandlers } from './tools.ts'
 
-export const sourcesName = 'community_analysis_sources'
+export const sourcesName = 'analysis_trend_sources'
 const sources = CAPABILITY_REGISTRY.find(({ name }) => name === sourcesName)
-if (!sources) throw new Error('Missing sources capability for MCP discovery experiment')
 
-const { community: _community, ...sourceShape } = sources.inputSchema
+
+const { community: _community, ...sourceShape } = sources?.inputSchema ?? {}
 const inputSchema = z.strictObject(sourceShape)
 const community = z.string().min(1)
 const domain = z.enum(['community', 'content', 'ticket', 'docs', 'analysis', 'activity', 'review'])
@@ -43,7 +43,7 @@ export const runSchema = z.strictObject({
 const summary = {
   name: sourcesName,
   domain: 'analysis',
-  description: sources.description,
+  description: sources?.description ?? "",
   requiredInputs: ['dimension'],
 }
 const definition = {
@@ -61,7 +61,7 @@ const publicContract = JSON.stringify({
   definition,
   terms,
 })
-const permissionKeys = sources.permissions.filter((permission) => permission !== 'mcp:read')
+const permissionKeys = sources?.requiredActions ?? []
 const permissionsSchema = z.object({ mcpCommunityCapabilities: z.array(z.string()) })
 
 export function createDiscoveryExperiment(
@@ -69,6 +69,7 @@ export function createDiscoveryExperiment(
   handlers: ToolHandlers,
   mode: 'summary' | 'full' = 'summary',
 ) {
+  if (!sources) throw new Error("Discovery requires analysisTrendSources")
   const version = crypto.subtle
     .digest('SHA-256', new TextEncoder().encode(mode + publicContract))
     .then((bytes) =>

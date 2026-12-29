@@ -109,7 +109,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Check generated Passport action contract
-        run: bun ../../packages/contracts/scripts/generate-gate-contract.mjs --check
+        run: |
+          bun ../../packages/contracts/scripts/generate-gate-contract.mjs --check
 
       - name: Setup Elixir
         uses: erlef/setup-beam@v1
@@ -268,12 +269,19 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: pnpm --filter @groupher/mcp-server test
 
+      - name: Build MCP server from source
+        if: matrix.partition == 1
+        working-directory: ${{ github.workspace }}
+        run: pnpm --filter @groupher/mcp-server build
+
       - name: Check Phoenix operation exports
         if: matrix.partition == 1
         env:
           MIX_ENV: test
         run: |
-          mix mcp.export_operations --check
+          mix graphql.export_public_contract --check
+          bun ../../packages/contracts/scripts/report-public-contract.mjs --check
+          bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
           mix graphql.export_ticket_operation --check
 
       - name: Run tests

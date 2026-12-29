@@ -92,8 +92,8 @@ it('disabled insights keeps a real SDK tool result but authenticated health neve
         id: 1,
         method: 'tools/call',
         params: {
-          name: 'community_analysis_pages',
-          arguments: { community: 'home', dimension: 'PATH', days: 7 },
+          name: 'analysis_trend_pages',
+          arguments: { community: 'home', dimension: 'PATH', selection: 'status items { value }', days: 7 },
         },
       }),
     })

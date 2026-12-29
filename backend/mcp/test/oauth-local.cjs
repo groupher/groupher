@@ -65,17 +65,20 @@ async function verifyStdio(endpoint, cookie, community, login) {
   try {
     await client.connect(transport)
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 6)
+    assert.equal(tools.length, 10)
     for (const { name } of tools) {
-      const args = ['current_user', 'list_authorized_communities'].includes(name) ? {} : { community }
-      if (name === 'community_analysis_pages') args.dimension = 'PATH'
-      if (name === 'community_analysis_sources') args.dimension = 'DOMAIN'
+      const args = ['session_state', 'authorized_communities'].includes(name) ? {} : { community, selection: name === 'analysis_active_visitors' ? 'visitors' : 'status' }
+      if (name === 'session_state') args.selection = 'user { login }'
+      if (name === 'analysis_trend_pages') args.dimension = 'PATH'
+      if (name === 'analysis_trend_location') args.dimension = 'COUNTRY'
+      if (name === 'analysis_trend_environment') args.dimension = 'BROWSER'
+      if (name === 'analysis_trend_sources') args.dimension = 'DOMAIN'
       const reply = await client.callTool({ name, arguments: args })
       assert.notEqual(reply.isError, true, name)
       const data = JSON.parse(reply.content[0].text)
-      if (name === 'current_user') assert.equal(data.login, login)
-      else if (name === 'list_authorized_communities') assert(Array.isArray(data.communities))
-      else assert.equal(typeof Object.values(data)[0].status, 'string')
+      if (name === 'session_state') assert.equal(data.sessionState.user.login, login)
+      else if (name === 'authorized_communities') assert(Array.isArray(data.authorizedCommunities))
+      else if (name !== 'analysis_active_visitors') assert.equal(typeof Object.values(data)[0].status, 'string')
     }
   } finally {
     await client.close()
@@ -199,7 +202,7 @@ async function main() {
       if (real) {
         if (
           request.url === monitor &&
-          input.tool === 'community_analysis_overview' &&
+          input.tool === 'analysis_trends_overview' &&
           input.intent === 'compare' &&
           overviewGate
         ) {
@@ -236,7 +239,7 @@ async function main() {
         submittedFeedback.add(input.call_id)
         return new Response(null, { status })
       }
-      const rejectDelivery = failMonitorDelivery && input.tool === 'community_analysis_pages'
+      const rejectDelivery = failMonitorDelivery && input.tool === 'analysis_trend_pages'
       if (!rejectDelivery && input.feedback_subject)
         feedbackSubjects.set(input.call_id, input.feedback_subject)
       observedCalls.emit(input.tool, input, rejectDelivery ? 503 : 201)
@@ -308,6 +311,8 @@ async function main() {
           401,
         )
       }
+      // Bun decodes compressed replies before handing them to the Miniflare bridge.
+      if (path === '/mcp/graphql') headers.set('accept-encoding', 'identity')
       const response = await fetch(real + path, {
         method: request.method,
         headers,
@@ -336,13 +341,11 @@ async function main() {
     const { user_subject } = payload.mcp_delegation
     const login = user_subject === 'A'.repeat(43) ? 'alice' : 'bob'
     return Response.json({
-      data: query.includes('query CurrentUser')
+      data: query.includes('authorizedCommunities') ? {authorizedCommunities: [{capabilities: ['analysis.web.read']}]} : query.includes('sessionState')
         ? { sessionState: { isValid: true, user: { login } } }
         : {
             analysisTrendsOverview: {
-              status: 'ok',
-              range: { days: 7, startAt: '0', endAt: '604800000' },
-              summary: { pageviews: { value: 42 }, visitors: { value: 12 } },
+              status: 'ok', provider: 'umami', summary: null, range: null, chart: null,
             },
           },
     })
@@ -350,6 +353,7 @@ async function main() {
   const result = await build({
     entryPoints: ['test/oauth-worker.ts'],
     bundle: true,
+    loader: { ".graphql": "text" },
     write: false,
     format: 'esm',
     external: ['cloudflare:workers'],
@@ -357,6 +361,7 @@ async function main() {
   const edgeBundle = await build({
     entryPoints: ['../../infra/edge-router/src/index.ts'],
     bundle: true,
+    loader: { ".graphql": "text" },
     write: false,
     format: 'esm',
   })
@@ -744,23 +749,23 @@ async function main() {
               return result
             }
             if (scenario === 'overview') {
-              assert(!(await tool('community_analysis_overview', { days: 7 })).isError)
+              assert(!(await tool('analysis_trends_overview', { days: 7 })).isError)
             } else if (benchmark === 'A') {
-              const result = await tool('community_analysis_sources', { days: 7, dimension: 'CHANNEL' })
+              const result = await tool('analysis_trend_sources', { days: 7, dimension: 'CHANNEL' })
               assert.equal(Boolean(result.isError), scenario === 'unauthorized')
               if (!result.isError) assert.match(result.content[0].text, /analysisTrendSources/)
             } else {
               const found = await tool('find_queries', { query: '流量来源' })
               assert.equal(Boolean(found.isError), scenario === 'unauthorized')
               if (!found.isError) {
-                assert.match(found.content[0].text, /community_analysis_sources/)
+                assert.match(found.content[0].text, /analysis_trend_sources/)
                 if (benchmark === 'C') {
-                  const detail = await tool('find_queries', { name: 'community_analysis_sources', detail: 'full' })
+                  const detail = await tool('find_queries', { name: 'analysis_trend_sources', detail: 'full' })
                   assert(!detail.isError)
                   assert.match(detail.content[0].text, /inputSchema/)
                 }
                 const result = await tool('run_query', {
-                  name: 'community_analysis_sources', input: { days: 7, dimension: 'CHANNEL' },
+                  name: 'analysis_trend_sources', input: { days: 7, dimension: 'CHANNEL' },
                 })
                 assert(!result.isError)
                 assert.match(result.content[0].text, /analysisTrendSources/)
@@ -783,12 +788,12 @@ async function main() {
     if (discoveryExperiment) {
       const names = list.result.tools.map(({ name }) => name)
       assert(names.includes('find_queries') && names.includes('run_query'))
-      assert(!names.includes('community_analysis_sources'))
-      assert.equal(exchanges, beforeDiscovery)
+      assert(!names.includes('analysis_trend_sources'))
+      assert.equal(exchanges, beforeDiscovery + 1)
       const find = { name: 'find_queries', arguments: { community, query: '流量来源' } }
       const run = {
         name: 'run_query',
-        arguments: { community, name: 'community_analysis_sources', input: { dimension: 'CHANNEL' } },
+        arguments: { community, name: 'analysis_trend_sources', input: { dimension: 'CHANNEL' } },
       }
       const invoke = async (params, recordName) => {
         const record = once(observedCalls, recordName, { signal: AbortSignal.timeout(5000) })
@@ -804,22 +809,22 @@ async function main() {
 
       const found = await invoke(find, 'find_queries')
       assert(!found.result.isError)
-      assert.match(found.result.content[0].text, /community_analysis_sources/)
+      assert.match(found.result.content[0].text, /analysis_trend_sources/)
       assert.equal(found.call.operation, 'McpCommunityCapabilities')
       assert.equal(found.call.result, 'success')
-      assert.equal(exchanges, beforeDiscovery + 1)
+      assert.equal(exchanges, beforeDiscovery + 2)
 
-      const executed = await invoke(run, 'community_analysis_sources')
+      const executed = await invoke(run, 'analysis_trend_sources')
       assert(!executed.result.isError)
       assert.equal(executed.call.operation, 'McpAnalysisTrendSources')
       assert.equal(executed.call.exposure, 'discoverable')
       assert.equal(executed.call.result, 'success')
       assert.notEqual(executed.call.call_id, found.call.call_id)
-      assert.equal(exchanges, beforeDiscovery + 2)
+      assert.equal(exchanges, beforeDiscovery + 3)
 
       const phoenixCount = phoenixRequestIds.size
       throttleExchange = true
-      const throttled = await invoke(run, 'community_analysis_sources')
+      const throttled = await invoke(run, 'analysis_trend_sources')
       throttleExchange = false
       assert(throttled.result.isError)
       assert.match(throttled.result.content[0].text, /Auth delegation rate limit reached/)
@@ -831,7 +836,7 @@ async function main() {
         headers: { 'X-MCP-Test-Key': process.env.MCP_E2E_FIXTURE_KEY },
       })
       assert.equal(revoked.status, 204)
-      const denied = await invoke(run, 'community_analysis_sources')
+      const denied = await invoke(run, 'analysis_trend_sources')
       assert(denied.result.isError)
       assert.equal(denied.call.error_code, 'permission_denied')
 
@@ -846,18 +851,18 @@ async function main() {
       console.log('Hosted discovery delegation, revocation, entry quota and Insights passed')
       return
     }
-    assert.equal(list.result.tools.length, testFeedback ? 7 : 6)
-    assert.equal(exchanges, beforeDiscovery, 'Discovery must not exchange a Phoenix delegation')
+    assert.equal(list.result.tools.length, testFeedback ? 11 : 10)
+    assert.equal(exchanges, beforeDiscovery + 1, 'Discovery checks current credential capabilities')
     const recordedIdentity = real
-      ? once(observedCalls, 'current_user', { signal: AbortSignal.timeout(5000) })
+      ? once(observedCalls, 'session_state', { signal: AbortSignal.timeout(5000) })
       : null
-    const identityResponse = await request('tools/call', { name: 'current_user', arguments: {} })
+    const identityResponse = await request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
     if (real) {
       const requestId = identityResponse.headers.get('x-request-id')
       assert.ok(phoenixRequestIds.has(requestId), 'Edge carries the same ID as Auth and Phoenix')
     }
     const identity = await identityResponse.json()
-    assert.equal(JSON.parse(identity.result.content[0].text).login, expectedLogin)
+    assert.equal(JSON.parse(identity.result.content[0].text).sessionState.user.login, expectedLogin)
     if (recordedIdentity) {
       const [call, ingestStatus] = await recordedIdentity
       assert.equal(ingestStatus, 204)
@@ -881,7 +886,7 @@ async function main() {
       assert.deepEqual((await response.json()).data?.mcpCall, {
         callId: call.call_id,
         requestId: call.request_id,
-        tool: 'current_user',
+        tool: 'session_state',
         login: expectedLogin,
         communitySlug: null,
         result: 'success',
@@ -890,12 +895,12 @@ async function main() {
     }
     if (!real) {
       failMonitorDelivery = true
-      const summary = once(observedCalls, 'community_analysis_pages', {
+      const summary = once(observedCalls, 'analysis_trend_pages', {
         signal: AbortSignal.timeout(3000),
       })
       const previousExchanges = exchanges
       const invalid = await request('tools/call', {
-        name: 'community_analysis_pages',
+        name: 'analysis_trend_pages',
         arguments: { community: 'unconfirmed-community', dimension: 'REFERRER' },
       })
       assert.equal(invalid.status, 200)
@@ -910,20 +915,20 @@ async function main() {
     }
     unavailableAuth = true
     const offline = await (
-      await request('tools/call', { name: 'current_user', arguments: {} })
+      await request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
     ).json()
     assert.equal(offline.result.isError, true)
     assert.match(offline.result.content[0].text, /temporarily unavailable/)
     unavailableAuth = false
     throttleExchange = true
     const throttled = await (
-      await request('tools/call', { name: 'current_user', arguments: {} })
+      await request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
     ).json()
     throttleExchange = false
     assert.equal(throttled.result.isError, true)
     assert.match(throttled.result.content[0].text, /rate limit reached.*Retry after 60s/)
     const recordedOverview = testFeedback
-      ? once(observedCalls, 'community_analysis_overview', { signal: AbortSignal.timeout(5000) })
+      ? once(observedCalls, 'analysis_trends_overview', { signal: AbortSignal.timeout(5000) })
       : null
     if (real && testFeedback) {
       let release
@@ -932,7 +937,7 @@ async function main() {
     }
     const overview = await (
       await request('tools/call', {
-        name: 'community_analysis_overview',
+        name: 'analysis_trends_overview',
         arguments: testFeedback ? { community, intent: 'compare' } : { community },
       })
     ).json()
@@ -1020,7 +1025,7 @@ async function main() {
       ]) {
         const response = await (
           await request('tools/call', {
-            name: 'community_analysis_' + suffix,
+            name: 'analysis_trend_' + suffix,
             arguments: { community, ...extra },
           })
         ).json()
@@ -1034,11 +1039,11 @@ async function main() {
     const single = await authorize(sessionCookie, viewer, '')
     if (real) {
       const identityOnly = await single.request('tools/call', {
-        name: 'list_authorized_communities', arguments: {},
+        name: 'authorized_communities', arguments: {},
       })
       const reply = (await identityOnly.json()).result
       assert(!reply.isError)
-      assert.deepEqual(JSON.parse(reply.content[0].text), { communities: [] })
+      assert.deepEqual(JSON.parse(reply.content[0].text), { authorizedCommunities: [] })
     }
     assert.equal(
       (await tokenForm(revokePath, { token: single.access_token, token_type_hint: 'access_token' }))
@@ -1049,7 +1054,7 @@ async function main() {
     assert.equal((await refresh(single.refresh_token)).status, 200)
     const replayed = await authorize(sessionCookie, viewer, '')
     assert.equal(
-      (await replayed.request('tools/call', { name: 'current_user', arguments: {} })).status,
+      (await replayed.request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })).status,
       200,
     )
     const captured = lastDelegatedRequest
@@ -1152,9 +1157,9 @@ async function main() {
     assert.equal((await requestWith(current.access_token)('tools/list', {})).status, 200)
     const afterRefresh = requestWith(rotated.access_token)
     const refreshedIdentity = await (
-      await afterRefresh('tools/call', { name: 'current_user', arguments: {} })
+      await afterRefresh('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
     ).json()
-    assert.equal(JSON.parse(refreshedIdentity.result.content[0].text).login, expectedLogin)
+    assert.equal(JSON.parse(refreshedIdentity.result.content[0].text).sessionState.user.login, expectedLogin)
     if (real) assert.notEqual(issuedCredential, firstCredential)
     const priorDelegation = lastDelegatedRequest
     const revokeForm = {
@@ -1182,7 +1187,7 @@ async function main() {
       }
       invalidProof = undefined
       const stillUsable = await (
-        await afterRefresh('tools/call', { name: 'current_user', arguments: {} })
+        await afterRefresh('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
       ).json()
       assert.notEqual(stillUsable.result.isError, true)
       failLifecycle = 503
@@ -1200,7 +1205,7 @@ async function main() {
     assert.equal((await tokenForm(revokePath, revokeForm)).status, 200)
     const beforeDenied = exchanges
     for (const invoke of [lifecycle.request, afterRefresh]) {
-      const rejected = await invoke('tools/call', { name: 'current_user', arguments: {} })
+      const rejected = await invoke('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
       assert.equal(rejected.status, 401)
       assert.match(rejected.headers.get('WWW-Authenticate'), /invalid_token/)
     }
@@ -1243,12 +1248,12 @@ async function main() {
     if (secondSession) {
       second = await authorize(secondSession, process.env.MCP_E2E_SECOND_SUBJECT, '')
       const other = await (
-        await second.request('tools/call', { name: 'current_user', arguments: {} })
+        await second.request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
       ).json()
-      assert.equal(JSON.parse(other.result.content[0].text).login, process.env.MCP_E2E_SECOND_LOGIN)
+      assert.equal(JSON.parse(other.result.content[0].text).sessionState.user.login, process.env.MCP_E2E_SECOND_LOGIN)
       const restricted = await (
         await second.request('tools/call', {
-          name: 'community_analysis_overview',
+          name: 'analysis_trends_overview',
           arguments: { community },
         })
       ).json()
@@ -1271,14 +1276,32 @@ async function main() {
           variables: {
             id: String(firstCredential),
             community: otherCommunity,
-            permissions: JSON.stringify({ 'analysis.web.read': true }),
+            permissions: JSON.stringify({ 'analysis.web.read': true, 'mcp.content.read': true }),
           },
         }),
       })
       assert.equal((await added.json()).data?.addCredentialGrant?.id, String(firstCredential))
+      const contentArgs = { community: otherCommunity, thread: 'POST' }
+      const contentCall = async (name, args) => {
+        const reply = await request('tools/call', { name, arguments: args })
+        const result = (await reply.json()).result
+        assert(!result.isError, JSON.stringify(result))
+        return JSON.parse(result.content[0].text)
+      }
+      const communityInfo = await contentCall('community', { slug: otherCommunity, incViews: false })
+      assert.equal(communityInfo.community.slug, otherCommunity)
+      const articles = await contentCall('post_page', {filter: {community:otherCommunity}, selection:'entries { innerId }'})
+      assert.deepEqual(articles.postPage.entries.map(({ innerId }) => innerId), [process.env.MCP_E2E_CONTENT_ID])
+      const article = await contentCall('post', {article: {...contentArgs, innerId: process.env.MCP_E2E_CONTENT_ID}, selection:'innerId body { markdown }'})
+      assert.equal(article.post.innerId, process.env.MCP_E2E_CONTENT_ID)
+      assert.equal(typeof article.post.body.markdown, 'string')
+      const deniedContent = await request('tools/call', {
+        name: 'community', arguments: { slug: community, incViews:false },
+      })
+      assert.equal((await deniedContent.json()).result.isError, true)
       const stillAllowed = await (
         await request('tools/call', {
-          name: 'community_analysis_overview',
+          name: 'analysis_trends_overview',
           arguments: { community },
         })
       ).json()
@@ -1286,11 +1309,11 @@ async function main() {
       const delegatedOverview = lastDelegatedRequest
       const listCommunities = async () => {
         const response = await request('tools/call', {
-          name: 'list_authorized_communities', arguments: {},
+          name: 'authorized_communities', arguments: {},
         })
         const payload = (await response.json()).result
         assert(!payload.isError)
-        return JSON.parse(payload.content[0].text).communities.map(({ slug }) => slug)
+        return JSON.parse(payload.content[0].text).authorizedCommunities.map(({ slug }) => slug)
       }
       assert.deepEqual(await listCommunities(), [community, otherCommunity].sort())
       await manageCredential('revokeCredentialGrant', firstCredential, community)
@@ -1299,15 +1322,15 @@ async function main() {
       assert.equal((await outbound(delegatedOverview.request)).status, 403)
       const otherGrant = await (
         await request('tools/call', {
-          name: 'community_analysis_overview',
+          name: 'analysis_trends_overview',
           arguments: { community: otherCommunity },
         })
       ).json()
       assert.notEqual(otherGrant.result.isError, true)
       const remainingIdentity = await (
-        await request('tools/call', { name: 'current_user', arguments: {} })
+        await request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
       ).json()
-      assert.equal(JSON.parse(remainingIdentity.result.content[0].text).login, expectedLogin)
+      assert.equal(JSON.parse(remainingIdentity.result.content[0].text).sessionState.user.login, expectedLogin)
 
       const identityDelegation = lastDelegatedRequest
       const held = Promise.withResolvers()
@@ -1331,13 +1354,13 @@ async function main() {
       assert.ok(Date.now() < identityDelegation.claims.exp * 1000)
       assert.equal((await outbound(identityDelegation.request)).status, 401)
       assert.equal(
-        (await request('tools/call', { name: 'current_user', arguments: {} })).status,
+        (await request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })).status,
         401,
       )
     } else {
       await call('/fixture/revoke?id=1', { method: 'POST' })
       const denied = await (
-        await request('tools/call', { name: 'current_user', arguments: {} })
+        await request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
       ).json()
       assert.equal(denied.result.isError, true)
       assert.equal(denied.result.content[0].text, 'MCP delegation was denied')
@@ -1348,7 +1371,7 @@ async function main() {
     assert.equal((await replay()).status, 400)
     if (second) {
       const stillActive = await (
-        await second.request('tools/call', { name: 'current_user', arguments: {} })
+        await second.request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
       ).json()
       assert.notEqual(stillActive.result.isError, true)
     }
@@ -1362,10 +1385,10 @@ async function main() {
     }
     if (real && process.env.MCP_E2E_FIXTURE_KEY) {
       const queryIdentity = (connection) =>
-        connection.request('tools/call', { name: 'current_user', arguments: {} })
+        connection.request('tools/call', { name: 'session_state', arguments: {selection: 'isValid user { login }'} })
       const original = await authorize(sessionCookie, viewer, '')
       const identity = await (await queryIdentity(original)).json()
-      assert.equal(JSON.parse(identity.result.content[0].text).login, expectedLogin)
+      assert.equal(JSON.parse(identity.result.content[0].text).sessionState.user.login, expectedLogin)
       const expiredId = issuedCredential
       const expiredDelegation = lastDelegatedRequest
 
@@ -1384,7 +1407,7 @@ async function main() {
 
       const replacement = await authorize(sessionCookie, viewer, '')
       const active = await (await queryIdentity(replacement)).json()
-      assert.equal(JSON.parse(active.result.content[0].text).login, expectedLogin)
+      assert.equal(JSON.parse(active.result.content[0].text).sessionState.user.login, expectedLogin)
       assert.notEqual(issuedCredential, expiredId)
       assert.ok(Date.now() < expiredDelegation.claims.exp * 1000)
       assert.equal((await outbound(expiredDelegation.request)).status, 401)

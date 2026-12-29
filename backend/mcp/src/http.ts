@@ -14,7 +14,7 @@ export async function executeMcpRequest(
   discoveryExperiment: boolean | 'summary' | 'full' = false,
 ): Promise<Response> {
   const calls = insights ? new Map<RequestInfo, McpCallObservation>() : undefined
-  const handlers = createToolHandlers(graphql)
+  const handlers = createToolHandlers(graphql, { channel: 'hosted_oauth' })
   const discovery = discoveryExperiment
     ? createDiscoveryExperiment(
         graphql,

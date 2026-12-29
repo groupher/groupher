@@ -8,6 +8,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { McpFeedbackOptions } from '../src/feedback.ts'
 import { executeMcpRequest } from '../src/http.ts'
 import { createServer } from '../src/server.ts'
+import { createToolHandlers } from '../src/tools.ts'
 
 const graphql = {
   async query(): Promise<never> {
@@ -24,7 +25,7 @@ const feedback: McpFeedbackOptions = {
 }
 
 if (process.argv[2] === '--stdio-fixture') {
-  await createServer({ execute: graphql.query }, undefined, feedback).connect(
+  await createServer(createToolHandlers(graphql), undefined, feedback).connect(
     new StdioServerTransport(),
   )
 } else {

@@ -1,6 +1,6 @@
 # @groupher/mcp-server
 
-Groupher 产品 MCP 的本地 stdio 入口。宿主通过配置提供 API 地址和 MCP 凭据，MCP 只调用专用 `/mcp/graphql` 固定查询，不读取浏览器 cookie，也不回退到 `/graphql` 或 `/api/graphql`。
+Groupher 产品 MCP 的本地 stdio 入口。宿主通过配置提供 API 地址和 MCP 凭据，MCP 只调用专用 `/mcp/graphql` 动态操作，不读取浏览器 cookie，也不回退到 `/graphql` 或 `/api/graphql`。
 
 ## 配置
 
@@ -17,22 +17,13 @@ GROUPHER_MCP_TOKEN=mcp_xxx \
 pnpm --filter @groupher/mcp-server start
 ```
 
-## 工具
+## 公开合同与工具
 
-`src/registry.ts` 将 MCP 工具元数据与 Phoenix 生成的固定文档和权限标识绑定。注册器使用 `src/manifest.ts` 派生的直接工具视图，执行与监控按能力名读取 Registry。修改清单后，在 `backend/api` 运行 `mix mcp.export_operations` 更新 `src/operations.generated.ts`，可用 `mix mcp.export_operations --check` 只读检查。MCP 继续维护工具输入和结果校验、变量映射以及展示配置。
+运行时从[公开 SDL](../../packages/contracts/operations/public.graphql)与[操作元数据](../../packages/contracts/operations/operations.generated.json)派生工具和参数校验。对象结果由调用方传入 selection，服务按 GraphQL 类型校验选集，Phoenix 再检查授权和业务限制。查看实际工具请调用 tools/list。手动 MCP 的工单命令需开启本地写入并获得相应 Grant。
 
-- `current_user`：返回 `{ "login": "..." }`，身份只来自 MCP 凭据。
-- `list_authorized_communities` 返回 `{ communities: [{ slug, title, capabilities }] }`。不接受参数。仅身份授权返回空列表。每次读取都复核当前凭据的 Grant 和用户权限。
-- `community_analysis_overview`：参数 `community`、可选 `days`，返回社区分析概览。
-- `community_analysis_pages`：参数 `community`、可选 `days`、`dimension`（`PATH` / `ENTRY` / `EXIT` / `TITLE` / `QUERY`），返回页面维度分解。
-- `community_analysis_sources`：参数 `community`、可选 `days`、`dimension`（`REFERRER` / `CHANNEL` / `DOMAIN`），返回来源维度分解。
-- `community_analysis_traffic`：参数 `community`、可选 `days`，返回 UTC 星期几 × 小时的流量热力数据。
+`selection` 可直接写字段，如 `id title`，也可使用带具名片段的选集，如 `{ id ...Details } fragment Details on Ticket { title }`。相同响应键的子选集会合并。工具在发请求前拒绝条件指令。读取默认选集最多三层、24 个字段，跳过递归路径和需要必填参数的嵌套字段。写入默认选择根结果的标量字段，工单正文 `plainText` 只在读取入口开放。
 
-`current_user` 只做身份摘要；四个社区分析工具都只需要 `analysis.web.read`，且 `community` 必须命中当前凭据的一条社区 grant。`days` 省略时默认 7，显式传入只接受 1 到 90 的整数。MCP 服务使用 stdio 传输，日志只写 stderr；不要把凭据放进命令行参数或日志。
-
-## 跨端合同测试
-
-从 `backend/api` 运行 `mix test test/groupher_server_web/mcp_manifest_contract_test.exs`。需要该 checkout 的测试库、Mix 依赖和 `@groupher/mcp-server` 的 pnpm 依赖。ExUnit 签发并验证隔离的 MCP 凭据，调用 TS handler 收集其发送给客户端的 document 和 variables，再交给 Phoenix 的 `Operation.validate/2`。测试核对工具名与服务端操作的一一对应，同时验证改名和投影变化会被拒绝。
+在仓库根目录运行 `pnpm contracts:check`、`pnpm --filter @groupher/mcp-server test` 和 `pnpm --filter @groupher/mcp-server build`。
 
 ## HTTP 传输接入
 
@@ -80,11 +71,11 @@ pnpm --filter @groupher/mcp-server start
 
 启用 Insights 前，在 Auth 资源表登记 Phoenix 的完整 `/internal/monitor/mcp-calls` URL 和 `phoenix:mcp-monitor` audience。Worker 使用当前 MCP 服务凭据取得 `mcp:observe` 服务令牌，异步提交摘要。调用结果仍通过原有 MCP 请求返回，采集失败时 Worker 只记录批次失败数。 [采集合同和证据范围](../../docs/mcp/roadmap/insights.md#在哪里记录) · [隔离环境后端验收](../../docs/migrations/evidence/observer-passport/mcp-insights.md)
 
-[Manifest](src/manifest.ts) 的 `resultSchema` 声明各工具的最小有效结果。固定操作返回后，[工具处理器](src/tools.ts) 先核对根字段和业务数据，再映射结果。当前身份要求有效会话和登录名，概览要求统计范围及摘要，页面和来源要求条目数组，流量要求时区及热力图单元数组。空数组表示有效的空结果。概览允许 `partial`，明确的 `unavailable` 计入分析不可用。根字段缺失、为 null 或结构不符合约定时，Worker 记录 `unknown` 和 `upstream_invalid_response`，省略 `upstream_result`，跳过反馈引用签发。新增工具需在同一 Manifest 条目中声明结果校验，并添加[托管调用回归](src/insights.test.ts)。
+TS 依据公开 SDL 和实际选集校验返回类型，Monitor 依据提供方声明生成调用摘要。
 
 收到上游响应头后，Worker 仍需读取并验证响应正文。等待超时、正文中断和不可解析响应记作 `unknown`，省略 `upstream_result` 并保留可验证的请求标识。已读到有效 GraphQL 错误时按执行结果分类。上游已确认结果后发生响应构造失败时，保留 `upstream_result` 并记录交付阶段失败。
 
-新增工具时，在 [Manifest](src/manifest.ts) 注册工具并运行 `pnpm --filter @groupher/mcp-server generate:tools`。命令同步更新 [Workspace 工具合同](../../packages/contracts/mcp/tools.contract.json) 和 [Phoenix 入库合同](../api/priv/mcp-call-contract.json)。新工具可直接采集调用标识、结果等基本事实。只有显式声明的 `summaryFields` 才会采集并校验诊断字段。Worker 测试在行为验证前检查两个生成物与 Manifest 一致。
+新增工具时，在业务 Schema 声明公开入口和授权依据，按本文末尾流程更新派生产物。
 
 从 `backend/mcp` 运行以下命令。执行时，离线验收使用专用占位域名和占位 KV ID。
 
@@ -116,7 +107,7 @@ node scripts/prepare-client.mjs 'Second client' "$second_callback" "$mcp_client_
 两个发布 Edge Router 的 workflow 均从 GitHub 的 `press-production` 环境读取 `MCP_RESOURCE`、`MCP_ACCESS` 和 `MCP_ALLOWED_IPS`。将 `MCP_RESOURCE` 设为 `https://mcp.groupher.com`。默认模式是 `disabled`，已登记的 MCP 路由返回 503。受限验收设置 `MCP_ACCESS=restricted`，并把浏览器和客户端的固定出口 IP 以逗号分隔填入 `MCP_ALLOWED_IPS`，使用 Cloudflare 实际提供的 IP 文本格式。Edge 以 Worker Route 收到的 `CF-Connecting-IP` 判定，名单外和缺少来源 IP 的请求返回 403。公开发布设置 `MCP_ACCESS=public`。
 
 1. 从允许及未允许的出口分别请求 discovery。允许出口应取得 metadata，未允许出口应收到 403。从允许出口使用已登记客户端发起 OAuth，并确认 Phoenix 开关关闭时签发不可用。
-2. 开启 Phoenix 后，用相同出口验收换码、刷新、六个工具、Workspace 撤销和跨节点 Provider 断开。从未允许的出口复验同意、回跳、令牌和工具请求均被阻止。
+2. 开启 Phoenix 后，用相同出口验收换码、刷新、显式工具、Workspace 撤销和跨节点 Provider 断开。从未允许的出口复验同意、回跳、令牌和工具请求均被阻止。
 3. 用合成账号和受控请求流验证 Auth 生产 Service Token 额度。记录同一 MCP 服务客户端的签发、生命周期检查与查询总量，逐步升至每 60 秒 10 次附近，观测 Auth 日志中的 429、`Retry-After` 和 MCP 工具错误里的等待时间。等窗口结束后确认工具恢复。对照请求 ID 区分 Auth 共享额度和 Phoenix 凭据额度，并以预期首发流量复核余量。通过后再切公开模式。
 
 两个 Edge 发布入口在受限及公开模式运行 Auth 定向测试，核对生产额度和 `/oauth2/token` 的共享限流键、429 和 `Retry-After`。`pnpm --filter @groupher/mcp-server test:oauth` 验证 MCP 工具错误透传 Auth 的重试等待时间。
@@ -136,3 +127,7 @@ node scripts/prepare-client.mjs 'Second client' "$second_callback" "$mcp_client_
 `GET /_internal/monitor/producer-health` 独立使用 `SERVICE_AUTH_ISSUER`、`SERVICE_AUTH_JWKS_URL` 验证 RS256 服务身份：`typ=service_access+jwt`、`aud=mcp:monitor-health`、`scope=mcp:health:read`、`sub=service:phoenix`，拒绝 delegation 与浏览器 Origin。Phoenix 通过自己的服务客户端读取，不获取 MCP 客户端 secret。
 
 该证明是 isolate 内的有界状态。只有显式受管单 Worker 拓扑可用于环境覆盖判断；生产多 isolate 未证明完整拓扑时仍为 unknown。重启产生新 producer_id 和覆盖起点，不能证明旧失败自行恢复或重启前历史完整。健康接口中的内部计数只供服务校验，社区侧只接收覆盖时间与资格。
+
+## 修改公开合同
+
+先运行 `pnpm contracts:check` 检查差异。修改业务 Schema 后运行 `pnpm contracts:generate`，用 `pnpm contracts:report docs/migrations/evidence/public-contract-v2-reviewed.json` 审查 Action、渠道、字段和参数变化。确认授权边界后更新审查快照，再运行只读检查。详见[迁移说明](../../docs/migrations/public-contract-v2.md)。

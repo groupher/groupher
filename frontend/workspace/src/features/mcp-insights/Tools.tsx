@@ -30,24 +30,55 @@ export default function Tools({ search }: { search: InsightSearch }) {
                   <div>
                     <dt className={s.labelMuted}>{t('mcp_insights.returned_fields')}</dt>
                     <dd>
-                      <ul>
-                        {tool.returnedFields.map((field) => (
-                          <li key={field}>
-                            <code>{field}</code>
-                          </li>
-                        ))}
-                      </ul>
+                      <code>{tool.returnType}</code>
+                      <p className={s.text}>
+                        {t('mcp_insights.default_selection')} <code>{tool.defaultSelection}</code>
+                      </p>
                     </dd>
                   </div>
+                  {tool.requiredActions.length > 0 && (
+                    <div>
+                      <dt className={s.labelMuted}>{t('mcp_insights.permissions')}</dt>
+                      <dd>
+                        <ul>
+                          {tool.requiredActions.map((action) => (
+                            <li key={action}>
+                              <code>{action}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
                   <div>
-                    <dt className={s.labelMuted}>{t('mcp_insights.permissions')}</dt>
+                    <dt className={s.labelMuted}>{t('mcp_insights.channels')}</dt>
                     <dd>
                       <ul>
-                        {tool.permissions.map((permission) => (
-                          <li key={permission}>
-                            <code>{permission}</code>
-                          </li>
-                        ))}
+                        {tool.channels.map((channel) => {
+                          const requirements = [
+                            ...channel.oauthScopes,
+                            ...channel.clientFlags,
+                            ...channel.originFlags,
+                          ]
+                          return (
+                            <li key={channel.name}>
+                              {t(
+                                channel.name === 'manual_stdio'
+                                  ? 'mcp_insights.channel_manual_stdio'
+                                  : 'mcp_insights.channel_hosted_oauth',
+                              )}
+                              {requirements.length > 0 && (
+                                <ul>
+                                  {requirements.map((value) => (
+                                    <li key={value}>
+                                      <code>{value}</code>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          )
+                        })}
                       </ul>
                     </dd>
                   </div>

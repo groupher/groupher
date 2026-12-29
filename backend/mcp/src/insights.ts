@@ -63,16 +63,18 @@ export interface PhoenixObservation {
   responded(response: Response): void
 }
 
-const tools = new Map(
-  CAPABILITY_REGISTRY.map((tool) => [
-    tool.name,
-    {
-      tool,
-      schema: z.object(tool.inputSchema),
-      feedbackSchema: z.object({ ...tool.inputSchema, intent: feedbackIntent.optional() }),
-    },
-  ]),
+const toolEntries = CAPABILITY_REGISTRY.map(
+  (tool) =>
+    [
+      tool.name,
+      {
+        tool,
+        schema: z.object(tool.inputSchema),
+        feedbackSchema: z.object({ ...tool.inputSchema, intent: feedbackIntent.optional() }),
+      },
+    ] as const,
 )
+const tools = new Map<string, (typeof toolEntries)[number][1]>(toolEntries)
 const dimensions = new Set(
   CAPABILITY_REGISTRY.flatMap((entry) => summaryDimension(entry)?.options ?? []),
 )
@@ -118,7 +120,7 @@ function safeArguments(tool: Capability, schema: z.ZodObject, input: unknown) {
   const failureField =
     field === 'community' || field === 'days' || field === 'dimension' ? field : undefined
   if (failureField === 'dimension' && dimension) {
-    summary.allowed = dimension.options.filter(isDimension)
+    summary.allowed = dimension.options.filter(isDimension).sort()
     if (isDimension(values.dimension)) summary.received = values.dimension
   }
 

@@ -319,12 +319,12 @@ test(
   async ({ monitor }, testInfo) => {
     const page = await monitor.open('owner', '/home/monitoring/mcp?lang=en')
     await page
-      .getByRole('button', { name: /community_analysis_pages · Parameter errors/ })
+      .getByRole('button', { name: /analysis_trend_pages · Parameter errors/ })
       .first()
       .click()
     let dialog = page.getByRole('dialog')
     await dialog
-      .getByRole('button', { name: /community_analysis_pages/ })
+      .getByRole('button', { name: /analysis_trend_pages/ })
       .first()
       .click()
     dialog = page.getByRole('dialog')
@@ -347,7 +347,7 @@ test(
   'platform MCP keeps its existing product preview and manual disposition controls',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.platform-mcp' } },
   async ({ monitor }, testInfo) => {
-    const listUrl = `${monitor.workspace}/mcp-insights?view=findings&lang=en&findingTool=community_analysis_pages&findingStatus=ALL&history=true`
+    const listUrl = `${monitor.workspace}/mcp-insights?view=findings&lang=en&findingTool=analysis_trend_pages&findingStatus=ALL&history=true`
     const page = await monitor.open('owner', new URL(listUrl).pathname + new URL(listUrl).search)
     const listResponse = page.waitForResponse(
       (response) => response.request().postData()?.includes('query PlatformMcpFindings(') === true,
@@ -364,7 +364,7 @@ test(
       (response) => response.request().postData()?.includes('query PlatformMcpFinding(') === true,
     )
     await page
-      .getByRole('link', { name: /community_analysis_pages.*Parameter errors/ })
+      .getByRole('link', { name: /analysis_trend_pages.*Parameter errors/ })
       .first()
       .click()
     const finding = (await (await detailResponse).json()).data.mcpFinding
@@ -447,7 +447,7 @@ test(
     await page.screenshot({ path: testInfo.outputPath('platform-list-snapshot-stale.png') })
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(
-      page.getByRole('link', { name: /community_analysis_pages.*Resolved/ }).first(),
+      page.getByRole('link', { name: /analysis_trend_pages.*Resolved/ }).first(),
     ).toBeVisible()
     expect(new URL(page.url()).searchParams.has('findingCursor')).toBe(false)
     await writeFile(
@@ -588,3 +588,15 @@ test(
     await expect(page.getByRole('heading', { name: 'API', exact: true })).toBeVisible()
   },
 )
+
+test('API and MCP expose independent community grant options', async ({ monitor }) => {
+  const api = await monitor.open('owner', '/home/third-part/api-tokens?lang=en')
+  await expect(api.getByRole('checkbox', { name: 'analysis.web.read' })).toBeVisible()
+  await expect(api.getByRole('checkbox', { name: 'ticket.read_internal' })).toHaveCount(0)
+
+  const mcp = await monitor.open('owner', '/home/third-part/mcp-authorizations?lang=en')
+  await mcp.getByText('Advanced', { exact: true }).click()
+  await mcp.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(mcp.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
+  await expect(mcp.getByRole('checkbox', { name: 'ticket.read_internal' })).toBeVisible()
+})

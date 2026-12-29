@@ -11,6 +11,7 @@ it('discovers all tools and uses only the backend credential bound to each reque
   const fetchBackend: typeof fetch = async (_input, init) => {
     const token = new Headers(init?.headers).get('authorization')
     backendCredentials.push(token ?? '')
+    if (String(init?.body).includes('authorizedCommunities')) return Response.json({data:{authorizedCommunities:[]}})
     return Response.json({
       data: { sessionState: { isValid: true, user: { login: token?.slice(7) } } },
     })
@@ -33,20 +34,20 @@ it('discovers all tools and uses only the backend credential bound to each reque
               ),
           }),
         )
-        expect((await client.listTools()).tools).toHaveLength(6)
+        expect((await client.listTools()).tools).toHaveLength(2)
         const rejected = await client.callTool({
-          name: 'list_authorized_communities',
+          name: 'authorized_communities',
           arguments: { userId: 'another-user' },
         })
         expect(rejected.isError).toBe(true)
 
-        const result = await client.callTool({ name: 'current_user', arguments: {} })
-        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify({ login }) }])
+        const result = await client.callTool({ name: 'session_state', arguments: {selection:'isValid user { login }'} })
+        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify({ sessionState: {isValid:true,user:{login}} }) }])
       } finally {
         await client.close()
       }
     }),
   )
 
-  expect(backendCredentials.sort()).toEqual(['Bearer alice', 'Bearer bob'])
+  expect(backendCredentials.sort()).toEqual(['Bearer alice', 'Bearer alice', 'Bearer bob', 'Bearer bob'])
 })

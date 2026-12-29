@@ -5,7 +5,8 @@ import { z } from 'zod'
 
 import { McpGraphqlError, type GraphqlClient } from '../src/client.ts'
 import { createDiscoveryExperiment } from '../src/discovery.ts'
-import { DISCOVERY_DOCUMENT, OPERATIONS } from '../src/operations.generated.ts'
+import { TOOL_MANIFEST } from '../src/manifest.ts'
+import { parse, Kind } from 'graphql'
 import { createServer } from '../src/server.ts'
 import { createToolHandlers } from '../src/tools.ts'
 
@@ -18,41 +19,43 @@ const trace = (entry: unknown) => appendFileSync(logPath, JSON.stringify(entry) 
 
 const graphql: GraphqlClient = {
   async query<T>(document: string, variables?: Record<string, unknown>): Promise<T> {
-    const operation = Object.entries(OPERATIONS).find(
-      ([, binding]) => binding.document === document,
-    )?.[0]
-    const name = document === DISCOVERY_DOCUMENT ? 'McpCommunityCapabilities' : operation
+    const op = parse(document).definitions[0]
+    if (op.kind !== Kind.OPERATION_DEFINITION) throw new Error('Invalid operation')
+    const field = op.selectionSet.selections[0]
+    if (field.kind !== Kind.FIELD) throw new Error('Invalid root')
+    const name = field.name.value
     const authorized =
       variables?.community === 'lattice' ||
-      name === 'CurrentUser' ||
-      name === 'McpAuthorizedCommunities'
+      name === 'sessionState' ||
+      name === 'authorizedCommunities'
     trace({ kind: 'query', name, authorized, dimension: variables?.dimension })
     if (!authorized) throw new McpGraphqlError('Community access denied', 403, '4353')
     const metrics = { visitors: 41, visits: 53, views: 71 }
     const values: Record<string, unknown> = {
-      McpCommunityCapabilities: { mcpCommunityCapabilities: ['analysis.web.read'] },
-      McpAuthorizedCommunities: {
-        mcpAuthorizedCommunities: [
+      mcpCommunityCapabilities: { mcpCommunityCapabilities: ['analysis.web.read'] },
+      authorizedCommunities: {
+        authorizedCommunities: [
           { slug: 'lattice', title: 'Lattice', capabilities: ['analysis.web.read'] },
         ],
       },
-      CurrentUser: { sessionState: { isValid: true, user: { login: 'fixture-viewer' } } },
-      McpAnalysisTrendsOverview: {
+      sessionState: { sessionState: { isValid: true, user: { login: 'fixture-viewer' } } },
+      analysisTrendsOverview: {
         analysisTrendsOverview: {
           status: 'ok',
           range: { days: 7, startAt: '0', endAt: '604800000' },
           summary: { pageviews: { value: 777 }, visitors: { value: 237 } },
         },
       },
-      McpAnalysisTrendSources: {
+      analysisTrendSources: {
         analysisTrendSources: {
           status: 'ok',
           items: [{ value: 'newsletter', label: 'Newsletter', metrics }],
+          error: null,
         },
       },
-      McpAnalysisTrendPages: { analysisTrendPages: { status: 'ok', items: [] } },
-      McpAnalysisTrendTraffic: {
-        analysisTrendTraffic: { status: 'ok', timezone: 'UTC', cells: [] },
+      analysisTrendPages: { analysisTrendPages: { status: 'ok', items: [], error: null } },
+      analysisTrendTraffic: {
+        analysisTrendTraffic: { status: 'ok', timezone: 'UTC', cells: [], error: null },
       },
     }
     if (!name || !Object.hasOwn(values, name)) throw new Error('Unexpected fixture operation')
@@ -65,7 +68,16 @@ const discovery =
   group === 'A'
     ? undefined
     : createDiscoveryExperiment(graphql, handlers, group === 'B' ? 'full' : 'summary')
-const server = createServer(handlers, undefined, undefined, discovery)
+// Keep the model experiment comparable to the five live tools at the 0D baseline.
+const baselineOperations = new Set([
+  'sessionState',
+  'analysisTrendsOverview',
+  'analysisTrendPages',
+  'analysisTrendSources',
+  'analysisTrendTraffic',
+])
+const manifest = TOOL_MANIFEST.filter(({ operation }) => baselineOperations.has(operation.split('.')[1]))
+const server = createServer(handlers, undefined, undefined, discovery, manifest)
 const inventory = readFileSync(
   new URL('../../../docs/mcp/roadmap/tool-inventory-baseline.md', import.meta.url),
   'utf8',
@@ -78,7 +90,6 @@ for (const line of inventory
   const [, rawName, effect, exposure, , , description] = line.split('|').map((part) => part.trim())
   if (exposure === 'H' || exposure === 'M' || (group !== 'A' && exposure === 'D')) continue
   const name = rawName.slice(1, -1)
-  if (name === 'list_authorized_communities') continue
   server.registerTool(
     name,
     {

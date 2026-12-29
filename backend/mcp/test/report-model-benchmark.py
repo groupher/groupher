@@ -57,17 +57,17 @@ def classify(run, events, trace):
         "task_passed": selected and answer,
         "recall_eligible": needed,
         "retrieved": bool(discovery),
-        "top3": bool(discovery and "community_analysis_sources" in discovery[0][:3]),
-        "top5": bool(discovery and "community_analysis_sources" in discovery[0][:5]),
-        "eventual_top5": any("community_analysis_sources" in batch[:5] for batch in discovery),
+        "top3": bool(discovery and "analysis_trend_sources" in discovery[0][:3]),
+        "top5": bool(discovery and "analysis_trend_sources" in discovery[0][:5]),
+        "eventual_top5": any("analysis_trend_sources" in batch[:5] for batch in discovery),
         "find_calls": sum(row["kind"] == "call" and row["name"] == "find_queries" for row in trace),
         "input": end.get("usage", {}).get("input_tokens"),
         "uncached": (
             end["usage"]["input_tokens"] - end["usage"].get("cached_input_tokens", 0)
             if end.get("usage") else None
         ),
-        "shortlist_top3": "community_analysis_sources" in shortlist[:3],
-        "shortlist_top5": "community_analysis_sources" in shortlist[:5],
+        "shortlist_top3": "analysis_trend_sources" in shortlist[:3],
+        "shortlist_top5": "analysis_trend_sources" in shortlist[:5],
         "analytics_queries": len(attempts),
         "calls": [row["name"] for row in trace if row["kind"] == "call"],
     }

@@ -1,36 +1,638 @@
 {
   "tools": [
     {
-      "name": "current_user",
-      "title": "Current user",
-      "description": "Return the Groupher user bound to this MCP credential.",
+      "name": "add_ticket_case_member",
+      "title": "addTicketCaseMember",
+      "description": "Add a User Ticket to a Case",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
-      },
-      "returnedFields": ["login"],
-      "permissions": ["mcp:read"],
-      "optionalFeedback": false
-    },
-    {
-      "name": "list_authorized_communities",
-      "title": "List authorized communities",
-      "description": "List communities and effective capabilities for this MCP credential.",
-      "inputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "caseId", "ticketId", "expectedWorkflowVersion"],
         "additionalProperties": false
       },
-      "returnedFields": ["communities.slug", "communities.title", "communities.capabilities"],
-      "permissions": ["mcp:read"],
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.manage_case"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
       "optionalFeedback": false
     },
     {
-      "name": "community_analysis_overview",
-      "title": "Community analysis overview",
-      "description": "Return the built-in traffic overview for one community, including the reporting window and summary metrics.",
+      "name": "add_ticket_case_worker",
+      "title": "addTicketCaseWorker",
+      "description": "Reference a member-owned Worker as a shared Case fix",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "workerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "caseId", "workerId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.manage_case"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "add_ticket_update",
+      "title": "addTicketUpdate",
+      "description": "Append an internal or public Ticket progress update",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["INTERNAL"]
+          },
+          "supersedesId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, tags, facets, updates. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": [
+          "commandId",
+          "community",
+          "id",
+          "body",
+          "visibility",
+          "expectedWorkflowVersion"
+        ],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.update"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "create_ticket_from_post",
+      "title": "createTicketFromPost",
+      "description": "Create a User Ticket Draft from a public Post",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string"
+          },
+          "postId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "postId"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.create"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "create_worker_ticket",
+      "title": "createWorkerTicket",
+      "description": "Create a private Worker Ticket under a User Ticket",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "parentId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.create"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ensure_ticket_draft",
+      "title": "ensureTicketDraft",
+      "description": "Create a content Draft workspace for an already published Ticket",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedLifecycleVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, tags, facets, updates. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "id", "expectedLifecycleVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.update"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "link_ticket_source",
+      "title": "linkTicketSource",
+      "description": "Link a visible article or comment to a User Ticket",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"]
+          },
+          "sourcePath": {
+            "type": "object",
+            "properties": {
+              "parentThread": {
+                "type": "string",
+                "enum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET"]
+              },
+              "parentNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "commentNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            "required": ["parentThread", "parentNumber"],
+            "additionalProperties": false
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, sources. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": [
+          "commandId",
+          "community",
+          "ticketId",
+          "type",
+          "sourcePath",
+          "expectedWorkflowVersion"
+        ],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.link_source"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "move_ticket",
+      "title": "moveTicket",
+      "description": "Move a Ticket within or between work columns",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "id", "rank", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.transition"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "remove_ticket_case_member",
+      "title": "removeTicketCaseMember",
+      "description": "Remove a User Ticket from a Case",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "caseId", "ticketId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.manage_case"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "set_ticket_assignees",
+      "title": "setTicketAssignees",
+      "description": "Replace assigned Community Admins on a Ticket",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assigneeLogins": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, assignees. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": [
+          "commandId",
+          "community",
+          "ticketId",
+          "assigneeLogins",
+          "expectedWorkflowVersion"
+        ],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.assign"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "set_ticket_dependency",
+      "title": "setTicketDependency",
+      "description": "Add or remove an advisory dependency on the successor Ticket.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -38,48 +640,564 @@
           "community": {
             "type": "string",
             "minLength": 1,
-            "description": "Community slug"
+            "maxLength": 128
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "predecessorId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "predecessorEndpoint": {
+            "type": "string",
+            "enum": ["START", "FINISH"]
+          },
+          "successorEndpoint": {
+            "type": "string",
+            "enum": ["START", "FINISH"]
+          },
+          "present": {
+            "type": "boolean"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, tags, facets, updates. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": [
+          "community",
+          "commandId",
+          "id",
+          "predecessorId",
+          "predecessorEndpoint",
+          "successorEndpoint",
+          "present",
+          "expectedWorkflowVersion"
+        ],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.update"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "set_ticket_facets",
+      "title": "setTicketFacets",
+      "description": "Replace normalized internal Ticket facets",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "facets": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "Facet dimension, such as version or operating system."
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Value within the selected dimension."
+                }
+              },
+              "required": ["key", "value"],
+              "additionalProperties": false
+            }
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, tags, facets, updates. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "ticketId", "facets", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.update"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "set_ticket_tags",
+      "title": "setTicketTags",
+      "description": "Replace internal Post tags on a Ticket",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tagIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, tags, facets, updates. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "ticketId", "tagIds", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.update"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "transition_ticket",
+      "title": "transitionTicket",
+      "description": "Transition Ticket work status with an expected version",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "id", "status", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.transition"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "unlink_ticket_source",
+      "title": "unlinkTicketSource",
+      "description": "Unlink a TicketSource relation by its relation ID",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, sources. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "ticketId", "sourceId", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.link_source"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "update_ticket",
+      "title": "updateTicket",
+      "description": "Update Ticket priority or planned dates",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "community": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "plannedStartAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plannedEndAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedWorkflowVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plannedStartAt, plannedEndAt, tags, facets, updates. Default: id innerId title",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["commandId", "community", "id", "expectedWorkflowVersion"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title",
+      "scope": "community",
+      "effect": "write",
+      "requiredActions": ["ticket.update"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": ["GROUPHER_MCP_MANUAL_COMMANDS_ENABLED"],
+          "originFlags": ["MCP_MANUAL_COMMANDS_ENABLED"],
+          "oauthScopes": []
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "analysis_active_visitors",
+      "title": "analysisActiveVisitors",
+      "description": "Current active visitors for the built-in community Analysis",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: visitors. Default: visitors",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "AnalysisWebActive",
+      "defaultSelection": "visitors",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "analysis_trend_environment",
+      "title": "analysisTrendEnvironment",
+      "description": "One built-in community Analysis environment dimension",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
           },
           "days": {
-            "description": "Window size in days (1–90, default 7)",
             "type": "integer",
             "minimum": 1,
             "maximum": 90
           },
-          "intent": {
+          "dimension": {
             "type": "string",
-            "enum": ["view", "compare", "inspect"]
+            "enum": ["BROWSER", "OS", "DEVICE", "LANGUAGE", "SCREEN"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: status, items, error. Default: status items { value label metrics { visitors visits views } } error { code message section }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
           }
         },
-        "required": ["community"]
+        "required": ["community", "dimension"],
+        "additionalProperties": false
       },
-      "returnedFields": [
-        "analysisTrendsOverview.status",
-        "analysisTrendsOverview.range.days",
-        "analysisTrendsOverview.range.startAt",
-        "analysisTrendsOverview.range.endAt",
-        "analysisTrendsOverview.summary.pageviews.value",
-        "analysisTrendsOverview.summary.visitors.value",
-        "callRef"
+      "returnType": "AnalysisTrendEnvironmentSection",
+      "defaultSelection": "status items { value label metrics { visitors visits views } } error { code message section }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
       ],
-      "permissions": ["mcp:read", "analysis.web.read"],
-      "optionalFeedback": true
+      "optionalFeedback": false
     },
     {
-      "name": "community_analysis_pages",
-      "title": "Community analysis pages",
-      "description": "Return one page-dimension breakdown for a community. Use PATH, ENTRY, EXIT, TITLE or QUERY.",
+      "name": "analysis_trend_location",
+      "title": "analysisTrendLocation",
+      "description": "One built-in community Analysis location dimension",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "community": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Community slug"
+            "type": "string"
           },
           "days": {
-            "description": "Window size in days (1–90, default 7)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["COUNTRY", "REGION", "CITY"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: status, items, error. Default: status items { value label code metrics { visitors visits views } } error { code message section }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "dimension"],
+        "additionalProperties": false
+      },
+      "returnType": "AnalysisTrendLocationSection",
+      "defaultSelection": "status items { value label code metrics { visitors visits views } } error { code message section }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "analysis_trend_pages",
+      "title": "analysisTrendPages",
+      "description": "One built-in community Analysis page dimension",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "days": {
             "type": "integer",
             "minimum": 1,
             "maximum": 90
@@ -88,46 +1206,53 @@
             "type": "string",
             "enum": ["PATH", "ENTRY", "EXIT", "TITLE", "QUERY"]
           },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: status, items, error. Default: status items { value label metrics { visitors visits views } } error { code message section }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
           "intent": {
             "type": "string",
             "enum": ["view", "compare", "inspect"]
           }
         },
-        "required": ["community", "dimension"]
+        "required": ["community", "dimension"],
+        "additionalProperties": false
       },
-      "returnedFields": [
-        "analysisTrendPages.status",
-        "analysisTrendPages.items.value",
-        "analysisTrendPages.items.label",
-        "analysisTrendPages.items.metrics.visitors",
-        "analysisTrendPages.items.metrics.visits",
-        "analysisTrendPages.items.metrics.views",
-        "analysisTrendPages.items.metrics.bounceRate",
-        "analysisTrendPages.items.metrics.visitDuration",
-        "analysisTrendPages.error.code",
-        "analysisTrendPages.error.message",
-        "analysisTrendPages.error.section",
-        "analysisTrendPages.error.providerStatus",
-        "callRef"
+      "returnType": "AnalysisTrendPagesSection",
+      "defaultSelection": "status items { value label metrics { visitors visits views } } error { code message section }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
       ],
-      "permissions": ["mcp:read", "analysis.web.read"],
       "optionalFeedback": true
     },
     {
-      "name": "community_analysis_sources",
-      "title": "Community analysis sources",
-      "description": "Return one traffic-source breakdown for a community. Use REFERRER, CHANNEL or DOMAIN.",
+      "name": "analysis_trend_sources",
+      "title": "analysisTrendSources",
+      "description": "One built-in community Analysis source dimension",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "community": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Community slug"
+            "type": "string"
           },
           "days": {
-            "description": "Window size in days (1–90, default 7)",
             "type": "integer",
             "minimum": 1,
             "maximum": 90
@@ -135,61 +1260,2621 @@
           "dimension": {
             "type": "string",
             "enum": ["REFERRER", "CHANNEL", "DOMAIN"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: status, items, error. Default: status items { value label metrics { visitors visits views } } error { code message section }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
           }
         },
-        "required": ["community", "dimension"]
+        "required": ["community", "dimension"],
+        "additionalProperties": false
       },
-      "returnedFields": [
-        "analysisTrendSources.status",
-        "analysisTrendSources.items.value",
-        "analysisTrendSources.items.label",
-        "analysisTrendSources.items.metrics.visitors",
-        "analysisTrendSources.items.metrics.visits",
-        "analysisTrendSources.items.metrics.views",
-        "analysisTrendSources.error.code",
-        "analysisTrendSources.error.message",
-        "analysisTrendSources.error.section",
-        "analysisTrendSources.error.providerStatus"
+      "returnType": "AnalysisTrendSourcesSection",
+      "defaultSelection": "status items { value label metrics { visitors visits views } } error { code message section }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
       ],
-      "permissions": ["mcp:read", "analysis.web.read"],
       "optionalFeedback": false
     },
     {
-      "name": "community_analysis_traffic",
-      "title": "Community analysis traffic",
-      "description": "Return the weekly traffic heatmap for a community, grouped by UTC weekday and hour.",
+      "name": "analysis_trend_traffic",
+      "title": "analysisTrendTraffic",
+      "description": "UTC weekly traffic cells for built-in community Analysis",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "community": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Community slug"
+            "type": "string"
           },
           "days": {
-            "description": "Window size in days (1–90, default 7)",
             "type": "integer",
             "minimum": 1,
             "maximum": 90
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: status, timezone, cells, error. Default: status timezone cells { visitors visits weekday } error { code message section }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
           }
         },
-        "required": ["community"]
+        "required": ["community"],
+        "additionalProperties": false
       },
-      "returnedFields": [
-        "analysisTrendTraffic.status",
-        "analysisTrendTraffic.timezone",
-        "analysisTrendTraffic.cells.weekday",
-        "analysisTrendTraffic.cells.hour",
-        "analysisTrendTraffic.cells.visitors",
-        "analysisTrendTraffic.cells.visits",
-        "analysisTrendTraffic.cells.views",
-        "analysisTrendTraffic.error.code",
-        "analysisTrendTraffic.error.message",
-        "analysisTrendTraffic.error.section",
-        "analysisTrendTraffic.error.providerStatus"
+      "returnType": "AnalysisTrendTrafficSection",
+      "defaultSelection": "status timezone cells { visitors visits weekday } error { code message section }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
       ],
-      "permissions": ["mcp:read", "analysis.web.read"],
+      "optionalFeedback": false
+    },
+    {
+      "name": "analysis_trends_overview",
+      "title": "analysisTrendsOverview",
+      "description": "Built-in community Analysis Trends summary and chart",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: status, provider, range, summary, chart, errors. Default: status provider summary { pageviews { value previousValue changeRate } visitors { value previousValue changeRate } visits { value previousValue changeRate } } range { days startAt endAt } chart { bucket points { visits timestamp } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "intent": {
+            "type": "string",
+            "enum": ["view", "compare", "inspect"]
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "AnalysisTrendsOverview",
+      "defaultSelection": "status provider summary { pageviews { value previousValue changeRate } visitors { value previousValue changeRate } visits { value previousValue changeRate } } range { days startAt endAt } chart { bucket points { visits timestamp } }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": true
+    },
+    {
+      "name": "analysis_web_summary",
+      "title": "analysisWebSummary",
+      "description": "Built-in community Web Analysis summary",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: status, provider, pathScope, range, summary, timeseries, topPages, topReferrers, error. Default: status provider pathScope summary { pageviews visitors visits } range { days startAt endAt } timeseries { pageviews visits date }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "AnalysisWebSummary",
+      "defaultSelection": "status provider pathScope summary { pageviews visitors visits } range { days startAt endAt } timeseries { pageviews visits date }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["analysis.web.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "article_stats",
+      "title": "articleStats",
+      "description": "Current public Article headline stats for one Community/thread batch",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "innerIds": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: innerId, views, upvotesCount, commentsCount, collectsCount. Default: innerId views upvotesCount",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "thread", "innerIds"],
+        "additionalProperties": false
+      },
+      "returnType": "[ArticleStats!]!",
+      "defaultSelection": "innerId views upvotesCount",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "authorized_communities",
+      "title": "authorizedCommunities",
+      "description": "Communities available to the current MCP credential.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: slug, title, capabilities. Default: title slug capabilities",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnType": "[AuthorizedCommunity!]!",
+      "defaultSelection": "title slug capabilities",
+      "scope": "identity",
+      "effect": "read",
+      "requiredActions": [],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "blog",
+      "title": "blog",
+      "description": "Read a blog by its community, thread and local ID.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "innerId": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,9}$",
+                "description": "Article number within the community."
+              },
+              "community": {
+                "type": "string",
+                "description": "Community slug in the article route."
+              },
+              "thread": {
+                "type": "string",
+                "enum": ["BLOG"],
+                "description": "Article thread in the route."
+              }
+            },
+            "required": ["innerId", "community", "thread"],
+            "additionalProperties": false,
+            "description": "Community, thread and local ID of the article."
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, title, body, digest, articleStats, coverUrl, coverUrlDark, meta. Default: id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["article"],
+        "additionalProperties": false
+      },
+      "returnType": "Blog!",
+      "defaultSelection": "id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "blog_page",
+      "title": "blogPage",
+      "description": "Blog Lite page using the shared pagination contract",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              },
+              "cursor": {
+                "description": "Continue forward from a cursor.",
+                "type": "object",
+                "properties": {
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries to return after the cursor."
+                  },
+                  "after": {
+                    "description": "Opaque cursor from the preceding page.",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["first"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "when": {
+                "description": "Time window for the article list.",
+                "type": "string",
+                "enum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"]
+              },
+              "communityTag": {
+                "description": "Match one community tag by slug; omit communityTags when using this filter.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "order": {
+                "description": "Ranking to apply to the article list.",
+                "type": "string",
+                "enum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"]
+              },
+              "community": {
+                "description": "Limit results to the community with this slug.",
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["BLOG"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { id innerId title }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["filter"],
+        "additionalProperties": false
+      },
+      "returnType": "BlogPage!",
+      "defaultSelection": "entries { id innerId title }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "changelog",
+      "title": "changelog",
+      "description": "Read a changelog by its community, thread and local ID.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "innerId": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,9}$",
+                "description": "Article number within the community."
+              },
+              "community": {
+                "type": "string",
+                "description": "Community slug in the article route."
+              },
+              "thread": {
+                "type": "string",
+                "enum": ["CHANGELOG"],
+                "description": "Article thread in the route."
+              }
+            },
+            "required": ["innerId", "community", "thread"],
+            "additionalProperties": false,
+            "description": "Community, thread and local ID of the article."
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, title, body, digest, articleStats, coverUrl, coverUrlDark, meta. Default: id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["article"],
+        "additionalProperties": false
+      },
+      "returnType": "Changelog!",
+      "defaultSelection": "id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "changelog_page",
+      "title": "changelogPage",
+      "description": "Changelog Lite page using the shared offset/cursor pagination contract",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              },
+              "cursor": {
+                "description": "Continue forward from a cursor.",
+                "type": "object",
+                "properties": {
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries to return after the cursor."
+                  },
+                  "after": {
+                    "description": "Opaque cursor from the preceding page.",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["first"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "when": {
+                "description": "Time window for the article list.",
+                "type": "string",
+                "enum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"]
+              },
+              "communityTag": {
+                "description": "Match one community tag by slug; omit communityTags when using this filter.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "order": {
+                "description": "Ranking to apply to the article list.",
+                "type": "string",
+                "enum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"]
+              },
+              "community": {
+                "description": "Limit results to the community with this slug.",
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["CHANGELOG"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { id innerId title }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["filter"],
+        "additionalProperties": false
+      },
+      "returnType": "ChangelogPage!",
+      "defaultSelection": "entries { id innerId title }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "comment_body",
+      "title": "commentBody",
+      "description": "Reads only the Comment number, body and body revision for editing",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "object",
+            "properties": {
+              "article": {
+                "type": "object",
+                "properties": {
+                  "innerId": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,9}$",
+                    "description": "Article number within the community."
+                  },
+                  "community": {
+                    "type": "string",
+                    "description": "Community slug in the article route."
+                  },
+                  "thread": {
+                    "type": "string",
+                    "enum": ["POST", "BLOG", "CHANGELOG", "DOC"],
+                    "description": "Article thread in the route."
+                  }
+                },
+                "required": ["innerId", "community", "thread"],
+                "additionalProperties": false,
+                "description": "Path to the containing article."
+              },
+              "innerId": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,9}$",
+                "description": "Comment number within the article."
+              }
+            },
+            "required": ["article", "innerId"],
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: innerId, body, bodyVersion. Default: innerId bodyVersion body { markdown truncated digest }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["comment"],
+        "additionalProperties": false
+      },
+      "returnType": "CommentEditorContent",
+      "defaultSelection": "innerId bodyVersion body { markdown truncated digest }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "comment_page",
+      "title": "commentPage",
+      "description": "Comment Lite page using the shared offset/cursor pagination contract",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "innerId": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,9}$",
+                "description": "Article number within the community."
+              },
+              "community": {
+                "type": "string",
+                "description": "Community slug in the article route."
+              },
+              "thread": {
+                "type": "string",
+                "enum": ["POST", "BLOG", "CHANGELOG", "DOC"],
+                "description": "Article thread in the route."
+              }
+            },
+            "required": ["innerId", "community", "thread"],
+            "additionalProperties": false
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["REPLIES", "TIMELINE"]
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              },
+              "cursor": {
+                "description": "Continue forward from a cursor.",
+                "type": "object",
+                "properties": {
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries to return after the cursor."
+                  },
+                  "after": {
+                    "description": "Opaque cursor from the preceding page.",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["first"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: pinnedEntries, entries, pageInfo. Default: entries { innerId body { markdown truncated digest } } pinnedEntries { innerId body { markdown truncated digest } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["article"],
+        "additionalProperties": false
+      },
+      "returnType": "CommentPage!",
+      "defaultSelection": "entries { innerId body { markdown truncated digest } } pinnedEntries { innerId body { markdown truncated digest } }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "comment_reply_page",
+      "title": "commentReplyPage",
+      "description": "A root comment's flat descendants through the shared Pagi contract",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "object",
+            "properties": {
+              "article": {
+                "type": "object",
+                "properties": {
+                  "innerId": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,9}$",
+                    "description": "Article number within the community."
+                  },
+                  "community": {
+                    "type": "string",
+                    "description": "Community slug in the article route."
+                  },
+                  "thread": {
+                    "type": "string",
+                    "enum": ["POST", "BLOG", "CHANGELOG", "DOC"],
+                    "description": "Article thread in the route."
+                  }
+                },
+                "required": ["innerId", "community", "thread"],
+                "additionalProperties": false,
+                "description": "Path to the containing article."
+              },
+              "innerId": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,9}$",
+                "description": "Comment number within the article."
+              }
+            },
+            "required": ["article", "innerId"],
+            "additionalProperties": false
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              },
+              "cursor": {
+                "description": "Continue forward from a cursor.",
+                "type": "object",
+                "properties": {
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries to return after the cursor."
+                  },
+                  "after": {
+                    "description": "Opaque cursor from the preceding page.",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["first"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { innerId body { markdown truncated digest } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["comment"],
+        "additionalProperties": false
+      },
+      "returnType": "CommentReplyPage!",
+      "defaultSelection": "entries { innerId body { markdown truncated digest } }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community",
+      "title": "community",
+      "description": "Look up a community by slug.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "incViews": {
+            "default": false,
+            "type": "boolean",
+            "const": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: threads, title, desc, slug. Default: title slug threads",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["slug"],
+        "additionalProperties": false
+      },
+      "returnType": "Community",
+      "defaultSelection": "title slug threads",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community_api_summary",
+      "title": "communityApiSummary",
+      "description": "Query.communityApiSummary",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: source, sourceHealth, activeTotal. Default: source activeTotal sourceHealth { state verified reportScope }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "from", "until"],
+        "additionalProperties": false
+      },
+      "returnType": "MonitorSourceSummary",
+      "defaultSelection": "source activeTotal sourceHealth { state verified reportScope }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["api.monitor.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community_logs_summary",
+      "title": "communityLogsSummary",
+      "description": "Query.communityLogsSummary",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: source, sourceHealth, activeTotal. Default: source activeTotal sourceHealth { state verified reportScope }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "from", "until"],
+        "additionalProperties": false
+      },
+      "returnType": "MonitorSourceSummary",
+      "defaultSelection": "source activeTotal sourceHealth { state verified reportScope }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["logger.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community_mcp_summary",
+      "title": "communityMcpSummary",
+      "description": "Query.communityMcpSummary",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: source, sourceHealth, activeTotal. Default: source activeTotal sourceHealth { state verified reportScope }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "from", "until"],
+        "additionalProperties": false
+      },
+      "returnType": "MonitorSourceSummary",
+      "defaultSelection": "source activeTotal sourceHealth { state verified reportScope }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["mcp.community.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community_tag_groups",
+      "title": "communityTagGroups",
+      "description": "get community tag groups",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: title, tags. Default: title tags { title slug }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "[CommunityTagGroup]",
+      "defaultSelection": "title tags { title slug }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "community_tag_stats",
+      "title": "communityTagStats",
+      "description": "get community tag stats by community, thread and slug",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST", "BLOG", "CHANGELOG", "DOC"]
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: contentsCount, todayContentsCount. Default: contentsCount todayContentsCount",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "thread", "slug"],
+        "additionalProperties": false
+      },
+      "returnType": "CommunityTagStat",
+      "defaultSelection": "contentsCount todayContentsCount",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "doc",
+      "title": "doc",
+      "description": "Read a doc by its community, thread and local ID.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "innerId": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,9}$",
+                "description": "Article number within the community."
+              },
+              "community": {
+                "type": "string",
+                "description": "Community slug in the article route."
+              },
+              "thread": {
+                "type": "string",
+                "enum": ["DOC"],
+                "description": "Article thread in the route."
+              }
+            },
+            "required": ["innerId", "community", "thread"],
+            "additionalProperties": false,
+            "description": "Community, thread and local ID of the article."
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, title, body, digest, articleStats, coverUrl, coverUrlDark, meta. Default: id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["article"],
+        "additionalProperties": false
+      },
+      "returnType": "Doc!",
+      "defaultSelection": "id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "doc_cover",
+      "title": "docCover",
+      "description": "public community docs cover",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string",
+            "enum": ["PUBLIC"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: cards, pinnedDocs. Default: cards { title items { title href } } pinnedDocs { href doc { id innerId title } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "DocCover",
+      "defaultSelection": "cards { title items { title href } } pinnedDocs { href doc { id innerId title } }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "doc_page",
+      "title": "docPage",
+      "description": "Doc Lite page using the shared pagination contract",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              },
+              "cursor": {
+                "description": "Continue forward from a cursor.",
+                "type": "object",
+                "properties": {
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries to return after the cursor."
+                  },
+                  "after": {
+                    "description": "Opaque cursor from the preceding page.",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["first"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "when": {
+                "description": "Time window for the article list.",
+                "type": "string",
+                "enum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"]
+              },
+              "communityTag": {
+                "description": "Match one community tag by slug; omit communityTags when using this filter.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "order": {
+                "description": "Ranking to apply to the article list.",
+                "type": "string",
+                "enum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"]
+              },
+              "community": {
+                "description": "Limit results to the community with this slug.",
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["DOC"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { id innerId title }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["filter"],
+        "additionalProperties": false
+      },
+      "returnType": "DocPage!",
+      "defaultSelection": "entries { id innerId title }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "doc_public_tree",
+      "title": "docPublicTree",
+      "description": "public community docs side tree",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: tabs. Default: tabs { id title parentNodeId }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "DocPublicTree",
+      "defaultSelection": "tabs { id title parentNodeId }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "post",
+      "title": "post",
+      "description": "Read a post by its community, thread and local ID.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "innerId": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,9}$",
+                "description": "Article number within the community."
+              },
+              "community": {
+                "type": "string",
+                "description": "Community slug in the article route."
+              },
+              "thread": {
+                "type": "string",
+                "enum": ["POST"],
+                "description": "Article thread in the route."
+              }
+            },
+            "required": ["innerId", "community", "thread"],
+            "additionalProperties": false,
+            "description": "Community, thread and local ID of the article."
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, title, body, digest, articleStats, coverUrl, coverUrlDark, meta. Default: id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["article"],
+        "additionalProperties": false
+      },
+      "returnType": "Post!",
+      "defaultSelection": "id innerId title body { markdown truncated digest } articleStats { innerId views upvotesCount } meta { thread }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "post_page",
+      "title": "postPage",
+      "description": "Article Lite page using the shared offset/cursor pagination contract",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              },
+              "cursor": {
+                "description": "Continue forward from a cursor.",
+                "type": "object",
+                "properties": {
+                  "first": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries to return after the cursor."
+                  },
+                  "after": {
+                    "description": "Opaque cursor from the preceding page.",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "configRevision": {
+                    "description": "Pagination settings revision used by the client.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["first"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "when": {
+                "description": "Time window for the article list.",
+                "type": "string",
+                "enum": ["TODAY", "THIS_WEEK", "THIS_MONTH", "THIS_YEAR"]
+              },
+              "communityTag": {
+                "description": "Match one community tag by slug; omit communityTags when using this filter.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "order": {
+                "description": "Ranking to apply to the article list.",
+                "type": "string",
+                "enum": ["PUBLISH", "UPVOTES", "COMMENTS", "VIEWS"]
+              },
+              "community": {
+                "description": "Limit results to the community with this slug.",
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "thread": {
+            "type": "string",
+            "enum": ["POST"]
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { id innerId title }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["filter"],
+        "additionalProperties": false
+      },
+      "returnType": "PostPage!",
+      "defaultSelection": "entries { id innerId title }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "post_ticket_links_internal",
+      "title": "postTicketLinksInternal",
+      "description": "Internally visible User Tickets linked to one Post",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "postId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plainText, publicationPreview, draftContent, plannedStartAt, plannedEndAt, assignees, tags, facets, sources, updates. Default: id innerId title draftContent { title digest body } assignees { user { login } } tags { id title slug }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "postId"],
+        "additionalProperties": false
+      },
+      "returnType": "[Ticket!]!",
+      "defaultSelection": "id innerId title draftContent { title digest body } assignees { user { login } } tags { id title slug }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["ticket.read_internal"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "session_state",
+      "title": "sessionState",
+      "description": "Return the request's authentication state and the signed-in user, if any.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: user, isValid. Default: isValid user { login }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "additionalProperties": false
+      },
+      "returnType": "SessionState",
+      "defaultSelection": "isValid user { login }",
+      "scope": "identity",
+      "effect": "read",
+      "requiredActions": [],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket",
+      "title": "ticket",
+      "description": "One public User Ticket by Community-shared number",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "innerId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: innerId, status, title, digest, plainText. Default: innerId title status",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "innerId"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "innerId title status",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_board_feedback",
+      "title": "ticketBoardFeedback",
+      "description": "The complete public board and its distinct feedback participants.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: ticketsCount, sourceCount, participation. Default: ticketsCount sourceCount participation { state participantsCount }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "TicketBoardFeedback!",
+      "defaultSelection": "ticketsCount sourceCount participation { state participantsCount }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_dependencies_internal",
+      "title": "ticketDependenciesInternal",
+      "description": "Incoming and outgoing edges visible in the Ticket workbench.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: predecessorId, predecessorEndpoint, predecessorTitle, successorId, successorEndpoint, successorTitle, waiting. Default: predecessorId predecessorEndpoint predecessorTitle",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "id"],
+        "additionalProperties": false
+      },
+      "returnType": "[TicketDependency!]!",
+      "defaultSelection": "predecessorId predecessorEndpoint predecessorTitle",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["ticket.read_internal"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_feedback_source_tickets",
+      "title": "ticketFeedbackSourceTickets",
+      "description": "Public feedback source tickets in the requested scope.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "sourceType": {
+                "type": "string",
+                "enum": ["POST", "BLOG", "CHANGELOG", "DOC", "TICKET", "COMMENT"]
+              },
+              "sourceRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": ["sourceType", "sourceRef"],
+            "additionalProperties": false
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: state, entries, pageInfo, totalCount. Default: state totalCount entries { innerId title }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "source"],
+        "additionalProperties": false
+      },
+      "returnType": "FeedbackTicketPage!",
+      "defaultSelection": "state totalCount entries { innerId title }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_feedback_sources",
+      "title": "ticketFeedbackSources",
+      "description": "Public feedback sources in the requested scope.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "ticketNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: state, entries, pageInfo, totalCount. Default: state totalCount entries { title parentThread parentNumber }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "FeedbackSourcePage!",
+      "defaultSelection": "state totalCount entries { title parentThread parentNumber }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_internal",
+      "title": "ticketInternal",
+      "description": "One internal User, Worker or Case Ticket",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: id, innerId, type, status, publicationState, priority, lifecycleVersion, workflowVersion, workingCopyRevision, rank, title, digest, plainText, publicationPreview, draftContent, plannedStartAt, plannedEndAt, assignees, tags, facets, sources, updates. Default: id innerId title draftContent { title digest body } assignees { user { login } } tags { id title slug }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "id"],
+        "additionalProperties": false
+      },
+      "returnType": "Ticket",
+      "defaultSelection": "id innerId title draftContent { title digest body } assignees { user { login } } tags { id title slug }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["ticket.read_internal"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_kanban",
+      "title": "ticketKanban",
+      "description": "Public User Ticket Kanban columns",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: todo, wip, done. Default: todo { entries { innerId title status } } wip { entries { innerId title status } } done { entries { innerId title status } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "TicketKanbanColumns!",
+      "defaultSelection": "todo { entries { innerId title status } } wip { entries { innerId title status } } done { entries { innerId title status } }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_kanban_internal",
+      "title": "ticketKanbanInternal",
+      "description": "Internal User Ticket Kanban columns",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "description": "Match tickets of this type.",
+                "type": "string",
+                "enum": ["USER", "WORKER", "CASE"]
+              },
+              "status": {
+                "description": "Match this workflow state.",
+                "type": "string",
+                "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+              }
+            },
+            "additionalProperties": false
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: todo, wip, done. Default: todo { entries { id innerId title } } wip { entries { id innerId title } } done { entries { id innerId title } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "TicketKanbanColumns!",
+      "defaultSelection": "todo { entries { id innerId title } } wip { entries { id innerId title } } done { entries { id innerId title } }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["ticket.read_internal"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_page",
+      "title": "ticketPage",
+      "description": "One public User Ticket page",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { innerId title status }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "TicketPage!",
+      "defaultSelection": "entries { innerId title status }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_page_internal",
+      "title": "ticketPageInternal",
+      "description": "One internal User Ticket page",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "description": "Match tickets of this type.",
+                "type": "string",
+                "enum": ["USER", "WORKER", "CASE"]
+              },
+              "status": {
+                "description": "Match this workflow state.",
+                "type": "string",
+                "enum": ["TODO", "WIP", "DONE", "OPEN", "RESOLVED"]
+              }
+            },
+            "additionalProperties": false
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { id innerId title draftContent { title digest body } tags { id title slug } facets { value key } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community"],
+        "additionalProperties": false
+      },
+      "returnType": "TicketPage!",
+      "defaultSelection": "entries { id innerId title draftContent { title digest body } tags { id title slug } facets { value key } }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["ticket.read_internal"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_search",
+      "title": "ticketSearch",
+      "description": "Internal Ticket title prefix search",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "type": {
+            "type": "string",
+            "enum": ["USER", "WORKER", "CASE"]
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, pageInfo. Default: entries { id innerId title draftContent { title digest body } tags { id title slug } facets { value key } }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "query"],
+        "additionalProperties": false
+      },
+      "returnType": "TicketPage!",
+      "defaultSelection": "entries { id innerId title draftContent { title digest body } tags { id title slug } facets { value key } }",
+      "scope": "community",
+      "effect": "read",
+      "requiredActions": ["ticket.read_internal"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "ticket_timeline",
+      "title": "ticketTimeline",
+      "description": "Scheduled rows overlapping a UTC window, or a separate page of unscheduled Tickets.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "windowStart": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "windowEnd": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "unscheduled": {
+            "type": "boolean"
+          },
+          "pagi": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "description": "Select a numbered page.",
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "description": "Requested page number, starting at one.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum entries per page."
+                  }
+                },
+                "required": ["size"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: entries, hasNextPage. Default: hasNextPage entries { id title status }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "windowStart", "windowEnd"],
+        "additionalProperties": false
+      },
+      "returnType": "TicketTimelinePage!",
+      "defaultSelection": "hasNextPage entries { id title status }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["mcp.content.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
       "optionalFeedback": false
     }
   ],

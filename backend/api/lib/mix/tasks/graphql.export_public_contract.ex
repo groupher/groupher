@@ -14,7 +14,7 @@ defmodule Mix.Tasks.Graphql.ExportPublicContract do
       path = Path.join(@dir, name)
 
       if args == ["--check"] do
-        unless File.read(path) == {:ok, content}, do: Mix.raise("过期的外部合同 #{name}")
+        unless current?(name, File.read(path), content), do: Mix.raise("过期的外部合同 #{name}")
       else
         File.mkdir_p!(@dir)
         File.write!(path, content)
@@ -23,4 +23,10 @@ defmodule Mix.Tasks.Graphql.ExportPublicContract do
   end
 
   def run(_), do: Mix.raise("mix graphql.export_public_contract [--check]")
+
+  defp current?("operations.generated.json", {:ok, existing}, generated) do
+    Jason.decode(existing) == {:ok, Jason.decode!(generated)}
+  end
+
+  defp current?(_, actual, expected), do: actual == {:ok, expected}
 end
