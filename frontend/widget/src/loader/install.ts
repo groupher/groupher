@@ -41,7 +41,7 @@ function loadModule(url: URL, nonce: string): Promise<void> {
     }
     script.onerror = () => {
       script.remove()
-      reject(new Error('Could not load Widget. Click to retry.'))
+      reject(new Error('Widget module unavailable'))
     }
     document.head.append(script)
   })
@@ -51,12 +51,12 @@ function loadModule(url: URL, nonce: string): Promise<void> {
 export function installWidget(script: HTMLScriptElement, asset: string): void {
   const { widgetId } = script.dataset
   if (!widgetId || !/^w_[A-Za-z0-9_-]{22}$/.test(widgetId)) {
-    report('Invalid Widget installation. Copy the current snippet from Dash.')
+    report('Invalid Widget ID')
     return
   }
   const existing = window.__groupherWidgetLoaderState
   if (existing) {
-    if (existing.widgetId !== widgetId) report('Only one Widget installation can run on this page.')
+    if (existing.widgetId !== widgetId) report('Conflicting Widget ID')
     return
   }
 
@@ -73,19 +73,18 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
   const validContext = (payload: unknown): payload is WidgetPageContext | null => {
     if (payload === null) return true
     if (typeof payload !== 'object' || Array.isArray(payload)) return false
-    const context = payload as WidgetPageContext
-    const hasIdentity =
-      context.pageKey !== undefined ||
-      context.businessObjectKey !== undefined ||
-      context.stateKey !== undefined
-    if (!hasIdentity) return true
-    if (typeof context.pageKey !== 'string' || !context.pageKey.trim()) return false
-    return [context.businessObjectKey, context.stateKey].every(
-      (value) => value === undefined || (typeof value === 'string' && !!value.trim()),
+    const { pageKey, businessObjectKey, stateKey } = payload as WidgetPageContext
+    const valid = (value: unknown) => typeof value === 'string' && !!value.trim()
+    if (pageKey === undefined && businessObjectKey === undefined && stateKey === undefined)
+      return true
+    return (
+      valid(pageKey) &&
+      [businessObjectKey, stateKey].every((value) => value === undefined || valid(value))
     )
   }
 
-  const updateContext = (payload: unknown): void => {
+  window.GroupherWidget = (name, payload) => {
+    if (name !== 'update') return
     if (!validContext(payload)) {
       report('Invalid page context')
       return
@@ -94,13 +93,9 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
     runtime?.updateContext?.(latestContext)
   }
 
-  window.GroupherWidget = (name, payload) => {
-    if (name === 'update') updateContext(payload)
-  }
-
   async function mount() {
     const response = await fetch(endpoint, { credentials: 'omit', referrerPolicy: 'origin' })
-    if (!response.ok) throw new Error('Widget appearance unavailable')
+    if (!response.ok) throw new Error(response.statusText)
     const appearance = (await response.json()) as Appearance
     if (disposed) return
     const { host, root, button } = createLauncher(script.nonce, appearance)
@@ -118,17 +113,13 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
       try {
         await loadModule(moduleUrl, script.nonce)
         if (disposed) return
-        if (!window.__groupherWidgetCreateRuntime) throw new Error('Widget runtime unavailable.')
-        runtime = window.__groupherWidgetCreateRuntime(
-          endpoint,
-          root,
-          appearance.wallpaper,
-          latestContext,
-        )
+        const createRuntime = window.__groupherWidgetCreateRuntime
+        if (!createRuntime) throw new Error('Missing runtime')
+        runtime = createRuntime(endpoint, root, appearance.wallpaper, latestContext)
         if (ref) await runtime.locate(button, ref)
         else runtime.toggle(button)
       } catch (cause) {
-        report('Unable to open Widget. Click to retry.', cause)
+        report('Widget unavailable. Retry.', cause)
       } finally {
         loading = false
       }
@@ -154,6 +145,6 @@ export function installWidget(script: HTMLScriptElement, asset: string): void {
     },
   }
   void mount().catch((error) => {
-    if (!disposed) report('Unable to load Widget appearance.', error)
+    if (!disposed) report('Appearance unavailable', error)
   })
 }

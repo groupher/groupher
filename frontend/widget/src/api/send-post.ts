@@ -3,6 +3,23 @@ import type { Draft } from '../annotations/types'
 import { postingAccess } from './posting-session'
 import { uploadWidgetFile } from './upload'
 
+function matchesPendingPost(draft: Draft): boolean {
+  const pending = draft.pendingPost
+  return (
+    !!pending &&
+    draft.body === pending.body &&
+    draft.category === (pending.category === 'feature' ? 'idea' : pending.category) &&
+    (draft.visibility ?? 'public') === (pending.visibility ?? 'public') &&
+    JSON.stringify(draft.annotations) ===
+      JSON.stringify((pending.marks ?? []).map((mark) => mark.item)) &&
+    draft.attachments.length === (pending.files?.length ?? 0) &&
+    draft.attachments.every(
+      (file, i) =>
+        pending.files?.[i]?.id === file.id && pending.files[i].visibility === file.visibility,
+    )
+  )
+}
+
 function captureEnvironment(endpoint: URL) {
   const ua = navigator.userAgent
   const browser = /Edg/.test(ua)
@@ -54,6 +71,8 @@ export async function sendPost(endpoint: URL, store: DraftStore): Promise<void> 
   const ids = reply ? /^comment:([1-9]\d*)(?::([1-9]\d*))?$/.exec(draft.target.key) : null
   if (reply && !ids) throw new Error('回复目标无效。')
   if (!draft.body.trim()) throw new Error(reply ? '请填写回复正文。' : '请填写帖子正文。')
+  if (draft.pendingPost && !matchesPendingPost(draft))
+    throw new Error('当前草稿与待确认的投稿不一致，已停止重试。')
   if (!draft.pendingPost) {
     if (
       draft.annotations.some(
@@ -218,5 +237,5 @@ export async function sendPost(endpoint: URL, store: DraftStore): Promise<void> 
   ) {
     throw new Error('未收到对应帖子的回执，请重试。')
   }
-  await store.confirmPost(commandId)
+  await store.confirmPost(commandId, matchesPendingPost(store.draft))
 }

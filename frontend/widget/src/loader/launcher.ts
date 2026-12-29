@@ -1,5 +1,4 @@
 import chatSvg from '@groupher/icons/svg/site/ChatCircleText.svg?raw'
-import closeSvg from '@groupher/icons/svg/site/Close.svg?raw'
 
 import { applyAppearance, type Appearance } from './appearance'
 
@@ -21,8 +20,7 @@ export function createLauncher(nonce: string, appearance: Appearance) {
   button.setAttribute('aria-label', label)
   button.setAttribute('aria-haspopup', 'dialog')
   button.setAttribute('aria-expanded', 'false')
-  // Both glyphs are generated and validated by the icon package.
-  button.innerHTML = chatSvg + closeSvg
+  button.innerHTML = chatSvg
   root.append(style, button)
   return { host, root, button }
 }

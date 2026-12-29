@@ -50,6 +50,7 @@ export function renderPostPreview(
     ${cards}
     ${draft.annotations.map((item, index) => renderVisibility(store, item, '标注 ' + (index + 1), publishing))}
     ${draft.attachments.map((file) => renderVisibility(store, file, file.name, publishing))}
+    ${draft.pendingPost ? html`<p>投稿尚未确认，内容已锁定。重试将发送原内容。</p>` : nothing}
     <div class="preview-actions">
       <button ?disabled=${publishing} class="preview-back" @click=${edit}>返回编辑</button>
       <button class="publish-post" ?disabled=${publishing} @click=${publish}>

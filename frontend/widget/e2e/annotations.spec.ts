@@ -831,6 +831,7 @@ test('explicit publication reuses its command after a lost response and clears o
   page,
 }) => {
   const commands: string[] = []
+  const attempts: { initialKey: string; secret: string; issuedAt: number }[] = []
   let issued = 0
   let uploads = 0
   await page.route('**/api/widgets/*/uploads', (route) =>
@@ -859,6 +860,8 @@ test('explicit publication reuses its command after a lost response and clears o
   })
   await page.route('**/uploads/ref/finalize', (route) => route.fulfill({ json: { ok: true } }))
   await page.route('**/session/issue', async (route) => {
+    attempts.push(route.request().postDataJSON())
+    if (attempts.length === 1) return route.fulfill({ status: 503 })
     issued++
     await route.fulfill({
       json: {
@@ -915,7 +918,19 @@ test('explicit publication reuses its command after a lost response and clears o
   expect(issued).toBe(0)
   const send = page.getByRole('button', { name: '发送到社区' })
   await send.click()
+  await expect(page.getByText('投稿身份暂不可用，请稍后重试。')).toBeVisible()
+  await page.clock.setFixedTime(new Date(Date.now() + 360000))
+  await send.click()
   await expect.poll(() => commands.length).toBe(1)
+  expect(attempts[1]).toEqual({ ...attempts[0], issuedAt: attempts[1].issuedAt })
+  expect(attempts[1].issuedAt - attempts[0].issuedAt).toBeGreaterThan(300)
+  await page.getByRole('button', { name: '返回编辑' }).click()
+  await expect(page.locator('[data-body]')).not.toBeEditable()
+  await expect(page.locator('[data-files]')).toBeDisabled()
+  await expect(page.locator('[data-annotate]')).toBeDisabled()
+  await expect(page.locator('.draft-remove')).toHaveCount(0)
+  await page.getByRole('button', { name: '预览反馈' }).click()
+  await expect(page.getByLabel('checkout.txt可见范围')).toBeDisabled()
   await expect(send).toBeEnabled()
   await send.click()
   await expect(page.locator('[data-body]')).toHaveValue('')

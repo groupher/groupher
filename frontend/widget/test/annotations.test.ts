@@ -5,6 +5,7 @@ import { findAnnotationElement } from '../src/annotations/dom'
 import { expandRect, normalizeRect, toleranceBreached } from '../src/annotations/geometry'
 import { DraftStore } from '../src/annotations/storage'
 import type { Annotation, PageContext } from '../src/annotations/types'
+import { sendPost } from '../src/api/send-post'
 
 const context: PageContext = {
   pageKey: 'shop/cart',
@@ -123,6 +124,22 @@ describe('geometry', () => {
 })
 
 describe('draft isolation', () => {
+  it('rejects a pending upload when the preview no longer contains the original screenshot', async () => {
+    const store = new DraftStore('w_retry')
+    const draft = store.draft
+    draft.body = 'A sensitive screenshot'
+    draft.annotations = [annotation({ screenshot: { status: 'removed' } })]
+    draft.pendingPost = {
+      commandId: 'cmd',
+      partitionKey: 'author',
+      category: draft.category,
+      body: draft.body,
+      path: '/',
+      marks: [{ item: annotation(), imageUploadRef: 'unredacted', thumbnailUploadRef: 'thumb' }],
+    }
+    await expect(sendPost(new URL('https://example.com'), store)).rejects.toThrow('已停止重试')
+  })
+
   it('keeps different widget and user identities in different keys', () => {
     const first = new DraftStore('w_first', 'user-a')
     const second = new DraftStore('w_second', 'user-b')

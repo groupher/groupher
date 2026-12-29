@@ -2,7 +2,6 @@
 // calls happen after commit so losing a response leaves its proof on disk.
 type SessionState = {
   initialKey: string
-  issuedAt: number
   secret: string
   sessionId?: string
   partitionKey?: string
@@ -159,7 +158,6 @@ async function anonymousAccess(scope: string, expectedPartition?: string): Promi
     if (!stored)
       return {
         initialKey: secret(),
-        issuedAt: Math.floor(Date.now() / 1000),
         secret: secret(),
         generation: 0,
       }
@@ -187,7 +185,7 @@ async function anonymousAccess(scope: string, expectedPartition?: string): Promi
       })
     : await request(scope, 'issue', {
         initialKey: state.initialKey,
-        issuedAt: state.issuedAt,
+        issuedAt: Math.floor(Date.now() / 1000),
         secret: state.secret,
       })
   const committed = await change(scope, (latest) => {

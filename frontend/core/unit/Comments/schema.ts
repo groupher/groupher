@@ -16,7 +16,7 @@ const commentPage = graphql(`
       entries {
         ...CommentPublicFields
         replyToComment {
-          ...CommentPublicFields
+          ...CommentReferenceFields
         }
         replies {
           ...CommentPublicReplyFields
@@ -25,7 +25,7 @@ const commentPage = graphql(`
       pinnedEntries {
         ...CommentPublicFields
         replyToComment {
-          ...CommentPublicFields
+          ...CommentReferenceFields
         }
         replies {
           ...CommentPublicReplyFields

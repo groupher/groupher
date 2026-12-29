@@ -428,6 +428,7 @@ export class GroupherWidgetElement extends LitElement {
   }
 
   private async showScreenshot(id?: string): Promise<void> {
+    if (id && this.store?.draft.pendingPost) return
     const previous = this.screenshotId
     this.screenshotId = id
     this.screenshotEditor = undefined
@@ -594,6 +595,7 @@ export class GroupherWidgetElement extends LitElement {
             <div class="draft-thumb rounded-sm">${renderScreenshot(item, index)}</div>
             <button
               class="draft-open"
+              ?disabled=${this.publishing || !!draft.pendingPost}
               aria-label=${'查看截图：' + (item.note || annotationLabels[item.type])}
               @click=${() => this.showScreenshot(item.id)}
             ></button>
@@ -633,6 +635,7 @@ export class GroupherWidgetElement extends LitElement {
   }
 
   private renderComposer() {
+    const locked = this.publishing || !!this.store?.draft.pendingPost
     if (!this.draftReady) return html`<p role="status">正在恢复草稿…</p>`
     const items = this.store?.draft.annotations ?? []
     const index = items.findIndex((item) => item.id === this.screenshotId)
@@ -673,8 +676,10 @@ export class GroupherWidgetElement extends LitElement {
         <div class="composer-input">
           ${this.publishStatus ? html`<p role="status">${this.publishStatus}</p>` : nothing}
           ${this.store?.postingPartition && !this.store.postingPartition.startsWith('user:') ? html`<button ?disabled=${this.publishing} @click=${this.clearPostingIdentity}>清除匿名投稿身份</button>` : nothing}
+          ${locked ? html`<p role="status">待确认，重试将发送原内容。</p>` : nothing}
           <textarea
             data-body
+            ?readonly=${locked}
             aria-label="反馈内容"
             placeholder=${this.store?.target.type === 'comment' ? '填写回复正文' : '你希望这里增加什么功能？'}
             aria-invalid=${String(Boolean(this.validationError))}
@@ -694,14 +699,19 @@ export class GroupherWidgetElement extends LitElement {
               : nothing
           }
           <div class="composer-toolbar">
-            <button title="添加附件" aria-label="添加附件" @click=${this.pickFiles}>
+            <button
+              ?disabled=${locked}
+              title="添加附件"
+              aria-label="添加附件"
+              @click=${this.pickFiles}
+            >
               ${icon('attach')}
             </button>
             <button
               data-annotate
               title="标注页面"
               aria-label="标注页面"
-              ?disabled=${this.annotationLoading}
+              ?disabled=${locked || this.annotationLoading}
               @click=${() => void this.startAnnotating()}
             >
               ${icon('annotate')}
@@ -717,6 +727,7 @@ export class GroupherWidgetElement extends LitElement {
           </div>
           <input
             data-files
+            ?disabled=${locked}
             class="visually-hidden"
             type="file"
             multiple
@@ -724,7 +735,7 @@ export class GroupherWidgetElement extends LitElement {
             @change=${this.onFiles}
           />
         </div>
-        ${this.renderDraftCards(true)}
+        ${this.renderDraftCards(!locked)}
       </div>`
   }
 

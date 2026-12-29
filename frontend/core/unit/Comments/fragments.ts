@@ -115,6 +115,22 @@ export const CommentPublicAuthorFields = graphql(`
 
 export const CommentPublicFields = graphql(`
   fragment CommentPublicFields on Comment {
+    ...CommentReferenceFields
+    isPinned
+    isSolution
+    upvotesCount
+    commentInteractionRevision
+    upvoteRevision
+    emotionStatsRevision
+    repliesCount
+    repliesRevision
+    hasReplyEntries
+    lastReplyAt
+  }
+`)
+
+export const CommentReferenceFields = graphql(`
+  fragment CommentReferenceFields on Comment {
     innerId
     rootInnerId
     body {
@@ -137,19 +153,9 @@ export const CommentPublicFields = graphql(`
     emotions {
       ...CommentPublicEmotionFields
     }
-    isPinned
-    isSolution
     floor
-    upvotesCount
-    commentInteractionRevision
-    upvoteRevision
-    emotionStatsRevision
     isArticleAuthor
-    repliesCount
-    repliesRevision
-    hasReplyEntries
     isFolded
-    lastReplyAt
     replyParticipants {
       ref
       login
@@ -205,7 +211,7 @@ export const CommentPublicReplyFields = graphql(`
     }
     insertedAt
     replyToComment {
-      ...CommentPublicFields
+      ...CommentReferenceFields
     }
   }
 `)

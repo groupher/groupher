@@ -371,22 +371,11 @@ export class DraftStore {
     return added
   }
 
-  async confirmPost(commandId: string): Promise<void> {
+  async confirmPost(commandId: string, unchanged: boolean): Promise<void> {
     const draft = this.current
     const pending = draft.pendingPost
     if (pending?.commandId !== commandId || !pending) return
-    if (
-      draft.body === pending.body &&
-      draft.category === (pending.category === 'feature' ? 'idea' : pending.category) &&
-      (draft.visibility ?? 'public') === (pending.visibility ?? 'public') &&
-      JSON.stringify(draft.annotations) ===
-        JSON.stringify((pending.marks ?? []).map((mark) => mark.item)) &&
-      draft.attachments.length === (pending.files?.length ?? 0) &&
-      draft.attachments.every(
-        (file, i) =>
-          pending.files?.[i]?.id === file.id && pending.files[i].visibility === file.visibility,
-      )
-    ) {
+    if (unchanged) {
       this.current = emptyDraft(draft.target, draft.key)
       this.undo = null
     } else {
