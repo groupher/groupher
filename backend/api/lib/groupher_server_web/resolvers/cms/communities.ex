@@ -287,17 +287,23 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
     end
   end
 
-  @doc "按公开 Ticket 路径读取本人进展订阅。"
+  @doc "按本人可读的已发布用户 Ticket 路径读取进展订阅。"
   def ticket_subscription_choice(root, args, info) do
-    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user) do
-      post_subscription_choice(root, params, info)
+    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user),
+         {:ok, choice} <- post_subscription_choice(root, params, info) do
+      {:ok, choice}
+    else
+      {:error, reason} -> CMS.ticket_subscription_error(reason)
     end
   end
 
   @doc "按原绑定更新本人 Ticket 进展订阅。"
   def update_ticket_subscription(root, args, info) do
-    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user) do
-      update_post_subscription(root, params, info)
+    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user),
+         {:ok, updated} <- update_post_subscription(root, params, info) do
+      {:ok, updated}
+    else
+      {:error, reason} -> CMS.ticket_subscription_error(reason)
     end
   end
 
