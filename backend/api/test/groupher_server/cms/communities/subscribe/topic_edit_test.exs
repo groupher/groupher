@@ -219,6 +219,216 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
              Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
   end
 
+  test "公开标签全文等待索引，后续连续命中保留原标签事件", f do
+    {tag, topic, article, first} = tag_fixture(f, false, "Docker")
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: f.site.id)
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, Ecto.UUID.generate())
+
+    event =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_tags",
+        business_key: Jason.encode!([first.payload["publication_ref"], 2])
+      )
+
+    assert {:ok, %{claims: pending}} = claim(f.registry, event.id)
+    assert pending[topic.condition_id] == :pending
+    refute Repo.get_by(Match, condition_id: topic.condition_id)
+
+    index(binding)
+    assert {:ok, %{claims: claims}} = claim(f.registry, event.id)
+
+    assert %Match{selection_ref: original, source_event_id: source} =
+             match = claims[topic.condition_id]
+
+    assert source == event.id
+    assert is_binary(match.topic_evidence["body_hash"])
+
+    {_next, edit} =
+      edit_body(f, article, binding, original, mock_body_bag(mock_rich_text("Docker again")))
+
+    assert {:ok, %{claims: delayed}} = claim(f.registry, edit.id)
+    assert delayed[topic.condition_id] == :pending
+    index(binding)
+    assert {:ok, %{claims: ^claims}} = claim(f.registry, edit.id)
+
+    assert {:ok, :eligible} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    assert {:ok, %{claims: ^claims}} = claim(f.registry, first.id)
+  end
+
+  test "私有成员标签与正文原版交集，撤权重入不能重领", f do
+    private = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
+
+    assert {:ok, %{boundary: 1}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), private)
+
+    grant = %{private | action: :grant, user_id: f.actor.id, boundary: 1}
+
+    assert {:ok, %{receipt: %{"member_id" => member}, boundary: 2}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), grant)
+
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               f.site,
+               :post,
+               mock_attrs(:community_tag),
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    query = %{
+      "version" => 1,
+      "communities" => [f.site.ref],
+      "text" => "Docker",
+      "sources" => [
+        %{
+          "resource" => "artiment",
+          "filter" => %{"field" => "tag", "op" => "eq", "value" => tag.slug}
+        }
+      ]
+    }
+
+    select = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
+
+    assert {:ok, %{current: [topic]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), select)
+
+    only_tags = %{
+      select
+      | query: Map.delete(query, "text"),
+        subscription_id: topic.subscription_id,
+        revision: topic.revision
+    }
+
+    assert {:ok, %{current: [_, tags_only]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), only_tags)
+
+    attrs =
+      mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.owner}, title: "Release"})
+
+    attrs =
+      attrs
+      |> Map.delete(:body)
+      |> Map.put(:body_bag, mock_body_bag(mock_rich_text("Docker ready")))
+
+    assert {:ok, %{article: article}} =
+             CMS.Articles.create_and_publish_article(f.site, :post, attrs, f.owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: f.site.id)
+    assert %{state: :withdrawn} = index(binding)
+
+    first =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_selection",
+        business_key: key(binding.id, article.id)
+      )
+
+    assert {:ok, %{claims: initial}} = claim(f.registry, first.id)
+    assert initial[topic.condition_id] == :skip
+
+    assert {:ok, _} = CMS.Communities.set_tag(article, tag.id, f.owner, Ecto.UUID.generate())
+
+    event =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_tags",
+        business_key: Jason.encode!([first.payload["publication_ref"], 2])
+      )
+
+    assert {:ok, %{claims: claims}} = claim(f.registry, event.id)
+
+    assert %Match{member_id: ^member, private_boundary: 2, source_event_id: id} =
+             match = claims[topic.condition_id]
+
+    assert %Match{member_id: ^member, private_boundary: 2} =
+             direct = claims[tags_only.condition_id]
+
+    assert direct.source_event_id == match.source_event_id
+    assert id == event.id
+    assert match.topic_evidence["source"] == "private_snapshot"
+    assert is_binary(match.topic_evidence["body_hash"])
+    assert {:ok, %{claims: ^claims}} = claim(f.registry, first.id)
+
+    assert {:ok, :eligible} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    anchor = %{
+      match_ref: match.match_ref,
+      scope_ref: match.scope_ref,
+      occurrence_type: :tag,
+      occurrence_ref: event.operation_ref,
+      actor_id: f.owner.id,
+      occurred_at: event.occurred_at,
+      generation: match.channel_generation
+    }
+
+    verify = fn ->
+      assert {:ok, result} =
+               Repo.transact_result(fn ->
+                 Subs.verify_post_topic_reads_in_transaction(f.actor.id, [anchor])
+               end)
+
+      result[match.match_ref]
+    end
+
+    assert %{eligibility: :eligible, access: :public} = verify.()
+    lost_body = mock_body_bag(mock_rich_text("Another topic"))
+    {lost, lost_event} = edit_body(f, article, binding, match.selection_ref, lost_body)
+    assert {:ok, %{claims: lost_claims}} = claim(f.registry, lost_event.id)
+    assert lost_claims[topic.condition_id] == :skip
+    assert lost_claims[tags_only.condition_id].match_ref == direct.match_ref
+
+    assert {:ok, :eligible} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(direct) end)
+
+    assert %{eligibility: :suspended} = verify.()
+
+    restored_body = mock_body_bag(mock_rich_text("Docker returns"))
+    {restored, restored_event} = edit_body(f, article, binding, lost.snapshot_id, restored_body)
+    assert {:ok, %{claims: restored_claims}} = claim(f.registry, restored_event.id)
+    assert restored_claims[topic.condition_id] == :skip
+    assert restored_claims[tags_only.condition_id].match_ref == direct.match_ref
+    assert %{eligibility: :suspended} = verify.()
+    assert {:ok, %{claims: ^restored_claims}} = claim(f.registry, event.id)
+
+    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+
+    assert {:ok, %{boundary: 3}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), revoke)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    assert %{eligibility: :terminated, access: :terminated} = verify.()
+
+    assert {:ok, %{receipt: %{"member_id" => renewed}, boundary: 4}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    refute renewed == member
+
+    assert {:ok, %{current: [replacement]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), select)
+
+    refute replacement.condition_id == topic.condition_id
+    assert {:ok, %{claims: %{}}} = claim(f.registry, event.id)
+    assert %{eligibility: :terminated, access: :terminated} = verify.()
+
+    fresh_body = mock_body_bag(mock_rich_text("Docker after grant"))
+    {fresh, new_event} = edit_body(f, article, binding, restored.snapshot_id, fresh_body)
+    assert {:ok, %{claims: fresh_claims}} = claim(f.registry, new_event.id)
+
+    assert %Match{member_id: ^renewed, private_boundary: 4, selection_ref: snapshot} =
+             fresh_claims[replacement.condition_id]
+
+    assert snapshot == fresh.snapshot_id
+    assert %{eligibility: :terminated, access: :terminated} = verify.()
+  end
+
   test "编辑首次全文命中等待原版索引，重放不重复认领", f do
     rule = %{
       "version" => 1,
@@ -471,7 +681,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
              GroupherServer.Messaging.inbox_page(f.actor.id, :notification, 10, nil)
   end
 
-  defp tag_fixture(f, tagged?) do
+  defp tag_fixture(f, tagged?, text \\ "") do
     assert {:ok, tag} =
              CMS.Communities.create_tag(
                f.site,
@@ -483,6 +693,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
 
     query = %{
       "version" => 1,
+      "text" => text,
       "communities" => [f.site.ref],
       "sources" => [
         %{
@@ -500,6 +711,7 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     attrs =
       mock_attrs(:post, %{
         community_id: f.site.id,
+        title: text <> " release",
         author: %{user: f.owner},
         community_tags: if(tagged?, do: [tag.id], else: [])
       })

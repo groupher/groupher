@@ -10,9 +10,9 @@ defmodule GroupherServer.Subs.TopicTagHistory do
 
   @limit 128
 
-  @doc "只处理公开 Post 的标签及固定类型条件。"
+  @doc "只处理标签、固定类型及可独立核验的全文条件。"
   def supported?(%{"sources" => [%{"filter" => filter}]} = query) do
-    Map.get(query, "text", "") == "" and tagged?(filter) and supported_filter?(filter)
+    is_binary(Map.get(query, "text", "")) and tagged?(filter) and supported_filter?(filter)
   end
 
   def supported?(_), do: false
@@ -39,7 +39,7 @@ defmodule GroupherServer.Subs.TopicTagHistory do
 
   @doc "只在原发布锁与完整选版链下装配标签区间。"
   def load(registry, [%{fact: fact, domain: domain} | _] = history) do
-    with true <- is_nil(fact.private_boundary) and Repo.in_transaction?(),
+    with true <- Repo.in_transaction?(),
          {:ok, %{head: head, rows: rows}} <-
            CMS.post_topic_tag_history_in_transaction(fact.occurrence_ref),
          true <- is_integer(head) and head in 1..@limit and length(rows) == head,
@@ -54,17 +54,29 @@ defmodule GroupherServer.Subs.TopicTagHistory do
   defp valid_rows?(rows, fact, domain) do
     Enum.all?(Enum.with_index(rows, 1), fn {row, index} ->
       row.revision == index and row.instance_id == fact.scope_ref and
-        row.post_generation == fact.post_generation and is_nil(row.private_boundary) and
+        row.post_generation == fact.post_generation and
+        valid_boundary?(fact.private_boundary, row.private_boundary) and
         row.rule_boundary in fact.rule_boundary..domain.boundary and
         is_integer(row.actor_id) and row.actor_id > 0 and
         is_list(row.tags) and Enum.all?(row.tags, &valid_tag?/1) and
-        (index != 1 or (row.type == "publication" and row.rule_boundary == fact.rule_boundary))
+        (index != 1 or
+           (row.type == "publication" and row.rule_boundary == fact.rule_boundary and
+              row.private_boundary == fact.private_boundary))
     end) and
       Enum.all?(Enum.chunk_every(rows, 2, 1, :discard), fn [prior, next] ->
         next.rule_boundary >= prior.rule_boundary and
+          valid_boundary?(prior.private_boundary, next.private_boundary) and
           (next.type != "tags" or next.tags != prior.tags)
       end)
   end
+
+  defp valid_boundary?(nil, nil), do: true
+
+  defp valid_boundary?(prior, current) when is_integer(prior) and is_integer(current) do
+    prior > 0 and current >= prior
+  end
+
+  defp valid_boundary?(_, _), do: false
 
   defp valid_tag?(%{"id" => id, "slug" => slug}) do
     is_integer(id) and id > 0 and is_binary(slug)
@@ -114,7 +126,8 @@ defmodule GroupherServer.Subs.TopicTagHistory do
 
     if row.type == type and row.operation_ref == expected and
          row.snapshot_id == version.fact.selection_ref and
-         row.rule_boundary == version.fact.rule_boundary do
+         row.rule_boundary == version.fact.rule_boundary and
+         row.private_boundary == version.fact.private_boundary do
       entry = %{row: row, version: version, event_id: version.root.id}
       attach(registry, rest, history, fact, ids, [entry | entries])
     else
@@ -131,28 +144,36 @@ defmodule GroupherServer.Subs.TopicTagHistory do
         operation_ref: event.meta.operation_ref,
         occurred_at: event.meta.occurred_at,
         rule_boundary: event.payload.boundary,
+        private_boundary: event.payload[:private_boundary],
         author_id: event.payload.actor_id
       })
 
     %{previous | root: event, fact: fact}
   end
 
-  @doc "按核实的当前搜索结果交叉校验末端，保留连续命中的最早有效原发生。"
-  def decide(row, [_ | _] = entries, {outcome, proof}) do
+  @doc "保留正文与固定维度，标签只从原绑定历史计算。"
+  def body_query(query) do
+    Map.put(query, "sources", [
+      %{
+        "resource" => "artiment",
+        "filter" => %{"field" => "thread", "op" => "eq", "value" => "post"}
+      }
+    ])
+  end
+
+  @doc "按每版正文与原标签变化复核连续后缀，不从当前标签推回历史。"
+  def decide(row, entries, result, bodies \\ %{})
+
+  def decide(row, [_ | _] = entries, {outcome, proof}, bodies) do
     current = List.last(entries)
 
     with true <- supported?(row.topic_query),
          [%{"filter" => filter}] <- row.topic_query["sources"],
          true <- outcome in [:matched, :not_matched],
-         true <- outcome == :matched == matches?(filter, current.row.tags),
-         true <- proof.tag_digest == search_digest(current.row.tags) do
-      entries
-      |> Enum.reverse()
-      |> Enum.take_while(fn entry ->
-        entry.row.rule_boundary >= row.condition_start and
-          matches?(filter, entry.row.tags)
-      end)
-      |> Enum.reverse()
+         true <- proof.tag_digest == search_digest(current.row.tags),
+         {:ok, eligible} <- continuous(entries, row, filter, bodies),
+         true <- outcome == :matched == (eligible != []) do
+      eligible
       |> Enum.find(&(&1.row.actor_id != row.recipient_id))
       |> first_eligible(row)
     else
@@ -160,7 +181,37 @@ defmodule GroupherServer.Subs.TopicTagHistory do
     end
   end
 
-  def decide(_, _, _), do: {:ok, :pending}
+  def decide(_, _, _, _), do: {:ok, :pending}
+
+  defp continuous(entries, row, filter, bodies) do
+    entries
+    |> Enum.reverse()
+    |> Enum.reduce_while({:ok, []}, fn entry, {:ok, suffix} ->
+      cond do
+        entry.row.rule_boundary < row.condition_start ->
+          {:halt, {:ok, suffix}}
+
+        not matches?(filter, entry.row.tags) ->
+          {:halt, {:ok, suffix}}
+
+        not member?(entry, row) ->
+          {:halt, {:ok, suffix}}
+
+        Map.get(row.topic_query, "text", "") == "" ->
+          {:cont, {:ok, [entry | suffix]}}
+
+        true ->
+          case Map.get(bodies, entry.version.revision) do
+            {:matched, _} -> {:cont, {:ok, [entry | suffix]}}
+            {:not_matched, _} -> {:halt, {:ok, suffix}}
+            _ -> {:halt, {:error, :topic_source_unverified}}
+          end
+      end
+    end)
+  end
+
+  defp member?(%{row: %{private_boundary: nil}}, row), do: is_nil(Map.get(row, :member_id))
+  defp member?(entry, row), do: Subs.TopicMembership.status(row, entry.version.fact) == :eligible
 
   defp first_eligible(nil, _), do: {:ok, :skip}
 
