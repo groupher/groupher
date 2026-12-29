@@ -1,9 +1,9 @@
 defmodule GroupherServer.CMS.Articles.EditTopicAccess do
   @moduledoc """
-  编辑话题理由按原操作归并，按独立 Match 复核。订阅资格与提及各自校验，
+  编辑和标签变化的话题理由按原操作归并，按独立 Match 复核。订阅资格与提及各自校验，
   交集只在同一原逻辑绑定且当前可读时返回定位。
 
-      编辑选版 -> 话题 Match 与提及核验 -> 收件人定位
+      编辑选版或标签变化 -> 话题 Match 与提及核验 -> 收件人定位
   """
 
   import Ecto.Query
@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.Articles.EditTopicAccess do
   alias CMS.Model.{ArticleEvent, PostPublication}
   alias CMS.Articles.{EditMention, PostInboxAccess}
 
-  @doc "同一收件人的编辑话题理由批量复核，使用读事务，不获取文章写锁。"
+  @doc "同一收件人的编辑及标签话题理由批量复核，使用读事务，不获取文章写锁。"
   def proofs(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
 
   def proofs(recipient, rows) do
@@ -86,11 +86,12 @@ defmodule GroupherServer.CMS.Articles.EditTopicAccess do
   end
 
   defp anchors(rows) do
-    for %{scope: {"binding", scope}, occurrence: {"edit", operation}} = row <- rows,
+    for %{scope: {"binding", scope}, occurrence: {kind, operation}} = row <- rows,
+        kind in ["edit", "tag"],
         {type, ref, generation} <- row.reasons,
         type in ["subscription", "subscription_history"] do
       %{
-        occurrence_type: :edit,
+        occurrence_type: if(kind == "tag", do: :tag, else: :edit),
         occurrence_ref: operation,
         match_ref: ref,
         actor_id: row.actor_id,
@@ -156,7 +157,16 @@ defmodule GroupherServer.CMS.Articles.EditTopicAccess do
   end
 
   defp target_ref(%{match: match}, row, generation) do
-    if match.topic_revision > 1 and match.operation_ref == elem(row.occurrence, 1) and
+    valid_type =
+      case row.occurrence do
+        {"edit", _} ->
+          match.topic_revision > 1
+
+        {"tag", _} ->
+          match.topic_evidence["coverage"] == "tag_history"
+      end
+
+    if valid_type and match.operation_ref == elem(row.occurrence, 1) and
          match.scope_ref == elem(row.scope, 1) and match.channel_generation == generation do
       {:ok, match.target_ref}
     else

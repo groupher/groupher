@@ -19,7 +19,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   @activity_types NoticeContract.activity_types()
   @identity [:recipient_id, :scope_type, :scope_ref, :occurrence_type, :occurrence_ref]
   @scope [:recipient_id, :scope_type, :scope_ref]
-  @article_occurrences [:publication, :edit]
+  @article_occurrences [:publication, :edit, :tag]
 
   @test_build Application.compile_env(:groupher_server, :env) == :test
 
@@ -248,6 +248,10 @@ defmodule GroupherServer.Messaging.NotificationStore do
     ])
   end
 
+  def reconcile(%{proof: :confirmed, source: {:tag, id, evidence}} = event) do
+    reconcile_evidence(%{event | source: {:tag, id, %{}}}, evidence, [:subscription])
+  end
+
   def reconcile(%{proof: :confirmed, source: {type, id, evidence}, target_ref: target} = event)
       when type in @article_occurrences and is_binary(target) do
     reconcile_evidence(%{event | source: {type, id, %{}}}, evidence, [
@@ -261,8 +265,16 @@ defmodule GroupherServer.Messaging.NotificationStore do
   @doc "仅重查已存在的首发展示时，禁止认领新通知或确认新理由。"
   def reconcile_post_projection(event, :continuous), do: reconcile(event)
 
-  def reconcile_post_projection(%{proof: :confirmed, source: {:publication, id, evidence}} = event, :existing) do
-    reconcile_evidence(%{event | source: {:publication, id, %{}}}, evidence, [:mention, :subscription], :existing)
+  def reconcile_post_projection(
+        %{proof: :confirmed, source: {:publication, id, evidence}} = event,
+        :existing
+      ) do
+    reconcile_evidence(
+      %{event | source: {:publication, id, %{}}},
+      evidence,
+      [:mention, :subscription],
+      :existing
+    )
   end
 
   @doc "同一 Ticket 发生只保留一条展示，各原理由独立撤销。"
@@ -283,7 +295,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp target_valid?(%{occurrence_type: type}, %{target_ref: ref})
-       when type in ["publication", "edit", "resource_change", "ticket"] and is_binary(ref) do
+       when type in ["publication", "edit", "tag", "resource_change", "ticket"] and is_binary(ref) do
     Ecto.UUID.cast(ref) == {:ok, ref}
   end
 
@@ -1440,7 +1452,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
   end
 
   defp verify_occurred_at(row, %{occurrence_type: type} = fact)
-       when type in ["follow", "publication", "edit", "comment", "interaction", "ticket"] do
+       when type in ["follow", "publication", "edit", "tag", "comment", "interaction", "ticket"] do
     if DateTime.compare(row.occurred_at, fact.occurred_at) != :eq do
       Repo.rollback(:identity_conflict)
     end
@@ -1519,7 +1531,7 @@ defmodule GroupherServer.Messaging.NotificationStore do
          [row | _],
          %{occurrence_type: type, scope_type: "binding"} = fact
        )
-       when type in ["publication", "edit", "resource_change"] do
+       when type in ["publication", "edit", "tag", "resource_change"] do
     verify_occurred_at(row, fact)
     if row.actor_id && row.actor_id != fact.actor_id, do: Repo.rollback(:identity_conflict)
   end

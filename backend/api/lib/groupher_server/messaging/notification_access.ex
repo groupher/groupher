@@ -72,12 +72,16 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         {references, communities} =
           Map.split_with(versions, fn {key, _} -> String.starts_with?(key, "reference:") end)
 
+        {tags, communities} =
+          Map.split_with(communities, fn {key, _} -> String.starts_with?(key, "tag:") end)
+
         {articles, communities} =
           Map.split_with(communities, fn {key, _} ->
             String.starts_with?(key, "article:")
           end)
 
-        with {:ok, :current} <- CMS.verify_reference_inbox_versions(references),
+        with {:ok, :current} <- NotificationSnapshot.verify_tag_versions(tags),
+             {:ok, :current} <- CMS.verify_reference_inbox_versions(references),
              {:ok, :current} <- NotificationSnapshot.verify_private_versions(private),
              {:ok, :current} <- NotificationSnapshot.verify_article_lifecycles(articles),
              {:ok, :current} <-
@@ -155,6 +159,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
     {posts, rest} = Enum.split_with(rest, &(source(&1) == :post_publication))
     {interactions, rest} = Enum.split_with(rest, &(source(&1) == :interaction))
     {tickets, rest} = Enum.split_with(rest, &(source(&1) == :ticket))
+    {tags, rest} = Enum.split_with(rest, &(source(&1) == :tag))
     {comments, rest} = Enum.split_with(rest, &(source(&1) == :comment))
     {solutions, requests} = Enum.split_with(rest, &(source(&1) == :solution))
 
@@ -166,6 +171,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
          {:ok, interaction_ids, interaction_versions} <-
            interaction_access(recipient, interactions),
          {:ok, ticket_ids, ticket_versions} <- ticket_access(recipient, tickets),
+         {:ok, {tag_ids, tag_versions, _}} <- tag_proofs(recipient, tags),
          {:ok, comment_ids, comment_versions} <- comment_access(recipient, comments),
          {:ok, solution_ids, solution_versions} <- solution_access(recipient, solutions),
          {:ok, request_ids, versions} <- request_access(recipient, requests) do
@@ -176,6 +182,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         |> Map.merge(post_versions)
         |> Map.merge(interaction_versions)
         |> Map.merge(ticket_versions)
+        |> Map.merge(tag_versions)
         |> Map.merge(comment_versions)
         |> Map.merge(solution_versions)
 
@@ -186,6 +193,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
         |> MapSet.union(post_ids)
         |> MapSet.union(interaction_ids)
         |> MapSet.union(ticket_ids)
+        |> MapSet.union(tag_ids)
         |> MapSet.union(comment_ids)
         |> MapSet.union(solution_ids)
 
@@ -196,6 +204,65 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   defp scoped_facts(_, _), do: {:error, :unavailable}
+
+  defp tag_proofs(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
+
+  defp tag_proofs(recipient, rows) do
+    {revoked, active} =
+      rows
+      |> with_confirmed_reasons()
+      |> Enum.split_with(&match?(%{reasons: [], revoked_evidence: true}, &1))
+
+    with {:ok, {ids, versions, locations}} <- active_tag_proofs(recipient, active) do
+      hidden = Map.new(revoked, &{&1.notice_id, %{}})
+      {:ok, {ids, Map.merge(versions, hidden), locations}}
+    end
+  end
+
+  defp active_tag_proofs(_, []), do: {:ok, {MapSet.new(), %{}, %{}}}
+
+  defp active_tag_proofs(recipient, rows) do
+    with true <- Enum.all?(rows, &valid_tag_row?/1),
+         {:ok, tags} <- NotificationSnapshot.tag_versions(Enum.map(rows, &elem(&1.scope, 1))),
+         {:ok, {ids, versions, locations}} <- CMS.article_edit_topic_proofs(recipient, rows) do
+      versions =
+        Map.new(rows, fn row ->
+          scope = elem(row.scope, 1)
+
+          {row.notice_id,
+           Map.put(Map.fetch!(versions, row.notice_id), "tag:#{scope}", tags[scope])}
+        end)
+
+      {:ok, {ids, versions, locations}}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
+  defp valid_tag_row?(%{
+         scope: {"binding", _},
+         shape: "single",
+         stream: "notification",
+         group: {nil, nil, nil},
+         reasons: [_ | _] = reasons
+       }) do
+    Enum.all?(reasons, &topic_reason?/1)
+  end
+
+  defp valid_tag_row?(_), do: false
+
+  @doc "仅在本人原标签事实仍有读取依据时返回文章定位。"
+  def tag_location(recipient, id) do
+    with [%{occurrence: {"tag", _}} = row] <- facts(recipient, [id]),
+         {:ok, {ids, versions, locations}} <- tag_proofs(recipient, [row]),
+         true <- MapSet.member?(ids, id),
+         {:ok, :current} <- scoped_authorizer(recipient).(:versions, versions[id]),
+         {:ok, location} <- Map.fetch(locations, id) do
+      {:ok, location}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
 
   defp comment_access(_, []), do: {:ok, MapSet.new(), %{}}
 
@@ -436,11 +503,12 @@ defmodule GroupherServer.Messaging.NotificationAccess do
           type in ["edit", "publication"],
           do: id
 
+    tag_ids = for %{occurrence: {"tag", _}, notice_id: id} <- rows, do: id
     ticket_ids = for %{occurrence: {"ticket", _}, notice_id: id} <- rows, do: id
 
     read_post_ids =
       for %{occurrence: {type, _}, scope: {"binding", _}, read: true, notice_id: id} <- rows,
-          type in ["publication", "edit", "ticket"],
+          type in ["publication", "edit", "tag", "ticket"],
           do: id
 
     confirmed =
@@ -449,6 +517,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
           where: r.notice_id in ^ids and not is_nil(r.confirmed_at),
           where:
             is_nil(r.revoked_at) or (r.notice_id in ^article_mention_ids and r.type == "mention") or
+              (r.notice_id in ^tag_ids and r.type == "subscription") or
               (r.notice_id in ^read_post_ids and r.type == "subscription") or
               (r.notice_id in ^ticket_ids and r.type in ["ticket", "subscription"]),
           select: {r.notice_id, r.type, r.instance_ref, r.inbox_generation, r.revoked_at}
@@ -465,6 +534,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
 
       history =
         for {_, "subscription", ref, generation, _} <- revoked,
+            row.read or not match?({"tag", _}, row.occurrence),
             do: {"subscription_history", ref, generation}
 
       revoked_publication_mentions =
@@ -774,6 +844,7 @@ defmodule GroupherServer.Messaging.NotificationAccess do
   end
 
   defp source(%{occurrence: {type, _}}) when type in ["comment", "edit"], do: :comment
+  defp source(%{occurrence: {"tag", _}}), do: :tag
   defp source(%{occurrence: {"ticket", _}}), do: :ticket
   defp source(%{occurrence: {"resource_change", "solution:" <> _}}), do: :solution
   defp source(%{occurrence: {"interaction", _}}), do: :interaction

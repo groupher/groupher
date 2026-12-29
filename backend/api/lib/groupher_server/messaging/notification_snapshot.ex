@@ -363,6 +363,34 @@ defmodule GroupherServer.Messaging.NotificationSnapshot do
     if current == versions, do: {:ok, :current}, else: {:error, :stale_scan}
   end
 
+  @doc "读取原逻辑绑定的标签修订，缺失或中断的历史使用零值。"
+  def tag_versions(ids) do
+    rows =
+      Repo.all(from(i in BindingInstance, where: i.id in ^ids, select: {i.id, i.tag_revision}))
+
+    versions = Map.new(rows, fn {id, revision} -> {id, revision || 0} end)
+
+    if map_size(versions) == length(Enum.uniq(ids)) do
+      {:ok, versions}
+    else
+      {:error, :unavailable}
+    end
+  end
+
+  @doc "标签变化后使旧扫描失效，重读时重新核验原条件。"
+  def verify_tag_versions(versions) when map_size(versions) == 0, do: {:ok, :current}
+
+  def verify_tag_versions(versions) do
+    expected =
+      Map.new(versions, fn {"tag:" <> id, revision} -> {String.to_integer(id), revision} end)
+
+    if tag_versions(Map.keys(expected)) == {:ok, expected} do
+      {:ok, :current}
+    else
+      {:error, :stale_scan}
+    end
+  end
+
   @doc "批量复验管理员首发原绑定的开放和社区隐藏状态。"
   def verify_binding_visibility(dependencies) when map_size(dependencies) == 0 do
     {:ok, :current}
