@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { THREAD_PATH } from '~/const/thread'
+import { ARTICLE_THREAD, THREAD_PATH } from '~/const/thread'
 import Link from '~/platform/Link'
 import { articleSearch } from '~/query/search'
 import type { TArticleThread } from '~/spec'
@@ -77,7 +77,7 @@ export default function SearchResults({ community, accountScope, onClose }: TPro
             navigation='router'
             className={s.result}
             key={id}
-            href={`/${path.community}/${THREAD_PATH[path.thread]}/${path.innerId}`}
+            href={`/${path.community}/${THREAD_PATH[path.thread]}/${path.innerId}${path.thread === ARTICLE_THREAD.DOC ? '/doc' : ''}`}
             onClick={onClose}
           >
             <strong>{title}</strong>

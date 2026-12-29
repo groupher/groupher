@@ -14,6 +14,41 @@ vi.mock('~/platform/Link', () => ({
 }))
 
 describe('community article search', () => {
+  it.each([
+    ['DOC', '/xx/doc/42/doc'],
+    ['BLOG', '/xx/blog/42'],
+    ['CHANGELOG', '/xx/changelog/42'],
+  ])('links %s results to their detail route', async (thread, href) => {
+    const client = new QueryClient()
+    request.mockResolvedValueOnce({
+      searchOwnedArticles: {
+        entries: [
+          {
+            id: 'article-id',
+            title: 'Docker',
+            digest: 'Published',
+            upvotesCount: 0,
+            commentsCount: 0,
+            path: { community: 'xx', thread, innerId: '42' },
+          },
+        ],
+        endCursor: null,
+        hasNextPage: false,
+      },
+    })
+
+    render(
+      <QueryClientProvider client={client}>
+        <SearchResults community='xx' accountScope='user:reader' onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: thread } })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Docker' } })
+    fireEvent.click(screen.getByRole('button', { name: '搜索' }))
+    expect(await screen.findByRole('link')).toHaveAttribute('href', href)
+    client.clear()
+  })
+
   it('uses the current binding and clears the previous page if authorization expires', async () => {
     const client = new QueryClient()
     request

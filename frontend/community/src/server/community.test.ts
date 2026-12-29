@@ -2,6 +2,8 @@ import { GROUPHER_AUTH_TOKEN_COOKIE } from '@groupher/contracts/auth'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import {
+  loadBlog,
+  loadChangelog,
   loadTicket,
   loadArticleStats,
   loadPostTicketProgress,
@@ -56,6 +58,20 @@ it.each(['owner', 'member'])('社区与帖子读取沿用 %s 的请求身份', a
   }
   expect(JSON.parse(request.mock.calls[0][1].body).variables.userHasLogin).toBe(true)
   expect(state.headers.get('cache-control')).toBe('private, no-store')
+})
+
+it('登录时公开 Blog 和 Changelog 仍按匿名身份读取', async () => {
+  state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=member'
+  const request = vi.fn(async (_url: string, _init: { headers: { cookie?: string } }) =>
+    Response.json({ data: { blog: null, changelog: null } }),
+  )
+  vi.stubGlobal('fetch', request)
+  const data = { community: 'home', innerId: '23' }
+  await loadBlog({ data })
+  await loadChangelog({ data })
+  expect(request).toHaveBeenCalledTimes(2)
+  for (const [, init] of request.mock.calls) expect(init.headers.cookie).toBeUndefined()
+  expect(state.headers.get('cache-control')).toContain('public')
 })
 
 it('匿名公开引导保留缓存并按 Cookie 区分', async () => {
