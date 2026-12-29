@@ -576,9 +576,9 @@ test(
       users,
       sites,
     })
-    await preparePostList(owner, sites.community, community)
     const { title, markdown } = await publishPost(owner, community)
-    await recipient.goto(new URL(`/${community}/post`, sites.community).href)
+    const list = await recipient.goto(new URL(`/${community}/post`, sites.community).href)
+    expect(list?.status(), 'Private Post list must be accessible to the granted member').toBe(200)
     const href = await recipient
       .getByRole('link', { name: title, exact: true })
       .getAttribute('href')
