@@ -268,7 +268,7 @@ defmodule GroupherServer.EventHub.Registry do
 
   if @test_build do
     def validate(%{module: module, persistence: policy}, payload) do
-      apply(module, policy.validator, [payload])
+      GroupherServer.Test.EventHub.FixtureDispatch.validate(module, policy.validator, payload)
     end
   else
     def validate(_, _), do: false
@@ -362,7 +362,7 @@ defmodule GroupherServer.EventHub.Registry do
     {:ok, {scopes, topics?, recovery_seconds}} = options!()
 
     check!(
-      Enum.all?(@modules, &(not &1.__event_hub__().test_only)),
+      Enum.all?(@modules, &(not declaration(&1).test_only)),
       "test-only default declaration"
     )
 
@@ -449,7 +449,7 @@ defmodule GroupherServer.EventHub.Registry do
   if @test_build do
     @doc "显式装配隔离声明；不会加入应用默认路由。"
     def assemble_isolated!(modules, execution, unused, identity) do
-      check!(Enum.all?(modules, & &1.__event_hub__().test_only), "non-test declaration")
+      check!(Enum.all?(modules, &declaration(&1).test_only), "non-test declaration")
       assemble!(modules, execution, unused, [], identity)
     end
   else
@@ -459,6 +459,16 @@ defmodule GroupherServer.EventHub.Registry do
     end
   end
 
+  for module <- @declaration_modules do
+    defp declaration(unquote(module)), do: unquote(module).__event_hub__()
+  end
+
+  if @test_build do
+    defp declaration(module), do: GroupherServer.Test.EventHub.FixtureDispatch.declaration(module)
+  else
+    defp declaration(_), do: raise(ArgumentError, "unregistered event declaration")
+  end
+
   @doc "核对装配、执行责任及已知派生关系。"
   def assemble!(registered, execution, unused, derived, identity) do
     check!(
@@ -466,7 +476,7 @@ defmodule GroupherServer.EventHub.Registry do
       "missing identity"
     )
 
-    contracts = Enum.map(registered, & &1.__event_hub__())
+    contracts = Enum.map(registered, &declaration/1)
 
     check!(
       @test_build or Enum.all?(contracts, &(not &1.test_only)),

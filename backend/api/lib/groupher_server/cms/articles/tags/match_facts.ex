@@ -309,7 +309,7 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
 
   defp changed(instance, attrs, revision, tags) do
     with {:ok, %{post_topics: true} = registry} <- EventHub.live_registry(:post_subscriptions),
-         %{module: source, version: 1, listeners: [:controlled_topic_scan]} <-
+         %{module: Subs.TopicEvents, version: 1, listeners: [:controlled_topic_scan]} <-
            registry.events[:subs_post_topic_tags],
          %CMS.Model.PostPublication{} = fact <-
            Repo.get_by(CMS.Model.PostPublication, scope_ref: instance.id),
@@ -329,7 +329,7 @@ defmodule GroupherServer.CMS.Articles.Tags.MatchFacts do
         })
 
       with {:ok, row} <- insert(attrs, revision, 1, "tags", tags),
-           {:ok, %EventHub.Event{id: id}} <- source.tags_changed_in_transaction(fact, row) do
+           {:ok, %EventHub.Event{id: id}} <- Subs.topic_tags_changed_in_transaction(fact, row) do
         Repo.update(Ecto.Changeset.change(row, event_id: id))
       else
         {:error, _} = error -> error

@@ -29,6 +29,7 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
   @cms_adapter CMS.CommandPipelineAdapter
 
   @facades MapSet.new([
+             GroupherServer.Accounts.CollectFolders,
              GroupherServer.CMS.Articles,
              GroupherServer.CMS.Assets,
              GroupherServer.CMS.Comments,
@@ -286,15 +287,6 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
     |> Enum.sort()
   end
 
-  defp cms_module?(module) do
-    inspect(module)
-    |> then(
-      &(String.starts_with?(&1, "GroupherServer.CMS.") or
-          String.starts_with?(&1, "GroupherServer.AlertWall.") or
-          String.starts_with?(&1, "GroupherServer.ReviewBot."))
-    )
-  end
-
   defp pipeline_contracts do
     CompiledModules.production()
     |> Enum.filter(fn module ->
@@ -304,7 +296,8 @@ defmodule Mix.Tasks.Cms.Command.Pipeline do
       contracts =
         module.__pipeline_contracts__()
         |> Enum.map(&Map.put(&1, :module, module))
-        |> Enum.filter(&(&1[:adapter] == @cms_adapter and cms_module?(module)))
+        # 跨 Context 命令仍由同一适配器执行，调用图必须继续分析其全部阶段。
+        |> Enum.filter(&(&1[:adapter] == @cms_adapter))
 
       {module, contracts}
     end)

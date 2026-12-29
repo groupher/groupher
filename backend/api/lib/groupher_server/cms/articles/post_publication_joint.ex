@@ -154,7 +154,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
         %{fact: %PostPublication{post_generation: generation} = fact}
       )
       when is_integer(generation) do
-    with_topic_source(plan, fn source ->
+    with_topic_source(plan, fn ->
       case Repo.get_by(ArticleEvent,
              article_id: fact.target_ref,
              type: :publish,
@@ -162,7 +162,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
              after_snapshot_id: fact.selection_ref,
              source_community_id: fact.community_id
            ) do
-        %ArticleEvent{} = selection -> register_selections([fact], source, selection, domains)
+        %ArticleEvent{} = selection -> register_selections([fact], selection, domains)
         nil -> {:error, :topic_source_unverified}
       end
     end)
@@ -178,7 +178,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
         %{plan: plan, domains: domains},
         %ArticleEvent{type: :publish} = selection
       ) do
-    with_topic_source(plan, fn source -> capture_selections(source, selection, domains) end)
+    with_topic_source(plan, fn -> capture_selections(selection, domains) end)
   end
 
   defp with_topic_source(plan, register) do
@@ -186,9 +186,9 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
       {:ok, %{post_topics: true, scopes: scopes} = registry} ->
         if :search in scopes do
           with {:ok, :pass} <- MutationLock.verify_community_plan(plan),
-               %{version: 1, module: source, listeners: [:controlled_topic_scan]} <-
+               %{version: 1, module: Subs.TopicEvents, listeners: [:controlled_topic_scan]} <-
                  registry.events[:subs_post_topic_selection] do
-            register.(source)
+            register.()
           else
             {:error, _} = error -> error
             _ -> {:error, :topic_source_unverified}
@@ -208,7 +208,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
     end
   end
 
-  defp capture_selections(source, selection, domains) do
+  defp capture_selections(selection, domains) do
     facts =
       Repo.all(
         from(f in PostPublication,
@@ -224,12 +224,12 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
         )
       )
 
-    register_selections(facts, source, selection, domains)
+    register_selections(facts, selection, domains)
   end
 
-  defp register_selections([], _, _, _), do: {:ok, :no_publication}
+  defp register_selections([], _, _), do: {:ok, :no_publication}
 
-  defp register_selections(facts, source, selection, domains) do
+  defp register_selections(facts, selection, domains) do
     keys = Enum.map(facts, &{:article, :post, &1.target_ref, &1.scope_ref})
 
     with true <- Enum.all?(facts, &Map.has_key?(domains, &1.community_ref)),
@@ -239,7 +239,7 @@ defmodule GroupherServer.CMS.Articles.PostPublicationJoint do
         with {:ok, boundary} <- selection_boundary(fact, selection),
              revision = Map.put(revision, :private_boundary, boundary),
              {:ok, event} <-
-               source.selection_changed_in_transaction(
+               Subs.topic_selection_changed_in_transaction(
                  fact,
                  selection,
                  selection.operation_ref,

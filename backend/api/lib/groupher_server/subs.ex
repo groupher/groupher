@@ -8,6 +8,28 @@ defmodule GroupherServer.Subs do
 
   alias GroupherServer.Subs
 
+  @doc """
+  按原发布操作登记正式选版来源。
+
+  ## Examples
+
+      Subs.topic_selection_changed_in_transaction(fact, selection, selection.operation_ref, revision)
+  """
+  defdelegate topic_selection_changed_in_transaction(fact, selection, operation, revision),
+    to: Subs.TopicEvents,
+    as: :selection_changed_in_transaction
+
+  @doc """
+  按原绑定修订登记正式标签来源。
+
+  ## Examples
+
+      Subs.topic_tags_changed_in_transaction(fact, tag_revision)
+  """
+  defdelegate topic_tags_changed_in_transaction(fact, row),
+    to: Subs.TopicEvents,
+    as: :tags_changed_in_transaction
+
   @doc "发送前复核原资源和本人邮件授权。"
   defdelegate email_delivery_in_transaction(match_ref, recipient_id),
     to: Subs.EmailAuthorization,
