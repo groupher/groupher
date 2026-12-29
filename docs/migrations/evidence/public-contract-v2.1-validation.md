@@ -279,7 +279,7 @@ B6 真正 HTTP 入口的 16 个命令分别用 API 和手动 MCP 调用。无权
 
 [审查快照](public-contract-v2.1-reviewed.json) 与 V2 对照，59 个正式根均有变更，24 项原内容动作按资源重分配。19 个根共 41 个 UUID 参数承接旧 UUID 约束。B0 的 54 组限制中 51 组仍有 SDK 提示，3 组仅有 UUID，现由标量承接。逐根移除旧 UUID 提示后，其余限制和 V2 逐项相等。PublicInput 使用同一校验函数和常量导出提示，服务端检查窗口、嵌套过滤、选集、命令参数、来源、分页、内部更新等边界。UUID 与本地编号分开。SDK 预检仅帮助调用者。
 
-切换演练通过 Mix.Tasks.PublicContract.Cutover 在测试事务内使用相同的清单与撤销路径。B5 四张夹具凭据分别为同名分析动作 API、零 Grant API、旧内容动作手动 MCP 和 OAuth。B6 一张含潜在写权限的 API。无关 MCP 授权、重新签发的只读 API 和管理员 logger.read 保留。验证旧清单拒绝、空清单重复执行、旧授权不可用及 OAuth 生命周期检查失败。旧动作不自动授予新动作。真实凭据未操作。
+原分批撤销演练仅使用测试夹具。确认开放前均为内部测试凭据后，移除分批迁移任务和专用测试。以下历史测试数量保留原始记录。
 
 ## B7 8db53e73d
 
@@ -289,13 +289,13 @@ B6 真正 HTTP 入口的 16 个命令分别用 API 和手动 MCP 调用。无权
 
 SDK 13 文件 65 项、build、OAuth Worker/KV 同意、PKCE、刷新和撤销、Codex CLI 与官方 JS SDK 六项工具通过。Workspace 类型检查 2566 文件通过。前端 core 333 文件 1531 项通过。GraphQL 复杂度 API、MCP 和普通入口零失败，普通入口 10 个预期拒绝。
 
-最终合同只读报告差异为 []，七份恢复文件逐字节一致。Gate 生成脚本只在内容变化时写入。新增模块为 PublicInput（按编译类型校验外部受限参数并生成 SDK 提示）、public_contract.cutover（批次清单与原有审计事务的操作入口）、permissionLabel（管理与凭据页面共用翻译）及浏览器生命周期夹具。PublicAdmission 承接响应键与投影，M.Passport 负责授权，业务查询仍在 Resolver 和 CMS。已删除 AuthorizeApiField、旧开放标记、渠道权限名单及手写工具注册。每个新根只增一行 open。手写工具、独立 Zod、独立权限框架和 Resolver 按渠道分支均为零。
+最终合同只读报告差异为 []，七份恢复文件逐字节一致。Gate 生成脚本只在内容变化时写入。新增模块为 PublicInput（按编译类型校验外部受限参数并生成 SDK 提示）、permissionLabel（管理与凭据页面共用翻译）及浏览器生命周期夹具。PublicAdmission 承接响应键与投影，M.Passport 负责授权，业务查询仍在 Resolver 和 CMS。已删除 AuthorizeApiField、旧开放标记、渠道权限名单及手写工具注册。每个新根只增一行 open。手写工具、独立 Zod、独立权限框架和 Resolver 按渠道分支均为零。
 
 后端全量首轮 seed 946691 在独立重建库启动。监控检测器仍写死两组操作，直接比较编译 Schema 得到 59 个 API 根但仅有一个已登记根。已将 ApiRules 改为读取生成元数据，分组上限随目录派生，含 mixed 共 60 组。无数据库编译对照已通过，需在干净库复验。
 
 首轮 mix test --exclude skip_ci --max-cases 8 --no-color 耗时 537.5 秒，4350/4353 通过，3 失败，148 跳过，136 排除。定向复验在新建库重现 OAuth 夹具缺 community.read 和实验测试使用 profile 两处差异。按社区补齐独立授权，保留另一社区拒绝。实验测试改用编译 Schema 中真实实验声明，仍拒绝写入和关闭开关后的调用。API 检测器与 MCP 调用元数据改从 priv/monitor_operations.generated.json 读取，导出和只读检查同源，适配 Docker 仅读取后端目录的构建。修复后五个相关文件定向 12 通过，4 排除，3.7 秒。OAuth Worker 与真实 Phoenix 流程均通过。
 
-最终定向 13 个文件，seed 0，119 通过，18.0 秒。监控导出与全部 59 项正式操作逐项比对，采集字段一致。根合同 22 个动作，其中 16 个读取动作含本人身份，6 个命令动作。B5 阶段所有未撤销的 API 凭据均须评估并失效，MCP 旧内容授权及潜在新增动作按实际 Grant 列入清单。B6 处理 API 潜在写动作。整版发布两批在同一停流窗口执行，恢复签发后禁止重跑 B5。管理员需按业务范围逐项重新授权。
+最终定向 13 个文件，seed 0，119 通过，18.0 秒。监控导出与全部 59 项正式操作逐项比对，采集字段一致。根合同 22 个动作，其中 16 个读取动作含本人身份，6 个命令动作。
 
 最终全量在本树独立库 groupher_mcp_design_689bade57e8b718e_test 重新执行 drop、create、migrate 后运行 mix test --seed 946691 --exclude skip_ci --max-cases 8 --no-color。510.2 秒，4353 通过，0 失败，148 跳过，136 排除，总计 4637。排除标签为 skip_ci、later、performance、search_cutover。未运行全部浏览器场景、线上流量、生产切换和真实凭据清理。当前结果限本地隔离验收。合同、文档、数据库列名、差异检查及场景选择通过。
 

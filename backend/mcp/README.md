@@ -130,4 +130,4 @@ node scripts/prepare-client.mjs 'Second client' "$second_callback" "$mcp_client_
 
 ## 修改公开合同
 
-先运行 `pnpm contracts:check` 检查差异。修改业务 Schema 后运行 `pnpm contracts:generate`，用 `pnpm contracts:report docs/migrations/evidence/public-contract-v2-reviewed.json` 审查 Action、渠道、字段和参数变化。确认授权边界后更新审查快照，再运行只读检查。详见[迁移说明](../../docs/migrations/public-contract-v2.md)。
+先运行 `pnpm contracts:check` 检查差异。修改业务 Schema 后运行 `pnpm contracts:generate`，用 `pnpm contracts:report docs/migrations/evidence/public-contract-v2.1-reviewed.json` 审查 Action、渠道、字段和参数变化。确认授权边界后更新审查快照，再运行只读检查。详见[合同维护与验收](../../docs/migrations/public-contract-simplification.md)。

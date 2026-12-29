@@ -1,6 +1,6 @@
 # Groupher Public Contract V2.1 执行计划
 
-> 本地实施和验收进度见[逐批记录](evidence/public-contract-v2.1-validation.md)。接续 [V2](public-contract-v2.md) 的 P9，基线为 `docs/mcp-capability-design` 的 `8db53e73d`。[V2 验收](evidence/public-contract-v2-validation.md)记录已完成的行为。下文的现状描述以该基线为准，线上切换须另行执行。
+> 本地实施和验收进度见[逐批记录](evidence/public-contract-v2.1-validation.md)。接续 [V2](public-contract-v2.md) 的 P9，基线为 `docs/mcp-capability-design` 的 `8db53e73d`。[V2 验收](evidence/public-contract-v2-validation.md)记录已完成的行为。下文的现状描述以该基线为准，批次编号仅记录开发顺序。正式开放前的测试凭据统一撤销，按需重新签发。发布不执行凭据迁移。
 
 ## 重复授权发生在哪里
 
@@ -114,11 +114,11 @@ MCP SDK ───────── MCP 凭据 ─┴→ Auth.Actor → PublicAd
 | ticket.update 等写入 | 对应业务动作和依赖                                                                                 | Grant、实时资格、事务内锁定后复核                                     |
 | identity.read        | 认证本人，无社区授权项                                                                             | 本人和当前凭据范围                                                    |
 
-管理员面板按目录展示可分配动作。B0 盘点角色模板、种子及存量管理员授权。B5 移除旧 mcp.content.read，不自动分配拆出的权限，管理员由有权者逐项重新授予。无关权限保持不变。验证普通成员、仅文章管理、显式读取、Lord、Root、撤权和社区转私有，覆盖候选、签发、执行三段。
+管理员面板按目录展示可分配动作。B0 盘点角色模板、种子及存量管理员授权。管理员按业务资源独立授权。无关权限保持不变。验证普通成员、仅文章管理、显式读取、Lord、Root、撤权和社区转私有，覆盖候选、签发、执行三段。
 
 ## 实施批次
 
-按 B0 → B1 → B2 → B3a → B4 → B5 → B6 → B7 进行。B0 可直接开始。B1 至 B4 保持现有渠道范围。B3b 是独立的破坏性类型迁移，在 B4 生成链就绪后独立验收，不阻塞授权重构。B5 和 B6 各自以完整的提供方、生成物、消费者和权限变更为切换单位。每批把基线提交、命令、场景、结果及未通过项追加到实施时新建的 `docs/migrations/evidence/public-contract-v2.1-validation.md`，保留 V2 验收记录。
+按 B0 → B1 → B2 → B3a → B4 → B5 → B6 → B7 进行。B0 可直接开始。B1 至 B4 保持现有渠道范围。B3b 是独立的破坏性类型迁移，在 B4 生成链就绪后独立验收，不阻塞授权重构。每批把基线提交、命令、场景、结果及未通过项追加到实施时新建的 `docs/migrations/evidence/public-contract-v2.1-validation.md`，保留 V2 验收记录。
 
 ### B0　冻结事实，只出报告
 
@@ -149,7 +149,7 @@ MCP SDK ───────── MCP 凭据 ─┴→ Auth.Actor → PublicAd
 
 - 按 B0 清单逐项替换 public_limits。保留 GraphQL 类型、默认值和错误路径，禁止增加校验 DSL。同步检查浏览器变量声明、生成客户端及自定义 Scalar 的序列化。
 - 在 `backend/mcp/src/{public-contract,server,tools}.ts` 核查 registerTool、handler 和 client。保留 Zod 作为 MCP SDK 的输入适配，从 SDL 推导。SDK 已解析的同一输入不重复 safeParse，独立直调入口仍需校验。测试工具发现、默认选集、合并片段、非法指令零传输和字段错误定位。
-- 退出条件为 54 个根的每条原限制都有承接测试，按 B0 逐项证明已有凭据可接受的参数和有效能力未扩大。等价替换后删除对应 public_limits。可能放宽限制或无法证明等价的条目保留原约束并列入 B5，在失效和切换完成时一并替换清零。SDK 与直接调用都不能绕过服务端规则。
+- 退出条件为 54 个根的每条原限制都有承接测试，按 B0 逐项证明已有凭据可接受的参数和有效能力未扩大。等价替换后删除对应 public_limits。可能放宽限制或无法证明等价的条目保留原约束并列入 B5，在共享校验就绪后替换清零。SDK 与直接调用都不能绕过服务端规则。
 
 ### B3b　独立迁移 UUID Scalar
 
@@ -168,24 +168,12 @@ MCP SDK ───────── MCP 凭据 ─┴→ Auth.Actor → PublicAd
 - 全面检查 `frontend/core/unit/DsbThread/ThirdPart/Credentials` 的 CredentialForm、GrantAdder、GrantEditor、GrantCommunity、McpDrawer、index 和 API 详情，以及 Admin/PermissionChecklist。创建、添加、编辑、锁定项、详情共用已有权限展示和中英文文案。删除 analysis.web.read 分支，核对 logger.read、logger.user.read 等特例，把真实业务依赖归回目录，保留依赖锁定行为。禁止组件内维护权限名单。
 - 更新凭据单测、`workspace-api-tokens/lifecycle.spec.ts`、`workspace/monitor.live.spec.ts` 和产品、架构、MCP 使用文档。删除“API 只能看分析”的旧断言。相同用户、社区和查询条件下读取候选及文案一致，分别勾选不同动作，签发、编辑和撤销一张不改变另一张。
 
-#### B5 与 B6 每次切换都执行
-
-1. 按凭据、社区、模式和授权类型对比切换前后可调用操作、参数、可选字段、数据范围、依赖及副作用。覆盖同名扩权如 analysis.web.read、旧动作拆分及未来恢复用户权限后可能激活的旧 Grant。无法证明等价的列入失效清单，记录数量和原因，不记录密钥。
-2. 先暂停受影响的调用、签发、编辑和 OAuth 刷新，排空在途请求，复算增量。复用已有撤销和缓存清理，使受影响凭据、会话及刷新链失效。验证旧令牌、刷新和缓存命中均不能恢复权限。未完成则维持关闭。
-3. 在流量关闭期间同步更新管理员授权、提供方、消费者和生成物，确认所有实例退出旧版本，禁止新旧版本混合承接请求。验证旧授权不可用、无关授权未变，再恢复签发、重新授权并小范围验收，最后恢复流量。失败按文末回滚，失效授权不复活。
-
-隔离演练和授权后的切换使用同一个任务。在完整仓库的 backend/api 下执行 `mix public_contract.cutover B5`，把 JSON 保存到受控目录。任务在运行时读取仓库内 V2 和 V2.1 两份审查快照，须使用与目标版本一致的完整仓库。核对目标数据库、凭据编号、模式、类型、每个社区的动作及管理员权限。B5 处理全部未撤销 API 凭据，包括零 Grant，因为本人查询新增可达。MCP 处理旧内容动作及可激活新读动作的凭据。B6 使用 `mix public_contract.cutover B6`，核对已有写动作的 API 凭据。两批均按存量授权判断，包含当前用户失权的情况。
-
-关闭入口与签发并确认在途调用结束后，使用 `mix public_contract.cutover B5 --apply 清单文件` 或对应 B6 命令。事务内重新比对清单并通过 Accounts 撤销，记录管理审计。B5 删除管理员旧键并递增 revision。清单变化或复查仍有待处理项时回滚。复查相同批次返回零后，等待委托失效，验证旧 OAuth 刷新拒绝、未受影响授权可用，再按业务动作重新授权。禁止恢复旧授权。清单只在受控目录保存，禁止归档密钥。
-
-整版切换时，最终代码同时包含 API 查询和写入。必须在同一次停流窗口内依次完成 B5、B6 的清单生成、审查、执行和零项复查，期间保持签发关闭。两批通过后才恢复签发和流量。恢复签发后禁止重新生成 B5 清单并执行，否则会撤销新签发的 API 凭据。
-
 B5 退出条件为普通业务 public_limits 清零、43 个 Query 按资格可达，API 写入仍为零，混合根 HTTP、两种凭据独立撤销、旧权限失效和中英文 UI 均通过。
 
 ### B6　单独开放 API Mutation
 
 - 接通 API Mutation 的参数、字段准入、命令和 `extensions.command`。本期按以下默认方案验收。API 查询支持多根，MCP 保持单根。写请求只接受一个有效根响应键，以匹配单份命令状态。静态准入先检查所有分支，包括条件跳过的写根。再计算有效响应键，两个实际执行的写别名须在首个副作用前整体拒绝。MCP 工具继续在传输前拒绝条件指令。API 写按自身授权执行，手动 MCP 写仍需客户端与服务端双开关，OAuth 只读。
-- 复用 B5 切换顺序，再开放 API 写授权和 16 个写根。请求中无有效写根或有多个响应键均在执行前拒绝。覆盖重复同键片段、两个别名、指令、断连、冲突、并发重试、撤权、事务复核、审计及提交后非空失败。验证开关与 OAuth 负例。
+- 开放 API 写授权和 16 个写根。请求中无有效写根或有多个响应键均在执行前拒绝。覆盖重复同键片段、两个别名、指令、断连、冲突、并发重试、撤权、事务复核、审计及提交后非空失败。验证开关与 OAuth 负例。
 - 退出条件为每个写根均有 API 和 MCP 允许及拒绝证据，同一命令最多产生一次副作用，全部正式能力按同等条件展示和授权。
 
 ### B7　端到端验收与交付
@@ -204,7 +192,7 @@ B5 退出条件为普通业务 public_limits 清零、43 个 Query 按资格可�
 从工作树根执行。第一组用于 B0 和后端各批定向复验。数据库使用本树独立测试库，先核对连接目标。后端改动完成后按项目流程在干净隔离库执行一次全量。
 
 ```sh
-pnpm contracts:report docs/migrations/evidence/public-contract-v2-reviewed.json
+pnpm contracts:report docs/migrations/evidence/public-contract-v2.1-reviewed.json
 (
   cd backend/api &&
   GRAPHQL_CONTRACT_SQL_EVIDENCE=1 mix test \
@@ -235,4 +223,4 @@ git diff --check
 
 按[场景验收指南](../infra/tooling/acceptance/scenarios.md)通过本树 Dev Hub 在 /home/xx 跑真实浏览器凭据生命周期与监控场景。记录环境、耗时、SQL、通过、跳过和未跑项。无法运行的场景标记阻塞，不能引用 P9 代替本轮结果。
 
-交付时附 B0 对照表、逐批证据、生成差异审查和重授权清单。若出现越权、重复写或审计丢失，停止开放受影响入口，整组撤回提供方与消费者变更。已失效凭据保持失效，禁止恢复旧授权作为回滚手段。
+交付时附 B0 对照表、逐批证据和生成差异审查。若出现越权、重复写或审计丢失，停止开放受影响入口，整组撤回提供方与消费者变更。已失效凭据保持失效，禁止恢复旧授权作为回滚手段。
