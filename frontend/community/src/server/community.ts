@@ -217,7 +217,9 @@ const loadArticleStats = createServerFn({ method: 'POST', strict: false })
         thread: data.thread,
         innerIds: data.innerIds,
       },
-      getAuthToken(),
+      null,
+      // 统计只提供公开投影，私有社区没有公开批次。
+      { allowErrorCodes: [5504] },
     )
     return (result.data?.articleStats ?? []).map(normalizeArticleStats)
   })
@@ -298,9 +300,14 @@ const loadPostTicketProgress = createServerFn({ method: 'GET', strict: false })
     setCommunityPageCacheHeaders(data.community, [
       CACHE_TAG.articlesCache(data.community, THREAD.POST),
     ])
-    const result = await fetchGraphQL<ResultOf<typeof postTicketProgressDocument>>(
-      postTicketProgressDocument,
-      { community: data.community, postInnerIds: data.postInnerIds },
+    const token = getAuthToken()
+    if (token) setPrivateCacheHeader()
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof postTicketProgressDocument>>(
+        postTicketProgressDocument,
+        { community: data.community, postInnerIds: data.postInnerIds },
+        token,
+      ),
     )
     return (result.data?.postTicketProgress ?? []) as unknown as readonly TPostTicketProgress[]
   })
