@@ -14,6 +14,7 @@ import {
   GROUPHER_EXPECTED_ACCOUNT_HEADER,
   GROUPHER_USER_AUTHORIZATION_HEADER,
 } from '@groupher/contracts/headers'
+import { WIDGET_GRAPHQL_ROUTE } from '@groupher/contracts/widget'
 import {
   CONTENT_PUBLISH_OPERATIONS,
   type TContentPublishOperation,
@@ -488,7 +489,7 @@ export const handleWidgetPostRequest = async (
   const environment = options.environment ?? process.env
   const fetcher = options.fetcher ?? fetch
   const api = phoenixEndpoint(environment)
-  const admission = new URL('/api/graphql', api)
+  const admission = new URL(WIDGET_GRAPHQL_ROUTE, api)
   admission.searchParams.set('widgetId', ids[0])
   const cors = await fetcher(admission, {
     method: 'OPTIONS',

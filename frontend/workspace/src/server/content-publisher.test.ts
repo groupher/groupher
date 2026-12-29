@@ -482,7 +482,7 @@ it.each([
     ]
     const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'OPTIONS') {
-        expect(String(url)).toBe('https://api.example/api/graphql?widgetId=' + id)
+        expect(String(url)).toBe('https://api.example/api/widget/graphql?widgetId=' + id)
         return new Response(null, {
           status: 204,
           headers: { 'access-control-allow-origin': origin },
@@ -522,7 +522,7 @@ it.each([
       {
         fetcher,
         serviceAuthClient,
-        environment: { GRAPHQL_ENDPOINT: 'https://api.example/graphiql' },
+        environment: { GRAPHQL_ENDPOINT: 'https://api.example/graphql' },
       },
     )
     expect(response.headers.get('access-control-allow-origin')).toBe(origin)
