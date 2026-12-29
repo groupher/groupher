@@ -10,6 +10,7 @@ import { Route as Ticket } from './ticket/$id'
 const state = vi.hoisted(() => ({
   request: vi.fn(),
   restricted: false,
+  accountScope: 'user:member',
   ticket: { innerId: 23, title: 'Ticket', feedbackSummary: {}, updates: [], sources: [] },
 }))
 
@@ -24,7 +25,12 @@ vi.mock('@tanstack/react-router', () => ({
   }),
 }))
 vi.mock('@community/query/queries', () => ({
-  communityQueries: { ticket: () => ({ queryKey: ['ticket'], queryFn: () => state.ticket }) },
+  communityQueries: {
+    ticket: (_community: string, _id: number, scope: string) => ({
+      queryKey: ['ticket', scope],
+      queryFn: () => state.ticket,
+    }),
+  },
 }))
 vi.mock('@community/query/restrictedResource', () => ({}))
 vi.mock('@community/server/public-path', () => ({}))
@@ -38,7 +44,7 @@ vi.mock('~/unit/KanbanThread/Feedback/Summary', () => ({ default: () => null }))
 vi.mock('~/unit/MentionsGraph', () => ({ default: () => null }))
 vi.mock('~/platform', () => ({ Link: 'a' }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
-vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:member' }) }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: state.accountScope }) }))
 vi.mock('~/stores/community/hooks', () => ({
   default: () => ({ slug: 'home', subscriptionChoicesEnabled: true }),
 }))
@@ -78,6 +84,7 @@ const resources = [
 
 beforeEach(() => {
   state.restricted = false
+  state.accountScope = 'user:member'
   state.request.mockReset()
 })
 
@@ -152,4 +159,34 @@ it.each(resources)('$label 授权复核失败时拒绝操作', async ({ route })
   renderRoute(route)
   expect((await screen.findByRole('alert')).textContent).toBe('暂时无法读取订阅')
   expect(screen.queryByRole('button', { name: '订阅' })).toBeNull()
+})
+
+it('切号时不回显旧工单及旧订阅，重授后仅显示新选择', async () => {
+  const Page = Ticket.options.component as ComponentType
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <Page />
+    </QueryClientProvider>
+  )
+  state.request.mockResolvedValue({
+    ticketSubscriptionChoice: {
+      scopeRef: '19',
+      current: { subscriptionId: '31', revision: 1, paused: false, emailEnabled: true },
+    },
+  })
+  const view = render(page())
+  await screen.findByText('关闭邮件提醒')
+  state.accountScope = 'user:other'
+  state.request.mockResolvedValue({ ticketSubscriptionChoice: null })
+  view.rerender(page())
+  expect(screen.queryByText('Ticket')).toBeNull()
+  expect(screen.queryByText('关闭邮件提醒')).toBeNull()
+  await waitFor(() => expect(client.isFetching()).toBe(0))
+  expect(screen.queryByText('取消订阅')).toBeNull()
+  state.accountScope = 'user:member'
+  state.request.mockResolvedValue({ ticketSubscriptionChoice: { scopeRef: '19', current: null } })
+  view.rerender(page())
+  await screen.findByText('订阅')
+  expect(screen.queryByText('关闭邮件提醒')).toBeNull()
 })

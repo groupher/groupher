@@ -21,6 +21,7 @@ import { parseDashboard, parseWallpaper } from '~/lib/ssr/parse'
 import { normalizeArticleStats } from '~/query/articleStatsNormalize'
 import { normalizeCommentPage, type TCommentCollection } from '~/query/commentPage'
 import { toArticlePageFilter } from '~/query/filter'
+import { projectTicket } from '~/query/ticket'
 import { articleStats as articleStatsDocument } from '~/schemas/pages/articleStats'
 import { blog as blogDocument } from '~/schemas/pages/blog'
 import { changelog, changelogPage } from '~/schemas/pages/changelog'
@@ -286,10 +287,10 @@ const loadTicket = createServerFn({ method: 'GET', strict: false })
         community: data.community,
         innerId: data.innerId,
       },
-      null,
+      getAuthToken(),
       { allowErrorCodes: [6301] },
     )
-    return result.data?.ticket ?? null
+    return projectTicket(result.data?.ticket ?? null)
   })
 
 const loadPostTicketProgress = createServerFn({ method: 'GET', strict: false })
