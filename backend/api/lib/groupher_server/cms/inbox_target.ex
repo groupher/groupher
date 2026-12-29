@@ -27,7 +27,7 @@ defmodule GroupherServer.CMS.InboxTarget do
       with %BindingInstance{closed_at: nil, article_id: ticket} <-
              Repo.get(BindingInstance, row.scope),
            {:ok, community} <- community(viewer, row.scope, ticket, nil),
-           {:ok, targets} <- Tickets.public_activity_targets(community, [ticket]) do
+           {:ok, targets} <- Tickets.Query.subscription_activity_target(community, ticket, viewer) do
         case targets do
           %{^ticket => %{title: title, url: url}} -> {:ok, %{title: title, url: url}}
           _ -> {:ok, %{}}

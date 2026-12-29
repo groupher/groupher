@@ -740,6 +740,11 @@ defmodule GroupherServer.CMS do
     to: __MODULE__.Communities.Subscriptions.Policy,
     as: :post_scope
 
+  @doc "按社区编号定位 Ticket 订阅候选，后续由本人选择命令授权。"
+  defdelegate ticket_subscription_article(site, inner_id, actor),
+    to: __MODULE__.Tickets.NoticeAuthority,
+    as: :subscription_article
+
   @doc "回执读回时复核原 Post 公开范围及本人权限。"
   defdelegate read_post_subscription_scope(article, actor, scope),
     to: __MODULE__.Communities.Subscriptions.Policy,

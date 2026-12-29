@@ -289,22 +289,22 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
 
   @doc "按公开 Ticket 路径读取本人进展订阅。"
   def ticket_subscription_choice(root, args, info) do
-    with {:ok, params} <- ticket_subscription_params(args) do
+    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user) do
       post_subscription_choice(root, params, info)
     end
   end
 
   @doc "按原绑定更新本人 Ticket 进展订阅。"
   def update_ticket_subscription(root, args, info) do
-    with {:ok, params} <- ticket_subscription_params(args) do
+    with {:ok, params} <- ticket_subscription_params(args, info.context.cur_user) do
       update_post_subscription(root, params, info)
     end
   end
 
-  defp ticket_subscription_params(%{community: site, inner_id: inner_id} = args) do
-    case CMS.public_ticket(site, inner_id) do
-      {:ok, %{article: article}} ->
-        {:ok, Map.merge(args, %{article: %{article | community: site}, option: :ticket_activity})}
+  defp ticket_subscription_params(%{community: site, inner_id: inner_id} = args, actor) do
+    case CMS.ticket_subscription_article(site, inner_id, actor) do
+      {:ok, article} ->
+        {:ok, Map.merge(args, %{article: article, option: :ticket_activity})}
 
       {:error, _} = error ->
         error

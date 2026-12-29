@@ -71,8 +71,11 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   event(:subs_ticket_scan,
     required: @scope ++ [:cursor, :actor_id, :action, :activity_ref, :sequence],
+    optional: [:private_boundary],
     identity: [:origin_ref, :cursor],
-    compare: (@scope -- [:origin_ref]) ++ [:actor_id, :action, :activity_ref, :sequence],
+    compare:
+      (@scope -- [:origin_ref]) ++
+        [:actor_id, :action, :activity_ref, :sequence, :private_boundary],
     validator: :valid_ticket?,
     require_suboperation: true
   )
@@ -187,12 +190,17 @@ defmodule GroupherServer.Subs.ResourceEvents do
   @doc "同一 Ticket 活动在真实业务事务中冻结一次规则边界。"
   def register_ticket(original, instance, operation) do
     if Subs.Config.resource_enabled?() do
-      with {:ok, domains} <- Subs.Query.available_boundaries([instance.community_ref]) do
+      with {:ok, boundary} <-
+             CMS.private_membership_boundary_in_transaction(instance.community_id),
+           {:ok, domains} <- Subs.Query.available_boundaries([instance.community_ref]) do
         case domains[instance.community_ref] do
           %{post_enabled_from_boundary: start} = domain when is_integer(start) ->
             payload =
               scope(original.occurrence_ref, instance, domain)
               |> Map.merge(Map.take(original, [:actor_id, :action, :activity_ref, :sequence]))
+
+            payload =
+              if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
 
             scan(
               :subs_ticket_scan,
@@ -212,7 +220,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   @doc false
   def valid_ticket?(payload) do
-    valid_scan?(payload) and uuid?(payload.activity_ref) and
+    valid_scan?(payload) and valid_private_boundary?(payload) and uuid?(payload.activity_ref) and
       is_integer(payload.actor_id) and payload.actor_id > 0 and
       is_integer(payload.sequence) and payload.sequence > 0 and
       payload.action in ["published", "work_status_changed", "ticket_update"]

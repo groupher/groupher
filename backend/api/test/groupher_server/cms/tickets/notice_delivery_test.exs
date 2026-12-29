@@ -57,7 +57,43 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     {:ok, late} = db_insert(:user, login: "late_" <> suffix)
     slug = "ticket-" <> suffix
     {:ok, site} = mock_community(owner, %{slug: slug, aka: slug, title: slug})
-    {^site, post, _, _} = mock_article(:post, site, owner)
+
+    post =
+      if context[:private_ticket] do
+        params = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
+
+        assert {:ok, %{boundary: 1}} =
+                 CMS.update_private_membership(site, owner, Ecto.UUID.generate(), params)
+
+        grant = %{params | action: :grant, user_id: actor.id, boundary: 1}
+
+        assert {:ok, %{boundary: 2}} =
+                 CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+
+        assert {:ok, %{boundary: 3}} =
+                 CMS.update_private_membership(site, owner, Ecto.UUID.generate(), %{
+                   grant
+                   | user_id: reader.id,
+                     boundary: 2
+                 })
+
+        attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+        attrs =
+          attrs
+          |> Map.delete(:body)
+          |> Map.put(:body_bag, mock_body_bag(mock_rich_text("Ticket source")))
+
+        assert {:ok, %{article: post}} =
+                 CMS.Articles.create_and_publish_article(site, :post, attrs, owner,
+                   command_id: Ecto.UUID.generate()
+                 )
+
+        post
+      else
+        {^site, post, _, _} = mock_article(:post, site, owner)
+        post
+      end
 
     permissions =
       Map.new(
@@ -93,6 +129,120 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     }
 
     ctx
+  end
+
+  @tag :subscription_source
+  @tag :private_ticket
+  test "私有 Ticket 只投递连续成员的原公开进展，撤权重授不恢复", ctx do
+    alias GroupherServer.Subs
+    assert {:ok, _} = publish(ctx, Ecto.UUID.generate())
+    article = %CMS.Model.Article{id: ctx.ticket.id, thread: :ticket, community: ctx.site}
+    assert {:error, _} = Subs.post_choice(article, ctx.late, :ticket_activity)
+
+    assert {:ok, %{scope_ref: scope, current: nil}} =
+             Subs.post_choice(article, ctx.reader, :ticket_activity)
+
+    assert {:ok, ticket} = CMS.internal_ticket(ctx.site, ctx.ticket.id, ctx.actor)
+    assert {:error, _} = CMS.public_ticket(ctx.site, ticket.inner_id)
+    path = %{community: ctx.site.slug, innerId: ticket.inner_id}
+
+    query = """
+    query TicketSubscriptionChoice($community: String!, $innerId: Int!) {
+      ticketSubscriptionChoice(community: $community, innerId: $innerId) { scopeRef }
+    }
+    """
+
+    assert %{"scopeRef" => ref} = gq_query(simu_conn(:user, ctx.reader), query, path)
+    assert ref == to_string(scope)
+
+    input = %{
+      action: :select,
+      option: :ticket_activity,
+      scope_ref: scope,
+      subscription_id: 0,
+      revision: 0
+    }
+
+    assert {:error, _} = Subs.update_post(article, ctx.late, Ecto.UUID.generate(), input)
+
+    mutation = """
+    mutation UpdateTicketSubscription($community: String!, $innerId: Int!, $scopeRef: ID!, $commandId: ID!) {
+      updateTicketSubscription(
+        community: $community, innerId: $innerId, scopeRef: $scopeRef, commandId: $commandId,
+        action: SELECT, subscriptionId: "0", revision: 0
+      ) { current { subscriptionId revision } }
+    }
+    """
+
+    vars = Map.merge(path, %{scopeRef: ref, commandId: Ecto.UUID.generate()})
+
+    assert %{"current" => %{"revision" => 1}} =
+             gq_query(simu_conn(:user, ctx.reader), mutation, vars)
+
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = update(ctx, :public, nil, command)
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+    record = Repo.get_by!(Model.Event, type: "subs_ticket_scan", operation_ref: operation)
+    assert record.payload["private_boundary"] == 3
+    assert events(command) == []
+
+    assert {:ok, source} =
+             EventHub.source_event(
+               Subs.ResourceEvents.registry!(),
+               record.id,
+               :subs_ticket_scan,
+               1
+             )
+
+    invalid = %{source | payload: Map.delete(source.payload, :private_boundary)}
+
+    assert {:error, :invalid_ticket_notice} =
+             Repo.transact_result(fn ->
+               CMS.verify_ticket_subscription_in_transaction(invalid)
+             end)
+
+    assert {:ok, :completed} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.handle(source, nil) end)
+
+    match =
+      Repo.get_by!(Subs.Model.Match, recipient_id: ctx.reader.id, source_event_id: record.id)
+
+    assert match.private_boundary == 3 and is_integer(match.member_id)
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+
+    assert {:ok, %{entries: [%{id: display, read_ref: ref}]}} =
+             Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+
+    assert {:ok, %{url: url, title: title}} =
+             Messaging.inbox_detail(ctx.reader.id, to_string(display))
+
+    assert url =~ "/#{ctx.site.slug}/ticket/#{ticket.inner_id}"
+    assert title == ticket.title
+    assert {:error, _} = Messaging.inbox_detail(ctx.late.id, to_string(display))
+    assert {:error, _} = Messaging.confirm_inbox(ctx.late.id, ref)
+    revoke = %{action: :revoke, user_id: ctx.reader.id, member_id: match.member_id, boundary: 3}
+
+    assert {:ok, %{boundary: 4}} =
+             CMS.update_private_membership(ctx.site, ctx.owner, Ecto.UUID.generate(), revoke)
+
+    assert {:error, _} = Subs.post_choice(article, ctx.reader, :ticket_activity)
+
+    assert {:ok, %{boundary: 5}} =
+             CMS.update_private_membership(ctx.site, ctx.owner, Ecto.UUID.generate(), %{
+               revoke
+               | action: :grant,
+                 boundary: 4,
+                 member_id: 0
+             })
+
+    assert {:ok, %{current: nil}} = Subs.post_choice(article, ctx.reader, :ticket_activity)
+
+    assert {:ok, :terminated} =
+             Repo.transact_result(fn -> Subs.ResourceEvents.delivery_eligibility(match) end)
+
+    assert {:ok, _} = Repo.transact_result(fn -> Subs.ResourceEvents.deliver(match) end)
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(ctx.reader.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.confirm_inbox(ctx.reader.id, ref)
   end
 
   @tag :subscription_source
@@ -342,6 +492,7 @@ defmodule GroupherServer.Test.CMS.Tickets.NoticeDeliveryTest do
     EventHub.install_registry!()
 
     assemblies = Application.get_env(:groupher_server, :event_hub_test_assemblies)
+
     Application.put_env(:groupher_server, :event_hub_test_assemblies, [
       EventHub.registry!().event_names,
       CMS.Articles.PostPublicationJoint.registry!().event_names

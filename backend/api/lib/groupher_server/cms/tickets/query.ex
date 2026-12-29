@@ -50,17 +50,27 @@ defmodule GroupherServer.CMS.Tickets.Query do
   def default_page_size, do: @default_size
 
   @doc "Loads a source Post through the canonical public Gate. The caller owns mutation locks."
-  def source_post(community, post_id) do
+  def source_post(community, post_id, viewer \\ nil) do
     scope = CMS.Gate.Context.Scope.Article.public(:post)
 
-    with {:ok, public_post_ids} <- CMS.Tickets.PublicPosts.ids_query(community.id),
-         %Ecto.Query{} = query <- CMS.Gate.scope(Article, nil, :read, scope),
+    with %Ecto.Query{} = query <- CMS.Gate.scope(Article, viewer, :read, scope),
          %Article{} = post <-
            query
            |> where(
              [article, ...],
-             article.id == ^post_id and as(:gate_community).id == ^community.id and
-               article.id in subquery(public_post_ids)
+             article.id == ^post_id and as(:gate_community).id == ^community.id
+           )
+           |> where(
+             [article],
+             not exists(
+               from(r in CMS.Model.ArticleReviewBlock,
+                 where:
+                   r.article_id == parent_as(:gate_article_lifecycle).article_id and
+                     is_nil(r.resolved_at),
+                 where: is_nil(r.community_id) or r.community_id == ^community.id,
+                 select: 1
+               )
+             )
            )
            |> Repo.one(),
          %ArticlePublic{} = public <- Repo.get(ArticlePublic, post.id),
@@ -465,13 +475,26 @@ defmodule GroupherServer.CMS.Tickets.Query do
   @doc "Returns current public Ticket targets for Article Activity within one Community."
   def public_activity_targets(community, ticket_ids)
       when is_list(ticket_ids) and length(ticket_ids) <= 20 do
+    activity_targets(community, ticket_ids, nil, TicketContext.public(community))
+  end
+
+  def public_activity_targets(_community, _ticket_ids) do
+    {:error, ErrorCat.invalid_ticket_content()}
+  end
+
+  @doc "站内详情仅按本人现在可读的已发布用户 Ticket 解析目标。"
+  def subscription_activity_target(community, ticket_id, viewer) do
+    activity_targets(community, [ticket_id], viewer, TicketContext.subscription(community))
+  end
+
+  defp activity_targets(community, ticket_ids, viewer, context) do
     case Enum.uniq(ticket_ids) do
       [] ->
         {:ok, %{}}
 
       ids ->
         with {:ok, %Ecto.Query{} = scope} <-
-               CMS.Gate.scope(TicketState, nil, :read, TicketContext.public(community)) do
+               CMS.Gate.scope(TicketState, viewer, :read, context) do
           targets =
             scope
             |> where([ticket_state: state], state.article_id in ^ids)
@@ -500,10 +523,6 @@ defmodule GroupherServer.CMS.Tickets.Query do
           {:ok, targets}
         end
     end
-  end
-
-  def public_activity_targets(_community, _ticket_ids) do
-    {:error, ErrorCat.invalid_ticket_content()}
   end
 
   @doc "Returns public User Tickets linked to one Post in the supplied Community."

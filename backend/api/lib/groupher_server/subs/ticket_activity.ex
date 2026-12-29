@@ -19,6 +19,8 @@ defmodule GroupherServer.Subs.TicketActivity do
   def fact(%{payload: data, meta: meta}) do
     %{
       option_type: :ticket_activity,
+      private_boundary: data[:private_boundary],
+      community_id: community_id(data),
       actor_id: data.actor_id,
       target_ref: data.target_ref,
       scope_ref: data.scope_ref,
@@ -33,6 +35,12 @@ defmodule GroupherServer.Subs.TicketActivity do
       post_enabled_from_boundary: data.enabled_from
     }
   end
+
+  defp community_id(%{private_boundary: _} = data) do
+    GroupherServer.Repo.get!(CMS.Model.BindingInstance, data.scope_ref).community_id
+  end
+
+  defp community_id(_), do: nil
 
   @doc "复核原活动、规则和当前授权。"
   def verify(match) do
