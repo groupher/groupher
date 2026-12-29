@@ -3,7 +3,11 @@
     "id": "accounts.inbox",
     "checks": {
       "e2e": {
-        "tests": ["community.account.inbox-isolation", "community.account.inbox-private-edit"]
+        "tests": [
+          "community.account.inbox-isolation",
+          "community.account.inbox-private-edit",
+          "community.account.inbox-private-post"
+        ]
       }
     }
   }
