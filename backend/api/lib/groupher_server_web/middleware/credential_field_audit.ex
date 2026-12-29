@@ -10,12 +10,6 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   alias Auth.Actor
 
   @impl true
-  def call(%{context: %{mcp_request: true, mcp_action: action}} = resolution, :capture_mcp) do
-    community = resolution.arguments[:community] || resolution.arguments[:community_ref]
-    grant = Auth.grant_for_community(resolution.context[:actor], community)
-    capture(resolution, action, grant)
-  end
-
   def call(%{private: %{__MODULE__ => field}} = resolution, :record) do
     result = if field.denial, do: "deny", else: "allow"
     reason = field.denial || if(field.action == "identity.read", do: "identity", else: "ok")

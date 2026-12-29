@@ -4,12 +4,9 @@ defmodule GroupherServer.Monitor.McpCallContractTest do
   alias GroupherServer.Monitor
   alias Monitor.Mcp.Model.Call
 
-  @contract Application.app_dir(:groupher_server, "priv/mcp-call-contract.json")
-            |> File.read!()
-            |> Jason.decode!()
-
   test "accepts every generated MCP tool, including those without a diagnostic summary" do
-    for %{"tool" => tool, "summary" => fields} <- @contract do
+    for %{"tool" => tool} = entry <- Call.contract() do
+      fields = entry["summary"] || %{}
       attrs = call(tool)
       assert Call.changeset(attrs).valid?, "expected basic Calls for #{tool}"
 
@@ -28,18 +25,18 @@ defmodule GroupherServer.Monitor.McpCallContractTest do
   end
 
   test "rejects unapproved summary fields and values for the registered tool" do
-    pages = call("community_analysis_pages")
+    pages = call("analysis_trend_pages")
     assert Call.changeset(Map.put(pages, :summary, %{"received" => "REFERRER"})).valid?
     refute Call.changeset(Map.put(pages, :summary, %{"dimension" => "REFERRER"})).valid?
     refute Call.changeset(Map.put(pages, :summary, %{"query" => "private"})).valid?
     refute Call.changeset(Map.put(pages, :summary, %{"days" => 91})).valid?
-    refute Call.changeset(Map.put(call("current_user"), :summary, %{"days" => 7})).valid?
+    refute Call.changeset(Map.put(call("session_state"), :summary, %{"days" => 7})).valid?
   end
 
   test "accepts the bounded classification for unknown outcomes after headers" do
     for error <- ~w(upstream_timeout upstream_body_unavailable upstream_invalid_response) do
       attrs =
-        Map.merge(call("current_user"), %{
+        Map.merge(call("session_state"), %{
           result: "unknown",
           failure_stage: "execution",
           error_code: error
@@ -51,7 +48,7 @@ defmodule GroupherServer.Monitor.McpCallContractTest do
 
   test "rejects mismatched experimental entry and operation" do
     attrs =
-      call("community_analysis_sources")
+      call("analysis_trend_sources")
       |> Map.merge(%{
         entry_tool: "run_query",
         operation: "McpCommunityCapabilities",

@@ -42,13 +42,26 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
     :feedback_subject
   ]
   @required ~w(call_id tool occurred_at duration_ms result transport)a
-  @external_resource Path.expand("../../../../../priv/mcp-call-contract.json", __DIR__)
-  @call_contract @external_resource |> File.read!() |> Jason.decode!()
+  @external_resource Path.expand(
+                       "../../../../../../../packages/contracts/operations/operations.generated.json",
+                       __DIR__
+                     )
+  @operations @external_resource |> File.read!() |> Jason.decode!()
+  @call_contract for(
+                   {key, entry} <- @operations,
+                   do:
+                     Map.put(
+                       entry["observation"] || %{},
+                       "tool",
+                       key |> String.split(".") |> List.last() |> Macro.underscore()
+                     )
+                 ) ++ [%{"tool" => "find_queries"}]
+
   @tools Enum.map(@call_contract, & &1["tool"])
-  @summary_fields Map.new(@call_contract, &{&1["tool"], &1["summary"]})
+  @summary_fields Map.new(@call_contract, &{&1["tool"], &1["summary"] || %{}})
   @feedback_tools for(%{"tool" => tool, "feedback" => true} <- @call_contract, do: tool)
   @dimension_values @call_contract
-                    |> Enum.flat_map(&Map.get(&1["summary"], "dimension", []))
+                    |> Enum.flat_map(&Map.get(&1["summary"] || %{}, "dimension", []))
                     |> Enum.uniq()
   @results ~w(success rejected failed unavailable unknown)
   @errors ~w(analysis_unavailable graphql_error invalid_credential invalid_enum invalid_input permission_denied rate_limited response_unavailable upstream_body_unavailable upstream_invalid_response upstream_timeout upstream_unavailable)
@@ -81,6 +94,9 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
 
     timestamps(updated_at: false, type: :utc_datetime_usec)
   end
+
+  @doc "外部合同允许记录的工具、摘要及反馈。"
+  def contract, do: @call_contract
 
   @doc "验证托管 Worker 的摘要字段及可公开标识。"
   def changeset(attrs) do
@@ -125,7 +141,7 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
       ["find_queries", "find_queries", "McpCommunityCapabilities", nil] ->
         changeset
 
-      ["community_analysis_sources", "run_query", "McpAnalysisTrendSources", "discoverable"] ->
+      ["analysis_trend_sources", "run_query", "McpAnalysisTrendSources", "discoverable"] ->
         changeset
 
       [tool, nil, nil, nil] when tool != "find_queries" ->

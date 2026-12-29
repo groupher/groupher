@@ -26,13 +26,23 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Sessions do
   end
 
   @doc "Projects the authorized communities of the verified MCP credential."
-  def mcp_authorized_communities(_, _, %{
-        context: %{mcp_request: true, actor: %GroupherServer.Auth.Actor{} = actor}
+  def authorized_communities(_, _, %{
+        context: %{
+          public_operation: %{scope: :identity},
+          actor: %GroupherServer.Auth.Actor{} = actor
+        }
       }) do
-    GroupherServer.CMS.mcp_authorized_communities(actor)
+    actions =
+      GroupherServerWeb.Schema.PublicContract.grant_options(
+        GroupherServerWeb.Schema,
+        actor.credential.mode,
+        actor.credential.type
+      )
+
+    GroupherServer.CMS.authorized_communities(actor, actions)
   end
 
-  def mcp_authorized_communities(_, _, _), do: {:error, Accounts.account_login_error()}
+  def authorized_communities(_, _, _), do: {:error, Accounts.account_login_error()}
 
   @doc "Adapts Auth-only acceptance redemption without disclosing failure details."
   def redeem_production_seed_login(_root, args, _info) do

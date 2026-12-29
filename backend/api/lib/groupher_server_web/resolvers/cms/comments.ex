@@ -78,6 +78,10 @@ defmodule GroupherServerWeb.Resolvers.CMS.Comments do
   end
 
   @doc "读取评论编辑框所需的编号、正文和版本，不组装互动状态。"
+  def comment_body(_root, %{comment: path}, %{context: %{public_operation: _}}) do
+    FrontDesk.comment(path, nil, view: :published_body)
+  end
+
   def comment_body(_root, %{comment: path}, resolution) do
     FrontDesk.comment(path, Map.get(resolution.context, :cur_user), view: :body)
   end

@@ -5,7 +5,7 @@ defmodule GroupherServerWeb.Middleware.AuthorizeApiFieldTest do
   alias Auth.Actor
   alias GroupherServerWeb.Middleware.AuthorizeApiField
 
-  test "API admission uses the actor's grants without prior audit middleware" do
+  test "API denies a matching grant without an approved operation" do
     action = "analysis.web.read"
 
     actor = %Actor{
@@ -19,7 +19,7 @@ defmodule GroupherServerWeb.Middleware.AuthorizeApiFieldTest do
 
     resolution = %Absinthe.Resolution{context: %{api_request: true, actor: actor}, private: %{}}
 
-    assert %{state: :unresolved, errors: []} =
+    assert %{state: :resolved, errors: [_]} =
              AuthorizeApiField.call(%{resolution | arguments: %{community: "allowed"}}, action)
 
     for community <- ["empty", "missing"] do

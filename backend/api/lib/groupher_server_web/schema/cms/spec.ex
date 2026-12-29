@@ -320,6 +320,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :article_stats do
+    meta(:restricted, true)
     @desc "Article-wide cumulative participation and its historical coverage."
     field(:participation, :article_participation_summary,
       resolve: &GroupherServerWeb.Resolvers.CMS.Analysis.public_participation/3
@@ -330,17 +331,17 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Thread in the article path."
     field(:thread, non_null(:thread))
     @desc "Community-local article number."
-    field(:inner_id, non_null(:id))
+    field(:inner_id, non_null(:id), meta: [visibility: :public])
     @desc "Recorded article views."
-    field(:views, non_null(:integer))
+    field(:views, non_null(:integer), meta: [visibility: :public])
     @desc "Revision of the view counter."
     field(:views_revision, non_null(:integer))
     @desc "Recorded upvotes."
-    field(:upvotes_count, non_null(:integer))
+    field(:upvotes_count, non_null(:integer), meta: [visibility: :public])
     @desc "Recorded comments."
-    field(:comments_count, non_null(:integer))
+    field(:comments_count, non_null(:integer), meta: [visibility: :public])
     @desc "Number of collections of this article."
-    field(:collects_count, non_null(:integer))
+    field(:collects_count, non_null(:integer), meta: [visibility: :public])
     @desc "Number of distinct comment participants."
     field(:comments_participants_count, non_null(:integer))
     @desc "User snapshots for the comment participants returned."
@@ -438,8 +439,9 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :feedback_participation do
-    field(:state, non_null(:feedback_state))
-    field(:participants_count, :integer)
+    meta(:restricted, true)
+    field(:state, non_null(:feedback_state), meta: [visibility: :public])
+    field(:participants_count, :integer, meta: [visibility: :public])
     field(:preview_users, list_of(non_null(:participant_snapshot_user)))
     field(:membership_revision, :id)
   end
@@ -459,17 +461,18 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :feedback_source do
-    field(:parent_thread, non_null(:ticket_source_article_thread))
-    field(:parent_number, non_null(:integer))
-    field(:parent_slug, :string)
-    field(:comment_number, :integer)
+    meta(:restricted, true)
+    field(:parent_thread, non_null(:ticket_source_article_thread), meta: [visibility: :public])
+    field(:parent_number, non_null(:integer), meta: [visibility: :public])
+    field(:parent_slug, :string, meta: [visibility: :public])
+    field(:comment_number, :integer, meta: [visibility: :public])
     field(:can_read_participants, non_null(:boolean))
-    field(:source_type, non_null(:ticket_source_type_enum))
-    field(:source_ref, non_null(:id))
-    field(:title, non_null(:string))
-    field(:upvotes_count, :integer)
-    field(:comments_count, :integer)
-    field(:views, :integer)
+    field(:source_type, non_null(:ticket_source_type_enum), meta: [visibility: :public])
+    field(:source_ref, non_null(:id), meta: [visibility: :public])
+    field(:title, non_null(:string), meta: [visibility: :public])
+    field(:upvotes_count, :integer, meta: [visibility: :public])
+    field(:comments_count, :integer, meta: [visibility: :public])
+    field(:views, :integer, meta: [visibility: :public])
     field(:participation, non_null(:feedback_participation))
     field(:reasons, list_of(non_null(:feedback_reason)))
   end
@@ -488,12 +491,13 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :feedback_source_page do
+    meta(:restricted, true)
     field(:revision, :id)
     field(:scope_participation, :feedback_participation)
-    field(:state, non_null(:feedback_state))
-    field(:entries, list_of(non_null(:feedback_source)))
-    field(:page_info, :page_info)
-    field(:total_count, :integer)
+    field(:state, non_null(:feedback_state), meta: [visibility: :public])
+    field(:entries, list_of(non_null(:feedback_source)), meta: [visibility: :public])
+    field(:page_info, :page_info, meta: [visibility: :public])
+    field(:total_count, :integer, meta: [visibility: :public])
   end
 
   object :feedback_participant_page do
@@ -505,11 +509,12 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :feedback_ticket_page do
+    meta(:restricted, true)
     field(:revision, :id)
-    field(:state, non_null(:feedback_state))
-    field(:entries, list_of(non_null(:feedback_ticket)))
-    field(:page_info, :page_info)
-    field(:total_count, :integer)
+    field(:state, non_null(:feedback_state), meta: [visibility: :public])
+    field(:entries, list_of(non_null(:feedback_ticket)), meta: [visibility: :public])
+    field(:page_info, :page_info, meta: [visibility: :public])
+    field(:total_count, :integer, meta: [visibility: :public])
   end
 
   object :ticket_dependency do
@@ -531,9 +536,14 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :ticket_timeline_page do
-    field(:entries, non_null(list_of(non_null(:ticket_timeline_row))))
+    meta(:restricted, true)
+
+    field(:entries, non_null(list_of(non_null(:ticket_timeline_row))),
+      meta: [visibility: :public]
+    )
+
     field(:dependencies, non_null(list_of(non_null(:ticket_dependency))))
-    field(:has_next_page, non_null(:boolean))
+    field(:has_next_page, non_null(:boolean), meta: [visibility: :public])
   end
 
   input_object :ticket_filter do
@@ -595,14 +605,15 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :ticket_source_ref do
+    meta(:restricted, true)
     @desc "ID of the source relation, used to unlink it."
-    field(:id, non_null(:id))
+    field(:id, non_null(:id), meta: [visibility: :public])
     @desc "Kind of content linked as a source."
-    field(:type, non_null(:ticket_source_type_enum))
+    field(:type, non_null(:ticket_source_type_enum), meta: [visibility: :public])
     field(:parent_thread, :ticket_source_article_thread)
     field(:parent_slug, :string)
-    field(:parent_number, :integer)
-    field(:comment_number, :integer)
+    field(:parent_number, :integer, meta: [visibility: :public])
+    field(:comment_number, :integer, meta: [visibility: :public])
     @desc "来源编号。"
     field(:inner_id, :integer)
     @desc "来源标题。"
@@ -650,52 +661,54 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :ticket do
+    meta(:restricted, true)
     @desc "Ticket identifier for this projection; public reads use the community ticket number."
-    field(:id, non_null(:id))
+    field(:id, non_null(:id), meta: [visibility: :command])
     @desc "Community-local number, when assigned."
-    field(:inner_id, :integer)
+    field(:inner_id, :integer, meta: [visibility: :public])
     @desc "User ticket, worker or case."
-    field(:type, non_null(:ticket_type_enum))
+    field(:type, non_null(:ticket_type_enum), meta: [visibility: :command])
     @desc "Current work or case status."
-    field(:status, non_null(:ticket_status_enum))
+    field(:status, non_null(:ticket_status_enum), meta: [visibility: :public])
     @desc "Publication state, separate from work status."
-    field(:publication_state, non_null(:ticket_publication_state))
+    field(:publication_state, non_null(:ticket_publication_state), meta: [visibility: :command])
     @desc "Whether a public update can currently be published for this ticket."
     field(:can_publish_public_updates, non_null(:boolean))
     @desc "Priority assigned to the ticket."
-    field(:priority, non_null(:integer))
+    field(:priority, non_null(:integer), meta: [visibility: :command])
     @desc "Expected version for publication changes on internal reads."
-    field(:lifecycle_version, :integer)
+    field(:lifecycle_version, :integer, meta: [visibility: :command])
     @desc "Expected version for workflow changes on internal reads."
-    field(:workflow_version, :integer)
+    field(:workflow_version, :integer, meta: [visibility: :command])
     @desc "Revision of the editable draft on internal reads."
-    field(:working_copy_revision, :integer)
+    field(:working_copy_revision, :integer, meta: [visibility: :command])
     @desc "Sort position in the work column."
-    field(:rank, non_null(:integer))
+    field(:rank, non_null(:integer), meta: [visibility: :command])
     @desc "Headline of the selected ticket content."
-    field(:title, non_null(:string))
+    field(:title, non_null(:string), meta: [visibility: :public])
     @desc "Summary of the selected content."
-    field(:digest, non_null(:string))
+    field(:digest, non_null(:string), meta: [visibility: :public])
     @desc "Rich-text body serialized as JSON."
     field(:body, non_null(:string), resolve: fn ticket, _, _ -> {:ok, ticket.body.json} end)
 
     @desc "Ticket body without rich-text formatting."
     field(:plain_text, non_null(:string),
+      meta: [visibility: :read],
       resolve: fn ticket, _, _ -> {:ok, ticket.body.plain_text} end
     )
 
     @desc "Preview anchor used by the internal ticket publication workflow."
-    field(:publication_preview, :string)
+    field(:publication_preview, :string, meta: [visibility: :internal])
     @desc "Editable ticket content on internal reads."
-    field(:draft_content, :ticket_content)
+    field(:draft_content, :ticket_content, meta: [visibility: :internal])
     @desc "Content of the published version."
     field(:published_content, :ticket_content)
     @desc "Whether draft content differs from the published content."
     field(:has_unpublished_changes, :boolean)
     @desc "Scheduled start of work."
-    field(:planned_start_at, :datetime)
+    field(:planned_start_at, :datetime, meta: [visibility: :command])
     @desc "Scheduled end of work."
-    field(:planned_end_at, :datetime)
+    field(:planned_end_at, :datetime, meta: [visibility: :command])
     @desc "When work started."
     field(:started_at, :datetime)
     @desc "When work completed."
@@ -705,17 +718,29 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "When the ticket was last updated."
     field(:updated_at, non_null(:datetime))
     @desc "Accounts assigned to the ticket."
-    field(:assignees, non_null(list_of(non_null(:ticket_assignee))))
+    field(:assignees, non_null(list_of(non_null(:ticket_assignee))),
+      meta: [visibility: {:command, "ticket.assign"}]
+    )
+
     @desc "Tags linked to the ticket."
-    field(:tags, non_null(list_of(non_null(:ticket_tag_ref))))
+    field(:tags, non_null(list_of(non_null(:ticket_tag_ref))),
+      meta: [visibility: {:command, "ticket.update"}]
+    )
+
     @desc "Normalized classification dimensions and values."
-    field(:facets, non_null(list_of(non_null(:ticket_facet))))
+    field(:facets, non_null(list_of(non_null(:ticket_facet))),
+      meta: [visibility: {:command, "ticket.update"}]
+    )
+
     @desc "Source records linked to this ticket."
     field(:feedback_summary, non_null(:ticket_feedback_summary),
       resolve: &GroupherServerWeb.Resolvers.CMS.Tickets.feedback_summary/3
     )
 
-    field(:sources, non_null(list_of(non_null(:ticket_source_ref))))
+    field(:sources, non_null(list_of(non_null(:ticket_source_ref))),
+      meta: [visibility: {:command, "ticket.link_source"}]
+    )
+
     @desc "Worker tickets belonging to this user ticket."
     field(:workers, non_null(list_of(non_null(:ticket_relation_ref))))
     @desc "User tickets grouped by this case."
@@ -734,7 +759,9 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     end
 
     @desc "Progress updates visible in this projection."
-    field(:updates, non_null(list_of(non_null(:ticket_update))))
+    field(:updates, non_null(list_of(non_null(:ticket_update))),
+      meta: [visibility: {:command, "ticket.update"}]
+    )
   end
 
   object :ticket_content do
@@ -805,18 +832,19 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :ticket_update do
+    meta(:restricted, true)
     @desc "ID of the progress update."
-    field(:id, non_null(:id))
+    field(:id, non_null(:id), meta: [visibility: :public])
     @desc "Content of the progress update."
-    field(:body, non_null(:string))
+    field(:body, non_null(:string), meta: [visibility: :public])
     @desc "Whether this update is public or internal."
-    field(:visibility, non_null(:ticket_update_visibility_enum))
+    field(:visibility, non_null(:ticket_update_visibility_enum), meta: [visibility: :public])
     @desc "Account that authored the update."
     field(:author_id, non_null(:id))
     @desc "When the update was published."
     field(:published_at, :datetime)
     @desc "ID of the earlier update replaced by this one."
-    field(:supersedes_id, :id)
+    field(:supersedes_id, :id, meta: [visibility: :public])
   end
 
   object :article_reaction_result do
@@ -1723,31 +1751,32 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :doc_public_tree_node do
+    meta(:restricted, true)
     @desc "Stable logical `node_id`; the physical database row id is not exposed."
-    field(:id, :id)
+    field(:id, :id, meta: [visibility: :public])
 
     @desc "Direct parent's logical `node_id`; null only for root Tabs."
-    field(:parent_node_id, :id)
+    field(:parent_node_id, :id, meta: [visibility: :public])
     @desc "ID of the associated Doc, when present."
     field(:doc_id, :id)
     @desc "Navigation node type."
-    field(:type, :doc_tree_node_type)
+    field(:type, :doc_tree_node_type, meta: [visibility: :public])
     @desc "Published navigation label."
-    field(:title, :string)
+    field(:title, :string, meta: [visibility: :public])
     @desc "Position among sibling nodes."
     field(:index, :integer)
     @desc "Navigation destination."
-    field(:href, :string)
+    field(:href, :string, meta: [visibility: :public])
     @desc "Icon or emoji displayed beside the label."
     field(:marker, :marker)
     @desc "Badge text displayed beside the label."
     field(:badge, :string)
     @desc "Child groups under this node."
-    field(:groups, list_of(:doc_public_tree_node))
+    field(:groups, list_of(:doc_public_tree_node), meta: [visibility: :public])
     @desc "Page entries under this node."
-    field(:pages, list_of(:doc_public_tree_node))
+    field(:pages, list_of(:doc_public_tree_node), meta: [visibility: :public])
     @desc "Pinned entries under this node."
-    field(:pins, list_of(:doc_public_tree_node))
+    field(:pins, list_of(:doc_public_tree_node), meta: [visibility: :public])
   end
 
   object :doc_public_tree do
@@ -2113,6 +2142,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :doc_cover_card do
+    meta(:restricted, true)
     @desc "ID of the cover card."
     field(:id, non_null(:id))
     @desc "Logical ID of the group backing this card."
@@ -2122,12 +2152,13 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Saved display settings for this card."
     field(:appearance, non_null(:json))
     @desc "Card's navigation heading."
-    field(:title, non_null(:string))
+    field(:title, non_null(:string), meta: [visibility: :public])
     @desc "Navigation items shown in the card."
-    field(:items, non_null(list_of(non_null(:doc_cover_card_item))))
+    field(:items, non_null(list_of(non_null(:doc_cover_card_item))), meta: [visibility: :public])
   end
 
   object :doc_cover_card_item do
+    meta(:restricted, true)
     @desc "Identifier of this cover entry."
     field(:id, non_null(:id))
     @desc "Logical ID of its navigation node."
@@ -2139,9 +2170,9 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Kind of underlying navigation node."
     field(:type, non_null(:doc_tree_node_type))
     @desc "Label displayed on the card."
-    field(:title, non_null(:string))
+    field(:title, non_null(:string), meta: [visibility: :public])
     @desc "Destination opened by the entry."
-    field(:href, non_null(:string))
+    field(:href, non_null(:string), meta: [visibility: :public])
     @desc "Icon or emoji beside the label."
     field(:marker, :marker)
     @desc "Badge text beside the label."
@@ -2151,6 +2182,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :doc_cover_pinned_doc do
+    meta(:restricted, true)
     @desc "Logical ID of the pinned page node."
     field(:node_id, non_null(:id))
     @desc "Position among pinned Docs."
@@ -2158,9 +2190,9 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Saved display settings for the pin."
     field(:appearance, non_null(:json))
     @desc "Destination opened by the pin."
-    field(:href, non_null(:string))
+    field(:href, non_null(:string), meta: [visibility: :public])
     @desc "Published Doc shown in the pin."
-    field(:doc, non_null(:doc))
+    field(:doc, non_null(:doc), meta: [visibility: :public])
   end
 
   object :article_working_copy do
@@ -2394,8 +2426,9 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :common_user do
+    meta(:restricted, true)
     @desc "Account login used in profile routes."
-    field(:login, non_null(:string))
+    field(:login, non_null(:string), meta: [visibility: :public])
     @desc "URL of the account's avatar."
     field(:avatar, :string)
     @desc "Account display nickname."
@@ -2779,10 +2812,19 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :artiment_body do
+    meta(:restricted, true)
     @desc "Canonical rich-text document serialized as JSON."
     field(:json, non_null(:string))
     @desc "Markdown representation of the document."
-    field(:markdown, non_null(:string))
+    field(:markdown, non_null(:string),
+      meta: [visibility: :public],
+      resolve: &GroupherServerWeb.Resolvers.CMS.Articles.markdown/3
+    )
+
+    field(:truncated, non_null(:boolean),
+      meta: [visibility: :public],
+      resolve: &GroupherServerWeb.Resolvers.CMS.Articles.truncated/3
+    )
 
     @desc "Heading entries in document order."
     field(:toc, non_null(list_of(non_null(:artiment_toc_item))),
@@ -2801,7 +2843,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Body text without formatting."
     field(:plain_text, non_null(:string))
     @desc "Short content summary."
-    field(:digest, non_null(:string))
+    field(:digest, non_null(:string), meta: [visibility: :public])
     @desc "Fingerprint of the canonical body, when available."
     field(:body_hash, :string)
     @desc "Version of the body document format."
@@ -3377,15 +3419,22 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :community do
+    meta(:restricted, true)
+
+    field(:threads, non_null(list_of(non_null(:article_thread))),
+      meta: [visibility: :public],
+      resolve: &R.CMS.Communities.enabled_threads/3
+    )
+
     meta(:cache, max_age: 30)
     @desc "Stable, immutable Community identity."
     field(:ref, non_null(:string))
     @desc "Community display title."
-    field(:title, non_null(:string))
+    field(:title, non_null(:string), meta: [visibility: :public])
     @desc "Community introduction text."
-    field(:desc, :string)
+    field(:desc, :string, meta: [visibility: :public])
     @desc "Community slug used in API routes."
-    field(:slug, non_null(:string))
+    field(:slug, non_null(:string), meta: [visibility: :public])
     @desc "URL of the community favicon."
     field(:favicon, :string)
     @desc "Community homepage URL."
@@ -3467,16 +3516,17 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :community_tag do
+    meta(:restricted, true)
     @desc "ID of the tag."
     field(:id, non_null(:id))
     @desc "Display name of the tag."
-    field(:title, non_null(:string))
+    field(:title, non_null(:string), meta: [visibility: :public])
     @desc "Description shown for the tag."
     field(:desc, :string)
     @desc "Display layout associated with the tag."
     field(:layout, :string)
     @desc "Tag identifier used in routes and filters."
-    field(:slug, non_null(:string))
+    field(:slug, non_null(:string), meta: [visibility: :public])
     @desc "Palette color used for the tag."
     field(:color, non_null(:rainbow_color))
     @desc "Article thread in which this tag is available."
@@ -3503,16 +3553,20 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :community_tag_group do
+    meta(:restricted, true)
     @desc "ID of the tag group."
     field(:id, :id)
     @desc "Heading displayed for this tag group."
-    field(:title, :string)
+    field(:title, :string, meta: [visibility: :public])
     @desc "Thread in which the group is available."
     field(:thread, :thread)
     @desc "Display position among sibling items."
     field(:index, :integer)
     @desc "Community tags belonging to this group."
-    field(:tags, list_of(:community_tag), resolve: dataloader(CMS, :tags))
+    field(:tags, list_of(:community_tag),
+      meta: [visibility: :public],
+      resolve: dataloader(CMS, :tags)
+    )
 
     @desc "Community that owns this group."
     field(:community, :community, resolve: dataloader(CMS, :community))
@@ -3541,10 +3595,11 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :community_tag_stat do
+    meta(:restricted, true)
     @desc "Number of content items carrying this tag."
-    field(:contents_count, :integer)
+    field(:contents_count, :integer, meta: [visibility: :public])
     @desc "Number of items counted for this tag today."
-    field(:today_contents_count, :integer)
+    field(:today_contents_count, :integer, meta: [visibility: :public])
   end
 
   enum :reaction_member_preview_type do
@@ -3666,6 +3721,19 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :comment_editor_body do
+    meta(:restricted, true)
+
+    field(:markdown, :string,
+      meta: [visibility: :public],
+      resolve: &GroupherServerWeb.Resolvers.CMS.Articles.markdown/3
+    )
+
+    field(:truncated, non_null(:boolean),
+      meta: [visibility: :public],
+      resolve: &GroupherServerWeb.Resolvers.CMS.Articles.truncated/3
+    )
+
+    field(:digest, :string, meta: [visibility: :public])
     field(:json, non_null(:string))
   end
 
@@ -4023,6 +4091,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
   @desc "article meta info"
   object :article_meta do
+    meta(:restricted, true)
     import_fields(:article_lite_meta)
     @desc "Persisted previews for article emotions."
     field(:emotions, non_null(list_of(non_null(:emotion_stat))))
@@ -4033,7 +4102,7 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     @desc "Whether the collection preview has a scheduled refresh."
     field(:collect_preview_pending, non_null(:boolean))
     @desc "Thread to which the article belongs."
-    field(:thread, :thread)
+    field(:thread, :thread, meta: [visibility: :public])
     @desc "Whether the article has been edited."
     field(:is_edited, :boolean)
     @desc "Whether new comments are locked."

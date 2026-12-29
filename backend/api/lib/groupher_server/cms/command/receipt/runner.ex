@@ -169,9 +169,13 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
              end
            end) do
         {:ok, {_state, result}} ->
+          GroupherServer.CommandPipeline.Outcome.record(:committed)
           {:ok, result}
 
         {:error, reason} ->
+          outcome = if failure_outcome(reason) == "unknown", do: :unknown, else: :failed
+          GroupherServer.CommandPipeline.Outcome.record(outcome)
+
           CMS.Logs.CommandEvents.record(
             initiator_key,
             command_id,

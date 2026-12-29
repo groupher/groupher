@@ -4,30 +4,30 @@ defmodule GroupherServerWeb.Resolvers.Credentials do
 
       Browser session -> credential workflow
   """
-  alias GroupherServer.CMS
-  alias GroupherServerWeb.Schema.ApiFields
+  alias GroupherServer.{Auth, CMS}
+  alias GroupherServerWeb.Schema.PublicContract
 
   def communities(_root, _args, %{context: %{browser_session_user: user}}) do
-    CMS.credential_communities(user)
+    CMS.lord_communities(user.id)
   end
 
   def communities(_root, _args, _info), do: {:error, CMS.permission_denied_error()}
 
   def options(_root, args, %{context: %{browser_session_user: user}, schema: schema}) do
-    CMS.credential_grant_options(args.community, user, open_actions(args.mode, schema))
+    Auth.credential_grant_options(args.community, user, open_actions(args.mode, schema))
   end
 
   def options(_root, _args, _info), do: {:error, CMS.permission_denied_error()}
 
   def page(_root, args, %{context: %{browser_session_user: user}}) do
-    CMS.page_credentials(user, args)
+    Auth.page_credentials(user, args)
   end
 
   def page(_root, _args, _info), do: {:error, CMS.permission_denied_error()}
 
   def create(_root, args, %{context: %{browser_session_user: user}} = info) do
     with_request_id(info, fn ->
-      CMS.create_credential(user, args, open_actions(args.mode, info.schema))
+      Auth.create_credential(user, args, open_actions(args.mode, info.schema))
     end)
   end
 
@@ -35,7 +35,7 @@ defmodule GroupherServerWeb.Resolvers.Credentials do
 
   def add_grant(_root, args, %{context: %{browser_session_user: user}} = info) do
     with_request_id(info, fn ->
-      CMS.add_credential_grant(user, args, actions_by_mode(info.schema))
+      Auth.add_credential_grant(user, args, actions_by_mode(info.schema))
     end)
   end
 
@@ -43,32 +43,32 @@ defmodule GroupherServerWeb.Resolvers.Credentials do
 
   def update_grant(_root, args, %{context: %{browser_session_user: user}} = info) do
     with_request_id(info, fn ->
-      CMS.update_credential_grant(user, args, actions_by_mode(info.schema))
+      Auth.update_credential_grant(user, args, actions_by_mode(info.schema))
     end)
   end
 
   def update_grant(_root, _args, _info), do: {:error, CMS.permission_denied_error()}
 
   def rotate(_root, args, %{context: %{browser_session_user: user}} = info) do
-    with_request_id(info, fn -> CMS.rotate_credential(user, args) end)
+    with_request_id(info, fn -> Auth.rotate_credential(user, args) end)
   end
 
   def rotate(_root, _args, _info), do: {:error, CMS.permission_denied_error()}
 
   def revoke_grant(_root, args, %{context: %{browser_session_user: user}} = info) do
-    with_request_id(info, fn -> CMS.revoke_credential_grant(user, args) end)
+    with_request_id(info, fn -> Auth.revoke_credential_grant(user, args) end)
   end
 
   def revoke_grant(_root, _args, _info), do: {:error, CMS.permission_denied_error()}
 
   def revoke(_root, args, %{context: %{browser_session_user: user}} = info) do
-    with_request_id(info, fn -> CMS.revoke_credential(user, args) end)
+    with_request_id(info, fn -> Auth.revoke_credential(user, args) end)
   end
 
   def revoke(_root, _args, _info), do: {:error, CMS.permission_denied_error()}
 
-  defp open_actions(:api, schema), do: ApiFields.grant_options(schema)
-  defp open_actions(:mcp, _schema), do: CMS.mcp_open_actions()
+  defp open_actions(:api, schema), do: PublicContract.grant_options(schema)
+  defp open_actions(:mcp, schema), do: PublicContract.grant_options(schema, :mcp)
 
   defp actions_by_mode(schema) do
     %{api: open_actions(:api, schema), mcp: open_actions(:mcp, schema)}

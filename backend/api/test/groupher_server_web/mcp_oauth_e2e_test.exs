@@ -118,6 +118,15 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
     Repo.insert!(%GlobalPassport{user_id: user.id, permissions: %{"mcp.insights.read" => true}})
     {:ok, community} = mock_community(user)
     {:ok, other_community} = mock_community(user)
+
+    content_id =
+      if is_nil(discovery) and is_nil(benchmark) do
+        {_, article, _, _} = mock_article(:post, other_community, user)
+        to_string(article.inner_id)
+      else
+        ""
+      end
+
     analytics_fixture([community, other_community])
     {:ok, session} = BrowserSessions.create(user)
     {:ok, second} = db_insert(:user)
@@ -194,6 +203,7 @@ defmodule GroupherServerWeb.McpOAuthE2eTest do
           {"MCP_E2E_SESSION", "groupher-auth.token=#{session.access_token}"},
           {"MCP_E2E_COMMUNITY", community.slug},
           {"MCP_E2E_OTHER_COMMUNITY", other_community.slug},
+          {"MCP_E2E_CONTENT_ID", content_id},
           {"MCP_E2E_LOGIN", user.login},
           {"MCP_E2E_SECOND_SESSION", "groupher-auth.token=#{second_session.access_token}"},
           {"MCP_E2E_SECOND_SUBJECT",

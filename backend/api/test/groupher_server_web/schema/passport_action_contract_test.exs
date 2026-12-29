@@ -48,7 +48,7 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
     field = Absinthe.Schema.lookup_type(Schema, :query).fields.analysis_trends_overview
     action = Action.analysis_web_read()
     entry = {{Middleware.Passport, :call}, [action: action]}
-    assert Schema.ApiFields.action!(:query, field, [entry]) == action
+    assert Schema.PublicContract.action!(:query, field, [entry]) == action
 
     for invalid <- [
           [],
@@ -57,12 +57,12 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
           [{{Middleware.Passport, :call}, [action: Action.community_create()]}]
         ] do
       assert_raise ArgumentError, ~r/query.analysis_trends_overview/, fn ->
-        Schema.ApiFields.action!(:query, field, invalid)
+        Schema.PublicContract.action!(:query, field, invalid)
       end
     end
 
-    closed = Absinthe.Schema.lookup_type(Schema, :query).fields.ticket_page_internal
-    assert Schema.ApiFields.action!(:query, closed, [entry]) == nil
+    closed = Absinthe.Schema.lookup_type(Schema, :query).fields.ticket_feedback_participants
+    assert Schema.PublicContract.action!(:query, closed, [entry]) == nil
   end
 
   test "expanding an unmapped moderation thread fails during schema construction" do

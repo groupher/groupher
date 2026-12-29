@@ -187,7 +187,7 @@ defmodule GroupherServer.Test.Monitor.API.StatsTest do
 
   test "身份筛选的完整请求与决定不被选集之外的在途或不完整行阻塞", ctx do
     {:ok, %{credential: credential}} =
-      CMS.create_credential(
+      Auth.create_credential(
         ctx.actor.user,
         %{
           mode: :api,

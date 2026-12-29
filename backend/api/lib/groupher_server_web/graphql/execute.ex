@@ -17,7 +17,6 @@ defmodule GroupherServerWeb.GraphQL.Execute do
 
     community =
       ordinary
-      |> Keyword.delete(:token_limit)
       |> Keyword.put(:max_complexity, community_limit)
       |> Keyword.put(:before_send, {ApiTokenContext, :assign_community})
 

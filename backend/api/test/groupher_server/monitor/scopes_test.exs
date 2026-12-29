@@ -40,7 +40,7 @@ defmodule GroupherServer.Test.Monitor.ScopesTest do
             call_id: Ecto.UUID.generate(),
             community_id: community_id,
             community_slug: slug,
-            tool: "community_analysis_pages",
+            tool: "analysis_trend_pages",
             result: if(n <= failures, do: "rejected", else: "success"),
             failure_stage: if(n <= failures, do: "parameter"),
             error_code: if(n <= failures, do: "invalid_input"),

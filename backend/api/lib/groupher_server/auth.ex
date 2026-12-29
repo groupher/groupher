@@ -16,6 +16,50 @@ defmodule GroupherServer.Auth do
   @doc "Finds the verified credential grant for the requested community slug."
   defdelegate grant_for_community(actor, slug), to: __MODULE__.Actor
 
+  @doc "Credential grant options for one community."
+  defdelegate credential_grant_options(community, user, open_actions),
+    to: __MODULE__.CredentialManagement,
+    as: :options
+
+  @doc "Pages credentials visible to the browser user."
+  defdelegate page_credentials(user, args),
+    to: __MODULE__.CredentialManagement,
+    as: :page
+
+  @doc "Creates a credential for the browser user."
+  defdelegate create_credential(user, args, open_actions),
+    to: __MODULE__.CredentialManagement,
+    as: :create
+
+  @doc "Issues the MCP credential approved by the signed-in browser user."
+  defdelegate issue_mcp_credential(user, binding, grants, actions, request_id),
+    to: __MODULE__.CredentialManagement
+
+  @doc "Adds a grant to a credential."
+  defdelegate add_credential_grant(user, args, actions_by_type),
+    to: __MODULE__.CredentialManagement,
+    as: :add_grant
+
+  @doc "Updates a grant on a credential."
+  defdelegate update_credential_grant(user, args, actions_by_type),
+    to: __MODULE__.CredentialManagement,
+    as: :update_grant
+
+  @doc "Revokes a grant from a credential."
+  defdelegate revoke_credential_grant(user, args),
+    to: __MODULE__.CredentialManagement,
+    as: :revoke_grant
+
+  @doc "Rotates a credential secret."
+  defdelegate rotate_credential(user, args),
+    to: __MODULE__.CredentialManagement,
+    as: :rotate
+
+  @doc "Revokes a credential."
+  defdelegate revoke_credential(user, args),
+    to: __MODULE__.CredentialManagement,
+    as: :revoke
+
   @doc "Verifies a presented API Bearer credential."
   defdelegate verify_api_credential(raw_token), to: GroupherServer.Accounts
 

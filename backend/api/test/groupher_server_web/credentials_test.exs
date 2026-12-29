@@ -4,7 +4,7 @@ defmodule GroupherServerWeb.CredentialsTest do
   import Ecto.Query
   import Plug.Conn
 
-  alias GroupherServer.{Accounts, CMS, Monitor}
+  alias GroupherServer.{Accounts, CMS, Monitor, Test}
   alias Accounts.Profiles.BrowserSessions
 
   @create """
@@ -128,6 +128,100 @@ defmodule GroupherServerWeb.CredentialsTest do
     ~m(owner community conn)a
   end
 
+  test "分析选集按真实字段校验", ~m(conn community)a do
+    %{"token" => token} = issue(conn, community, "MCP")
+
+    for selection <- ["status", "aliasStatus: status range { days }", "...Info"] do
+      fragment =
+        if selection == "...Info",
+          do: "fragment Info on AnalysisTrendsOverview { status }",
+          else: ""
+
+      query =
+        "query Arbitrary($slug: String!) { result: analysisTrendsOverview(community: $slug) { #{selection} } } #{fragment}"
+
+      assert %{"data" => %{"result" => result}} =
+               json_response(
+                 mcp_request(token, %{query: query, variables: %{slug: community.slug}}),
+                 200
+               )
+
+      assert is_map(result)
+    end
+
+    for query <- [
+          "{ analysisTrendsOverview(community: \"#{community.slug}\", days: 91) { status } }",
+          "{ analysisTrendsOverview(community: \"#{community.slug}\") { status } sessionState { isValid } }",
+          "{ analysisTrendsOverview(community: \"#{community.slug}\") { missing } }",
+          "{ __schema { types { name } } }"
+        ] do
+      response = mcp_request(token, %{query: query})
+      assert %{"errors" => [_ | _]} = json_response(response, response.status)
+    end
+  end
+
+  test "API 与 MCP 独立授权、撤销和实时权限", ~m(conn community owner)a do
+    %{"token" => api, "credential" => %{"id" => api_id}} = issue(conn, community, "API")
+
+    %{"token" => mcp, "credential" => %{"id" => mcp_id}} =
+      gq_query(conn, @create, %{
+        mode: "MCP",
+        name: "identity",
+        grants: [],
+        expiresAt: DateTime.to_iso8601(DateTime.add(DateTime.utc_now(), 3600))
+      })
+
+    request = %{query: @overview, variables: %{community: community.slug}}
+
+    read = fn token, path ->
+      build_conn() |> put_req_header("authorization", "Bearer " <> token) |> post(path, request)
+    end
+
+    allowed = fn token, path ->
+      assert %{"data" => %{"analysisTrendsOverview" => %{"status" => _}}} =
+               json_response(read.(token, path), 200)
+    end
+
+    denied = fn token, path ->
+      response = read.(token, path)
+      assert response.status in [200, 401, 403]
+      assert %{"errors" => [_ | _]} = json_response(response, response.status)
+    end
+
+    allowed.(api, "/graphql")
+    denied.(mcp, "/mcp/graphql")
+    denied.(api, "/mcp/graphql")
+    denied.(mcp, "/graphql")
+
+    assert %{"id" => ^mcp_id} =
+             gq_query(conn, @add, %{
+               id: mcp_id,
+               community: community.slug,
+               permissions: Jason.encode!(%{"analysis.web.read" => true})
+             })
+
+    allowed.(mcp, "/mcp/graphql")
+    allowed.(api, "/graphql")
+
+    assert %{"grants" => []} =
+             gq_query(conn, @revoke_grant, %{id: api_id, community: community.slug})
+
+    denied.(api, "/graphql")
+    allowed.(mcp, "/mcp/graphql")
+    %{"token" => second} = issue(conn, community, "API")
+    allowed.(second, "/graphql")
+    denied.(api, "/graphql")
+    {:ok, other} = mock_community(owner)
+    assert mcp_request(mcp, %{request | variables: %{community: other.slug}}).status == 403
+
+    Repo.get_by!(CMS.Model.CommunityAdmin, user_id: owner.id, community_id: community.id)
+    |> Ecto.Changeset.change(is_lord: false, permissions: %{})
+    |> Repo.update!()
+
+    denied.(mcp, "/mcp/graphql")
+    denied.(second, "/graphql")
+  end
+
   test "owner creates, lists, updates and revokes an API credential", ~m(conn community)a do
     alias Accounts.Model.CredentialManagementAudit
 
@@ -198,6 +292,17 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert Enum.all?(audits, &(&1.mode == :api and &1.type == :manual))
   end
 
+  test "public markdown is bounded without changing browser reads" do
+    resolver = GroupherServerWeb.Resolvers.CMS.Articles
+    body = %{markdown: String.duplicate("文", 20_001)}
+    external = %{context: %{public_operation: %{scope: :public}}}
+    assert {:ok, value} = resolver.markdown(body, %{}, external)
+    assert String.length(value) == 20_000
+    assert {:ok, true} = resolver.truncated(body, %{}, external)
+    assert {:ok, whole} = resolver.markdown(body, %{}, %{context: %{}})
+    assert whole == body.markdown
+  end
+
   test "empty-capability credential is allowed and can be granted later", ~m(conn community)a do
     expires_at = DateTime.add(DateTime.utc_now(), 3600) |> DateTime.to_iso8601()
 
@@ -210,6 +315,12 @@ defmodule GroupherServerWeb.CredentialsTest do
              })
 
     assert token =~ ~r/^mcp_/
+
+    variables = %{article: %{community: community.slug, thread: "POST", innerId: "1"}}
+    query = public_document("post", variables, "id")
+
+    assert %{"errors" => [_]} =
+             json_response(mcp_request(token, %{query: query, variables: variables}), 403)
 
     assert %{"entries" => [%{"id" => ^id, "status" => "ACTIVE"}]} =
              gq_query(conn, @paged, %{mode: "MCP"})
@@ -549,7 +660,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert json_response(mcp_request(api, %{query: @identity}), 401)
 
     assert json_response(
-             mcp_request(mcp, %{query: "query Unregistered { sessionState { isValid } }"}),
+             mcp_request(mcp, %{query: "query Unregistered { me { login } }"}),
              403
            )
 
@@ -760,7 +871,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     action = "analysis.web.read"
 
     sources = %{
-      query: GroupherServerWeb.McpGraphql.Operation.document("McpAnalysisTrendSources"),
+      query: public_document("analysisTrendSources", %{community: "", dimension: ""}, "status"),
       variables: %{community: community.slug, dimension: "CHANNEL"}
     }
 
@@ -802,7 +913,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     result =
       mcp_request(mcp, %{
-        query: "query Invented { sessionState { isValid } }",
+        query: "query Invented { me { login } }",
         operationName: "Invented"
       })
 
@@ -874,7 +985,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     action = "analysis.web.read"
 
     request = %{
-      query: GroupherServerWeb.McpGraphql.Operation.document("McpAuthorizedCommunities")
+      query: "{ authorizedCommunities { slug title capabilities } }"
     }
 
     issue_grants = fn grants ->
@@ -893,13 +1004,13 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     identity = issue_grants.([])
 
-    assert %{"data" => %{"mcpAuthorizedCommunities" => []}} =
+    assert %{"data" => %{"authorizedCommunities" => []}} =
              measure_graphql_sql(:communities_identity, fn -> mcp_request(identity, request) end)
              |> json_response(200)
 
     token = issue_grants.([community, other])
 
-    assert %{"data" => %{"mcpAuthorizedCommunities" => actual}} =
+    assert %{"data" => %{"authorizedCommunities" => actual}} =
              measure_graphql_sql(:communities_two_grants, fn -> mcp_request(token, request) end)
              |> json_response(200)
 
@@ -928,7 +1039,7 @@ defmodule GroupherServerWeb.CredentialsTest do
                Ecto.UUID.generate()
              )
 
-    assert %{"data" => %{"mcpAuthorizedCommunities" => [remaining]}} =
+    assert %{"data" => %{"authorizedCommunities" => [remaining]}} =
              mcp_request(token, request) |> json_response(200)
 
     assert remaining["slug"] == other.slug
@@ -939,8 +1050,692 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     assert {:ok, %{grants: [_]}} = Accounts.verify_mcp_credential(token)
 
-    assert %{"data" => %{"mcpAuthorizedCommunities" => []}} =
+    assert %{"data" => %{"authorizedCommunities" => []}} =
              mcp_request(token, request) |> json_response(200)
+  end
+
+  test "MCP content reads only published articles in the granted community",
+       ~m(conn community owner)a do
+    {:ok, other} = mock_community(owner)
+    {_, foreign, _, _} = mock_article(:post, other, owner)
+
+    public =
+      for thread <- [:post, :blog, :changelog, :doc], into: %{} do
+        {_, article, _, _} = mock_article(thread, community, owner)
+        {thread, article}
+      end
+
+    json =
+      Jason.encode!([
+        %{
+          "id" => Ecto.UUID.generate(),
+          "type" => "p",
+          "children" => [%{"text" => "Private draft"}]
+        }
+      ])
+
+    body = %{
+      json: json,
+      markdown: "Private draft",
+      html: "<p>Private draft</p>",
+      toc: [],
+      plain_text: "Private draft",
+      digest: "Private draft",
+      body_hash: :crypto.hash(:sha256, json) |> Base.encode16(case: :lower),
+      schema_version: 2,
+      thumbnail: %{version: 1, blocks: [%{type: "paragraph", text: "Private draft"}]}
+    }
+
+    assert {:ok, %{article: draft}} =
+             CMS.create_article(
+               community,
+               :post,
+               %{title: "Private draft", body_bag: body},
+               owner,
+               command_id: Ecto.UUID.generate()
+             )
+
+    binding =
+      Repo.get_by!(CMS.Model.ArticleBinding, article_id: draft.id, community_id: community.id)
+
+    {:ok, %{token: token}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "public content",
+        [%{community_id: community.id, permissions: %{"mcp.content.read" => true}}],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    request = fn name, variables ->
+      %{query: public_document(name, variables, selection(name)), variables: variables}
+    end
+
+    info = request.("community", %{slug: community.slug, incViews: false})
+
+    assert %{
+             "data" => %{
+               "community" => %{"slug" => slug, "title" => title, "threads" => threads}
+             }
+           } =
+             measure_graphql_sql(:mcp_public_community, fn -> mcp_request(token, info) end)
+             |> json_response(200)
+
+    assert slug == community.slug
+    assert title == community.title
+    assert "POST" in threads
+
+    assert %{"data" => %{"community" => %{"slug" => ^slug}}} =
+             conn |> post("/graphql", info) |> json_response(200)
+
+    for {thread, article} <- public do
+      variables = %{
+        community: community.slug,
+        thread: thread |> Atom.to_string() |> String.upcase()
+      }
+
+      root = Atom.to_string(thread)
+      page_root = root <> "Page"
+
+      page =
+        request.(page_root, %{filter: %{community: community.slug}, pagi: %{offset: %{size: 10}}})
+
+      detail =
+        request.(root, %{article: Map.put(variables, :innerId, to_string(article.inner_id))})
+
+      assert %{"data" => %{^page_root => %{"entries" => [summary]}}} =
+               measure_graphql_sql({:mcp_public_list, thread}, fn -> mcp_request(token, page) end)
+               |> json_response(200)
+
+      assert summary["title"] == article.title
+      assert summary["innerId"] == to_string(article.inner_id)
+
+      assert %{"data" => %{^root => item}} =
+               measure_graphql_sql({:mcp_public_detail, thread}, fn ->
+                 mcp_request(token, detail)
+               end)
+               |> json_response(200)
+
+      assert item["title"] == article.title
+      assert item["innerId"] == summary["innerId"]
+      assert is_binary(item["body"]["markdown"])
+
+      assert mcp_request(token, put_in(page.variables.filter.community, other.slug)).status == 403
+
+      assert mcp_request(token, put_in(detail.variables.article.community, other.slug)).status ==
+               403
+    end
+
+    assert json_response(mcp_request(token, put_in(info.variables.slug, other.slug)), 403)
+
+    assert is_nil(binding.inner_id)
+
+    draft_request =
+      request.("post", %{article: %{community: community.slug, thread: "POST", innerId: draft.id}})
+
+    assert %{"errors" => [_ | _]} = json_response(mcp_request(token, draft_request), 200)
+
+    for id <- [foreign.inner_id + 100_000] do
+      missing =
+        request.("post", %{
+          article: %{community: community.slug, thread: "POST", innerId: to_string(id)}
+        })
+
+      assert %{"errors" => [_ | _]} =
+               mcp_request(token, missing) |> json_response(200)
+    end
+
+    %{"token" => analysis_only} = issue(conn, community, "MCP")
+    assert_denied_field(mcp_request(analysis_only, info))
+
+    oversized =
+      request.("postPage", %{
+        filter: %{community: community.slug},
+        pagi: %{offset: %{size: 21}}
+      })
+
+    assert %{"errors" => [_ | _]} = json_response(mcp_request(token, oversized), 200)
+  end
+
+  test "MCP exposes public comment paths and published User Tickets", ~m(community owner)a do
+    {:ok, other} = mock_community(owner)
+    {_, article, _, _} = mock_article(:post, community, owner)
+
+    {:ok, comment} =
+      CMS.Comments.create_comment(
+        community,
+        :post,
+        article.inner_id,
+        mock_comment("Public comment"),
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, replier} = db_insert(:user)
+
+    {:ok, reply} =
+      CMS.Comments.reply_comment(
+        comment,
+        mock_comment("Public reply"),
+        replier,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, ticket} =
+      CMS.create_ticket_from_post(
+        community,
+        article.id,
+        %{title: "Public ticket", digest: "Published summary"},
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, %{token: token}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "public comments and tickets",
+        [
+          %{
+            community_id: community.id,
+            permissions: %{"mcp.content.read" => true, "ticket.read_internal" => true}
+          }
+        ],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    request = fn name, variables ->
+      %{query: public_document(name, variables, selection(name)), variables: variables}
+    end
+
+    read = fn name, variables ->
+      measure_graphql_sql(name, fn -> mcp_request(token, request.(name, variables)) end)
+      |> json_response(200)
+    end
+
+    base = %{community: community.slug, thread: "POST", innerId: to_string(article.inner_id)}
+    comment_vars = %{comment: %{article: base, innerId: to_string(comment.inner_id)}}
+
+    assert %{"data" => %{"articleStats" => [%{"innerId" => stats_id}]}} =
+             read.("articleStats", %{
+               community: community.slug,
+               thread: "POST",
+               innerIds: [base.innerId]
+             })
+
+    assert stats_id == base.innerId
+
+    assert %{"data" => %{"commentPage" => %{"entries" => [entry]}}} =
+             read.("commentPage", %{article: base, mode: "REPLIES"})
+
+    assert entry["innerId"] == to_string(comment.inner_id)
+    assert_default_selection(token, "commentPage", %{article: base})
+
+    assert %{
+             "data" => %{
+               "commentBody" => %{
+                 "innerId" => comment_id,
+                 "body" => %{"markdown" => markdown}
+               }
+             }
+           } =
+             read.("commentBody", comment_vars)
+
+    assert comment_id == to_string(comment.inner_id)
+    assert markdown =~ "Public comment"
+
+    assert %{"data" => %{"commentReplyPage" => %{"entries" => [entry]}}} =
+             read.("commentReplyPage", comment_vars)
+
+    assert entry["innerId"] == to_string(reply.inner_id)
+
+    assert json_response(
+             mcp_request(
+               token,
+               request.("commentBody", put_in(comment_vars.comment.article.community, other.slug))
+             ),
+             403
+           )
+
+    assert %{"data" => %{"ticketPage" => %{"entries" => []}}} =
+             read.("ticketPage", %{community: community.slug})
+
+    {:ok, draft} = CMS.Tickets.internal_ticket(community, ticket.id, owner)
+
+    assert {:ok, _} =
+             CMS.Tickets.publish(
+               community,
+               ticket.id,
+               "Reviewed for public release",
+               draft.working_copy_revision,
+               draft.lifecycle_version,
+               draft.workflow_version,
+               owner,
+               Ecto.UUID.generate(),
+               CMS.Tickets.Publication.preview_anchor(community, ticket.id)
+             )
+
+    {:ok, published} = CMS.Tickets.internal_ticket(community, ticket.id, owner)
+
+    assert {:ok, _} =
+             CMS.Tickets.ensure_draft(
+               community,
+               ticket.id,
+               published.lifecycle_version,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    {:ok, current} = CMS.Tickets.internal_ticket(community, ticket.id, owner)
+
+    assert {:ok, _} =
+             CMS.Tickets.save_draft(
+               community,
+               ticket.id,
+               %{
+                 title: "Private edit",
+                 body_bag: mock_body_bag(mock_rich_text("Private draft body"))
+               },
+               current.working_copy_revision,
+               current.lifecycle_version,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    variables = %{community: community.slug, id: ticket.id}
+
+    query =
+      public_document(
+        "ticketInternal",
+        variables,
+        "draftContent { title } publicationPreview plainText"
+      )
+
+    assert %{
+             "data" => %{
+               "ticketInternal" => %{
+                 "draftContent" => %{"title" => "Private edit"},
+                 "publicationPreview" => preview,
+                 "plainText" => private_body
+               }
+             }
+           } =
+             json_response(mcp_request(token, %{query: query, variables: variables}), 200)
+
+    assert is_binary(preview)
+    assert private_body =~ "Private draft body"
+
+    assert %{"data" => %{"ticketPage" => %{"entries" => [entry]}}} =
+             read.("ticketPage", %{community: community.slug})
+
+    assert entry["title"] == "Public ticket"
+
+    assert %{"data" => %{"ticket" => %{"innerId" => number, "title" => "Public ticket"}}} =
+             measure_graphql_sql(:public_ticket, fn ->
+               mcp_request(token, %{
+                 query:
+                   "query($community: String!, $innerId: Int!) { ticket(community: $community, innerId: $innerId) { innerId title digest status plainText } }",
+                 variables: %{community: community.slug, innerId: published.inner_id}
+               })
+             end)
+             |> json_response(200)
+
+    assert %{"data" => %{"ticket" => %{"plainText" => public_body}}} =
+             read.("ticket", %{community: community.slug, innerId: number})
+
+    refute public_body =~ "Private draft body"
+    assert_transition_body_boundary(community, owner, ticket.id)
+
+    for selection <- [
+          "draftContent { title }",
+          "preview: publicationPreview",
+          "assignees { user { login } }",
+          "sources { id }",
+          "... on Ticket { draftContent { title } }"
+        ] do
+      query =
+        "query($community: String!, $innerId: Int!) { ticket(community: $community, innerId: $innerId) { #{selection} } }"
+
+      assert %{"errors" => [_ | _]} =
+               json_response(
+                 mcp_request(token, %{
+                   query: query,
+                   variables: %{community: community.slug, innerId: published.inner_id}
+                 }),
+                 200
+               )
+    end
+
+    query = """
+    query($community: String!, $innerId: Int!) {
+      ticket(community: $community, innerId: $innerId) { ...Private }
+    }
+    fragment Private on Ticket { preview: publicationPreview }
+    """
+
+    variables = %{community: community.slug, innerId: published.inner_id}
+
+    assert %{"errors" => [_ | _]} =
+             json_response(mcp_request(token, %{query: query, variables: variables}), 200)
+
+    assert %{"data" => %{"ticketKanban" => columns}} =
+             read.("ticketKanban", %{community: community.slug})
+
+    assert Enum.any?(columns, fn {_column, %{"entries" => entries}} ->
+             Enum.any?(entries, &(&1["innerId"] == number))
+           end)
+
+    assert %{"data" => %{"ticketBoardFeedback" => %{"ticketsCount" => 1}}} =
+             read.("ticketBoardFeedback", %{community: community.slug})
+
+    assert %{"data" => %{"ticketTimeline" => %{"entries" => [%{"id" => row_id}]}}} =
+             read.("ticketTimeline", %{
+               community: community.slug,
+               windowStart: "2026-01-01T00:00:00Z",
+               windowEnd: "2026-01-02T00:00:00Z",
+               unscheduled: true
+             })
+
+    assert row_id == to_string(number)
+
+    for name <- ["ticketKanban", "ticketKanbanInternal"] do
+      assert_default_selection(token, name, %{community: community.slug})
+    end
+
+    assert_default_selection(token, "ticketTimeline", %{
+      community: community.slug,
+      windowStart: "2026-01-01T00:00:00Z",
+      windowEnd: "2026-01-02T00:00:00Z",
+      unscheduled: true
+    })
+
+    assert %{"data" => %{"ticketFeedbackSources" => %{"entries" => [source]}}} =
+             read.("ticketFeedbackSources", %{
+               community: community.slug,
+               ticketNumber: number,
+               pagi: %{offset: %{size: 10}}
+             })
+
+    assert %{"sourceType" => "POST", "parentNumber" => article_number} = source
+    assert article_number == article.inner_id
+
+    assert %{
+             "data" => %{
+               "ticketFeedbackSourceTickets" => %{"entries" => [%{"innerId" => ^number}]}
+             }
+           } =
+             read.("ticketFeedbackSourceTickets", %{
+               community: community.slug,
+               source: Map.take(source, ["sourceType", "sourceRef"]),
+               pagi: %{offset: %{size: 10}}
+             })
+
+    assert number == published.inner_id
+  end
+
+  test "MCP analysis extensions use the current analysis Grant", ~m(conn community owner)a do
+    %{"token" => analysis} = issue(conn, community, "MCP")
+
+    {:ok, %{token: content}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "public only",
+        [%{community_id: community.id, permissions: %{"mcp.content.read" => true}}],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    assert_default_selection(analysis, "analysisTrendsOverview", %{community: community.slug})
+
+    assert_default_selection(analysis, "analysisTrendPages", %{
+      community: community.slug,
+      dimension: "PATH"
+    })
+
+    for {name, field, dimension} <- [
+          {"McpAnalysisWebSummary", "analysisWebSummary", nil},
+          {"McpAnalysisActiveVisitors", "analysisActiveVisitors", nil},
+          {"McpAnalysisTrendEnvironment", "analysisTrendEnvironment", "BROWSER"},
+          {"McpAnalysisTrendLocation", "analysisTrendLocation", "COUNTRY"}
+        ] do
+      variables = %{community: community.slug}
+      variables = if dimension, do: Map.put(variables, :dimension, dimension), else: variables
+
+      request = %{
+        query:
+          public_document(
+            field,
+            variables,
+            if(field == "analysisActiveVisitors", do: "visitors", else: "status")
+          ),
+        variables: variables
+      }
+
+      result = measure_graphql_sql(name, fn -> mcp_request(analysis, request) end)
+      assert %{"data" => %{^field => _}} = json_response(result, 200)
+      refute Map.has_key?(json_response(result, 200), "errors")
+      assert_denied_field(mcp_request(content, request))
+    end
+  end
+
+  test "MCP Docs reads only published navigation in the granted community",
+       ~m(community owner)a do
+    alias CMS.Model.{CommunityTag, CommunityTagGroup, DocCoverCard, DocsTreeNode}
+    alias GroupherServer.Repo
+    alias Test.DocsPublicReadFixture
+
+    {_, doc, _, _} = mock_article(:doc, community, owner)
+    {:ok, peer} = mock_community(owner)
+    binding = DocsPublicReadFixture.publish_peer(doc, peer)
+
+    group = Repo.get_by!(DocsTreeNode, community_id: peer.id, stage: :public, type: :group)
+
+    Repo.insert!(
+      DocCoverCard.changeset(%DocCoverCard{}, %{
+        community_id: peer.id,
+        group_node_id: group.id,
+        index: 0,
+        appearance: %{"private_fixture" => true}
+      })
+    )
+
+    tag_group =
+      Repo.insert!(
+        CommunityTagGroup.changeset(%CommunityTagGroup{}, %{
+          thread: :doc,
+          title: "Docs labels",
+          community_id: peer.id
+        })
+      )
+
+    tag =
+      Repo.insert!(
+        CommunityTag.changeset(%CommunityTag{}, %{
+          thread: :doc,
+          title: "Example tag",
+          slug: "example-tag",
+          color: :red,
+          author_id: doc.author_id,
+          community_id: peer.id,
+          group_id: tag_group.id
+        })
+      )
+
+    {:ok, %{token: token}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "Docs publication read",
+        [%{community_id: peer.id, permissions: %{"mcp.content.read" => true}}],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    for {operation, field, variables, expected} <- [
+          {"communityTagGroups", "communityTagGroups", %{thread: "DOC"},
+           [
+             %{
+               "title" => tag_group.title,
+               "tags" => [%{"slug" => tag.slug, "title" => tag.title}]
+             }
+           ]},
+          {"communityTagStats", "communityTagStats", %{thread: "DOC", slug: tag.slug},
+           %{"contentsCount" => 0, "todayContentsCount" => 0}}
+        ] do
+      request = %{
+        query:
+          public_document(field, Map.put(variables, :community, peer.slug), selection(field)),
+        variables: Map.put(variables, :community, peer.slug)
+      }
+
+      assert %{"data" => %{^field => ^expected}} =
+               measure_graphql_sql(operation, fn -> mcp_request(token, request) end)
+               |> json_response(200)
+
+      assert json_response(
+               mcp_request(token, put_in(request.variables.community, community.slug)),
+               403
+             )
+    end
+
+    for {name, root} <- [{"docPublicTree", "docPublicTree"}, {"docCover", "docCover"}] do
+      request = %{
+        query: public_document(root, %{community: peer.slug}, selection(root)),
+        variables: %{community: peer.slug}
+      }
+
+      assert %{"data" => %{^root => payload}} =
+               measure_graphql_sql(name, fn -> mcp_request(token, request) end)
+               |> json_response(200)
+
+      path = "/#{peer.slug}/doc/#{binding.inner_id}"
+
+      case root do
+        "docPublicTree" ->
+          assert %{"tabs" => [%{"groups" => [%{"pages" => [page]} = group_row]} = tab]} = payload
+          assert group_row["parentNodeId"] == tab["id"]
+          assert page["parentNodeId"] == group_row["id"]
+          assert String.starts_with?(page["href"], path)
+
+        "docCover" ->
+          assert %{"cards" => [%{"items" => [%{"href" => href}]}]} =
+                   payload
+
+          assert String.starts_with?(href, path)
+          refute Jason.encode!(payload) =~ "private_fixture"
+      end
+
+      assert json_response(
+               mcp_request(token, put_in(request.variables.community, community.slug)),
+               403
+             )
+    end
+  end
+
+  test "MCP internal Ticket reads require an independent Grant and current Passport",
+       ~m(conn community owner)a do
+    alias Accounts.Model.CredentialGrant
+    alias CMS.Model.CommunityAdmin
+
+    {:ok, author} = db_insert(:user)
+    {_, post, _, _} = mock_article(:post, community, author)
+
+    {:ok, ticket} =
+      CMS.create_ticket_from_post(
+        community,
+        post.id,
+        %{title: "Private workflow fixture"},
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, %{token: internal, credential: credential}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "Private ticket reads",
+        [%{community_id: community.id, permissions: %{"ticket.read_internal" => true}}],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    %{"token" => analysis} = issue(conn, community, "MCP")
+
+    for selection <- [
+          "entries { id title }",
+          "entries { id assignees { user { login } } } pageInfo { ... on OffsetPageInfo { size } }"
+        ] do
+      query =
+        "query($community: String!) { result: ticketPageInternal(community: $community) { #{selection} } }"
+
+      request = %{query: query, variables: %{community: community.slug}}
+      result = measure_graphql_sql(:internal_page, fn -> mcp_request(internal, request) end)
+
+      assert %{"data" => %{"result" => %{"entries" => [%{"id" => id}]}}} =
+               json_response(result, 200)
+
+      assert id == ticket.id
+      assert_denied_field(mcp_request(analysis, request))
+    end
+
+    for args <- [
+          "filter: {priority: 1}",
+          "pagi: {offset: {size: 21}}",
+          "pagi: {cursor: {first: 5}}"
+        ] do
+      query =
+        "{ ticketPageInternal(community: \"#{community.slug}\", #{args}) { entries { id } } }"
+
+      assert %{"errors" => [_ | _]} = json_response(mcp_request(internal, %{query: query}), 200)
+    end
+
+    for {operation, root, variables} <- [
+          {"ticketInternal", "ticketInternal", %{id: ticket.id}},
+          {"ticketSearch", "ticketSearch", %{query: "Private"}},
+          {"ticketKanbanInternal", "ticketKanbanInternal", %{}},
+          {"ticketDependenciesInternal", "ticketDependenciesInternal", %{id: ticket.id}}
+        ] do
+      request = %{
+        query:
+          public_document(
+            operation,
+            Map.put(variables, :community, community.slug),
+            selection(operation)
+          ),
+        variables: Map.put(variables, :community, community.slug)
+      }
+
+      result = measure_graphql_sql(operation, fn -> mcp_request(internal, request) end)
+      assert %{"data" => %{^root => payload}} = json_response(result, 200)
+      refute Map.has_key?(json_response(result, 200), "errors")
+
+      if operation == "ticketDependenciesInternal" do
+        assert [] = payload
+      else
+        assert Jason.encode!(payload) =~ ticket.id
+      end
+
+      assert_denied_field(mcp_request(analysis, request))
+    end
+
+    Repo.get_by!(CommunityAdmin, user_id: owner.id, community_id: community.id)
+    |> Ecto.Changeset.change(is_lord: false, permissions: %{})
+    |> Repo.update!()
+
+    grant =
+      Repo.get_by!(CredentialGrant, credential_id: credential.id, community_id: community.id)
+
+    assert grant.permissions == %{"ticket.read_internal" => true}
+
+    request = %{
+      query: public_document("ticketInternal", %{community: community.slug, id: ticket.id}, "id"),
+      variables: %{community: community.slug, id: ticket.id}
+    }
+
+    assert_denied_field(mcp_request(internal, request))
   end
 
   test "generated browser ticket mutation replays and stays closed to MCP",
@@ -995,7 +1790,509 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     %{"token" => mcp} = issue(conn, community, "MCP")
     assert mcp_request(mcp, request) |> json_response(403)
-    refute "CreateTicketFromPost" in GroupherServerWeb.McpGraphql.Operation.names()
+  end
+
+  test "manual MCP draft command is opt-in, scoped and replayable", ~m(conn community owner)a do
+    alias CMS.Model.CommandReceipt
+
+    key = :mcp_manual_commands_enabled
+    original = Application.fetch_env(:groupher_server, key)
+
+    on_exit(fn ->
+      case original do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+    end)
+
+    {:ok, author} = db_insert(:user)
+    {_, post, _, _} = mock_article(:post, community, author)
+    {:ok, other} = mock_community(owner)
+    command_id = Ecto.UUID.generate()
+
+    {:ok, %{token: reader}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "public to internal chain",
+        [
+          %{
+            community_id: community.id,
+            permissions: %{"mcp.content.read" => true, "ticket.read_internal" => true}
+          }
+        ],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    article_variables = %{
+      article: %{community: community.slug, thread: "POST", innerId: to_string(post.inner_id)}
+    }
+
+    assert %{"data" => %{"post" => %{"id" => post_id}}} =
+             json_response(
+               mcp_request(reader, %{
+                 query:
+                   "query($article: ArticlePathInput!) { post(article: $article) { id title } }",
+                 variables: article_variables
+               }),
+               200
+             )
+
+    assert post_id == post.id
+
+    request = %{
+      query:
+        "mutation($community: String!, $postId: ID!, $commandId: ID!, $title: String) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId, title: $title) { id publicationState } }",
+      variables: %{
+        community: community.slug,
+        postId: post_id,
+        commandId: command_id,
+        title: "MCP draft"
+      }
+    }
+
+    Application.put_env(:groupher_server, key, true)
+
+    {:ok, %{token: writer}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "draft writer",
+        [
+          %{
+            community_id: community.id,
+            permissions: %{
+              "ticket.create" => true,
+              "ticket.transition" => true,
+              "ticket.update" => true,
+              "ticket.assign" => true,
+              "ticket.link_source" => true
+            }
+          }
+        ],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    Application.put_env(:groupher_server, key, false)
+    assert json_response(mcp_request(writer, request), 403)
+    refute Repo.exists?(from(receipt in CommandReceipt, where: receipt.command_id == ^command_id))
+
+    Application.put_env(:groupher_server, key, true)
+    %{"token" => analysis} = issue(conn, community, "MCP")
+    assert_denied_field(mcp_request(analysis, request))
+
+    assert json_response(
+             mcp_request(writer, put_in(request.variables.community, other.slug)),
+             403
+           )
+
+    for forbidden <- ["updates { body }", "assignees { user { login } }", "sources { id }"] do
+      hidden = %{request | query: String.replace(request.query, "id publicationState", forbidden)}
+
+      assert %{"errors" => [_ | _], "extensions" => %{"command" => "rejected"}} =
+               json_response(mcp_request(writer, hidden), 200)
+    end
+
+    refute Repo.exists?(from(receipt in CommandReceipt, where: receipt.command_id == ^command_id))
+
+    first = measure_graphql_sql(:mcp_ticket_draft, fn -> mcp_request(writer, request) end)
+
+    assert %{"data" => %{"createTicketFromPost" => %{"id" => id, "publicationState" => "DRAFT"}}} =
+             json_response(first, 200)
+
+    assert %{"extensions" => %{"command" => "committed"}} = json_response(first, 200)
+
+    assert %{"errors" => [_ | _], "extensions" => %{"command" => "failed"}} =
+             json_response(
+               mcp_request(writer, put_in(request.variables.title, "Different title")),
+               200
+             )
+
+    assert %{"errors" => [_ | _], "extensions" => %{"command" => "rejected"}} =
+             json_response(
+               mcp_request(writer, %{
+                 request
+                 | query:
+                     String.replace(
+                       request.query,
+                       "id publicationState",
+                       "draftContent { title }"
+                     )
+               }),
+               200
+             )
+
+    changed = %{request | query: String.replace(request.query, "id publicationState", "title")}
+
+    assert %{
+             "data" => %{"createTicketFromPost" => %{"title" => "MCP draft"}},
+             "extensions" => %{"command" => "committed"}
+           } =
+             json_response(mcp_request(writer, changed), 200)
+
+    assert %{"data" => %{"postTicketLinksInternal" => [%{"id" => ^id}]}} =
+             json_response(
+               mcp_request(reader, %{
+                 query:
+                   "query($community: String!, $postId: ID!) { postTicketLinksInternal(community: $community, postId: $postId) { id } }",
+                 variables: %{community: community.slug, postId: post_id}
+               }),
+               200
+             )
+
+    replay = measure_graphql_sql(:mcp_ticket_draft_replay, fn -> mcp_request(writer, request) end)
+    assert %{"data" => %{"createTicketFromPost" => %{"id" => ^id}}} = json_response(replay, 200)
+
+    assert Repo.aggregate(
+             from(receipt in CommandReceipt, where: receipt.command_id == ^command_id),
+             :count
+           ) == 1
+
+    update =
+      "mutation($community: String!, $id: ID!, $commandId: ID!, $visibility: TicketUpdateVisibilityEnum!, $expectedWorkflowVersion: Int!) { addTicketUpdate(community: $community, id: $id, commandId: $commandId, body: \"internal\", visibility: $visibility, expectedWorkflowVersion: $expectedWorkflowVersion) { workflowVersion } }"
+
+    invalid_id = Ecto.UUID.generate()
+
+    invalid = %{
+      query: update,
+      variables: %{
+        community: community.slug,
+        id: id,
+        commandId: invalid_id,
+        visibility: "PUBLIC",
+        expectedWorkflowVersion: 1
+      }
+    }
+
+    for attempt <- [
+          invalid,
+          %{
+            invalid
+            | query:
+                update
+                |> String.replace("$visibility: TicketUpdateVisibilityEnum!, ", "")
+                |> String.replace("visibility: $visibility", "visibility: PUBLIC"),
+              variables: Map.delete(invalid.variables, :visibility)
+          }
+        ] do
+      assert %{"errors" => [_ | _], "extensions" => %{"command" => "rejected"}} =
+               json_response(mcp_request(writer, attempt), 200)
+
+      refute Repo.exists?(
+               from(receipt in CommandReceipt, where: receipt.command_id == ^invalid_id)
+             )
+    end
+
+    for {operation, root, type, variables} <- [
+          {"McpCreateWorkerTicket", "createWorkerTicket", "WORKER",
+           %{parentId: id, expectedWorkflowVersion: 1, title: "Private worker"}}
+        ] do
+      variables =
+        Map.merge(variables, %{community: community.slug, commandId: Ecto.UUID.generate()})
+
+      request = %{query: public_document(root, variables, selection(root)), variables: variables}
+
+      first = measure_graphql_sql(operation, fn -> mcp_request(writer, request) end)
+
+      assert %{"data" => %{^root => %{"id" => created, "type" => ^type}}} =
+               json_response(first, 200)
+
+      assert %{"data" => %{^root => %{"id" => ^created}}} =
+               mcp_request(writer, request) |> json_response(200)
+
+      assert_denied_field(mcp_request(analysis, request))
+    end
+
+    for {operation, root, variables, expected} <- [
+          {"McpTransitionTicket", "transitionTicket", %{status: "WIP"}, %{"status" => "WIP"}},
+          {"McpMoveTicket", "moveTicket", %{rank: 450}, %{"rank" => 450}},
+          {"McpUpdateTicket", "updateTicket", %{priority: 2}, %{"priority" => 2}},
+          {"McpUpdateTicket", "updateTicket",
+           %{plannedStartAt: "2030-01-01T00:00:00Z", plannedEndAt: "2030-01-02T00:00:00Z"},
+           %{"plannedStartAt" => "2030-01-01T00:00:00Z", "plannedEndAt" => "2030-01-02T00:00:00Z"}},
+          {"McpUpdateTicket", "updateTicket", %{plannedStartAt: nil, plannedEndAt: nil},
+           %{"plannedStartAt" => nil, "plannedEndAt" => nil, "priority" => 2}}
+        ] do
+      {:ok, current} = CMS.internal_ticket(community, id, owner)
+
+      variables =
+        Map.merge(variables, %{
+          id: id,
+          community: community.slug,
+          commandId: Ecto.UUID.generate(),
+          expectedWorkflowVersion: current.workflow_version
+        })
+
+      request = %{query: public_document(root, variables, selection(root)), variables: variables}
+
+      updated = measure_graphql_sql(operation, fn -> mcp_request(writer, request) end)
+
+      assert %{"data" => %{^root => %{"id" => ^id, "workflowVersion" => version} = ticket}} =
+               json_response(updated, 200)
+
+      assert Map.take(ticket, Map.keys(expected)) == expected
+      assert version > current.workflow_version
+
+      assert %{"data" => %{^root => %{"id" => ^id, "workflowVersion" => ^version}}} =
+               mcp_request(writer, request) |> json_response(200)
+
+      stale = put_in(request.variables.commandId, Ecto.UUID.generate())
+      assert %{"errors" => [_ | _]} = mcp_request(writer, stale) |> json_response(200)
+      assert_denied_field(mcp_request(analysis, request))
+    end
+
+    {:ok, tag} = db_insert(:community_tag, %{community: community, thread: :post})
+    {:ok, wrong_thread_tag} = db_insert(:community_tag, %{community: community, thread: :blog})
+    {:ok, foreign_tag} = db_insert(:community_tag, %{community: other, thread: :post})
+
+    for invalid <- [wrong_thread_tag, foreign_tag] do
+      {:ok, current} = CMS.internal_ticket(community, id, owner)
+      command_id = Ecto.UUID.generate()
+
+      request = %{
+        query:
+          public_document(
+            "setTicketTags",
+            %{community: "", commandId: "", ticketId: "", expectedWorkflowVersion: 1, tagIds: []},
+            "id"
+          ),
+        variables: %{
+          community: community.slug,
+          commandId: command_id,
+          ticketId: id,
+          expectedWorkflowVersion: current.workflow_version,
+          tagIds: [invalid.id]
+        }
+      }
+
+      assert %{"errors" => [_ | _]} = mcp_request(writer, request) |> json_response(200)
+
+      refute Repo.exists?(
+               from(receipt in CommandReceipt, where: receipt.command_id == ^command_id)
+             )
+    end
+
+    for {operation, _tool, root, target, changes, expected} <- [
+          {"McpSetTicketAssignees", "set_ticket_assignees", "setTicketAssignees", :ticketId,
+           %{assigneeLogins: [owner.login]},
+           %{"assignees" => [%{"user" => %{"login" => owner.login}}]}},
+          {"McpSetTicketTags", "set_ticket_tags", "setTicketTags", :ticketId, %{tagIds: [tag.id]},
+           %{"tags" => [%{"id" => tag.id, "slug" => tag.slug}]}},
+          {"McpSetTicketFacets", "set_ticket_facets", "setTicketFacets", :ticketId,
+           %{facets: [%{key: "module", value: "search"}]},
+           %{"facets" => [%{"key" => "module", "value" => "search"}]}},
+          {"McpAddInternalTicketUpdate", "add_ticket_update", "addTicketUpdate", :id,
+           %{body: "Internal progress for review"}, nil}
+        ] do
+      {:ok, current} = CMS.internal_ticket(community, id, owner)
+      command_id = Ecto.UUID.generate()
+
+      variables =
+        Map.merge(changes, %{
+          target => id,
+          community: community.slug,
+          commandId: command_id,
+          expectedWorkflowVersion: current.workflow_version
+        })
+
+      {document, variables} =
+        if operation == "McpAddInternalTicketUpdate" do
+          {String.replace(
+             update,
+             ["body: \"internal\""],
+             "body: \"Internal progress for review\""
+           )
+           |> String.replace(
+             "{ workflowVersion }",
+             "{ id workflowVersion updates { id body visibility supersedesId } }"
+           ), variables |> Map.delete(:body) |> Map.put(:visibility, "INTERNAL")}
+        else
+          {public_document(root, variables, selection(root)), variables}
+        end
+
+      command = %{query: document, variables: variables}
+
+      update = measure_graphql_sql(operation, fn -> mcp_request(writer, command) end)
+      payload = json_response(update, 200)
+
+      assert %{^root => %{"id" => ^id, "workflowVersion" => version} = first} =
+               payload["data"]
+
+      assert version > current.workflow_version
+
+      expected =
+        if expected do
+          expected
+        else
+          assert [
+                   %{
+                     "id" => update_id,
+                     "body" => "Internal progress for review",
+                     "visibility" => "INTERNAL",
+                     "supersedesId" => nil
+                   }
+                 ] = first["updates"]
+
+          %{
+            "updates" => [
+              %{
+                "id" => update_id,
+                "body" => "Internal progress for review",
+                "visibility" => "INTERNAL",
+                "supersedesId" => nil
+              }
+            ]
+          }
+        end
+
+      assert Map.take(first, Map.keys(expected)) == expected
+
+      assert %{"data" => %{^root => ^first}} = json_response(mcp_request(writer, command), 200)
+
+      assert Repo.aggregate(
+               from(receipt in CommandReceipt, where: receipt.command_id == ^command_id),
+               :count
+             ) == 1
+
+      assert %{"data" => %{"ticketInternal" => readback}} =
+               json_response(
+                 mcp_request(reader, %{
+                   query:
+                     public_document(
+                       "ticketInternal",
+                       %{community: community.slug, id: id},
+                       "id workflowVersion assignees { user { login } } tags { id slug } facets { key value } updates { id body visibility supersedesId }"
+                     ),
+                   variables: %{community: community.slug, id: id}
+                 }),
+                 200
+               )
+
+      assert Map.take(readback, Map.keys(expected)) == expected
+      assert_denied_field(mcp_request(analysis, command))
+    end
+
+    {_, source, _, _} = mock_article(:post, community, author)
+    {:ok, current} = CMS.internal_ticket(community, id, owner)
+
+    link = %{
+      query:
+        public_document(
+          "linkTicketSource",
+          %{
+            community: "",
+            commandId: "",
+            ticketId: "",
+            expectedWorkflowVersion: 1,
+            type: "",
+            sourcePath: %{}
+          },
+          "sources { id parentNumber } workflowVersion"
+        ),
+      variables: %{
+        community: community.slug,
+        ticketId: id,
+        type: "POST",
+        sourcePath: %{parentThread: "POST", parentNumber: source.inner_id},
+        expectedWorkflowVersion: current.workflow_version,
+        commandId: Ecto.UUID.generate()
+      }
+    }
+
+    assert %{
+             "data" => %{
+               "linkTicketSource" => %{"sources" => sources, "workflowVersion" => linked_version}
+             }
+           } =
+             measure_graphql_sql(:mcp_ticket_link, fn -> mcp_request(writer, link) end)
+             |> json_response(200)
+
+    linked = Enum.find(sources, &(&1["parentNumber"] == source.inner_id))
+    assert %{"id" => linked_id} = linked
+
+    unlink = %{
+      query:
+        public_document(
+          "unlinkTicketSource",
+          %{community: "", commandId: "", ticketId: "", expectedWorkflowVersion: 1, sourceId: ""},
+          "workflowVersion"
+        ),
+      variables: %{
+        community: community.slug,
+        ticketId: id,
+        sourceId: linked_id,
+        expectedWorkflowVersion: linked_version,
+        commandId: Ecto.UUID.generate()
+      }
+    }
+
+    assert %{"data" => %{"unlinkTicketSource" => %{"workflowVersion" => version}}} =
+             measure_graphql_sql(:mcp_ticket_unlink, fn -> mcp_request(writer, unlink) end)
+             |> json_response(200)
+
+    assert version > linked_version
+    {:ok, reloaded} = CMS.internal_ticket(community, id, owner)
+    refute Enum.any?(reloaded.sources, &(to_string(&1.id) == linked_id))
+
+    changed = put_in(request.variables.title, "Different intent")
+    assert %{"errors" => [_ | _]} = mcp_request(writer, changed) |> json_response(200)
+
+    CMS.Model.CommunityAdmin
+    |> Repo.get_by!(user_id: owner.id, community_id: community.id)
+    |> Ecto.Changeset.change(is_lord: false, permissions: %{})
+    |> Repo.update!()
+
+    assert {:ok, %{grants: [grant]}} = Accounts.verify_mcp_credential(writer)
+    assert grant.permissions["ticket.create"]
+    rejected_id = Ecto.UUID.generate()
+    assert_denied_field(mcp_request(writer, put_in(request.variables.commandId, rejected_id)))
+    refute Repo.get_by(CommandReceipt, command_id: rejected_id)
+  end
+
+  test "MCP monitor summaries require the matching community grant", ~m(conn community owner)a do
+    %{"token" => analysis} = issue(conn, community, "MCP")
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+    first = DateTime.add(now, -86400)
+
+    for {operation, field, permission} <- [
+          {"McpCommunityLogsSummary", "communityLogsSummary", "logger.read"},
+          {"McpCommunityApiOverview", "communityApiSummary", "api.monitor.read"},
+          {"McpCommunityMcpOverview", "communityMcpSummary", "mcp.community.read"}
+        ] do
+      {:ok, %{token: token}} =
+        Accounts.create_credential(
+          :mcp,
+          owner,
+          operation,
+          [%{community_id: community.id, permissions: %{permission => true}}],
+          DateTime.add(now, 3600),
+          Ecto.UUID.generate()
+        )
+
+      request = %{
+        query:
+          public_document(
+            field,
+            %{community: "", from: "", until: ""},
+            "activeTotal sourceHealth { verified }"
+          ),
+        variables: %{
+          community: community.slug,
+          from: DateTime.to_iso8601(first),
+          until: DateTime.to_iso8601(now)
+        }
+      }
+
+      result = measure_graphql_sql(operation, fn -> mcp_request(token, request) end)
+
+      assert %{"data" => %{^field => %{"activeTotal" => count, "sourceHealth" => health}}} =
+               json_response(result, 200)
+
+      assert is_integer(count) and is_boolean(health["verified"])
+      assert_denied_field(mcp_request(analysis, request))
+    end
   end
 
   test "the retired API path cannot execute a valid community credential",
@@ -1099,7 +2396,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     end
   end
 
-  test "credential routes preserve complexity and fixed-operation rejection order",
+  test "credential routes enforce token budget before resolution",
        ~m(conn community)a do
     alias Accounts.Model.CredentialGrant
     alias GroupherServerWeb.GraphQL.Limits
@@ -1125,10 +2422,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       assert %{"errors" => errors} = json_response(response, 200)
 
-      expected =
-        "Field analysisTrendsOverview is too complex: complexity is #{maximum + 1} and maximum is #{maximum}"
-
-      assert Enum.any?(errors, &(&1["message"] == expected))
+      assert Enum.any?(errors, &(&1["message"] == "Token limit exceeded"))
       assert request_events(response) == []
     end
 
@@ -1243,7 +2537,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
       for {body, status} <- [
             {%{query: @identity}, 200},
-            {%{query: "query Unknown { sessionState { isValid } }"}, 403}
+            {%{query: "query Unknown { me { login } }"}, 403}
           ] do
         log =
           ExUnit.CaptureLog.capture_log(fn ->
@@ -1497,6 +2791,148 @@ defmodule GroupherServerWeb.CredentialsTest do
         %{community: community.slug, permissions: Jason.encode!(%{"analysis.web.read" => true})}
       ]
     })
+  end
+
+  defp selection("community"), do: "slug title threads"
+  defp selection("communityTagGroups"), do: "title tags { slug title }"
+  defp selection("communityTagStats"), do: "contentsCount todayContentsCount"
+
+  defp selection("docPublicTree") do
+    "tabs { id groups { id parentNodeId pages { parentNodeId href } } }"
+  end
+
+  defp selection("docCover"), do: "cards { items { href } }"
+  defp selection("articleStats"), do: "innerId"
+  defp selection("commentBody"), do: "innerId body { markdown }"
+  defp selection("commentPage"), do: "entries { innerId }"
+  defp selection("commentReplyPage"), do: "entries { innerId }"
+
+  defp selection(name) when name in ["post", "blog", "changelog", "doc"] do
+    "title innerId body { markdown }"
+  end
+
+  defp selection(name) when name in ["postPage", "blogPage", "changelogPage", "docPage"] do
+    "entries { title innerId }"
+  end
+
+  defp selection("ticket"), do: "plainText"
+  defp selection("ticketPage"), do: "entries { title }"
+
+  defp selection("ticketKanban") do
+    "todo { entries { innerId } } wip { entries { innerId } } done { entries { innerId } }"
+  end
+
+  defp selection("ticketKanbanInternal") do
+    "todo { entries { id } } wip { entries { id } } done { entries { id } }"
+  end
+
+  defp selection("ticketSearch"), do: "entries { id }"
+  defp selection("ticketInternal"), do: "id"
+  defp selection("ticketDependenciesInternal"), do: "predecessorId"
+  defp selection("ticketBoardFeedback"), do: "ticketsCount"
+  defp selection("ticketTimeline"), do: "entries { id }"
+  defp selection("ticketFeedbackSources"), do: "entries { sourceType sourceRef parentNumber }"
+  defp selection("ticketFeedbackSourceTickets"), do: "entries { innerId }"
+  defp selection("setTicketAssignees"), do: "id workflowVersion assignees { user { login } }"
+  defp selection("setTicketTags"), do: "id workflowVersion tags { id slug }"
+  defp selection("setTicketFacets"), do: "id workflowVersion facets { key value }"
+
+  defp selection(_) do
+    "id type title status priority workflowVersion publicationState rank plannedStartAt plannedEndAt"
+  end
+
+  defp assert_default_selection(token, name, variables) do
+    catalog = Path.expand("../../../../packages/contracts/mcp/tools.contract.json", __DIR__)
+    tools = catalog |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
+    tool = Enum.find(tools, &(&1["title"] == name))
+    query = public_document(name, variables, tool["defaultSelection"])
+    response = mcp_request(token, %{query: query, variables: variables}) |> json_response(200)
+    assert %{"data" => %{^name => value}} = response
+    refute Map.has_key?(response, "errors")
+    refute is_nil(value)
+  end
+
+  defp assert_transition_body_boundary(community, owner, id) do
+    alias CMS.Model.CommandReceipt
+    key = :mcp_manual_commands_enabled
+    previous = Application.get_env(:groupher_server, key)
+    Application.put_env(:groupher_server, key, true)
+    on_exit(fn -> Application.put_env(:groupher_server, key, previous) end)
+
+    {:ok, %{token: writer}} =
+      Accounts.create_credential(
+        :mcp,
+        owner,
+        "transition only",
+        [%{community_id: community.id, permissions: %{"ticket.transition" => true}}],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    {:ok, before} = CMS.internal_ticket(community, id, owner)
+    command_id = Ecto.UUID.generate()
+
+    variables = %{
+      community: community.slug,
+      id: id,
+      commandId: command_id,
+      expectedWorkflowVersion: before.workflow_version,
+      rank: 450
+    }
+
+    receipts = from(r in CommandReceipt, where: r.command_id == ^command_id)
+
+    call = fn fields ->
+      query = public_document("moveTicket", variables, fields)
+      mcp_request(writer, %{query: query, variables: variables}) |> json_response(200)
+    end
+
+    reject = fn ->
+      assert %{"errors" => [_ | _], "extensions" => %{"command" => "rejected"}} =
+               call.("id ... on Ticket { text: plainText }")
+    end
+
+    reject.()
+    refute Repo.exists?(receipts)
+    assert {:ok, %{workflow_version: version}} = CMS.internal_ticket(community, id, owner)
+    assert version == before.workflow_version
+
+    assert %{
+             "data" => %{"moveTicket" => %{"workflowVersion" => committed}},
+             "extensions" => %{"command" => "committed"}
+           } = call.("workflowVersion")
+
+    assert committed > version
+    reject.()
+
+    assert %{
+             "data" => %{"moveTicket" => %{"id" => ^id, "rank" => 450}},
+             "extensions" => %{"command" => "committed"}
+           } = call.("id rank")
+
+    assert Repo.aggregate(receipts, :count) == 1
+    assert {:ok, %{workflow_version: ^committed}} = CMS.internal_ticket(community, id, owner)
+  end
+
+  defp public_document(name, variables, selection) do
+    schema = GroupherServerWeb.Schema
+    id = name |> Macro.underscore() |> String.to_existing_atom()
+
+    {root, field} =
+      Enum.find_value([:query, :mutation], fn root ->
+        if field = Absinthe.Schema.lookup_type(schema, root).fields[id], do: {root, field}
+      end)
+
+    args =
+      for key <- Map.keys(variables) do
+        name = to_string(key)
+        arg = Map.fetch!(field.args, name |> Macro.underscore() |> String.to_existing_atom())
+        {name, Absinthe.Type.name(arg.type, schema)}
+      end
+
+    declarations = Enum.map_join(args, ", ", fn {key, type} -> "$#{key}: #{type}" end)
+    values = Enum.map_join(args, ", ", fn {key, _} -> "#{key}: $#{key}" end)
+    "#{root}(#{declarations}) { #{name}(#{values}) { #{selection} } }"
   end
 
   defp mcp_request(token, body) do

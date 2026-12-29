@@ -53,6 +53,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
   end
 
   @doc "Resolves an Article Page without interpreting resource query policy."
+  def article_page(_root, %{thread: thread, filter: %{community: slug} = filter} = args, %{
+        context: %{public_operation: _}
+      }) do
+    with {:ok, pagi} <- GroupherServerWeb.GraphQL.PublicPagination.resolve(args[:pagi], slug) do
+      CMS.page_articles(thread, filter, pagi, nil, include_pinned: true)
+    end
+  end
+
   def article_page(_root, %{thread: thread} = args, %{context: context}) do
     CMS.page_articles(
       thread,
@@ -458,12 +466,34 @@ defmodule GroupherServerWeb.Resolvers.CMS.Articles do
     end
   end
 
+  @markdown_limit 20_000
+
+  @doc "限制凭据请求的正文长度，浏览器读取完整正文。"
+  def markdown(%{markdown: value}, _, %{context: %{public_operation: _}}) when is_binary(value) do
+    {:ok, String.slice(value, 0, @markdown_limit)}
+  end
+
+  def markdown(body, _, _), do: {:ok, Map.get(body, :markdown)}
+
+  @doc "标记当前正文是否被截断。"
+  def truncated(%{markdown: value}, _, %{context: %{public_operation: _}})
+      when is_binary(value) do
+    {:ok, String.length(value) > @markdown_limit}
+  end
+
+  def truncated(_, _, _), do: {:ok, false}
+
   defp do_read_article(
          %{community: community, thread: thread, inner_id: inner_id},
          %{context: context}
        ) do
     article_path = %{community: community, thread: thread, inner_id: inner_id}
-    FrontDesk.article(article_path, Map.get(context, :cur_user))
+
+    if match?(%{scope: :public}, context[:public_operation]) do
+      FrontDesk.article(article_path, nil, mode: :public)
+    else
+      FrontDesk.article(article_path, Map.get(context, :cur_user))
+    end
   end
 
   defp article_path_community(%{community: %Community{} = community}) do

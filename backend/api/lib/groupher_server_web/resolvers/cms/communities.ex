@@ -23,6 +23,14 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
     CMS.fetch_community(slug, inc_views: inc_views)
   end
 
+  def enabled_threads(community, _, _) do
+    {:ok,
+     Enum.filter(
+       [:post, :blog, :changelog, :doc],
+       &match?({:ok, _}, CMS.community_thread_enabled?(community, &1))
+     )}
+  end
+
   @doc "Pages communities using the supplied filter and optional viewer."
   def paged_communities(_root, args, %{context: context}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
@@ -162,6 +170,18 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   end
 
   @doc "Lists tag groups for the requested community and thread."
+  def community_tag_groups(_root, ~m(community thread)a, %{context: %{public_operation: _}}) do
+    with {:ok, resource} <- CMS.resolve_community_ref(community),
+         {:ok, groups} <-
+           CMS.list_community_tag_groups(%{community_id: resource.id, thread: thread}) do
+      if length(groups) > 10 or Enum.any?(groups, &(length(&1.tags) > 20)) do
+        {:error, "Community tag groups exceed the external result limit"}
+      else
+        {:ok, groups}
+      end
+    end
+  end
+
   def community_tag_groups(_root, ~m(community thread)a, _info) do
     CMS.list_community_tag_groups(~m(community thread)a)
   end

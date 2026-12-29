@@ -13,7 +13,7 @@ defmodule GroupherServerWeb.CredentialGraphQL do
     if previous in [nil, :all, :debug], do: Logger.put_process_level(self(), :info)
 
     try do
-      Absinthe.Plug.call(conn, opts)
+      GroupherServer.CommandPipeline.Outcome.observe(fn -> Absinthe.Plug.call(conn, opts) end)
     rescue
       error ->
         conn = GroupherServerWeb.ApiTokenContext.exception_conn(conn)

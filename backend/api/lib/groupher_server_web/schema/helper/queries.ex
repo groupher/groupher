@@ -70,6 +70,18 @@ defmodule GroupherServerWeb.Schema.Helper.Queries do
       quote do
         @desc unquote("Read a #{thread} by its community, thread and local ID.")
         field unquote(thread), non_null(unquote(thread)) do
+          meta(:public_contract, true)
+
+          meta(:public_access,
+            scope: :public,
+            action: "mcp.content.read",
+            locator: [:article, :community]
+          )
+
+          meta(:public_limits,
+            article: [thread: [only: [unquote(thread)]], inner_id: [local_id: true]]
+          )
+
           @desc "Community, thread and local ID of the article."
           arg(:article, non_null(:article_path_input))
 

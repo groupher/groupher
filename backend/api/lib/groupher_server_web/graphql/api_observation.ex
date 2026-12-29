@@ -10,7 +10,7 @@ defmodule GroupherServerWeb.GraphQL.ApiObservation do
   alias Absinthe.Resolution.Projector
   alias GroupherServer.{Auth, CMS, FrontDesk}
   alias CMS.Model.Community
-  alias GroupherServerWeb.Schema.ApiFields
+  alias GroupherServerWeb.Schema.PublicContract
 
   @impl true
   def before_resolution(
@@ -38,7 +38,9 @@ defmodule GroupherServerWeb.GraphQL.ApiObservation do
 
     {targets, _} =
       Enum.map_reduce(fields, %{}, fn field, communities ->
-        action = ApiFields.field_action(operation.type, field.schema_node, execution.schema)
+        action =
+          PublicContract.api_field_action(operation.type, field.schema_node, execution.schema)
+
         reference = field.argument_data[:community] || field.argument_data[:community_ref]
         {community, communities} = target(action, reference, communities)
         key = field.alias || field.name

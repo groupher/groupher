@@ -46,8 +46,8 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def timeline(_, args, _), do: CMS.page_ticket_timeline(args.community, args)
 
   @doc "Loads an internal Ticket's dependency neighborhood."
-  def dependencies(_, args, %{context: %{cur_user: %User{} = actor}}) do
-    CMS.list_ticket_dependencies(args.community, args.id, actor)
+  def dependencies(_, args, %{context: %{cur_user: %User{} = actor} = context}) do
+    CMS.list_ticket_dependencies(args.community, args.id, actor) |> bounded_links(context)
   end
 
   @doc "Changes an advisory scheduling dependency."
@@ -147,10 +147,17 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def linked_to_post_internal(
         _root,
         %{community: %Community{} = community, post_id: post_id},
-        %{context: %{cur_user: %User{} = actor}}
+        %{context: %{cur_user: %User{} = actor} = context}
       ) do
     CMS.list_internal_tickets_linked_to_post(community, to_string(post_id), actor)
+    |> bounded_links(context)
   end
+
+  defp bounded_links({:ok, entries}, %{public_operation: _}) when length(entries) > 100 do
+    {:error, "More than 100 relations. Narrow the requested resource."}
+  end
+
+  defp bounded_links(result, _), do: result
 
   @doc "Creates a User Ticket from one public Post."
   def create_from_post(_root, args, %{context: %{cur_user: %User{} = actor}}) do

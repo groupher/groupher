@@ -14,7 +14,6 @@ defmodule Mix.Tasks.Graphql.Complexity do
   alias GroupherServer.Pagi
   alias GroupherServerWeb.GraphQL.ComplexityReplay
   alias GroupherServerWeb.GraphQL.Limits
-  alias GroupherServerWeb.McpGraphql.Operation
   alias GroupherServerWeb.Schema
 
   @requirements ["compile", "app.config"]
@@ -41,26 +40,56 @@ defmodule Mix.Tasks.Graphql.Complexity do
   def run(_args), do: Mix.raise("用法: mix graphql.complexity [--check]")
 
   defp credential_samples(ordinary) do
-    source = "backend/api/lib/groupher_server_web/mcp_graphql/operation.ex"
+    source = "packages/contracts/operations/public.graphql"
 
-    mcp =
-      for name <- Enum.sort(Operation.names()) do
-        variables =
-          case name do
-            "CurrentUser" -> %{}
-            "McpAnalysisTrendPages" -> %{"community" => "home", "dimension" => "PATH"}
-            "McpAnalysisTrendSources" -> %{"community" => "home", "dimension" => "CHANNEL"}
-            _overview_or_traffic -> %{"community" => "home"}
-          end
+    api =
+      sample(
+        "api",
+        source,
+        "AnalysisTrendsOverview",
+        "query AnalysisTrendsOverview($community: String!) { analysisTrendsOverview(community: $community) { status } }",
+        %{"community" => "home"}
+      )
 
-        params = %{"query" => Operation.document(name), "variables" => variables}
-        authorization = %{grants: [%{community: %{slug: "home"}}]}
-        {:ok, ^name} = Operation.validate(params, authorization)
-        sample("mcp", source, name, params["query"], variables)
-      end
-
-    api_name = "McpAnalysisTrendsOverview"
-    api = sample("api", source, api_name, Operation.document(api_name), %{"community" => "home"})
+    mcp = [
+      sample("mcp", source, "AnalysisTrendsOverview", api["document"], api["variables"]),
+      sample(
+        "mcp",
+        source,
+        "TicketPageInternal",
+        "query TicketPageInternal($community: String!) { ticketPageInternal(community: $community) { entries { id title } } }",
+        %{"community" => "home"}
+      ),
+      sample(
+        "mcp",
+        source,
+        "Ticket",
+        "query Ticket($community: String!) { ticket(community: $community, innerId: 1) { title } }",
+        %{"community" => "home"}
+      ),
+      sample(
+        "mcp",
+        source,
+        "CreateTicketFromPost",
+        "mutation CreateTicketFromPost($community: String!, $postId: ID!, $commandId: ID!) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId) { id publicationState } }",
+        %{
+          "community" => "home",
+          "postId" => "1",
+          "commandId" => "00000000-0000-4000-8000-000000000001"
+        }
+      ),
+      sample(
+        "mcp",
+        source,
+        "AddTicketUpdate",
+        "mutation AddTicketUpdate($community: String!, $id: ID!, $commandId: ID!) { addTicketUpdate(community: $community, id: $id, commandId: $commandId, body: \"Internal progress\", visibility: INTERNAL, expectedWorkflowVersion: 1) { workflowVersion updates { id body } } }",
+        %{
+          "community" => "home",
+          "id" => "1",
+          "commandId" => "00000000-0000-4000-8000-000000000002"
+        }
+      )
+    ]
 
     dashboard_api =
       Enum.find(ordinary, &(&1["name"] == "AnalysisTrendsOverview")) ||
@@ -75,7 +104,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
     exposed =
       for root <- [:query, :mutation],
           {_identifier, field} <- Absinthe.Schema.lookup_type(Schema, root).fields,
-          Absinthe.Type.meta(field, :api) == true,
+          Absinthe.Type.meta(field, :public_profile) == :reporting,
           into: MapSet.new() do
         {root, Absinthe.Adapter.LanguageConventions.to_external_name(field.name, :field)}
       end
@@ -230,7 +259,7 @@ defmodule Mix.Tasks.Graphql.Complexity do
 
     case ComplexityReplay.analyze(document, variables, name, Schema, limit) do
       {:ok, %{score: score, tokens: tokens, rejection: rejection} = result} ->
-        token_limit = if entry == :ordinary, do: Limits.token_limit(:ordinary), else: :infinity
+        token_limit = Limits.token_limit(:ordinary)
 
         outcome =
           outcome(expected, sample["expected_score"], score, rejection, tokens > token_limit)

@@ -23,17 +23,18 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
   import_types(Schema.Account.Metrics)
 
   object :session_state do
+    meta(:restricted, true)
     @desc "Account authenticated for this request, if any."
-    field(:user, :user)
+    field(:user, :user, meta: [visibility: :public])
 
     @desc "Whether the request has an authenticated user."
-    field(:is_valid, :boolean)
+    field(:is_valid, :boolean, meta: [visibility: :public])
 
     @desc "Subject identifying the signed-in user for delegated requests."
     field(:delegation_subject, :string)
   end
 
-  object :mcp_authorized_community do
+  object :authorized_community do
     field(:slug, non_null(:string))
     field(:title, non_null(:string))
     field(:capabilities, non_null(list_of(non_null(:string))))
@@ -90,10 +91,11 @@ defmodule GroupherServerWeb.Schema.Account.Spec do
   end
 
   object :user do
+    meta(:restricted, true)
     meta(:cache, max_age: 30)
 
     @desc "Account handle used to look up this profile."
-    field(:login, non_null(:string))
+    field(:login, non_null(:string), meta: [visibility: :public])
 
     @desc "Account flags and publication and reporting counts."
     field(:meta, :user_meta,

@@ -194,13 +194,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   end
 
   @doc "Reads the public document tree, resolving a community reference without counting a view."
-  def doc_public_tree(_root, %{community: %Community{} = community}, _info) do
-    CMS.public_doc_tree(community)
+  def doc_public_tree(_root, %{community: %Community{} = community}, %{context: context}) do
+    public_tree(community, context)
   end
 
-  def doc_public_tree(_root, %{community: community}, _info) do
+  def doc_public_tree(_root, %{community: community}, %{context: context}) do
     with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      CMS.public_doc_tree(community)
+      public_tree(community, context)
     end
   end
 
@@ -209,7 +209,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{community: %Community{} = community} = args,
         %{context: context}
       ) do
-    CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user))
+    cover(community, args, context)
   end
 
   def doc_cover(
@@ -218,7 +218,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{context: context}
       ) do
     with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user))
+      cover(community, args, context)
     end
   end
 
@@ -610,6 +610,37 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{context: %{cur_user: user}}
       ) do
     CMS.update_pinned_doc_appearance(community, node_id, appearance, user, command_id)
+  end
+
+  defp public_tree(community, context) do
+    with {:ok, tree} <- CMS.public_doc_tree(community) do
+      if context[:public_operation] && nodes_remaining(tree.tabs, 0, 100) < 0 do
+        {:error, "Document tree exceeds external result limits"}
+      else
+        {:ok, tree}
+      end
+    end
+  end
+
+  defp nodes_remaining([], _, remaining), do: remaining
+  defp nodes_remaining(_, depth, remaining) when depth > 7 or remaining < 1, do: -1
+
+  defp nodes_remaining([node | rest], depth, remaining) do
+    children = Map.get(node, :groups, []) ++ Map.get(node, :pages, []) ++ Map.get(node, :pins, [])
+    nodes_remaining(rest, depth, nodes_remaining(children, depth + 1, remaining - 1))
+  end
+
+  defp cover(community, args, context) do
+    with {:ok, cover} <-
+           CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user)) do
+      if context[:public_operation] &&
+           (length(cover.cards) > 10 or length(cover.pinned_docs) > 10 or
+              Enum.any?(cover.cards, &(length(&1.items) > 10))) do
+        {:error, "Document cover exceeds external result limits"}
+      else
+        {:ok, cover}
+      end
+    end
   end
 
   defp doc_cover_view(args) do

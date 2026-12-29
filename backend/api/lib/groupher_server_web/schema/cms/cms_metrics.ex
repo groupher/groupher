@@ -19,26 +19,28 @@ defmodule GroupherServerWeb.Schema.CMS.Metrics do
 
   @desc "Fields shared by posts, blog articles, changelogs and Docs."
   interface :article do
+    meta(:restricted, true)
     # article 所包含的共同字段
     @desc "Stable article ID, independent of its community route."
     field(:id, non_null(:id),
+      meta: [visibility: :public],
       resolve: fn source, _, _ ->
         {:ok, Map.get(source, :article_id) || Map.get(source, :id)}
       end
     )
 
     @desc "Article number within the community."
-    field(:inner_id, :id)
+    field(:inner_id, :id, meta: [visibility: :public])
     @desc "Article headline."
-    field(:title, :string)
+    field(:title, :string, meta: [visibility: :public])
     @desc "Current counts and their revisions."
-    field(:article_stats, :article_stats)
+    field(:article_stats, :article_stats, meta: [visibility: :public])
     @desc "Thread and interaction metadata."
-    field(:meta, :article_meta)
+    field(:meta, :article_meta, meta: [visibility: :public])
     @desc "Cover image URL."
-    field(:cover_url, :string)
+    field(:cover_url, :string, meta: [visibility: :public])
     @desc "Alternate cover image URL for dark mode."
-    field(:cover_url_dark, :string)
+    field(:cover_url_dark, :string, meta: [visibility: :public])
 
     # 这里只是遵循 absinthe 的规范，并不是指返回以下的字段
     resolve_type(fn

@@ -8,6 +8,7 @@ defmodule GroupherServer.Seed.MonitorApiPlug do
 
   plug(GroupherServerWeb.GraphQL.Execute,
     schema: GroupherServer.Seed.MonitorApiSchema,
+    pipeline: {GroupherServerWeb.GraphQL.OneOfValidation, :plug_pipeline},
     community_max_complexity: 100,
     max_complexity: 100,
     json_codec: Jason

@@ -53,7 +53,7 @@ defmodule GroupherServer.Test.Monitor.McpProductTest do
     assert {:ok, article} = CMS.front_desk_article(created.target_ref, mode: :internal)
     assert {:ok, snapshot} = CMS.Articles.Public.get(article)
     assert snapshot.title == draft.title
-    assert draft.title == "community_analysis_overview 分析维度反馈"
+    assert draft.title == "analysis_trends_overview 分析维度反馈"
     assert snapshot.digest =~ draft.body
     refute snapshot.digest =~ finding.finding_id
     refute snapshot.digest =~ finding.title
@@ -85,7 +85,7 @@ defmodule GroupherServer.Test.Monitor.McpProductTest do
     assert {:ok, current} =
              Product.preview(actor, finding.finding_id, community.slug, :feedback_post, nil)
 
-    assert current.title == "community_analysis_overview 参数校验反馈"
+    assert current.title == "analysis_trends_overview 参数校验反馈"
     refute current.body =~ "another-private-operator-reason"
     args = args(fixture, :feedback_post, nil, current)
 
@@ -262,7 +262,7 @@ defmodule GroupherServer.Test.Monitor.McpProductTest do
       environment: scope.environment,
       scope_key: scope.scope_key,
       source: "mcp",
-      component: "community_analysis_overview",
+      component: "analysis_trends_overview",
       detector: "mcp_parameter_error",
       detector_version: 1,
       reason: "dimension:invalid_enum",

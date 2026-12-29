@@ -295,22 +295,25 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
   @doc "Declares the identity, content, relations and state shared by article detail types."
   defmacro general_article_fields do
     quote do
+      meta(:restricted, true)
       @desc "Stable article ID, distinct from its community-local ID."
       field(:id, non_null(:id),
+        meta: [visibility: :public],
         resolve: fn source, _, _ ->
           {:ok, Map.get(source, :article_id) || Map.get(source, :id)}
         end
       )
 
       @desc "Article ID within this community and thread."
-      field(:inner_id, :id)
+      field(:inner_id, :id, meta: [visibility: :public])
       @desc "Version of the article snapshot returned."
       field(:version, non_null(:integer))
       @desc "Title of the article."
-      field(:title, :string)
+      field(:title, :string, meta: [visibility: :public])
 
       @desc "Canonical rich-content document for this article."
       field(:body, non_null(:artiment_body),
+        meta: [visibility: :public],
         resolve: fn source, _args, _resolution ->
           GroupherServerWeb.Schema.Helper.Fields.article_body(source)
         end
@@ -338,15 +341,15 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
       )
 
       @desc "Short preview of the article body."
-      field(:digest, :string)
+      field(:digest, :string, meta: [visibility: :public])
       @desc "Interaction and readership statistics for the article."
-      field(:article_stats, :article_stats)
+      field(:article_stats, :article_stats, meta: [visibility: :public])
       @desc "Whether the article is pinned in this community."
       field(:is_pinned, :boolean)
       @desc "URL of the default article cover."
-      field(:cover_url, :string)
+      field(:cover_url, :string, meta: [visibility: :public])
       @desc "URL of the dark-mode article cover."
-      field(:cover_url_dark, :string)
+      field(:cover_url_dark, :string, meta: [visibility: :public])
 
       @desc "Display adjustments for the article cover."
       field(:cover_edit_info, :cover_edit_info,
@@ -415,6 +418,7 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
 
       @desc "Article metadata, including edit and comment-lock state."
       field(:meta, :article_meta,
+        meta: [visibility: :public],
         resolve: &GroupherServerWeb.Resolvers.CMS.Interactions.article_preview_meta/3
       )
 
@@ -584,11 +588,16 @@ defmodule GroupherServerWeb.Schema.Helper.Fields do
   @doc "Declares the content, reply summary, viewer state and lifecycle fields shared by comments."
   defmacro comment_general_fields do
     quote do
+      meta(:restricted, true)
       @desc "Comment ID within its article."
-      field(:inner_id, :id, resolve: &GroupherServerWeb.Resolvers.CMS.Comments.comment_inner_id/3)
+      field(:inner_id, :id,
+        meta: [visibility: :public],
+        resolve: &GroupherServerWeb.Resolvers.CMS.Comments.comment_inner_id/3
+      )
 
       @desc "Canonical rich-content document for the comment."
       field(:body, non_null(:artiment_body),
+        meta: [visibility: :public],
         resolve: &GroupherServerWeb.Schema.Helper.Fields.comment_body/3
       )
 

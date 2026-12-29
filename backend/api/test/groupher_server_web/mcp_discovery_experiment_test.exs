@@ -5,6 +5,7 @@ defmodule GroupherServerWeb.McpDiscoveryExperimentTest do
   alias Accounts.Model.CredentialGrant
   alias CMS.Model.CommunityAdmin
   alias GroupherServerWeb.McpGraphql.Quota
+  alias GroupherServerWeb.Schema.PublicContract
 
   import Ecto.Query
   import Plug.Conn
@@ -32,6 +33,33 @@ defmodule GroupherServerWeb.McpDiscoveryExperimentTest do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
     %{endpoint: "http://127.0.0.1:#{port}/mcp/graphql", owner: owner, community: community}
+  end
+
+  test "discovery only admits reads even with both switches enabled" do
+    key = :mcp_manual_commands_enabled
+    previous = Application.fetch_env(:groupher_server, key)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:groupher_server, key, value)
+        :error -> Application.delete_env(:groupher_server, key)
+      end
+    end)
+
+    Application.put_env(:groupher_server, key, true)
+    read = %{profile: :experiment, effect: :read, scope: :community}
+    write = %{read | effect: :write}
+
+    for type <- [:manual, :oauth] do
+      assert PublicContract.admitted?(read, :mcp, type)
+      refute PublicContract.admitted?(write, :mcp, type)
+    end
+
+    refute PublicContract.admitted?(read, :api, :manual)
+    refute PublicContract.admitted?(write, :api, :manual)
+    Application.put_env(:groupher_server, :mcp_discovery_experiment, false)
+    refute PublicContract.admitted?(read, :mcp, :manual)
+    refute PublicContract.admitted?(read, :mcp, :oauth)
   end
 
   test "discovery and business quota are independent in both directions", fixture do
@@ -78,7 +106,10 @@ defmodule GroupherServerWeb.McpDiscoveryExperimentTest do
 
   test "the internal operation is disabled by default and charges only its own bucket", fixture do
     {token, credential_id, grant_id} = issue(fixture)
-    document = GroupherServerWeb.McpGraphql.Operation.discovery_document()
+
+    document =
+      "query McpCommunityCapabilities($community: String!) { mcpCommunityCapabilities(community: $community) }"
+
     request = %{query: document, variables: %{community: fixture.community.slug}}
 
     operation = fn body ->

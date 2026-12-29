@@ -52,7 +52,7 @@ type RootQueryType {
   sessionState: SessionState
 
   "Communities available to the current MCP credential."
-  mcpAuthorizedCommunities: [McpAuthorizedCommunity!]!
+  authorizedCommunities: [AuthorizedCommunity!]!
 
   "List communities the specified user subscribes to."
   subscribedCommunities(login: String!, filter: UserListFilter, pagi: PagiInput): CommunityPage
@@ -5046,6 +5046,9 @@ enum PassportAction {
   "Identifies the Gate action `mcp.community.read`."
   MCP_COMMUNITY_READ
 
+  "Identifies the Gate action `mcp.content.read`."
+  MCP_CONTENT_READ
+
   "Identifies the Gate action `mcp.insights.manage`."
   MCP_INSIGHTS_MANAGE
 
@@ -9607,6 +9610,8 @@ type CommunitySubscriptionUpdate {
 }
 
 type Community {
+  threads: [ArticleThread!]!
+
   "Stable, immutable Community identity."
   ref: String!
 
@@ -10049,6 +10054,8 @@ type CommentReply {
 }
 
 type CommentEditorBody {
+  markdown: String
+  digest: String
   json: String!
 }
 
@@ -12071,7 +12078,7 @@ type SessionState {
   delegationSubject: String
 }
 
-type McpAuthorizedCommunity {
+type AuthorizedCommunity {
   slug: String!
   title: String!
   capabilities: [String!]!
