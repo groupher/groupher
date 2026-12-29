@@ -217,9 +217,7 @@ const loadArticleStats = createServerFn({ method: 'POST', strict: false })
         thread: data.thread,
         innerIds: data.innerIds,
       },
-      null,
-      // 统计只提供公开投影，私有社区没有公开批次。
-      { allowErrorCodes: [5504] },
+      getAuthToken(),
     )
     return (result.data?.articleStats ?? []).map(normalizeArticleStats)
   })

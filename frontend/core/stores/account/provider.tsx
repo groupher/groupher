@@ -19,7 +19,7 @@ import useEvent from '~/hooks/useEvent'
 import { localDraftRepository } from '~/lib/localDraftHistory'
 import { Q } from '~/query'
 import { clearInboxOperations } from '~/query/inboxOperation'
-import { viewerQueryKeys } from '~/query/key'
+import { articleQueryKeys, viewerQueryKeys } from '~/query/key'
 import { clearArticleUpvoteReceipts } from '~/query/mutation/articleReceipt'
 import { clearPendingCommentRows } from '~/query/mutation/comment/cache'
 import { clearCommentReactionReceipts } from '~/query/mutation/commentReactionReceipt'
@@ -97,6 +97,7 @@ export default function Provider({ children, initData }: TProps) {
     clearArticleViewAcks()
     clearPendingCommentRows(queryClient)
     clearViewerSessionCache(queryClient)
+    queryClient.removeQueries({ queryKey: [...articleQueryKeys.all, 'article-stats'] })
     if (accountScope) {
       void localDraftRepository.clearAccount(accountScope)
     }
@@ -126,6 +127,10 @@ export default function Provider({ children, initData }: TProps) {
     const previous = previousAccountScope.current
     if (previous !== accountScope) {
       clearPendingCommentRows(queryClient)
+      queryClient.removeQueries({
+        queryKey: [...articleQueryKeys.all, 'article-stats'],
+        predicate: ({ queryKey }) => queryKey[5] !== accountScope,
+      })
       if (previous) {
         void resetTicketSession(queryClient)
         clearInboxOperations(previous)

@@ -97,7 +97,7 @@ it('撤权后正文拒绝且不缓存', async () => {
   expect(state.headers.get('cache-control')).toBe('private, no-store')
 })
 
-it('私有列表只读取授权进展，缺少公开统计时保留正文', async () => {
+it('私有列表统计与进展使用成员凭据，拒绝结果不能转为空批次', async () => {
   state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=member'
   const request = vi.fn(async (_url: string, _init: { headers: { cookie?: string } }) =>
     Response.json({ data: { postTicketProgress: [] } }),
@@ -106,13 +106,13 @@ it('私有列表只读取授权进展，缺少公开统计时保留正文', asyn
     Response.json({ data: null, errors: [{ extensions: { code: 5504 } }] }),
   )
   vi.stubGlobal('fetch', request)
-  expect(
-    await loadArticleStats({ data: { community: 'home', thread: 'POST', innerIds: ['23'] } }),
-  ).toEqual([])
+  await expect(
+    loadArticleStats({ data: { community: 'home', thread: 'POST', innerIds: ['23'] } }),
+  ).rejects.toMatchObject({ errors: [{ extensions: { code: 5504 } }] })
   expect(await loadPostTicketProgress({ data: { community: 'home', postInnerIds: [23] } })).toEqual(
     [],
   )
-  expect(request.mock.calls[0][1].headers.cookie).toBeUndefined()
+  expect(request.mock.calls[0][1].headers.cookie).toBe(state.cookie)
   expect(request.mock.calls[1][1].headers.cookie).toBe(state.cookie)
   expect(state.headers.get('cache-control')).toBe('private, no-store')
 })

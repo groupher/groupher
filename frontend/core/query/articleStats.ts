@@ -306,12 +306,13 @@ const fetchArticleStats = async (
   thread: TArticleThread,
   innerIds: readonly string[],
   signal?: AbortSignal,
+  accountScope?: string,
 ): Promise<TArticleStats[]> => {
   if (innerIds.length === 0) return []
   const data = (await browserGraphQLRequest(
     articleStatsDocument,
     { community, thread, innerIds: [...innerIds] },
-    { signal },
+    { signal, accountScope },
   )) as unknown as ResultOf<typeof articleStatsDocument>
   return (data.articleStats || []).map(normalizeArticleStats)
 }
@@ -322,16 +323,21 @@ export const articleStatsBatch = (
   community: string,
   thread: TArticleThread,
   innerIds: readonly (string | number)[],
+  accountScope?: string,
 ) => {
   const normalizedIds = normalizeIds(innerIds)
-  const queryKey = articleQueryKeys.statsBatch(community, thread, normalizedIds)
+  const base = articleQueryKeys.statsBatch(community, thread, normalizedIds)
+  const queryKey = accountScope ? [...base, accountScope] : base
   return {
     queryKey,
     queryFn: ({ signal }: { signal?: AbortSignal }) =>
-      fetchArticleStats(community, thread, normalizedIds, signal),
+      fetchArticleStats(community, thread, normalizedIds, signal, accountScope),
     enabled: Boolean(community && thread && normalizedIds.length),
     staleTime: ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
-    meta: { hydration: 'public' },
+    meta: { hydration: 'private' },
+    ...(accountScope
+      ? { gcTime: 0, refetchOnMount: 'always' as const, refetchOnWindowFocus: 'always' as const }
+      : {}),
     structuralSharing: articleStatsBatchStructuralSharing(queryClient, queryKey),
   }
 }
@@ -342,13 +348,15 @@ export const articleStats = (
   community: string,
   thread: TArticleThread,
   innerId: string | number,
+  accountScope?: string,
 ) => {
   const normalizedId = String(innerId)
-  const queryKey = articleQueryKeys.stats(community, thread, normalizedId)
+  const base = articleQueryKeys.stats(community, thread, normalizedId)
+  const queryKey = accountScope ? [...base, accountScope] : base
   return {
     queryKey,
     queryFn: async ({ signal }: { signal?: AbortSignal }) => {
-      const stats = await fetchArticleStats(community, thread, [normalizedId], signal)
+      const stats = await fetchArticleStats(community, thread, [normalizedId], signal, accountScope)
       const articleStats = stats[0]
       if (!articleStats) {
         throw new Error(`ArticleStats unavailable for ${community}:${thread}:${normalizedId}`)
@@ -357,7 +365,10 @@ export const articleStats = (
     },
     enabled: Boolean(community && thread && normalizedId),
     staleTime: ARTICLE_STATS_SNAPSHOT_MAX_AGE_MS,
-    meta: { hydration: 'public' },
+    meta: { hydration: 'private' },
+    ...(accountScope
+      ? { gcTime: 0, refetchOnMount: 'always' as const, refetchOnWindowFocus: 'always' as const }
+      : {}),
     structuralSharing: articleStatsStructuralSharing(queryClient, queryKey),
   }
 }

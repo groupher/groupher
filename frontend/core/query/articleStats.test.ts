@@ -316,3 +316,18 @@ it('REV-02 refreshes profile leaves without treating membership as a new owner r
   expect(invalid.stats.commentsParticipants).toEqual(current.commentsParticipants)
   expect(warn).toHaveBeenCalled()
 })
+
+it('隔离本人统计，拒绝时不沿用其他账号缓存', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const first = articleStatsBatch(client, 'home', THREAD.POST, ['42'], 'user:a')
+  const second = articleStatsBatch(client, 'home', THREAD.POST, ['42'], 'user:b')
+  expect(first.queryKey).not.toEqual(second.queryKey)
+  expect(first.meta.hydration).toBe('private')
+  browserGraphQLRequest.mockResolvedValueOnce({ articleStats: [stats()] })
+  await client.fetchQuery(first)
+  expect(browserGraphQLRequest.mock.calls.at(-1)?.[2].accountScope).toBe('user:a')
+  browserGraphQLRequest.mockRejectedValueOnce(new Error('revoked'))
+  await expect(client.fetchQuery(second)).rejects.toThrow('revoked')
+  expect(client.getQueryData(second.queryKey)).toBeUndefined()
+  client.clear()
+})
