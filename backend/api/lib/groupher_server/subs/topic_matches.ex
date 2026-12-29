@@ -115,6 +115,17 @@ defmodule GroupherServer.Subs.TopicMatches do
 
   defp claim_source(registry, source_id) do
     case Repo.get(EventHub.Model.Event, source_id) do
+      %{type: "subs_post_topic_tags"} ->
+        with {:ok, root} <- EventHub.source_event(registry, source_id, :subs_post_topic_tags, 1),
+             {:ok, history} <- Subs.TopicHistory.load(registry, root.payload.publication_ref),
+             {:ok, entries} <- Subs.TopicTagHistory.load(registry, history),
+             true <- Enum.any?(entries, &(&1.event_id == source_id)) do
+          current = List.last(history)
+          {:ok, root, Map.put(current.fact, :topic_history, history)}
+        else
+          _ -> {:error, :topic_source_unverified}
+        end
+
       %{type: "subs_post_topic_selection"} ->
         with {:ok, root} <-
                EventHub.source_event(registry, source_id, :subs_post_topic_selection, 1),
@@ -457,6 +468,9 @@ defmodule GroupherServer.Subs.TopicMatches do
       row.condition_start != saved.condition_start ->
         {:ok, :terminated}
 
+      Subs.TopicTagHistory.supported?(row.topic_query) ->
+        recheck_tags(saved, Map.put(row, :recipient_id, row.recipient), history)
+
       true ->
         row = Map.put(row, :recipient_id, row.recipient)
 
@@ -477,6 +491,31 @@ defmodule GroupherServer.Subs.TopicMatches do
               {:ok, :pending}
           end
         end
+    end
+  end
+
+  defp recheck_tags(saved, row, history) do
+    with {:ok, registry} <- EventHub.live_registry(:post_subscriptions),
+         {:ok, results} <- match_original_selection(%{topic_history: history}, [row]),
+         {:ok, decision, proof} <- tag_decision(registry, row, results),
+         true <- proof.condition_digest == saved.topic_evidence["condition_digest"] do
+      case decision do
+        %{row: origin, version: version} ->
+          if origin.revision == saved.topic_evidence["tag_revision"] and
+               version.root.id == saved.source_event_id do
+            {:ok, :eligible}
+          else
+            {:ok, :suspended}
+          end
+
+        :skip ->
+          {:ok, :suspended}
+
+        :pending ->
+          {:ok, :pending}
+      end
+    else
+      _ -> {:ok, :pending}
     end
   end
 
@@ -716,6 +755,51 @@ defmodule GroupherServer.Subs.TopicMatches do
   end
 
   defp claim_history(registry, row, versions) do
+    if Subs.TopicTagHistory.supported?(row.topic_query) do
+      claim_tag_history(registry, row, versions)
+    else
+      claim_selection_history(registry, row, versions)
+    end
+  end
+
+  defp claim_tag_history(registry, row, versions) do
+    with {:ok, decision, proof} <- tag_decision(registry, row, versions) do
+      case decision do
+        %{row: origin, version: version} ->
+          fact =
+            Map.put(
+              version.fact,
+              :topic_version,
+              Map.put(version, :tag_revision, origin.revision)
+            )
+
+          persist(registry, version.root, fact, row, proof)
+
+        status ->
+          {:ok, status}
+      end
+    else
+      _ -> {:ok, :pending}
+    end
+  end
+
+  defp tag_decision(registry, row, versions) do
+    history = Enum.map(versions, &elem(&1, 0))
+    {current, results} = List.last(versions)
+    fact = Map.merge(current.fact, current.versions)
+
+    with {:ok, {_, proof} = result} <- results[to_string(row.condition_id)],
+         true <- valid_proof?(row, proof, fact),
+         true <- TopicRules.field_status(row.topic_query) == :available,
+         {:ok, entries} <- Subs.TopicTagHistory.load(registry, history),
+         {:ok, decision} <- Subs.TopicTagHistory.decide(row, entries, result) do
+      {:ok, decision, proof}
+    else
+      _ -> {:error, :topic_source_unverified}
+    end
+  end
+
+  defp claim_selection_history(registry, row, versions) do
     key = to_string(row.condition_id)
 
     history =
@@ -794,6 +878,15 @@ defmodule GroupherServer.Subs.TopicMatches do
   defp decide(_, _, _), do: {:ok, :pending}
 
   defp coverage(row, proof, fact) do
+    if valid_proof?(row, proof, fact) and TopicRules.selection_covered?(row.topic_query) and
+         version_covered?(row, proof, fact) do
+      :verified
+    else
+      :unverified
+    end
+  end
+
+  defp valid_proof?(row, proof, fact) do
     with {:ok, canonical} <-
            TopicRules.validate(row.topic_query, fact.community_ref, row.recipient_id),
          true <- :crypto.hash(:sha256, canonical) == row.topic_digest,
@@ -801,13 +894,10 @@ defmodule GroupherServer.Subs.TopicMatches do
          true <-
            proof.recipient_id == row.recipient_id and proof.community_ref == fact.community_ref,
          true <- proof.snapshot_id == fact.selection_ref and proof.anchor == fact.occurred_at,
-         true <- row.topic_semantics == proof.matching_semantics_version,
-         [%{"filter" => filter}] <- row.topic_query["sources"],
-         true <- frozen_fields?(filter),
-         true <- version_covered?(row, proof, fact) do
-      :verified
+         true <- row.topic_semantics == proof.matching_semantics_version do
+      true
     else
-      _ -> :unverified
+      _ -> false
     end
   end
 
@@ -831,10 +921,6 @@ defmodule GroupherServer.Subs.TopicMatches do
     Map.has_key?(fact, :article_revision) and Map.take(proof, keys) == Map.take(fact, keys) and
       is_binary(proof[:body_hash]) and is_integer(proof[:index_watermark])
   end
-
-  # 首发快照只证明固定字段。标签、状态和其他可变输入缺权威连续历史时不得认领。
-  defp frozen_fields?(%{"and" => children}), do: Enum.all?(children, &frozen_fields?/1)
-  defp frozen_fields?(%{"field" => field}), do: field in ["title", "type", "thread"]
 
   defp persist(registry, root, fact, row, proof) do
     attrs = %{
@@ -892,6 +978,12 @@ defmodule GroupherServer.Subs.TopicMatches do
               Map.put(evidence, "source", "private_snapshot")
             else
               evidence
+            end
+
+          evidence =
+            case Map.get(version, :tag_revision) do
+              nil -> evidence
+              revision -> Map.put(evidence, "tag_revision", revision)
             end
 
           %{attrs | topic_revision: version.revision, topic_evidence: evidence}

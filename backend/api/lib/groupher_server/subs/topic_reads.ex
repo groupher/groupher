@@ -108,7 +108,8 @@ defmodule GroupherServer.Subs.TopicReads do
              condition_start: c.active_from_boundary,
              boundary: d.boundary,
              republished: history.republished,
-             semantics: c.topic_semantics
+             semantics: c.topic_semantics,
+             topic_query: c.topic_query
            }}
       )
     )
@@ -218,15 +219,40 @@ defmodule GroupherServer.Subs.TopicReads do
 
   defp eligibility(match, current, proof) do
     cond do
-      current.ended -> :terminated
-      current.paused -> :suspended
-      current.condition_start != match.condition_start -> :terminated
-      current.boundary < match.rule_boundary -> :pending
-      current.semantics != match.topic_evidence["semantics"] -> :pending
-      proof.status != :public -> :pending
-      proof.current_selection_ref != match.topic_snapshot_id -> :pending
-      current.republished and match.topic_evidence["coverage"] == "first_publication" -> :pending
-      true -> :eligible
+      current.ended ->
+        :terminated
+
+      current.paused ->
+        :suspended
+
+      current.condition_start != match.condition_start ->
+        :terminated
+
+      current.boundary < match.rule_boundary ->
+        :pending
+
+      current.semantics != match.topic_evidence["semantics"] ->
+        :pending
+
+      is_integer(match.topic_evidence["tag_revision"]) and
+          Subs.TopicTagHistory.supported?(current.topic_query) ->
+        {:ok, status} = Subs.TopicMatches.verify_delivery(match)
+        status
+
+      not Subs.TopicRules.selection_covered?(current.topic_query) ->
+        :pending
+
+      proof.status != :public ->
+        :pending
+
+      proof.current_selection_ref != match.topic_snapshot_id ->
+        :pending
+
+      current.republished and match.topic_evidence["coverage"] == "first_publication" ->
+        :pending
+
+      true ->
+        :eligible
     end
   end
 end

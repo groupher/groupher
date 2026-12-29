@@ -49,6 +49,104 @@ defmodule GroupherServer.Test.Subs.TopicEditTest do
     %{owner: owner, actor: actor, site: site, registry: registry}
   end
 
+  test "真实绑定标签撤下再恢复不能复活原首发理由", f do
+    assert {:ok, tag} =
+             CMS.Communities.create_tag(
+               f.site,
+               :post,
+               mock_attrs(:community_tag),
+               f.owner,
+               Ecto.UUID.generate()
+             )
+
+    query = %{
+      "version" => 1,
+      "communities" => [f.site.ref],
+      "sources" => [
+        %{
+          "resource" => "artiment",
+          "filter" => %{"field" => "tag", "op" => "eq", "value" => tag.slug}
+        }
+      ]
+    }
+
+    request = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
+
+    assert {:ok, %{current: [topic]}} =
+             Subs.update_topic(f.site, f.actor, Ecto.UUID.generate(), request)
+
+    attrs =
+      mock_attrs(:post, %{
+        community_id: f.site.id,
+        author: %{user: f.owner},
+        community_tags: [tag.id]
+      })
+
+    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner)
+    binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: f.site.id)
+
+    first =
+      Repo.get_by!(Event,
+        type: "subs_post_topic_selection",
+        business_key: key(binding.id, article.id)
+      )
+
+    assert {:ok, %{claims: claims}} = claim(f.registry, first.id)
+
+    assert %Match{topic_revision: 1, topic_evidence: %{"tag_revision" => 1}} =
+             match = claims[topic.condition_id]
+
+    assert {:ok, :eligible} =
+             Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+    anchor = %{
+      match_ref: match.match_ref,
+      scope_ref: match.scope_ref,
+      occurrence_ref: match.occurrence_ref,
+      actor_id: f.owner.id,
+      occurred_at: match.occurred_at,
+      generation: match.channel_generation
+    }
+
+    read = fn ->
+      assert {:ok, results} =
+               Repo.transact_result(fn ->
+                 Subs.verify_post_topic_reads_in_transaction(f.actor.id, [anchor])
+               end)
+
+      results[match.match_ref].eligibility
+    end
+
+    assert read.() == :eligible
+
+    for {command, revision, expected} <- [
+          {&CMS.Communities.unset_tag/4, 2, :skip},
+          {&CMS.Communities.set_tag/4, 3, :pending}
+        ] do
+      operation = Ecto.UUID.generate()
+      assert {:ok, _} = command.(article, tag.id, f.owner, operation)
+      assert {:ok, _} = command.(article, tag.id, f.owner, operation)
+
+      event =
+        Repo.get_by!(Event,
+          type: "subs_post_topic_tags",
+          business_key: Jason.encode!([first.payload["publication_ref"], revision])
+        )
+
+      assert {:ok, %{claims: current}} = claim(f.registry, event.id)
+      assert current[topic.condition_id] == expected
+      assert {:ok, %{claims: ^current}} = claim(f.registry, first.id)
+
+      assert {:ok, status} =
+               Repo.transact_result(fn -> Subs.TopicMatches.verify_delivery(match) end)
+
+      assert status in [:suspended, :pending]
+      assert read.() == status
+    end
+
+    assert Repo.get_by!(Match, condition_id: topic.condition_id).match_ref == match.match_ref
+  end
+
   test "编辑首次全文命中等待原版索引，重放不重复认领", f do
     rule = %{
       "version" => 1,

@@ -1,3 +1,4 @@
+Code.require_file("../../../../support/binding_match_facts.exs", __DIR__)
 Code.require_file("../../../../support/topic_recheck_probe.exs", __DIR__)
 
 defmodule GroupherServer.Test.Subs.TopicCommandsTest do
@@ -460,14 +461,74 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
 
     assert claims == %{topic.condition_id => :pending, self.condition_id => :skip}
 
-    for command <- [&CMS.Communities.unset_tag/4, &CMS.Communities.set_tag/4] do
-      assert {:ok, _} = command.(article, tag.id, f.owner, Ecto.UUID.generate())
+    scope = root.payload["scope_ref"]
+
+    history = fn ->
+      Repo.all(
+        from(f in CMS.Model.BindingMatchFact,
+          where: f.instance_id == ^scope,
+          order_by: f.revision
+        )
+      )
+    end
+
+    current = fn ->
+      resource = %{
+        type: :article,
+        thread: :post,
+        article_id: article.id,
+        scope_ref: scope,
+        community_ref: f.site.ref,
+        snapshot_id: root.payload["selection_ref"]
+      }
+
+      ctx = %GroupherServer.Search.Ctx{
+        registry: %{},
+        entry: :match,
+        purpose: :subscription_match,
+        actor: nil,
+        communities: [f.site.ref],
+        anchor: root.occurred_at
+      }
+
+      candidate = %{key: "tag", actor: f.actor.id, query: topic.topic_query}
+
+      assert {:ok, %{"tag" => {:ok, {status, proof}}}} =
+               GroupherServer.Search.match_many(resource, [candidate], ctx)
+
+      {status, proof.tag_digest}
+    end
+
+    assert {:matched, digest} = current.()
+
+    for {command, expected} <- [
+          {&CMS.Communities.unset_tag/4, :not_matched},
+          {&CMS.Communities.set_tag/4, :matched}
+        ] do
+      identity = Ecto.UUID.generate()
+      assert {:ok, _} = command.(article, tag.id, f.owner, identity)
+      observed = history.()
+      assert {:ok, _} = command.(article, tag.id, f.owner, identity)
+      assert history.() == observed
+      assert {^expected, _} = current.()
 
       assert {:ok, %{claims: ^claims, next: nil}} =
                EventHub.transact(fn ->
                  Subs.claim_topic_page_in_transaction(Subs.TopicEvents.registry!(), root.id, 0)
                end)
     end
+
+    rows = history.()
+    assert {:matched, ^digest} = current.()
+    assert [baseline, assigned, removed, restored] = rows
+    assert baseline.tags == []
+    assert assigned.tags == restored.tags and assigned.tags != []
+    assert removed.tags == []
+    assert Enum.map(rows, & &1.revision) == [1, 2, 3, 4]
+    assert Enum.uniq(Enum.map(rows, & &1.snapshot_id)) == [root.payload["selection_ref"]]
+
+    assert {:pending, :coverage_unverified} =
+             GroupherServer.Test.BindingMatchFacts.interval(rows, 1, 4, :unverified)
 
     refute Repo.exists?(from(m in Match, where: m.source_event_id == ^root.id))
 

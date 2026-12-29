@@ -17,6 +17,7 @@ defmodule GroupherServer.Test.Subs.TopicRecheckProbe do
       [isolated_topic_recheck_probe: :runner],
       [
         subs_post_topic_selection: "isolated selection evidence only",
+        subs_post_topic_tags: "isolated tag evidence only",
         subs_post_topic_matched: "isolated topic evidence only"
       ],
       [],
