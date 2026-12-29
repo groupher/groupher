@@ -15,6 +15,7 @@ type Prepared = {
   run: string
   workspace: string
   other: string
+  findingsReady: boolean
   failed: boolean
   tokens: Map<Alias, string>
 }
@@ -24,7 +25,7 @@ type Monitor = {
   other: string
 }
 
-const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
+const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prepared: Prepared }>({
   prepared: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright要求显式空解构声明无额外worker依赖。
     async ({}, use) => {
@@ -39,6 +40,7 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
         run,
         workspace,
         other: `monitor-${createHash('sha256').update(run).digest('hex').slice(0, 12)}-other`,
+        findingsReady: Boolean(supplied),
         failed: false,
         tokens: new Map(),
       }
@@ -116,7 +118,6 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
             '--title',
             'Monitor scope isolation',
           )
-          await seed(run, 'case', 'monitor-v3', '--as', 'owner', '--community', 'home')
         }
         await use(state)
         finished = true
@@ -129,7 +130,14 @@ const test = base.extend<{ monitor: Monitor }, { prepared: Prepared }>({
     },
     { scope: 'worker', timeout: 240_000 },
   ],
-  monitor: async ({ browser, prepared }, use, testInfo) => {
+  monitor: async ({ workspaceSession, prepared }, use) => {
+    if (!prepared.findingsReady) {
+      await seed(prepared.run, 'case', 'monitor-v3', '--as', 'owner', '--community', 'home')
+      prepared.findingsReady = true
+    }
+    await use(workspaceSession)
+  },
+  workspaceSession: async ({ browser, prepared }, use, testInfo) => {
     const contexts = [] as Awaited<ReturnType<typeof browser.newContext>>[]
     testInfo.annotations.push({ type: 'seed run', description: prepared.run })
     try {
@@ -595,17 +603,22 @@ test(
   {
     annotation: { type: 'e2e-key', description: 'workspace.monitor.credential-options' },
   },
-  async ({ monitor }) => {
-    const api = await monitor.open('owner', '/home/third-part/api-tokens?lang=en')
+  async ({ workspaceSession }) => {
+    const api = await workspaceSession.open('owner', '/home/third-part/api-tokens?lang=en')
     await expect(api.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
     await expect(api.getByRole('checkbox', { name: 'Read internal tickets' })).toBeVisible()
 
-    const zh = await monitor.open('owner', '/home/third-part/api-tokens?lang=zh')
+    const zh = await workspaceSession.open('owner', '/home/third-part/api-tokens?lang=zh')
     await expect(zh.getByRole('checkbox', { name: '读取网站分析数据' })).toBeVisible()
     await expect(zh.getByRole('checkbox', { name: '读取内部工单' })).toBeVisible()
-    const mcp = await monitor.open('owner', '/home/third-part/mcp-authorizations?lang=en')
+    const mcp = await workspaceSession.open('owner', '/home/third-part/mcp-authorizations?lang=en')
     await mcp.getByText('Advanced', { exact: true }).click()
-    await mcp.getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(mcp.getByText('Use a manual credential to run a local MCP server.')).toBeVisible()
+    const create = mcp.getByRole('button', { name: 'Create', exact: true })
+    await expect(async () => {
+      if (!(await mcp.locator('input[name=name]').isVisible())) await create.click()
+      await expect(mcp.locator('input[name=name]')).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 15000 })
     await expect(mcp.getByRole('checkbox', { name: 'Read website analytics' })).toBeVisible()
     await expect(mcp.getByRole('checkbox', { name: 'Read internal tickets' })).toBeVisible()
   },
@@ -616,8 +629,8 @@ test(
   {
     annotation: { type: 'e2e-key', description: 'workspace.monitor.credential-lifecycle' },
   },
-  async ({ monitor, request }) => {
-    const page = await monitor.open('owner', '/home/third-part/api-tokens?lang=en')
+  async ({ workspaceSession, request }) => {
+    const page = await workspaceSession.open('owner', '/home/third-part/api-tokens?lang=en')
     const root = process.env.CI === 'true' ? 'http://127.0.0.1:4001' : await hub('url', 'phoenix')
     await exerciseApiToken(page, request, new URL('/graphql', root).href)
   },
