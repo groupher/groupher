@@ -141,8 +141,13 @@ function request(schema: GraphQLSchema, field: GraphQLField<unknown, unknown>, o
   }
   const errors = validate(schema, doc)
   if (errors.length) throw new Error(errors[0].message)
+  // Keep the caller’s selection for projection. Only the transport needs the concrete type.
+  const keys = new Set<string>()
+  visit(doc, { Field(node) { keys.add(node.alias?.value ?? node.name.value) } })
+  let typeKey = 'groupherType'
+  for (let i = 1; keys.has(typeKey); i++) typeKey = 'groupherType' + i
   const info = new TypeInfo(schema)
-  visit(doc, visitWithTypeInfo(info, {
+  const transport = visit(doc, visitWithTypeInfo(info, {
     Directive() {
       throw new Error('Conditional selection is not supported')
     },
@@ -150,20 +155,25 @@ function request(schema: GraphQLSchema, field: GraphQLField<unknown, unknown>, o
       const parent = info.getParentType()
       const allowed = parent && operation.views?.[parent.name]
       if (allowed && !allowed.includes(node.name.value) && node.name.value !== '__typename') throw new Error('Field outside the permitted view: ' + node.name.value)
+      const type = info.getType()
+      if (type && isAbstractType(getNamedType(type)) && node.selectionSet) {
+        const discriminator: FieldNode = { kind: Kind.FIELD, alias: name(typeKey), name: name('__typename') }
+        return { ...node, selectionSet: { ...node.selectionSet, selections: [...node.selectionSet.selections, discriminator] } }
+      }
     }
   }))
-  return {document: print(doc), variables, selection: root.selectionSet, fragments}
+  return {typeKey, document: print(transport), variables, selection: root.selectionSet, fragments}
 }
 
-function result(schema: GraphQLSchema, type: GraphQLOutputType, value: unknown, selection: SelectionSetNode | undefined, fragments: Map<string, FragmentDefinitionNode>): unknown {
+function result(schema: GraphQLSchema, type: GraphQLOutputType, value: unknown, selection: SelectionSetNode | undefined, fragments: Map<string, FragmentDefinitionNode>, typeKey: string): unknown {
   if (isNonNullType(type)) {
     if (value == null) throw new Error('Missing required value')
-    return result(schema, type.ofType, value, selection, fragments)
+    return result(schema, type.ofType, value, selection, fragments, typeKey)
   }
   if (value === null) return null
   if (isListType(type)) {
     if (!Array.isArray(value)) throw new Error('Expected list')
-    return value.map(v => result(schema, type.ofType, v, selection, fragments))
+    return value.map(v => result(schema, type.ofType, v, selection, fragments, typeKey))
   }
   if (isLeafType(type)) {
     if (isEnumType(type) && !type.getValue(String(value))) throw new Error('Invalid enum')
@@ -175,46 +185,44 @@ function result(schema: GraphQLSchema, type: GraphQLOutputType, value: unknown, 
   }
   if (!selection || !value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected object')
   const data = value as Record<string, unknown>
-  const variants = isAbstractType(type) ? schema.getPossibleTypes(type) : [type]
-  for (const variant of variants) {
-    try {
-      const fields = new Map<string, FieldNode[]>()
-      const visited = new Set<string>()
-      const collect = (set: SelectionSetNode) => {
-        for (const node of set.selections) {
-          if (node.kind === Kind.FIELD) {
-            const key = node.alias?.value ?? node.name.value
-            const group = fields.get(key) ?? []
-            group.push(node)
-            fields.set(key, group)
-            continue
-          }
-          if (node.kind === Kind.FRAGMENT_SPREAD) {
-            if (visited.has(node.name.value)) continue
-            visited.add(node.name.value)
-          }
-          const fragment = node.kind === Kind.FRAGMENT_SPREAD ? fragments.get(node.name.value)! : node
-          const condition = fragment.typeCondition && schema.getType(fragment.typeCondition.name.value)
-          if (!condition || condition === variant || (isAbstractType(condition) && schema.isSubType(condition, variant))) {
-            collect(fragment.selectionSet)
-          }
-        }
+  const variant = isAbstractType(type)
+    ? schema.getPossibleTypes(type).find(candidate => candidate.name === data[typeKey])
+    : type
+  if (!variant) throw new Error('Invalid abstract result type')
+  const fields = new Map<string, FieldNode[]>()
+  const visited = new Set<string>()
+  const collect = (set: SelectionSetNode) => {
+    for (const node of set.selections) {
+      if (node.kind === Kind.FIELD) {
+        const key = node.alias?.value ?? node.name.value
+        const group = fields.get(key) ?? []
+        group.push(node)
+        fields.set(key, group)
+        continue
       }
-      collect(selection)
-      return Object.fromEntries([...fields].map(([key, group]) => {
-        if (!Object.hasOwn(data, key)) throw new Error('Missing field')
-        const name = group[0].name.value
-        if (name === '__typename') {
-          if (data[key] !== variant.name) throw new Error('Invalid type')
-          return [key, data[key]]
-        }
-        const selections = group.flatMap(node => node.selectionSet?.selections ?? [])
-        const merged = selections.length ? { kind: Kind.SELECTION_SET, selections } as const : undefined
-        return [key, result(schema, variant.getFields()[name].type, data[key], merged, fragments)]
-      }))
-    } catch { continue }
+      if (node.kind === Kind.FRAGMENT_SPREAD) {
+        if (visited.has(node.name.value)) continue
+        visited.add(node.name.value)
+      }
+      const fragment = node.kind === Kind.FRAGMENT_SPREAD ? fragments.get(node.name.value)! : node
+      const condition = fragment.typeCondition && schema.getType(fragment.typeCondition.name.value)
+      if (!condition || condition === variant || (isAbstractType(condition) && schema.isSubType(condition, variant))) {
+        collect(fragment.selectionSet)
+      }
+    }
   }
-  throw new Error('Invalid selected result')
+  collect(selection)
+  return Object.fromEntries([...fields].map(([key, group]) => {
+    if (!Object.hasOwn(data, key)) throw new Error('Missing field')
+    const name = group[0].name.value
+    if (name === '__typename') {
+      if (data[key] !== variant.name) throw new Error('Invalid type')
+      return [key, data[key]]
+    }
+    const selections = group.flatMap(node => node.selectionSet?.selections ?? [])
+    const merged = selections.length ? { kind: Kind.SELECTION_SET, selections } as const : undefined
+    return [key, result(schema, variant.getFields()[name].type, data[key], merged, fragments, typeKey)]
+  }))
 }
 
 export function publicTools(source: string, metadata: Record<string, Operation>) {
@@ -264,7 +272,7 @@ export function publicTools(source: string, metadata: Record<string, Operation>)
           ...query,
           read: (data: Record<string, unknown>) => {
             if (!Object.hasOwn(data, fieldName)) throw new Error('Invalid root result')
-            const value = result(schema, field.type, data[fieldName], query.selection, query.fragments)
+            const value = result(schema, field.type, data[fieldName], query.selection, query.fragments, query.typeKey)
             if (operation.scope === 'identity' && value === null) throw new Error('Missing identity')
             return { [fieldName]: value }
           }

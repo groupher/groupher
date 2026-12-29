@@ -1354,6 +1354,25 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     assert entry["innerId"] == to_string(reply.inner_id)
 
+    for {name, vars} <- [{"commentPage", %{article: base}}, {"commentReplyPage", comment_vars}] do
+      vars = Map.put(vars, :pagi, %{offset: %{size: 10}})
+
+      fields =
+        "entries { innerId } pageInfo { groupherType: __typename hasNextPage ... on CursorPageInfo { endCursor } }"
+
+      query = public_document(name, vars, fields)
+
+      assert %{
+               "data" => %{
+                 ^name => %{"entries" => [_], "pageInfo" => %{"groupherType" => "OffsetPageInfo"}}
+               }
+             } =
+               mcp_request(token, %{query: query, variables: vars}) |> json_response(200)
+
+      stale = put_in(vars, [:pagi, :offset, :configRevision], 999_999)
+      assert %{"errors" => [_ | _]} = read.(name, stale)
+    end
+
     assert json_response(
              mcp_request(
                token,

@@ -46,6 +46,9 @@ defmodule GroupherServerWeb.GraphQL.PublicPagination do
 
   def article_page(_, input, _), do: {:ok, input, []}
 
+  def resolve(%{context: %{public_operations: _}}, input, slug), do: resolve(input, slug)
+  def resolve(_, input, _slug), do: {:ok, input}
+
   def resolve(nil, _slug), do: {:ok, nil}
 
   def resolve(input, slug) do

@@ -19,14 +19,14 @@ it('derives a new query and its inputs from the provider contract', async () => 
   expect(tool.wireInput.safeParse({community: 'xx',days: null}).success).toBe(false)
   const query = tool.build({community: 'xx', selection: 'items { ... on Count { count } ... on Text { alias: value } }'})
   const data = {sample: {items: [{count: 1}, {alias: 'text'}]}}
-  expect(query.read(data)).toEqual(data)
-  expect(() => query.read({sample: {items: [{count: '1'}]}})).toThrow()
+  expect(query.read({ sample: { items: [{ groupherType: 'Count', count: 1 }, { groupherType: 'Text', alias: 'text' }] } })).toEqual(data)
+  expect(() => query.read({sample: {items: [{groupherType: 'Count', count: '1'}]}})).toThrow()
 
   const registry = [...PUBLIC_TOOLS, ...tools]
   const handlers = createToolHandlers({
     query: async (document: string) => document.includes('authorizedCommunities')
       ? { authorizedCommunities: [{ capabilities: ['analysis.web.read'] }] }
-      : { sample: { title: 'Sample', items: [{ count: 1 }] } },
+      : { sample: { title: 'Sample', items: [{ groupherType: 'Count', count: 1 }] } },
   } as never, undefined, registry)
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   const client = new Client({ name: 'contract', version: '1' })
@@ -174,4 +174,20 @@ it('bounds recursive defaults and skips fields requiring arguments', () => {
   expect(query.read({ tree: { id: '1', detail: { title: 'Root' } } })).toEqual({
     tree: { id: '1', detail: { title: 'Root' } },
   })
+})
+
+it('keeps cursor fragments on abstract results without exposing the transport type key', () => {
+  const tool = PUBLIC_TOOLS.find(entry => entry.name === 'comment_page')!
+  const input = { article: { community: 'home', thread: 'POST', innerId: '1' } }
+  const request = tool.build({ ...input, selection: 'pageInfo { hasNextPage ... on CursorPageInfo { endCursor } }' })
+  const pageInfo = { hasNextPage: true, endCursor: 'next' }
+  const payload = (info: unknown) => ({ commentPage: { pageInfo: info } })
+  expect(request.read(payload({ ...pageInfo, groupherType: 'CursorPageInfo' }))).toEqual(payload(pageInfo))
+  expect(request.document).toContain('groupherType: __typename')
+  expect(request.read(payload({ hasNextPage: false, groupherType: 'OffsetPageInfo' }))).toEqual(payload({ hasNextPage: false }))
+  expect(() => request.read(payload({ hasNextPage: true, groupherType: 'CursorPageInfo' }))).toThrow()
+  const aliased = tool.build({ ...input, selection: 'pageInfo { groupherType: hasNextPage kind: __typename }' })
+  expect(aliased.document).toContain('groupherType1: __typename')
+  const selected = { groupherType: true, kind: 'CursorPageInfo' }
+  expect(aliased.read(payload({ ...selected, groupherType1: selected.kind }))).toEqual(payload(selected))
 })
