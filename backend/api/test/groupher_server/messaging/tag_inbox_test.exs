@@ -50,8 +50,8 @@ defmodule GroupherServer.Test.Messaging.TagInboxTest do
     %{owner: owner, actor: actor, site: site, registry: registry}
   end
 
-  defp tag_notice(f) do
-    {tag, topic, article, first} = tag_fixture(f, false)
+  defp tag_notice(f, kind \\ :public) do
+    {tag, topic, article, first} = tag_fixture(f, kind)
     condition = %{"field" => "tag", "op" => "in", "value" => [tag.slug, "second"]}
 
     query = %{
@@ -216,6 +216,63 @@ defmodule GroupherServer.Test.Messaging.TagInboxTest do
     assert {:ok, _} = Messaging.inbox_detail(f.actor.id, to_string(display))
   end
 
+  test "私有标签与正文共同命中，原成员撤权重入后拒绝旧未读通知", f do
+    private_revocation(f, :unread)
+  end
+
+  test "私有标签通知已标读也不能跨成员实例读取", f do
+    private_revocation(f, :read)
+  end
+
+  defp private_revocation(f, state) do
+    private = %{action: :private, member_id: 0, user_id: 0, boundary: 0}
+
+    assert {:ok, %{boundary: 1}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), private)
+
+    grant = %{private | action: :grant, user_id: f.actor.id, boundary: 1}
+
+    assert {:ok, %{receipt: %{"member_id" => member}, boundary: 2}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), grant)
+
+    notice = tag_notice(f, :private)
+    assert %Match{member_id: ^member, private_boundary: 2} = notice.match
+    assert %Match{member_id: ^member, private_boundary: 2} = notice.other
+    assert notice.match.topic_evidence["source"] == "private_snapshot"
+    assert is_binary(notice.match.topic_evidence["body_hash"])
+
+    if state == :read do
+      assert {:ok, %{affected_count: 1}} = Messaging.confirm_inbox(f.actor.id, notice.ref)
+      assert {:ok, %{unread_total_count: 0}} = Messaging.inbox_summary(f.actor.id)
+    end
+
+    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+
+    assert {:ok, %{boundary: 3}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), revoke)
+
+    assert_hidden(f, notice)
+
+    assert {:ok, %{receipt: %{"member_id" => renewed}, boundary: 4}} =
+             CMS.update_private_membership(f.site, f.owner, Ecto.UUID.generate(), %{
+               grant
+               | boundary: 3
+             })
+
+    refute renewed == member
+    assert_hidden(f, notice)
+    assert {:ok, :withdrawn} = notice.deliver.(notice.match)
+    assert {:ok, :withdrawn} = notice.deliver.(notice.other)
+    assert notice.reasons.() == MapSet.new()
+    assert_hidden(f, notice)
+  end
+
+  defp assert_hidden(f, notice) do
+    assert {:ok, %{entries: []}} = Messaging.inbox_page(f.actor.id, :notification, 10, nil)
+    assert {:error, _} = Messaging.inbox_detail(f.actor.id, to_string(notice.display))
+    assert {:error, _} = Messaging.confirm_inbox(f.actor.id, notice.ref)
+  end
+
   defp cancel(f, first_topic) do
     cancel = %{
       action: :cancel,
@@ -290,7 +347,7 @@ defmodule GroupherServer.Test.Messaging.TagInboxTest do
     assert {:ok, %{entries: []}} = Messaging.inbox_page(f.actor.id, :notification, 10, nil)
   end
 
-  defp tag_fixture(f, tagged?) do
+  defp tag_fixture(f, kind) do
     assert {:ok, tag} =
              CMS.Communities.create_tag(
                f.site,
@@ -311,6 +368,7 @@ defmodule GroupherServer.Test.Messaging.TagInboxTest do
       ]
     }
 
+    query = if kind == :private, do: Map.put(query, "text", "Docker"), else: query
     request = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
 
     assert {:ok, %{current: [topic]}} =
@@ -320,11 +378,31 @@ defmodule GroupherServer.Test.Messaging.TagInboxTest do
       mock_attrs(:post, %{
         community_id: f.site.id,
         author: %{user: f.owner},
-        community_tags: if(tagged?, do: [tag.id], else: [])
+        community_tags: []
       })
 
-    assert {:ok, article} = create_published_article(f.site, :post, attrs, f.owner)
+    attrs =
+      if kind == :private do
+        attrs
+        |> Map.delete(:body)
+        |> Map.put(:body_bag, mock_body_bag(mock_rich_text("Docker ready")))
+      else
+        attrs
+      end
+
+    assert {:ok, %{article: article}} =
+             CMS.Articles.create_and_publish_article(f.site, :post, attrs, f.owner,
+               command_id: Ecto.UUID.generate()
+             )
+
     binding = Repo.get_by!(BindingInstance, article_id: article.id, community_id: f.site.id)
+
+    if kind == :private do
+      assert {:ok, {_, [%{state: :withdrawn} = resource]}} =
+               Repo.transact_result(fn -> CMS.search_rebuild_batch({binding, :post}, nil, 10) end)
+
+      assert {:ok, _} = Search.persist_documents([resource])
+    end
 
     first =
       Repo.get_by!(Event,
