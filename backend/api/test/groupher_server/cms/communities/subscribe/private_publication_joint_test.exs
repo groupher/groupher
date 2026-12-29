@@ -42,7 +42,9 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
 
     select = %{action: :select, subscription_id: 0, revision: 0}
     assert {:ok, _} = Subs.update_community(site, reader, Ecto.UUID.generate(), select)
-    attrs = mock_attrs(:post, %{community_id: site.id, author: %{user: owner}})
+
+    attrs =
+      mock_attrs(:post, %{community_id: site.id, author: %{user: owner}}) |> Map.put(:cat, :qa)
 
     attrs =
       attrs |> Map.delete(:body) |> Map.put(:body_bag, mock_body_bag(mock_rich_text("first")))
@@ -55,11 +57,52 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     fact = Repo.get_by!(PostPublication, target_ref: post.id)
     article = %{post | community: site}
 
-    for option <- [:post_comment, :post_solution, :post_reference] do
+    for option <- [:post_reference] do
       assert {:ok, nil} = Subs.post_choice(article, reader, option)
       request = Map.merge(select, %{scope_ref: fact.scope_ref, option: option})
       assert {:error, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
     end
+
+    request = Map.merge(select, %{scope_ref: fact.scope_ref, option: :post_solution})
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), request)
+
+    comment_request = %{request | option: :post_comment}
+    assert {:ok, _} = Subs.update_post(article, reader, Ecto.UUID.generate(), comment_request)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, _} =
+             CMS.Comments.create_comment(
+               site,
+               :post,
+               article_inner_id(post, site),
+               mock_comment("owner comment"),
+               owner,
+               command
+             )
+
+    operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
+    event = Repo.get_by!(Event, type: "subs_post_resource_scan", operation_ref: operation)
+    assert event.payload["private_boundary"] == 2
+    assert {:ok, scan} = EventHub.source_event(registry, event.id, :subs_post_resource_scan, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(scan, nil) end)
+
+    comment_match =
+      Repo.get_by!(Subs.Model.Match, source_event_id: event.id, recipient_id: reader.id)
+
+    assert comment_match.member_id == member_id
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.deliver(comment_match) end)
+
+    assert {:ok, %{entries: [%{read_ref: ref}]}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    assert {:ok, _} = GroupherServer.Messaging.confirm_inbox(reader.id, ref)
+
+    assert {:ok, %{entries: [%{read: true}]}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
 
     command = Ecto.UUID.generate()
     body = mock_comment("private")
@@ -78,15 +121,31 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     assert {:ok, comment} = create.()
     assert {:ok, %{id: id}} = create.()
     assert id == comment.id
-    assert {:error, %{reason: :permission_denied}} =
-             CMS.Comments.accept_solution(comment, owner, Ecto.UUID.generate())
+    solution_command = Ecto.UUID.generate()
+    assert {:error, _} = CMS.Comments.accept_solution(comment, reader, Ecto.UUID.generate())
+    assert {:ok, _} = CMS.Comments.accept_solution(comment, owner, solution_command)
 
-    refute Repo.exists?(
-             from(e in Event,
-               where: e.type in ["subs_post_resource_scan", "subs_post_solution_scan"],
-               where: fragment("? ->> 'target_ref' = ?", e.payload, ^post.id)
-             )
-           )
+    event =
+      Repo.get_by!(Event,
+        type: "subs_post_solution_scan",
+        suboperation_ref: "first",
+        operation_ref:
+          Repo.get_by!(CMS.Model.CommandReceipt, command_id: solution_command).operation_ref
+      )
+
+    assert event.payload["private_boundary"] == 2
+    assert {:ok, scan} = EventHub.source_event(registry, event.id, :subs_post_solution_scan, 1)
+
+    assert {:ok, {:ok, :completed}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.handle(scan, nil) end)
+
+    solution_match =
+      Repo.get_by!(Subs.Model.Match, source_event_id: event.id, recipient_id: reader.id)
+
+    assert solution_match.member_id == member_id
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.deliver(solution_match) end)
 
     root = Repo.get_by!(Event, type: "post_first_visible", operation_ref: fact.operation_ref)
     assert {:ok, source} = EventHub.source_event(registry, root.id, :post_first_visible, 1)
@@ -116,7 +175,13 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
     assert {:ok, {:ok, :completed}} =
              Repo.transaction(fn -> Subs.MatchRechecks.handle(scope_event, nil) end)
 
-    item = Repo.get_by!(Event, type: "subs_match_recheck", causation_id: recheck.id)
+    item =
+      Repo.get_by!(Event,
+        type: "subs_match_recheck",
+        causation_id: recheck.id,
+        suboperation_ref: match.match_ref
+      )
+
     assert {:ok, check} = EventHub.source_event(registry, item.id, :subs_match_recheck, 1)
 
     assert {:ok, {:ok, :completed}} =
@@ -127,6 +192,22 @@ defmodule GroupherServer.Test.Subs.PrivatePublicationJoint do
                grant
                | boundary: 3
              })
+
+    assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :post_comment)
+
+    assert {:ok, {:ok, :terminated}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.delivery_eligibility(comment_match) end)
+
+    assert {:ok, {:ok, _}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.deliver(comment_match) end)
+
+    assert {:ok, %{entries: []}} =
+             GroupherServer.Messaging.inbox_page(reader.id, :notification, 10, nil)
+
+    assert {:ok, %{current: nil}} = Subs.post_choice(article, reader, :post_solution)
+
+    assert {:ok, {:ok, :terminated}} =
+             Repo.transaction(fn -> Subs.ResourceEvents.delivery_eligibility(solution_match) end)
 
     assert {:ok, _} = Subs.update_community(site, reader, Ecto.UUID.generate(), select)
     assert {:error, _} = Subs.verify_membership(match, fact)

@@ -24,14 +24,13 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
     if Subs.resource_enabled?() do
       with %BindingInstance{closed_at: nil} = instance <- Repo.get(BindingInstance, scope),
            {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
-           {:ok, %PostPublication{private_boundary: nil}} <- publication(instance),
+           {:ok, _} <- publication(instance),
            domain = Map.fetch!(domains, instance.community_ref) do
         case domain.post_enabled_from_boundary do
           nil -> {:ok, :disabled}
           _ -> Subs.register_post_resource_in_transaction(source, instance, domain)
         end
       else
-        {:ok, %PostPublication{}} -> {:ok, :outside}
         nil -> {:error, :resource_unverified}
         {:error, _} = error -> error
       end
@@ -56,7 +55,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
          {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
          {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
-         {:ok, %PostPublication{private_boundary: nil} = publication} <- publication(instance),
+         {:ok, publication} <- publication(instance),
+         true <- is_nil(publication.private_boundary) == is_nil(data[:private_boundary]),
          {:ok, proofs} <- PostPublications.verify([publication.occurrence_ref]),
          {:ok, %{log: log, actor_id: actor_id}} <- ResourceSolution.verify(data, source.meta),
          true <- log.community_id == instance.community_id do
@@ -65,6 +65,8 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
         community_ref: instance.community_ref,
         scope_ref: instance.id,
         option_type: :post_solution,
+        community_id: instance.community_id,
+        private_boundary: data[:private_boundary],
         occurrence_ref: log.event_ref,
         operation_ref: log.operation_ref,
         occurred_at: log.occurred_at,
@@ -115,13 +117,17 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
          {:ok, domains} <- Subs.boundaries_in_transaction([instance.community_ref]),
          {:ok, :pass} <- MutationLock.lock_article_rows([instance.article_id]),
          {:ok, :pass} <- MutationLock.verify_community_plan(plan),
-         {:ok, %PostPublication{private_boundary: nil} = publication} <- publication(instance),
-         {:ok, state} <- visibility(opened, instance) do
+         {:ok, publication} <- publication(instance),
+         true <- is_nil(publication.private_boundary) == is_nil(data[:private_boundary]),
+         {:ok, state} <- visibility(opened, instance, data[:private_boundary]) do
       fact = %{
         target_ref: instance.article_id,
         community_ref: instance.community_ref,
         scope_ref: instance.id,
         option_type: :post_comment,
+        actor_id: opened.payload.actor_id,
+        community_id: instance.community_id,
+        private_boundary: data[:private_boundary],
         occurrence_ref: opened.id,
         operation_ref: opened.meta.operation_ref,
         occurred_at: opened.meta.occurred_at,
@@ -156,13 +162,14 @@ defmodule GroupherServer.CMS.Comments.ResourceSubscription do
     end
   end
 
-  defp visibility(opened, instance) do
+  defp visibility(opened, instance, boundary) do
     with %Comment{root_comment_id: nil} = comment <- Repo.get(Comment, opened.payload.comment_id),
          {:ok, role} <- NoticeFact.role(comment),
          data = Map.merge(opened.payload, role),
          data =
            Map.merge(data, %{
              recipient_id: role.role_recipient,
+             private_boundary: boundary,
              occurrence_ref: Integer.to_string(comment.id),
              community_ref: instance.community_ref
            }),

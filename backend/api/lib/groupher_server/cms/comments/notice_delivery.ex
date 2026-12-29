@@ -215,6 +215,7 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
          data =
            Map.merge(data, %{
              recipient_id: recipient,
+             private_boundary: fact.private_boundary,
              occurrence_ref: fact.resource_occurrence,
              community_ref: fact.community_ref
            }),
@@ -284,10 +285,15 @@ defmodule GroupherServer.CMS.Comments.NoticeDelivery do
           CommentContext.for_thread(comment.thread, community_id: instance.community_id)
         )
 
+      viewer =
+        if is_integer(data[:private_boundary]) do
+          Repo.get!(Accounts.Model.User, community.user_id)
+        end
+
       public =
         CMS.Gate.scope(
           Comment,
-          nil,
+          viewer,
           :read,
           CommentContext.for_thread(comment.thread, community_id: instance.community_id)
         )

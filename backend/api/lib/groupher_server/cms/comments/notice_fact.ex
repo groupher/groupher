@@ -764,10 +764,15 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
         end
 
       with {:ok, started} <- anchor(data, operation_ref, comment.inserted_at, type) do
-        if started && visible?(comment, instance) do
-          open(data, key, operation_ref, comment.inserted_at, type)
-        else
-          {:ok, :held}
+        cond do
+          started && visible?(comment, instance) ->
+            open(data, key, operation_ref, comment.inserted_at, type)
+
+          started && type == :comment && comment.thread == :post && data.role == "comment" ->
+            open_private(comment, instance, data, operation_ref)
+
+          true ->
+            {:ok, :held}
         end
       end
     else
@@ -813,13 +818,42 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
     end
   end
 
-  defp visible?(comment, instance) do
+  defp open_private(comment, instance, data, operation) do
+    with true <- GroupherServer.Subs.resource_enabled?(),
+         %CMS.Model.PostPublication{private_boundary: boundary} when is_integer(boundary) <-
+           Repo.get_by(CMS.Model.PostPublication, scope_ref: instance.id),
+         %CMS.Model.Community{user_id: owner} <-
+           Repo.get(CMS.Model.Community, instance.community_id),
+         %GroupherServer.Accounts.Model.User{} = viewer <-
+           Repo.get(GroupherServer.Accounts.Model.User, owner),
+         true <- visible?(comment, instance, viewer),
+         false <-
+           Repo.exists?(
+             from(b in CMS.Model.CommentReviewBlock,
+               where: b.comment_id == ^comment.id and is_nil(b.resolved_at)
+             )
+           ),
+         {:ok, opened} <-
+           marker(
+             :post_comment_opened,
+             Map.take(data, @anchor ++ [:selection_ref, :body_hash]),
+             operation,
+             comment.inserted_at
+           ) do
+      register_subscription(opened, data)
+    else
+      {:error, _} = error -> error
+      _ -> {:ok, :held}
+    end
+  end
+
+  defp visible?(comment, instance, viewer \\ nil) do
     context =
       CMS.Gate.Context.Scope.Comment.for_thread(comment.thread,
         community_id: instance.community_id
       )
 
-    query = CMS.Gate.scope(Comment, nil, :read, context)
+    query = CMS.Gate.scope(Comment, viewer, :read, context)
     ids = Enum.uniq([comment.id, comment.reply_to_comment_id] -- [nil])
 
     visible =
