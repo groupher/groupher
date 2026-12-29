@@ -9,7 +9,7 @@ defmodule GroupherServerWeb.Schema.PublicContract do
   alias GroupherServerWeb.Middleware.Passport
 
   def action!(root, field, middleware) do
-    case Type.meta(field, :public_contract) do
+    case Type.meta(field, :open) do
       nil -> nil
       true -> declaration!(root, field, middleware).action
       _ -> invalid!(root, field)
@@ -17,19 +17,26 @@ defmodule GroupherServerWeb.Schema.PublicContract do
   end
 
   def declaration!(root, field, middleware) do
-    actions = for {{Passport, :call}, opts} <- middleware, do: opts[:action]
+    passports = for {{Passport, :call}, opts} <- middleware, do: opts
+    visibility = Type.meta(field, :visibility)
 
     {scope, action, locator} =
-      case {Type.meta(field, :public_access), actions} do
-        {nil, [action]} ->
-          {:community, action, [:community]}
-
-        {:identity, []} when root == :query ->
+      case {root, visibility, passports} do
+        {:query, :identity, [:identity]} ->
           {:identity, "identity.read", []}
 
-        {[scope: scope, action: action, locator: locator], []}
-        when root == :query and scope in [:community, :public] ->
-          {scope, action, locator}
+        {root, visibility, [opts]}
+        when root in [:query, :mutation] and visibility in [nil, :internal] and is_list(opts) ->
+          action = opts[:action]
+          locator = Keyword.get(opts, :locator, [:community])
+          public? = opts[:public] == true
+
+          if (public? and (root != :query or visibility == :internal)) or
+               (visibility == :internal and root != :query) do
+            invalid!(root, field)
+          end
+
+          {if(public?, do: :public, else: :community), action, locator}
 
         _ ->
           invalid!(root, field)
@@ -47,22 +54,12 @@ defmodule GroupherServerWeb.Schema.PublicContract do
 
     %{
       scope: scope,
+      visibility: visibility || :public,
       action: action,
       locator: locator,
       effect: if(root == :mutation, do: :write, else: :read),
-      limits: limits(Type.meta(field, :public_limits) || []),
-      profile: Type.meta(field, :public_profile) || :delegated
+      experiment: Type.meta(field, :experiment) == true
     }
-  end
-
-  defp limits([]), do: %{}
-
-  defp limits(rules) do
-    if Keyword.keyword?(rules) do
-      Map.new(rules, fn {key, value} -> {key, limits(value)} end)
-    else
-      rules
-    end
   end
 
   defp invalid!(root, field) do
@@ -70,7 +67,7 @@ defmodule GroupherServerWeb.Schema.PublicContract do
   end
 
   def api_field_action(root, field, schema) do
-    if Type.meta(field, :public_contract) == true do
+    if Type.meta(field, :open) == true do
       entry = declaration!(root, field, expanded_middleware(field, schema))
       if admitted?(entry, :api, :manual), do: entry.action
     end
@@ -81,16 +78,39 @@ defmodule GroupherServerWeb.Schema.PublicContract do
         type = Absinthe.Schema.lookup_type(schema, root),
         not is_nil(type),
         {id, field} <- type.fields,
-        Type.meta(field, :public_contract) == true,
+        Type.meta(field, :open) == true,
         into: %{} do
-      {{root, id}, declaration!(root, field, expanded_middleware(field, schema))}
+      entry = declaration!(root, field, expanded_middleware(field, schema))
+
+      if entry.scope != :identity and not valid_locator?(schema, field.args, entry.locator) do
+        invalid!(root, field)
+      end
+
+      {{root, id}, entry}
     end
   end
+
+  defp valid_locator?(schema, fields, [key | rest]) do
+    case fields[key] do
+      nil ->
+        false
+
+      field ->
+        case Absinthe.Schema.lookup_type(schema, field.type) do
+          %Type.Scalar{identifier: :string} -> rest == []
+          %Type.InputObject{fields: nested} -> valid_locator?(schema, nested, rest)
+          _ -> false
+        end
+    end
+  end
+
+  defp valid_locator?(_, _, []), do: false
 
   def grant_options(schema, mode \\ :api, type \\ :manual) do
     for(
       {_, operation} <- operations(schema),
       operation.scope != :identity,
+      not operation.experiment,
       admitted?(operation, mode, type),
       do: operation.action
     )
@@ -98,16 +118,14 @@ defmodule GroupherServerWeb.Schema.PublicContract do
     |> Enum.sort()
   end
 
-  def admitted?(%{effect: :read, scope: scope, profile: :reporting}, :api, :manual) do
-    scope != :identity
-  end
-
-  def admitted?(%{profile: :experiment, effect: :read}, :mcp, type)
+  def admitted?(%{experiment: true, effect: :read}, :mcp, type)
       when type in [:manual, :oauth] do
     Application.get_env(:groupher_server, :mcp_discovery_experiment, false)
   end
 
-  def admitted?(%{profile: :experiment}, _, _), do: false
+  def admitted?(%{experiment: true}, _, _), do: false
+
+  def admitted?(%{effect: effect}, :api, :manual) when effect in [:read, :write], do: true
 
   def admitted?(%{effect: :read}, :mcp, type) when type in [:manual, :oauth], do: true
 

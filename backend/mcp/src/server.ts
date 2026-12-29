@@ -81,10 +81,10 @@ export function createServer(
       async (input, extra) => {
         const call = extra.requestInfo && calls?.get(extra.requestInfo)
         const { intent, ...variables } = input
-        if (report) call?.recordIntent(feedbackIntent.optional().parse(intent))
+        if (report) call?.recordIntent(intent as z.infer<typeof feedbackIntent> | undefined)
         let value: unknown
         try {
-          value = await handlers.execute(tool.name, variables, call?.phoenix)
+          value = await handlers.executeRegistered(tool.name, variables, call?.phoenix)
           call?.success(value)
         } catch (error) {
           call?.failure(error)

@@ -134,7 +134,7 @@ defmodule GroupherServerWeb.Schema do
 
       [
         {M.LoggerScope, :begin},
-        {M.AuthorizeApiField, action}
+        {M.CredentialFieldAudit, {:begin, action}}
       ] ++
         chain ++ [{M.CredentialFieldAudit, :record}, {M.LoggerScope, :reset}]
     else

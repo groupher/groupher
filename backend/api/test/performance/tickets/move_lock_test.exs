@@ -19,7 +19,7 @@ defmodule GroupherServer.Performance.TicketMoveLockTest do
   @moduletag :performance
 
   @move """
-  mutation MoveTicket($commandId: ID!, $community: String!, $id: ID!,
+  mutation MoveTicket($commandId: UUID!, $community: String!, $id: UUID!,
     $status: TicketStatusEnum, $rank: Int!, $expectedWorkflowVersion: Int!) {
     moveTicket(commandId: $commandId, community: $community, id: $id, status: $status,
       rank: $rank, expectedWorkflowVersion: $expectedWorkflowVersion) {

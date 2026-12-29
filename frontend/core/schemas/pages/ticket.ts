@@ -324,7 +324,7 @@ export const ticketTimelinePage = graphql(`
 `)
 
 export const ticketDependencyList = graphql(`
-  query TicketDependenciesInternal($community: String!, $id: ID!) {
+  query TicketDependenciesInternal($community: String!, $id: UUID!) {
     ticketDependenciesInternal(community: $community, id: $id) {
       ...TimelineDependencyFields
     }
@@ -334,13 +334,13 @@ export const ticketDependencyList = graphql(`
 export const setTicketDependency = graphql(`
   mutation SetTicketDependency(
     $community: String!
-    $id: ID!
-    $predecessorId: ID!
+    $id: UUID!
+    $predecessorId: UUID!
     $predecessorEndpoint: TicketEndpoint!
     $successorEndpoint: TicketEndpoint!
     $expectedWorkflowVersion: Int!
     $present: Boolean!
-    $commandId: ID!
+    $commandId: UUID!
   ) {
     setTicketDependency(
       community: $community
@@ -387,7 +387,7 @@ export const ticket = graphql(`
 
 export const ticketInternal = graphql(`
   "One internal User, Worker or Case Ticket"
-  query TicketInternal($community: String!, $id: ID!) {
+  query TicketInternal($community: String!, $id: UUID!) {
     ticketInternal(community: $community, id: $id) {
       ...TicketFields
     }
@@ -396,7 +396,7 @@ export const ticketInternal = graphql(`
 
 export const postTicketLinksInternal = graphql(`
   "Internally visible User Tickets linked to one Post"
-  query PostTicketLinksInternal($community: String!, $postId: ID!) {
+  query PostTicketLinksInternal($community: String!, $postId: UUID!) {
     postTicketLinksInternal(community: $community, postId: $postId) {
       ...TicketFields
     }
@@ -470,9 +470,9 @@ export { createTicketFromPost } from './ticket-operation.generated'
 export const linkTicketSource = graphql(`
   "Link a visible article or comment to a User Ticket"
   mutation LinkTicketSource(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $ticketId: ID!
+    $ticketId: UUID!
     $type: TicketSourceTypeEnum!
     $sourceId: ID
     $sourcePath: TicketSourcePathInput
@@ -495,10 +495,10 @@ export const linkTicketSource = graphql(`
 export const unlinkTicketSource = graphql(`
   "Unlink a TicketSource relation by its relation ID"
   mutation UnlinkTicketSource(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $ticketId: ID!
-    $sourceId: ID!
+    $ticketId: UUID!
+    $sourceId: UUID!
     $expectedWorkflowVersion: Int!
   ) {
     unlinkTicketSource(
@@ -516,9 +516,9 @@ export const unlinkTicketSource = graphql(`
 export const createWorkerTicket = graphql(`
   "Create a private Worker Ticket under a User Ticket"
   mutation CreateWorkerTicket(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $parentId: ID!
+    $parentId: UUID!
     $expectedWorkflowVersion: Int!
     $title: String
     $digest: String
@@ -562,9 +562,9 @@ export const createTicketCase = graphql(`
 export const transitionTicket = graphql(`
   "Transition Ticket work status with an expected version"
   mutation TransitionTicket(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $id: ID!
+    $id: UUID!
     $status: TicketStatusEnum!
     $expectedWorkflowVersion: Int!
   ) {
@@ -583,9 +583,9 @@ export const transitionTicket = graphql(`
 export const updateTicket = graphql(`
   "Update Ticket priority or planned dates"
   mutation UpdateTicket(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $id: ID!
+    $id: UUID!
     $priority: Int
     $plannedStartAt: DateTime
     $plannedEndAt: DateTime
@@ -608,12 +608,12 @@ export const updateTicket = graphql(`
 export const addTicketUpdate = graphql(`
   "Append an internal or public Ticket progress update"
   mutation AddTicketUpdate(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $id: ID!
+    $id: UUID!
     $body: String!
     $visibility: TicketUpdateVisibilityEnum!
-    $supersedesId: ID
+    $supersedesId: UUID
     $expectedLifecycleVersion: Int
     $expectedWorkflowVersion: Int!
   ) {
@@ -635,9 +635,9 @@ export const addTicketUpdate = graphql(`
 export const ensureTicketDraft = graphql(`
   "Create a content Draft workspace for an already published Ticket"
   mutation EnsureTicketDraft(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $id: ID!
+    $id: UUID!
     $expectedLifecycleVersion: Int!
   ) {
     ensureTicketDraft(
@@ -725,10 +725,10 @@ export const moveTicketToDraft = graphql(`
 export const addTicketCaseMember = graphql(`
   "Add a User Ticket to a Case"
   mutation AddTicketCaseMember(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $caseId: ID!
-    $ticketId: ID!
+    $caseId: UUID!
+    $ticketId: UUID!
     $expectedWorkflowVersion: Int!
   ) {
     addTicketCaseMember(
@@ -746,10 +746,10 @@ export const addTicketCaseMember = graphql(`
 export const removeTicketCaseMember = graphql(`
   "Remove a User Ticket from a Case"
   mutation RemoveTicketCaseMember(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $caseId: ID!
-    $ticketId: ID!
+    $caseId: UUID!
+    $ticketId: UUID!
     $expectedWorkflowVersion: Int!
   ) {
     removeTicketCaseMember(
@@ -767,10 +767,10 @@ export const removeTicketCaseMember = graphql(`
 export const addTicketCaseWorker = graphql(`
   "Reference a member-owned Worker as a shared Case fix"
   mutation AddTicketCaseWorker(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $caseId: ID!
-    $workerId: ID!
+    $caseId: UUID!
+    $workerId: UUID!
     $expectedWorkflowVersion: Int!
   ) {
     addTicketCaseWorker(
@@ -788,9 +788,9 @@ export const addTicketCaseWorker = graphql(`
 export const setTicketAssignees = graphql(`
   "Replace assigned Community Admins on a Ticket"
   mutation SetTicketAssignees(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $ticketId: ID!
+    $ticketId: UUID!
     $assigneeLogins: [String!]!
     $expectedWorkflowVersion: Int!
   ) {
@@ -809,9 +809,9 @@ export const setTicketAssignees = graphql(`
 export const setTicketTags = graphql(`
   "Replace internal Post tags on a Ticket"
   mutation SetTicketTags(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $ticketId: ID!
+    $ticketId: UUID!
     $tagIds: [Int!]!
     $expectedWorkflowVersion: Int!
   ) {
@@ -830,9 +830,9 @@ export const setTicketTags = graphql(`
 export const setTicketFacets = graphql(`
   "Replace normalized internal Ticket facets"
   mutation SetTicketFacets(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $ticketId: ID!
+    $ticketId: UUID!
     $facets: [TicketFacetInput!]!
     $expectedWorkflowVersion: Int!
   ) {

@@ -23,8 +23,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
   def board_feedback(_, args, _), do: CMS.ticket_board_feedback(args.community)
 
   @doc "Returns one public feedback sources page."
-  def feedback_sources(_, args, %{context: context}) do
-    CMS.page_ticket_feedback(:sources, args.community, args, context[:cur_user])
+  def feedback_sources(_, args, info) do
+    CMS.page_ticket_feedback(
+      :sources,
+      args.community,
+      args,
+      GroupherServerWeb.GraphQL.PublicAdmission.viewer(info)
+    )
   end
 
   @doc "按当前用户的来源名单权限返回一页互动用户。"
@@ -47,7 +52,8 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
 
   @doc "Loads an internal Ticket's dependency neighborhood."
   def dependencies(_, args, %{context: %{cur_user: %User{} = actor} = context}) do
-    CMS.list_ticket_dependencies(args.community, args.id, actor) |> bounded_links(context)
+    CMS.list_ticket_dependencies(args.community, args.id, actor)
+    |> GroupherServerWeb.GraphQL.PublicResult.links(context)
   end
 
   @doc "Changes an advisory scheduling dependency."
@@ -150,14 +156,8 @@ defmodule GroupherServerWeb.Resolvers.CMS.Tickets do
         %{context: %{cur_user: %User{} = actor} = context}
       ) do
     CMS.list_internal_tickets_linked_to_post(community, to_string(post_id), actor)
-    |> bounded_links(context)
+    |> GroupherServerWeb.GraphQL.PublicResult.links(context)
   end
-
-  defp bounded_links({:ok, entries}, %{public_operation: _}) when length(entries) > 100 do
-    {:error, "More than 100 relations. Narrow the requested resource."}
-  end
-
-  defp bounded_links(result, _), do: result
 
   @doc "Creates a User Ticket from one public Post."
   def create_from_post(_root, args, %{context: %{cur_user: %User{} = actor}}) do

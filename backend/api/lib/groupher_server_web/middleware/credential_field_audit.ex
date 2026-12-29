@@ -10,6 +10,17 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   alias Auth.Actor
 
   @impl true
+  def call(%{context: %{actor: %Actor{credential: credential}}} = resolution, {:begin, action})
+      when not is_nil(credential) do
+    case GroupherServerWeb.GraphQL.PublicAdmission.operation(resolution) do
+      %{action: ^action} -> capture(resolution, action, nil)
+      _ -> reject(resolution)
+    end
+  end
+
+  def call(%{context: %{api_request: true}} = resolution, {:begin, _}), do: reject(resolution)
+  def call(%{context: %{mcp_request: true}} = resolution, {:begin, _}), do: reject(resolution)
+
   def call(%{private: %{__MODULE__ => field}} = resolution, :record) do
     result = if field.denial, do: "deny", else: "allow"
     reason = field.denial || if(field.action == "identity.read", do: "identity", else: "ok")
@@ -22,6 +33,13 @@ defmodule GroupherServerWeb.Middleware.CredentialFieldAudit do
   end
 
   def call(resolution, _), do: resolution
+
+  defp reject(resolution) do
+    resolution
+    |> capture(nil, nil)
+    |> deny("field_not_allowed")
+    |> GroupherServerWeb.ErrorResponse.put_error(GroupherServer.CMS.permission_denied_error())
+  end
 
   @doc "Marks a tracked field with the reason supplied by its authorization middleware."
   def deny(%{private: %{__MODULE__ => _}} = resolution, reason) do

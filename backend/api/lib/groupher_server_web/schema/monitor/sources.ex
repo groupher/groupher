@@ -86,8 +86,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
 
   object :monitor_source_queries do
     field :community_logs_summary, :monitor_source_summary do
-      meta(:public_contract, true)
-      meta(:public_limits, window: [start: :from, stop: :until, days: 30])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:from, non_null(:datetime))
       arg(:until, non_null(:datetime))
@@ -105,8 +104,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
     end
 
     field :community_mcp_summary, :monitor_source_summary do
-      meta(:public_contract, true)
-      meta(:public_limits, window: [start: :from, stop: :until, days: 30])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:from, non_null(:datetime))
       arg(:until, non_null(:datetime))
@@ -124,8 +122,7 @@ defmodule GroupherServerWeb.Schema.Monitor.Sources do
     end
 
     field :community_api_summary, :monitor_source_summary do
-      meta(:public_contract, true)
-      meta(:public_limits, window: [start: :from, stop: :until, days: 30])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:from, non_null(:datetime))
       arg(:until, non_null(:datetime))

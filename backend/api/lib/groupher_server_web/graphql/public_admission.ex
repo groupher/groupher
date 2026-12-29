@@ -16,66 +16,99 @@ defmodule GroupherServerWeb.GraphQL.PublicAdmission do
 
   def run(bp, _), do: {:ok, bp}
 
-  defp check(%{operations: [%{type: :query} = operation]} = bp, %{mode: :api} = credential) do
-    entries = entries(bp.schema, :query)
-
-    approved =
-      Map.filter(entries, fn {_, entry} ->
-        PublicContract.admitted?(entry, :api, credential.type)
-      end)
-
-    root_fragments = Enum.filter(bp.fragments, &(&1.schema_node.identifier == :query))
-    root_fields = [operation | root_fragments]
-    nested = %{bp | fragments: bp.fragments -- root_fragments}
-
-    if Enum.all?(root_fields, &valid_api_fields?(&1.selections, approved, nested)) do
-      {:ok, put_in(bp.execution.context[:public_operations], approved)}
-    else
-      reject(bp)
+  @doc "按响应路径定位本次实际执行的根，列表索引不参与查找。"
+  def operation(%{context: %{public_operations: operations}} = resolution) do
+    case Absinthe.Resolution.path(resolution) do
+      [key | _] -> operations[key]
+      _ -> nil
     end
+  end
+
+  def operation(_), do: nil
+
+  @doc "公开根及其子树只使用公开查看范围，其他根保留自己的身份。"
+  def viewer(%{context: %{public_operations: _}} = resolution) do
+    case operation(resolution) do
+      %{effect: :read, visibility: :public} -> nil
+      nil -> nil
+      _ -> resolution.context[:cur_user]
+    end
+  end
+
+  def viewer(%{context: context}), do: context[:cur_user]
+
+  def public_read?(resolution) do
+    match?(%{effect: :read, visibility: :public}, operation(resolution))
   end
 
   defp check(bp, credential) do
-    with [operation] <- bp.operations,
-         [%Field{schema_node: %{identifier: id}} = field] <- operation.selections,
-         %{^id => entry} <- entries(bp.schema, operation.type),
-         true <- PublicContract.admitted?(entry, credential.mode, credential.type),
-         true <- valid_field?(bp, field, entry) do
-      context = Map.put(bp.execution.context, :public_operation, entry)
-      context = if entry.scope == :public, do: Map.delete(context, :cur_user), else: context
-      {:ok, put_in(bp.execution.context, context)}
-    else
-      _ -> reject(bp)
+    operation = Absinthe.Blueprint.current_operation(bp)
+    entries = entries(bp.schema, operation.type)
+    fragments = Map.new(bp.fragments, &{&1.name, &1})
+
+    {checked, _} =
+      roots(operation.selections, fragments, %{}, MapSet.new(), fn field ->
+        entry = entries[field.schema_node.identifier]
+
+        if entry && PublicContract.admitted?(entry, credential.mode, credential.type) &&
+             valid_field?(bp, field, entry, fragments),
+           do: entry
+      end)
+
+    {active, _} =
+      Absinthe.Resolution.Projector.project(
+        operation.selections,
+        operation.schema_node,
+        [operation],
+        %{},
+        %{bp.execution | fragments: fragments, schema: bp.schema}
+      )
+
+    operations =
+      Map.new(active, fn field ->
+        key = field.alias || field.name
+        {key, checked[key]}
+      end)
+
+    cond do
+      credential.mode == :api and operation.type == :query ->
+        {:ok, put_in(bp.execution.context[:public_operations], operations)}
+
+      map_size(operations) == 1 and Enum.all?(checked, fn {_, entry} -> entry != nil end) ->
+        context = Map.put(bp.execution.context, :public_operations, operations)
+        {:ok, put_in(bp.execution.context, context)}
+
+      true ->
+        reject(bp)
     end
   end
 
-  defp valid_api_fields?(selections, approved, bp) do
-    Enum.all?(selections, fn
-      %Fragment.Spread{} ->
-        true
+  # 静态检查先于条件指令。重复响应键的任一选集失败即拒绝整个根。
+  defp roots(fields, fragments, entries, seen, check) do
+    Enum.reduce(fields, {entries, seen}, fn
+      %Field{} = field, {entries, seen} ->
+        key = field.alias || field.name
+        {Map.update(entries, key, check.(field), fn prior -> prior && check.(field) end), seen}
 
-      %Fragment.Inline{selections: fields} ->
-        valid_api_fields?(fields, approved, bp)
+      %Fragment.Inline{selections: nested}, {entries, seen} ->
+        roots(nested, fragments, entries, seen, check)
 
-      %Field{schema_node: %{identifier: id}} when id in [:__type, :__schema, :__typename] ->
-        false
-
-      %Field{schema_node: %{identifier: id}} = field ->
-        case approved[id] do
-          nil -> true
-          entry -> valid_field?(bp, field, entry)
+      %Fragment.Spread{name: name}, {entries, seen} ->
+        if MapSet.member?(seen, name) do
+          {entries, seen}
+        else
+          roots(fragments[name].selections, fragments, entries, MapSet.put(seen, name), check)
         end
-
-      _ ->
-        false
     end)
   end
 
-  defp valid_field?(bp, field, entry) do
+  defp valid_field?(bp, field, entry, fragments) do
     scope = PublicSchema.scope(entry)
+    parent = Absinthe.Schema.lookup_type(bp.schema, field.schema_node.type)
 
     (entry.scope == :identity or is_binary(get_in(field.argument_data, entry.locator))) and
-      valid_arguments?(field.argument_data, entry.limits) and visible?(bp, field, scope)
+      GroupherServerWeb.GraphQL.PublicInput.valid?(field.schema_node, field.argument_data, entry) and
+      allowed?(field.selections, parent, bp.schema, scope, fragments, MapSet.new()) != :denied
   end
 
   defp entries(schema, type) do
@@ -92,97 +125,66 @@ defmodule GroupherServerWeb.GraphQL.PublicAdmission do
     bp = put_in(bp.execution.validation_errors, [error])
 
     result =
-      if match?([%{type: :mutation}], bp.operations),
+      if Absinthe.Blueprint.current_operation(bp).type == :mutation,
         do: %{extensions: %{command: "rejected"}},
         else: %{}
 
     {:jump, %{bp | result: result}, Absinthe.Phase.Document.Result}
   end
 
-  defp visible?(bp, field, scope) do
-    parent = Absinthe.Schema.lookup_type(bp.schema, field.schema_node.type)
+  defp allowed?(fields, parent, schema, scope, fragments, seen) do
+    Enum.reduce_while(fields, seen, fn field, seen ->
+      result =
+        case field do
+          %Fragment.Spread{name: name} ->
+            fragment = fragments[name]
 
-    allowed?(field.selections, parent, bp.schema, scope) and
-      Enum.all?(bp.fragments, &allowed?(&1.selections, &1.schema_node, bp.schema, scope))
-  end
+            if MapSet.member?(seen, name) do
+              seen
+            else
+              allowed?(
+                fragment.selections,
+                fragment.schema_node,
+                schema,
+                scope,
+                fragments,
+                MapSet.put(seen, name)
+              )
+            end
 
-  defp allowed?(fields, parent, schema, scope) do
-    Enum.all?(fields, fn
-      %Fragment.Spread{} ->
-        true
+          %Fragment.Inline{} = fragment ->
+            allowed?(
+              fragment.selections,
+              fragment.schema_node || parent,
+              schema,
+              scope,
+              fragments,
+              seen
+            )
 
-      %Fragment.Inline{} = fragment ->
-        allowed?(fragment.selections, fragment.schema_node || parent, schema, scope)
+          %Field{schema_node: %{identifier: :__typename}} ->
+            seen
 
-      %Field{schema_node: %{identifier: :__typename}} ->
-        true
+          %Field{schema_node: %{identifier: id, type: type}, selections: selections} ->
+            if Map.has_key?(parent.fields, id) and
+                 PublicSchema.visible?(parent, parent.fields[id], scope) do
+              allowed?(
+                selections,
+                Absinthe.Schema.lookup_type(schema, type),
+                schema,
+                scope,
+                fragments,
+                seen
+              )
+            else
+              :denied
+            end
 
-      %Field{schema_node: %{identifier: id, type: type}, selections: selections} ->
-        Map.has_key?(parent.fields, id) and
-          PublicSchema.visible?(parent, parent.fields[id], scope) and
-          allowed?(selections, Absinthe.Schema.lookup_type(schema, type), schema, scope)
-
-      _ ->
-        false
-    end)
-  end
-
-  def valid_arguments?(args, limits) do
-    valid_rules?(args, limits) and
-      Enum.all?(Map.drop(limits, [:window, :any, :required, :nullable, :forbidden]), fn {key,
-                                                                                         rule} ->
-        case Map.fetch(args, key) do
-          :error -> not Map.get(rule, :required, false)
-          {:ok, value} -> rule[:forbidden] != true and valid?(value, rule)
+          _ ->
+            :denied
         end
-      end)
-  end
 
-  defp valid_rules?(args, %{any: keys}), do: Enum.any?(keys, &Map.has_key?(args, &1))
-
-  defp valid_rules?(args, %{window: %{start: start, stop: stop, days: days}}) do
-    case {args[start], args[stop]} do
-      {%DateTime{} = first, %DateTime{} = last} ->
-        DateTime.diff(last, first, :microsecond) in 1..(days * 86_400_000_000)
-
-      _ ->
-        false
-    end
-  end
-
-  defp valid_rules?(_, _), do: true
-
-  defp valid?(nil, rule), do: rule[:nullable] == true
-
-  defp valid?(value, %{only: allowed} = rule) when is_map(value) do
-    Enum.all?(Map.keys(value), &(&1 in allowed)) and
-      valid_arguments?(value, Map.delete(rule, :only))
-  end
-
-  defp valid?(value, %{only: allowed}), do: value in allowed
-
-  defp valid?(value, %{local_id: true}) do
-    is_binary(value) and Regex.match?(~r/^[1-9][0-9]{0,9}$/, value)
-  end
-
-  defp valid?(value, %{uuid: true}) do
-    is_binary(value) and match?({:ok, _}, Ecto.UUID.cast(value))
-  end
-
-  defp valid?(value, rule) when is_map(value), do: valid_arguments?(value, rule)
-
-  defp valid?(value, rule) when is_list(value) do
-    bounded?(length(value), rule) and Enum.all?(value, &valid?(&1, rule[:item] || %{}))
-  end
-
-  defp valid?(value, rule) when is_binary(value) do
-    bounded?(byte_size(value), rule) and (rule[:nonblank] != true or String.trim(value) != "")
-  end
-
-  defp valid?(value, rule) when is_integer(value), do: bounded?(value, rule)
-  defp valid?(_, _), do: true
-
-  defp bounded?(value, rule) do
-    value >= Map.get(rule, :min, value) and value <= Map.get(rule, :max, value)
+      if result == :denied, do: {:halt, :denied}, else: {:cont, result}
+    end)
   end
 end

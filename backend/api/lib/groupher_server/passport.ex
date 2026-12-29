@@ -36,6 +36,8 @@ defmodule GroupherServer.Passport do
   @doc "读取账号的全局 root 属性。"
   defdelegate system_root?(user_id), to: Store
   @doc "依据实体和当前 action 判定请求是否授权。"
+  defdelegate delegable?(actor, scope, action), to: Permissions
+
   defdelegate allowed?(actor, scope, action), to: Permissions
   @doc "依据实体和实际 thread 判定请求是否授权。"
   defdelegate allowed?(actor, scope, action, thread), to: Permissions

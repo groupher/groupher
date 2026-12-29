@@ -398,7 +398,7 @@ defmodule GroupherServerWeb.ContextServiceAuthTest do
 
     response =
       request.(
-        "mutation($community: String!, $postId: ID!, $commandId: ID!, $title: String) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId, title: $title) { id } }",
+        "mutation($community: String!, $postId: UUID!, $commandId: UUID!, $title: String) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId, title: $title) { id } }",
         %{
           community: community.slug,
           postId: post.id,

@@ -14,18 +14,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
   object :cms_ticket_mutations do
     @desc "Create a User Ticket Draft from a public Post"
     field :create_ticket_from_post, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        command_id: [uuid: true],
-        post_id: [uuid: true],
-        title: [max: 200],
-        digest: [max: 2000]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:post_id, non_null(:id))
+      arg(:post_id, non_null(:uuid))
       arg(:title, :string)
       arg(:digest, :string)
 
@@ -37,20 +30,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Create a private Worker Ticket under a User Ticket"
     field :create_worker_ticket, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        parent_id: [uuid: true],
-        title: [max: 200],
-        digest: [max: 2000],
-        expected_workflow_version: [min: 0]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:parent_id, non_null(:id))
+      arg(:parent_id, non_null(:uuid))
       arg(:expected_workflow_version, non_null(:integer))
       arg(:title, :string)
       arg(:digest, :string)
@@ -78,18 +62,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Transition Ticket work status with an expected version"
     field :transition_ticket, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        id: [uuid: true],
-        expected_workflow_version: [min: 0]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:id, non_null(:id))
+      arg(:id, non_null(:uuid))
       arg(:status, non_null(:ticket_status_enum))
       arg(:expected_workflow_version, non_null(:integer))
 
@@ -101,19 +78,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Move a Ticket within or between work columns"
     field :move_ticket, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        rank: [min: 0]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:id, non_null(:id))
+      arg(:id, non_null(:uuid))
       arg(:status, :ticket_status_enum)
       arg(:rank, non_null(:integer))
       arg(:expected_workflow_version, non_null(:integer))
@@ -126,20 +95,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Add or remove an advisory dependency on the successor Ticket."
     field :set_ticket_dependency, :ticket do
-      meta(:public_contract, true)
-
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        predecessor_id: [uuid: true]
-      )
+      meta(:open, true)
 
       arg(:community, non_null(:string))
-      arg(:command_id, non_null(:id))
-      arg(:id, non_null(:id))
-      arg(:predecessor_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
+      arg(:id, non_null(:uuid))
+      arg(:predecessor_id, non_null(:uuid))
       arg(:predecessor_endpoint, non_null(:ticket_endpoint))
       arg(:successor_endpoint, non_null(:ticket_endpoint))
       arg(:present, non_null(:boolean))
@@ -152,22 +113,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Update Ticket priority or planned dates"
     field :update_ticket, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        priority: [min: 0, max: 3],
-        planned_start_at: [nullable: true],
-        planned_end_at: [nullable: true],
-        any: [:priority, :planned_start_at, :planned_end_at]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:id, non_null(:id))
+      arg(:id, non_null(:uuid))
       arg(:priority, :integer)
       arg(:planned_start_at, :datetime)
       arg(:planned_end_at, :datetime)
@@ -181,18 +131,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Create a content Draft workspace for an already published Ticket"
     field :ensure_ticket_draft, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        id: [uuid: true],
-        expected_lifecycle_version: [min: 0]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:id, non_null(:id))
+      arg(:id, non_null(:uuid))
       arg(:expected_lifecycle_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
@@ -249,24 +192,14 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Append an internal or public Ticket progress update"
     field :add_ticket_update, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        command_id: [uuid: true],
-        id: [uuid: true],
-        body: [min: 1, max: 4000, nonblank: true],
-        visibility: [only: [:internal]],
-        supersedes_id: [uuid: true],
-        expected_lifecycle_version: [forbidden: true],
-        expected_workflow_version: [min: 0]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:id, non_null(:id))
+      arg(:id, non_null(:uuid))
       arg(:body, non_null(:string))
       arg(:visibility, non_null(:ticket_update_visibility_enum))
-      arg(:supersedes_id, :id)
+      arg(:supersedes_id, :uuid)
       arg(:expected_lifecycle_version, :integer)
       arg(:expected_workflow_version, non_null(:integer))
 
@@ -278,20 +211,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Link a visible article or comment to a User Ticket"
     field :link_ticket_source, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        ticket_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        source_id: [forbidden: true],
-        source_path: [required: true, parent_number: [min: 1], comment_number: [min: 1]]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:ticket_id, non_null(:id))
+      arg(:ticket_id, non_null(:uuid))
       arg(:type, non_null(:ticket_source_type_enum))
       arg(:source_id, :id)
       arg(:source_path, :ticket_source_path_input)
@@ -305,20 +229,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Unlink a TicketSource relation by its relation ID"
     field :unlink_ticket_source, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        ticket_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        source_id: [uuid: true]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:ticket_id, non_null(:id))
-      arg(:source_id, non_null(:id))
+      arg(:ticket_id, non_null(:uuid))
+      arg(:source_id, non_null(:uuid))
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
@@ -329,20 +245,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Add a User Ticket to a Case"
     field :add_ticket_case_member, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        case_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        ticket_id: [uuid: true]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:case_id, non_null(:id))
-      arg(:ticket_id, non_null(:id))
+      arg(:case_id, non_null(:uuid))
+      arg(:ticket_id, non_null(:uuid))
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
@@ -353,20 +261,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Remove a User Ticket from a Case"
     field :remove_ticket_case_member, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        case_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        ticket_id: [uuid: true]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:case_id, non_null(:id))
-      arg(:ticket_id, non_null(:id))
+      arg(:case_id, non_null(:uuid))
+      arg(:ticket_id, non_null(:uuid))
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
@@ -377,20 +277,12 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Reference a member-owned Worker as a shared Case fix"
     field :add_ticket_case_worker, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        case_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        worker_id: [uuid: true]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:case_id, non_null(:id))
-      arg(:worker_id, non_null(:id))
+      arg(:case_id, non_null(:uuid))
+      arg(:worker_id, non_null(:uuid))
       arg(:expected_workflow_version, non_null(:integer))
 
       middleware(M.Authorize, :login)
@@ -401,19 +293,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Replace assigned Community Admins on a Ticket"
     field :set_ticket_assignees, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        ticket_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        assignee_logins: [max: 50, item: [min: 1, max: 100, nonblank: true]]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:ticket_id, non_null(:id))
+      arg(:ticket_id, non_null(:uuid))
       arg(:assignee_logins, non_null(list_of(non_null(:string))))
       arg(:expected_workflow_version, non_null(:integer))
 
@@ -425,19 +309,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Replace internal Post tags on a Ticket"
     field :set_ticket_tags, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        ticket_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        tag_ids: [max: 50, item: [min: 1]]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:ticket_id, non_null(:id))
+      arg(:ticket_id, non_null(:uuid))
       arg(:tag_ids, non_null(list_of(non_null(:integer))))
       arg(:expected_workflow_version, non_null(:integer))
 
@@ -449,25 +325,11 @@ defmodule GroupherServerWeb.Schema.CMS.Mutations.Ticket do
 
     @desc "Replace normalized internal Ticket facets"
     field :set_ticket_facets, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_limits,
-        community: [min: 1, max: 128, nonblank: true],
-        command_id: [uuid: true],
-        ticket_id: [uuid: true],
-        expected_workflow_version: [min: 0],
-        facets: [
-          max: 50,
-          item: [
-            key: [min: 1, max: 100, nonblank: true],
-            value: [min: 1, max: 200, nonblank: true]
-          ]
-        ]
-      )
-
-      arg(:command_id, non_null(:id))
+      arg(:command_id, non_null(:uuid))
       arg(:community, non_null(:string))
-      arg(:ticket_id, non_null(:id))
+      arg(:ticket_id, non_null(:uuid))
       arg(:facets, non_null(list_of(non_null(:ticket_facet_input))))
       arg(:expected_workflow_version, non_null(:integer))
 

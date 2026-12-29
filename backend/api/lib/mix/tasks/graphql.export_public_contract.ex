@@ -6,25 +6,40 @@ defmodule Mix.Tasks.Graphql.ExportPublicContract do
   use Mix.Task
 
   @dir Path.expand("../../../../../packages/contracts/operations", __DIR__)
+  @monitor Path.expand("../../../priv/monitor_operations.generated.json", __DIR__)
+
   def run(args) when args in [[], ["--check"]] do
     Mix.Task.run("compile")
     {sdl, operations} = GroupherServerWeb.GraphQL.PublicSchema.render(GroupherServerWeb.Schema)
 
-    for {name, content} <- [{"public.graphql", sdl}, {"operations.generated.json", operations}] do
-      path = Path.join(@dir, name)
+    monitor =
+      operations
+      |> Jason.decode!()
+      |> Map.new(fn {name, entry} -> {name, entry["observation"] || %{}} end)
+      |> Jason.encode!(pretty: true)
+
+    outputs = [
+      {Path.join(@dir, "public.graphql"), sdl},
+      {Path.join(@dir, "operations.generated.json"), operations},
+      {@monitor, monitor}
+    ]
+
+    for {path, content} <- outputs do
+      name = Path.basename(path)
 
       if args == ["--check"] do
         unless current?(name, File.read(path), content), do: Mix.raise("过期的外部合同 #{name}")
       else
-        File.mkdir_p!(@dir)
-        File.write!(path, content)
+        File.mkdir_p!(Path.dirname(path))
+        if File.read(path) != {:ok, content}, do: File.write!(path, content)
       end
     end
   end
 
   def run(_), do: Mix.raise("mix graphql.export_public_contract [--check]")
 
-  defp current?("operations.generated.json", {:ok, existing}, generated) do
+  defp current?(name, {:ok, existing}, generated)
+       when name in ["operations.generated.json", "monitor_operations.generated.json"] do
     Jason.decode(existing) == {:ok, Jason.decode!(generated)}
   end
 

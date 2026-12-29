@@ -80,15 +80,17 @@ defmodule GroupherServerWeb.Schema.Account.Queries do
 
     @desc "Return the request's authentication state and the signed-in user, if any."
     field :session_state, :session_state do
-      meta(:public_contract, true)
-      meta(:public_access, :identity)
+      meta(:open, true)
+      meta(:visibility, :identity)
+      middleware(M.Passport, :identity)
       resolve(&R.Accounts.Sessions.session_state/3)
     end
 
     @desc "Communities available to the current MCP credential."
     field :authorized_communities, non_null(list_of(non_null(:authorized_community))) do
-      meta(:public_contract, true)
-      meta(:public_access, :identity)
+      meta(:open, true)
+      meta(:visibility, :identity)
+      middleware(M.Passport, :identity)
       resolve(&R.Accounts.Sessions.authorized_communities/3)
     end
 

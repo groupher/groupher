@@ -6,8 +6,8 @@
   "scripts": {
     "deps:install": "pnpm install --frozen-lockfile",
     "generate:icons": "bun frontend/icons/scripts/generate-iconhub.mjs",
-    "contracts:generate": "cd backend/api && MIX_ENV=test mix graphql.export_public_contract && cd ../.. && bun x --bun --no-install oxfmt -c frontend/core/config/oxfmt.json packages/contracts/operations/operations.generated.json && pnpm --filter @groupher/mcp-server generate:tools",
-    "contracts:check": "cd backend/api && MIX_ENV=test mix graphql.export_public_contract --check && cd ../mcp && bun test/generate-tools-contract.ts --check && bun ../../packages/contracts/scripts/report-public-contract.mjs --check",
+    "contracts:generate": "pnpm --filter @groupher/contracts generate:gate && cd backend/api && MIX_ENV=test mix graphql.export_public_contract && MIX_ENV=test mix graphql.export_ticket_operation && cd ../.. && bun x --bun --no-install oxfmt -c frontend/core/config/oxfmt.json packages/contracts/operations/operations.generated.json && pnpm --filter @groupher/mcp-server generate:tools",
+    "contracts:check": "pnpm --filter @groupher/contracts generate:gate:check && cd backend/api && MIX_ENV=test mix graphql.export_public_contract --check && MIX_ENV=test mix graphql.export_ticket_operation --check && cd ../mcp && bun test/generate-tools-contract.ts --check && bun ../../packages/contracts/scripts/report-public-contract.mjs --check",
     "contracts:report": "bun packages/contracts/scripts/report-public-contract.mjs",
     "graphql:codegen": "pnpm --filter @groupher/frontend-core run graphql:codegen",
     "graphql:codegen:generate": "bun x --bun --no-install graphql-codegen --config codegen.ts && bun x --bun --no-install oxfmt -c frontend/core/config/oxfmt.json --ignore-path=/dev/null frontend/core/lib/graphql/generated/*.ts",

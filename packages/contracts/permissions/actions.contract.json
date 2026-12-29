@@ -165,6 +165,19 @@
       "requires_thread": {}
     },
     {
+      "action": "article.stats.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {
+        "post": ["post.read"],
+        "blog": ["blog.read"],
+        "changelog": ["changelog.read"],
+        "doc": ["doc.read"]
+      }
+    },
+    {
       "action": "article.trash",
       "scope": "article",
       "grantable": false,
@@ -224,6 +237,14 @@
     },
     {
       "action": "blog.pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "blog.read",
       "scope": "community",
       "grantable": true,
       "owner_only": false,
@@ -319,6 +340,14 @@
       "requires_thread": {}
     },
     {
+      "action": "changelog.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
       "action": "changelog.sink",
       "scope": "community",
       "grantable": true,
@@ -363,6 +392,14 @@
       "scope": "article",
       "grantable": false,
       "owner_only": true,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "comment.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
       "requires": [],
       "requires_thread": {}
     },
@@ -459,6 +496,14 @@
       "requires_thread": {}
     },
     {
+      "action": "community.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
       "action": "community.request_destroy",
       "scope": "global",
       "grantable": true,
@@ -500,6 +545,14 @@
     },
     {
       "action": "community_tag.set",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "community_tag.stats.read",
       "scope": "community",
       "grantable": true,
       "owner_only": false,
@@ -619,6 +672,14 @@
       "requires_thread": {}
     },
     {
+      "action": "doc.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
       "action": "doc.restore",
       "scope": "community",
       "grantable": true,
@@ -699,14 +760,6 @@
       "requires_thread": {}
     },
     {
-      "action": "mcp.content.read",
-      "scope": "community",
-      "grantable": true,
-      "owner_only": false,
-      "requires": [],
-      "requires_thread": {}
-    },
-    {
       "action": "mcp.insights.manage",
       "scope": "global",
       "grantable": true,
@@ -732,6 +785,14 @@
     },
     {
       "action": "post.pin",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "post.read",
       "scope": "community",
       "grantable": true,
       "owner_only": false,
@@ -867,6 +928,14 @@
       "requires_thread": {}
     },
     {
+      "action": "ticket.feedback.read",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
       "action": "ticket.link_source",
       "scope": "community",
       "grantable": true,
@@ -884,6 +953,14 @@
     },
     {
       "action": "ticket.manage_visibility",
+      "scope": "community",
+      "grantable": true,
+      "owner_only": false,
+      "requires": [],
+      "requires_thread": {}
+    },
+    {
+      "action": "ticket.read",
       "scope": "community",
       "grantable": true,
       "owner_only": false,

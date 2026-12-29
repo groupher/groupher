@@ -15,12 +15,11 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   @test_build Application.compile_env(:groupher_server, :env) == :test
 
   @doc "Fetches a community by slug for the optional viewer, honoring the requested view-count flag."
-  def community(_root, %{slug: slug, inc_views: inc_views}, %{context: %{cur_user: user}}) do
-    CMS.fetch_community(slug, user, inc_views: inc_views)
-  end
-
-  def community(_root, %{slug: slug, inc_views: inc_views}, _info) do
-    CMS.fetch_community(slug, inc_views: inc_views)
+  def community(_root, %{slug: slug, inc_views: inc_views}, info) do
+    case GroupherServerWeb.GraphQL.PublicAdmission.viewer(info) do
+      nil -> CMS.fetch_community(slug, inc_views: inc_views)
+      user -> CMS.fetch_community(slug, user, inc_views: inc_views)
+    end
   end
 
   def enabled_threads(community, _, _) do
@@ -170,20 +169,17 @@ defmodule GroupherServerWeb.Resolvers.CMS.Communities do
   end
 
   @doc "Lists tag groups for the requested community and thread."
-  def community_tag_groups(_root, ~m(community thread)a, %{context: %{public_operation: _}}) do
-    with {:ok, resource} <- CMS.resolve_community_ref(community),
-         {:ok, groups} <-
-           CMS.list_community_tag_groups(%{community_id: resource.id, thread: thread}) do
-      if length(groups) > 10 or Enum.any?(groups, &(length(&1.tags) > 20)) do
-        {:error, "Community tag groups exceed the external result limit"}
-      else
-        {:ok, groups}
-      end
-    end
-  end
+  def community_tag_groups(_root, ~m(community thread)a, info) do
+    alias GroupherServerWeb.GraphQL.{PublicAdmission, PublicResult}
 
-  def community_tag_groups(_root, ~m(community thread)a, _info) do
-    CMS.list_community_tag_groups(~m(community thread)a)
+    if PublicAdmission.public_read?(info) do
+      with {:ok, resource} <- CMS.resolve_community_ref(community) do
+        CMS.list_community_tag_groups(%{community_id: resource.id, thread: thread})
+        |> PublicResult.bounded_groups(info.context)
+      end
+    else
+      CMS.list_community_tag_groups(~m(community thread)a)
+    end
   end
 
   @doc "Reads tag statistics from the parent tag or by community, thread, and slug."

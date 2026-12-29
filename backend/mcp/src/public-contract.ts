@@ -31,7 +31,7 @@ function input(type: GraphQLInputType, rule: Rule = {}, seen = new Set<string>()
     return type.isOneOf ? schema.refine(value => Object.keys(value).length === 1 && Object.values(value)[0] != null) : schema
   }
   if (isEnumType(type)) return z.enum(type.getValues().filter(v => !rule.only || rule.only.includes(v.name.toLowerCase())).map(v => v.name))
-  if (rule.uuid) return z.uuid()
+  if (type.name === 'UUID') return z.uuid()
   if (rule.localId) return z.string().regex(/^[1-9][0-9]{0,9}$/)
   if (rule.only?.length) return z.literal(rule.only)
   if (type.name === 'Boolean') return z.boolean()

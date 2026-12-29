@@ -614,32 +614,13 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
 
   defp public_tree(community, context) do
     with {:ok, tree} <- CMS.public_doc_tree(community) do
-      if context[:public_operation] && nodes_remaining(tree.tabs, 0, 100) < 0 do
-        {:error, "Document tree exceeds external result limits"}
-      else
-        {:ok, tree}
-      end
+      GroupherServerWeb.GraphQL.PublicResult.tree(tree, context)
     end
   end
 
-  defp nodes_remaining([], _, remaining), do: remaining
-  defp nodes_remaining(_, depth, remaining) when depth > 7 or remaining < 1, do: -1
-
-  defp nodes_remaining([node | rest], depth, remaining) do
-    children = Map.get(node, :groups, []) ++ Map.get(node, :pages, []) ++ Map.get(node, :pins, [])
-    nodes_remaining(rest, depth, nodes_remaining(children, depth + 1, remaining - 1))
-  end
-
   defp cover(community, args, context) do
-    with {:ok, cover} <-
-           CMS.doc_cover(community, doc_cover_view(args), Map.get(context, :cur_user)) do
-      if context[:public_operation] &&
-           (length(cover.cards) > 10 or length(cover.pinned_docs) > 10 or
-              Enum.any?(cover.cards, &(length(&1.items) > 10))) do
-        {:error, "Document cover exceeds external result limits"}
-      else
-        {:ok, cover}
-      end
+    with {:ok, cover} <- CMS.doc_cover(community, doc_cover_view(args), args[:cur_user]) do
+      GroupherServerWeb.GraphQL.PublicResult.cover(cover, context)
     end
   end
 

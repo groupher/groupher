@@ -4,9 +4,9 @@ import { graphql } from '~/graphql/authoring'
 export const createTicketFromPost = graphql(`
   "Create a User Ticket Draft from a public Post"
   mutation CreateTicketFromPost(
-    $commandId: ID!
+    $commandId: UUID!
     $community: String!
-    $postId: ID!
+    $postId: UUID!
     $title: String
     $digest: String
   ) {

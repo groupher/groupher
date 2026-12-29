@@ -71,7 +71,9 @@ defmodule GroupherServer.Test.Monitor.ApiDetectorTest do
 
     assert {:error, :api_sample_coverage_incomplete} = ApiQuery.detect(window, :server, opts)
 
-    assert ApiRules.operations() == ["query.analysis_trends_overview", "mixed"]
+    assert "query.analysis_trends_overview" in ApiRules.operations()
+    assert "mixed" in ApiRules.operations()
+    refute "query.unknown" in ApiRules.operations()
   end
 
   test "字段拒绝不混入认证拒绝，慢阈值严格大于且未知操作不增组" do

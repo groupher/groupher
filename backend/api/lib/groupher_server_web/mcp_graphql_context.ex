@@ -115,7 +115,7 @@ defmodule GroupherServerWeb.McpGraphqlContext do
             Map.keys(variables) -- declared != [] ->
               {:error, :malformed}
 
-            entry.profile == :experiment and (field.alias != nil or field.directives != []) ->
+            entry.experiment and (field.alias != nil or field.directives != []) ->
               {:error, :operation_not_allowed}
 
             not PublicContract.admitted?(entry, :mcp, credential.type) ->
@@ -130,7 +130,7 @@ defmodule GroupherServerWeb.McpGraphqlContext do
 
             true ->
               {:ok, entry.action, community,
-               if(entry.profile == :experiment, do: :discovery, else: :business)}
+               if(entry.experiment, do: :discovery, else: :business)}
           end
 
         nil ->

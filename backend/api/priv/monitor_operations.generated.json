@@ -1,0 +1,83 @@
+{
+  "Mutation.addTicketCaseMember": {},
+  "Mutation.addTicketCaseWorker": {},
+  "Mutation.addTicketUpdate": {},
+  "Mutation.createTicketFromPost": {},
+  "Mutation.createWorkerTicket": {},
+  "Mutation.ensureTicketDraft": {},
+  "Mutation.linkTicketSource": {},
+  "Mutation.moveTicket": {},
+  "Mutation.removeTicketCaseMember": {},
+  "Mutation.setTicketAssignees": {},
+  "Mutation.setTicketDependency": {},
+  "Mutation.setTicketFacets": {},
+  "Mutation.setTicketTags": {},
+  "Mutation.transitionTicket": {},
+  "Mutation.unlinkTicketSource": {},
+  "Mutation.updateTicket": {},
+  "Query.analysisActiveVisitors": {},
+  "Query.analysisTrendEnvironment": {},
+  "Query.analysisTrendLocation": {},
+  "Query.analysisTrendPages": {
+    "feedback": true,
+    "summary": {
+      "days": [1, 90],
+      "dimension": ["ENTRY", "EXIT", "PATH", "QUERY", "TITLE"]
+    }
+  },
+  "Query.analysisTrendSources": {
+    "feedback": false,
+    "summary": {
+      "days": [1, 90],
+      "dimension": ["CHANNEL", "DOMAIN", "REFERRER"]
+    }
+  },
+  "Query.analysisTrendTraffic": {
+    "feedback": false,
+    "summary": {
+      "days": [1, 90]
+    }
+  },
+  "Query.analysisTrendsOverview": {
+    "feedback": true,
+    "summary": {
+      "days": [1, 90]
+    }
+  },
+  "Query.analysisWebSummary": {},
+  "Query.articleStats": {},
+  "Query.authorizedCommunities": {},
+  "Query.blog": {},
+  "Query.blogPage": {},
+  "Query.changelog": {},
+  "Query.changelogPage": {},
+  "Query.commentBody": {},
+  "Query.commentPage": {},
+  "Query.commentReplyPage": {},
+  "Query.community": {},
+  "Query.communityApiSummary": {},
+  "Query.communityLogsSummary": {},
+  "Query.communityMcpSummary": {},
+  "Query.communityTagGroups": {},
+  "Query.communityTagStats": {},
+  "Query.doc": {},
+  "Query.docCover": {},
+  "Query.docPage": {},
+  "Query.docPublicTree": {},
+  "Query.post": {},
+  "Query.postPage": {},
+  "Query.postTicketLinksInternal": {},
+  "Query.sessionState": {},
+  "Query.ticket": {},
+  "Query.ticketBoardFeedback": {},
+  "Query.ticketDependenciesInternal": {},
+  "Query.ticketFeedbackSourceTickets": {},
+  "Query.ticketFeedbackSources": {},
+  "Query.ticketInternal": {},
+  "Query.ticketKanban": {},
+  "Query.ticketKanbanInternal": {},
+  "Query.ticketPage": {},
+  "Query.ticketPageInternal": {},
+  "Query.ticketSearch": {},
+  "Query.ticketTimeline": {}
+}

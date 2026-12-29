@@ -279,10 +279,8 @@ jobs:
         env:
           MIX_ENV: test
         run: |
-          mix graphql.export_public_contract --check
-          bun ../../packages/contracts/scripts/report-public-contract.mjs --check
+          pnpm --dir ../.. contracts:check
           bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
-          mix graphql.export_ticket_operation --check
 
       - name: Run tests
         run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1

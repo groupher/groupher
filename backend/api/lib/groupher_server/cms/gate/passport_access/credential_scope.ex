@@ -36,6 +36,6 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.CredentialScope do
   end
 
   defp allowed_actions(actor, scope, actions) do
-    Enum.filter(actions, &(Passport.allowed?(actor, scope, &1) == {:ok, true}))
+    Enum.filter(actions, &Passport.delegable?(actor, scope, &1))
   end
 end

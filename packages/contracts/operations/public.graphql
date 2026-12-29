@@ -67,7 +67,7 @@ type RootQueryType {
   ): TicketTimelinePage!
 
   "Incoming and outgoing edges visible in the Ticket workbench."
-  ticketDependenciesInternal(community: String!, id: ID!): [TicketDependency!]!
+  ticketDependenciesInternal(community: String!, id: UUID!): [TicketDependency!]!
 
   "The complete public board and its distinct feedback participants."
   ticketBoardFeedback(community: String!): TicketBoardFeedback!
@@ -94,10 +94,10 @@ type RootQueryType {
   ticket(community: String!, innerId: Int!): Ticket
 
   "One internal User, Worker or Case Ticket"
-  ticketInternal(community: String!, id: ID!): Ticket
+  ticketInternal(community: String!, id: UUID!): Ticket
 
   "Internally visible User Tickets linked to one Post"
-  postTicketLinksInternal(community: String!, postId: ID!): [Ticket!]!
+  postTicketLinksInternal(community: String!, postId: UUID!): [Ticket!]!
 
   "Internal Ticket title prefix search"
   ticketSearch(community: String!, query: String!, type: TicketTypeEnum, pagi: PagiInput): TicketPage!
@@ -147,69 +147,77 @@ type RootQueryType {
 
 type RootMutationType {
   "Create a User Ticket Draft from a public Post"
-  createTicketFromPost(commandId: ID!, community: String!, postId: ID!, title: String, digest: String): Ticket
+  createTicketFromPost(commandId: UUID!, community: String!, postId: UUID!, title: String, digest: String): Ticket
 
   "Create a private Worker Ticket under a User Ticket"
   createWorkerTicket(
-    commandId: ID!, community: String!, parentId: ID!, expectedWorkflowVersion: Int!, title: String, digest: String
+    commandId: UUID!, community: String!, parentId: UUID!, expectedWorkflowVersion: Int!, title: String, digest: String
   ): Ticket
 
   "Transition Ticket work status with an expected version"
   transitionTicket(
-    commandId: ID!, community: String!, id: ID!, status: TicketStatusEnum!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, status: TicketStatusEnum!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Move a Ticket within or between work columns"
   moveTicket(
-    commandId: ID!, community: String!, id: ID!, status: TicketStatusEnum, rank: Int!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, status: TicketStatusEnum, rank: Int!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Add or remove an advisory dependency on the successor Ticket."
   setTicketDependency(
-    community: String!, commandId: ID!, id: ID!, predecessorId: ID!, predecessorEndpoint: TicketEndpoint!, successorEndpoint: TicketEndpoint!, present: Boolean!, expectedWorkflowVersion: Int!
+    community: String!, commandId: UUID!, id: UUID!, predecessorId: UUID!, predecessorEndpoint: TicketEndpoint!, successorEndpoint: TicketEndpoint!, present: Boolean!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Update Ticket priority or planned dates"
   updateTicket(
-    commandId: ID!, community: String!, id: ID!, priority: Int, plannedStartAt: DateTime, plannedEndAt: DateTime, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, priority: Int, plannedStartAt: DateTime, plannedEndAt: DateTime, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Create a content Draft workspace for an already published Ticket"
-  ensureTicketDraft(commandId: ID!, community: String!, id: ID!, expectedLifecycleVersion: Int!): Ticket
+  ensureTicketDraft(commandId: UUID!, community: String!, id: UUID!, expectedLifecycleVersion: Int!): Ticket
 
   "Append an internal or public Ticket progress update"
   addTicketUpdate(
-    commandId: ID!, community: String!, id: ID!, body: String!, visibility: TicketUpdateVisibilityEnum!, supersedesId: ID, expectedLifecycleVersion: Int, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, id: UUID!, body: String!, visibility: TicketUpdateVisibilityEnum!, supersedesId: UUID, expectedLifecycleVersion: Int, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Link a visible article or comment to a User Ticket"
   linkTicketSource(
-    commandId: ID!, community: String!, ticketId: ID!, type: TicketSourceTypeEnum!, sourceId: ID, sourcePath: TicketSourcePathInput, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, ticketId: UUID!, type: TicketSourceTypeEnum!, sourceId: ID, sourcePath: TicketSourcePathInput, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Unlink a TicketSource relation by its relation ID"
-  unlinkTicketSource(commandId: ID!, community: String!, ticketId: ID!, sourceId: ID!, expectedWorkflowVersion: Int!): Ticket
+  unlinkTicketSource(
+    commandId: UUID!, community: String!, ticketId: UUID!, sourceId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Add a User Ticket to a Case"
-  addTicketCaseMember(commandId: ID!, community: String!, caseId: ID!, ticketId: ID!, expectedWorkflowVersion: Int!): Ticket
+  addTicketCaseMember(
+    commandId: UUID!, community: String!, caseId: UUID!, ticketId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Remove a User Ticket from a Case"
-  removeTicketCaseMember(commandId: ID!, community: String!, caseId: ID!, ticketId: ID!, expectedWorkflowVersion: Int!): Ticket
+  removeTicketCaseMember(
+    commandId: UUID!, community: String!, caseId: UUID!, ticketId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Reference a member-owned Worker as a shared Case fix"
-  addTicketCaseWorker(commandId: ID!, community: String!, caseId: ID!, workerId: ID!, expectedWorkflowVersion: Int!): Ticket
+  addTicketCaseWorker(
+    commandId: UUID!, community: String!, caseId: UUID!, workerId: UUID!, expectedWorkflowVersion: Int!
+  ): Ticket
 
   "Replace assigned Community Admins on a Ticket"
   setTicketAssignees(
-    commandId: ID!, community: String!, ticketId: ID!, assigneeLogins: [String!]!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, ticketId: UUID!, assigneeLogins: [String!]!, expectedWorkflowVersion: Int!
   ): Ticket
 
   "Replace internal Post tags on a Ticket"
-  setTicketTags(commandId: ID!, community: String!, ticketId: ID!, tagIds: [Int!]!, expectedWorkflowVersion: Int!): Ticket
+  setTicketTags(commandId: UUID!, community: String!, ticketId: UUID!, tagIds: [Int!]!, expectedWorkflowVersion: Int!): Ticket
 
   "Replace normalized internal Ticket facets"
   setTicketFacets(
-    commandId: ID!, community: String!, ticketId: ID!, facets: [TicketFacetInput!]!, expectedWorkflowVersion: Int!
+    commandId: UUID!, community: String!, ticketId: UUID!, facets: [TicketFacetInput!]!, expectedWorkflowVersion: Int!
   ): Ticket
 }
 
@@ -1771,6 +1779,9 @@ type User {
   "Account handle used to look up this profile."
   login: String!
 }
+
+"标准 UUID 字符串。"
+scalar UUID
 
 """
 The `BigInt` scalar represents integer values outside GraphQL Int's safe

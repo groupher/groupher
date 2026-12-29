@@ -40,7 +40,7 @@ export function report(schema, operations) {
       collect(field.type)
       for (const arg of field.args) collect(arg.type)
       const channels = entry.effect === 'write' ? ['manual_mcp'] : ['manual_mcp', 'oauth']
-      if (entry.profile === 'reporting') channels.unshift('api')
+      channels.unshift('api')
       rows[key] = {
         ...entry, channels, existingGrant: entry.scope === 'identity' ? null : entry.action,
         returns: String(field.type), arguments: field.args.map(signature), types
@@ -64,7 +64,7 @@ if (import.meta.main) {
   const rows = report(schema, operations)
   const check = process.argv[2] === '--check'
   if (process.argv[2]) {
-    const path = check ? new URL('../../../docs/migrations/evidence/public-contract-v2-reviewed.json', import.meta.url) : process.argv[2]
+    const path = check ? new URL('../../../docs/migrations/evidence/public-contract-v2.1-reviewed.json', import.meta.url) : process.argv[2]
     const before = JSON.parse(readFileSync(path, 'utf8'))
     const changes = differences(before, rows)
     console.log(JSON.stringify(changes.map(key => ({

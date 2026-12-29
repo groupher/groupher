@@ -1276,7 +1276,7 @@ async function main() {
           variables: {
             id: String(firstCredential),
             community: otherCommunity,
-            permissions: JSON.stringify({ 'analysis.web.read': true, 'mcp.content.read': true }),
+            permissions: JSON.stringify({ 'analysis.web.read': true, 'post.read': true, 'community.read': true }),
           },
         }),
       })

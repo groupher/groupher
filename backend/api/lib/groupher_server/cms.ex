@@ -1176,6 +1176,18 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Tickets,
     as: :feedback_page
 
+  @doc "校验建单时显式传入的标题和摘要。"
+  defdelegate validate_ticket_creation(attrs), to: __MODULE__.Tickets, as: :validate_creation
+
+  @doc "返回建单标题与摘要的 UTF-8 字节限制。"
+  defdelegate ticket_creation_limits(), to: __MODULE__.Tickets, as: :creation_limits
+
+  @doc "返回工单进度更新正文的字节上限。"
+  defdelegate ticket_update_body_limit(), to: __MODULE__.Model.TicketUpdate, as: :body_limit
+
+  @doc "按收据的 UUID 语义核验命令标识。"
+  defdelegate validate_command_id(value), to: __MODULE__.Command.Receipt
+
   @doc "Returns the static page size for Ticket offset reads."
   defdelegate ticket_default_page_size(),
     to: GroupherServer.CMS.Tickets,

@@ -65,6 +65,8 @@ function sampleValue(type) {
       return 1
     case 'Float':
       return 1
+    case 'UUID':
+      return '00000000-0000-4000-8000-000000000001'
     case 'ID':
       return '1'
     case 'DateTime':

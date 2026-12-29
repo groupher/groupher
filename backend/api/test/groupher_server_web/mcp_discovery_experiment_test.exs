@@ -47,7 +47,11 @@ defmodule GroupherServerWeb.McpDiscoveryExperimentTest do
     end)
 
     Application.put_env(:groupher_server, key, true)
-    read = %{profile: :experiment, effect: :read, scope: :community}
+
+    read =
+      PublicContract.operations(GroupherServerWeb.Schema)[{:query, :mcp_community_capabilities}]
+
+    assert read.experiment
     write = %{read | effect: :write}
 
     for type <- [:manual, :oauth] do

@@ -30,6 +30,7 @@ defmodule GroupherServer.Passport.GateAction do
     "article.publish",
     "article.read_draft",
     "article.restore",
+    "article.stats.read",
     "article.trash",
     "article.trash.read",
     "article.unmirror",
@@ -38,6 +39,7 @@ defmodule GroupherServer.Passport.GateAction do
     "audit.read",
     "blog.lock_comment",
     "blog.pin",
+    "blog.read",
     "blog.sink",
     "blog.undo_lock_comment",
     "blog.undo_pin",
@@ -49,12 +51,14 @@ defmodule GroupherServer.Passport.GateAction do
     "category.update",
     "changelog.lock_comment",
     "changelog.pin",
+    "changelog.read",
     "changelog.sink",
     "changelog.undo_lock_comment",
     "changelog.undo_pin",
     "changelog.undo_sink",
     "comment.delete",
     "comment.pin",
+    "comment.read",
     "comment.undo_pin",
     "comment.update",
     "community.application.approve",
@@ -66,12 +70,14 @@ defmodule GroupherServer.Passport.GateAction do
     "community.article.restore",
     "community.article.trash.read",
     "community.create",
+    "community.read",
     "community.request_destroy",
     "community.update",
     "community_tag.create",
     "community_tag.delete",
     "community_tag.reindex",
     "community_tag.set",
+    "community_tag.stats.read",
     "community_tag.unset",
     "community_tag.update",
     "dashboard.rss.update",
@@ -86,6 +92,7 @@ defmodule GroupherServer.Passport.GateAction do
     "doc.queue.preview",
     "doc.queue.publish",
     "doc.queue.write",
+    "doc.read",
     "doc.restore",
     "doc.sink",
     "doc.undo_lock_comment",
@@ -96,11 +103,11 @@ defmodule GroupherServer.Passport.GateAction do
     "logger.read",
     "logger.user.read",
     "mcp.community.read",
-    "mcp.content.read",
     "mcp.insights.manage",
     "mcp.insights.read",
     "post.lock_comment",
     "post.pin",
+    "post.read",
     "post.set_category",
     "post.sink",
     "post.undo_lock_comment",
@@ -117,9 +124,11 @@ defmodule GroupherServer.Passport.GateAction do
     "thread.unset",
     "ticket.assign",
     "ticket.create",
+    "ticket.feedback.read",
     "ticket.link_source",
     "ticket.manage_case",
     "ticket.manage_visibility",
+    "ticket.read",
     "ticket.read_internal",
     "ticket.transition",
     "ticket.update"
@@ -273,6 +282,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires: ["article.trash.read"],
       requires_thread: %{}
     },
+    "article.stats.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{"post" => ["post.read"], "blog" => ["blog.read"], "changelog" => ["changelog.read"], "doc" => ["doc.read"]}
+    },
     "article.trash" => %{
       scope: :article,
       grantable: false,
@@ -323,6 +339,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires_thread: %{}
     },
     "blog.pin" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "blog.read" => %{
       scope: :community,
       grantable: true,
       owner_only: false,
@@ -406,6 +429,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "changelog.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
     "changelog.sink" => %{
       scope: :community,
       grantable: true,
@@ -445,6 +475,13 @@ defmodule GroupherServer.Passport.GateAction do
       scope: :article,
       grantable: false,
       owner_only: true,
+      requires: [],
+      requires_thread: %{}
+    },
+    "comment.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
       requires: [],
       requires_thread: %{}
     },
@@ -525,6 +562,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "community.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
     "community.request_destroy" => %{
       scope: :global,
       grantable: true,
@@ -561,6 +605,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires_thread: %{}
     },
     "community_tag.set" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "community_tag.stats.read" => %{
       scope: :community,
       grantable: true,
       owner_only: false,
@@ -665,6 +716,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "doc.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
     "doc.restore" => %{
       scope: :community,
       grantable: true,
@@ -735,13 +793,6 @@ defmodule GroupherServer.Passport.GateAction do
       requires: [],
       requires_thread: %{}
     },
-    "mcp.content.read" => %{
-      scope: :community,
-      grantable: true,
-      owner_only: false,
-      requires: [],
-      requires_thread: %{}
-    },
     "mcp.insights.manage" => %{
       scope: :global,
       grantable: true,
@@ -764,6 +815,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires_thread: %{}
     },
     "post.pin" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "post.read" => %{
       scope: :community,
       grantable: true,
       owner_only: false,
@@ -882,6 +940,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires: [],
       requires_thread: %{}
     },
+    "ticket.feedback.read" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
     "ticket.link_source" => %{
       scope: :community,
       grantable: true,
@@ -897,6 +962,13 @@ defmodule GroupherServer.Passport.GateAction do
       requires_thread: %{}
     },
     "ticket.manage_visibility" => %{
+      scope: :community,
+      grantable: true,
+      owner_only: false,
+      requires: [],
+      requires_thread: %{}
+    },
+    "ticket.read" => %{
       scope: :community,
       grantable: true,
       owner_only: false,
@@ -1023,6 +1095,10 @@ defmodule GroupherServer.Passport.GateAction do
   @spec article_restore() :: String.t()
   def article_restore, do: "article.restore"
 
+  @doc "Returns the stable `article.stats.read` Gate action name."
+  @spec article_stats_read() :: String.t()
+  def article_stats_read, do: "article.stats.read"
+
   @doc "Returns the stable `article.trash` Gate action name."
   @spec article_trash() :: String.t()
   def article_trash, do: "article.trash"
@@ -1054,6 +1130,10 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `blog.pin` Gate action name."
   @spec blog_pin() :: String.t()
   def blog_pin, do: "blog.pin"
+
+  @doc "Returns the stable `blog.read` Gate action name."
+  @spec blog_read() :: String.t()
+  def blog_read, do: "blog.read"
 
   @doc "Returns the stable `blog.sink` Gate action name."
   @spec blog_sink() :: String.t()
@@ -1099,6 +1179,10 @@ defmodule GroupherServer.Passport.GateAction do
   @spec changelog_pin() :: String.t()
   def changelog_pin, do: "changelog.pin"
 
+  @doc "Returns the stable `changelog.read` Gate action name."
+  @spec changelog_read() :: String.t()
+  def changelog_read, do: "changelog.read"
+
   @doc "Returns the stable `changelog.sink` Gate action name."
   @spec changelog_sink() :: String.t()
   def changelog_sink, do: "changelog.sink"
@@ -1122,6 +1206,10 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `comment.pin` Gate action name."
   @spec comment_pin() :: String.t()
   def comment_pin, do: "comment.pin"
+
+  @doc "Returns the stable `comment.read` Gate action name."
+  @spec comment_read() :: String.t()
+  def comment_read, do: "comment.read"
 
   @doc "Returns the stable `comment.undo_pin` Gate action name."
   @spec comment_undo_pin() :: String.t()
@@ -1167,6 +1255,10 @@ defmodule GroupherServer.Passport.GateAction do
   @spec community_create() :: String.t()
   def community_create, do: "community.create"
 
+  @doc "Returns the stable `community.read` Gate action name."
+  @spec community_read() :: String.t()
+  def community_read, do: "community.read"
+
   @doc "Returns the stable `community.request_destroy` Gate action name."
   @spec community_request_destroy() :: String.t()
   def community_request_destroy, do: "community.request_destroy"
@@ -1190,6 +1282,10 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `community_tag.set` Gate action name."
   @spec community_tag_set() :: String.t()
   def community_tag_set, do: "community_tag.set"
+
+  @doc "Returns the stable `community_tag.stats.read` Gate action name."
+  @spec community_tag_stats_read() :: String.t()
+  def community_tag_stats_read, do: "community_tag.stats.read"
 
   @doc "Returns the stable `community_tag.unset` Gate action name."
   @spec community_tag_unset() :: String.t()
@@ -1247,6 +1343,10 @@ defmodule GroupherServer.Passport.GateAction do
   @spec doc_queue_write() :: String.t()
   def doc_queue_write, do: "doc.queue.write"
 
+  @doc "Returns the stable `doc.read` Gate action name."
+  @spec doc_read() :: String.t()
+  def doc_read, do: "doc.read"
+
   @doc "Returns the stable `doc.restore` Gate action name."
   @spec doc_restore() :: String.t()
   def doc_restore, do: "doc.restore"
@@ -1287,10 +1387,6 @@ defmodule GroupherServer.Passport.GateAction do
   @spec mcp_community_read() :: String.t()
   def mcp_community_read, do: "mcp.community.read"
 
-  @doc "Returns the stable `mcp.content.read` Gate action name."
-  @spec mcp_content_read() :: String.t()
-  def mcp_content_read, do: "mcp.content.read"
-
   @doc "Returns the stable `mcp.insights.manage` Gate action name."
   @spec mcp_insights_manage() :: String.t()
   def mcp_insights_manage, do: "mcp.insights.manage"
@@ -1306,6 +1402,10 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `post.pin` Gate action name."
   @spec post_pin() :: String.t()
   def post_pin, do: "post.pin"
+
+  @doc "Returns the stable `post.read` Gate action name."
+  @spec post_read() :: String.t()
+  def post_read, do: "post.read"
 
   @doc "Returns the stable `post.set_category` Gate action name."
   @spec post_set_category() :: String.t()
@@ -1371,6 +1471,10 @@ defmodule GroupherServer.Passport.GateAction do
   @spec ticket_create() :: String.t()
   def ticket_create, do: "ticket.create"
 
+  @doc "Returns the stable `ticket.feedback.read` Gate action name."
+  @spec ticket_feedback_read() :: String.t()
+  def ticket_feedback_read, do: "ticket.feedback.read"
+
   @doc "Returns the stable `ticket.link_source` Gate action name."
   @spec ticket_link_source() :: String.t()
   def ticket_link_source, do: "ticket.link_source"
@@ -1382,6 +1486,10 @@ defmodule GroupherServer.Passport.GateAction do
   @doc "Returns the stable `ticket.manage_visibility` Gate action name."
   @spec ticket_manage_visibility() :: String.t()
   def ticket_manage_visibility, do: "ticket.manage_visibility"
+
+  @doc "Returns the stable `ticket.read` Gate action name."
+  @spec ticket_read() :: String.t()
+  def ticket_read, do: "ticket.read"
 
   @doc "Returns the stable `ticket.read_internal` Gate action name."
   @spec ticket_read_internal() :: String.t()

@@ -68,8 +68,14 @@ it('lists and invokes the generated tools over MCP', async () => {
   await client.connect(clientTransport)
   const tools = await client.listTools()
   expect(tools.tools.map(t => t.name)).toContain('analysis_trends_overview')
+  const tool = PUBLIC_TOOLS.find(t => t.name === 'analysis_trends_overview')!
+  const directParse = vi.spyOn(tool.wireInput, 'safeParse')
   const response = await client.callTool({name:'analysis_trends_overview',arguments:{community:'xx',selection:'status'}})
   expect(response.isError).not.toBe(true)
+  expect(directParse).not.toHaveBeenCalled()
+  await expect(handlers.execute(tool.name, {community: 'xx', days: 91})).rejects.toThrow()
+  expect(directParse).toHaveBeenCalledTimes(1)
+  directParse.mockRestore()
   await client.close()
 })
 

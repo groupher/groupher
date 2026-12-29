@@ -3,12 +3,6 @@
     "action": "ticket.manage_case",
     "effect": "write",
     "limits": {
-      "caseId": {
-        "uuid": true
-      },
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -16,13 +10,9 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "ticketId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -47,12 +37,6 @@
     "action": "ticket.manage_case",
     "effect": "write",
     "limits": {
-      "caseId": {
-        "uuid": true
-      },
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -60,13 +44,9 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "workerId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -96,27 +76,17 @@
         "min": 1,
         "nonblank": true
       },
-      "commandId": {
-        "uuid": true
-      },
       "expectedLifecycleVersion": {
         "forbidden": true
       },
       "expectedWorkflowVersion": {
         "min": 0
       },
-      "id": {
-        "uuid": true
-      },
-      "supersedesId": {
-        "uuid": true
-      },
       "visibility": {
         "only": ["internal"]
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -144,21 +114,14 @@
     "action": "ticket.create",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "digest": {
         "max": 2000
-      },
-      "postId": {
-        "uuid": true
       },
       "title": {
         "max": 200
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -183,9 +146,6 @@
     "action": "ticket.create",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -197,15 +157,11 @@
       "expectedWorkflowVersion": {
         "min": 0
       },
-      "parentId": {
-        "uuid": true
-      },
       "title": {
         "max": 200
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -230,9 +186,6 @@
     "action": "ticket.update",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -240,13 +193,9 @@
       },
       "expectedLifecycleVersion": {
         "min": 0
-      },
-      "id": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -274,9 +223,6 @@
     "action": "ticket.link_source",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -296,13 +242,9 @@
           "min": 1
         },
         "required": true
-      },
-      "ticketId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -328,9 +270,6 @@
     "action": "ticket.transition",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -339,15 +278,11 @@
       "expectedWorkflowVersion": {
         "min": 0
       },
-      "id": {
-        "uuid": true
-      },
       "rank": {
         "min": 0
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -372,12 +307,6 @@
     "action": "ticket.manage_case",
     "effect": "write",
     "limits": {
-      "caseId": {
-        "uuid": true
-      },
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -385,13 +314,9 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "ticketId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -424,9 +349,6 @@
         },
         "max": 50
       },
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -434,13 +356,9 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "ticketId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -466,9 +384,6 @@
     "action": "ticket.update",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -476,16 +391,9 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "id": {
-        "uuid": true
-      },
-      "predecessorId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -513,9 +421,6 @@
     "action": "ticket.update",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -538,13 +443,9 @@
           }
         },
         "max": 50
-      },
-      "ticketId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -572,9 +473,6 @@
     "action": "ticket.update",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -588,13 +486,9 @@
           "min": 1
         },
         "max": 50
-      },
-      "ticketId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -622,9 +516,6 @@
     "action": "ticket.transition",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -632,13 +523,9 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "id": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -663,9 +550,6 @@
     "action": "ticket.link_source",
     "effect": "write",
     "limits": {
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -673,16 +557,9 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "sourceId": {
-        "uuid": true
-      },
-      "ticketId": {
-        "uuid": true
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -709,9 +586,6 @@
     "effect": "write",
     "limits": {
       "any": ["priority", "plannedStartAt", "plannedEndAt"],
-      "commandId": {
-        "uuid": true
-      },
       "community": {
         "max": 128,
         "min": 1,
@@ -719,9 +593,6 @@
       },
       "expectedWorkflowVersion": {
         "min": 0
-      },
-      "id": {
-        "uuid": true
       },
       "plannedEndAt": {
         "nullable": true
@@ -735,7 +606,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community",
     "views": {
       "Ticket": [
@@ -764,7 +634,6 @@
     "effect": "read",
     "limits": {},
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.analysisTrendEnvironment": {
@@ -777,7 +646,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.analysisTrendLocation": {
@@ -790,7 +658,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.analysisTrendPages": {
@@ -810,7 +677,6 @@
         "dimension": ["ENTRY", "EXIT", "PATH", "QUERY", "TITLE"]
       }
     },
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.analysisTrendSources": {
@@ -830,7 +696,6 @@
         "dimension": ["CHANNEL", "DOMAIN", "REFERRER"]
       }
     },
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.analysisTrendTraffic": {
@@ -849,7 +714,6 @@
         "days": [1, 90]
       }
     },
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.analysisTrendsOverview": {
@@ -868,7 +732,6 @@
         "days": [1, 90]
       }
     },
-    "profile": "reporting",
     "scope": "community"
   },
   "Query.analysisWebSummary": {
@@ -881,11 +744,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.articleStats": {
-    "action": "mcp.content.read",
+    "action": "article.stats.read",
     "effect": "read",
     "limits": {
       "innerIds": {
@@ -900,7 +762,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.authorizedCommunities": {
@@ -908,11 +769,10 @@
     "effect": "read",
     "limits": {},
     "locator": [],
-    "profile": "delegated",
     "scope": "identity"
   },
   "Query.blog": {
-    "action": "mcp.content.read",
+    "action": "blog.read",
     "effect": "read",
     "limits": {
       "article": {
@@ -925,11 +785,10 @@
       }
     },
     "locator": ["article", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.blogPage": {
-    "action": "mcp.content.read",
+    "action": "blog.read",
     "effect": "read",
     "limits": {
       "filter": {
@@ -975,11 +834,10 @@
       }
     },
     "locator": ["filter", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.changelog": {
-    "action": "mcp.content.read",
+    "action": "changelog.read",
     "effect": "read",
     "limits": {
       "article": {
@@ -992,11 +850,10 @@
       }
     },
     "locator": ["article", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.changelogPage": {
-    "action": "mcp.content.read",
+    "action": "changelog.read",
     "effect": "read",
     "limits": {
       "filter": {
@@ -1042,11 +899,10 @@
       }
     },
     "locator": ["filter", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.commentBody": {
-    "action": "mcp.content.read",
+    "action": "comment.read",
     "effect": "read",
     "limits": {
       "comment": {
@@ -1064,11 +920,10 @@
       }
     },
     "locator": ["comment", "article", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.commentPage": {
-    "action": "mcp.content.read",
+    "action": "comment.read",
     "effect": "read",
     "limits": {
       "article": {
@@ -1114,11 +969,10 @@
       }
     },
     "locator": ["article", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.commentReplyPage": {
-    "action": "mcp.content.read",
+    "action": "comment.read",
     "effect": "read",
     "limits": {
       "comment": {
@@ -1169,11 +1023,10 @@
       }
     },
     "locator": ["comment", "article", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.community": {
-    "action": "mcp.content.read",
+    "action": "community.read",
     "effect": "read",
     "limits": {
       "incViews": {
@@ -1181,7 +1034,6 @@
       }
     },
     "locator": ["slug"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.communityApiSummary": {
@@ -1195,7 +1047,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.communityLogsSummary": {
@@ -1209,7 +1060,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.communityMcpSummary": {
@@ -1223,11 +1073,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.communityTagGroups": {
-    "action": "mcp.content.read",
+    "action": "community.read",
     "effect": "read",
     "limits": {
       "thread": {
@@ -1235,11 +1084,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.communityTagStats": {
-    "action": "mcp.content.read",
+    "action": "community_tag.stats.read",
     "effect": "read",
     "limits": {
       "slug": {
@@ -1251,11 +1099,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.doc": {
-    "action": "mcp.content.read",
+    "action": "doc.read",
     "effect": "read",
     "limits": {
       "article": {
@@ -1268,11 +1115,10 @@
       }
     },
     "locator": ["article", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.docCover": {
-    "action": "mcp.content.read",
+    "action": "doc.read",
     "effect": "read",
     "limits": {
       "view": {
@@ -1280,11 +1126,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.docPage": {
-    "action": "mcp.content.read",
+    "action": "doc.read",
     "effect": "read",
     "limits": {
       "filter": {
@@ -1330,19 +1175,17 @@
       }
     },
     "locator": ["filter", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.docPublicTree": {
-    "action": "mcp.content.read",
+    "action": "doc.read",
     "effect": "read",
     "limits": {},
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.post": {
-    "action": "mcp.content.read",
+    "action": "post.read",
     "effect": "read",
     "limits": {
       "article": {
@@ -1355,11 +1198,10 @@
       }
     },
     "locator": ["article", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.postPage": {
-    "action": "mcp.content.read",
+    "action": "post.read",
     "effect": "read",
     "limits": {
       "filter": {
@@ -1405,19 +1247,13 @@
       }
     },
     "locator": ["filter", "community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.postTicketLinksInternal": {
     "action": "ticket.read_internal",
     "effect": "read",
-    "limits": {
-      "postId": {
-        "uuid": true
-      }
-    },
+    "limits": {},
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.sessionState": {
@@ -1425,11 +1261,10 @@
     "effect": "read",
     "limits": {},
     "locator": [],
-    "profile": "delegated",
     "scope": "identity"
   },
   "Query.ticket": {
-    "action": "mcp.content.read",
+    "action": "ticket.read",
     "effect": "read",
     "limits": {
       "innerId": {
@@ -1437,34 +1272,27 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public",
     "views": {
       "Ticket": ["digest", "innerId", "plainText", "status", "title"]
     }
   },
   "Query.ticketBoardFeedback": {
-    "action": "mcp.content.read",
+    "action": "ticket.feedback.read",
     "effect": "read",
     "limits": {},
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.ticketDependenciesInternal": {
     "action": "ticket.read_internal",
     "effect": "read",
-    "limits": {
-      "id": {
-        "uuid": true
-      }
-    },
+    "limits": {},
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.ticketFeedbackSourceTickets": {
-    "action": "mcp.content.read",
+    "action": "ticket.feedback.read",
     "effect": "read",
     "limits": {
       "pagi": {
@@ -1490,11 +1318,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.ticketFeedbackSources": {
-    "action": "mcp.content.read",
+    "action": "ticket.feedback.read",
     "effect": "read",
     "limits": {
       "pagi": {
@@ -1517,23 +1344,17 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   },
   "Query.ticketInternal": {
     "action": "ticket.read_internal",
     "effect": "read",
-    "limits": {
-      "id": {
-        "uuid": true
-      }
-    },
+    "limits": {},
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.ticketKanban": {
-    "action": "mcp.content.read",
+    "action": "ticket.read",
     "effect": "read",
     "limits": {
       "pagi": {
@@ -1553,7 +1374,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public",
     "views": {
       "Ticket": ["digest", "innerId", "plainText", "status", "title"]
@@ -1583,11 +1403,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.ticketPage": {
-    "action": "mcp.content.read",
+    "action": "ticket.read",
     "effect": "read",
     "limits": {
       "filter": {
@@ -1610,7 +1429,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public",
     "views": {
       "Ticket": ["digest", "innerId", "plainText", "status", "title"]
@@ -1640,7 +1458,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.ticketSearch": {
@@ -1669,11 +1486,10 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "community"
   },
   "Query.ticketTimeline": {
-    "action": "mcp.content.read",
+    "action": "ticket.read",
     "effect": "read",
     "limits": {
       "filter": {
@@ -1701,7 +1517,6 @@
       }
     },
     "locator": ["community"],
-    "profile": "delegated",
     "scope": "public"
   }
 }

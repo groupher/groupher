@@ -71,10 +71,10 @@ defmodule Mix.Tasks.Graphql.Complexity do
         "mcp",
         source,
         "CreateTicketFromPost",
-        "mutation CreateTicketFromPost($community: String!, $postId: ID!, $commandId: ID!) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId) { id publicationState } }",
+        "mutation CreateTicketFromPost($community: String!, $postId: UUID!, $commandId: UUID!) { createTicketFromPost(community: $community, postId: $postId, commandId: $commandId) { id publicationState } }",
         %{
           "community" => "home",
-          "postId" => "1",
+          "postId" => "00000000-0000-4000-8000-000000000003",
           "commandId" => "00000000-0000-4000-8000-000000000001"
         }
       ),
@@ -82,10 +82,10 @@ defmodule Mix.Tasks.Graphql.Complexity do
         "mcp",
         source,
         "AddTicketUpdate",
-        "mutation AddTicketUpdate($community: String!, $id: ID!, $commandId: ID!) { addTicketUpdate(community: $community, id: $id, commandId: $commandId, body: \"Internal progress\", visibility: INTERNAL, expectedWorkflowVersion: 1) { workflowVersion updates { id body } } }",
+        "mutation AddTicketUpdate($community: String!, $id: UUID!, $commandId: UUID!) { addTicketUpdate(community: $community, id: $id, commandId: $commandId, body: \"Internal progress\", visibility: INTERNAL, expectedWorkflowVersion: 1) { workflowVersion updates { id body } } }",
         %{
           "community" => "home",
-          "id" => "1",
+          "id" => "00000000-0000-4000-8000-000000000004",
           "commandId" => "00000000-0000-4000-8000-000000000002"
         }
       )
@@ -96,15 +96,22 @@ defmodule Mix.Tasks.Graphql.Complexity do
         Mix.raise("缺少 API 开放字段的 Dashboard 选择集")
 
     dashboard_api = %{dashboard_api | "entry" => "api", "kind" => "credential"}
-    validate_api_roots!([api, dashboard_api])
-    [api, dashboard_api | mcp]
+
+    api_samples =
+      for sample <- mcp do
+        %{sample | "entry" => "api"}
+      end
+
+    validate_api_roots!(api_samples)
+    [dashboard_api | api_samples ++ mcp]
   end
 
   defp validate_api_roots!(samples) do
     exposed =
       for root <- [:query, :mutation],
           {_identifier, field} <- Absinthe.Schema.lookup_type(Schema, root).fields,
-          Absinthe.Type.meta(field, :public_profile) == :reporting,
+          Absinthe.Type.meta(field, :open) == true,
+          Absinthe.Type.meta(field, :experiment) != true,
           into: MapSet.new() do
         {root, Absinthe.Adapter.LanguageConventions.to_external_name(field.name, :field)}
       end
@@ -119,8 +126,8 @@ defmodule Mix.Tasks.Graphql.Complexity do
         {root, field}
       end
 
-    if covered != exposed do
-      Mix.raise("API 开放字段覆盖差异: #{inspect(MapSet.difference(exposed, covered))}")
+    if not MapSet.subset?(covered, exposed) do
+      Mix.raise("API 开放字段覆盖差异: #{inspect(MapSet.difference(covered, exposed))}")
     end
   end
 

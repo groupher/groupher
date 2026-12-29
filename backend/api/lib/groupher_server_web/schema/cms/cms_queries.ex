@@ -382,13 +382,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Current public Article headline stats for one Community/thread batch"
     field :article_stats, non_null(list_of(non_null(:article_stats))) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-
-      meta(:public_limits,
-        thread: [only: [:post, :blog, :changelog, :doc]],
-        inner_ids: [min: 1, max: 20, item: [local_id: true]]
-      )
+      meta(:open, true)
+      middleware(M.Passport, action: Action.article_stats_read(), public: true)
 
       arg(:community, non_null(:string))
       arg(:thread, non_null(:thread))
@@ -503,8 +498,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Built-in community Web Analysis summary"
     field :analysis_web_summary, :analysis_web_summary do
-      meta(:public_contract, true)
-      meta(:public_limits, days: [min: 1, max: 90])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
 
@@ -533,9 +527,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Built-in community Analysis Trends summary and chart"
     field :analysis_trends_overview, :analysis_trends_overview do
       meta(:observation, summary: [:days], feedback: true)
-      meta(:public_contract, true)
-      meta(:public_profile, :reporting)
-      meta(:public_limits, days: [min: 1, max: 90])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
 
@@ -547,7 +539,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Current active visitors for the built-in community Analysis"
     field :analysis_active_visitors, :analysis_web_active do
-      meta(:public_contract, true)
+      meta(:open, true)
       arg(:community, non_null(:string))
 
       middleware(M.Authorize, :login)
@@ -559,8 +551,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "One built-in community Analysis page dimension"
     field :analysis_trend_pages, :analysis_trend_pages_section do
       meta(:observation, summary: [:days, :dimension], feedback: true)
-      meta(:public_contract, true)
-      meta(:public_limits, days: [min: 1, max: 90])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
       arg(:dimension, non_null(:analysis_trend_pages_dimension))
@@ -573,8 +564,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Effective grants for the isolated MCP discovery experiment"
     field :mcp_community_capabilities, list_of(non_null(:string)) do
-      meta(:public_contract, true)
-      meta(:public_profile, :experiment)
+      meta(:open, true)
+      meta(:experiment, true)
       arg(:community, non_null(:string))
       middleware(M.Authorize, :login)
       middleware(M.Passport, action: Action.analysis_web_read())
@@ -584,8 +575,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "One built-in community Analysis source dimension"
     field :analysis_trend_sources, :analysis_trend_sources_section do
       meta(:observation, summary: [:days, :dimension], feedback: false)
-      meta(:public_contract, true)
-      meta(:public_limits, days: [min: 1, max: 90])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
       arg(:dimension, non_null(:analysis_trend_sources_dimension))
@@ -598,8 +588,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One built-in community Analysis environment dimension"
     field :analysis_trend_environment, :analysis_trend_environment_section do
-      meta(:public_contract, true)
-      meta(:public_limits, days: [min: 1, max: 90])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
       arg(:dimension, non_null(:analysis_trend_environment_dimension))
@@ -612,8 +601,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One built-in community Analysis location dimension"
     field :analysis_trend_location, :analysis_trend_location_section do
-      meta(:public_contract, true)
-      meta(:public_limits, days: [min: 1, max: 90])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
       arg(:dimension, non_null(:analysis_trend_location_dimension))
@@ -627,8 +615,7 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "UTC weekly traffic cells for built-in community Analysis"
     field :analysis_trend_traffic, :analysis_trend_traffic_section do
       meta(:observation, summary: [:days], feedback: false)
-      meta(:public_contract, true)
-      meta(:public_limits, days: [min: 1, max: 90])
+      meta(:open, true)
       arg(:community, non_null(:string))
       arg(:days, :integer, default_value: 7)
 
@@ -668,8 +655,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "public community docs side tree"
     field :doc_public_tree, :doc_public_tree do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
+      meta(:open, true)
+      middleware(M.Passport, action: Action.doc_read(), public: true)
       arg(:community, non_null(:string))
 
       middleware(M.FrontDesk, :community)
@@ -718,9 +705,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "public community docs cover"
     field :doc_cover, :doc_cover do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-      meta(:public_limits, view: [only: [:public]])
+      meta(:open, true)
+      middleware(M.Passport, action: Action.doc_read(), public: true)
       arg(:community, non_null(:string))
       arg(:view, :doc_cover_view, default_value: :public)
 
@@ -731,9 +717,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Look up a community by slug."
     field :community, :community do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:slug])
-      meta(:public_limits, inc_views: [only: [false]])
+      meta(:open, true)
+      middleware(M.Passport, action: Action.community_read(), public: true, locator: [:slug])
       # arg(:id, non_null(:id))
       # arg(:title, :string)
       arg(:slug, non_null(:string))
@@ -854,9 +839,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "get community tag groups"
     field :community_tag_groups, list_of(:community_tag_group) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-      meta(:public_limits, thread: [only: [:post, :blog, :changelog, :doc]])
+      meta(:open, true)
+      middleware(M.Passport, action: Action.community_read(), public: true)
       arg(:community, non_null(:string))
       arg(:thread, :thread, default_value: :post)
 
@@ -865,13 +849,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "get community tag stats by community, thread and slug"
     field :community_tag_stats, :community_tag_stat do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-
-      meta(:public_limits,
-        thread: [only: [:post, :blog, :changelog, :doc]],
-        slug: [min: 1, max: 100]
-      )
+      meta(:open, true)
+      middleware(M.Passport, action: Action.community_tag_stats_read(), public: true)
 
       arg(:community, non_null(:string))
       arg(:thread, non_null(:thread))
@@ -938,19 +917,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Reads only the Comment number, body and body revision for editing"
     field :comment_body, :comment_editor_content do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :public,
-        action: "mcp.content.read",
+      middleware(M.Passport,
+        action: Action.comment_read(),
+        public: true,
         locator: [:comment, :article, :community]
-      )
-
-      meta(:public_limits,
-        comment: [
-          inner_id: [local_id: true],
-          article: [inner_id: [local_id: true], thread: [only: [:post, :blog, :changelog, :doc]]]
-        ]
       )
 
       arg(:comment, non_null(:comment_path_input))
@@ -959,30 +931,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Comment Lite page using the shared offset/cursor pagination contract"
     field :comment_page, non_null(:comment_page) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :public,
-        action: "mcp.content.read",
+      middleware(M.Passport,
+        action: Action.comment_read(),
+        public: true,
         locator: [:article, :community]
-      )
-
-      meta(:public_limits,
-        article: [inner_id: [local_id: true], thread: [only: [:post, :blog, :changelog, :doc]]],
-        filter: [forbidden: true],
-        pagi: [
-          only: [:offset, :cursor],
-          offset: [
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50],
-            config_revision: [min: 0]
-          ],
-          cursor: [
-            first: [min: 1, max: 20, required: true],
-            after: [max: 2048],
-            config_revision: [min: 0]
-          ]
-        ]
       )
 
       arg(:article, non_null(:article_path_input))
@@ -1005,33 +959,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "A root comment's flat descendants through the shared Pagi contract"
     field :comment_reply_page, non_null(:comment_reply_page) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :public,
-        action: "mcp.content.read",
+      middleware(M.Passport,
+        action: Action.comment_read(),
+        public: true,
         locator: [:comment, :article, :community]
-      )
-
-      meta(:public_limits,
-        comment: [
-          inner_id: [local_id: true],
-          article: [inner_id: [local_id: true], thread: [only: [:post, :blog, :changelog, :doc]]]
-        ],
-        filter: [forbidden: true],
-        pagi: [
-          only: [:offset, :cursor],
-          offset: [
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50],
-            config_revision: [min: 0]
-          ],
-          cursor: [
-            first: [min: 1, max: 20, required: true],
-            after: [max: 2048],
-            config_revision: [min: 0]
-          ]
-        ]
       )
 
       arg(:comment, non_null(:comment_path_input))
@@ -1096,21 +1029,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Scheduled rows overlapping a UTC window, or a separate page of unscheduled Tickets."
     field :ticket_timeline, non_null(:ticket_timeline_page) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-
-      meta(:public_limits,
-        window: [start: :window_start, stop: :window_end, days: 90],
-        filter: [forbidden: true],
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:open, true)
+      middleware(M.Passport, action: Action.ticket_read(), public: true)
 
       arg(:community, non_null(:string))
       arg(:window_start, non_null(:datetime))
@@ -1124,17 +1044,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Incoming and outgoing edges visible in the Ticket workbench."
     field :ticket_dependencies_internal, non_null(list_of(non_null(:ticket_dependency))) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :community,
-        action: "ticket.read_internal",
-        locator: [:community]
-      )
-
-      meta(:public_limits, id: [uuid: true])
+      meta(:visibility, :internal)
+      middleware(M.Passport, action: Action.ticket_read_internal())
       arg(:community, non_null(:string))
-      arg(:id, non_null(:id))
+      arg(:id, non_null(:uuid))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.dependencies/3)
@@ -1142,8 +1057,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "The complete public board and its distinct feedback participants."
     field :ticket_board_feedback, non_null(:ticket_board_feedback) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
+      meta(:open, true)
+      middleware(M.Passport, action: Action.ticket_feedback_read(), public: true)
       arg(:community, non_null(:string))
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.board_feedback/3)
@@ -1151,20 +1066,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Public feedback sources in the requested scope."
     field :ticket_feedback_sources, non_null(:feedback_source_page) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-
-      meta(:public_limits,
-        ticket_number: [min: 1],
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:open, true)
+      middleware(M.Passport, action: Action.ticket_feedback_read(), public: true)
 
       arg(:community, non_null(:string))
       arg(:ticket_number, :integer)
@@ -1197,20 +1100,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Public feedback source tickets in the requested scope."
     field :ticket_feedback_source_tickets, non_null(:feedback_ticket_page) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-
-      meta(:public_limits,
-        source: [source_ref: [min: 1, max: 128]],
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:open, true)
+      middleware(M.Passport, action: Action.ticket_feedback_read(), public: true)
 
       arg(:community, non_null(:string))
       arg(:source, non_null(:feedback_source_input))
@@ -1221,19 +1112,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Public User Ticket Kanban columns"
     field :ticket_kanban, non_null(:ticket_kanban_columns) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-
-      meta(:public_limits,
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:open, true)
+      middleware(M.Passport, action: Action.ticket_read(), public: true)
 
       arg(:community, non_null(:string))
       pagi(CMS.ticket_default_page_size())
@@ -1243,25 +1123,10 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Internal User Ticket Kanban columns"
     field :ticket_kanban_internal, non_null(:ticket_kanban_columns) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :community,
-        action: "ticket.read_internal",
-        locator: [:community]
-      )
-
-      meta(:public_limits,
-        filter: [only: [:type, :status]],
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:visibility, :internal)
+      middleware(M.Passport, action: Action.ticket_read_internal())
 
       arg(:community, non_null(:string))
       arg(:filter, :ticket_filter)
@@ -1273,20 +1138,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One public User Ticket page"
     field :ticket_page, non_null(:ticket_page) do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-
-      meta(:public_limits,
-        filter: [forbidden: true],
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:open, true)
+      middleware(M.Passport, action: Action.ticket_read(), public: true)
 
       arg(:community, non_null(:string))
       arg(:filter, :ticket_filter)
@@ -1297,19 +1150,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One internal User Ticket page"
     field :ticket_page_internal, non_null(:ticket_page) do
-      meta(:public_contract, true)
-
-      meta(:public_limits,
-        filter: [only: [:type, :status]],
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:visibility, :internal)
+      meta(:open, true)
 
       arg(:community, non_null(:string))
       arg(:filter, :ticket_filter)
@@ -1322,9 +1164,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One public User Ticket by Community-shared number"
     field :ticket, :ticket do
-      meta(:public_contract, true)
-      meta(:public_access, scope: :public, action: "mcp.content.read", locator: [:community])
-      meta(:public_limits, inner_id: [min: 1])
+      meta(:open, true)
+      middleware(M.Passport, action: Action.ticket_read(), public: true)
       arg(:community, non_null(:string))
       arg(:inner_id, non_null(:integer))
       middleware(M.FrontDesk, :community)
@@ -1333,17 +1174,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One internal User, Worker or Case Ticket"
     field :ticket_internal, :ticket do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :community,
-        action: "ticket.read_internal",
-        locator: [:community]
-      )
-
-      meta(:public_limits, id: [uuid: true])
+      meta(:visibility, :internal)
+      middleware(M.Passport, action: Action.ticket_read_internal())
       arg(:community, non_null(:string))
-      arg(:id, non_null(:id))
+      arg(:id, non_null(:uuid))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.internal_ticket/3)
@@ -1351,17 +1187,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Internally visible User Tickets linked to one Post"
     field :post_ticket_links_internal, non_null(list_of(non_null(:ticket))) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :community,
-        action: "ticket.read_internal",
-        locator: [:community]
-      )
-
-      meta(:public_limits, post_id: [uuid: true])
+      meta(:visibility, :internal)
+      middleware(M.Passport, action: Action.ticket_read_internal())
       arg(:community, non_null(:string))
-      arg(:post_id, non_null(:id))
+      arg(:post_id, non_null(:uuid))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
       resolve(&R.CMS.Tickets.linked_to_post_internal/3)
@@ -1369,25 +1200,10 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Internal Ticket title prefix search"
     field :ticket_search, non_null(:ticket_page) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :community,
-        action: "ticket.read_internal",
-        locator: [:community]
-      )
-
-      meta(:public_limits,
-        query: [min: 1, max: 120, nonblank: true],
-        pagi: [
-          only: [:offset],
-          offset: [
-            only: [:size, :page],
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50]
-          ]
-        ]
-      )
+      meta(:visibility, :internal)
+      middleware(M.Passport, action: Action.ticket_read_internal())
 
       arg(:community, non_null(:string))
       arg(:query, non_null(:string))
@@ -1416,34 +1232,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Article Lite page using the shared offset/cursor pagination contract"
     field :post_page, non_null(:post_page) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :public,
-        action: "mcp.content.read",
+      middleware(M.Passport,
+        action: Action.post_read(),
+        public: true,
         locator: [:filter, :community]
-      )
-
-      meta(:public_limits,
-        thread: [only: [:post]],
-        filter: [
-          required: true,
-          only: [:community, :when, :order, :community_tag],
-          community_tag: [min: 1, max: 100]
-        ],
-        pagi: [
-          only: [:offset, :cursor],
-          offset: [
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50],
-            config_revision: [min: 0]
-          ],
-          cursor: [
-            first: [min: 1, max: 20, required: true],
-            after: [max: 2048],
-            config_revision: [min: 0]
-          ]
-        ]
       )
 
       pagi()
@@ -1455,34 +1249,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Changelog Lite page using the shared offset/cursor pagination contract"
     field :changelog_page, non_null(:changelog_page) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :public,
-        action: "mcp.content.read",
+      middleware(M.Passport,
+        action: Action.changelog_read(),
+        public: true,
         locator: [:filter, :community]
-      )
-
-      meta(:public_limits,
-        thread: [only: [:changelog]],
-        filter: [
-          required: true,
-          only: [:community, :when, :order, :community_tag],
-          community_tag: [min: 1, max: 100]
-        ],
-        pagi: [
-          only: [:offset, :cursor],
-          offset: [
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50],
-            config_revision: [min: 0]
-          ],
-          cursor: [
-            first: [min: 1, max: 20, required: true],
-            after: [max: 2048],
-            config_revision: [min: 0]
-          ]
-        ]
       )
 
       pagi()
@@ -1494,34 +1266,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Blog Lite page using the shared pagination contract"
     field :blog_page, non_null(:blog_page) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :public,
-        action: "mcp.content.read",
+      middleware(M.Passport,
+        action: Action.blog_read(),
+        public: true,
         locator: [:filter, :community]
-      )
-
-      meta(:public_limits,
-        thread: [only: [:blog]],
-        filter: [
-          required: true,
-          only: [:community, :when, :order, :community_tag],
-          community_tag: [min: 1, max: 100]
-        ],
-        pagi: [
-          only: [:offset, :cursor],
-          offset: [
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50],
-            config_revision: [min: 0]
-          ],
-          cursor: [
-            first: [min: 1, max: 20, required: true],
-            after: [max: 2048],
-            config_revision: [min: 0]
-          ]
-        ]
       )
 
       pagi()
@@ -1532,34 +1282,12 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Doc Lite page using the shared pagination contract"
     field :doc_page, non_null(:doc_page) do
-      meta(:public_contract, true)
+      meta(:open, true)
 
-      meta(:public_access,
-        scope: :public,
-        action: "mcp.content.read",
+      middleware(M.Passport,
+        action: Action.doc_read(),
+        public: true,
         locator: [:filter, :community]
-      )
-
-      meta(:public_limits,
-        thread: [only: [:doc]],
-        filter: [
-          required: true,
-          only: [:community, :when, :order, :community_tag],
-          community_tag: [min: 1, max: 100]
-        ],
-        pagi: [
-          only: [:offset, :cursor],
-          offset: [
-            size: [min: 1, max: 20, required: true],
-            page: [min: 1, max: 50],
-            config_revision: [min: 0]
-          ],
-          cursor: [
-            first: [min: 1, max: 20, required: true],
-            after: [max: 2048],
-            config_revision: [min: 0]
-          ]
-        ]
       )
 
       pagi()

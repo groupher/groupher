@@ -43,7 +43,7 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
   ]
   @required ~w(call_id tool occurred_at duration_ms result transport)a
   @external_resource Path.expand(
-                       "../../../../../../../packages/contracts/operations/operations.generated.json",
+                       "../../../../../priv/monitor_operations.generated.json",
                        __DIR__
                      )
   @operations @external_resource |> File.read!() |> Jason.decode!()
@@ -51,7 +51,7 @@ defmodule GroupherServer.Monitor.Mcp.Model.Call do
                    {key, entry} <- @operations,
                    do:
                      Map.put(
-                       entry["observation"] || %{},
+                       entry,
                        "tool",
                        key |> String.split(".") |> List.last() |> Macro.underscore()
                      )

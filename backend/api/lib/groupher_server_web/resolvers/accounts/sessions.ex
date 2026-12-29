@@ -25,11 +25,10 @@ defmodule GroupherServerWeb.Resolvers.Accounts.Sessions do
     {:ok, %{is_valid: false}}
   end
 
-  @doc "Projects the authorized communities of the verified MCP credential."
+  @doc "Projects the authorized communities of the verified credential."
   def authorized_communities(_, _, %{
         context: %{
-          public_operation: %{scope: :identity},
-          actor: %GroupherServer.Auth.Actor{} = actor
+          actor: %GroupherServer.Auth.Actor{credential: %{id: _}} = actor
         }
       }) do
     actions =

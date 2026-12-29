@@ -171,5 +171,8 @@ if (process.argv.includes('--check')) {
     process.exitCode = 1
   }
 } else {
-  await Promise.all(outputs.map(([target, content]) => writeFile(target, content)))
+  await Promise.all(outputs.map(async ([target, content]) => {
+    const actual = await readFile(target, 'utf8').catch(() => '')
+    if (actual !== content) await writeFile(target, content)
+  }))
 }

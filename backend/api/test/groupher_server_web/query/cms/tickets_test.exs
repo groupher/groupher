@@ -176,7 +176,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
       CMS.Comments.create_comment(:doc, doc, mock_comment(), ctx.actor, Ecto.UUID.generate())
 
     mutation = """
-    mutation LinkTicketSource($community: String!, $ticketId: ID!, $commandId: ID!, $version: Int!, $path: TicketSourcePathInput!) {
+    mutation LinkTicketSource($community: String!, $ticketId: UUID!, $commandId: UUID!, $version: Int!, $path: TicketSourcePathInput!) {
       linkTicketSource(community: $community, ticketId: $ticketId, commandId: $commandId,
         expectedWorkflowVersion: $version, type: COMMENT, sourcePath: $path) {
         sources { type parentThread parentNumber commentNumber }
@@ -217,7 +217,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
       )
 
     mutation = """
-    mutation SetTicketDependency($community: String!, $id: ID!, $pred: ID!, $version: Int!, $commandId: ID!) {
+    mutation SetTicketDependency($community: String!, $id: UUID!, $pred: UUID!, $version: Int!, $commandId: UUID!) {
       setTicketDependency(community: $community, id: $id, predecessorId: $pred, predecessorEndpoint: START,
         successorEndpoint: FINISH, present: true, expectedWorkflowVersion: $version, commandId: $commandId) { id }
     }
@@ -236,7 +236,7 @@ defmodule GroupherServer.Test.Query.CMS.Tickets do
     assert id == ticket.id
 
     query = """
-    query Edges($community: String!, $id: ID!) {
+    query Edges($community: String!, $id: UUID!) {
       ticketDependenciesInternal(community: $community, id: $id) { predecessorTitle successorEndpoint waiting }
     }
     """

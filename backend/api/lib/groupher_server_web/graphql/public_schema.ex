@@ -11,7 +11,7 @@ defmodule GroupherServerWeb.GraphQL.PublicSchema do
 
   def render(schema) do
     operations =
-      PublicContract.operations(schema) |> Map.reject(fn {_, op} -> op.profile == :experiment end)
+      PublicContract.operations(schema) |> Map.reject(fn {_, op} -> op.experiment end)
 
     pipeline =
       schema
@@ -110,15 +110,15 @@ defmodule GroupherServerWeb.GraphQL.PublicSchema do
   end
 
   def scope(%{effect: :write, action: action}), do: {:command, action}
-  def scope(operation), do: operation.scope
+  def scope(operation), do: operation.visibility
 
   def visible?(type, field, scope) do
     case Type.meta(field, :visibility) do
       :public -> true
-      :read -> scope in [:public, :community]
-      :command -> scope == :community or match?({:command, _}, scope)
-      {:command, action} -> scope == :community or scope == {:command, action}
-      :internal -> scope == :community
+      :read -> scope in [:public, :internal]
+      :command -> scope == :internal or match?({:command, _}, scope)
+      {:command, action} -> scope == :internal or scope == {:command, action}
+      :internal -> scope == :internal
       nil -> Type.meta(type, :restricted) != true
     end
   end
@@ -152,12 +152,16 @@ defmodule GroupherServerWeb.GraphQL.PublicSchema do
           end)
         end)
 
+      operation = Map.put(operation, :limits, %{})
+
       operation = %{
         operation
         | locator: Enum.map(operation.locator, &external/1),
-          limits: external_limits(operation.limits)
+          limits:
+            external_limits(GroupherServerWeb.GraphQL.PublicInput.sdk_hints(field, operation))
       }
 
+      operation = Map.drop(operation, [:visibility, :experiment])
       operation = if map_size(views) == 0, do: operation, else: Map.put(operation, :views, views)
       {key, ordered(observation(operation, schema, field))}
     end)

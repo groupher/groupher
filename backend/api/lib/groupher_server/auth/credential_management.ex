@@ -357,7 +357,8 @@ defmodule GroupherServer.Auth.CredentialManagement do
          true <- Enum.all?(Map.keys(permissions), &(&1 in open_actions)),
          true <- Enum.all?(Map.keys(permissions), &(Map.get(permissions, &1) == true)),
          {:ok, scope} <- CMS.community_passport_scope(user, community),
-         true <- Enum.all?(Map.keys(normalized), &allowed?(user, scope, &1)) do
+         editable = editable_actions(open_actions, user, scope),
+         true <- Enum.all?(Map.keys(normalized), &(&1 in editable)) do
       {:ok, normalized}
     else
       _ -> {:error, invalid_request("invalid permissions")}
@@ -370,17 +371,16 @@ defmodule GroupherServer.Auth.CredentialManagement do
 
   defp editable_actions(open_actions, user, scope) do
     Enum.filter(open_actions, fn action ->
-      match?({:ok, %{scope: :community, grantable: true}}, Passport.action(action)) and
-        allowed?(user, scope, action)
-    end)
-  end
+      with {:ok, %{scope: :community, grantable: true, requires_thread: threads}} <-
+             Passport.action(action) do
+        dependencies = Enum.flat_map(Map.values(threads), & &1)
 
-  defp allowed?(user, scope, action) do
-    case Passport.allowed?(user, scope, action) do
-      true -> true
-      {:ok, true} -> true
-      _ -> false
-    end
+        Enum.all?(dependencies, &(&1 in open_actions)) and
+          Passport.delegable?(user, scope, action)
+      else
+        _ -> false
+      end
+    end)
   end
 
   defp requirements(action) do

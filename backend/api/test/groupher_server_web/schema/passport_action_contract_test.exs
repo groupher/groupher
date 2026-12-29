@@ -11,7 +11,8 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
     rows =
       for root <- [:query, :mutation],
           {name, field} <- Absinthe.Schema.lookup_type(Schema, root).fields,
-          {{Middleware.Passport, :call}, opts} <- expanded(field.middleware) do
+          {{Middleware.Passport, :call}, opts} <- expanded(field.middleware),
+          is_list(opts) do
         assert %{grantable: true, scope: scope} = Action.metadata(opts[:action])
         assert scope in [:global, :community]
         {root, name, opts[:action], opts[:thread]}
@@ -90,9 +91,14 @@ defmodule GroupherServerWeb.Schema.PassportActionContractTest do
 
     {_, errors} =
       Macro.prewalk(tree, [], fn
-        {:middleware, _, [{:__aliases__, _, [:M, :Passport]}, opts]} = node, acc ->
+        {:middleware, _, [{:__aliases__, _, [:M, :Passport]}, opts]} = node, acc
+        when is_list(opts) ->
           action = Keyword.get(opts, :action)
-          valid = constant?(action) or (thread_file? and quoted_grant?(action))
+
+          valid =
+            constant?(action) or (thread_file? and quoted_grant?(action)) or
+              (String.ends_with?(file, "/schema/helper/queries.ex") and quoted_grant?(action))
+
           {node, if(valid, do: acc, else: [action | acc])}
 
         {:=, _, [{:actions, _, _}, {:%{}, _, pairs}]} = node, acc when thread_file? ->

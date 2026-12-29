@@ -78,7 +78,7 @@ export const monitorDocuments = [
 
 const clientPreset = {
   preset: 'client',
-  config: { scalars: { DateTime: 'string' }, useTypeImports: true },
+  config: { scalars: { DateTime: 'string', UUID: 'string' }, useTypeImports: true },
   presetConfig: { fragmentMasking: false },
 }
 
