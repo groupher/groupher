@@ -6,7 +6,8 @@
         "tests": [
           "community.account.inbox-isolation",
           "community.account.inbox-private-edit",
-          "community.account.inbox-private-post"
+          "community.account.inbox-private-post",
+          "community.account.inbox-private-ticket"
         ]
       }
     }
