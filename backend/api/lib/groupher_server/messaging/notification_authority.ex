@@ -82,16 +82,18 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
   defp valid?(proof)
        when is_map(proof) and
               map_size(proof) <=
-                @limit + @binding_limit + @private_limit + @article_limit + @reference_limit + 1 do
+                @limit + @binding_limit + @private_limit + @article_limit + @reference_limit +
+                  @binding_limit + 1 do
     bindings = Enum.count(proof, fn {key, _} -> match?("binding:" <> _, key) end)
     private = Enum.count(proof, fn {key, _} -> match?("private:" <> _, key) end)
     articles = Enum.count(proof, fn {key, _} -> match?("article:" <> _, key) end)
     references = Enum.count(proof, fn {key, _} -> match?("reference:" <> _, key) end)
+    tags = Enum.count(proof, fn {key, _} -> match?("tag:" <> _, key) end)
     deadlines = if Map.has_key?(proof, @deadline), do: 1, else: 0
 
     bindings <= @binding_limit and private <= @private_limit and articles <= @article_limit and
-      references <= @reference_limit and
-      map_size(proof) - bindings - private - articles - deadlines - references <= @limit and
+      references <= @reference_limit and tags <= @binding_limit and
+      map_size(proof) - bindings - private - articles - deadlines - references - tags <= @limit and
       Enum.all?(proof, &valid_dependency?/1)
   end
 
@@ -101,6 +103,9 @@ defmodule GroupherServer.Messaging.NotificationAuthority do
     case dependency do
       {@deadline, value} ->
         is_integer(value) and value > 0
+
+      {"tag:" <> id, revision} when is_integer(revision) and revision >= 0 ->
+        valid_id?(id)
 
       {"reference:" <> id, state} when state in [1, 2] ->
         Ecto.UUID.cast(id) == {:ok, id}
