@@ -153,7 +153,7 @@ defmodule GroupherServer.CMS.Articles.Commands.CreateAndPublishArticle do
              published.snapshot.id,
              actor,
              operation_ref,
-             %{event_attrs | operation_index: 1}
+             %{event_attrs | operation_index: 1, occurred_at: published.public.updated_at}
            ),
          {:ok, _binding_tags} <- sync_community_tags(community, article, attrs, operation_ref),
          {:ok, _source} <- PostPublicationJoint.finish(preparation, published, operation_ref),
