@@ -16,6 +16,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
     ArticleWorkingCopy,
     BindingInstance,
     CommandReceipt,
+    PostPublication,
     SearchRevisionHead,
     SearchRevisionStep
   }
@@ -28,6 +29,7 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
     if tags[:rebuild_fixture] do
       # 全库维护用例在自己的 Sandbox 快照内从空索引及来源实例开始。
       Repo.delete_all(Document)
+      Repo.delete_all(PostPublication)
       Repo.delete_all(BindingInstance)
     end
 

@@ -133,7 +133,18 @@ defmodule GroupherServer.Search.IndexOwnershipTest do
     assert {:ok, two} = IndexOwnership.target(%{@target | environment: "dev"})
     assert one.task_namespace == two.task_namespace
     refute one.index_name == two.index_name
-    Repo.delete_all(WriterState)
+
+    # 仅在本用例的 Sandbox 内模拟目标索引尚未建立，保留其他索引的记录。
+    logical =
+      Repo.one!(
+        from(w in WriterState, where: w.index_name == ^one.index_name, select: w.logical_index)
+      )
+
+    Repo.delete_all(
+      from(a in "external_attempts", prefix: "search", where: a.logical_index == ^logical)
+    )
+
+    Repo.delete_all(from(w in WriterState, where: w.index_name == ^one.index_name))
 
     assert {:error, :missing_search_writer} =
              IndexOwnership.freeze(@target, 1, Ecto.UUID.generate())

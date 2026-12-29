@@ -82,6 +82,18 @@ defmodule GroupherServer.CMS.Interactions.MemberPreviews.AsyncPreview do
     end
   end
 
+  if Application.compile_env(:groupher_server, :env) == :test do
+    @doc "只发布指定测试夹具的互动预览。"
+    def run_target(type, ref) do
+      with {:ok, claims} <- InteractionProgress.claim_preview_target(@consumer, type, ref) do
+        {:ok,
+         Enum.flat_map(AsyncFacts.ordered_groups(claims), fn {key, group} ->
+           consume(group, key)
+         end)}
+      end
+    end
+  end
+
   defp consume(claims, key) do
     result =
       try do

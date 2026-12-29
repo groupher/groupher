@@ -86,7 +86,13 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
   if Application.compile_env(:groupher_server, :env) == :test do
     @doc "只领取指定文章的本次搜索发布进度，保留原可用时间与领取代次保护。"
     def claim_search_target(target_ref) when is_binary(target_ref) do
-      claim_query("search", 1, target_ref)
+      claim_query("search", 1, {"article", target_ref})
+    end
+
+    @doc "仅领取测试夹具的缓存或预览任务。"
+    def claim_preview_target(consumer, target_type, target_ref)
+        when consumer in ["cache", "preview"] do
+      claim_query(consumer, 1, {target_type, target_ref})
     end
   end
 
@@ -107,8 +113,13 @@ defmodule GroupherServer.CMS.Outbox.InteractionProgress do
 
     selected =
       if target do
+        {target_type, target_ref} = target
+        scope = if consumer == "cache", do: "preview", else: "stable"
+
         from(t in selected,
-          where: t.target_type == "article" and t.target_ref == ^target and t.type == "upvote"
+          where:
+            t.target_type == ^target_type and t.target_ref == ^target_ref and t.type == "upvote" and
+              t.scope_ref == ^scope
         )
       else
         selected
