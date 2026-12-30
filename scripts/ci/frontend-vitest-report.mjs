@@ -23,7 +23,8 @@ const relativeFile = (file) =>
   path.relative(root, path.resolve(root, file)).split(path.sep).join('/')
 const sorted = (values) => [...new Set(values)].sort()
 
-function vitest(args, env = process.env) {
+/** 在仓库根目录用共享配置运行 Vitest，并返回子进程退出码。 */
+export function vitest(args, env = process.env) {
   const result = spawnSync(
     process.execPath,
     ['x', '--bun', '--no-install', 'vitest', '--config', config, ...args],
@@ -149,7 +150,18 @@ function execute(files, directory) {
   return output
 }
 
-function selectionPlan(base, directory) {
+/** 合并基线以来的已跟踪变更和当前未被忽略的新文件。 */
+export function changedPaths(base) {
+  const gitPaths = (args) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
+  return sorted([
+    ...gitPaths(['diff', '--no-renames', '--name-only', '-z', base]),
+    ...gitPaths(['ls-files', '--others', '--exclude-standard', '-z']),
+  ])
+}
+
+/** 枚举共享套件，把原生候选扩展至宿主工作区。未指定基线时仅生成清单。 */
+export function selectionPlan(base, directory, changes) {
   mkdirSync(directory, { recursive: true })
   const allFile = path.join(directory, 'files.json')
   const nativeFile = path.join(directory, 'native.json')
@@ -160,12 +172,7 @@ function selectionPlan(base, directory) {
   let nativeFiles = []
   let affected = { files, reason: 'inventory-only' }
   if (base) {
-    const gitPaths = (args) =>
-      execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
-    changed = sorted([
-      ...gitPaths(['diff', '--no-renames', '--name-only', '-z', base]),
-      ...gitPaths(['ls-files', '--others', '--exclude-standard', '-z']),
-    ])
+    changed = changes ?? changedPaths(base)
     const nativeStatus = vitest(['list', '--changed', base, '--filesOnly', '--json', nativeFile])
     let nativeSucceeded = nativeStatus === 0
     try {
