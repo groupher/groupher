@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.CMS.DocCoverTest do
   alias CMS.Docs.Commands.MirrorPage
   alias CMS.DocTree.Commands.{CreateWorkspaceNode, ReleaseQueue, UpdateWorkspaceNode}
   alias CMS.DocTree.Publish.Queue
-  alias CMS.Model.{ArticleBinding, ArticlePublic, DocsTreeNode}
+  alias CMS.Model.{ArticleBinding, ArticlePublic, CommunityAdmin, DocsTreeNode}
 
   setup do
     {:ok, owner} = db_insert(:user)
@@ -196,6 +196,32 @@ defmodule GroupherServer.Test.CMS.DocCoverTest do
 
     assert {:ok, %{cards: [%{items: []}], pinned_docs: [%{href: ^editor}]}} =
              DocCover.read(site, :dashboard, owner)
+
+    lord = Repo.get_by!(CommunityAdmin, user_id: owner.id, community_id: site.id)
+    Repo.update!(Ecto.Changeset.change(lord, is_lord: true))
+    {:ok, reader} = db_insert(:user)
+    private = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
+
+    assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), private)
+    grant = %{private | action: :grant, user_id: reader.id, boundary: 1}
+
+    assert {:ok, %{receipt: %{"member_id" => member}}} =
+             CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
+
+    assert {:error, _} = DocCover.read(site)
+    assert {:error, _} = DocCover.read(site, :dashboard, reader)
+
+    for actor <- [owner, reader] do
+      assert {:ok, %{cards: [%{items: []}], pinned_docs: [%{node_id: ^node_id, href: ^href}]}} =
+               DocCover.read(site, :public, actor)
+    end
+
+    assert {:ok, %{cards: [%{items: []}], pinned_docs: [%{href: ^editor}]}} =
+             DocCover.read(site, :dashboard, owner)
+
+    revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
+    assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), revoke)
+    assert {:error, _} = DocCover.read(site, :public, reader)
   end
 
   defp publish_group(community, group, title) do

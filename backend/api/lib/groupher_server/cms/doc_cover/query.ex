@@ -46,11 +46,11 @@ defmodule GroupherServer.CMS.DocCover.Query do
       when view in CMS.DocCover.Const.cover_view_values() do
     with {:ok, _} <- authorize_view(community, view, actor),
          {:ok, community} <- CMS.Docs.Collections.target(community, community.docs_collection_id) do
-      do_read(community, view)
+      do_read(community, view, actor)
     end
   end
 
-  defp do_read(%Community{} = community, view) do
+  defp do_read(%Community{} = community, view, actor) do
     cards =
       DocCoverCard
       |> where([card], card.community_id == ^community.id)
@@ -80,7 +80,7 @@ defmodule GroupherServer.CMS.DocCover.Query do
       |> Enum.group_by(& &1.parent_node_id)
 
     page_nodes = Enum.filter(nodes, &(&1.type == :page))
-    public_docs_by_doc_id = public_docs_by_doc_id(community, page_nodes, pinned_docs)
+    public_docs_by_doc_id = public_docs_by_doc_id(community, page_nodes, pinned_docs, actor)
     pinned_docs = Enum.filter(pinned_docs, &Map.has_key?(public_docs_by_doc_id, &1.node.doc_id))
     draft_nodes_by_node_id = draft_nodes_by_node_id(community, nodes)
 
@@ -126,10 +126,10 @@ defmodule GroupherServer.CMS.DocCover.Query do
      }}
   end
 
-  defp authorize_view(community, :public, _actor) do
+  defp authorize_view(community, :public, actor) do
     context = CMS.Gate.Context.Scope.Community.public()
 
-    case CMS.Gate.scope(Community, nil, :read, context) do
+    case CMS.Gate.scope(Community, actor, :read, context) do
       %Ecto.Query{} = query ->
         if Repo.exists?(where(query, [site], site.id == ^community.id)) do
           {:ok, :pass}
@@ -368,14 +368,14 @@ defmodule GroupherServer.CMS.DocCover.Query do
   defp displayable_item?(%{href: href}) when is_binary(href) and href != "", do: true
   defp displayable_item?(_item), do: false
 
-  defp public_docs_by_doc_id(%Community{} = community, page_nodes, pinned_docs) do
+  defp public_docs_by_doc_id(%Community{} = community, page_nodes, pinned_docs, actor) do
     doc_ids =
       [Enum.map(page_nodes, & &1.doc_id), Enum.map(pinned_docs, & &1.node.doc_id)]
       |> Enum.concat()
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
-    public_binding_ids = CMS.Articles.Pagination.public_binding_ids(:doc)
+    public_binding_ids = CMS.Articles.Pagination.public_binding_ids(:doc, actor)
 
     from(article in Article,
       join: collection in DocsCollection,
