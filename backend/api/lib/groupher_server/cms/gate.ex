@@ -51,6 +51,9 @@ defmodule GroupherServer.CMS.Gate do
   defdelegate check_working_copy_save_in_transaction(actor, action, article, community),
     to: Access
 
+  @doc "在只读快照中核对指定社区的草稿权限。"
+  defdelegate draft_snapshot(actor, community, article), to: Access
+
   @doc "Authorizes the returned WorkingCopy in its caller-owned transaction."
   defdelegate check_working_copy_read_in_transaction(actor, article, community), to: Access
 

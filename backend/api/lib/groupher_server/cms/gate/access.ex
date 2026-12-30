@@ -25,6 +25,9 @@ defmodule GroupherServer.CMS.Gate.Access do
   @doc "Delegates access_check/3 to the owning implementation."
   defdelegate access_check(arg1, arg2, arg3), to: GroupherServer.CMS.Gate.Access.Query
 
+  @doc "在只读快照中核对指定社区的草稿权限。"
+  defdelegate draft_snapshot(actor, community, article), to: GroupherServer.CMS.Gate.Access.Check
+
   @doc "Checks Community admission against facts in a read-only snapshot."
   defdelegate community_snapshot_check(actor, action, community),
     to: GroupherServer.CMS.Gate.Access.Query

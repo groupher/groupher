@@ -190,36 +190,47 @@ defmodule GroupherServer.CMS.Import.Export.Navigation do
     end
   end
 
-  defp stable_target(positions, query) when is_binary(query) do
-    case URI.query_decoder(query) |> Enum.to_list() |> Enum.sort() do
-      [{"collection", slug}, {"node", node_id}] ->
-        positions
-        |> Enum.filter(&(&1.collection.slug == slug and &1.node_id == node_id))
-        |> choose()
-
-      _ ->
-        :unsupported
+  defp stable_target(positions, query) do
+    case query_pairs(query) do
+      [{"collection", slug}, {"node", node_id}] -> position_target(positions, slug, node_id)
+      _ -> :unsupported
     end
-  rescue
-    ArgumentError -> :unsupported
   end
-
-  defp stable_target(_, _), do: :unsupported
 
   defp locate(positions, id, query, local) do
     matches = Enum.filter(positions, &(&1.inner_id == id or &1.article_id == id))
 
-    case query do
+    case query_pairs(query) do
       nil ->
         local_matches = Enum.filter(matches, &(&1.collection == local))
         choose(if(local_matches == [], do: matches, else: local_matches))
 
-      "collection=" <> slug ->
+      [{"collection", slug}] ->
         choose(Enum.filter(matches, &(&1.collection.slug == slug)))
+
+      [{"collection", slug}, {"node", node_id}] ->
+        position_target(matches, slug, node_id)
 
       _ ->
         :unsupported
     end
+  end
+
+  defp position_target(positions, slug, node_id) do
+    positions
+    |> Enum.filter(&(&1.collection.slug == slug and &1.node_id == node_id))
+    |> choose()
+  end
+
+  defp query_pairs(nil), do: nil
+
+  defp query_pairs(query) do
+    query
+    |> String.replace(~r/&(?:amp;)+/, "&")
+    |> URI.query_decoder()
+    |> Enum.sort()
+  rescue
+    ArgumentError -> :unsupported
   end
 
   defp choose([]), do: :external

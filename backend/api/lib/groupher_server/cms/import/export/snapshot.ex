@@ -7,7 +7,7 @@ defmodule GroupherServer.CMS.Import.Export.Snapshot do
 
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
-  alias CMS.DocTree.{DefaultCopy, Publish.SiteLock, Publish.TargetTree}
+  alias CMS.DocTree.{DefaultCopy, Publication, Publish.TargetTree}
   alias CMS.Import.Export.Images
 
   alias CMS.Model.{
@@ -24,9 +24,7 @@ defmodule GroupherServer.CMS.Import.Export.Snapshot do
     if Repo.in_transaction?() do
       {:error, :export_unavailable}
     else
-      Repo.transact_result(fn ->
-        Repo.query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-
+      Publication.read_snapshot(fn ->
         with {:ok, site} <- community(community, actor),
              {:ok, trees} <- trees(site, input),
              {:ok, :pass} <- admit(site, actor, input, trees),
@@ -124,9 +122,7 @@ defmodule GroupherServer.CMS.Import.Export.Snapshot do
     Enum.reduce_while(Enum.reverse(trees), {:ok, :pass}, fn tree, _ ->
       selected = %{site | docs_collection_id: tree.collection.id}
 
-      with {:ok, :acquired} <- SiteLock.acquire(selected),
-           {:ok, _} <-
-             CMS.Gate.check_community_workflow_in_transaction(actor, :manage_docs, selected) do
+      with {:ok, _} <- CMS.Gate.community_snapshot_check(actor, :manage_docs, selected) do
         {:cont, {:ok, :pass}}
       else
         _ -> {:halt, {:error, :export_forbidden}}
@@ -189,12 +185,8 @@ defmodule GroupherServer.CMS.Import.Export.Snapshot do
       selected = %{site | docs_collection_id: locations[id]}
 
       with {:ok, _} <-
-             CMS.Gate.check_working_copy_read_in_transaction(
-               actor,
-               %Article{id: id, thread: :doc},
-               selected
-             ),
-           {:ok, state} <- DefaultCopy.load(selected, id),
+             CMS.Gate.draft_snapshot(actor, selected, %Article{id: id, thread: :doc}),
+           {:ok, state} <- DefaultCopy.load_snapshot(selected, id),
            true <- state.lifecycle.state in [:draft, :published],
            {:ok, document} <- draft(state.work, published[id], bindings[id]) do
         {:cont, {:ok, Map.put(acc, id, document)}}

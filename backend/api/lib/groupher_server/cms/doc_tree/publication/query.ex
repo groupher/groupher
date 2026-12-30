@@ -210,22 +210,28 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
 
   @doc "Runs an authorized read in a read-only repeatable-read transaction."
   def snapshot(%{docs_collection_id: id} = site, actor, action, fun) when is_binary(id) do
+    read_snapshot(fn ->
+      with {:ok, _} <- Check.community_snapshot(actor, action, site),
+           {:ok, site} <- CMS.Docs.Collections.target(site, id),
+           {:ok, context} <- Load.community_snapshot(actor, site) do
+        fun.(context)
+      end
+    end)
+  end
+
+  def snapshot(_, _, _, _), do: {:error, :invalid_docs_collection}
+
+  @doc "在独立的只读事务中固定 Docs 读取快照，调用方负责范围授权。"
+  def read_snapshot(read) when is_function(read, 0) do
     if Repo.in_transaction?() do
       {:error, :docs_snapshot_requires_new_transaction}
     else
       Repo.transact(fn ->
         Repo.query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-
-        with {:ok, _} <- Check.community_snapshot(actor, action, site),
-             {:ok, site} <- CMS.Docs.Collections.target(site, id),
-             {:ok, context} <- Load.community_snapshot(actor, site) do
-          fun.(context)
-        end
+        read.()
       end)
     end
   end
-
-  def snapshot(_, _, _, _), do: {:error, :invalid_docs_collection}
 
   # 封存树已核对集合归属，历史页面不能依赖当前树仍保留该位置。
   defp historical_ids(actor, context, nodes) do

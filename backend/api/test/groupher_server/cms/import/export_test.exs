@@ -6,7 +6,7 @@ defmodule GroupherServer.CMS.Import.ExportTest do
   alias CMS.Articles.CoAuthors.Commands.{CreateRequest, DecideRequest, RemoveMember}
   alias CMS.Docs.Collections
   alias CMS.Import.{Export, NativePackage}
-  alias CMS.Import.Export.Projection
+  alias CMS.Import.Export.{Navigation, Projection}
   alias CMS.Model.{Article, ArticlePublicBody, DocsTreeNode}
   alias GroupherServerWeb.Endpoint
 
@@ -256,6 +256,48 @@ defmodule GroupherServer.CMS.Import.ExportTest do
 
     refute Map.has_key?(node, "url")
     assert target == hd(positions).target
+  end
+
+  test "详情地址按文章、集合和节点定位未列出的镜像，保留锚点" do
+    desktop = %{id: Ecto.UUID.generate(), slug: "desktop"}
+    cloud = %{id: Ecto.UUID.generate(), slug: "cloud"}
+    article = Ecto.UUID.generate()
+    page = %{type: :page, doc_id: article, node_id: "intro", unlisted: false}
+    mirror = %{page | node_id: "setup", unlisted: true}
+
+    snapshot = %{
+      site: %{slug: "home"},
+      documents: %{article => %{inner_id: 23}},
+      trees: [%{collection: desktop, nodes: [page]}, %{collection: cloud, nodes: [mirror]}]
+    }
+
+    positions = Navigation.positions(snapshot)
+    [local, remote] = positions
+    state = %{snapshot: snapshot, positions: positions}
+
+    queries = [
+      "collection=cloud&node=setup",
+      "node=setup&collection=cloud",
+      "collection=cloud&amp;node=setup",
+      "collection=cloud&amp;amp;node=setup"
+    ]
+
+    for query <- queries do
+      assert {:ok, target, "steps"} =
+               Navigation.resolve("/home/doc/23/setup?#{query}#steps", state, desktop)
+
+      assert target == remote.target
+      refute target == local.target
+    end
+
+    assert :external =
+             Navigation.resolve("/home/doc/23/setup?collection=cloud&node=intro", state, desktop)
+
+    assert :external =
+             Navigation.resolve("/home/doc/24/setup?collection=cloud&node=setup", state, desktop)
+
+    duplicate = "/home/doc/23/setup?collection=cloud&node=setup&node=intro"
+    assert :unsupported = Navigation.resolve(duplicate, state, desktop)
   end
 
   test "无效选择与过期凭据均拒绝", ctx do

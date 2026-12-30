@@ -74,6 +74,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   @doc "Checks Community preview admission inside a read-only repeatable-read transaction."
   def community_snapshot(actor, action, %Community{} = community)
       when action in [
+             :manage_docs,
              :docs_queue_preview,
              :docs_history_read,
              :docs_queue_configure,
@@ -95,6 +96,21 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   end
 
   def community_snapshot(_, _, _), do: unsupported_resource()
+
+  @doc "核对只读快照内的草稿权限，沿用指定社区绑定的文章准入策略。"
+  def draft_snapshot(actor, %Community{} = community, %Article{thread: :doc} = article) do
+    with {:ok, :pass} <- snapshot_transaction() do
+      with_authorized_article_binding(
+        actor,
+        :read_draft,
+        {community, article},
+        fn canonical -> {:ok, canonical} end,
+        :snapshot
+      )
+    end
+  end
+
+  def draft_snapshot(_, _, _), do: unsupported_resource()
 
   @doc "Checks a Doc's read or edit policy using facts from the caller's read-only snapshot."
   def doc_snapshot(actor, action, %Community{} = community, %Article{thread: :doc} = article)
