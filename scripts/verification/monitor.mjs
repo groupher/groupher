@@ -8,7 +8,7 @@ import { inspectWorkspace } from './workspace.mjs'
 
 // 以独立标记确认递归事件已抵达。文件元数据补充合并事件，不能用首尾摘要替代事件流。
 /** 从发现前持续监测源码和 Git 引用。掉线或无法跨过标记时永久撤销本轮签收。 */
-export async function monitor(root, dir) {
+export async function monitor(root, dir, base = 'HEAD') {
   const git = (...args) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
   const controller = new AbortController()
@@ -128,14 +128,14 @@ export async function monitor(root, dir) {
   try {
     await flush()
     const initial = stamps()
-    const version = inspectWorkspace(root)
+    const version = inspectWorkspace(root, base)
     return {
       version,
       close,
       async checkpoint(producerId) {
         let current = null
         try {
-          current = inspectWorkspace(root)
+          current = inspectWorkspace(root, version.baseCommit)
           if (stamps() !== initial) changed = true
           await flush()
         } catch {

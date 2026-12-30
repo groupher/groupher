@@ -121,6 +121,7 @@ function referenceIds(value) {
 
 /**
  * 打开当前 checkout 的证据目录。保留期以毫秒计，容量以字节计。
+ * autoCollect 仅在写入时回收同工作树中过期且未受保护的记录。
  * references 可列出被引用的运行 ID 或含 verificationId 的引用对象。
  */
 export function openStore(
@@ -131,6 +132,7 @@ export function openStore(
     retentionMs = 30 * 86400000,
     now = Date.now,
     pinned = [],
+    autoCollect = false,
     readOnly = false,
   } = {},
 ) {
@@ -307,14 +309,41 @@ export function openStore(
       })
   }
 
-  function reserve(bodies) {
+  // 调用方持有写锁，目录快照、引用保护和待写入容量检查之间不能插入另一位写者。
+  function collect(lock, runs, workspaceId, incoming = []) {
+    const protectedIds = new Set([...pinned.map(safeId), ...incoming])
+    for (const entry of runs) {
+      if (entry.active) protectedIds.add(entry.id)
+      for (const id of entry.references) protectedIds.add(id)
+    }
+    const removed = []
+    const cutoff = now() - retentionMs
     let bytes = size(root)
+    for (const entry of runs.sort((a, b) => a.endedAt - b.endedAt)) {
+      if (protectedIds.has(entry.id)) continue
+      if (workspaceId && entry.info.plan.workspaceId !== workspaceId) continue
+      // 只有显式 gc 可以为压低存量而提前逐出尚在保留期内的记录。
+      const expired = Number.isSafeInteger(entry.endedAt) && entry.endedAt <= cutoff
+      if (!expired && (workspaceId || bytes <= maxBytes)) continue
+      const dir = runPath(entry.id)
+      bytes -= size(dir)
+      const retired = path.join(lock, entry.id)
+      fs.renameSync(dir, retired)
+      fs.rmSync(retired, { recursive: true })
+      removed.push(entry.id)
+    }
+    return { removed, bytes }
+  }
+
+  function reserve(bodies, bytes = size(root), reclaim) {
+    let pending = 0
     for (const body of bodies) {
       const length = Buffer.byteLength(body)
       check(length <= maxFileBytes, 'verification file limit exceeded')
-      bytes += length
+      pending += length
     }
-    check(bytes <= maxBytes, 'verification storage full')
+    if (autoCollect && bytes + pending > maxBytes && reclaim) bytes = reclaim().bytes
+    check(bytes + pending <= maxBytes, 'verification storage full')
   }
 
   function claim(plan, runs) {
@@ -366,9 +395,10 @@ export function openStore(
     }),
     create(plan, { label, initiator } = {}) {
       assertPlan(plan)
-      referenceIds(plan)
+      const references = referenceIds(plan)
       return exclusive((lock) => {
-        claim(plan, catalog())
+        const runs = catalog()
+        claim(plan, runs)
         const id = randomUUID()
         const bind = binding(plan, id, 1)
         const target = path.join(root, id)
@@ -391,7 +421,8 @@ export function openStore(
           manifest.label = label
         const identity = { verificationId: id }
         const bodies = [encode(identity, 'manifest', manifest), encode(identity, 'plan', plan)]
-        reserve(bodies)
+        const usage = autoCollect ? collect(lock, runs, plan.workspaceId, references) : null
+        reserve(bodies, usage?.bytes)
         stage(lock, target, (dir) => {
           write(lock, path.join(dir, 'manifest.json'), bodies[0])
           write(lock, path.join(dir, 'plan.json'), bodies[1])
@@ -491,7 +522,9 @@ export function openStore(
           files.push(['snapshot', checkpoint])
         }
         const bodies = files.map(([kind, value]) => encode(bind, kind, value))
-        reserve(bodies)
+        reserve(bodies, size(root), () =>
+          collect(lock, catalog(), info.plan.workspaceId, referenceIds(nextEvidence)),
+        )
         files.forEach(([kind], index) => write(lock, path.join(dir, kind + '.json'), bodies[index]))
       })
     },
@@ -513,7 +546,7 @@ export function openStore(
     },
 
     append(bind, event) {
-      exclusive(() => {
+      exclusive((lock) => {
         const info = run(bind.verificationId)
         const previous = readAttempt(info, bind)
         check(!previous.result && bind.attempt === info.count, 'verification already sealed')
@@ -531,7 +564,15 @@ export function openStore(
         privateDirectory(dir)
         const file = path.join(dir, safeId(event.producerId) + '.ndjson')
         const bytes = fs.existsSync(file) ? fileStat(file).size : 0
-        appendEvent(file, event, Math.min(maxBytes - size(root), maxFileBytes - bytes))
+        const append = (used) =>
+          appendEvent(file, event, Math.min(maxBytes - used, maxFileBytes - bytes))
+        try {
+          append(size(root))
+        } catch (error) {
+          // appendEvent 仅在写入前报告容量不足，其他异常不得重放事件。
+          if (!autoCollect || error.message !== 'verification storage full') throw error
+          append(collect(lock, catalog(), info.plan.workspaceId).bytes)
+        }
       })
     },
 
@@ -547,27 +588,7 @@ export function openStore(
     },
 
     gc() {
-      return exclusive((lock) => {
-        const runs = catalog()
-        const protectedIds = new Set(pinned.map(safeId))
-        for (const entry of runs) {
-          if (entry.active) protectedIds.add(entry.id)
-          for (const id of entry.references) protectedIds.add(id)
-        }
-        const removed = []
-        let bytes = size(root)
-        for (const entry of runs.sort((a, b) => a.endedAt - b.endedAt)) {
-          if (protectedIds.has(entry.id)) continue
-          if (now() - entry.endedAt < retentionMs && bytes <= maxBytes) continue
-          const dir = runPath(entry.id)
-          bytes -= size(dir)
-          const retired = path.join(lock, entry.id)
-          fs.renameSync(dir, retired)
-          fs.rmSync(retired, { recursive: true })
-          removed.push(entry.id)
-        }
-        return { removed, bytes }
-      })
+      return exclusive((lock) => collect(lock, catalog()))
     },
   }
 }

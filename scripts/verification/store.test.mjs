@@ -49,6 +49,13 @@ function plan(overrides = {}) {
   })
 }
 
+function archiveSize(root) {
+  return fs.readdirSync(root, { recursive: true }).reduce((sum, name) => {
+    const stat = fs.statSync(path.join(root, name))
+    return sum + (stat.isFile() ? stat.size : 0)
+  }, 0)
+}
+
 function finish(store, bind, cleanupPending = false, references = []) {
   const result = { state: 'finished', verdict: 'failed', cleanupPending }
   store.publish(bind, { snapshot: result, result, evidence: { reports: [], references } })
@@ -231,12 +238,16 @@ test('运行容量包含首轮尝试元数据，读者忽略未发布的重试',
 })
 
 test('同一原生 local/1 在不同进程独立启动时拥有不同运行目录', async () => {
-  const { root, store } = setup()
+  const { root } = setup()
+  const archive = path.join(root, '.playwright', 'verification')
   const input = plan()
+  const store = openStore(archive, { now: () => 1 })
+  const expired = store.create(input)
+  finish(store, expired)
   const script = `
-    import { openStore } from ${JSON.stringify(new URL('./store.mjs', import.meta.url).href)}
-    const store=openStore(${JSON.stringify(root)})
-    console.log(JSON.stringify(store.create(${JSON.stringify(input)})))
+    import { publication } from ${JSON.stringify(new URL('../testgraph/publication.mjs', import.meta.url).href)}
+    const input = ${JSON.stringify(input)}
+    console.log(JSON.stringify(publication(${JSON.stringify(root)}, input, input).bind))
   `
   const start = () =>
     new Promise((resolve, reject) => {
@@ -249,8 +260,88 @@ test('同一原生 local/1 在不同进程独立启动时拥有不同运行目�
       )
     })
   const [a, b] = await Promise.all([start(), start()])
+  expect(fs.existsSync(path.join(archive, expired.verificationId))).toBe(false)
   expect(a.verificationId).not.toBe(b.verificationId)
   expect(a.attempt).toBe(1)
   expect(b.attempt).toBe(1)
   expect(store.read(a).plan.planDigest).toBe(store.read(b).plan.planDigest)
+})
+
+test('写入时仅回收同工作树已过期且无保护的记录，新计划的引用立即生效', () => {
+  let now = 100
+  const { root, store } = setup({ now: () => now })
+  function sealed(input = plan(), pending = false, references = []) {
+    const bind = store.create(input)
+    finish(store, bind, pending, references)
+    return bind
+  }
+  const stale = sealed()
+  const pinned = sealed()
+  const linked = sealed()
+  const incoming = sealed()
+  const active = store.create(plan())
+  const pending = sealed(plan(), true)
+  const other = sealed(plan({ workspaceId: 'other' }))
+  now += 100
+  const recent = sealed(plan(), false, [linked.verificationId])
+  const writer = openStore(root, {
+    now: () => now,
+    retentionMs: 100,
+    pinned: [pinned.verificationId],
+    autoCollect: true,
+  })
+  writer.create(plan({ references: [incoming.verificationId] }))
+  expect(fs.existsSync(path.join(root, stale.verificationId))).toBe(false)
+  for (const bind of [pinned, linked, incoming, pending, other, recent])
+    expect(store.read(bind).result).toBeTruthy()
+  expect(store.read(active).result).toBeNull()
+  expect(() =>
+    openStore(root, { autoCollect: true, maxBytes: 1, now: () => now }).create(plan()),
+  ).toThrow('verification storage full')
+  expect(store.read(recent).result).toBeTruthy()
+})
+
+test('封存时按待写入大小回收刚到期的记录，保护本次报告引用和并行尝试', () => {
+  let now = 100
+  const { root, store } = setup({ now: () => now })
+  const stale = store.create(plan())
+  finish(store, stale)
+  const referenced = store.create(plan())
+  finish(store, referenced)
+  const parallel = store.create(plan())
+  const bind = store.create(plan())
+  const writer = openStore(root, {
+    now: () => now,
+    retentionMs: 100,
+    maxBytes: archiveSize(root),
+    autoCollect: true,
+  })
+  expect(() => finish(writer, bind)).toThrow('verification storage full')
+  expect(writer.read(bind).result).toBeNull()
+  now += 100
+  finish(writer, bind, false, [referenced.verificationId])
+  expect(writer.read(bind).result.verdict).toBe('failed')
+  expect(writer.read(referenced).result).toBeTruthy()
+  expect(writer.read(parallel).result).toBeNull()
+  expect(fs.existsSync(path.join(root, stale.verificationId))).toBe(false)
+})
+
+test('进度写入遇到容量不足只在回收后追加一次', () => {
+  const { root, store } = setup()
+  const expired = store.create(plan())
+  finish(store, expired)
+  const active = store.create(plan())
+  const writer = openStore(root, { maxBytes: archiveSize(root), retentionMs: 0, autoCollect: true })
+  writer.append(active, {
+    ...active,
+    producerId: 'sql',
+    sequence: 1,
+    at: 1,
+    phase: 'start',
+    completed: 0,
+    planned: 0,
+  })
+  expect(fs.existsSync(path.join(root, expired.verificationId))).toBe(false)
+  const stream = fs.readFileSync(store.eventsPath(active, 'sql'), 'utf8')
+  expect(JSON.parse(stream).event.sequence).toBe(1)
 })

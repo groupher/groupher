@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -6,6 +6,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { digest } from '../verification/plan.mjs'
+import { monitor } from '../verification/monitor.mjs'
+import { openStore } from '../verification/store.mjs'
+import { inspectWorkspace } from '../verification/workspace.mjs'
 import { planFull } from '../verification/testgraph.mjs'
 import { daily } from './daily.mjs'
 import { pack, unpack, refresh, priorities, scan } from './archive.mjs'
@@ -241,6 +244,63 @@ test('发现清单与实际身份或状态不符时拒绝复用，保留额外�
   }
 })
 
+function receipts(root) {
+  return openStore(join(root, '.playwright/verification'), { readOnly: true })
+}
+
+test('历史基线发布已提交的变更，并独立保留候选提交和工作区身份', async (t) => {
+  const { root } = fixture(t)
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    TESTGRAPH_DEV_COST: '0',
+    PATH: root + ':' + process.env.PATH,
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: root, env })
+  const commit = () => {
+    git('add', '.')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'fixture')
+  }
+  git('init', '-q')
+  writeFileSync(join(root, '.gitignore'), '.playwright/\n')
+  writeFileSync(join(root, 'mix'), '#!/bin/sh\nexit 99\n', { mode: 0o755 })
+  const events = [...rows, { suite: { run: 2 } }].map((r) => JSON.stringify(r)).join('\n')
+  writeFileSync(
+    join(root, 'elixir'),
+    `#!/bin/sh\n[ "$1" = "--version" ] && exit 0\nprintf '%s\\n' '${events}' > "$TESTGRAPH_EVENTS"\n`,
+    { mode: 0o755 },
+  )
+  commit()
+  writeFileSync(join(root, changed[0]), 'change')
+  commit()
+  const expected = inspectWorkspace(root, 'HEAD~1')
+  const script = `import { runDaily } from '${new URL('./daily.mjs', import.meta.url)}'
+    process.exitCode = await runDaily([], true, ['${changed[0]}'], '${expected.baseCommit}')`
+  execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: root, env })
+  const store = receipts(root)
+  const { plan } = store.inspect(store.ids()[0])
+  assert.equal(expected.changes.length, 1)
+  assert.equal(plan.baseCommit, expected.baseCommit)
+  assert.equal(plan.candidateCommit, expected.candidateCommit)
+  assert.equal(plan.workspaceDigest, expected.workspaceDigest)
+  assert.deepEqual(plan.changes, expected.changes)
+
+  const watcher = await monitor(root, join(root, '.playwright/testgraph'), expected.baseCommit)
+  try {
+    assert.deepEqual((await watcher.checkpoint()).version, expected)
+    writeFileSync(join(root, changed[0]), 'later edit')
+    const check = await watcher.checkpoint()
+    assert.equal(check.changed, true)
+    assert.equal(check.version.baseCommit, expected.baseCommit)
+    assert.notEqual(check.version.workspaceDigest, expected.workspaceDigest)
+    assert.equal(check.version.changes[0].committed, true)
+    assert.equal(check.version.changes[0].working, true)
+  } finally {
+    await watcher.close()
+  }
+})
+
 test('另一轮先发布时不覆盖较新证据', async (t) => {
   const context = fixture(t)
   const path = join(context.dir, 'failures.json')
@@ -253,6 +313,32 @@ test('另一轮先发布时不覆盖较新证据', async (t) => {
   })
   assert.ok(result.issues.includes('concurrent-update'))
   assert.equal(readFileSync(path, 'utf8'), 'new-generation')
+  assert.equal(result.exit, 1)
+  const { evidence, snapshot } = receipts(context.root).read(result.bind)
+  assert.equal(evidence.reports[0].exitCode, 0)
+  assert.equal(evidence.reports[0].reason, 'concurrent-update')
+  assert.equal(snapshot.drift, false)
+  assert.equal(snapshot.counts.accepted, 0)
+  assert.equal(snapshot.verdict, 'incomplete')
+  assert.deepEqual(snapshot.failures, [])
+})
+
+test('缓存锁不可用时拒签，只有真实的原生失败才报告 runner-exit', async (t) => {
+  for (const fail of [false, true]) {
+    const context = fixture(t)
+    mkdirSync(join(context.dir, 'publish.lock'), { recursive: true })
+    const calls = []
+    const result = await daily({ ...context, run: runner(calls, fail) })
+    assert.deepEqual(calls, ['discover', []])
+    assert.equal(result.exit, fail ? 2 : 1)
+    const { evidence, snapshot } = receipts(context.root).read(result.bind)
+    assert.equal(evidence.reports[0].exitCode, fail ? 2 : 0)
+    assert.equal(evidence.reports[0].reason, 'cache-unavailable')
+    assert.equal(snapshot.counts.accepted, 0)
+    assert.equal(snapshot.verdict, fail ? 'failed' : 'incomplete')
+    assert.equal(snapshot.failures.some((f) => f.code === 'runner-exit'), fail)
+    assert.equal(snapshot.failures.some((f) => f.code === 'execution'), fail)
+  }
 })
 
 test('按冻结根归一绝对路径，拒绝越界与同身份重复', async (t) => {

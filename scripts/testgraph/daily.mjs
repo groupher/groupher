@@ -282,7 +282,8 @@ export async function daily({
     }),
   )
   const actual = []
-  let status = 0
+  let nativeExit = 0
+  let evidenceFailed = false
   let after
   const valid = async () => {
     after = null
@@ -373,7 +374,7 @@ export async function daily({
       clearInterval(timer)
     }
     const { path, exit } = output
-    status ||= exit
+    nativeExit ||= exit
     const batch = { label, exit, files: files.length, feedbackOnly: true }
     summary.batches.push(batch)
     try {
@@ -439,7 +440,7 @@ export async function daily({
       console.log('[TestGraph]', label, rows.length, '项，失败', failures.length)
     } catch (error) {
       summary.issues.push(label + ': ' + error.message)
-      status ||= 1
+      evidenceFailed = true
     }
   }
   try {
@@ -458,7 +459,13 @@ export async function daily({
       }
       summary.reconciled = ids.size
     }
-    if (!summary.issues.length && actual.length) {
+  } catch (error) {
+    summary.issues.push(error.message)
+    evidenceFailed = true
+  }
+  let cacheIssue
+  if (!summary.issues.length && actual.length) {
+    try {
       const t = performance.now()
       const rows = actual
         .filter((row) => row.status === 'failed')
@@ -470,7 +477,7 @@ export async function daily({
         publish(previous, { version, hashes, rows })
         if (
           archive &&
-          !status &&
+          !nativeExit &&
           summary.cache.mode !== 'hot' &&
           (!available(snapshot) || capture)
         ) {
@@ -484,13 +491,21 @@ export async function daily({
         rmdirSync(lock)
       }
       times.publish = elapsed(t)
+    } catch (error) {
+      cacheIssue = error.message === 'concurrent-update' ? 'concurrent-update' : 'cache-unavailable'
+      summary.issues.push(error.message)
+      evidenceFailed = true
     }
-  } catch (error) {
-    summary.issues.push(error.message)
-    status ||= 1
   }
+  // 本地证据异常仍使命令失败，但不能充当 ExUnit 的退出码。
+  const status = nativeExit || Number(evidenceFailed)
   observe(() =>
-    channel?.finish(actual, status, summary.reconciled === plan?.producers[0].items.length),
+    channel?.finish(
+      actual,
+      nativeExit,
+      summary.reconciled === plan?.producers[0].items.length,
+      cacheIssue,
+    ),
   )
   const auditReport = summary.monitorAudit
   if (auditContext) {
@@ -593,8 +608,8 @@ export async function runDaily(args, full, changed, base) {
   try {
     mkdirSync(dir, { recursive: true })
     const { monitor } = await import('../verification/monitor.mjs')
-    watcher = await monitor(root, dir)
-    const workspace = { ...watcher.version, baseCommit: base }
+    watcher = await monitor(root, dir, base)
+    const workspace = watcher.version
     const checkpoint = async () => {
       const check = await watcher.checkpoint()
       return (

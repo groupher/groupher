@@ -15,7 +15,7 @@ function failure(row) {
 // 只向 V3 写原生身份摘要。共享读面发生故障时不重复启动 runner。
 /** 创建 V3 验证尝试并发布原生身份进度与结果；读面故障不触发重复执行。 */
 export function publication(root, plan, workspace, startedAt = Date.now()) {
-  const store = openStore(join(root, '.playwright', 'verification'))
+  const store = openStore(join(root, '.playwright', 'verification'), { autoCollect: true })
   const bind = store.create(plan, { initiator: 'cli', label: '验证' })
   const [{ producerId, runner, side, shard, native, items }] = plan.producers
   const expected = new Set(items.map((item) => item.key))
@@ -47,7 +47,7 @@ export function publication(root, plan, workspace, startedAt = Date.now()) {
   return {
     bind,
     progress,
-    finish(rows, exitCode, valid) {
+    finish(rows, exitCode, valid, cacheIssue) {
       progress(rows, 'finish')
       const records = rows.map((row) => ({
         key: key(row),
@@ -69,7 +69,8 @@ export function publication(root, plan, workspace, startedAt = Date.now()) {
             native,
             records,
             exitCode,
-            status: 'finished',
+            status: cacheIssue && exitCode === 0 ? 'blocked' : 'finished',
+            ...(cacheIssue ? { reason: cacheIssue } : {}),
             cleanup: 'passed',
             artifactDigest: digest(records),
           },
