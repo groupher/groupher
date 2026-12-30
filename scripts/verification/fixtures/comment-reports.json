@@ -1,0 +1,268 @@
+[
+  {
+    "version": 1,
+    "plan": "fixture-plan",
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "check": "compile",
+    "side": "candidate",
+    "shard": 1,
+    "workflow": "local",
+    "run": "local",
+    "job": "compile",
+    "attempt": "1",
+    "status": 0,
+    "durationMs": 10,
+    "samples": [
+      {
+        "key": "backend-api",
+        "status": "passed"
+      }
+    ],
+    "artifact": "9f577b6bf5a45c6dd45e227f20ce2c9b7ca982a564e3fa2687c2c54ee09ff407"
+  },
+  {
+    "version": 1,
+    "plan": "fixture-plan",
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "check": "exunit",
+    "side": "candidate",
+    "shard": 1,
+    "workflow": "local",
+    "run": "local",
+    "job": "exunit",
+    "attempt": "1",
+    "status": 0,
+    "durationMs": 550.441,
+    "samples": [
+      {
+        "file": "backend/api/test/groupher_server_web/query/cms/comments/post_comment_test.exs",
+        "module": "GroupherServer.Test.Query.Comments.PostComment",
+        "name": "test [basic article post comment] guest user can get paged comment for post",
+        "status": "passed",
+        "durationMs": 550.441
+      }
+    ],
+    "artifact": "629efe5cd507edf607b3bf7d39e2b6b87d93c9622d7a328165153334059d77dc"
+  },
+  {
+    "version": 1,
+    "plan": "fixture-plan",
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "check": "sql",
+    "side": "candidate",
+    "workflow": "local",
+    "run": "local",
+    "job": "sql",
+    "attempt": "1",
+    "status": 0,
+    "durationMs": 6891,
+    "samples": [
+      {
+        "key": "comment.page/author-scaling",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 455.169,
+        "metrics": {
+          "sql-count": 40
+        }
+      },
+      {
+        "key": "comment.page/author-scaling",
+        "dimensions": {
+          "size": 50,
+          "identity": "guest",
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 111.292,
+        "metrics": {
+          "sql-count": 39
+        }
+      },
+      {
+        "key": "comment.page/offset-next-page",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 1,
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 75.867,
+        "metrics": {
+          "sql-count": 40
+        }
+      },
+      {
+        "key": "comment.page/offset-next-page",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 2,
+          "api": "offset",
+          "configRevision": 0,
+          "authors": 5
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 60.673,
+        "metrics": {
+          "sql-count": 35
+        }
+      },
+      {
+        "key": "comment.page/cursor-next-page",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 1,
+          "api": "cursor",
+          "configRevision": 1,
+          "authors": 5
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 67.744,
+        "metrics": {
+          "sql-count": 39
+        }
+      },
+      {
+        "key": "comment.page/cursor-next-page",
+        "dimensions": {
+          "size": 10,
+          "identity": "guest",
+          "page": 2,
+          "api": "cursor",
+          "configRevision": 1,
+          "authors": 5
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 52.894,
+        "metrics": {
+          "sql-count": 34
+        }
+      },
+      {
+        "key": "comment.page/nested",
+        "dimensions": {
+          "size": 2,
+          "replies": 1,
+          "identity": "guest",
+          "api": "offset",
+          "configRevision": 0,
+          "pinned": 1,
+          "requestedSize": 10,
+          "authors": 5
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 92.614,
+        "metrics": {
+          "sql-count": 46
+        }
+      },
+      {
+        "key": "comment.page/selection-scaling",
+        "dimensions": {
+          "size": 1,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 68.441,
+        "metrics": {
+          "sql-count": 44
+        }
+      },
+      {
+        "key": "comment.page/selection-scaling",
+        "dimensions": {
+          "size": 20,
+          "identity": "guest",
+          "fixture": "n-plus-one-v1",
+          "scalePath": "pagi.offset.size"
+        },
+        "status": "collected",
+        "unattributed": 0,
+        "errorCodes": [],
+        "durationMs": 82.034,
+        "metrics": {
+          "sql-count": 44
+        }
+      }
+    ],
+    "artifact": "4d3d9a7de7df6ec8d41dc57faf437a7d5c2d63ecd5c1ab066f37474fd0230196"
+  },
+  {
+    "version": 1,
+    "plan": "fixture-plan",
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "check": "system",
+    "side": "candidate",
+    "shard": "community.post.comment-page",
+    "workflow": "local",
+    "run": "local",
+    "job": "system",
+    "attempt": "1",
+    "status": 0,
+    "durationMs": 10,
+    "samples": [
+      {
+        "key": "community.post.comment-page",
+        "status": "passed",
+        "steps": [
+          {
+            "step": "offset-guest",
+            "status": "passed"
+          },
+          {
+            "step": "offset-member",
+            "status": "passed"
+          },
+          {
+            "step": "cursor-guest",
+            "status": "passed"
+          },
+          {
+            "step": "cursor-member",
+            "status": "passed"
+          }
+        ]
+      }
+    ],
+    "artifact": "51084a415c13775cbfc60cb9326ca427776a94d95c3f9262a2f12343a1da8ac0",
+    "environment": "local",
+    "cleanup": "cleaned",
+    "instanceId": "fixture-instance",
+    "seedRun": "sys-aaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+]
