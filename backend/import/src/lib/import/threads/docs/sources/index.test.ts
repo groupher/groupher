@@ -257,6 +257,33 @@ describe('GitHub 静态导航', () => {
   })
 })
 
+it('MkDocs 显式锚点按实际声明计数，保留导航与正文链接，拒绝重复声明', async () => {
+  const result = await parseGitHubNavigation(
+    workspace({
+      'mkdocs.yml': 'nav:\n  - Home: index.md\n  - Setup: index.md#setup',
+      'docs/index.md': [
+        '# Home',
+        '[Setup](#setup) [Details](#details) [Duplicate](#duplicate)',
+        '## **Installation** {#setup}',
+        'Details {#details}',
+        '## First {#duplicate}',
+        '## Second {#duplicate}',
+      ].join('\n\n'),
+    }),
+  )
+  expect([...result.navigationLinks.values()]).toEqual([
+    { target: 'docs/index.md', anchor: 'setup' },
+  ])
+  expect(result.links).toMatchObject([
+    { type: 'internal', target: 'docs/index.md', anchor: 'setup' },
+    { type: 'internal', target: 'docs/index.md', anchor: 'details' },
+    { type: 'unresolved', anchor: 'duplicate' },
+  ])
+  expect(result.badSmells).toEqual([
+    expect.objectContaining({ code: 'ambiguous_anchor', level: 'error' }),
+  ])
+})
+
 it('站内导航和正文的锚点独立于目标，保留原始编码', async () => {
   const result = await parseGitHubNavigation(
     workspace({

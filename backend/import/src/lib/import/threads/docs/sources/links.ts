@@ -46,7 +46,7 @@ function references(body: string, framework: string, file: string) {
   const definitions = new Map<string, string>()
   const links: TNode[] = []
   const anchors = new Map<string, number>()
-  const visit = (node: TNode, depth = 0) => {
+  const visit = (node: TNode, depth = 0, explicitHeading = false) => {
     if (depth > 128) throw new ContractError('links', 'document exceeds nesting limit')
     if (node.type === 'heading') {
       const title = toString(node, { includeHtml: false })
@@ -55,6 +55,7 @@ function references(body: string, framework: string, file: string) {
           ? title.match(/\s+\[#([^\]]+)\]\s*$/)
           : title.match(/\s+\{#([^}]+)\}\s*$/)
       if (!explicit && !staticHeading(node, framework)) return
+      explicitHeading = Boolean(explicit)
       const anchor =
         explicit?.[1] ??
         title
@@ -68,7 +69,8 @@ function references(body: string, framework: string, file: string) {
           .replace(/\s/g, '-')
       if (anchor) anchors.set(anchor, (anchors.get(anchor) ?? 0) + 1)
     }
-    if (node.type === 'text' && node.value && framework === 'mkdocs') {
+    // 显式标题锚点已登记，子节点仍需遍历以提取正文链接。
+    if (!explicitHeading && node.type === 'text' && node.value && framework === 'mkdocs') {
       for (const match of node.value.matchAll(/\{\s*#([a-zA-Z0-9_-]+)\s*\}/g)) {
         anchors.set(match[1], (anchors.get(match[1]) ?? 0) + 1)
       }
@@ -77,7 +79,7 @@ function references(body: string, framework: string, file: string) {
       if (!definitions.has(node.identifier)) definitions.set(node.identifier, node.url)
     }
     if (['link', 'linkReference', 'image', 'imageReference'].includes(node.type)) links.push(node)
-    node.children?.forEach((child) => visit(child, depth + 1))
+    node.children?.forEach((child) => visit(child, depth + 1, explicitHeading))
   }
   let tree
   try {
