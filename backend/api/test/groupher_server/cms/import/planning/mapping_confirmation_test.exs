@@ -22,6 +22,7 @@ defmodule GroupherServer.CMS.Import.Planning.MappingConfirmationTest do
     }
 
     local = %{
+      "codecVersion" => dataset["codecVersion"],
       "title" => content["title"],
       "assetDigests" => base["assetDigests"],
       "navigationDigest" => base["navigationDigest"],
