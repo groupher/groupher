@@ -36,7 +36,7 @@ const child = spawn(
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
-      IMPORT_PREVIEW_SECRET: 'smoke-test-preview-secret',
+      IMPORT_COMPLETION_SECRET: 'smoke-test-completion-secret',
       SERVICE_AUTH_CLIENT_ID: 'smoke-test',
       SERVICE_AUTH_CLIENT_SECRET: 'smoke-test-secret',
     },
@@ -80,7 +80,7 @@ try {
     throw new Error(`worker_health_invalid:${JSON.stringify(healthBody)}`)
   }
 
-  const unauthorized = await fetch(`${baseUrl}/api/docs/import/previews?community=home`, {
+  const unauthorized = await fetch(`${baseUrl}/internal/import/dispatch`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{}',
@@ -88,7 +88,7 @@ try {
   if (unauthorized.status !== 401) {
     throw new Error(`worker_auth_route_expected_401_got_${unauthorized.status}`)
   }
-  console.log('Import workerd smoke passed: /health and unauthenticated preview rejection.')
+  console.log('Import workerd smoke passed: /health and unauthenticated dispatch rejection.')
 } finally {
   await stop()
 }

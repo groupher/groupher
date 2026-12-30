@@ -60,6 +60,10 @@ export default defineConfig(({ mode }) => {
         ASSETS_HUB_CAPABILITY_SECRET: bindings.secret(),
         SERVICE_AUTH_CLIENT_ID: bindings.secret(),
         SERVICE_AUTH_CLIENT_SECRET: bindings.secret(),
+        DOC_IMAGES_BUCKET: bindings.r2({
+          name: production ? 'groupher-docs-private' : 'groupher-docs-private-dev',
+          dev: { remote: true },
+        }),
         ASSETS_BUCKET: bindings.r2({
           name: 'groupher-assets-dev',
           dev: { remote: true },

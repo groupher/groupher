@@ -1,5 +1,7 @@
 import sanitizeHtml from 'sanitize-html'
 
+import { validImageRef } from './docImages'
+
 const transformHeading: sanitizeHtml.Transformer = (tagName, attributes) => {
   const blockId = attributes['data-block-id']?.trim()
 
@@ -37,6 +39,7 @@ const options: sanitizeHtml.IOptions = {
     'h5',
     'h6',
     'hr',
+    'img',
     'input',
     'kbd',
     'li',
@@ -63,6 +66,7 @@ const options: sanitizeHtml.IOptions = {
     h4: ['data-block-id', 'id'],
     h5: ['data-block-id', 'id'],
     h6: ['data-block-id', 'id'],
+    img: ['data-asset-public-ref', 'alt'],
     input: ['checked', 'disabled', 'type'],
     li: ['value'],
     ol: ['start'],
@@ -73,6 +77,8 @@ const options: sanitizeHtml.IOptions = {
   enforceHtmlBoundary: true,
   nestingLimit: 64,
   parseStyleAttributes: false,
+  exclusiveFilter: (frame) =>
+    frame.tag === 'img' && !validImageRef(frame.attribs['data-asset-public-ref']),
   transformTags: {
     a: transformLink,
     h1: transformHeading,

@@ -4,9 +4,7 @@ import { test } from 'vitest'
 
 import { createApp as createImportApp } from './app'
 
-const environment = {
-  IMPORT_PREVIEW_SECRET: 'preview-secret',
-}
+const environment = {}
 
 const userToken = `header.${Buffer.from(JSON.stringify({ sub: '42' })).toString('base64url')}.signature`
 const userRef = 'user:test-subject'
@@ -43,17 +41,6 @@ test('health response uses the explicit Worker environment binding', async () =>
   assert.equal((await response.json()).environment, 'development')
 })
 
-test('preview routes require an authenticated backend token', async () => {
-  const app = createApp({ environment })
-  const response = await app.request('/api/docs/import/previews', { method: 'POST' })
-
-  assert.equal(response.status, 401)
-  assert.deepEqual(await response.json(), {
-    error: { code: 'unauthorized', message: 'Authentication is required.' },
-    ok: false,
-  })
-})
-
 test('single-document import route requires service and delegated user authentication', async () => {
   const calls: unknown[] = []
   const app = createApp({
@@ -80,15 +67,67 @@ test('single-document import route requires service and delegated user authentic
   assert.deepEqual(calls, [
     {
       backendToken: userToken,
-      previewSecret: 'preview-secret',
       serviceSubject: 'service:workspace',
       userRef,
     },
   ])
 })
 
-test('retired Dash service subject cannot create an import preview', async () => {
+test('dispatch accepts only a Phoenix service token and never requires a delegated user', async () => {
+  const calls: string[] = []
   const app = createApp({
+    dispatchTokenVerifier: {
+      verify: async (token, scope) => {
+        assert.equal(scope, 'import:dispatch')
+        return {
+          audience: 'worker:import-api',
+          scopes: new Set([scope]),
+          subject: token,
+          tokenId: 'test-token',
+        }
+      },
+    },
+    handlers: {
+      dispatch: async (_request, operation) => {
+        calls.push(operation)
+        return Response.json({ instanceId: 'import-1' })
+      },
+    },
+  })
+  const post = (headers: Record<string, string>) =>
+    app.request('/internal/import/dispatch', { method: 'POST', headers })
+  assert.equal((await post({})).status, 401)
+  assert.equal((await post({ Authorization: 'Bearer service:workspace' })).status, 401)
+  const headers = { Authorization: 'Bearer service:phoenix' }
+  assert.equal(
+    (await post({ ...headers, 'X-Groupher-User-Authorization': 'Bearer user' })).status,
+    401,
+  )
+  assert.equal((await post(headers)).status, 200)
+  assert.equal((await app.request('/internal/import/status', { method: 'POST' })).status, 401)
+  assert.equal(
+    (await app.request('/internal/import/status', { method: 'POST', headers })).status,
+    200,
+  )
+  assert.deepEqual(calls, ['dispatch', 'status'])
+})
+
+test('old public preview and apply handlers cannot dispatch work', async () => {
+  const app = createApp()
+  for (const path of ['/api/docs/import/previews', '/api/docs/import/previews/prv_1/apply']) {
+    assert.equal((await app.request(path, { method: 'POST' })).status, 404)
+  }
+})
+
+test('Office import rejects the retired subject and unstable user credentials', async () => {
+  const input = {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer workspace-service-token',
+      'X-Groupher-User-Authorization': 'Bearer any-token',
+    },
+  }
+  const retired = createApp({
     serviceTokenVerifier: {
       verify: async (token, scope) => ({
         ...(await serviceTokenVerifier.verify(token, scope)),
@@ -96,170 +135,85 @@ test('retired Dash service subject cannot create an import preview', async () =>
       }),
     },
   })
-  const response = await app.request('/api/docs/import/previews', {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer retired-service-token',
-      'X-Groupher-User-Authorization': `Bearer ${userToken}`,
-    },
-  })
-
-  assert.equal(response.status, 403)
+  assert.equal((await retired.request('/api/artiment/import', input)).status, 403)
+  const missing = createApp({ resolveDelegationSubject: async () => null })
+  assert.equal((await missing.request('/api/artiment/import', input)).status, 401)
 })
 
-test('preview routes reject a delegated credential without a stable user subject', async () => {
-  const appWithoutSubject = createApp({ resolveDelegationSubject: async () => null })
-  const subjectResponse = await appWithoutSubject.request('/api/docs/import/previews', {
-    headers: {
-      Authorization: 'Bearer workspace-service-token',
-      'X-Groupher-User-Authorization': 'Bearer any-token',
-    },
-    method: 'POST',
-  })
-
-  assert.equal(subjectResponse.status, 401)
-  assert.deepEqual(await subjectResponse.json(), {
-    error: { code: 'unauthorized', message: 'The delegated user credential is invalid.' },
-    ok: false,
-  })
-})
-
-test('preview creation passes stable auth options to the migrated handler', async () => {
-  const calls: unknown[] = []
+test('archive upload forwards only the authenticated delegation credential', async () => {
+  const received: string[] = []
   const app = createApp({
     handlers: {
-      createPreview: async (_request, options) => {
-        calls.push(options)
-        return Response.json({ ok: true, status: 'queued' }, { status: 202 })
-      },
-    },
-  })
-
-  const response = await app.request('/api/docs/import/previews', {
-    body: JSON.stringify({ community: 'home', repoUrl: 'https://github.com/acme/docs' }),
-    headers: {
-      Authorization: 'Bearer workspace-service-token',
-      'Content-Type': 'application/json',
-      'X-Groupher-User-Authorization': `Bearer ${userToken}`,
-      'x-groupher-user-ref': 'user-1',
-    },
-    method: 'POST',
-  })
-
-  assert.equal(response.status, 202)
-  assert.deepEqual(calls, [
-    {
-      backendToken: userToken,
-      previewSecret: 'preview-secret',
-      serviceSubject: 'service:workspace',
-      userRef,
-    },
-  ])
-})
-
-test('direct preview requests cannot spoof owner with the user-ref header', async () => {
-  const calls: unknown[] = []
-  const app = createApp({
-    handlers: {
-      createPreview: async (_request, options) => {
-        calls.push(options)
-        return Response.json({ ok: true, status: 'queued' }, { status: 202 })
-      },
-    },
-  })
-
-  const response = await app.request('/api/docs/import/previews', {
-    body: JSON.stringify({ community: 'home', repoUrl: 'https://github.com/acme/docs' }),
-    headers: {
-      Authorization: 'Bearer workspace-service-token',
-      'Content-Type': 'application/json',
-      'X-Groupher-User-Authorization': `Bearer ${userToken}`,
-      'x-groupher-user-ref': 'spoofed-user',
-    },
-    method: 'POST',
-  })
-
-  assert.equal(response.status, 202)
-  assert.equal((calls[0] as { userRef: string }).userRef, userRef)
-})
-
-test('preview read and delete pass path params and owner scope', async () => {
-  const calls: unknown[] = []
-  const app = createApp({
-    handlers: {
-      cancelPreview: async (previewRef, community, owner) => {
-        calls.push(['cancel', previewRef, community, owner])
-        return Response.json({ ok: true })
-      },
-      getPreview: async (previewRef, community, owner) => {
-        calls.push(['get', previewRef, community, owner])
+      uploadArchive: async (_request, token) => {
+        received.push(token)
         return Response.json({ ok: true })
       },
     },
   })
-  const headers = {
-    Authorization: 'Bearer workspace-service-token',
-    'X-Groupher-User-Authorization': `Bearer ${userToken}`,
-    'x-groupher-user-ref': 'user-1',
+  const path =
+    '/api/docs/import/archives?communityRef=cm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&sourceKey=manual'
+  const request = { method: 'POST', headers: { Authorization: 'Bearer workspace-service-token' } }
+  assert.equal((await app.request(path, request)).status, 401)
+  const response = await app.request(path, {
+    ...request,
+    headers: {
+      ...request.headers,
+      'X-Groupher-User-Authorization': 'Bearer ' + userToken,
+      'x-groupher-user-ref': 'spoofed',
+    },
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+  assert.deepEqual(received, [userToken])
+})
+
+test('package files and Plan snapshots reject browser credentials', async () => {
+  const app = createApp({ dispatchTokenVerifier: serviceTokenVerifier })
+  for (const path of ['package-file', 'difference-body', 'preview', 'export']) {
+    const response = await app.request('/internal/import/' + path, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer workspace-service-token' },
+    })
+    assert.equal(response.status, 401)
   }
-
-  assert.equal(
-    (
-      await app.request('/api/docs/import/previews/prv_123?community=home', {
-        headers,
-        method: 'GET',
-      })
-    ).status,
-    200,
-  )
-  assert.equal(
-    (
-      await app.request('/api/docs/import/previews/prv_123?community=home', {
-        headers,
-        method: 'DELETE',
-      })
-    ).status,
-    200,
-  )
-
-  assert.deepEqual(calls, [
-    ['get', 'prv_123', 'home', { serviceSubject: 'service:workspace', userRef }],
-    ['cancel', 'prv_123', 'home', { serviceSubject: 'service:workspace', userRef }],
-  ])
 })
 
-test('apply route passes the preview ref and full auth options', async () => {
-  const calls: unknown[] = []
+test('only Phoenix service identity may request ZIP generation', async () => {
   const app = createApp({
+    dispatchTokenVerifier: {
+      verify: async (token, scope) => ({
+        audience: 'worker:import-api',
+        subject: token,
+        tokenId: 'test',
+        scopes: new Set([scope]),
+      }),
+    },
     handlers: {
-      applyPreview: async (_request, previewRef, options) => {
-        calls.push([previewRef, options])
-        return Response.json({ jobRef: 'job-1', ok: true, status: 'STAGING' }, { status: 202 })
-      },
+      exportDocs: async (request) =>
+        new Response(await request.arrayBuffer(), {
+          headers: { 'content-type': 'application/zip' },
+        }),
     },
   })
-
-  const response = await app.request('/api/docs/import/previews/prv_123/apply', {
-    body: JSON.stringify({ community: 'home', selectedSourceIds: ['source-1'] }),
-    headers: {
-      Authorization: 'Bearer workspace-service-token',
-      'Content-Type': 'application/json',
-      'X-Groupher-User-Authorization': `Bearer ${userToken}`,
-      'x-groupher-user-ref': 'user-1',
-    },
-    method: 'POST',
-  })
-
-  assert.equal(response.status, 202)
-  assert.deepEqual(calls, [
-    [
-      'prv_123',
-      {
-        backendToken: userToken,
-        previewSecret: 'preview-secret',
-        serviceSubject: 'service:workspace',
-        userRef,
-      },
-    ],
-  ])
+  const path = '/internal/import/export'
+  const headers = { Authorization: 'Bearer service:phoenix' }
+  const input = { method: 'POST', body: 'archive', headers }
+  assert.equal((await app.request(path, { ...input, headers: {} })).status, 401)
+  assert.equal(
+    (
+      await app.request(path, {
+        ...input,
+        headers: {
+          ...headers,
+          'X-Groupher-User-Authorization': 'Bearer user',
+        },
+      })
+    ).status,
+    401,
+  )
+  const response = await app.request(path, input)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'application/zip')
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+  assert.equal(await response.text(), 'archive')
 })

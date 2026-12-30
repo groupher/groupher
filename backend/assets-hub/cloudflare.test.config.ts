@@ -13,6 +13,7 @@ export default defineConfig({
     entrypoint: 'src/worker.ts',
     env: {
       ASSETS_BUCKET: bindings.r2({ name: 'assets-hub-test' }),
+      DOC_IMAGES_BUCKET: bindings.r2({ name: 'docs-images-test' }),
       GENERATED_IMAGE_BATCHES: bindings.durableObject({
         worker: 'assets-hub-test',
         exportName: 'GeneratedImageBatchDO',

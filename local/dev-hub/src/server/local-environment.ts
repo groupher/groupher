@@ -28,6 +28,7 @@ export const MANAGED_ENV_KEYS = new Set([
   'ASSETS_HUB_CAPABILITY_SECRET',
   'ASSETS_HUB_CORS_ORIGIN',
   'ASSETS_HUB_DELETE_ENDPOINT',
+  'ASSETS_HUB_DOCS_ENDPOINT',
   'ASSETS_HUB_LOCAL_STORAGE_DIR',
   'ASSETS_HUB_RUNTIME',
   'ASSETS_HUB_ENDPOINT',
@@ -579,6 +580,7 @@ const createInitialState = (repoRoot: string): TLocalEnvironmentState => {
     'auth:session-secret': randomBytes(32).toString('base64url'),
     'assets-hub:capability-secret': randomBytes(32).toString('base64url'),
     'import:preview-secret': randomBytes(32).toString('base64url'),
+    'import:completion-secret': randomBytes(32).toString('base64url'),
     'mcp:proof-private-jwk': newMcpProofKey(),
     'phoenix:jwt-secret': randomBytes(32).toString('base64url'),
     'press:metric-ip-salt': randomBytes(32).toString('base64url'),
@@ -618,9 +620,12 @@ const reconcileServiceCredentials = (state: TLocalEnvironmentState): TLocalEnvir
       changed = true
     }
   }
-  const secrets = state.secrets['mcp:proof-private-jwk']
+  let secrets = state.secrets['mcp:proof-private-jwk']
     ? state.secrets
     : { ...state.secrets, 'mcp:proof-private-jwk': newMcpProofKey() }
+  if (!secrets['import:completion-secret']) {
+    secrets = { ...secrets, 'import:completion-secret': randomBytes(32).toString('base64url') }
+  }
   return changed || secrets !== state.secrets ? { ...state, secrets, serviceCredentials } : state
 }
 

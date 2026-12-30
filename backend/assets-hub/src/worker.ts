@@ -23,6 +23,8 @@ import {
   verifyReviewReadCapability,
   verifyAttachmentReadCapability,
 } from './capability'
+import { r2DocImages } from './doc-image-r2'
+import { docImageScope, handleDocImage } from './doc-images'
 import { GeneratedImageBatchDO } from './generated-batch-do'
 import {
   fetchAssetOriginInfo,
@@ -677,7 +679,7 @@ const consumeAssetDeletes = async (batch: MessageBatch<unknown>, env: Env) => {
 }
 
 export default {
-  fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env) {
     const url = new URL(request.url)
 
     if (url.pathname === '/health') {
@@ -692,6 +694,15 @@ export default {
           status: check.status,
         }),
       )
+    }
+
+    const docImage = url.pathname.match(/^\/internal\/assets\/docs-import\/([^/]+)$/)
+    if (docImage) {
+      const scope = docImageScope(request.method)
+      if (!scope) return new Response(null, { status: 405 })
+      const authError = await authorizeInternalRequest(request, env, scope)
+      if (authError) return new Response(null, { status: authError })
+      return handleDocImage(request, docImage[1]!, r2DocImages(env.DOC_IMAGES_BUCKET))
     }
 
     if (url.pathname === '/internal/assets/delete') return enqueueAssetDelete(request, env)
