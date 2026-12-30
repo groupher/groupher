@@ -54,3 +54,29 @@ it('rejects withdrawn nodes and mismatched article bindings', async () => {
   loadDocNode.mockResolvedValue({ ...page, docId: 'other' })
   await expect(detail(input)).rejects.toMatchObject({ isNotFound: true })
 })
+
+const head = Detail.options.head as unknown as (args: {
+  loaderData: { doc: { id: string }; restricted: null }
+  params: typeof input.params
+  matches: unknown[]
+  match: { search: { collection?: string; node?: string } }
+}) => { links: { rel: string; href: string }[] }
+
+it('keeps the authorized node in the detail canonical on both public hosts', async () => {
+  loadDocNode.mockResolvedValue(page)
+  const loaderData = (await detail(input)) as { doc: { id: string }; restricted: null }
+  const args = { loaderData, params: input.params, match: { search: input.deps } }
+  expect(head({ ...args, matches: [] }).links).toEqual([
+    { rel: 'canonical', href: '/home/doc/23/setup?collection=cloud&node=setup' },
+  ])
+  const matches = [{ loaderData: { requestContext: { customDomain: true } } }]
+  const match = { search: { collection: 'cloud', node: 'setup&other=1' } }
+  loadDocNode.mockResolvedValue({ ...page, id: match.search.node })
+  const customData = (await detail({ ...input, deps: match.search })) as typeof loaderData
+  expect(head({ ...args, loaderData: customData, matches, match }).links).toEqual([
+    { rel: 'canonical', href: '/doc/23/setup?collection=cloud&node=setup%26other%3D1' },
+  ])
+  expect(head({ ...args, matches: [], match: { search: { collection: 'cloud' } } }).links).toEqual([
+    { rel: 'canonical', href: '/home/doc/23/setup?collection=cloud' },
+  ])
+})

@@ -53,15 +53,22 @@ export const Route = createFileRoute('/$community/doc/$id/$slug')({
     links: [
       {
         rel: 'canonical',
-        href: collectionHref(
+        href: detailCanonical(
           communityPublicPath(params.community, `/doc/${params.id}/${params.slug}`, matches),
           match.search.collection,
+          loaderData?.doc ? match.search.node : undefined,
         ),
       },
     ],
   }),
   component: DocArticle,
 })
+
+// 未列出页面只能通过已授权的节点直达，canonical 必须保留该定位。
+function detailCanonical(path: string, collection?: string, node?: string) {
+  const href = collectionHref(path, collection)
+  return collection && node ? `${href}&node=${encodeURIComponent(node)}` : href
+}
 
 function DocArticle() {
   const { restricted } = Route.useLoaderData()
