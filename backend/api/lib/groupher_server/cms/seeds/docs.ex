@@ -59,6 +59,11 @@ defmodule GroupherServer.CMS.Seeds.Docs do
 
   @doc "Edits and publishes a seed Doc against its current Public Snapshot."
   def update(community, article_id, attrs, actor, command_id) do
+    update(community, article_id, attrs, actor, actor, command_id)
+  end
+
+  @doc "由正文编辑者保存默认副本，再由队列管理员入队并发布。两个角色分别通过原有权限检查。"
+  def update(community, article_id, attrs, editor, publisher, command_id) do
     attrs = content_attrs(attrs)
 
     Repo.transact(fn ->
@@ -73,7 +78,7 @@ defmodule GroupherServer.CMS.Seeds.Docs do
                community,
                article_id,
                public.snapshot_id,
-               actor,
+               editor,
                Ecto.UUID.generate()
              ),
            work = Repo.get!(ArticleWorkingCopy, edit.working_copy_id),
@@ -85,10 +90,10 @@ defmodule GroupherServer.CMS.Seeds.Docs do
                work.id,
                attrs,
                work.revision,
-               actor,
+               editor,
                Ecto.UUID.generate()
              ) do
-        publish(community, article, work, actor, command_id)
+        publish(community, article, work, publisher, command_id)
       end
     end)
   end
