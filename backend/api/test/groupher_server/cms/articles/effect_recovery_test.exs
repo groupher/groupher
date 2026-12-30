@@ -233,6 +233,7 @@ defmodule GroupherServer.Test.CMS.Articles.EffectRecoveryTest do
       Repo.insert!(
         DocsReleaseTreeSnapshot.changeset(%DocsReleaseTreeSnapshot{}, %{
           community_id: doc.community.id,
+          collection_id: doc.community.docs_collection_id,
           tree_json: %{"version" => 1, "nodes" => []},
           created_at: DateTime.utc_now(:second)
         })
@@ -242,6 +243,7 @@ defmodule GroupherServer.Test.CMS.Articles.EffectRecoveryTest do
       Repo.insert!(
         DocsRelease.changeset(%DocsRelease{}, %{
           community_id: doc.community.id,
+          collection_id: doc.community.docs_collection_id,
           tree_snapshot_id: snapshot.id,
           queue_revision: 1,
           base_release_id: base,
