@@ -62,8 +62,10 @@ export const isPlatformHost = (hostname: string): boolean => {
 /** Public API paths shared by frontend transports and platform routing. */
 export const BROWSER_GRAPHQL_ROUTE = '/graphql'
 
+const AUTH_API_ROOT = '/api/auth'
+
 export const API_ROUTE = {
-  AUTH: '/api/auth',
+  AUTH: AUTH_API_ROOT,
   ARTIMENT_IMPORT: '/api/artiment/import',
   DOCS_IMPORT_ARCHIVES: '/api/docs/import/archives',
   DOCS_ASSETS: '/api/docs/assets',
@@ -75,20 +77,20 @@ export const API_ROUTE = {
 
 /** Auth service routes shared by the service and browser clients. */
 export const AUTH_ROUTE = {
-  ROOT: API_ROUTE.AUTH,
-  WILDCARD: `${API_ROUTE.AUTH}/*`,
-  SESSION: `${API_ROUTE.AUTH}/session`,
-  TOKEN_REFRESH: `${API_ROUTE.AUTH}/token/refresh`,
-  SESSIONS: `${API_ROUTE.AUTH}/sessions`,
-  SESSION_REVOKE_OTHERS: `${API_ROUTE.AUTH}/sessions/revoke-others`,
-  LOGOUT: `${API_ROUTE.AUTH}/logout`,
-  TEST_LOGIN: `${API_ROUTE.AUTH}/test-login`,
-  ACCOUNTS: `${API_ROUTE.AUTH}/accounts`,
-  ACCOUNT_LINK: `${API_ROUTE.AUTH}/accounts/:provider/link`,
-  ACCOUNT_CALLBACK: `${API_ROUTE.AUTH}/accounts/:provider/callback`,
-  ACCOUNT_UNLINK: `${API_ROUTE.AUTH}/accounts/:publicRef/unlink`,
-  SESSION_REVOKE: `${API_ROUTE.AUTH}/sessions/:publicRef/revoke`,
-  accountCallback: (provider: string) => `${API_ROUTE.AUTH}/accounts/${provider}/callback`,
+  ROOT: AUTH_API_ROOT,
+  WILDCARD: `${AUTH_API_ROOT}/*`,
+  SESSION: `${AUTH_API_ROOT}/session`,
+  TOKEN_REFRESH: `${AUTH_API_ROOT}/token/refresh`,
+  SESSIONS: `${AUTH_API_ROOT}/sessions`,
+  SESSION_REVOKE_OTHERS: `${AUTH_API_ROOT}/sessions/revoke-others`,
+  LOGOUT: `${AUTH_API_ROOT}/logout`,
+  TEST_LOGIN: `${AUTH_API_ROOT}/test-login`,
+  ACCOUNTS: `${AUTH_API_ROOT}/accounts`,
+  ACCOUNT_LINK: `${AUTH_API_ROOT}/accounts/:provider/link`,
+  ACCOUNT_CALLBACK: `${AUTH_API_ROOT}/accounts/:provider/callback`,
+  ACCOUNT_UNLINK: `${AUTH_API_ROOT}/accounts/:publicRef/unlink`,
+  SESSION_REVOKE: `${AUTH_API_ROOT}/sessions/:publicRef/revoke`,
+  accountCallback: (provider: string) => `${AUTH_API_ROOT}/accounts/${provider}/callback`,
 } as const
 
 export const COMMUNITY_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -137,7 +139,7 @@ export const isLandingStaticAssetPath = (pathname: string): boolean =>
 
 /** Identifies the Auth service's public API path family. */
 export const isAuthRoute = (pathname: string): boolean =>
-  pathname === API_ROUTE.AUTH || pathname.startsWith(`${API_ROUTE.AUTH}/`)
+  pathname === AUTH_API_ROOT || pathname.startsWith(`${AUTH_API_ROOT}/`)
 
 /** Identifies GraphQL execution and public Widget paths handled by Phoenix. */
 export const isGraphqlRoute = (pathname: string): boolean =>
