@@ -431,6 +431,23 @@
       ]
     }
   },
+  "Query.docsCollections": {
+    "action": "doc.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "public",
+    "channels": ["api", "manual_mcp", "oauth"],
+    "existingGrant": "doc.read",
+    "returns": "DocsCollections!",
+    "arguments": ["community:String!"],
+    "types": {
+      "DocsCollections": ["defaultCollectionId:ID!", "collections:[DocsCollection!]!"],
+      "ID": "scalar",
+      "DocsCollection": ["id:ID!", "slug:String!", "title:String!"],
+      "String": "scalar"
+    }
+  },
   "Query.docPublicTree": {
     "action": "doc.read",
     "effect": "read",
@@ -440,7 +457,7 @@
     "channels": ["api", "manual_mcp", "oauth"],
     "existingGrant": "doc.read",
     "returns": "DocPublicTree",
-    "arguments": ["community:String!"],
+    "arguments": ["community:String!", "collectionId:ID!"],
     "types": {
       "DocPublicTree": ["tabs:[DocPublicTreeNode]"],
       "DocPublicTreeNode": [
@@ -471,7 +488,7 @@
     "channels": ["api", "manual_mcp", "oauth"],
     "existingGrant": "doc.read",
     "returns": "DocCover",
-    "arguments": ["community:String!", "view:DocCoverView = PUBLIC"],
+    "arguments": ["community:String!", "collectionId:ID!", "view:DocCoverView = PUBLIC"],
     "types": {
       "DocCover": ["cards:[DocCoverCard!]!", "pinnedDocs:[DocCoverPinnedDoc!]!"],
       "DocCoverCard": ["title:String!", "items:[DocCoverCardItem!]!"],

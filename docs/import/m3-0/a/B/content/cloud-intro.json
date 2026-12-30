@@ -1,0 +1,22 @@
+[
+  {
+    "type": "p",
+    "children": [
+      {
+        "text": "快速开始"
+      },
+      {
+        "type": "a",
+        "target": {
+          "sourceCollectionKey": "desktop",
+          "nodeKey": "intro"
+        },
+        "children": [
+          {
+            "text": "切换平台"
+          }
+        ]
+      }
+    ]
+  }
+]

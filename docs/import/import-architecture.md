@@ -1,5 +1,9 @@
 # Import 总体架构
 
+> **M2 历史记录。** Docs M2 工作树在既有预览、应用和任务查询中显式携带 collectionId。Worker 将目标绑定到预览与执行尝试，Phoenix 核验归属，任务和来源映射按目标隔离。当时由 Worker 管理临时预览，确认后 Phoenix 创建 Job。现行流程由 Phoenix 先创建 Job，再派发分析与执行。详见[当前入口](README.md#当前入口)和[单元提交事务](../../backend/api/lib/groupher_server/cms/doc_tree/workflows/import.ex)。
+>
+> M3 将首次分析也纳入用户任务，计划、产物和执行尝试的职责见[独立重构方案](roadmap/import-architecture-refactor.md)。这是下一阶段设计，不能据此直接变更现有客户端。
+
 > Runtime update (2026-10-26): production uses the Cloudflare `import` Worker,
 > R2 and Cloudflare Workflows. Current runtime details are recorded in the [migration runbook](roadmap/cloudflare-workers-migration-plan.md).
 > Phoenix remains the authority for authorization, ImportJob and final writes.

@@ -1,0 +1,26 @@
+[
+  {
+    "type": "p",
+    "children": [
+      {
+        "text": "安装前请"
+      },
+      {
+        "text": "备份",
+        "bold": true
+      },
+      {
+        "text": "配置。"
+      }
+    ]
+  },
+  {
+    "type": "img",
+    "assetKey": "diagram",
+    "children": [
+      {
+        "text": ""
+      }
+    ]
+  }
+]

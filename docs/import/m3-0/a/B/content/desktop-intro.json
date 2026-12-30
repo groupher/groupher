@@ -1,0 +1,33 @@
+[
+  {
+    "type": "p",
+    "children": [
+      {
+        "text": "快速开始"
+      },
+      {
+        "type": "a",
+        "target": {
+          "sourceCollectionKey": "cloud",
+          "nodeKey": "intro"
+        },
+        "children": [
+          {
+            "text": "切换平台"
+          }
+        ]
+      },
+      {
+        "type": "a",
+        "target": {
+          "contentKey": "setup"
+        },
+        "children": [
+          {
+            "text": "安装"
+          }
+        ]
+      }
+    ]
+  }
+]

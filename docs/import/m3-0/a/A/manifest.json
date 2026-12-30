@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "sourceKey": "product-manual",
+  "scope": "public",
+  "contents": [
+    {
+      "contentKey": "setup",
+      "codec": "plate-v1",
+      "path": "content/setup.json",
+      "digest": "1c6cf6c03cc842a315655ad462ad5e6b3d29e84f0477a06b0ecc6b1e551307a7"
+    }
+  ],
+  "assets": [
+    {
+      "assetKey": "diagram",
+      "path": "assets/setup.png",
+      "digest": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    }
+  ],
+  "collections": [
+    {
+      "sourceCollectionKey": "desktop",
+      "title": "Desktop",
+      "slug": "desktop",
+      "tabs": [
+        {
+          "nodeKey": "guide",
+          "title": "指南",
+          "groups": [
+            {
+              "nodeKey": "start",
+              "title": "入门",
+              "pages": [
+                {
+                  "type": "page",
+                  "nodeKey": "intro",
+                  "contentKey": "setup",
+                  "title": "安装",
+                  "hidden": false,
+                  "unlisted": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "nodeKey": "intro"
+        }
+      ]
+    }
+  ]
+}

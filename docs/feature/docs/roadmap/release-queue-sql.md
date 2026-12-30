@@ -2,6 +2,8 @@
 
 > 2026-12-18，设计待实施。当前合同见 [Docs](../README.md)。本文覆盖从 Dash 点击发布到公开读回、命令重放及后台交付。
 
+后续实施批次与验收统一见 [Docs 架构重构方案](architecture-refactor.md)。本文保留单篇 GraphQL 样本及原始优化建议。
+
 ## 一篇文档为什么执行 276 条 SQL
 
 [PR #646 的 CI 样本](https://github.com/groupher/groupher/actions/runs/50087235238)来自提交 `2a05cbe71`。站点所有者发布一篇队列草稿，包含目录变更。首次请求有 225 次 SELECT、23 次 INSERT、16 次 UPDATE、12 次 DELETE，另有 BEGIN、COMMIT。265 条在事务内。同一命令重放共 14 条。查询累计约 80.2 ms，单次样本不能代表生产 p95。

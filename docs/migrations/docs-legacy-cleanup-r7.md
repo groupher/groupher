@@ -29,6 +29,18 @@
 - Content Publish 合同 10 个测试、Core Publisher 4 个测试通过。
 - Core 类型检查通过；后端去旧代码后的完整聚焦回归和 GraphQL 重新生成尚未完成。
 
+### 导入回归入口
+
+R7 的 `scripts/docs_import_r7_verify.exs` 仅用于复核当时版本的隔离验收记录。该脚本依赖旧任务和暂存接口，当前版本按社区任务、冻结计划与执行单元验证导入。历史结果以本节记录为准。
+
+在 `backend/api` 的隔离测试环境中执行以下回归，分别检查[任务重放和版本复核](../../backend/api/test/groupher_server/cms/import/job_dispatch_test.exs)、[单元写入和事务回滚](../../backend/api/test/groupher_server/cms/import/unit_writer_test.exs)以及[跨社区重导与公开正文隔离](../../backend/api/test/groupher_server/cms/import/cross_community_roundtrip_test.exs)。
+
+```sh
+mix test test/groupher_server/cms/import/job_dispatch_test.exs \
+  test/groupher_server/cms/import/unit_writer_test.exs \
+  test/groupher_server/cms/import/cross_community_roundtrip_test.exs
+```
+
 ## 去旧模型后的隔离回归（2026-11-12）
 
 隔离库 `groupher_docs_b0_r06_final` 已迁移至 `20261112220000`，旧 Branch 表已移除。

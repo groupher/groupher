@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Groupher Docs 原生包 v2 清单",
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^(?![A-Za-z]:)(?!.*[\\\\\\u0000-\\u001f])(?!(?:.*/)?\\.{1,2}(?:/|$))[^/]+(?:/[^/]+)*$"
+    },
+    "content": {
+      "type": "object",
+      "properties": {
+        "contentKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "codec": {
+          "const": "plate-v1"
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "digest": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["contentKey", "codec", "path", "digest"],
+      "additionalProperties": false
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "assetKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "digest": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["assetKey", "path", "digest"],
+      "additionalProperties": false
+    },
+    "collection": {
+      "type": "object",
+      "properties": {
+        "sourceCollectionKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tab"
+          }
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pin"
+          }
+        }
+      },
+      "required": ["sourceCollectionKey", "title", "slug", "tabs", "pins"],
+      "additionalProperties": false
+    },
+    "pin": {
+      "type": "object",
+      "properties": {
+        "nodeKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["nodeKey"],
+      "additionalProperties": false
+    },
+    "tab": {
+      "type": "object",
+      "properties": {
+        "nodeKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        }
+      },
+      "required": ["nodeKey", "title", "groups"],
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "properties": {
+        "nodeKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        }
+      },
+      "required": ["nodeKey", "title", "pages"],
+      "additionalProperties": false
+    },
+    "entry": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/page"
+        },
+        {
+          "$ref": "#/$defs/link"
+        },
+        {
+          "$ref": "#/$defs/nestedGroup"
+        }
+      ]
+    },
+    "nestedGroup": {
+      "type": "object",
+      "properties": {
+        "nodeKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "group"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        }
+      },
+      "required": ["nodeKey", "title", "type", "pages"],
+      "additionalProperties": false
+    },
+    "page": {
+      "type": "object",
+      "properties": {
+        "nodeKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "page"
+        },
+        "contentKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "unlisted": {
+          "type": "boolean"
+        }
+      },
+      "required": ["nodeKey", "title", "type", "contentKey"],
+      "additionalProperties": false
+    },
+    "link": {
+      "type": "object",
+      "properties": {
+        "nodeKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "link"
+        },
+        "anchor": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^#\\\\\\s\\u0000-\\u001f\\u007f]+$"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        }
+      },
+      "required": ["nodeKey", "title", "type", "target"],
+      "additionalProperties": false
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "sourceCollectionKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nodeKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contentKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["sourceCollectionKey", "nodeKey", "contentKey"],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "sourceKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "enum": ["draft", "public"]
+    },
+    "contents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/content"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "collections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/collection"
+      },
+      "minItems": 1
+    }
+  },
+  "required": ["version", "sourceKey", "scope", "contents", "assets", "collections"],
+  "additionalProperties": false
+}
