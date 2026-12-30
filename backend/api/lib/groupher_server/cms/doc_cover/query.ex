@@ -143,9 +143,9 @@ defmodule GroupherServer.CMS.DocCover.Query do
   end
 
   defp authorize_view(%Community{} = community, :dashboard, %User{} = actor) do
-    case CMS.Gate.access_check(actor, :manage_docs, community) do
-      {:ok, _canonical} -> {:ok, :pass}
-      {:error, decision} -> {:error, decision}
+    with {:ok, :pass} <- authorize_view(community, :public, actor),
+         {:ok, _canonical} <- CMS.Gate.access_check(actor, :manage_docs, community) do
+      {:ok, :pass}
     end
   end
 

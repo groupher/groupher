@@ -246,8 +246,9 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   end
 
   @doc "读取选定集合的文档封面。"
-  def doc_cover(_root, %{community: %Community{} = community} = args, %{context: context}) do
-    with {:ok, cover} <- CMS.doc_cover(community, doc_cover_view(args), args[:cur_user]) do
+  def doc_cover(_root, %{community: %Community{} = community} = args, %{context: context} = info) do
+    with {:ok, cover} <-
+           CMS.doc_cover(community, doc_cover_view(args), PublicAdmission.viewer(info)) do
       GroupherServerWeb.GraphQL.PublicResult.cover(cover, context)
     end
   end

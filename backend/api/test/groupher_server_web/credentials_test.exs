@@ -1686,6 +1686,7 @@ defmodule GroupherServerWeb.CredentialsTest do
     requests = [
       {"docsCollections", Map.take(vars, [:community]), selection("docsCollections")},
       {"docPublicTree", vars, selection("docPublicTree")},
+      {"docCover", vars, selection("docCover")},
       {"docPublicNode", Map.put(vars, :nodeId, page.node_id), "id docId"}
     ]
 
@@ -1694,7 +1695,7 @@ defmodule GroupherServerWeb.CredentialsTest do
       conn |> post("/graphql", body) |> json_response(200)
     end
 
-    for {root, _, _} = request <- Enum.take(requests, 2) do
+    for {root, _, _} = request <- Enum.take(requests, 3) do
       assert %{"data" => %{^root => payload}} = read.(api, request)
       assert is_map(payload)
     end

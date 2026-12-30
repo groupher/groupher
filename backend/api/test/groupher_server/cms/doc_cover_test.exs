@@ -202,14 +202,33 @@ defmodule GroupherServer.Test.CMS.DocCoverTest do
     {:ok, reader} = db_insert(:user)
     private = %{action: :private, user_id: 0, member_id: 0, boundary: 0}
 
-    assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), private)
+    # 已发布的文档不能通过切换隐私设置转为私有，单独构造现有私有社区的成员边界。
+    Repo.insert_all(
+      "private_communities",
+      [%{community_id: site.id, boundary: 1, operation_ref: Ecto.UUID.bingenerate()}],
+      prefix: "cms"
+    )
+
+    Repo.insert_all(
+      "private_community_members",
+      [
+        %{
+          community_id: site.id,
+          user_id: owner.id,
+          opened_boundary: 1,
+          opened_operation_ref: Ecto.UUID.bingenerate()
+        }
+      ],
+      prefix: "cms"
+    )
+
     grant = %{private | action: :grant, user_id: reader.id, boundary: 1}
 
     assert {:ok, %{receipt: %{"member_id" => member}}} =
              CMS.update_private_membership(site, owner, Ecto.UUID.generate(), grant)
 
     assert {:error, _} = DocCover.read(site)
-    assert {:error, _} = DocCover.read(site, :dashboard, reader)
+    assert {:error, _} = DocCover.read(site, :dashboard, nil)
 
     for actor <- [owner, reader] do
       assert {:ok, %{cards: [%{items: []}], pinned_docs: [%{node_id: ^node_id, href: ^href}]}} =
@@ -222,6 +241,7 @@ defmodule GroupherServer.Test.CMS.DocCoverTest do
     revoke = %{grant | action: :revoke, member_id: member, boundary: 2}
     assert {:ok, _} = CMS.update_private_membership(site, owner, Ecto.UUID.generate(), revoke)
     assert {:error, _} = DocCover.read(site, :public, reader)
+    assert {:error, _} = DocCover.read(site, :dashboard, reader)
   end
 
   defp publish_group(community, group, title) do
