@@ -128,6 +128,7 @@
 {:query, :doc, "doc.read", nil}
 {:query, :doc_cover, "doc.read", nil}
 {:query, :doc_page, "doc.read", nil}
+{:query, :doc_public_node, "doc.read", nil}
 {:query, :doc_public_tree, "doc.read", nil}
 {:query, :docs_collections, "doc.read", nil}
 {:query, :mcp_call, "mcp.insights.read", nil}

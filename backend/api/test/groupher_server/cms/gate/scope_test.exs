@@ -66,13 +66,13 @@ defmodule GroupherServer.Test.CMS.Gate.ScopeTest do
       refute sql =~ ~s(JOIN "cms"."posts")
       refute sql =~ ~s(JOIN "cms"."blogs")
       refute sql =~ "is_deleted"
-      refute sql =~ "archived_at"
       refute sql =~ "is_archived"
       assert sql =~ "pending"
       assert ["active", "read_only"] in params
     end
 
     {threaded_sql, threaded_params} = to_sql(threaded)
+    refute threaded_sql =~ "archived_at"
     assert threaded_sql =~ "thread"
     assert "post" in threaded_params
 
@@ -83,10 +83,12 @@ defmodule GroupherServer.Test.CMS.Gate.ScopeTest do
     {doc_sql, _doc_params} = to_sql(doc)
     assert doc_sql =~ ~s(JOIN "cms"."article_lifecycles")
     refute doc_sql =~ "doc_branches"
+    assert doc_sql =~ ~r/JOIN "cms"\."docs_collections" AS (\w+).*\1\."archived_at" IS NULL/
 
     {all_sql, _all_params} = to_sql(contextless)
     assert all_sql =~ ~s(JOIN "cms"."article_lifecycles")
     refute all_sql =~ "doc_branches"
+    assert all_sql =~ ~r/JOIN "cms"\."docs_collections" AS (\w+).*\1\."archived_at" IS NULL/
   end
 
   test "Comment rejects an unknown thread and Document requires a thread" do

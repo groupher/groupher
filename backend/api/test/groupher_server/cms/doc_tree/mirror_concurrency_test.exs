@@ -500,12 +500,12 @@ defmodule GroupherServer.CMS.DocTree.MirrorConcurrencyTest do
   def pause_after_lock(
         _event,
         _measurements,
-        %{query: query, params: [keys], result: {:ok, _}},
+        %{query: query, params: params, result: {:ok, _}},
         {parent, ref, pid, key}
       ) do
-    # 标量锁传一个整数，批量锁传一个 bigint[]。只在目标文章的独占锁成功后暂停。
+    # 仅在当前任务成功取得目标文章的独占锁后暂停。
     if self() == pid and String.contains?(query, "pg_advisory_xact_lock(") and
-         key in List.wrap(keys) do
+         key in params do
       send(parent, {ref, :locked})
 
       receive do
