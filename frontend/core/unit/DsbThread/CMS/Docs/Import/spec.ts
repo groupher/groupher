@@ -33,11 +33,21 @@ export const DECISIONS = [
   'confirmMappingUseSource',
 ] as const
 
-export type TImportDecision = {
+export type TNavigationDecision = {
   targetKey: string
-  contentKey: string
-  action: (typeof DECISIONS)[number]
+  sourceCollectionKey: string
+  nodeKey: string
+  contentKey?: never
+  action: 'keepLocal' | 'useSource'
 }
+
+export type TImportDecision =
+  | TNavigationDecision
+  | {
+      targetKey: string
+      contentKey: string
+      action: (typeof DECISIONS)[number]
+    }
 
 export type TReview = Pick<TImportJob, 'jobId' | 'planRevision' | 'expiresAt'>
 

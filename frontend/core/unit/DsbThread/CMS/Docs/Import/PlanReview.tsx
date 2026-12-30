@@ -98,6 +98,38 @@ export default function PlanReview({
     onChange(rest)
   }
 
+  const navigation = new Map<
+    string,
+    { targetKey: string; sourceCollectionKey: string; nodeKey: string }
+  >()
+  for (const issue of plan.conflicts) {
+    const { targetKey, sourceCollectionKey, nodeKey } = issue
+    if (
+      !targetKey ||
+      !sourceCollectionKey ||
+      !nodeKey ||
+      issue.contentKey ||
+      issue.resolution ||
+      !['divergentChanges', 'retainedChanged'].includes(issue.code)
+    )
+      continue
+    navigation.set(JSON.stringify([targetKey, sourceCollectionKey, nodeKey]), {
+      targetKey,
+      sourceCollectionKey,
+      nodeKey,
+    })
+  }
+  for (const row of plan.decisions) {
+    if ('sourceCollectionKey' in row) {
+      const { targetKey, sourceCollectionKey, nodeKey } = row
+      navigation.set(JSON.stringify([targetKey, sourceCollectionKey, nodeKey]), {
+        targetKey,
+        sourceCollectionKey,
+        nodeKey,
+      })
+    }
+  }
+
   const choices = new Map<string, TImportPlan['conflicts']>()
   for (const issue of plan.conflicts) {
     if (issue.code === 'sharedIdentity' && issue.contentKey && shared.has(issue.contentKey))
@@ -284,6 +316,7 @@ export default function PlanReview({
       {plan.decisions
         .filter(
           (row) =>
+            row.contentKey !== undefined &&
             !shared.has(row.contentKey) &&
             !choices.has(JSON.stringify([row.targetKey, row.contentKey])),
         )
@@ -300,7 +333,7 @@ export default function PlanReview({
                 )
               }
               className={s.input}
-              onClick={() => choose(targetKey, contentKey, '')}
+              onClick={() => choose(targetKey, contentKey!, '')}
             >
               {t(
                 action === 'skip'
@@ -350,13 +383,52 @@ export default function PlanReview({
                 {issue.sourceCollectionKey} / {issue.nodeKey}
               </span>
             )}
-            {issue.resolution === 'fixSource' || !issue.targetKey || !issue.contentKey ? (
+            {issue.resolution === 'fixSource' ||
+            !issue.targetKey ||
+            (!issue.contentKey &&
+              !navigation.has(
+                JSON.stringify([issue.targetKey, issue.sourceCollectionKey, issue.nodeKey]),
+              )) ? (
               <span>{t('dsb.doc.bulk_import.job.fixSource')}</span>
             ) : (
               issue.resolution === 'skip' && <span>{t('dsb.doc.bulk_import.job.skipPage')}</span>
             )}
           </div>
         ))}
+      {Array.from(navigation, ([key, identity]) => {
+        const matches = (row: TImportDecision) =>
+          'sourceCollectionKey' in row &&
+          row.targetKey === identity.targetKey &&
+          row.sourceCollectionKey === identity.sourceCollectionKey &&
+          row.nodeKey === identity.nodeKey
+        const current = decisions.find(matches)
+        return (
+          <div className={s.item} key={key}>
+            <span>{titles.get(identity.targetKey) ?? identity.targetKey}</span>
+            <label className='max-w-full min-w-0 break-all'>
+              {identity.sourceCollectionKey} / {identity.nodeKey}
+              <select
+                disabled={busy}
+                className={s.input}
+                value={current?.action ?? ''}
+                onChange={(event) => {
+                  const action = event.currentTarget.value
+                  const rest = decisions.filter((row) => !matches(row))
+                  onChange(
+                    action === 'keepLocal' || action === 'useSource'
+                      ? [...rest, { ...identity, action }]
+                      : rest,
+                  )
+                }}
+              >
+                <option value=''>{t('dsb.doc.bulk_import.job.undecided')}</option>
+                <option value='keepLocal'>{t(labels.keepLocal)}</option>
+                <option value='useSource'>{t(labels.useSource)}</option>
+              </select>
+            </label>
+          </div>
+        )
+      })}
       {Array.from(choices, ([key, group]) => {
         const { targetKey, contentKey } = group[0]
         if (!targetKey || !contentKey) return null

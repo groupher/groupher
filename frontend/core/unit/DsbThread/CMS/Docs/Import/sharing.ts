@@ -8,7 +8,8 @@ export function sharedPages(plan: TImportPlan) {
       .map((issue) => issue.contentKey),
   )
   for (const item of plan.decisions) {
-    if (item.action === 'share' || item.action === 'independentCopy') keys.add(item.contentKey)
+    if (item.contentKey && (item.action === 'share' || item.action === 'independentCopy'))
+      keys.add(item.contentKey)
   }
   const groups = new Map<string, TImportOperation[]>()
   for (const row of plan.operations) {

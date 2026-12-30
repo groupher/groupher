@@ -635,3 +635,67 @@ it.each([
     expect(screen.queryAllByText('dsb.doc.bulk_import.job.shared')).toHaveLength(shared ? 1 : 0)
   },
 )
+
+it('resolves navigation conflicts separately for matching node keys in merged sources', () => {
+  const targets = [
+    { targetKey: 'guide', existingCollectionId: 'existing', sourceCollectionKeys: ['a', 'b'] },
+  ]
+  const tab = { targetKey: 'guide', sourceCollectionKey: 'a', nodeKey: 'start' }
+  const group = { ...tab, sourceCollectionKey: 'b' }
+  const onSave = vi.fn()
+  render(
+    <JobTargets
+      {...props}
+      targets={targets}
+      onSave={onSave}
+      plan={{
+        units: [],
+        operations: [],
+        decisions: [],
+        conflicts: [tab, group].map((id) => ({
+          ...id,
+          contentKey: null,
+          code: 'divergentChanges',
+        })),
+      }}
+    />,
+  )
+  expect(screen.queryByText('dsb.doc.bulk_import.job.fixSource')).toBeNull()
+  fireEvent.change(screen.getByLabelText('a / start'), { target: { value: 'keepLocal' } })
+  fireEvent.change(screen.getByLabelText('b / start'), { target: { value: 'useSource' } })
+  fireEvent.click(save())
+  expect(onSave).toHaveBeenCalledWith(targets, [
+    { ...tab, action: 'keepLocal' },
+    { ...group, action: 'useSource' },
+  ])
+  fireEvent.change(screen.getByLabelText('a / start'), { target: { value: '' } })
+  fireEvent.click(save())
+  expect(onSave).toHaveBeenLastCalledWith(targets, [{ ...group, action: 'useSource' }])
+})
+
+it('allows a saved navigation decision to be withdrawn after recomputation', () => {
+  const targets = [
+    { targetKey: 'guide', existingCollectionId: 'existing', sourceCollectionKeys: ['a'] },
+  ]
+  const onSave = vi.fn()
+  render(
+    <JobTargets
+      {...props}
+      targets={targets}
+      onSave={onSave}
+      plan={{
+        units: [],
+        operations: [],
+        conflicts: [],
+        decisions: [
+          { targetKey: 'guide', sourceCollectionKey: 'a', nodeKey: 'group', action: 'keepLocal' },
+        ],
+      }}
+    />,
+  )
+  const choice = screen.getByLabelText('a / group')
+  expect(choice).toHaveValue('keepLocal')
+  fireEvent.change(choice, { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: 'dsb.doc.bulk_import.job.recompute' }))
+  expect(onSave).toHaveBeenCalledWith(targets, [])
+})

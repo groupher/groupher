@@ -92,6 +92,21 @@ it('accepts exactly one target binding and rejects malformed projections', () =>
       },
     ],
   }
+  const navigation = {
+    targetKey: 'cloud',
+    sourceCollectionKey: 'cloud',
+    nodeKey: 'group',
+    action: 'keepLocal',
+  }
+  expect(decodeJob({ ...job, plan: { ...plan, decisions: [navigation] } }).plan?.decisions).toEqual(
+    [navigation],
+  )
+  expect(() =>
+    decodeJob({
+      ...job,
+      plan: { ...plan, decisions: [{ ...navigation, contentKey: 'ambiguous' }] },
+    }),
+  ).toThrow('INVALID_IMPORT_DECISION')
   const decoded = decodeJob({ ...job, plan }).plan
   expect(decoded?.operations[0].shared).toBe(true)
   expect(decoded?.units[0].dependencies).toEqual([

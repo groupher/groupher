@@ -155,17 +155,35 @@ function decodePlan(value: unknown): TImportJob['plan'] {
       : []
     return { unitId: item.unitId, targetKeys: item.targetKeys, dependencies }
   })
-  const decisions = value.decisions.map((item) => {
-    if (
-      !record(item) ||
-      typeof item.targetKey !== 'string' ||
-      typeof item.contentKey !== 'string'
-    ) {
+  const decisions = value.decisions.map((item): TImportDecision => {
+    if (!record(item) || typeof item.targetKey !== 'string')
       throw new Error('INVALID_IMPORT_DECISION')
-    }
     const action = DECISIONS.find((option) => option === item.action)
-    if (!action) throw new Error('INVALID_IMPORT_DECISION')
-    return { targetKey: item.targetKey, contentKey: item.contentKey, action }
+    if (
+      action &&
+      typeof item.contentKey === 'string' &&
+      item.contentKey &&
+      item.sourceCollectionKey == null &&
+      item.nodeKey == null
+    ) {
+      return { targetKey: item.targetKey, contentKey: item.contentKey, action }
+    }
+    if (
+      item.contentKey == null &&
+      typeof item.sourceCollectionKey === 'string' &&
+      item.sourceCollectionKey &&
+      typeof item.nodeKey === 'string' &&
+      item.nodeKey &&
+      (action === 'keepLocal' || action === 'useSource')
+    ) {
+      return {
+        targetKey: item.targetKey,
+        sourceCollectionKey: item.sourceCollectionKey,
+        nodeKey: item.nodeKey,
+        action,
+      }
+    }
+    throw new Error('INVALID_IMPORT_DECISION')
   })
   const operations = value.operations.map((item) => {
     if (
