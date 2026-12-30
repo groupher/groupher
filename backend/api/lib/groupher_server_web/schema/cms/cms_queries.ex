@@ -702,7 +702,6 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "按集合和节点定位已授权的公开 Page，包含未列出页。"
     field :doc_public_node, :doc_public_node do
-      meta(:open, true)
       middleware(M.Passport, action: Action.doc_read(), public: true)
       arg(:community, non_null(:string))
       arg(:collection_id, non_null(:id))
