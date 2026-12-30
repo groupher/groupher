@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 
 import { App } from './App'
 import { ScenarioHistory } from './components/ScenarioHistory'
+import { VerificationPanel } from './components/VerificationPanel'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 import './styles.css'
@@ -23,7 +24,15 @@ createRoot(root).render(
       variant='page'
       onReset={() => window.location.reload()}
     >
-      {new URLSearchParams(location.search).get('view') === 'scenarios' ? (
+      {location.pathname === '/verification' ? (
+        <main className='app-shell scenario-history'>
+          <p className='text-secondary-foreground mb-1 text-xs font-semibold tracking-widest'>
+            GROUPHER DEV HUB
+          </p>
+          <h1 className='mb-5 text-2xl font-semibold'>验证观测</h1>
+          <VerificationPanel />
+        </main>
+      ) : new URLSearchParams(location.search).get('view') === 'scenarios' ? (
         <ScenarioHistory />
       ) : (
         <App />

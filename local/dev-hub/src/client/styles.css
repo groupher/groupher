@@ -4442,6 +4442,25 @@ button.service-status-label:active {
   margin-block: 20px;
 }
 
+.scenario-history .verification-panel details {
+  margin-block: 0;
+}
+
+.verification-panel h3 {
+  font-size: 1rem;
+}
+
+.scenario-history .verification-panel button[aria-pressed] {
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+.scenario-history .verification-panel button[aria-pressed='true'] {
+  background: var(--color-secondary);
+  color: var(--color-info-foreground);
+}
+
 .scenario-history select {
   max-width: 80%;
 }
@@ -4454,4 +4473,30 @@ button.service-status-label:active {
 .scenario-history button[aria-pressed='true'] {
   font-weight: bold;
   text-decoration: underline;
+}
+
+.verification-dependencies :is(label, details) {
+  display: block;
+  background: var(--color-card);
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+}
+
+.verification-dependencies select {
+  margin-left: 0.5rem;
+  color: var(--color-info-foreground);
+}
+
+.verification-dependencies :is(ul, ol) {
+  margin-top: 0.75rem;
+  max-height: 20rem;
+  overflow: auto;
+  font-size: 0.8rem;
+  line-height: 1.8;
+}
+
+.verification-dependencies h4 {
+  font-weight: 600;
+  margin-top: 0.75rem;
 }
