@@ -71,7 +71,7 @@ const review = await sdk.importJob(identity, credential)
 
 归档来源使用 `{ platform: 'archive', sourceKey, artifactRef }`，引用由受信上传流程签发。分析完成且允许选择目标时，调用 `selectDocImportTargets({ ...identity, planRevision, targets, decisions }, credential)`。每个目标包含 `targetKey` 和 `sourceCollectionKeys`，并在 `existingCollectionId` 与 `newCollectionSpec: { name, slug, requestKey }` 中二选一。决定按 `targetKey` 和 `contentKey` 提交。
 
-核对计划后用选择结果中的新版本调用 `confirmDocImport({ ...identity, planRevision, decisions, commandId }, credential)`。版本冲突时重新获取任务并复核差异。取消使用 `cancelDocImport(identity, credential)`，可重试时使用 `retryDocImport({ ...identity, commandId }, credential)`。导入只提交草稿，公开仍由 Docs 发布流程负责。
+核对计划后用选择结果中的新版本调用 `confirmDocImport({ ...identity, planRevision, decisions, commandId }, credential)`。版本冲突时重新获取任务并复核差异。取消使用 `cancelDocImport(identity, credential)`，任务允许重试时，将当前失败代次传给 `retryDocImport({ ...identity, retryGeneration, commandId }, credential)`。同一代次响应丢失时复用原命令和代次，新失败代次使用新的命令 ID。导入只提交草稿，公开仍由 Docs 发布流程负责。
 
 这些操作走用户会话。公开 API 和 MCP 的 Docs 范围由 [公开 SDL](../../../packages/contracts/operations/public.graphql) 及 [工具合同](../../../packages/contracts/mcp/tools.contract.json) 决定。Worker 的尝试、正文暂存和提交由内部服务处理。
 

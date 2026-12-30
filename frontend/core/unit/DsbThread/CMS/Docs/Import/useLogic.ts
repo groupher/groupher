@@ -134,17 +134,22 @@ export default function useLogic(
             )
             return response.confirmDocImport
           }
-          if ('platform' in intent) {
+          if (input.type === 'start') {
             const response = await browserGraphQLRequest(
               S.start,
-              { community, source: intent, commandId: variables.commandId },
+              { community, source: input.source, commandId: variables.commandId },
               options,
             )
             return response.startDocImport
           }
           const response = await browserGraphQLRequest(
             S.retry,
-            { community, jobId: intent.jobId, commandId: variables.commandId },
+            {
+              community,
+              jobId: input.jobId,
+              retryGeneration: input.retryGeneration,
+              commandId: variables.commandId,
+            },
             options,
           )
           return response.retryDocImport

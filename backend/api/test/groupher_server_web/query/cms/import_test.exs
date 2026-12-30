@@ -83,8 +83,10 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
   }
   """
   @retry """
-  mutation RetryDocImport($community: String!, $jobId: ID!, $commandId: ID!) {
-    retryDocImport(community: $community, jobId: $jobId, commandId: $commandId) { #{@fields} }
+  mutation RetryDocImport($community: String!, $jobId: ID!, $commandId: ID!, $retryGeneration: String!) {
+    retryDocImport(
+      community: $community, jobId: $jobId, commandId: $commandId, retryGeneration: $retryGeneration
+    ) { #{@fields} }
   }
   """
 
@@ -936,7 +938,17 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
       assert %{"errorCode" => "import_intent_conflict"} =
                callback(service(ctx), "fail", %{failure | retryable: false}, 409)
 
-      vars = %{community: ctx.community.slug, jobId: id, commandId: Ecto.UUID.generate()}
+      vars = %{
+        community: ctx.community.slug,
+        jobId: id,
+        commandId: Ecto.UUID.generate(),
+        retryGeneration: generation
+      }
+
+      delayed = %{vars | commandId: Ecto.UUID.generate()}
+
+      assert %{"errors" => [_ | _]} =
+               graphql(ctx.conn, @retry, Map.delete(vars, :retryGeneration))
 
       assert %{
                "data" => %{
@@ -954,6 +966,14 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
 
       assert is_binary(next_generation) and next_generation != generation
       assert revision == failed["planRevision"]
+
+      for stale <- [delayed, %{vars | retryGeneration: next_generation}] do
+        assert %{"errors" => [%{"extensions" => %{"reasonCode" => "import_intent_conflict"}}]} =
+                 graphql(ctx.conn, @retry, stale)
+      end
+
+      assert %{"data" => %{"retryDocImport" => %{"retryGeneration" => ^next_generation}}} =
+               graphql(ctx.conn, @retry, vars)
 
       assert %{"data" => %{"importJob" => %{"retryGeneration" => ^next_generation}}} =
                graphql(ctx.conn, @job, Map.delete(vars, :commandId))

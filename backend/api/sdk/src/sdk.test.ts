@@ -123,7 +123,7 @@ describe('api sdk graphql calls', () => {
       planRevision: job.planRevision,
       decisions: select.decisions,
     }
-    const retry = { ...identity, commandId: 'retry-command' }
+    const retry = { ...identity, commandId: 'retry-command', retryGeneration: 'a'.repeat(64) }
 
     expect(await sdk.startDocImport(start, credential)).toEqual(job)
     expect(await sdk.importJob(identity, credential)).toEqual(job)
@@ -155,6 +155,31 @@ describe('api sdk graphql calls', () => {
         /jobRef|previewRef|stageDocImport|applyDocImport|failDocImport/,
       )
     }
+  })
+
+  test('重试提交预期失败代次，旧代次被拒绝后不自动重发', async () => {
+    const { calls, transport } = capture(() =>
+      Response.json({
+        errors: [{ message: 'Stale retry', extensions: { code: 'import_intent_conflict' } }],
+      }),
+    )
+    const sdk = createApiSdk({
+      endpoint: 'https://api.example.test/graphql',
+      graphqlTransport: transport,
+    })
+    const variables = {
+      community: 'demo',
+      jobId: 'job-1',
+      commandId: 'retry-command',
+      retryGeneration: 'a'.repeat(64),
+    }
+    await expect(sdk.retryDocImport(variables, { token: 'user-token' })).rejects.toMatchObject({
+      code: 'import_intent_conflict',
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0].body.variables).toEqual(variables)
+    expect(calls[0].body.query).toContain('$retryGeneration: String!')
+    expect(calls[0].body.query).toContain('retryGeneration: $retryGeneration')
   })
 
   test('leaves stale import plans rejected without automatically resubmitting', async () => {

@@ -153,7 +153,10 @@ export type ImportJob = {
 
 export type ImportJobVariables = { community: string; jobId: string }
 export type StartDocImportVariables = { community: string; source: ImportSource; commandId: string }
-export type RetryDocImportVariables = ImportJobVariables & { commandId: string }
+export type RetryDocImportVariables = ImportJobVariables & {
+  commandId: string
+  retryGeneration: string
+}
 export type SelectDocImportTargetsVariables = ImportJobVariables & {
   planRevision: number
   targets: ImportTarget[]

@@ -129,6 +129,7 @@ it('retries an eligible job with a new command identity', async () => {
   expect(request.mock.calls[1]![1]).toEqual({
     community: 'home',
     jobId: job.jobId,
+    retryGeneration: 'first',
     commandId: expect.any(String),
   })
 })
@@ -219,6 +220,12 @@ it('reuses a lost retry only for the same plan and failure generation', async ()
   await waitFor(() => expect(result.current.job?.retryGeneration).toBe('second'))
   act(() => result.current.retry())
   await waitFor(() => expect(result.current.job?.status).toBe('analyzing'))
+  const retries = request.mock.calls.filter(([operation]) => operation === 'retry')
+  expect(retries.map(([, variables]) => variables.retryGeneration)).toEqual([
+    'first',
+    'first',
+    'second',
+  ])
   const commands = request.mock.calls
     .filter(([operation]) => operation === 'retry')
     .map(([, variables]) => variables.commandId)
@@ -243,4 +250,36 @@ it.each([
   await waitFor(() => expect(result.current.job).toEqual(job))
   act(() => result.current.selectTargets([], []))
   await waitFor(() => expect(result.current.error).toBe(`dsb.doc.bulk_import.job.${key}`))
+})
+
+it('sends the original generation on the first retry from a stale tab', async () => {
+  const failed = {
+    ...job,
+    status: 'failed',
+    retryable: true,
+    actions: ['retry'],
+    retryGeneration: 'first',
+  }
+  const next = { ...failed, retryGeneration: 'second' }
+  request
+    .mockResolvedValueOnce({ importJob: failed })
+    .mockResolvedValueOnce({ importJob: next })
+    .mockResolvedValueOnce({ retryDocImport: { ...job, status: 'analyzing' } })
+    .mockRejectedValueOnce(
+      new GraphQLRequestError(new Response(), [
+        { message: 'conflict', extensions: { reasonCode: 'import_intent_conflict' } },
+      ]),
+    )
+    .mockResolvedValueOnce({ importJob: { ...job, status: 'analyzing' } })
+  const stale = mount(job.jobId)
+  await waitFor(() => expect(stale.result.current.job?.retryGeneration).toBe('first'))
+  const fresh = mount(job.jobId)
+  await waitFor(() => expect(fresh.result.current.job?.retryGeneration).toBe('second'))
+  act(() => fresh.result.current.retry())
+  await waitFor(() => expect(fresh.result.current.job?.status).toBe('analyzing'))
+  act(() => stale.result.current.retry())
+  await waitFor(() => expect(stale.result.current.job?.status).toBe('analyzing'))
+  const retries = request.mock.calls.filter(([operation]) => operation === 'retry')
+  expect(retries.map(([, variables]) => variables.retryGeneration)).toEqual(['second', 'first'])
+  expect(retries[0][1].commandId).not.toBe(retries[1][1].commandId)
 })

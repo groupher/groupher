@@ -3764,7 +3764,9 @@ defmodule GroupherServer.CMS do
   defdelegate cancel_doc_import(community, job_id, actor), to: Import.Entry, as: :cancel
 
   @doc "按新命令重试可恢复的导入失败。"
-  defdelegate retry_doc_import(community, job_id, actor, command_id), to: Import.Entry, as: :retry
+  defdelegate retry_doc_import(community, job_id, actor, command_id, generation),
+    to: Import.Entry,
+    as: :retry
 
   @doc "管理人员读取待复核的历史映射及当前文章证据。"
   defdelegate review_doc_import_mapping(community, actor, input),

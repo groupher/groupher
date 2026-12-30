@@ -78,6 +78,7 @@ defmodule GroupherServerWeb.Schema.CMS.Import do
     end
 
     field :retry_doc_import, non_null(:import_job) do
+      arg(:retry_generation, non_null(:string))
       arg(:community, non_null(:string))
       arg(:job_id, non_null(:id))
       arg(:command_id, non_null(:id))

@@ -2343,7 +2343,7 @@ type RootMutationType {
 
   cancelDocImport(community: String!, jobId: ID!): ImportJob!
 
-  retryDocImport(community: String!, jobId: ID!, commandId: ID!): ImportJob!
+  retryDocImport(retryGeneration: String!, community: String!, jobId: ID!, commandId: ID!): ImportJob!
 
   confirmDocImport(
     community: String!, jobId: ID!, planRevision: Int!, commandId: ID!, decisions: [ImportDecisionInput!]!

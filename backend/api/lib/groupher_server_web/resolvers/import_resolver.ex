@@ -86,8 +86,15 @@ defmodule GroupherServerWeb.Resolvers.Import do
     CMS.cancel_doc_import(community, id, info.context.cur_user) |> result()
   end
 
-  def retry(_, %{community: community, job_id: id, command_id: command_id}, info) do
-    CMS.retry_doc_import(community, id, info.context.cur_user, command_id) |> result()
+  def retry(_, %{community: community, job_id: id} = args, info) do
+    CMS.retry_doc_import(
+      community,
+      id,
+      info.context.cur_user,
+      args.command_id,
+      args.retry_generation
+    )
+    |> result()
   end
 
   def confirm(_, %{community: community, job_id: id} = args, info) do

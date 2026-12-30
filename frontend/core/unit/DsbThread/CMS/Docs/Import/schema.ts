@@ -25,8 +25,18 @@ const cancel = graphql(`
 `)
 
 const retry = graphql(`
-  mutation RetryDocImport($community: String!, $jobId: ID!, $commandId: ID!) {
-    retryDocImport(community: $community, jobId: $jobId, commandId: $commandId) {
+  mutation RetryDocImport(
+    $community: String!
+    $jobId: ID!
+    $retryGeneration: String!
+    $commandId: ID!
+  ) {
+    retryDocImport(
+      community: $community
+      jobId: $jobId
+      retryGeneration: $retryGeneration
+      commandId: $commandId
+    ) {
       ...ImportJobFields
     }
   }
