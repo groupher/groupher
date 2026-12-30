@@ -43,20 +43,32 @@ defmodule Helper.ORM.AdvisoryLock do
   def acquire_batch!([], mode) when mode in [:shared, :exclusive], do: {:ok, :acquired}
 
   def acquire_batch!(lock_keys, mode) when is_list(lock_keys) and mode in [:shared, :exclusive] do
+    lock_keys
+    |> Enum.chunk_every(10_000)
+    |> Enum.each(&lock_batch!(&1, mode))
+
+    {:ok, :acquired}
+  end
+
+  defp lock_batch!(lock_keys, mode) do
     keys = Enum.map(lock_keys, &normalize_key/1)
 
-    function =
-      if mode == :shared, do: "pg_advisory_xact_lock_shared", else: "pg_advisory_xact_lock"
+    rows = Enum.with_index(keys, fn key, position -> %{lock_key: key, position: position} end)
+    types = %{lock_key: :integer, position: :integer}
+    items = from(item in values(rows, types), order_by: item.position)
 
-    sql = """
-    SELECT #{function}(item.lock_key)::text
-    FROM unnest($1::bigint[]) WITH ORDINALITY AS item(lock_key, position)
-    ORDER BY item.position
-    """
+    query =
+      case mode do
+        :shared ->
+          from(item in items,
+            select: fragment("pg_advisory_xact_lock_shared(?)::text", item.lock_key)
+          )
 
-    %{num_rows: count} = Repo.query!(sql, [keys])
-    ^count = length(keys)
-    {:ok, :acquired}
+        :exclusive ->
+          from(item in items, select: fragment("pg_advisory_xact_lock(?)::text", item.lock_key))
+      end
+
+    true = length(Repo.all(query)) == length(keys)
   end
 
   @doc """
@@ -68,29 +80,51 @@ defmodule Helper.ORM.AdvisoryLock do
   def acquire_shared_scoped_batch!([]), do: {:ok, :acquired}
 
   def acquire_shared_scoped_batch!(pairs) when is_list(pairs) do
-    {keys, parents} = Enum.unzip(pairs)
-    keys = Enum.map(keys, &normalize_key/1)
-    parents = Enum.map(parents, &normalize_key/1)
+    pairs
+    |> Enum.chunk_every(10_000)
+    |> Enum.each(&lock_scoped_batch!/1)
 
-    sql = """
-    SELECT CASE
-      WHEN pg_try_advisory_xact_lock_shared(item.lock_key) THEN TRUE
-      WHEN EXISTS (
-        SELECT 1 FROM pg_locks AS held
-        WHERE held.pid = pg_backend_pid() AND held.locktype = 'advisory'
-          AND held.granted AND held.mode = 'ExclusiveLock' AND held.objsubid = 1
-          AND held.classid::bigint = ((item.parent_key >> 32) & 4294967295::bigint)
-          AND held.objid::bigint = (item.parent_key & 4294967295::bigint)
-      ) THEN TRUE
-      ELSE pg_advisory_xact_lock_shared(item.lock_key)::text IS NOT NULL
-    END
-    FROM unnest($1::bigint[], $2::bigint[]) WITH ORDINALITY AS item(lock_key, parent_key, position)
-    ORDER BY item.position
-    """
-
-    %{rows: rows} = Repo.query!(sql, [keys, parents])
-    true = length(rows) == length(keys) and Enum.all?(rows, &(&1 == [true]))
     {:ok, :acquired}
+  end
+
+  defp lock_scoped_batch!(pairs) do
+    rows =
+      Enum.with_index(pairs, fn {key, parent}, position ->
+        %{lock_key: normalize_key(key), parent_key: normalize_key(parent), position: position}
+      end)
+
+    types = %{lock_key: :integer, parent_key: :integer, position: :integer}
+    held = exclusive_parent()
+
+    query =
+      from(item in values(rows, types),
+        as: :item,
+        order_by: item.position,
+        select:
+          fragment(
+            "CASE WHEN pg_try_advisory_xact_lock_shared(?) THEN TRUE WHEN ? THEN TRUE ELSE pg_advisory_xact_lock_shared(?)::text IS NOT NULL END",
+            item.lock_key,
+            exists(subquery(held)),
+            item.lock_key
+          )
+      )
+
+    results = Repo.all(query)
+    true = length(results) == length(pairs) and Enum.all?(results, &(&1 == true))
+  end
+
+  defp exclusive_parent do
+    from(held in "pg_locks",
+      where: held.pid == fragment("pg_backend_pid()") and held.locktype == "advisory",
+      where: held.granted and held.mode == "ExclusiveLock" and held.objsubid == 1,
+      where:
+        fragment("?::bigint", held.classid) ==
+          fragment("(? >> 32) & 4294967295::bigint", parent_as(:item).parent_key),
+      where:
+        fragment("?::bigint", held.objid) ==
+          fragment("? & 4294967295::bigint", parent_as(:item).parent_key),
+      select: 1
+    )
   end
 
   @doc """

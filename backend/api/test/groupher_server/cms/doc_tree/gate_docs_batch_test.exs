@@ -70,8 +70,15 @@ defmodule GroupherServer.CMS.DocTree.GateDocsBatchTest do
                  assert_receive {^ref, pid}, 5_000
                  await_blocked(holder, pid, System.monotonic_time(:millisecond) + 5_000)
 
-                 assert Repo.query!("SELECT pg_try_advisory_xact_lock_shared($1)", [first_key]).rows ==
-                          [[false]]
+                 assert Repo.one!(
+                          from(
+                            l in fragment(
+                              "pg_try_advisory_xact_lock_shared(?::bigint)",
+                              ^first_key
+                            ),
+                            select: fragment("?", l)
+                          )
+                        ) == false
 
                  waiter
                end)
@@ -81,9 +88,11 @@ defmodule GroupherServer.CMS.DocTree.GateDocsBatchTest do
       assert {:ok, :released} =
                Repo.transaction(fn ->
                  for key <- [first_key, second_key] do
-                   assert Repo.query!("SELECT pg_try_advisory_xact_lock($1)", [key]).rows == [
-                            [true]
-                          ]
+                   assert Repo.one!(
+                            from(l in fragment("pg_try_advisory_xact_lock(?::bigint)", ^key),
+                              select: fragment("?", l)
+                            )
+                          ) == true
                  end
 
                  :released
@@ -154,7 +163,11 @@ defmodule GroupherServer.CMS.DocTree.GateDocsBatchTest do
                  {:ok, :pass} = MutationLock.admit([first], [site.id], :exclusive)
                  {writer, pid} = waiting_admission([first], site.id, :binding_write)
                  assert held_mode(binding_key(first, site.id), pid) == "ExclusiveLock"
-                 Repo.query!("SET LOCAL lock_timeout = '2s'")
+
+                 Repo.one!(
+                   from(s in fragment("set_config('lock_timeout', '2s', true)"), select: 1)
+                 )
+
                  assert {:ok, :pass} = MutationLock.admit([second, first], [site.id], :shared)
                  assert held_mode(article_key(first)) == "ExclusiveLock"
                  assert held_mode(binding_key(second, site.id)) == "ShareLock"
@@ -515,17 +528,16 @@ defmodule GroupherServer.CMS.DocTree.GateDocsBatchTest do
   defp held_mode(key, pid \\ backend_pid()) do
     <<class_id::32, object_id::32>> = <<key::signed-64>>
 
-    sql = """
-    SELECT mode FROM pg_locks
-    WHERE pid = $1 AND locktype = 'advisory' AND granted AND objsubid = 1
-      AND classid::bigint = $2 AND objid::bigint = $3
-    ORDER BY mode LIMIT 1
-    """
-
-    case Repo.query!(sql, [pid, class_id, object_id]).rows do
-      [[mode]] -> mode
-      [] -> nil
-    end
+    Repo.one(
+      from(l in "pg_locks",
+        where: l.pid == ^pid and l.locktype == "advisory" and l.granted and l.objsubid == 1,
+        where: fragment("?::bigint", l.classid) == type(^class_id, :integer),
+        where: fragment("?::bigint", l.objid) == type(^object_id, :integer),
+        order_by: l.mode,
+        limit: 1,
+        select: l.mode
+      )
+    )
   end
 
   defp authorize(ctx) do
@@ -543,12 +555,19 @@ defmodule GroupherServer.CMS.DocTree.GateDocsBatchTest do
   end
 
   defp backend_pid do
-    [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
+    pid = Repo.one!(from(p in fragment("pg_backend_pid()"), select: fragment("?", p)))
     pid
   end
 
   defp await_blocked(holder, waiter, deadline) do
-    unless Repo.query!("SELECT $1 = ANY(pg_blocking_pids($2))", [holder, waiter]).rows == [[true]] do
+    blocked =
+      Repo.exists?(
+        from(p in fragment("pg_blocking_pids(?::integer)", ^waiter),
+          where: fragment("? = ANY(?)", ^holder, p)
+        )
+      )
+
+    unless blocked do
       assert System.monotonic_time(:millisecond) < deadline, "第二个事务未在预期锁上等待"
       Process.sleep(10)
       await_blocked(holder, waiter, deadline)

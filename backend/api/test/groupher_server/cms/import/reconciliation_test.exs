@@ -143,11 +143,18 @@ defmodule GroupherServer.CMS.Import.ReconciliationTest do
     assert {:ok, %{status: :analyzing}} = reconcile(ctx)
     status(ctx, "errored")
 
-    assert {:ok, %{status: :failed, retryable: true, error_code: "import_workflow_failed"}} =
+    assert {:ok,
+            %{status: :failed, retryable: true, error_code: "import_workflow_failed"} = failed} =
              reconcile(ctx)
 
     assert {:ok, %{status: :analyzing}} =
-             CMS.retry_doc_import(ctx.site, ctx.job.job_id, ctx.actor, Ecto.UUID.generate())
+             CMS.retry_doc_import(
+               ctx.site,
+               ctx.job.job_id,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               failed.retry_generation
+             )
 
     assert {:error, :import_attempt_stale} = CMS.claim_doc_import(principal(), key(ctx))
   end
@@ -167,10 +174,16 @@ defmodule GroupherServer.CMS.Import.ReconciliationTest do
 
     Req.Test.expect(__MODULE__, fn conn ->
       failure = Map.merge(key(ctx), %{error_code: "network", retryable: true})
-      assert {:ok, _} = CMS.fail_doc_import(principal(), failure)
+      assert {:ok, failed} = CMS.fail_doc_import(principal(), failure)
 
       assert {:ok, _} =
-               CMS.retry_doc_import(ctx.site, ctx.job.job_id, ctx.actor, Ecto.UUID.generate())
+               CMS.retry_doc_import(
+                 ctx.site,
+                 ctx.job.job_id,
+                 ctx.actor,
+                 Ecto.UUID.generate(),
+                 failed.retry_generation
+               )
 
       Req.Test.json(conn, %{instanceId: ctx.attempt.instance_id, status: "errored"})
     end)
@@ -232,13 +245,19 @@ defmodule GroupherServer.CMS.Import.ReconciliationTest do
       assert {:ok, %{status: :failed, retryable: true, error_code: "import_execution_timeout"}} =
                reconcile(ctx)
 
-      assert {:ok, %{status: :failed}} = reconcile(ctx)
+      assert {:ok, %{status: :failed} = failed} = reconcile(ctx)
       assert [%Attempt{status: :failed, attempt: 1}] = Repo.all_by(Attempt, job_id: ctx.row.id)
       assert {:error, :import_attempt_stale} = CMS.complete_doc_import(principal(), receipt)
       assert {:error, :import_attempt_stale} = CMS.claim_doc_import(principal(), key(ctx))
 
       assert {:ok, %{status: :analyzing}} =
-               CMS.retry_doc_import(ctx.site, ctx.job.job_id, ctx.actor, Ecto.UUID.generate())
+               CMS.retry_doc_import(
+                 ctx.site,
+                 ctx.job.job_id,
+                 ctx.actor,
+                 Ecto.UUID.generate(),
+                 failed.retry_generation
+               )
 
       assert {:error, :import_attempt_stale} = CMS.complete_doc_import(principal(), receipt)
 
@@ -383,7 +402,13 @@ defmodule GroupherServer.CMS.Import.ReconciliationTest do
     assert {:ok, %{status: :expired, actions: []}} = reconcile(ctx)
 
     assert {:error, _} =
-             CMS.retry_doc_import(ctx.site, ctx.job.job_id, ctx.actor, Ecto.UUID.generate())
+             CMS.retry_doc_import(
+               ctx.site,
+               ctx.job.job_id,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               String.duplicate("0", 64)
+             )
   end
 
   @tag :committed_fixture
@@ -402,7 +427,11 @@ defmodule GroupherServer.CMS.Import.ReconciliationTest do
                  waiter =
                    Task.async(fn ->
                      Sandbox.unboxed_run(Repo, fn ->
-                       [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
+                       pid =
+                         Repo.one!(
+                           from(p in fragment("pg_backend_pid()"), select: fragment("?", p))
+                         )
+
                        send(parent, {:completing, pid})
                        CMS.complete_doc_import(principal(), receipt)
                      end)
@@ -424,11 +453,18 @@ defmodule GroupherServer.CMS.Import.ReconciliationTest do
 
   defp blocked?(pid) do
     Enum.any?(1..200, fn _ ->
-      case Repo.query!("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))", [pid]).rows do
-        [[true]] ->
+      blocked =
+        Repo.exists?(
+          from(p in fragment("pg_blocking_pids(?::integer)", ^pid),
+            where: fragment("pg_backend_pid() = ANY(?)", p)
+          )
+        )
+
+      case blocked do
+        true ->
           true
 
-        [[false]] ->
+        false ->
           Process.sleep(10)
           false
       end

@@ -18,6 +18,36 @@ defmodule GroupherServer.CMS.DocTree.BatchReleaseCleanupTest do
     DocsReleaseArticle
   }
 
+  defmodule RestrictFixture do
+    use Ecto.Migration
+    alias GroupherServer.Repo
+
+    def install(copy_id) do
+      Ecto.Migration.Runner.run(Repo, Repo.config(), 0, __MODULE__, :forward, :up, :up,
+        log: false
+      )
+
+      {1, _} =
+        Repo.insert_all(
+          "doc_queue_cleanup_restrict",
+          [
+            %{working_copy_id: Ecto.UUID.dump!(copy_id)}
+          ],
+          prefix: "cms"
+        )
+    end
+
+    def up do
+      create table(:doc_queue_cleanup_restrict, prefix: "cms", primary_key: false) do
+        add(
+          :working_copy_id,
+          references(:article_working_copies, type: :uuid, prefix: "cms", on_delete: :restrict),
+          null: false
+        )
+      end
+    end
+  end
+
   setup do
     {site, first, _, actor} = mock_article(:doc)
     {_, second, _, _} = mock_article(:doc, site, actor)
@@ -167,16 +197,7 @@ defmodule GroupherServer.CMS.DocTree.BatchReleaseCleanupTest do
   test "批量出队遇到外部引用时回滚全部成员和类型行", ctx do
     [_, blocked] = ctx.locked.rows
 
-    Repo.query!("""
-    CREATE TABLE cms.doc_queue_cleanup_restrict (
-      working_copy_id uuid NOT NULL REFERENCES cms.article_working_copies(id) ON DELETE RESTRICT
-    )
-    """)
-
-    Repo.query!(
-      "INSERT INTO cms.doc_queue_cleanup_restrict (working_copy_id) VALUES ($1)",
-      [Ecto.UUID.dump!(blocked.copy.id)]
-    )
+    RestrictFixture.install(blocked.copy.id)
 
     assert {:error, :work_in_use} =
              Repo.transact_result(fn ->

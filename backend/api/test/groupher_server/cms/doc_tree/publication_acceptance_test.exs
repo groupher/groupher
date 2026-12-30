@@ -246,12 +246,19 @@ defmodule GroupherServer.CMS.DocTree.PublicationAcceptanceTest do
   end
 
   defp backend_pid do
-    [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
+    pid = Repo.one!(from(p in fragment("pg_backend_pid()"), select: fragment("?", p)))
     pid
   end
 
   defp wait_for_counter(holder, waiter, deadline) do
-    unless Repo.query!("SELECT $1 = ANY(pg_blocking_pids($2))", [holder, waiter]).rows == [[true]] do
+    blocked =
+      Repo.exists?(
+        from(p in fragment("pg_blocking_pids(?::integer)", ^waiter),
+          where: fragment("? = ANY(?)", ^holder, p)
+        )
+      )
+
+    unless blocked do
       assert System.monotonic_time(:millisecond) < deadline, "批量编号没有等待首个事务"
       Process.sleep(10)
       wait_for_counter(holder, waiter, deadline)

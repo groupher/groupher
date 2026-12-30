@@ -322,12 +322,12 @@ defmodule GroupherServer.CMS.DocTree.CrossCommunityRemovalDocsReleaseMatrixTest 
   def pause_after_lock(
         _event,
         _measurements,
-        %{query: query, params: [keys], result: {:ok, _}},
+        %{query: query, params: params, result: {:ok, _}},
         {parent, ref, pids, key}
       ) do
-    # 标量锁传一个整数，批量锁传一个 bigint[]。只在目标文章的独占锁成功后暂停。
+    # 仅在当前任务成功取得目标文章的独占锁后暂停。
     if self() in pids and String.contains?(query, "pg_advisory_xact_lock(") and
-         key in List.wrap(keys) do
+         key in params do
       send(parent, {ref, :locked, self()})
 
       receive do
@@ -372,20 +372,17 @@ defmodule GroupherServer.CMS.DocTree.CrossCommunityRemovalDocsReleaseMatrixTest 
     <<class_id::32, object_id::32>> = <<key::signed-64>>
 
     waiting =
-      Repo.query!(
-        """
-        SELECT EXISTS (
-          SELECT 1 FROM pg_locks
-          WHERE pid = $1 AND locktype = 'advisory' AND mode = 'ExclusiveLock'
-            AND NOT granted AND objsubid = 1
-            AND classid::bigint = $2 AND objid::bigint = $3
-            AND $4 = ANY(pg_blocking_pids(pid))
+      Repo.exists?(
+        from(l in "pg_locks",
+          where: l.pid == ^waiter and l.locktype == "advisory" and l.mode == "ExclusiveLock",
+          where: not l.granted and l.objsubid == 1,
+          where: fragment("?::bigint", l.classid) == type(^class_id, :integer),
+          where: fragment("?::bigint", l.objid) == type(^object_id, :integer),
+          where: fragment("? = ANY(pg_blocking_pids(?))", ^holder, l.pid)
         )
-        """,
-        [waiter, class_id, object_id, holder]
       )
 
-    unless waiting.rows == [[true]] do
+    unless waiting do
       assert System.monotonic_time(:millisecond) < deadline,
              "第二条连接未在共享文章独占锁上等待首个发布事务"
 
